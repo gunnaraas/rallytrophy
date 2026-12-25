@@ -73,7 +73,7 @@ struct HitPart {
     MeshNode* Mesh(int i) { return meshes.At(i); } // 2026-12-15 (iteration 237): was DentMesh*
 };
 #endif
-// 2026-12-25 (iteration 350): HitRec was the record DmgContact of Car::contacts (include/car.h) and HitVec was Vec3. Previous lines: see git history.
+// 2026-12-25 (iteration 350): HitRec was the record DmgContact of Car::contacts (include/car.h) and HitVec was Vec3. Previous lines: commit 136fa465.
 // Limits a factor to 0..1, comparing the bits as an integer (as ClampChannel in src/vid_image.cpp).
 // 2026-12-22 (iteration 309): replaces the eight written-out clamps of ProcessContacts. Previous lines: commit ce65cf7e.
 // The mesh of a part (the body, the trunk and hood crash models).

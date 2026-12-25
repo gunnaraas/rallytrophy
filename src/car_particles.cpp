@@ -34,12 +34,26 @@ static const float SPEED_A_LO = 10.0f;  // 0x4e22d0
 static const float SPEED_A_HI = 60.0f;  // 0x4e22d4
 static const float SLIP2_A_LO = 4.0f;  // 0x4e22d8
 static const float SLIP2_A_HI = 15.0f;  // 0x4e22dc
+// 2026-12-24 (iteration 348): this block and UNUSED2 below have the shape of the others, but nothing in the image reads them: the spawn functions they
+// belong to were dropped by the linker. `extern` keeps them without a reader.
+extern const float SLIP_UNUSED1_LO = 0.5f;  // 0x4e22e0
+extern const float SLIP_UNUSED1_HI = 2.0f;  // 0x4e22e4
+extern const float SPEED_UNUSED1_LO = 10.0f;  // 0x4e22e8
+extern const float SPEED_UNUSED1_HI = 60.0f;  // 0x4e22ec
+extern const float SLIP2_UNUSED1_LO = 4.0f;  // 0x4e22f0
+extern const float SLIP2_UNUSED1_HI = 10.0f;  // 0x4e22f4
 static const float SLIP_B_LO = 1.0f;  // 0x4e22f8
 static const float SLIP_B_HI = 3.0f;  // 0x4e22fc
 static const float SPEED_B_LO = 10.0f;  // 0x4e2300
 static const float SPEED_B_HI = 80.0f;  // 0x4e2304
 static const float SLIP2_B_LO = 5.0f;  // 0x4e2308
 static const float SLIP2_B_HI = 15.0f;  // 0x4e230c
+extern const float SLIP_UNUSED2_LO = 1.0f;  // 0x4e2310
+extern const float SLIP_UNUSED2_HI = 4.0f;  // 0x4e2314
+extern const float SPEED_UNUSED2_LO = 10.0f;  // 0x4e2318
+extern const float SPEED_UNUSED2_HI = 60.0f;  // 0x4e231c
+extern const float SLIP2_UNUSED2_LO = 4.0f;  // 0x4e2320
+extern const float SLIP2_UNUSED2_HI = 15.0f;  // 0x4e2324
 static const float SCALE_C = 256.0f;                         // 0x4e2328
 static const float SLIP_C_LO = 1.0f;  // 0x4e232c
 static const float SLIP_C_HI = 4.0f;  // 0x4e2330
@@ -923,7 +937,7 @@ Particle* CarParticles::SpawnCoreD(float rate)
     float vy = s_body->vel.y;
     float vx = s_body->vel.x;
     float f = vz * vz; f += vx * vx; f += vy * vy;
-    f = (float)sqrt(f) * (1.0f / 35.0f);
+    f = (float)sqrt(f) / 35.0f;
     if (*(int*)&f < 0) {
         f = 0;
     } else if (*(int*)&f > 0x3f800000) {
@@ -1037,7 +1051,7 @@ Particle* CarParticles::SpawnCoreE(float rate)
     float r2 = (float)rand() * kInv32767;
     float r3 = (float)rand() * kInv32767;
     float r4 = (float)rand() * kInv32767;
-    float f = (float)sqrt(s_body->vel.x * s_body->vel.x + s_body->vel.y * s_body->vel.y + s_body->vel.z * s_body->vel.z) * (1.0f / 35.0f);
+    float f = (float)sqrt(s_body->vel.x * s_body->vel.x + s_body->vel.y * s_body->vel.y + s_body->vel.z * s_body->vel.z) / 35.0f;
     if (*(int*)&f < 0) {
         f = 0;
     } else if (*(int*)&f > 0x3f800000) {

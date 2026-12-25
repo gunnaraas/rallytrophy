@@ -3,17 +3,8 @@
 
 #include "scene_object.h"
 
-struct ViewMatrix {
-    void ClearOffDiagonal()
-    {
-        m[1] = m[2] = m[3] = 0;
-        m[4] = m[6] = m[7] = 0;
-        m[8] = m[9] = m[11] = 0;
-        m[12] = m[13] = m[14] = 0;
-    }
-    void SetIdentityDiagonal() { m[0] = m[5] = m[10] = m[15] = 1; }
-    float m[16];
-};
+// 2026-12-25 (iteration 350): ViewMatrix is retired: previous / basis are SceneTransform like SceneNode's local and world. SceneNode::
+// UpdateWorldTransforms copies basis over both. Previous lines: commit 136fa465.
 
 // 2026-12-15 (iteration 236): one camera class. ViewObject (the class below, under its old name) is the engine's camera node
 // (SceneNode type 3; ctor 0x4b77b0, vtable 0x4e29c8, dtor 0x4b78e0, 0x1cc bytes; ModelFile::ReadCamera 0x4b18b0 creates it).
@@ -101,8 +92,8 @@ public:
     int hasPrevious;                // 0x134: the previous-frame pose below is valid (cleared when the camera is reset)
     Vec3 previousPosition;          // 0x138: last frame's position
                                     //        (2026-12-24, iteration 335: was float[3]; previous lines: commit a23fb416)
-    ViewMatrix previous;            // 0x144: last frame's matrix (identity by the ctor)
-    ViewMatrix basis;               // 0x184
+    SceneTransform previous;        // 0x144: last frame's matrix (identity by the ctor)
+    SceneTransform basis;           // 0x184
     float frameTime;                // 0x1c4: the frame time of the camera step (the renderers' sprite stretch scale)
     unsigned char flag;             // 0x1c8: 1 by the ctor; a stage camera zone with 0 keeps its own fixed pose
 };

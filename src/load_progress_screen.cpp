@@ -96,7 +96,7 @@ LoadScreen::~LoadScreen()
 // 2026-12-24 (iteration 340): real std::string; the colours through Sprite::SetColor (the volatile store: commit 14e29c31).
 void LoadScreen::Init(int level)
 {
-    _itoa(level, g_loadLevelText, 10);
+    itoa(level, g_loadLevelText, 10);
     std::string path;
     path = "data/menu/LoadingT";
     path += g_loadLevelText;

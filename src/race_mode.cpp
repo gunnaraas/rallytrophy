@@ -76,7 +76,7 @@ int g_stageDriveLights[5][10] = {   // 0x4ff15c
 // File-scope screen positions (original: 11 init/atexit pairs at
 // 0x4856e0-0x485a2b). A pair is a wrapper (_$E), the initialiser, the atexit
 // registration and an empty destructor thunk.
-// 2026-12-25 (iteration 350): ScreenPoint was Vec2 (include/race.h: the same constructor and empty destructor). Previous lines: see git history.
+// 2026-12-25 (iteration 350): ScreenPoint was Vec2 (include/race.h: the same constructor and empty destructor). Previous lines: commit 136fa465.
 // 2026-12-24 (iteration 345): the definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
 // from the last to the first. Previous lines: commit e4b59d99.
 Player* g_sortedPlayers[21];  // 0x565494: sorted by stage time

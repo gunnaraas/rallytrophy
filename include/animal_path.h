@@ -22,7 +22,6 @@ struct AnimalPath {                         // 0x24 bytes: a path segment (start
     int available;                         // 0x20
 };
 
-struct TriMesh;                            // collision triangle mesh (tri_collector.h)
 
 // 2026-12-24 (iteration 339): NodeTag0, which nothing uses any more, is retired. Previous line: commit aa0cbe30.
 // 2026-12-24 (iteration 339): NodeTag, which nothing uses any more, is retired. Previous line: commit aa0cbe30.

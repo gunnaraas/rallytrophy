@@ -222,7 +222,7 @@ class Program:
                 found.append((s, (self.u32(address + r) - add) & 0xFFFFFFFF))
             elif t == REL32:
                 found.append((s, (address + r + 4 + self.u32(address + r) - add) & 0xFFFFFFFF))
-            elif t == DIR32 and o.syms[s][2] != -1:
+            elif t == DIR32 and o.syms[s][2] != -1 and o.syms[s][0] != "__except_list":  # fs:[0], an absolute symbol of the library
                 same = False  # an address in ours, a plain value in the original
         return same, found
 

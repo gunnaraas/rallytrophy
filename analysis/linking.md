@@ -1,5 +1,72 @@
 # Linking the whole program
 
+## Where it stands (2026-12-24, iteration 348)
+
+`python3 -I tools/link.py` (after `match.py`) links the program and ends with one table: how many bytes of the original our linked image reproduces.
+
+**98.04 % of the readable bytes (1024831 of 1045345) are right wherever the linker put them; 7.21 % stand at the original's address as well.**
+
+| | bytes | equal, same address | equal, moved | encrypted | rest |
+|---|---:|---:|---:|---:|---:|
+| game's code | 770048 | 31815 | 736164 | 0 | 2069 |
+| runtime library | 75696 | 1933 | 46855 | 20120 | 6788 |
+| zlib | 17920 | 1003 | 16903 | 0 | 14 |
+| exception funclets | 49756 | 5696 | 35734 | 0 | 8326 |
+| .rdata | 65854 | 16267 | 46318 | 0 | 3269 |
+| .data | 86191 | 20066 | 66077 | 0 | 48 |
+| total | 1065465 | 76780 | 948051 | 20120 | 20514 |
+
+How to read it. A byte counts if it is the same; the four bytes of an address count if they lead to the same function or variable, wherever that stands in our image. "Same address" is the strict number: the linked file as it is.
+"Moved" bytes are right but stand elsewhere, because the linker put a function, constant or import in another place. "Encrypted" is the part of .text that the copy protection stores
+encrypted (0x4c0000..0x4c4fff); it cannot be compared. The number does not cover the resources (equal), the relocation table, the file header's time stamp and the sections the copy protection added.
+**The strict number is low for two reasons, and it jumps.** The first body the linker places differently (0x401bb0) moves nearly everything behind it. And the original's .text ends at 0x4e000c, 12 bytes into a page: ours lacks one 16-byte function (0x495640) and
+ends just below it, so .rdata and .data start one page (0x1000) too low. Before the 144 bytes of extra bodies were removed they hid that, and the strict number was 14.49 %. So it can fall when the program gets better: use the "moved" total to judge a change.
+With the functions forced into the original's order (`/ORDER`) it is 10.35 % (69.52 % while the sections stood on the right page).
+
+| | original | iteration 347 | now |
+|---|---:|---:|---:|
+| .text, the game's own code | 770048 | 770176 | 770032 |
+| .text, runtime and import thunks | 75696 | 75540 | 75680 |
+| .text, exception funclets | 49756 | 49788 | 49756 |
+| .rdata | 65854 | 65761 | 65807 |
+| .data, initialized part | 86191 | 86167 | 86191 |
+| .data with .bss, without page rounding | 596584 | 596264 | 596200 |
+| address fields filled in by the linker | 26312 | not noted | 26311 |
+| public .data items in order | 154 | 152 | 154 |
+| runtime members in order (of those located) | 145 | 137 | 144 |
+| imported functions | 193 | 192 | 193 |
+| functions in the original's order | 2111 | not noted | 2044 |
+| distance changes, by units / ordered | 0 | not noted / 3 | 132 / 5 |
+
+**What was wrong and is right now** (each from the image: a constant's place, a table, the order of the library members, a vtable or a call)
+
+- *A bug the function comparison cannot see:* `Stage::LoadConfig` patches a digit in "CPUSplit0" and "CPUFTCSplit0" and then read the unpatched literal. The linked program would have used split 0 ten times. It reads the patched name now.
+- The three lights share one destructor: `~Light` is inline (0x4ba5f0, behind the guard of light.cpp). `QuadPoints` in glyph_font.cpp was the `SpriteQuad` (one destructor, 0x4a94c0). Both had left extra bodies in the image.
+- 0x402c90 is not a function of hash_map.cpp; it is the empty inline body behind the guard of mesh_set.cpp, which all empty inline functions share. The empty constructor of model_file.cpp's matrix is inline as well.
+- The game uses `cout`, not `cerr`, in controller_input.cpp, and `stricmp`, `strnicmp`, `itoa` without the underscore. That puts 144 of the 145 located runtime members into the original's order.
+- `GetSystemTimeAsFileTime` is imported because the runtime's `clock.obj` is in the original: its start-up function `__inittime` stands at 0x4c21ec and in the C initialiser table (0x4f2490). `clock()` itself was dropped, so only a function the linker dropped called it, in a unit
+  between gcdkeys.c and net_race.cpp. Which one is unknown. We have no such function, so link.py adds a bare reference (`libref.obj`, no code or data) instead of an invented one.
+- Constants: several literals or divisions that were named constants, or the reverse; the constants nobody reads (0x4e205c, 0x4e2060, 0x4e2290..0x4e22b0, 0x4e22e0, 0x4e2310) and one variable (0x4fdf2c; which of three units holds it is a guess).
+- .data: service_menu.cpp's tables in the original's order with the unread 970.0f (0x4f9f8c), the TGA signature as an array (0x502170), and the icon table at 0x501138, whose unit is a guess. `mkdata.py` no longer writes empty sections, which had added 12 bytes of padding.
+
+**What still differs, and why**
+
+- *Which of several equal bodies stays* (first at 0x401bb0). LINK 6 sorts all functions with an unstable sort and keeps one of each equal group; the choice depends on the whole list, including functions that were dropped and that we do not know. Most functions out of order, two
+  runtime helpers (22 and 43 bytes) and the moved bytes follow from this. It cannot be set in a source.
+- *The ordered link has 5 places instead of 3*: 0x495640 and what follows it (2), the thunk 0x4a4b06 (1), and two from the group `return this` (0x403c90, 0x490ad0), whose out-of-line and inline copies `/ORDER` puts the other way round. That pair comes and goes with the choice above.
+- *0x495640*, an empty function called once, from 0x495521. The original keeps it apart from 0x48e660, the empty body of the other out-of-line functions. Ours are the same bytes and flags, so the linker merges them. Cause unknown (making it `static` changes nothing).
+- *0x4a4b06*, a call thunk of dinput8.dll: right in the normal link; only `/ORDER` moves it.
+- *.rdata, single constants (4 bytes each)*: 42.0f, 166.0f, 0.5f in vid_image.cpp, 1/32767 in car_debris.cpp and the zero of trace_ray.cpp have another form in the original, but with it the function does not match (the notes are in the sources). A double 1.0 (0x4e2978) is first used by a
+  dropped function between texture.cpp and vid_image.cpp.
+- *.rdata, import tables*: the original's import libraries came from another SDK (Rich header); they decide the order of the functions inside 7 of the 11 DLLs.
+- *.rdata, size*: 47 bytes too few. 40 bytes of exception tables of the extra bodies had hidden most of that until now. The constants above account for part; the rest was not traced.
+- *.bss*: 260 bytes at 0x564614 (between gcdkeys.c's and net_race.cpp's variables) and 72 at 0x508c18 (between track_select_menu.cpp's and car_animation.cpp's) that nothing refers to, so nothing says what they are; they are not filled. The rest are steps of 4 to 40 bytes, mostly alignment behind these.
+  gcdkeys.c's variables lie by a hash of their names, and our names are not the original's. The two guard bytes of TextColors (0x508be4) stand between the colours in ours: the compiler puts them behind if an earlier function names the colours; no such function is in the image.
+- *Two inexact functions*: 0x4137c0 and 0x4b9d30.
+- *Rich header*: 158 C++ objects against 157 (ours counts dxguid.cpp, a library in the original), and two C runtime members fewer; which ones is unknown.
+
+Everything below is older; where numbers differ, the ones above hold. **The linked file must not be shared (it holds the game's data).**
+
 **2026-12-24, iteration 347:** 157 C++ and 4 C units as in the original (`analysis/units.csv`), 2109 of 2111 functions exact, no stand-ins.
 .rdata 65761 of 65854 bytes, .data 86167 of 86191, .data with .bss 596264 (original 596584 without page rounding); with the function order forced, 3 distance
 differences (+0 and -32 bytes). Start and `setup` of this link: same screenshots and same files opened as the original. Numbers further down are older where they differ.

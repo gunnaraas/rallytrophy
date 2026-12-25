@@ -9,15 +9,7 @@
 
 #include "frustum_x87.h"
 
-// FUNCTION: RALLYTROPHY 0x4ba5f0
-Light::~Light()
-{
-}
-
-// FUNCTION: RALLYTROPHY 0x4ba600
-// SYMBOL: ??_GLight@@UAEPAXI@Z
-
-// original: 0x4ba620 etc. follow
+// 2026-12-24 (iteration 348): 0x4ba5f0 and 0x4ba600, the destructors of the lights, belong to light.cpp. Previous lines: commit 136fa465.
 
 struct FrW { float x, y, z; FrW(float a, float b, float c) { x = a; y = b; z = c; }
     void operator*=(float s) { x *= s; y *= s; z *= s; }

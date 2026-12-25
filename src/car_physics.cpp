@@ -1424,6 +1424,7 @@ void Car::PhysicsStep(float dt)
     CarBody* b = this->body;
     // fakematch (resolved 2026-12-24, iteration 340): the six unused locals (pad0..pad5) are gone. The torque add loads by the count of named values: the forms below
     // (whole-vector drag, the centre by reference, i per loop, sq) give the right count together, none of them alone. Previous lines: commit 2e8ec187.
+    // 2026-12-24 (iteration 348): the original reads W3_kGravity (0x4e1c24) here, not the shared literal; with the name 25 bytes differ (order of the loads).
     float weight = b->mass * 9.81f;
     Vec3 gravity(0.0f, -weight, 0.0f);
     float rate = this->invDt; // fakematch: temp copies give the fld/fstp stores

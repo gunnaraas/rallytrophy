@@ -210,7 +210,7 @@ static inline void SetEffect(Sprite* m, int v) { m->effect = v; }
 // 2026-12-24 (iteration 346): SetOpacity, Flags, SetAlpha, SetSource and SetDest are plain stores again; Node::NextCall, DataCall and List::AddTailCall
 // were Next, Data and AddTail. Previous lines: commit 0a468f49.
 // Three helpers of the constructor; they and their names are inferred from the inline budget, not read from the original.
-static inline bool IsNamed(const char* name, const char* other) { return !_stricmp(name, other); }
+static inline bool IsNamed(const char* name, const char* other) { return !stricmp(name, other); }
 static inline void SetTexture(CarLight* light, void* texture) { light->texture = texture; }
 static inline void SetPosition(SceneNode* node, const Vec3& p) { node->position.x = p.x; node->position.y = p.y; node->position.z = p.z; }
 // See the fakematch line at its only use, in the constructor.
@@ -529,7 +529,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
     }
     for (i = 0; i < (int)collisionFile.parts.size(); i++) {
         ModelObject* part = collisionFile.parts[i];
-        if (!_stricmp(part->name.c_str(), kCollisionName))
+        if (!stricmp(part->name.c_str(), kCollisionName))
             body->SetCollision(part);
     }
     if (crashPart && !row->useBodyLod && g_race.damageEnabled) {
@@ -766,7 +766,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             if (strstr(m->name.c_str(), "#E"))
                 vec1bcd4.push_back(it->Data());
         }
-        if (!_stricmp(m->name.c_str(), "#E1 rearlight_left")) {
+        if (!stricmp(m->name.c_str(), "#E1 rearlight_left")) {
             m->diffuse[3] = lampB;
             m->effect = a18;
             ((Color&)m->textureFactor).a = w;
@@ -777,7 +777,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             go->name = "rearlights left";
             go->FirstMesh()->chunks[0]->material = sprite1be90;
             go->AttachTo(body);
-        } else if (!_stricmp(m->name.c_str(), "#E1 rearlight_right")) {
+        } else if (!stricmp(m->name.c_str(), "#E1 rearlight_right")) {
             m->diffuse[3] = lampB;
             m->effect = a18;
             ((Color&)m->textureFactor).a = w;
@@ -787,7 +787,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             glow[1] = go;
             go->FirstMesh()->chunks[0]->material = sprite1be90;
             go->AttachTo(body);
-        } else if (!_stricmp(m->name.c_str(), "#E1 headlight_left")) {
+        } else if (!stricmp(m->name.c_str(), "#E1 headlight_left")) {
             m->diffuse[3] = lampB;
             m->effect = a18;
             ((Color&)m->textureFactor).a = w;
@@ -797,7 +797,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             glow[2] = go;
             go->FirstMesh()->chunks[0]->material = sprite1be90;
             go->AttachTo(body);
-        } else if (!_stricmp(m->name.c_str(), "#E1 headlight_right")) {
+        } else if (!stricmp(m->name.c_str(), "#E1 headlight_right")) {
             m->diffuse[3] = lampB;
             m->effect = a18;
             ((Color&)m->textureFactor).a = w;
@@ -807,7 +807,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             glow[5] = go;
             go->FirstMesh()->chunks[0]->material = sprite1be90;
             go->AttachTo(body);
-        } else if (!_stricmp(m->name.c_str(), "#E1 window front")) {
+        } else if (!stricmp(m->name.c_str(), "#E1 window front")) {
             m->diffuse[3] = lampOpacity;
             m->effect = windowBlend;
             ((Color&)m->textureFactor).a = w;
@@ -817,7 +817,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             SetLampSprite(lamp0, it->Data());
             if (v14 && m->texture)
                 m->texture->alphaBoost = v14;
-        } else if (!_stricmp(m->name.c_str(), "#E1 window back")) {
+        } else if (!stricmp(m->name.c_str(), "#E1 window back")) {
             m->diffuse[3] = lampOpacity;
             m->effect = windowBlend;
             ((Color&)m->textureFactor).a = w;
@@ -827,7 +827,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             SetLampSprite(lamp1, it->Data());
             if (v14 && m->texture)
                 m->texture->alphaBoost = v14;
-        } else if (!_stricmp(m->name.c_str(), "#E1 window leftside")) {
+        } else if (!stricmp(m->name.c_str(), "#E1 window leftside")) {
             m->diffuse[3] = lampOpacity;
             m->effect = windowBlend;
             ((Color&)m->textureFactor).a = w;
@@ -837,7 +837,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             SetLampSprite(lamp2, it->Data());
             if (v14 && m->texture)
                 m->texture->alphaBoost = v14;
-        } else if (!_stricmp(m->name.c_str(), "#E1 window rightside")) {
+        } else if (!stricmp(m->name.c_str(), "#E1 window rightside")) {
             m->diffuse[3] = lampOpacity;
             m->effect = windowBlend;
             ((Color&)m->textureFactor).a = w;
@@ -852,7 +852,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
             m->effect = i54;
             ((Color&)m->textureFactor).a = w;
             m->flags |= c1c;
-        } else if (!_stricmp(m->name.c_str(), "windows")) {
+        } else if (!stricmp(m->name.c_str(), "windows")) {
             if (m->texture)
                 m->texture->EnableAlpha();
             m->texture2 = windowTexture;
@@ -1258,7 +1258,8 @@ inline void Copy2(float* dst, const Vec2& c)
 #define COPY3(dst, src) Copy3(dst, src)
 
 
-const float kDegToRad = 0.017453292f;
+// 2026-12-24 (iteration 348): a literal: 0x4e1e84 lies among the literals of this file. Previous lines: commit 136fa465.
+#define DEG_TO_RAD 0.017453292f
 
 // The two hinge axes of the hood/trunk: rotation by `angle` (radians) about x.
 static __forceinline void HingeAxes(Vec3& a, Vec3& b, float angle)
@@ -1383,8 +1384,8 @@ void Car::LoadCarIni(const char* path, unsigned int checksum)
     tireRadius = config.GetFloat("TireRadius");
     tireMass = config.GetFloat("TireMass");
     invTireMass = 1.0f / tireMass;
-    tireTurnAngleIn = config.GetFloat("TireTurnAngleIn") * kDegToRad;
-    tireTurnAngleOut = config.GetFloat("TireTurnAngleOut") * kDegToRad;
+    tireTurnAngleIn = config.GetFloat("TireTurnAngleIn") * DEG_TO_RAD;
+    tireTurnAngleOut = config.GetFloat("TireTurnAngleOut") * DEG_TO_RAD;
     tireCenteringSpeed = config.GetFloat("TireCenteringSpeed");
     unk111c = 0;
     frontTireMomentOfInertia = config.GetFloat("FrontTireMomentOfInertia");
@@ -1420,12 +1421,12 @@ void Car::LoadCarIni(const char* path, unsigned int checksum)
     PROD5(rearRebound, t3);
     frontTraction = config.GetInt("FrontTraction");
     rearTraction = config.GetInt("RearTraction");
-    frontCamberAngle = config.GetFloat("FrontCamberAngle") * kDegToRad;
-    rearCamberAngle = config.GetFloat("RearCamberAngle") * kDegToRad;
-    frontCamberTravelUp = config.GetFloat("FrontCamberTravelUp") * kDegToRad;
-    frontCamberTravelDown = config.GetFloat("FrontCamberTravelDown") * kDegToRad;
-    rearCamberTravelUp = config.GetFloat("RearCamberTravelUp") * kDegToRad;
-    rearCamberTravelDown = config.GetFloat("RearCamberTravelDown") * kDegToRad;
+    frontCamberAngle = config.GetFloat("FrontCamberAngle") * DEG_TO_RAD;
+    rearCamberAngle = config.GetFloat("RearCamberAngle") * DEG_TO_RAD;
+    frontCamberTravelUp = config.GetFloat("FrontCamberTravelUp") * DEG_TO_RAD;
+    frontCamberTravelDown = config.GetFloat("FrontCamberTravelDown") * DEG_TO_RAD;
+    rearCamberTravelUp = config.GetFloat("RearCamberTravelUp") * DEG_TO_RAD;
+    rearCamberTravelDown = config.GetFloat("RearCamberTravelDown") * DEG_TO_RAD;
     float load = mass * 2.4525f;
     for (int i = 0; i < 5; i++) {
         frontStatic[i] = frontRest[i] - load / frontConst[i];
@@ -1439,14 +1440,14 @@ void Car::LoadCarIni(const char* path, unsigned int checksum)
     float trunkAngle = config.GetFloat("TrunkAngle");
     Vec3 axisA;
     Vec3 axisB;
-    HingeAxes(axisA, axisB, hoodAngle * kDegToRad);
+    HingeAxes(axisA, axisB, hoodAngle * DEG_TO_RAD);
     (Vec3&)hoodAxisA = axisA;
     (Vec3&)hoodAxisB = axisB;
-    HingeAxes(axisA, axisB, trunkAngle * kDegToRad);
+    HingeAxes(axisA, axisB, trunkAngle * DEG_TO_RAD);
     (Vec3&)trunkAxisA = axisA;
     (Vec3&)trunkAxisB = axisB;
-    hoodMaxAngle = config.GetFloat("HoodMaxAngle") * kDegToRad;
-    trunkMaxAngle = config.GetFloat("TrunkMaxAngle") * kDegToRad;
+    hoodMaxAngle = config.GetFloat("HoodMaxAngle") * DEG_TO_RAD;
+    trunkMaxAngle = config.GetFloat("TrunkMaxAngle") * DEG_TO_RAD;
     wiperAnimSpeed = config.GetFloat("WiperAnimSpeed");
     numWipers = config.GetInt("NumWipers");
     COPY2(wiperRadius, config.GetVector2("WiperRadius"));

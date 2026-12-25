@@ -7,20 +7,7 @@
 #include "race.h"
 #include "rallytrophy.h"
 
-extern unsigned short g_wrappedText[];  // 0x577bcc
-
-struct QuadPoints {
-    Vec2 positions[2];
-    Vec2 uvs[2];
-    DWORD tint;
-    float alpha;
-    QuadPoints() {}
-    void Init(DWORD c) { tint = c; alpha = 1.0f; }
-    ~QuadPoints() {}
-};
-
-extern "C" size_t __cdecl wcslen(const unsigned short* s);   // wcslen
-
+// 2026-12-24 (iteration 348): the unused copies of QuadPoints, g_wrappedText and wcslen are gone. Previous lines: commit 136fa465.
 // Transform each coordinate separately into a float before subtracting the two
 // world-space points. These stores are significant on the x87.
 // World position of a box point: the point times the rotation rows of m, plus the translation t.

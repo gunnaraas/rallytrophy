@@ -10,7 +10,6 @@
 #include <math.h>
 
 float g_aiAvoidDistance = 0.28f;  // 0x500e98: base avoidance distance
-extern "C" void* dat_004de1d8;
 // 2026-12-24 (iteration 342): the fun_00... declarations (and their linker aliases) that nothing used are gone. Previous lines: commit 1c250117.
 // 2026-12-04 (rung 10): EXACT. Two plain-code levers, no steering: (1) the corner loop as float if/else stores
 // through the indexed `ob->corners[n].x` (no Pod ints, no corner pointer): VC6 copies the floats with mov and builds

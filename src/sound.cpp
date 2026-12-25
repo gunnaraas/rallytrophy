@@ -8,6 +8,7 @@
 #include "rallytrophy.h"
 #include <math.h>
 #include "sound_transform.h"
+#include "raw_vec3.h"
 // T_56b0b0::T_56b0b0 (0x4983a0): Miles Sound System wrapper constructor.
 // T_56b0b0::LoadSample (0x498ec0): Miles Sound System wrapper.
 #include "debug_log.h"
@@ -125,10 +126,9 @@ static inline void SetIdentityRows(Matrix& m)
 
 int ComparePriority(const void* a, const void* b); // 0x498360 (sound.cpp), qsort comparator, descending priority
 
-// A point in listener space (no destructor, unlike Vector3, so Update needs no EH frame).
-struct Point3 {
-    float x, y, z;
-};
+// 2026-12-25 (iteration 350): the points in listener space of Update are RawVec3 (Point3 was a second declaration of it). Previous lines: commit 136fa465.
+// LEAD (2026-12-25, iteration 350): Vector3, as in Play3D and Update3D: no EH frame either, but its destructor is one more inline site per loop: the last NegatedDot
+// of InvertRigid is a call then (4 bytes short); with two sites less in the loops the function is 92 bytes too long.
 
 // Negated dot product of a rotation row and the translation row (one translation term of the rigid inverse).
 static inline float NegatedDot(const float* row, const float* translation)
@@ -426,7 +426,7 @@ Sample* T_56b0b0::LoadSample(const char* name)
     DEBUG_LOG("load sample: %s", name);
     for (List<Sample*>::Node* node = m_samples.m_head; node; node = node->next) {
         Sample* sample = node->data;
-        if (_stricmp(sample->name.c_str(), name) == 0) {
+        if (stricmp(sample->name.c_str(), name) == 0) {
             sample->refs++;
             DEBUG_LOG("-- Found %i", sample->refs);
             return sample;
@@ -908,10 +908,10 @@ void T_56b0b0::Update()
     if (m_audible.Count() <= m_voices3DCount) {
         for (node = m_audible.Head(); node; node = node->Next()) {
             SoundSource* source = node->Data();
-            Point3 position;
+            RawVec3 position;
             const Matrix* matrix = &m_view;
             const Vector3* point = &source->position;
-            Point3* result = &position;
+            RawVec3* result = &position;
             TRANSFORM_POINT();
             float distanceSq = position.x * position.x + position.z * position.z + position.y * position.y;
             if (distanceSq > source->farDistance * source->farDistance) {
@@ -944,10 +944,10 @@ void T_56b0b0::Update()
         for (node = m_audible.Head(); node; node = node->Next()) {
             SoundSource* source = node->Data();
             float gain = 1.0f;
-            Point3 position;
+            RawVec3 position;
             const Matrix* matrix = &m_view;
             const Vector3* point = &source->position;
-            Point3* result = &position;
+            RawVec3* result = &position;
             TRANSFORM_POINT();
             float oldMin = source->minDistance;
             source->minDistance = source->baseMinDistance;

@@ -30,7 +30,8 @@ They expect locally supplied game files and toolchain components; see
 - [`link.py`](link.py): links the whole program with the VC6 linker into `build/link/RallyTrophy.exe` (all objects, `mkdata.py`'s data, the import libraries, the resources from your own exe; never run it or commit it)
   and compares it with the original: header settings, imports, section sizes, functions at their address, function and initializer order, variables with two storages. `build/link/stubs.txt` lists every
   stand-in for a name without a definition (`alias`, `folded`, `break` = int 3). A second image with the functions in the original's order shows what would still differ if the order were right.
-  Run `match.py` first; about 25 s; `--list PART|all` prints the members. Results and the to-do list: [`analysis/linking.md`](../analysis/linking.md).
+  At the end it counts the bytes of the linked image that equal the original's, per section: at the same address, moved, encrypted, and what the rest is (`--list bytes` prints the places).
+  Run `match.py` first; about 50 s; `--list PART|all` prints the members. Results and the to-do list: [`analysis/linking.md`](../analysis/linking.md).
 - [`mkdata.py`](mkdata.py): writes `build/gamedata.obj`, a COFF object with every global our objects use and no source defines: the original's bytes (from your own `orig/RallyTrophy.exe`; never commit it), pointers as relocations to our symbols. Reports variables that exist twice in our objects (`split`) and pointers without a symbol. `--list` prints every item with address, size and users.
 - [`mkimplib.py`](mkimplib.py): writes `build/implib/*.def` and `*.lib` for the DLLs the toolchain has no import library for (mss32, binkw32, dinput8), from the import names in the original.
 - [`relocset.py`](relocset.py): the order-insensitive companion for NONMATCHING code, where `reloccheck.py`

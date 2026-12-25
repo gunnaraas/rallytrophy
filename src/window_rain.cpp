@@ -136,7 +136,7 @@ void WindowRain::Init(RainScene* scene)
         obj = scene->objects[i];
         if (obj->type == 1) {
             const char* name = obj->name.c_str();
-            if (_stricmp(name, "rain_window") == 0) {
+            if (stricmp(name, "rain_window") == 0) {
                 break;
             }
         }
@@ -202,6 +202,10 @@ void WindowRain::Init(RainScene* scene)
     }
 }
 
+// 2026-12-24 (iteration 348): two constants nothing in the image reads: 0.2 and 255 / 0.2, a fade-out of the alpha over the last 0.2 (inferred from the values;
+// exhaust_smoke.cpp has the same 0.2). The original's reader was a function the linker dropped; `extern` keeps them without one.
+extern const float kRainFadeAt = 0.2f;                   // 0x4e205c
+extern const float kRainFadeScale = 255.0f / 0.2f;       // 0x4e2060
 static const float kTwo = 2.0f; // 0x4e2064
 
 // original: FUN_00476fa0

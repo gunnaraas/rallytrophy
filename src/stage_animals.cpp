@@ -416,11 +416,8 @@ void Stage::Reset()
         animalPaths[i].available = 1;
 }
 
-static __forceinline float Length3(const Vec3& v)
-{
-    float c = v.z, b = v.y, a = v.x;
-    return (float)sqrt(a * a + b * b + c * c);
-}
+// 2026-12-25 (iteration 350): the vectors of UpdateAnimal are Vec3 (pp and q were AVec, include/stage.h) and the length is Vec3::Length (was the helper Length3).
+// Previous lines: commit 136fa465.
 
 
 // FUNCTION: RALLYTROPHY 0x417540
@@ -460,7 +457,7 @@ void Stage::UpdateAnimal(Player* player, int time, int dt)
             CarBody* body = *(CarBody**)(car + 0x24);
 #endif
             CarBody* body = car->body;
-            AVec pp;
+            Vec3 pp;
             pp.x = body->position.x; pp.y = body->position.y; pp.z = body->position.z;
             float r2 = scene.animalActivateDistance * scene.animalActivateDistance;
             float best = r2; best *= 10.0f;
@@ -471,7 +468,7 @@ void Stage::UpdateAnimal(Player* player, int time, int dt)
                 // Previous lines: commit 80d23ce6.
                 AnimalPath& p = animalPaths[i];
                 if (p.available != 0) {
-                    AVec q;
+                    Vec3 q;
                     q.x = p.a.x; q.y = p.a.y; q.z = p.a.z;
                     float dx = q.x - pp.x;
                     float dz = q.z - pp.z;
@@ -515,7 +512,7 @@ void Stage::UpdateAnimal(Player* player, int time, int dt)
             animalDir.y = 0.0f;
             animalRecord = idx;
             animalActive = 1;
-            animalDir *= 1.0f / Length3(animalDir);
+            animalDir *= 1.0f / animalDir.Length();
             // 2026-12-23 (iteration 315): the up axis is a temporary, as the operands of X87Cross in src/unk_419f00.cpp: a named local can be reached through r for VC6, so its
             // three stores held back the load of r->a.x. Previous lines (a float up[3] local): commit c9eaac7c.
             X87Cross(&animalSide.x, &((const Vec3&)Vec3(0.0f, 1.0f, 0.0f)).x, &animalDir.x);
@@ -661,7 +658,7 @@ tail:
             q = ov->z * ov->z + q;
             *ov *= DAT_004e1348 / (float)sqrt(q);
 #endif
-            obj->local.Row(2) *= 1.0f / Length3(obj->local.Row(2));
+            obj->local.Row(2) *= 1.0f / obj->local.Row(2).Length();
             obj->local.Row(0) = animalSide;
             X87Cross(&obj->local.Row(1).x, &obj->local.Row(2).x, &obj->local.Row(0).x);
             obj->position = animalPosition;

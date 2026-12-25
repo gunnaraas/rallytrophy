@@ -141,6 +141,8 @@ void GameScreen1E9C::Setup(Game* game)
     m_game = game;
     m_state = 1;
     float x = g_screenScale.x * 54.0f;
+    // 2026-12-24 (iteration 348): the original reads H4c_base (0x4e1610) here; with that name the inline budget changes and 506 bytes differ, so the
+    // literal stays (its constant then stands 4 bytes away from the original place).
     float y = g_screenScale.y * 166.0f;
     items[0].SetText(GetText(0xb1));
     items[0].x = x;

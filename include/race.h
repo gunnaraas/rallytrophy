@@ -844,8 +844,6 @@ public:
     BYTE interpolating;                // 0x1768: interpolating (1) or extrapolating (0)
 };
 
-// 0x491c10 (cdecl): derive the interpolation slopes between two samples.
-void BuildSampleSlopes(SampleBuffer* buffer, PlayerSample* from, PlayerSample* to, int copyFrom);
 
 // A race participant (0x1a88 bytes; ctors 0x4909b0, 0x490ae0, 0x490b90,
 // 0x490c30, dtor 0x490ee0). Only the fields this module touches are named.

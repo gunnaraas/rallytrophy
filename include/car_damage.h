@@ -5,7 +5,7 @@
 #ifndef CAR_DAMAGE_H
 #define CAR_DAMAGE_H
 
-// 2026-12-25 (iteration 350): DmgContact is in include/car.h (Car::contacts), DmgVec3 was Vec3. Previous lines: see git history.
+// 2026-12-25 (iteration 350): DmgContact is in include/car.h (Car::contacts), DmgVec3 was Vec3. Previous lines: commit 136fa465.
 
 // 2026-12-15 (iteration 217): CarBody is a ModelObject and Car::RebuildLights reads Car members (Car::body, LightRec, glow; SceneNode::AttachTo): the body,
 // mesh, sprite and light views below are unused. Old text:

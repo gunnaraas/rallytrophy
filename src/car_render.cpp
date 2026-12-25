@@ -79,6 +79,9 @@
     __asm fstp dword ptr [eax+8] \
     __asm fstp dword ptr [eax+4]
 static const float kInv32767 = 1.0f / 32767.0f;
+// 2026-12-24 (iteration 348): 0x4fdf2c, nothing in the image reads it. It stands behind the data of car_sounds.cpp and outside the 8-byte alignment of
+// drivetrain.cpp's, so it belongs to one of the three units between them (car_checkpoints, car_model_parts, this one); which one is a guess.
+static float g_unreadHalf = 0.5f;
 
 // FUNCTION: RALLYTROPHY 0x469630
 // 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.

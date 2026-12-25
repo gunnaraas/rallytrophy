@@ -18,5 +18,6 @@
 // 2026-12-24 (iteration 345): the tables stand behind the precompiled part: with /Yu the compiler drops unread statics of precompiled headers,
 // and the original has every copy (0x4f52c8, 0x4ff918, 0x500180).
 #pragma hdrstop
-#include "editor_note_icons.h"
+// 2026-12-24 (iteration 348): only the second table. Its data starts at a multiple of 8 with a word that needs 4, so an object starts here (0x501138), and
+// the tables of editor_note_icons.h in front of it belong to an earlier one of these units (src/unk_4a1700.cpp).
 #include "editor_stage_icons.h"

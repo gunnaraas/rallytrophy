@@ -27,7 +27,7 @@ class Texture;
 class Sprite;
 
 // Bink video player (0xac bytes).
-// 2026-12-25 (iteration 350): one class with its members: was opaque in rallytrophy.h (char m_data[0xac]) beside the view BinkVideoLayout here. Previous lines: see git history.
+// 2026-12-25 (iteration 350): one class with its members: was opaque in rallytrophy.h (char m_data[0xac]) beside the view BinkVideoLayout here. Previous lines: commit 136fa465.
 class BinkVideo {
 public:
     BinkVideo(const char* name, RenderDevice* device, int flags); // 0x4097a0

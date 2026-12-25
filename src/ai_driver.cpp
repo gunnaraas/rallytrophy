@@ -336,9 +336,11 @@ static __forceinline void AddV(Vec3& v, const Vec3& s)
 // 2026-12-21 (iteration 284): spelled Vec3 (ScenePoint is its typedef). Previous line (commit f1e7bcc): `struct AiVec3 : ScenePoint {` /
 // `AiVec3& operator=(const ScenePoint& o) { ScenePoint::operator=(o); return *this; }`.
 // 2026-12-23 (iteration 318): moved up from UpdatePredictedTarget, UpdatePathTarget uses it too.
+// 2026-12-25 (iteration 350): left only for the grouped length of `nearest` and `n` in UpdatePathTarget; every other vector is a Vec3, whose scale is the same, and
+// UpdatePredictedTarget has sqrtf(n.SquaredLength()). Previous lines: commit 136fa465.
+// LEAD (2026-12-25, iteration 350): that form for n's d1 / d2 in UpdatePathTarget is 58 of 3877 bytes off: the sum is (x + y) + z there and (x + z) + y in the
+// original; for `nearest` 3871 bytes, Vec3::Length() 3869.
 struct AiVec3 : Vec3 {
-    // 2026-12-23 (iteration 318): the vector scale is back, for the edge offsets and headings of UpdatePathTarget (n *= unk20; n *= 1 / length).
-    void operator*=(float k) { x *= k; y *= k; z *= k; }
     AiVec3& operator=(const Vec3& o) { Vec3::operator=(o); return *this; }
     // 2026-12-20 (iteration 279): n's length (the t /= n... divisors of UpdatePredictedTarget) is (x + z) + y in the original, but
     // VC6 re-associates LengthXZY there to (z + y) + x; the parenthesised copy keeps it (parentheses in LengthXZY itself break the
@@ -376,7 +378,7 @@ float AIDriver::UpdatePathTarget()
     // next->control[0].z - seg->b->z; D.y = DAT_004e134c;`.
     // 2026-12-23 (iteration 318): the edges as Vec3 operators, Vec3::Length() and the literal 0.0f, as in the exact UpdatePredictedTarget (the notes on SubV and the
     // component sums below are about the code before that). Previous lines: commit 66df2da8.
-    AiVec3 A;
+    Vec3 A;
     A.x = seg->control[0].x - seg->a->position.x;
     A.z = seg->control[0].z - seg->a->position.z;
     A.y = 0.0f;
@@ -387,7 +389,7 @@ float AIDriver::UpdatePathTarget()
     ClosestPointOnSegment(POS, &seg->a->position, &A, &nearest);
     A = nearest - *POS;
     A.y = 0.0f;
-    AiVec3 B;
+    Vec3 B;
     B.x = seg->control[1].x - seg->control[0].x;
     B.z = seg->control[1].z - seg->control[0].z;
     B.y = 0.0f;
@@ -395,7 +397,7 @@ float AIDriver::UpdatePathTarget()
     ClosestPointOnSegment(POS, &seg->control[0], &B, &nearest);
     B = nearest - *POS;
     B.y = 0.0f;
-    AiVec3 C;
+    Vec3 C;
     C.x = seg->b->position.x - seg->control[1].x;
     C.z = seg->b->position.z - seg->control[1].z;
     C.y = 0.0f;
@@ -403,7 +405,7 @@ float AIDriver::UpdatePathTarget()
     ClosestPointOnSegment(POS, &seg->control[1], &C, &nearest);
     C = nearest - *POS;
     C.y = 0.0f;
-    AiVec3 D;
+    Vec3 D;
     D.x = next->control[0].x - seg->b->position.x;
     D.z = next->control[0].z - seg->b->position.z;
     D.y = 0.0f;
@@ -1260,11 +1262,11 @@ inline float HorizontalLength(const Vec3& v)
 // History: analysis/history/ai_driver.md
 float AIDriver::UpdatePredictedTarget()
 {
-    AiVec3 n;
-    AiVec3 side;
+    Vec3 n;
+    Vec3 side;
     // 2026-12-21 (iteration 284): spelled Vec3 (ScenePoint is its typedef). Previous line (commit f1e7bcc): `ScenePoint p;`.
     // 2026-12-22 (iteration 291): an AiVec3 like n / v0 (its operator*= scales the speed cap). Previous line (commit b6b52a8): `Vec3 p;`.
-    AiVec3 p;
+    Vec3 p;
 // 2026-12-21 (iteration 284): the `sp` view macro is retired (previous line, commit f1e7bcc: `#define sp (*(AiSpline*)&unk134)`):
 // the arms below read unk134 itself; their previous lines were the same with `sp.Spline(` for `unk134.Spline(` and `sp.Set(x);` for
 // `SetSpline(unk134, x);`, and `cur->a->x` / `cur->b->z` for `cur->a->position.x` / `cur->b->position.z` (AiNode's position member).
@@ -1336,7 +1338,7 @@ float AIDriver::UpdatePredictedTarget()
 #define u1 (&cur->control[1])
 
     // The segment is three pieces: a -> u0, u0 -> u1, u1 -> b; find the n p on each.
-    AiVec3 v0;
+    Vec3 v0;
     // 2026-12-21 (iteration 284): AiNode's position is the Vec3 member `position` (include/unk_481390.h). Previous lines (commit f1e7bcc):
     // `v0.x = u0->x - cur->a->x;`, `v0.z = u0->z - cur->a->z;`.
     v0.x = u0->x - cur->a->position.x;
@@ -1347,7 +1349,7 @@ float AIDriver::UpdatePredictedTarget()
     // 2026-12-23 (iteration 317): Vec3::operator- and Vec3::Length() for v0, v1, v2 and the gap (y is 0). Previous lines: commit ee7ce195.
     v0 = n - p;
     v0.y = 0.0f;
-    AiVec3 v1;
+    Vec3 v1;
     v1.x = u1->x - u0->x;
     v1.z = u1->z - u0->z;
     v1.y = 0.0f;
@@ -1355,7 +1357,7 @@ float AIDriver::UpdatePredictedTarget()
     ClosestPointOnSegment(&p, u0, &v1, &n);
     v1 = n - p;
     v1.y = 0.0f;
-    AiVec3 v2;
+    Vec3 v2;
     // 2026-12-21 (iteration 284): AiNode's position is the Vec3 member `position` (include/unk_481390.h). Previous lines (commit f1e7bcc):
     // `v2.x = cur->b->x - u1->x;`, `v2.z = cur->b->z - u1->z;`, `gap.x = next->control[0].x - cur->b->x;`, `gap.z = next->control[0].z -
     // cur->b->z;`.
@@ -1368,7 +1370,7 @@ float AIDriver::UpdatePredictedTarget()
     v2.y = 0.0f;
 
     // Gap between this segment's end and the next segment's first corner.
-    AiVec3 gap;
+    Vec3 gap;
     gap.x = next->control[0].x - cur->b->position.x;
     gap.z = next->control[0].z - cur->b->position.z;
     gap.y = 0.0f;
@@ -1392,7 +1394,7 @@ float AIDriver::UpdatePredictedTarget()
         n = *u0 - cur->a->position;
         spline = &splineParams;
         float t = v0.Length();
-        t /= n.LengthXZYGrouped();
+        t /= sqrtf(n.SquaredLength());
         predictedSegmentPos = t * len0 / total;
         SetSpline(*spline, t);
         pathWidth = spline->Spline(prev->offsetControl1, cur->a->offset, cur->offsetControl0, cur->offsetControl1);
@@ -1422,7 +1424,7 @@ float AIDriver::UpdatePredictedTarget()
         n = *u1 - *u0;
         spline = &splineParams;
         float t = v1.Length();
-        t /= n.LengthXZYGrouped();
+        t /= sqrtf(n.SquaredLength());
         predictedSegmentPos = t * len1 + len0;
         predictedSegmentPos /= total;
         SetSpline(*spline, t);
@@ -1453,7 +1455,7 @@ float AIDriver::UpdatePredictedTarget()
         n = cur->b->position - *u1;
         spline = &splineParams;
         float t = v2.Length();
-        t /= n.LengthXZYGrouped();
+        t /= sqrtf(n.SquaredLength());
         predictedSegmentPos = t * len2 + len1 + len0;
         predictedSegmentPos /= total;
         SetSpline(*spline, t);
@@ -1546,15 +1548,8 @@ void AIDriver::UpdateStuck()
 // lines: commit 75ebb745.
 // 2026-12-23 (iteration 333): a and b are both copied by the constructor from a Vec3, and Length reads the fields directly. The accessors X / Y / Z
 // and `return (float)sqrt(X() * X() + Y() * Y() + Z() * Z());` are gone. Previous lines: commit 4063a3db.
-struct AiVelocity {
-    AiVelocity(const Vec3& v) { x = v.x; y = v.y; z = v.z; }
-    float Length() const
-    {
-        // fakematch (resolved 2026-12-24, iteration 338): the sum in a local was sqrtf's own float parameter (see CanOvertake). Previous lines: commit 4b5812f9.
-        return sqrtf(x * x + y * y + z * z);
-    }
-    float x, y, z;
-};
+// 2026-12-25 (iteration 350): AiVelocity is retired: a and b are Vec3 and the speeds sqrtf(SquaredLength()): sqrtf's own float parameter is the local of cause (1)
+// below, which Vec3::Length() does not have (499 bytes instead of 522). Previous lines: commit 136fa465.
 
 // by-value Length: with ax/ay as float locals, a.x stays on the FPU like the original
 // 2026-12-20 (iteration 279): parentheses in Len and q1 keep the original's (z + y) + x / (y + z) + x (d8a61fb had none; VC6 re-associated both)
@@ -1594,14 +1589,14 @@ int AIDriver::CanOvertake(Player* other)
 #endif
     // 2026-12-23 (iteration 316): a.x is a field like the others (the ax local before). Previous lines: commit 75ebb745.
     // 2026-12-23 (iteration 333): a and b by the constructor. Previous lines: commit 4063a3db.
-    AiVelocity a(me->car->body->vel);
-    AiVelocity b(theirs->body->vel);
+    Vec3 a(me->car->body->vel);
+    Vec3 b(theirs->body->vel);
 #if 0 // 2026-12-22 (iteration 295): speed1 from a constructed AiVelocity (x = ax, y / z = a.y / a.z: the values of the old
       // copy-then-override t, which also copied the never-written a.x; the one-use t is gone). Old line (commit e19f143):
     AiVelocity t = a; t.x = ax; t.y = a.y; float speed1 = Len(t);
 #endif
-    float speed1 = a.Length();
-    float speed2 = b.Length();
+    float speed1 = sqrtf(a.SquaredLength());
+    float speed2 = sqrtf(b.SquaredLength());
     float ratio = speed1 / speed2;
     // 2026-12-23 (iteration 333): q1 is spelled as q2. Previous line: commit 4063a3db.
     float q1 = a.z * a.z + a.y * a.y + a.x * a.x;

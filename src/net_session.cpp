@@ -361,7 +361,7 @@ void NetSession::ParseCommandLine()
             if (hasArg) {
                 const char* name = g_commandLine->GetArg(i + 1);
                 for (int rally = 0; rally < 54; rally++) {
-                    if (_stricmp(g_rallyTable[rally].name, name) == 0) {
+                    if (stricmp(g_rallyTable[rally].name, name) == 0) {
                         m_rally = rally;
                         break;
                     }
@@ -371,7 +371,7 @@ void NetSession::ParseCommandLine()
             break;
         case 5:
             if (hasArg) {
-                if (_stricmp(g_commandLine->GetArg(i + 1), "1") == 0) {
+                if (stricmp(g_commandLine->GetArg(i + 1), "1") == 0) {
                     g_options.ghostMode = m_ghostMode = 1;
                 } else {
                     g_options.ghostMode = m_ghostMode = 0;
@@ -381,7 +381,7 @@ void NetSession::ParseCommandLine()
             break;
         case 6:
             if (hasArg) {
-                if (_stricmp(g_commandLine->GetArg(i + 1), "0") == 0) {
+                if (stricmp(g_commandLine->GetArg(i + 1), "0") == 0) {
                     g_options.damageEffects = m_damage = 0;
                 } else {
                     g_options.damageEffects = m_damage = 1;
@@ -392,13 +392,13 @@ void NetSession::ParseCommandLine()
         case 7:
             if (hasArg) {
                 const char* cars = g_commandLine->GetArg(i + 1);
-                if (_stricmp(cars, "novice") == 0) {
+                if (stricmp(cars, "novice") == 0) {
                     g_options.availableCars = m_cars = 0;
-                } else if (_stricmp(cars, "intermediate") == 0) {
+                } else if (stricmp(cars, "intermediate") == 0) {
                     g_options.availableCars = m_cars = 1;
-                } else if (_stricmp(cars, "expert") == 0) {
+                } else if (stricmp(cars, "expert") == 0) {
                     g_options.availableCars = m_cars = 2;
-                } else if (_stricmp(cars, "all") == 0) {
+                } else if (stricmp(cars, "all") == 0) {
                     g_options.availableCars = m_cars = 3;
                 }
                 i++;
@@ -417,7 +417,7 @@ int NetSession::FindCommand(const char* name)
 {
     int i;
     for (i = 0; i < 8; i++) {
-        if (_stricmp(g_commandNames[i], name) == 0) {
+        if (stricmp(g_commandNames[i], name) == 0) {
             break;
         }
     }

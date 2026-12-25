@@ -199,7 +199,7 @@ void DrawContext::BeginQueue(RenderDevice* device, Camera*)
 }
 
 // FUNCTION: RALLYTROPHY 0x4b8310
-void DrawContext::UpdateWorldTransforms(void* view)  // 0x4
+void DrawContext::UpdateWorldTransforms(Camera* view)  // 0x4
 {
     for (int n = roots.m_count, i = 0; n > 0; n--, i++)
         roots.m_data[i]->UpdateWorldTransforms(view);

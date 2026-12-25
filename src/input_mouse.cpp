@@ -62,11 +62,12 @@ LRESULT CALLBACK MouseHookProc(int code, WPARAM message, LPARAM data)
 
     g_leftButtonReleased = 0;
     g_rightButtonReleased = 0;
-    int* point = (int*)data;
+    // 2026-12-25 (iteration 350): the hook's data is a MOUSEHOOKSTRUCT (was read as two ints). Previous lines: commit 136fa465.
+    const MOUSEHOOKSTRUCT* info = (const MOUSEHOOKSTRUCT*)data;
     switch (message) {
     case 0x200:
-        MouseState::cursor.x = (float)point[0];
-        MouseState::cursor.y = (float)point[1];
+        MouseState::cursor.x = (float)info->pt.x;
+        MouseState::cursor.y = (float)info->pt.y;
         break;
     case 0x201:
         g_leftButtonDown = 1;

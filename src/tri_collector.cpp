@@ -2,11 +2,11 @@
 // Formerly src/unk_418760.cpp.
 // 2026-12-14 (iteration 173): split off unk_418570.cpp: TriCollector/SweepQuery 0x418760..0x419be0 (segment 0x418751..0x419ef0).
 #include "tri_collector.h"
+#include "col_model.h"
 #include "triangle_math.h"
 #include <math.h>
 
 Tri* g_walkTriangles;  // 0x508500
-struct V3p { float x, y, z; };
 // 2026-12-15 (iteration 230): V3Diff retired (its Sub is Vec3::operator- 0x414330; Contact / ContactList now write `s += *(Vec3*)pos - cp;`, exact):
 #if 0
 struct V3Diff { float x, y, z; float* Sub(float* out, const float* o) const; }; // 0x414330
@@ -54,7 +54,7 @@ void TriCollector::Walk(BoundsNode* n)
 
 // FUNCTION: RALLYTROPHY 0x418a70
 // reason: first draft; unchecked against original
-void TriCollector::Gather(TriMesh* m)
+void TriCollector::Gather(ColModel* m)
 {
     BoundsNode* root = m->root;
     if (root != 0) {
@@ -64,7 +64,7 @@ void TriCollector::Gather(TriMesh* m)
         return;
     }
     Tri* t = m->tris;
-    int c = m->count;
+    int c = m->nTris;
     for (; c != 0; c--) {
         if (t->surfaceId < limit && Overlaps(t, 0) && Overlaps(t, 2) && Overlaps(t, 1)) {
             // 2026-12-19 (iteration 275): TriVector::Insert (previous line `InsN(hits.end(), 1, &t);`: commit 495f1c4).
@@ -347,7 +347,7 @@ float TriCollector::Cast(float r, float* org, float* dir, float* outPt, float* o
 #endif
 
 // Query sphere: centre and radius, filled in after construction (declare-then-assign gives the original store order).
-struct Sph419 { Vec3 c; float d; Sph419() {} ~Sph419() {} };
+// 2026-12-25 (iteration 350): Sph419 (the sphere P below) was the SceneSphere. Previous lines: commit 136fa465.
 
 // 2026-12-15 (iteration 219): ehcheck: the original's state-4 object is at ebp-0xc, the built `unused` at ebp-0x28 (res/unused swapped: res -0x4c, unused -0x28; an empty-class stand-in: -0x20). Not found; left.
 // 2026-12-15 (iteration 231, rung 0b): the state-4 local is unreferenced, so VC6 gives it a slot by symbol-table order, which depends on its NAME (bytes unchanged for every name): unused/tmp/c -0x28, a/best -0x20, zz/hitPt -0x48, n/normal -0x50, nrmV/pt/point -0x4c, closest/nearest -0x54, v -0x34, hitPos -0x44; `p` and `hit3` give -0xc (the original's slot, the top of the frame). Renamed `p` (ehcheck identical). The block-scoped form `{ ScenePoint unused; for ... }` gave -0x7c, `const ScenePoint& unused = ScenePoint()` -0x50, 4-byte / empty / int z[] classes -0x20, Sph419 -0x2c.
@@ -359,9 +359,9 @@ struct Sph419 { Vec3 c; float d; Sph419() {} ~Sph419() {} };
 float TriCollector::Closest(float r, float* pos, float* out, float* nrm)
 {
     float rr = r * r;
-    Sph419 P;
-    P.c = *(Vec3*)pos;
-    P.d = r;
+    SceneSphere P;
+    P.center = *(Vec3*)pos;
+    P.radius = r;
     Vec3 lo, hi;
     lo = *(Vec3*)pos;
     hi = *(Vec3*)pos;
@@ -378,7 +378,7 @@ float TriCollector::Closest(float r, float* pos, float* out, float* nrm)
     for (; i < hits.size(); i++, it++) {
         Tri* t = *it;
         float q = (r + t->r) * (r + t->r);
-        float dx = P.c.x - t->c[0], dy = P.c.y - t->c[1], dz = P.c.z - t->c[2];
+        float dx = P.center.x - t->c[0], dy = P.center.y - t->c[1], dz = P.center.z - t->c[2];
         float d2 = dx * dx + dy * dy + dz * dz;
         if (*(int*)&d2 > *(int*)&q)
             continue;
@@ -459,9 +459,9 @@ int TriCollector::Contact(float r, Vec3* pos, float* a_, float* b, float* c, int
     Vec3 s;
     float rr = r * r;
     s.x = s.y = s.z = 0.0f;
-    Sph419 P;
-    P.c = *pos;
-    P.d = r;
+    SceneSphere P;
+    P.center = *pos;
+    P.radius = r;
     Vec3 lo, hi;
     lo = *pos;
     hi = *pos;
@@ -476,7 +476,7 @@ int TriCollector::Contact(float r, Vec3* pos, float* a_, float* b, float* c, int
     for (; i < hits.size(); i++) {
         Tri* t = hits[i];
         float q = (r + t->r) * (r + t->r);
-        float dx = P.c.x - t->c[0], dy = P.c.y - t->c[1], dz = P.c.z - t->c[2];
+        float dx = P.center.x - t->c[0], dy = P.center.y - t->c[1], dz = P.center.z - t->c[2];
         float d2 = dy * dy;
         d2 += dz * dz;
         d2 += dx * dx;
@@ -566,14 +566,14 @@ int TriCollector::ContactList(float r, Vec3* pos, float* a_, float* b, float* c,
     Vec3 ss;
     float rr = r * r;
     ss.x = ss.y = ss.z = 0.0f;
-    Sph419 P;
-    P.c = *pos;
-    P.d = r;
+    SceneSphere P;
+    P.center = *pos;
+    P.radius = r;
     Tri* t = head;
     int n = 0;
     for (; t != 0; t = t->next) {
         float q = (r + t->r) * (r + t->r);
-        float dx = P.c.x - t->c[0], dy = P.c.y - t->c[1], dz = P.c.z - t->c[2];
+        float dx = P.center.x - t->c[0], dy = P.center.y - t->c[1], dz = P.center.z - t->c[2];
         float d2 = dx * dx + dy * dy + dz * dz;
         int ok = *(int*)&d2 <= *(int*)&q;
         if (!ok)

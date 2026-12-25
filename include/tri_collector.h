@@ -35,7 +35,7 @@ struct Tri {                     // collision triangle, 0x40 bytes
     float Low(int axis) const { return v[(sel >> (axis * 4)) & 3]->position[axis]; }
     float High(int axis) const { return v[(sel >> (axis * 4 + 2)) & 3]->position[axis]; }
 };
-struct TriMesh;
+struct ColModel;                 // the collision model (include/col_model.h): vertices, triangles and the tree
 // 2026-12-24 (iteration 340): TriNode was a second view of BoundsNode (child = left, sibling = right, Init / Free / Fit2 = constructor / destructor / Split) and of the tree
 // class derived from it (Ctor, Dtor, Build). Previous lines: commit a8c87605.
 // 2026-12-15 (iteration 219, EH findings B): BoundsNode has no tag base: the original's unwind state 0 destroys the object at this+0 and state 1
@@ -48,16 +48,16 @@ class BoundsNode {                         // 0x28 bytes: min/max box, two child
 public:
     BoundsNode();                          // 0x4182e0 (zeroes 0x18..0x27)
     ~BoundsNode();                         // 0x418300 (frees both children)
-    int PartitionAxis(int axis, const TriMesh* mesh); // 0x418370
-    bool Split(const TriMesh* mesh);               // 0x418430
+    int PartitionAxis(int axis, const ColModel* mesh); // 0x418370
+    bool Split(const ColModel* mesh);               // 0x418430
 #if 0
     float min[3];
     float max[3];
 #endif
     Vec3 min;
     Vec3 max;
-    void FitAll(const TriMesh* mesh);      // 0x418570 (boxes and splits the whole subtree)
-    void FitBox(const TriMesh* mesh);      // 0x4185b0
+    void FitAll(const ColModel* mesh);      // 0x418570 (boxes and splits the whole subtree)
+    void FitBox(const ColModel* mesh);      // 0x4185b0
     BoundsNode* left;                      // 0x18
     BoundsNode* right;                     // 0x1c
     int count;                             // 0x20
@@ -68,9 +68,9 @@ class BoundsTree : public BoundsNode {
 public:
     BoundsTree();                          // 0x4186b0
     ~BoundsTree();                         // 0x4186c0
-    bool Build(const TriMesh* mesh);       // 0x4186e0: false when the mesh has too few triangles to split
+    bool Build(const ColModel* mesh);       // 0x4186e0: false when the mesh has too few triangles to split
 };
-struct TriMesh { int pad0; int count; char pad[0x10]; Tri* tris; char pad2[4]; BoundsTree* root; };
+// 2026-12-25 (iteration 350): TriMesh was the ColModel. Previous line: commit 136fa465.
 
 // 2026-12-15 (iteration 233): the one 0x34-byte sweep / collision query class: SweepQuery (include/unk_418b90.h, Cast 0x418b90),
 // CarTrace (Car::vec1430 / vec1464), ViewTrace (ViewManager::buffer) and the file-local W6_Query / G2_Trace were views of it.
@@ -112,7 +112,7 @@ struct TriCollector {
 #if 0 // 2026-12-19 (iteration 275): the insert is TriVector::Insert (called on hits, at offset 0 of the collector). Old line:
     void InsN(Tri** pos, int n, Tri** x); // 0x4bc680: vector<Tri*>::_Insert_n (thiscall, out-of-line instantiation)
 #endif
-    void Gather(TriMesh* m);     // 0x418a70
+    void Gather(ColModel* m);     // 0x418a70
     float Closest(float r, float* pos, float* out, float* nrm);                          // 0x4193a0
     int Contact(float r, Vec3* pos, float* a, float* b, float* c, int* surf);            // 0x419770
     int ContactList(float r, Vec3* pos, float* a, float* b, float* c, int* surf);        // 0x419be0

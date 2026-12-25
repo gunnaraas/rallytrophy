@@ -10,3 +10,8 @@
 
 // FUNCTION: RALLYTROPHY 0x4a1720
 // SYMBOL: _$E22
+
+// 2026-12-24 (iteration 348): 0x500ea0..0x501134, tables nothing in the program reads (see src/unk_4a1730.cpp, whose object starts at 0x501138). That it is
+// this one of the units without functions is a guess. #pragma hdrstop: with /Yu the compiler drops unread statics of the precompiled part.
+#pragma hdrstop
+#include "editor_note_icons.h"

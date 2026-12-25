@@ -169,7 +169,8 @@ class Data:
                 runs[-1][1] = max(end, runs[-1][1])
             else:
                 runs.append([a, end])
-        names = list(FLAGS)
+        used = {data_section(a) for a, _ in runs}
+        names = [n for n in FLAGS if n in used]  # an empty section would still align what follows to 16
         size, content, places = dict.fromkeys(names, 0), {n: bytearray() for n in names}, []
         for a, end in runs:
             sec = data_section(a)
@@ -200,9 +201,9 @@ class Data:
         """Read the object back: every item must equal the original, every pointer must reach its original target."""
         P, o = self.P, Obj(open(path, "rb").read(), path)
         index = {s[0]: k for k, s in o.syms.items() if s[2] > 0}
-        section = {n: o.syms[index[n]][2] for n in FLAGS}
+        section = {n: o.syms[index[n]][2] for n in FLAGS if n in index}
         home = {s[1:3][::-1]: self.undefined[n] for n, k in index.items() for s in [o.syms[k]] if n in self.undefined}
-        fields = {(section[n], off): s for n in FLAGS for off, s, _ in o.rel[section[n]]}
+        fields = {(section[n], off): s for n in section for off, s, _ in o.rel[section[n]]}
         compared = 0
         for (sec, value), a in home.items():
             if o.secs[sec][5] & 0x80:

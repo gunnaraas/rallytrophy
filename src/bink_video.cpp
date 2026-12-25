@@ -44,7 +44,7 @@ __declspec(dllimport) int __stdcall BinkCopyToBuffer(void*, void*, int, int, int
 // 2026-12-24 (iteration 343): 0x409690..0x409720 are the destructors of ConfigEntry and ConfigValue<std::string>, emitted by config.cpp (their markers are there); NamedBase,
 // NamedHolder and NamedDerived were second copies of them. Previous lines: commit 34835ac4.
 
-// 2026-12-25 (iteration 350): BinkVideo has its members (include/bink_video.h); the macro vid() and the casts of `this` are gone. Previous lines: see git history.
+// 2026-12-25 (iteration 350): BinkVideo has its members (include/bink_video.h); the macro vid() and the casts of `this` are gone. Previous lines: commit 136fa465.
 // 2026-12-15 (iteration 219): ehcheck reports no finding; the local CStr stand-in is the std::string-like temporary (destructor 0x430720), not the real CStr (0x4bc8b0, a char* wrapper), so it stays.
 // 2026-12-15 (iteration 231, rung 0b): the whole-tree ehcheck flags states 0/16/19 (funclets jump to 0x430720, the out-of-line std::string destructor; ours went to ??1CStr, whose marker is the real CStr 0x4bc8b0). The stand-in is renamed VidString and its destructor is declared out of line (the std::string one): exact, ehcheck identical. Tried first: real `throw std::logic_error(std::string("..."))` for all three throws: 2300 vs 2203 bytes (the first string expands _Eos inline, the original calls 0x402960; the exception object lands at ebp-0x28 instead of -0x44), not kept.
 // FUNCTION: RALLYTROPHY 0x4097a0

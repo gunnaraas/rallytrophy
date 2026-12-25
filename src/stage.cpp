@@ -143,7 +143,6 @@ struct StEntryVec : std::vector<StGridEntry*> {
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 // 2026-12-23 (iteration 319): StPathLate retired: the path strings are std::string (the inline budget gives the expanded sites). Previous lines: commit 73a3db46.
 
-void __cdecl StageLog(const char* fmt, ...);                 // 0x402c90: the release build's empty debug logger
 // Error-message string: inline _Tidy stores, begin()/end() through the out-of-line _Freeze (0x414750), the stage
 // module's range-replace helper (0x414550) and the out-of-line string destructor (0x430720). Caller arguments still
 // need semantic confirmation: the PE pushes a format literal and object field where the helper expects a source range.
@@ -518,11 +517,11 @@ Stage::Stage(int a, int b, int c, int d)
     // sky / sun from the sky model
     for (int obj = 0; obj < (int)mf2.objects.size(); obj++) {
         SceneNode* p = mf2.objects[obj];
-        if (_stricmp(p->name.c_str(), "sky") == 0) {
+        if (stricmp(p->name.c_str(), "sky") == 0) {
             obj18 = p;
             (p)->id = 0;
         } else {
-            if (_stricmp(p->name.c_str(), "sun") == 0) {
+            if (stricmp(p->name.c_str(), "sun") == 0) {
                 Bits(vec1c.x) = Bits(p->position.x);
                 Bits(vec1c.y) = Bits(p->position.y);
                 Bits(vec1c.z) = Bits(p->position.z);
@@ -623,7 +622,7 @@ Stage::Stage(int a, int b, int c, int d)
         if (node->type == 3) {
             Camera* part = (Camera*)p;   // 2026-12-15 (iteration 239): was `StSceneObj* part = (StSceneObj*)p;` (the type-3 parts are Cameras)
             cameraZones.push_back(part);   // 2026-12-15 (iteration 234): partObjs renamed cameraZones
-            if (_strnicmp(p->name.c_str(), "z", 1) == 0)
+            if (strnicmp(p->name.c_str(), "z", 1) == 0)
                 part->autoFov = 1;       // 2026-12-15 (iteration 239): Camera::autoFov 0x130 (was ((StNodeKind*)part)->param130)
         } else if (node->type == 2) {
             // the == 1 block sits out of line after the loop (VC6: if (!x) A else B)
@@ -637,16 +636,16 @@ Stage::Stage(int a, int b, int c, int d)
                 i++;
                 continue;
             }
-        } else if (_strnicmp(p->name.c_str(), "split", 5) == 0) {
+        } else if (strnicmp(p->name.c_str(), "split", 5) == 0) {
             AddSplit((PlaceObj*)p); // 2026-12-15 (iteration 237): Stage::AddSplit (was RAW->AddSplit(p))
         } else {
             int kind = p->name.length();   // "start" is 5 characters long
-            if ((kind == 5 || kind == 7) && _strnicmp(p->name.c_str(), "start", 5) == 0) {
+            if ((kind == 5 || kind == 7) && strnicmp(p->name.c_str(), "start", 5) == 0) {
                 AddStart((PlaceObj*)p); // 2026-12-15 (iteration 237): Stage::AddStart (was RAW->AddStart(p))
                 i++;
                 continue;
             }
-            if (_strnicmp(p->name.c_str(), "sign_", 5) == 0) {
+            if (strnicmp(p->name.c_str(), "sign_", 5) == 0) {
                 // 2026-12-15 (iteration 240): U40A7B0Owner (was StSign: `*(ScenePoint*)s->pos = `, `memcpy(s->mat, ...)`, s->body, s->f4c).
                 // 2026-12-19 (iteration 273): StageSign, m_target = body, unk4c = drag (previous lines `U40A7B0Owner* s = new U40A7B0Owner;`,
                 // `s->m_target = new CarBody(...)`, `s->m_target->SetCollision2(...)`, `s->m_target->position = ...`, `s->unk4c = 1.45f;`: commit bf7c959).
@@ -662,7 +661,7 @@ Stage::Stage(int a, int b, int c, int d)
                 s->drag = 1.45f;
                 s->Sync();
                 signs.push_back(s);
-            } else if (_strnicmp(p->name.c_str(), "checkpoint", 10) == 0) {
+            } else if (strnicmp(p->name.c_str(), "checkpoint", 10) == 0) {
                 // 2026-12-15 (iteration 240): U40A7B0Owner (was StSign: `*(ScenePoint*)s->pos = `, `memcpy(s->mat, ...)`, s->body, s->f4c).
                 // 2026-12-19 (iteration 273): StageSign, m_target = body, unk4c = drag (previous lines `U40A7B0Owner* s = new U40A7B0Owner;`,
                 // `s->m_target = new CarBody(...)`, `s->m_target->SetCollision3(...)`, `s->m_target->position = ...`, `s->unk4c = 1.45f;`: commit bf7c959).
@@ -763,12 +762,12 @@ Stage::Stage(int a, int b, int c, int d)
         if (p->type == 1) {
             MeshNode* mesh = ((ModelObject*)p)->meshes.At(0); // 2026-12-15 (iteration 237): was StModelNode
             if (mesh->extraCount == 0) {
-                StageLog("FATAL ERROR: collision mesh %s has no vertices.", p->name.c_str());
+                DebugLogStub("FATAL ERROR: collision mesh %s has no vertices.", p->name.c_str());
                 // 2026-12-24 (tools/linkcheck.py): the ThrowInfo behind every throw here names .?AVruntime_error@std@@; was std::logic_error. Previous lines: commit acb60c81.
                 throw std::runtime_error(std::string("collision mesh %s has no vertices", p->name.c_str()));
             }
             if (mesh->polyCount == 0) {
-                StageLog("FATAL ERROR: collision mesh %s has no triangles.", p->name.c_str());
+                DebugLogStub("FATAL ERROR: collision mesh %s has no triangles.", p->name.c_str());
                 throw std::runtime_error(std::string("collision mesh %s has no triangles", p->name.c_str()));
             }
             (p)->SetBaked(1);
@@ -776,7 +775,7 @@ Stage::Stage(int a, int b, int c, int d)
             m->Update();
             m->p->BuildTree(kTreeMinTriangles);
             if (m->p->pad24 == 0)            // 2026-12-15 (iteration 239): was ((StColTreeStats*)m->tree)->unk24
-                StageLog("ERROR: collision mesh %s has degenerate triangles.", p->name.c_str());
+                DebugLogStub("ERROR: collision mesh %s has degenerate triangles.", p->name.c_str());
             StageLoader* cell = Cell(&p->boundsA.c.x);
             cell->colModels.push_back(m);
             colModels.push_back(m);
@@ -1412,9 +1411,9 @@ void Stage::LoadEffect(MeshChunk* mesh)
     Stage& st = *(Stage*)this;                         // the effect loader is called on the whole Stage (this is its scene base's owner)
 #endif
     int kind = mesh->material->effectKind;
-    if (_stricmp("waterfall_1", mesh->material->name.c_str()) == 0) kind = 2;
-    else if (_stricmp("waterfall_2", mesh->material->name.c_str()) == 0) kind = 3;
-    else if (_stricmp("water", mesh->material->name.c_str()) == 0) kind = 6;
+    if (stricmp("waterfall_1", mesh->material->name.c_str()) == 0) kind = 2;
+    else if (stricmp("waterfall_2", mesh->material->name.c_str()) == 0) kind = 3;
+    else if (stricmp("water", mesh->material->name.c_str()) == 0) kind = 6;
 
     Sprite* m = mesh->material;
 
@@ -1600,7 +1599,7 @@ static __forceinline void SetTint(float* c, float r, float g, float b, float a) 
 // string::replace(iterator, iterator, const char*, const char*), the instance Stage::InitEnvironment (above) calls.
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
-void __cdecl StageLog(const char*, ...) {}
+// 2026-12-24 (iteration 348): StageLog was DebugLogStub (include/rallytrophy.h): the original's body is one of the inline ones (0x402c90). Previous lines: commit 136fa465.
 
 // FUNCTION: RALLYTROPHY 0x4144e0
 // SYMBOL: ?DeleteNode@?$List@PAVSprite@@@@QAEXPAUNode@1@@Z
@@ -1786,7 +1785,7 @@ void Stage::CollectNearPoint(TriCollector* out, SceneSphere* pos)
     for (int i = 0; i < (int)lists.c.size(); i++) {
         ColHolder* holder = (ColHolder*)lists.c[i];
         if (pos->Contains(&holder->box.c.x, holder->box.d)) {
-            TriMesh* mesh = (TriMesh*)holder->p;
+            ColModel* mesh = holder->p;
             out->Gather(mesh);
         }
     }
@@ -1812,7 +1811,7 @@ void Stage::CollectInSphere(TriCollector* out, SceneSphere* sph)
         float r = sph->radius;
         r += holder->box.d;
         if (dist2 <= r * r) {
-            TriMesh* mesh = (TriMesh*)holder->p;
+            ColModel* mesh = holder->p;
             out->Gather(mesh);
         }
     }
@@ -2187,7 +2186,9 @@ void Stage::LoadConfig(const char* path)
         Vec3 v;
         for (i = 0; i < 10; i++) {
             g_cpuFtcSplitKey[FTC_SPLIT_KEY_DIGIT] = (char)(i + '0');
-            v = cfg.GetVector3("CPUFTCSplit0");
+            // 2026-12-24 (iteration 348): bug fix, the patched name itself (0x4f3bc8, below 0x4f3bd8). A literal "CPUFTCSplit0" / "CPUSplit0" stood here, so the
+            // linked program would have read split 0 ten times; match.py and reloccheck.py cannot see it, the text is the same.
+            v = cfg.GetVector3(g_cpuFtcSplitKey);
             switch (level) {
             case DIFFICULTY_NOVICE:
                 aiBaseTimes[i] = RoundF(v.x * 1000.0f);
@@ -2212,7 +2213,7 @@ void Stage::LoadConfig(const char* path)
         Vec3 v;
         for (i = 0; i < 10; i++) {
             g_cpuSplitKey[SPLIT_KEY_DIGIT] = (char)(i + '0');
-            v = cfg.GetVector3("CPUSplit0");
+            v = cfg.GetVector3(g_cpuSplitKey);
             switch (level) {
             case DIFFICULTY_NOVICE:
                 aiBaseTimes[i] = RoundF(v.x * 1000.0f);
@@ -2949,12 +2950,9 @@ int SceneSphere::Contains(const float* p, float extra) const
 // 2026-12-24 (iteration 343): 0x4143e0, 0x414420 and 0x414460 are vector members emitted by unk_40c790.cpp (their markers are there). Previous lines: commit 34835ac4.
 
 // FUNCTION: RALLYTROPHY 0x414480
-// 2026-12-24 (iteration 343): std::string::_Nullstr(); its static is the zero byte at 0x4e1344.
-const char* __cdecl StringNullstr()
-{
-    static const char c = 0;
-    return &c;
-}
+// SYMBOL: ?_Nullstr@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@CAPBDXZ
+// std::string::_Nullstr(), emitted by this file; its static is the zero byte at 0x4e1344.
+// 2026-12-24 (iteration 348): was a second copy of it, StringNullstr(). Previous lines: commit 136fa465.
 
 // 2026-12-24 (iteration 343): 0x4144e0 is marked in src/unk_40c790.cpp, whose object emits the instance (include/list.h). Previous lines: commit 8124cf5a.
 

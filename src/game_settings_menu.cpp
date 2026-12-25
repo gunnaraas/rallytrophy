@@ -95,7 +95,8 @@ public:
 // and H2c_RAISE are gone: LoadLayout is twelve plain push_backs on the real vector. push_back expands insert (64 nodes) only from the eleventh
 // rectangle on, because the inline budget left per remaining site first reaches 64 there; that needs the mode accessors and the list accessor
 // MenuScreen::GetItems in the ten Disable lines (146 sites, 3897 nodes). Previous lines and the attempts: commit 0a468f49.
-// Moves item n up by 42 design pixels.
+// Moves item n up by 42 design pixels. 2026-12-24 (iteration 348): the original reads H2b_step (0x4e1560) here; with that name the inline budget
+// changes and LoadLayout is one byte longer, so the literal stays (one constant too many in this object).
 #define RAISE_ITEM(n) \
     m_items[n]->SetTopLeft(Vec2(m_items[n]->GetTopLeft().x, m_items[n]->GetTopLeft().y - 42.0f)); \
     m_items[n]->SetBottomRight(Vec2(m_items[n]->GetBottomRight().x, m_items[n]->GetBottomRight().y - 42.0f))

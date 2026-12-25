@@ -329,3 +329,8 @@ void MeshSet::Interp(float t)
 // FUNCTION: RALLYTROPHY 0x4027f0
 // SYMBOL: ??0runtime_error@std@@QAE@ABV01@@Z
 // std::runtime_error copy constructor
+
+// FUNCTION: RALLYTROPHY 0x402c90
+// SYMBOL: ??1Vec3@@QAE@XZ
+// Vec3's empty destructor, written out behind the guard pair above; the linker put all empty inline functions of the program here.
+// 2026-12-24 (iteration 348): was an empty DebugLogStub() of src/hash_map.cpp.
