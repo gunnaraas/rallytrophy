@@ -8,7 +8,8 @@
 // ShadowCaster hierarchy (SceneNode + 0x54 bytes, vtables 0x4e2a28 / 0x4e2a4c / 0x4e2a70).
 // Three members with empty destructors (unwind states 1-3 of the ctor: this+0x128, +0x138, +0x148).
 // 2026-12-24 (iteration 342): these are the lights, no shadow casters: from 0x124 on the kind and the fields of a D3DLIGHT8.
-struct LightColor4 { float v[4]; float& operator[](int i) { return v[i]; } ~LightColor4() {} };
+// 2026-12-25 (iteration 361): one class with the SceneColor of include/stage_scene.h (the same four floats and empty destructor); was LightColor4. Previous lines: commit a957b479.
+struct SceneColor { float v[4]; float& operator[](int i) { return v[i]; } ~SceneColor() {} }; // r, g, b, a
 class Light : public SceneNode {
 public:
     Light();                    // original: FUN_004ba440
@@ -20,8 +21,8 @@ public:
     // 2026-12-23 (iteration 323): was `ShadowVec4 q128;` (commit 1a3dffb7); the Stage copies its light colour here as one Vec3.
     Vec3 color;                        // 0x128
     float colorAlpha;                  // 0x134
-    LightColor4 specular;               // 0x138
-    LightColor4 ambient;                // 0x148
+    SceneColor specular;               // 0x138
+    SceneColor ambient;                // 0x148
     float range, falloff, attenuation0, attenuation1, attenuation2, theta, phi, intensity;
 };
 class DirectionalLight : public Light {

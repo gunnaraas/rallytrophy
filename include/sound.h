@@ -157,6 +157,9 @@ struct SoundSource {
     void SetRange(float nearDist, float farDist); // 0x49b840
     void SetPosition(const Vec3* p);      // 0x49b880
     float GetPriority() const { return priority; }
+    // fakematch: 2026-12-25 (iteration 361): GetSample is an accessor of ours with one user, ~Stage (0x40ebc0): the member itself is 4 bytes off there, because the
+    // original loads the sample before g_soundSystem. Game::Release and CarSounds are exact with and without it.
+    Sample* GetSample() const { return sample; }
     Sample* sample;   // 0x0
     int voice;        // 0x4: index into the voice list, or -1
     bool registered;  // 0x8: in the sound system's 2D or 3D source list

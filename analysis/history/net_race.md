@@ -96,3 +96,19 @@ Handles one race message; returns its size.
 // Merge review 2026-12-09: the kept `peer` and `id` locals are one-use temps (steering, function not exact); without them
 // (only `Player* player` hoisted) it is 144 lines, worse than the current 124, so the source is unchanged. Steered variant:
 // analysis lead file not in repo (scratch leads/servicenetwork_4831c0_10lines.cpp, 1898 bytes, 164 differing, 10 lines).
+
+## 0x4831c0 `void NetRace::ServiceNetwork()`, 2026-12-25 (iteration 361)
+
+Lines above the function until iteration 361 (exact since iteration 122):
+
+// 2026-12-09 iteration 122 (rung 3b): EXACT. Why it matches: the name is copied with memcpy into message.name and then
+// memcpy'd from message.name into player->unk1830 (the original's order: load name[0], store it into the message, load name[1];
+// the stack copy is then forwarded to the player stores), the host loop index is loop-local, plus the iteration-121 steering
+// tagged `fakematch:` below (do/while(0) chat wrapper for the cached zero register, one-use peer/id locals, int temps for the
+// BYTE message fields). Without any one of them: do/while 1939 bytes, peer 11 bytes, int temps 45 bytes, id 87 bytes differ.
+
+The do/while(0) is gone. An empty `do { } while (0);` in front of the player check was exact too, so only a block boundary before the guard was missing.
+`if (removalAllowed && m_removed.size() > 0)` in place of two nested ifs supplies it. Not exact (insdiff lines): plain guard with the nested ifs 159; the check
+as an inline member 159; the removal as an inline member 493 to 583; NetSession::SendTo(id, data, size, ...) as an inline helper 441.
+Still needed: the `peer` local of the player check (without it 8 lines: the original reads g_netSession before `message.id = ...`, so a statement
+of its own reads it there) and `id` in the clock loop (11 forms without it: 42 to 97 lines). `local` is not needed but harmless.

@@ -171,3 +171,11 @@ std::string stand-ins (all retired since):
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 ```
+
+## include/car_select_menu.h, SelectedCar() and SelectedAutomaticGears(), 2026-12-25 (iteration 361)
+
+The tag until iteration 361. It knew one user; 0x433bc0 (src/game.cpp) needs the accessors as well, so they are no longer a spelling for one place.
+
+```
+    // fakematch: 2026-12-16 (iteration 246 merge): inline accessors kept because Game::StartRace (exact) goes 2456 -> 2444 B with direct member access; no out-of-line copy exists in the binary.
+```

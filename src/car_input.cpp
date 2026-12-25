@@ -321,19 +321,22 @@ struct IC_Car {
 };
 #endif
 
-#define BITS(x) (*(int*)&(x))
 
 // 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h.
 #include "float_to_int.h"
+
+// The bits of a float, for the integer compares of the original (as in trace_ray.cpp and triangle_math.cpp).
+static inline int FloatBits(const float& f) { return *(const int*)&f; }
 
 // FUNCTION: RALLYTROPHY 0x458b30
 // The FloatToInt() helper must be used (not raw __asm fld/fistp blocks): inline asm in the body changes VC6's
 // register
 // choice (car leaves ebx); use plain `timerA -= dtMs; timerB -= dtMs;` with the bools in-block.
+// 2026-12-25 (iteration 361): the spring lengths come through CarSpring::Length(), the pedals and the steering go out through setters of Car, the bits through
+// FloatBits (was a macro); the three comma expressions `(0, value)` and three locals are gone. Previous lines: commit a957b479.
 // History: analysis/history/car_input.md
-void CarInput::Update(Car* carPtr, int dtMs, int flag)
+void CarInput::Update(Car* car, int dtMs, int flag)
 {
-Car* car = carPtr;
     float dt = dtMs * kMsToSeconds;
     feedback = feedback - dt * 0.7f;
     float lim = car->maxStrength;
@@ -341,9 +344,9 @@ Car* car = carPtr;
         float l2 = car->maxStrength;
         feedback = l2;
     }
-    if (BITS(feedback) < 0) {
+    if (FloatBits(feedback) < 0) {
         feedback = 0;
-    } else if (BITS(feedback) > 0x3f800000) {
+    } else if (FloatBits(feedback) > 0x3f800000) {
         feedback = 1.0f;
     }
     step = 0;
@@ -370,16 +373,14 @@ Car* car = carPtr;
             } else if (w < 0) {
                 w = 0;
             }
-            // fakematch: 2026-12-25 (iteration 359, untagged until now): the comma makes the value a copy of its own; without it 776 of 1393 bytes differ and 3 are missing.
-            float x = (0, car->spring[1].length);
+            float x = car->spring[1].Length();
             float lateral = (car->spring[1].rest - x) * car->spring[1].springConst;
-            if (BITS(x) < BITS(car->spring[1].limit)) {
+            if (FloatBits(x) < FloatBits(car->spring[1].limit)) {
                 lateral += (car->spring[1].limit - x) * car->spring[1].bumperConst;
             }
-            // fakematch: 2026-12-25 (iteration 359, untagged until now): the comma makes the value a copy of its own; without it 726 of 1393 bytes differ and 3 are missing.
-            float y = (0, car->spring[0].length);
+            float y = car->spring[0].Length();
             float lateral2 = (car->spring[0].rest - y) * car->spring[0].springConst;
-            if (BITS(y) < BITS(car->spring[0].limit)) {
+            if (FloatBits(y) < FloatBits(car->spring[0].limit)) {
                 lateral2 += (car->spring[0].limit - y) * car->spring[0].bumperConst;
             }
             float d = lateral2 - lateral;
@@ -480,25 +481,23 @@ Car* car = carPtr;
     } else {
         handbrake = handbrake - kHandbrakeFall * dt;
     }
-    if (BITS(throttle) < 0) {
+    if (FloatBits(throttle) < 0) {
         throttle = 0;
-    } else if (BITS(throttle) > 0x3f800000) {
+    } else if (FloatBits(throttle) > 0x3f800000) {
         throttle = 1.0f;
     }
-    if (BITS(brake) < 0) {
+    if (FloatBits(brake) < 0) {
         brake = 0;
-    } else if (BITS(brake) > 0x3f800000) {
+    } else if (FloatBits(brake) > 0x3f800000) {
         brake = 1.0f;
     }
-    if (BITS(handbrake) < 0) {
+    if (FloatBits(handbrake) < 0) {
         handbrake = 0;
-    } else if (BITS(handbrake) > 0x3f800000) {
+    } else if (FloatBits(handbrake) > 0x3f800000) {
         handbrake = 1.0f;
     }
     if (steerAnalog) {
-        // fakematch: 2026-12-25 (iteration 359, untagged until now): the comma makes the value a copy of its own; without it 22 of 1393 bytes differ.
-        car->steerAnalog = (0, steering);
-        car->analog = 1;
+        car->SetSteering(steering);
     } else {
         float s = 0;
         if (steerLeft) {
@@ -510,16 +509,14 @@ Car* car = carPtr;
         car->steerDigital = s;
         car->analog = 0;
     }
-    float th = throttle;
-    float hb = handbrake;
-    car->throttle = th;
+    car->SetThrottle(throttle);
     car->SetBrake(brake);
-    car->handbrake = hb;
+    car->SetHandbrake(handbrake);
     if (flag == 0) {
         if (automaticGears) {
-            ShiftGears(carPtr, dt);
+            ShiftGears(car, dt);
         } else {
-            ApplyGearRequests(carPtr, dt);
+            ApplyGearRequests(car, dt);
         }
     }
 }

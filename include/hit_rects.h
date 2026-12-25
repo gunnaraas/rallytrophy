@@ -11,6 +11,8 @@
 // `*(HudPoint*)&config.GetVector2(key)` gives (measured with tools/c2trace; this one gives 19).
 // 2026-12-24 (iteration 344): Config::GetVector2 returns a Vec2 (HudPoint) now, so `config.GetVector2(key)` alone is the point. The nine loaders need 6 nodes per
 // point more than that (measured: 5 rectangles, 915 against 975 nodes), so the spelling keeps the node count. Previous line: commit dcdc8784.
+// 2026-12-25 (iteration 361): measured on all nine: the original has 173 nodes per rectangle (Game::LoadMainMenuLayout, 7 rectangles, needs more than 172 when its
+// `name` local goes; GraphicsMenu::LoadLayout, 25, needs less than 174). A plain block has 153, this macro 172. The missing 20 make no code and are not in 1.00 as a log.
 #define LAYOUT_POINT(key) (*reinterpret_cast<Vec2*>(const_cast<float*>(&(&config.GetVector2(key).x)[0])))
 
 #define ADD_HIT_RECT(rect, list, name) \

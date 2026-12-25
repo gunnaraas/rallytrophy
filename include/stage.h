@@ -341,7 +341,8 @@ public:
     StRecVec<StRecord48> recs9f0;           // 0x9f0
 #endif
     int trackRecording;                     // 0x9e8: CollectVisible adds a track point each frame while set
-    TrackObj* trackObj;                     // 0x9ec: the recorded object (its body at +0x24)
+    // 2026-12-25 (iteration 361): the Car (was the view TrackObj: AddPoint reads its body 0x24 and the matrix 0x60 of that).
+    class Car* trackObj;                    // 0x9ec: the recorded car
     std::vector<TrackPoint> trackPoints;              // 0x9f0
     float trackLength;                      // 0xa00  2026-12-24 (iteration 342): was an int holding a float's bits
     int resetPointCount;                             // 0xa04

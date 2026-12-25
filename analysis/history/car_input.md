@@ -13,3 +13,29 @@ Pass 2026-12-03 (overnight, size gap 1394 vs 1393, no change, ~35 cycles): the o
 the body were FloatToInt() calls: inline asm written directly in the function changed VC6's global register choice
 (car out of ebx) as soon as dtMs was loaded once; with the helper the plain `timerA -= dtMs; timerB -= dtMs;` form and
 in-block bools give the original, so the volatile dtMs read and the `bool* pa = &fireA` pad are gone.
+
+## 0x458b30 `void CarInput::Update(Car* car, int dtMs, int flag)`, 2026-12-25 (iteration 361)
+
+Until iteration 361 three values were copied with a comma expression:
+
+```
+            // fakematch: 2026-12-25 (iteration 359, untagged until now): the comma makes the value a copy of its own; without it 776 of 1393 bytes differ and 3 are missing.
+            float x = (0, car->spring[1].length);
+            float lateral = (car->spring[1].rest - x) * car->spring[1].springConst;
+            if (BITS(x) < BITS(car->spring[1].limit)) {
+                lateral += (car->spring[1].limit - x) * car->spring[1].bumperConst;
+            }
+            // fakematch: 2026-12-25 (iteration 359, untagged until now): the comma makes the value a copy of its own; without it 726 of 1393 bytes differ and 3 are missing.
+            float y = (0, car->spring[0].length);
+            float lateral2 = (car->spring[0].rest - y) * car->spring[0].springConst;
+            if (BITS(y) < BITS(car->spring[0].limit)) {
+                lateral2 += (car->spring[0].limit - y) * car->spring[0].bumperConst;
+            }
+        // fakematch: 2026-12-25 (iteration 359, untagged until now): the comma makes the value a copy of its own; without it 22 of 1393 bytes differ.
+        car->steerAnalog = (0, steering);
+        car->analog = 1;
+```
+
+What was missing is a value of its own for each, as an inlined accessor or an argument gives: CarSpring::Length() and Car::SetSteering(). Length() is exact only with the bits
+read through `FloatBits(const float&)` (as trace_ray.cpp has it): 132 insdiff lines with the macro on the local, 138 with a by-value FloatBits. The copies `th` and `hb` of the
+throttle and the handbrake went the same way (SetThrottle, SetHandbrake; plain member copies 20 lines), and `Car* car = carPtr` was not needed.

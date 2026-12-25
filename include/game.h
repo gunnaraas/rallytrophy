@@ -214,9 +214,9 @@ public:
     SoundSource soundSelect;           // 0x139294 (0x11)
     SoundSource soundBack;             // 0x139304 (0x12)
     SoundSource soundLimit;            // 0x139374 (0x13)
-    CarTextureCache textures1;         // 0x1393e4 (0x14)
-    CarTextureCache textures2;         // 0x139404 (0x15)
-    CarModelCache models;              // 0x139424 (0x16)
+    TextureCacheState textures1;       // 0x1393e4 (0x14)
+    TextureCacheState textures2;       // 0x139404 (0x15)
+    ModelCacheState models;            // 0x139424 (0x16)
     std::vector<UIRect*> rects;        // 0x139460 (0x17)
     UIRect* yesRect;                   // 0x139470
     UIRect* noRect;                    // 0x139474

@@ -111,14 +111,14 @@ void Stage::AddPoint()
     // 2026-12-23 (iteration 322): Stage::trackPoints is a std::vector<TrackPoint>. Previous lines: commit 0ef44b3d.
     int n = trackPoints.size();
     int i = n - 1;
-    TrackBody* body = trackObj->body;
-    Vec3 pos(body->m.translation());
+    CarBody* body = trackObj->body;
+    Vec3 pos(body->world.translation());
     TrackPoint* p = trackPoints.begin();
     Vec3 d = pos - p[i].matrix.translation();
     if (d.SquaredLength() > 100.0f) {
         TrackPoint tp;
         tp.index = n;
-        memcpy(&tp, &trackObj->body->m, 0x40);
+        memcpy(&tp, &trackObj->body->world, 0x40);
         tp.distance = d.Length() + trackPoints[i].distance;
         trackPoints.push_back(tp);
     }

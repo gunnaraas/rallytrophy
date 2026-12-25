@@ -156,7 +156,7 @@ public:
     // 2026-12-16 (iteration 246): was `int unk248;` (Layout cast it to NetRace* for ServiceNetwork)
     NetRace* net;                      // 0x248: the network race (Run), serviced every frame by Frame
     // 2026-12-16 (iteration 246): the chosen car and its two-valued option, read by Game after Start (were GameScreen59E4::SelectedClass / SelectedValue)
-    // fakematch: 2026-12-16 (iteration 246 merge): inline accessors kept because Game::StartRace (exact) goes 2456 -> 2444 B with direct member access; no out-of-line copy exists in the binary.
+    // 2026-12-25 (iteration 361): evidence in two functions: Game::StartRace 0x433220 (860 instruction lines off with the members themselves) and 0x433bc0 (281).
     int SelectedCar() { return cars[carSel[0]].car; }
     int SelectedAutomaticGears() { return automaticGears; }
 };

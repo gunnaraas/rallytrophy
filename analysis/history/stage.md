@@ -301,3 +301,31 @@ static inline void ReleaseSample(const SoundSource* source)
     }
 }
 ```
+
+## 0x40ebc0 `Stage::~Stage()`, 2026-12-25 (iteration 361)
+
+Until iteration 361, for the ambient track and for each ambient event:
+
+```
+        // fakematch: 2026-12-25 (iteration 357): a local used once (`ambientTrack->sample` in the call is 4 bytes off). The helper ReleaseSample that held it
+        // is written out: without its call the function has the inline budget that two extra tests of particleSprites had to supply.
+        Sample* sample = ambientTrack->sample;
+        g_soundSystem->ReleaseSample(sample);
+static inline void ReleaseEvent(const AmbientSound& event) { g_soundSystem->ReleaseSample(event.eventSample); }
+```
+
+SoundSource::GetSample() in place of the local makes both unnecessary: the call `ReleaseSample(ambientTrack->GetSample())` is exact, and then so is
+`ReleaseSample(ambient[k].eventSample)`. Not exact (insdiff lines): the member in both calls 8; the local with the plain event call 24; an accessor for eventSample 182;
+the event through a named reference or pointer 24.
+
+## Stage::LoadConfig 0x411600: the tie after the accessors of 2026-12-25 (iteration 361)
+
+The accessors GetSample (SoundSource), Length, SetThrottle, SetHandbrake and SetSteering (Car) moved the first literal of LoadConfig to residue 50 (exact at 31 and 36).
+Settled by cleanup, no declaration added:
+
+- the views TrackObj and TrackBody were the Car and its CarBody (Stage::trackObj, AddPoint 0x4149d0): 24 symbols less;
+- LightColor4 (include/light.h) and SceneColor (include/stage_scene.h) are one class: 15 less;
+- stage.cpp included <string> before race.h, which includes it, and stage_grid.h, of which nothing is left in use: 41 and 1 less;
+- the second names CarModelCache and CarTextureCache are gone from include/car.h: 1 less each. SetupDlgProc 0x4a2440 needed the second one.
+
+XformT of stage.cpp is a copy of X87XformT (include/x87_xform.h); using that one takes 6 symbols, for a later round.
