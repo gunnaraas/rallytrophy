@@ -15,6 +15,7 @@ matching maps, compiler notes, and the active work queue are under
 - [String inventory](analysis/strings.md): strings grouped by subsystem.
 - [Data formats](analysis/data-formats.md): observed game file structures.
 - [File formats](formats/README.md): every format the game reads or writes, from the source, proved by readers on all real files.
+- [Porting guide](porting/README.md): what a rewrite for other systems must know: timing, floating point, physics, AI, platform interfaces, quirks.
 
 ## Subsystem analysis
 
