@@ -23,8 +23,7 @@ ChunkList::~ChunkList() {}
 void ChunkList::AddFlagged(MeshModel* model)
 {
     for (unsigned i = 0; i < model->chunks.size(); i++) {
-        MeshChunk* c = model->chunks[i];
-        if (c->material->flags & 0x100) items.push_back(model->chunks[i]);
+        if (model->chunks[i]->material->flags & 0x100) items.push_back(model->chunks[i]);
     }
 }
 
@@ -47,6 +46,7 @@ struct V3Sub { float x, y, z; float* Sub(float* out, const float* o) const; }; /
 #endif
 
 // 2026-12-24 (iteration 348): the helpers of the exact form. Previous lines (DotZYX and two retired Set3 texts): commit 136fa465.
+// fakematch: 2026-12-25 (iteration 363, untagged until now): __forceinline of Dot and SetInverseTranslation: as plain inline Update is 1670 and 1494 bytes long instead of 1750.
 static __forceinline float Dot(const MatrixRow& a, const MatrixRow& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
 
 // The translation of the inverse of a rigid transform: minus the position in the frame of m's rows.
@@ -58,14 +58,14 @@ static __forceinline void SetInverseTranslation(MatrixRow& out, const SceneTrans
 }
 
 // The inverse of a rigid transform.
-static __forceinline void SetInverse(SceneTransform& out, const SceneTransform& m)
+static inline void SetInverse(SceneTransform& out, const SceneTransform& m)
 {
     out.SetInverseOf(m);
     SetInverseTranslation(out.position, m);
 }
 
 // Scales a row's u and v; u by half as much as v.
-static __forceinline void ScaleUV(float* row, float k)
+static inline void ScaleUV(float* row, float k)
 {
     row[0] = row[0] * k * 0.5f;
     row[1] = row[1] * k;
@@ -104,6 +104,7 @@ void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre,
     X87XformT(&w.x, centre, &body->local.right.x, &body->position.x);
     // axes: the light's frame, rows right, up, view direction and eye position (inverted like the matrices above)
     SceneTransform axes, invAxes, clip, q;
+    // fakematch: 2026-12-25 (iteration 363, untagged until now): the reference `eye`, as `view` above; with cam->position at the two reads 14 bytes differ.
     const Vec3& eye = cam->position;
     axes.forward = w - eye;
     axes.forward.Normalize();

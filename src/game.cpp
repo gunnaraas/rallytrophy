@@ -641,14 +641,6 @@ static ConfigKey g_demoKeys[9] = {
     { "Demo3Car", CONFIG_INT }, { "Demo3Track", CONFIG_INT }, { "Demo3Stage", CONFIG_INT },
 };
 
-// Sets all four components of a colour/scale quad of a sprite (inline in the original: four consecutive stores).
-static inline void G4_Quad(float* v, float f)
-{
-    v[0] = f;
-    v[1] = f;
-    v[2] = f;
-    v[3] = f;
-}
 
 
 // FUNCTION: RALLYTROPHY 0x431c50
@@ -727,18 +719,18 @@ void Game::CreateUiResources()
     menuItems->flags = 2;
     menuItems->materialSources = 0xf;
     menuItems->srcBlend = 5;
-    G4_Quad(menuItems->emissive, 1.0f);
+    Sprite::SetColor(menuItems->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
     menuItems->destBlend = 6;
-    G4_Quad(menuItems->diffuse, 1.0f);
+    Sprite::SetColor(menuItems->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
     menuItems->alphaOp = 2;
 
     Sprite* pace = new Sprite();
     pace->texture = new Texture("data/global/overlay/pacenotes.tga", 0x41, 1);
     pace->texture->Upload(g_renderDevice);
-    G4_Quad(pace->emissive, 1.0f);
+    Sprite::SetColor(pace->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
     pace->flags = 2;
     pace->materialSources = 0xf;
-    G4_Quad(pace->diffuse, 1.0f);
+    Sprite::SetColor(pace->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
     pace->srcBlend = 5;
     pace->destBlend = 6;
     pace->alphaOp = 4;
@@ -750,9 +742,9 @@ void Game::CreateUiResources()
     flags->flags = 2;
     flags->materialSources = 0xf;
     flags->srcBlend = 5;
-    G4_Quad(flags->emissive, 1.0f);
+    Sprite::SetColor(flags->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
     flags->destBlend = 6;
-    G4_Quad(flags->diffuse, 1.0f);
+    Sprite::SetColor(flags->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
     flags->alphaOp = 2;
 
     sureBox = new Sprite();
@@ -761,9 +753,9 @@ void Game::CreateUiResources()
     sureBox->flags = 2;
     sureBox->materialSources = 0xf;
     sureBox->srcBlend = 5;
-    G4_Quad(sureBox->emissive, 1.0f);
+    Sprite::SetColor(sureBox->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
     sureBox->destBlend = 6;
-    G4_Quad(sureBox->diffuse, 1.0f);
+    Sprite::SetColor(sureBox->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
     sureBox->alphaOp = 2;
 
     Vec2 p1;
@@ -825,8 +817,8 @@ void Game::CreateUiResources()
     meters->colorOp = 2;
     meters->alphaOp = 2;
     meters->materialSources = 0xf;
-    G4_Quad(meters->emissive, 1.0f);
-    G4_Quad(meters->diffuse, 1.0f);
+    Sprite::SetColor(meters->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
+    Sprite::SetColor(meters->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
     meters->flags = 2;
 
     indicators = new Sprite();
@@ -837,8 +829,8 @@ void Game::CreateUiResources()
     indicators->colorOp = 2;
     indicators->alphaOp = 2;
     indicators->materialSources = 0xf;
-    G4_Quad(indicators->emissive, 0.0f);
-    G4_Quad(indicators->diffuse, 1.0f);
+    Sprite::SetColor(indicators->emissive, 0.0f, 0.0f, 0.0f, 0.0f);
+    Sprite::SetColor(indicators->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
     indicators->flags = 2;
 
     gearFonts = new Sprite();
@@ -849,8 +841,8 @@ void Game::CreateUiResources()
     gearFonts->colorOp = 2;
     gearFonts->alphaOp = 2;
     gearFonts->materialSources = 0xf;
-    G4_Quad(gearFonts->emissive, 0.0f);
-    G4_Quad(gearFonts->diffuse, 1.0f);
+    Sprite::SetColor(gearFonts->emissive, 0.0f, 0.0f, 0.0f, 0.0f);
+    Sprite::SetColor(gearFonts->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
     gearFonts->flags = 2;
 
     service.LoadTextures(this);
@@ -1285,9 +1277,11 @@ public:
 
 // 2026-12-23 (iteration 321): the menu's choice read through accessors (header wish: TrackSelectMenu members). A value from an accessor is a register
 // web of its own: StartRace needs it for the stage (its one-use local `picked` is retired), RunArcade for the rally.
+// fakematch: 2026-12-25 (iteration 363, untagged until now): the two accessors are ours; with the member curStage StartRace is 2452 bytes long instead of 2435, with curRally 1096 bytes of RunArcade differ.
 static inline int SelectedRally(const TrackSelectMenu& tracks) { return tracks.curRally; }
 static inline int SelectedStage(const TrackSelectMenu& tracks) { return tracks.curStage; }
 // 2026-12-24 (iteration 344): the tyres of a leg (0 or 1) of an arcade rally (1 to 5); inferred from the register its value has in RunArcade. Previous lines: commit fe3d8011.
+// fakematch: 2026-12-25 (iteration 363, untagged until now): ours and used once; the table read written out gives 12 differing bytes in RunArcade.
 static inline int ArcadeTyres(int rally, int leg) { return g_arcadeTyreDynamics[rally - 1].leg[leg]; }
 
 // FUNCTION: RALLYTROPHY 0x433220
@@ -1534,11 +1528,10 @@ int Game::StartRace()
                 race.m_rally = rally;
                 race.m_stageNumber = first;
                 ReleaseFrontEnd();
-                RaceSession* s = &session;
-                s->EmptyStub();
-                int result = s->Run(&race, 0, a, b);
+                session.EmptyStub();
+                int result = session.Run(&race, 0, a, b);
                 race.RestoreSnapshots(1, 1);
-                s->Shutdown();
+                session.Shutdown();
                 if (g_race.relayRace && !(first & 1)) {
                     Player* lead = race.m_localPlayers[0];
                     if (lead->resultCount >= first) {
@@ -3095,6 +3088,7 @@ void Game::DrawBarStep(float x, float y, float size)
     uvs[1].x = uvs[2].x = 0.3f;
     uvs[2].y = uvs[3].y = 1.0f;
     color.value = 0xffffffff;
+    // fakematch: 2026-12-25 (iteration 363, untagged until now): the sum in two statements; `size + x` gives 42 differing bytes.
     float right = size;
     right += x;
     positions[0].x = positions[3].x = x;

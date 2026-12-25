@@ -76,3 +76,11 @@ Moved from the source on 2026-12-25 (iteration 361); plainer spellings with the 
 ```cpp
     Bal(1);
 ```
+
+Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the same bytes; the old lines of each place (commit d639a041):
+
+```cpp
+        InputDevice& entry = m_devices[i];
+// ----
+device->EnumEffects(AddEffectType, &entry, 0)
+```

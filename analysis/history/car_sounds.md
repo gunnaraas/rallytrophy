@@ -44,3 +44,11 @@ Moved from the source on 2026-12-25 (iteration 361); plainer spellings with the 
 ```cpp
         if (LengthSquared(d) < 100.0f) {
 ```
+
+Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the same bytes; the old lines of each place (commit d639a041):
+
+```cpp
+    const Vec3* pos = &body->position;
+// ----
+        Vec3 d(*pos);
+```

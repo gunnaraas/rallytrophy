@@ -44,3 +44,16 @@ Moved from the source on 2026-12-25 (iteration 361); plainer spellings with the 
 // ----
         v = (float)sqrt(s_body->vel.x * s_body->vel.x + s_body->vel.y * s_body->vel.y + s_body->vel.z * s_body->vel.z);
 ```
+
+Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the same bytes; the old lines of each place (commit d639a041):
+
+```cpp
+    Particle* nx = p->next;
+    g_particlePool.head = nx;
+// ----
+    const float* trans = (const float*)&s_body->position;
+    const float* mat = s_body->local.m;
+    const float* in = (const float*)&local;
+    float* out = (float*)&p->position;
+    X87XformT(out, in, mat, trans);
+```

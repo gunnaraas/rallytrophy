@@ -236,6 +236,7 @@ float __cdecl TraceNodeSweep(ModelObject* n)
                             continue;
                         float r = rec->circle.radius;
                         const Vec3& center = rec->circle.center;
+                        // fakematch: 2026-12-25 (iteration 363, untagged until now): the reference sd; with seg->dir at the two reads 10 bytes differ.
                         const Vec3& sd = seg->dir; d = DotZYX(sd, center); d = d - seg->dist;
                         if (!(-r <= d && d <= r + seg->len))
                             continue;

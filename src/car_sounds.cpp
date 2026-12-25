@@ -667,10 +667,9 @@ float SoundPitchCurve(float x, const SampleHolder* c)
 void Car::UpdateSurfaceSound()
 {
     int i;
-    const Vec3* pos = &body->position;
     PaceNote* z = stage->FindPaceNote(&body->position.x);
     if (z && z != lastPaceNote) {
-        Vec3 d(*pos);
+        Vec3 d(body->position);
         d -= z->position;
         d.y = 0;
         if (d.SquaredLength() < 100.0f) {

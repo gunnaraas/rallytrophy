@@ -478,6 +478,7 @@ Sample* SoundSystem::ReleaseSample(Sample* sample)
         }
         // fakematch (resolved 2026-12-24, iteration 340): ObjectList::Remove itself; the list by reference keeps its head in a register, as in
         // the original. Previous lines: commit 2e8ec187.
+        // fakematch: 2026-12-25 (iteration 363, untagged until now): a second name for m_samples; without it 404 bytes instead of 402.
         List<Sample*>& samples = m_samples;
         List<Sample*>::Node* node = samples.Find(sample);
         if (node) {

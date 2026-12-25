@@ -285,7 +285,6 @@ ConfigKey TyreKeys[270] = {
 
 char g_tireSetNumberText[32];  // 0x5093f8: _itoa scratch buffer for the set number
 
-static inline int Bal(int a) { return a + 1; }
 // fakematch: 2026-12-24 (iteration 340): one scale helper per field, its named factors give the original's operand orders; the natural
 // form is one `d[i] *= k[i]` per vector (32 bytes differ, operand orders only).
 static inline void ScaleZ(float* d, const float* k)
@@ -388,7 +387,8 @@ void Car::SetGearingPreset(int value)
     drivetrain.SetGearing(value);
 }
 
-static __forceinline void SetRestLength(CarSpring& spring, float rate)
+// fakematch: 2026-12-25 (iteration 363, untagged until now): the setter is ours and has one user; `spring[0].rest = frontRest[setup[2]]` and so on give 102 bytes instead of 111.
+static inline void SetRestLength(CarSpring& spring, float rate)
 {
     spring.rest = rate;
 }

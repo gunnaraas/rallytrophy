@@ -1077,15 +1077,13 @@ void Car::UpdateSteering(float dt)
     X87Cross(&w->local.m[0], &w->local.m[4], &w->local.m[8]);
 
     if (this->solidRearAxle) {
-        float* row2a = &this->wheel[2].local.m[0];
-        float* row3a = &this->wheel[3].local.m[0];
         float ang = atanf((this->wheel[2].position.y - this->wheel[3].position.y) /
                                 (this->wheel[2].position.x - this->wheel[3].position.x));
         float p = ang - this->rearCamberAngle;
-        row2a[0] = cosf(p);
+        this->wheel[2].local.m[0] = cosf(p);
         this->wheel[2].local.m[1] = sinf(p);
         float q = ang + this->rearCamberAngle;
-        row3a[0] = cosf(q);
+        this->wheel[3].local.m[0] = cosf(q);
         this->wheel[3].local.m[1] = sinf(q);
         this->wheel[2].local.up = CrossProduct(this->wheel[2].local.Row(2), this->wheel[2].local.Row(0));
         this->wheel[3].local.up = CrossProduct(this->wheel[3].local.Row(2), this->wheel[3].local.Row(0));
@@ -1185,14 +1183,13 @@ void Car::EndFrame()
     UpdateLights();
     UpdateVisuals(dtSec);
     Stage* stage = this->stage;
-    Vec3* position = &body->position;
-    ResetPoint* cp = stage->NearestResetPoint((Vec3*)position, 0);
+    ResetPoint* cp = stage->NearestResetPoint(&body->position, 0);
     if (cp) {
         {
             // 2026-12-24 (iteration 341): whole-vector operations and the squared distance in a variable (was StagePointCopy, now retired, and a
             // volatile store of z). Previous lines: commit a8c87605.
             Vec3 d = cp->position;
-            d -= *position;
+            d -= body->position;
             float distanceSq = d.SquaredLength();
             if (distanceSq < 100.0f) {
                 resetPoint = cp->index;
@@ -1396,6 +1393,7 @@ static inline void W5_AddForceAt(CarBody* b, const Vec3& f, const Vec3& p)
 {
     Vec3 arm;
     W6_AddTo(&b->force.x, f);
+    // fakematch: 2026-12-25 (iteration 363, untagged until now): the reference `centre`; with b->centre at the three reads 6 bytes of PhysicsStep differ, with `arm -= b->centre` 1942 bytes instead of 2002.
     const Vec3& centre = b->centre;
     arm.x = p.x - centre.x;
     arm.y = p.y - centre.y;
@@ -1433,6 +1431,7 @@ void Car::PhysicsStep(float dt)
     this->savedMatrix = b->local;
     W5_Copy(&this->savedPosition.x, b->position);
     b->dt = dt;
+    // fakematch: 2026-12-25 (iteration 363, untagged until now): the reference is read once; `b->force += gravity` gives 1974 bytes instead of 2002.
     Vec3& force = b->force;
     force += gravity;
     {

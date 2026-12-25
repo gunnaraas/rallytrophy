@@ -135,3 +135,5 @@ struct U40A7B0Target {
 // and SnowFall 0x474c50 are exact. Not here for that reason: CrossProduct (cross_product.h; +3 in the TUs without that
 // header: LoadConfig flips) and FUN_004b3dd0 (unk_4b3050.h / unk_49b8e0.cpp; +5 everywhere: the reactors flip).
 ```
+
+scene_object.h, 2026-12-25 (iteration 363): MatrixRow::Scale and MatrixRow::Normalize were __forceinline; as plain members every function has the same bytes (commit d639a041).

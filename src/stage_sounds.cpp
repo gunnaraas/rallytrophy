@@ -434,12 +434,11 @@ void Stage::AddSplit(PlaceObj* o)
         Vec3 ext;
     ext.z = 0.0f;
     ext.y = 0.0f;
-    // fakematch: 2026-12-25 (iteration 361, untagged until now): dst, pt1, pm1, pm, pt and pe are read once each, for the order of the asm operands; without them 24 bytes differ.
+    // fakematch: 2026-12-25 (iteration 361, untagged until now): dst, pt1, pm, pt and pe are read once each, for the order of the asm operands; without them 24 bytes differ.
     float* dst = &rec->start.x;
     ext.x = o->boundsMin.x;
     float* pt1 = &o->position.x;
-    float* pm1 = o->matrix;
-    PlaceTransform(&ext.x, pm1, dst, pt1);
+    PlaceTransform(&ext.x, o->matrix, dst, pt1);
     rec->start.y = o->position.y;
     ext.x = o->boundsMax.x;
     float* pm = o->matrix;

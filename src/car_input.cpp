@@ -339,6 +339,7 @@ void CarInput::Update(Car* car, int dtMs, int flag)
 {
     float dt = dtMs * kMsToSeconds;
     feedback = feedback - dt * 0.7f;
+    // fakematch: 2026-12-25 (iteration 363, untagged until now): lim and l2 both name maxStrength; without lim 1389 bytes instead of 1393, without l2 3 bytes differ, with lim for both 19.
     float lim = car->maxStrength;
     if (lim > feedback) {
         float l2 = car->maxStrength;
@@ -533,8 +534,7 @@ void CarInput::ShiftGears(Car* carPtr, float dt)
     shiftTimerUp = shiftTimerUp - dt;
     shiftTimerDown = shiftTimerDown - dt;
     if (reverseDigital) {
-        const Vec3& velocity = carPtr->body->vel;
-        if (velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z < 100.0f) {
+        if (carPtr->body->vel.SquaredLength() < 100.0f) {
             carPtr->drivetrain.ShiftTo(-1);
             shiftTimerUp = 0;
             shiftTimerDown = 0;

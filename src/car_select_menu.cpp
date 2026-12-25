@@ -80,9 +80,8 @@ Vec3 CarBody::PointVel(const Vec3& point)
 {
     Vec3 rel = point;
     rel -= centre;
-    float* o = &angVel.x;
     Vec3 r;
-    CrossAsm(&r.x, &rel.x, o);
+    CrossAsm(&r.x, &rel.x, &angVel.x);
     return r;
 }
 
@@ -462,6 +461,7 @@ int g_carOrder[22] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 13, 14, 15, 16, 17, 10, 
 // 2026-12-24 (iteration 342): declarations nothing used removed here. Previous lines: commit 5498de5a.
 
 // One-line std::string helpers used by RefreshUnits for every unit string.
+// fakematch: 2026-12-25 (iteration 363, untagged until now): both helpers are ours and serve RefreshUnits only; without SetText 1 byte differs, without AddText it is 1801 bytes long instead of 1800.
 static inline void SetText(std::string& s, const char* text) { s = text; }
 static inline void AddText(std::string& s, const char* text) { s += text; }
 

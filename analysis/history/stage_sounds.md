@@ -43,3 +43,11 @@ Moved from the source on 2026-12-25 (iteration 361); remaining replaced lines (h
 ```cpp
 static __forceinline int RoundF(float v)
 ```
+
+Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the same bytes; the old lines of each place (commit d639a041):
+
+```cpp
+    float* pm1 = o->matrix;
+// ----
+PlaceTransform(&ext.x, pm1, dst, pt1)
+```

@@ -555,15 +555,13 @@ int VidImage::Save(const char* name)
     h[14]=(unsigned char)height; h[15]=(unsigned char)(height>>8);
     h[17]=32;
     if (format<5) {
-        const int& h2 = height;
         Convert(3);
         h[16]=24;
         File f;
         if ((char)f.Open(name,0x82)) {
             f.Write(h,18);
             f.Write(s_tgaId,h[0]);
-            int n = h2 * width;
-            f.Write(data,n*3);
+            f.Write(data, width * height * 3);
             f.Close();
         }
     } else {
@@ -652,6 +650,7 @@ void BitmapOps::Downsample(int xShift, int yShift, int outputFormat)
     int shift = xShift + yShift;
     if (shift != 0) {
         // 2026-12-24 (iteration 340): the width through a reference (was a volatile read). Previous line: commit 2e8ec187.
+        // fakematch: 2026-12-25 (iteration 363, untagged until now): the reference is read once; `width >> xShift` gives 28 differing bytes.
         const int& columns = width;
         int w = columns >> xShift;
         int h = height >> yShift;

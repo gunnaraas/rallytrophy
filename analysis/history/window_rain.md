@@ -90,3 +90,11 @@ Moved from the source on 2026-12-25 (iteration 361); remaining replaced lines (h
 static __forceinline void SetDropVertex(DWORD& color, Vec3& normal, float& u, float& v, float& u2, float& v2, float tu,
 static __forceinline void SetVec(Vec3* v, float x, float y, float z)
 ```
+
+Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the same bytes; the old lines of each place (commit d639a041):
+
+```cpp
+        const Vec3& v = md->vertices[j];
+        Vec3* w = &s->world;
+        *w = v;
+```

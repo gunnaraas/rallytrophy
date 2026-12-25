@@ -179,3 +179,10 @@ The tag until iteration 361. It knew one user; 0x433bc0 (src/game.cpp) needs the
 ```
     // fakematch: 2026-12-16 (iteration 246 merge): inline accessors kept because Game::StartRace (exact) goes 2456 -> 2444 B with direct member access; no out-of-line copy exists in the binary.
 ```
+
+Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the same bytes; the old lines of each place (commit d639a041):
+
+```cpp
+    float* o = &angVel.x;
+    CrossAsm(&r.x, &rel.x, o);
+```

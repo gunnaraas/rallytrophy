@@ -445,8 +445,8 @@ void Stage::UpdateAnimal(Player* player, int time, int dt)
             int tk = animalLog[2 * k + 1];
             if (time + dt <= tk) goto tail;
             idx = animalLog[2 * k];
-            AnimalPath* r0 = &animalPaths[idx];
-            if (r0->available == 0) goto tail;
+            AnimalPath& p = animalPaths[idx];
+            if (p.available == 0) goto tail;
             local30 = (time - tk) + dt;
             animalLogCursor = k + 1;
         } else {

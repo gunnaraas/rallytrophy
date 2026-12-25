@@ -154,3 +154,24 @@ include/race.h, GameView (in `#if 0`):
     // (menuItems..sureBox 0x1390d4, read by GetMenuItems; fadeState..defaultMusicVolume 0x13920c, used by SwitchMusic) are 15 real Game
     // members chosen for their count: net residue 0 of the iteration-199 table, all three exact.
 ```
+
+Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the same bytes; the old lines of each place (commit d639a041):
+
+```cpp
+                RaceSession* s = &session;
+                s->EmptyStub();
+                int result = s->Run(&race, 0, a, b);
+                s->Shutdown();
+```
+
+Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the same bytes; the old lines of each place (commit d639a041):
+
+```cpp
+static inline void G4_Quad(float* v, float f)
+{
+    v[0] = f;
+    v[1] = f;
+    v[2] = f;
+    v[3] = f;
+}   // 14 uses, now Sprite::SetColor
+```

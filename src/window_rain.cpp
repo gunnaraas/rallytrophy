@@ -19,6 +19,7 @@ static inline void SetDropVertex(DWORD& color, Vec3& normal, float& u, float& v,
                                         float tv)
 {
     color = 0xffffffff;
+    // fakematch: 2026-12-25 (iteration 363, untagged until now): the pointer; normal.x = 0.0f and so on give 11 differing bytes in the constructor.
     float* n = &normal.x;
     n[0] = 0.0f; n[1] = 0.0f; n[2] = -1.0f;
     u = tu;
@@ -159,9 +160,7 @@ void WindowRain::Init(RainScene* scene)
     int j;
     for (j = 0; j < n; j++) {
         RainSpot* s = &spots[j];
-        const Vec3& v = md->vertices[j];
-        Vec3* w = &s->world;
-        *w = v;
+        s->world = md->vertices[j];
         s->angleA = 100.0f;
         s->angleB = 100.0f;
         s->right = Vec3(1.0f, 0.0f, 0.0f);

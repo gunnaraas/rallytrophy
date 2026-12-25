@@ -36,7 +36,8 @@ CarSparks::~CarSparks()
 }
 
 // position += delta with the x87 operand order of the original (position loaded first).
-static __forceinline void AddTo(Vec3& a, const Vec3& b)
+// fakematch: 2026-12-25 (iteration 363, untagged until now): Vec3::operator+= with the operands swapped; with += or `a.x = a.x + b.x` 4 bytes of Update differ.
+static inline void AddTo(Vec3& a, const Vec3& b)
 {
     float x = a.x;
     a.x = x + b.x;
@@ -55,12 +56,8 @@ void CarSparks::Update(float dt)
     particles = 0;
     if (p != 0) {
         // 2026-12-15 (iteration 237): boundsA.a / .b are the particle box (Effect::boxMin / boxMax with the SceneNode base)
-        ownBounds.min.x = p->position.x;
-        ownBounds.min.y = p->position.y;
-        ownBounds.min.z = p->position.z;
-        ownBounds.max.x = p->position.x;
-        ownBounds.max.y = p->position.y;
-        ownBounds.max.z = p->position.z;
+        ownBounds.min = p->position;
+        ownBounds.max = p->position;
     } else {
         ownBounds.min.x = ownBounds.min.y = ownBounds.min.z = 0;
         ownBounds.max.x = ownBounds.max.y = ownBounds.max.z = 0;
@@ -132,6 +129,7 @@ static const float kInv32767 = 1.0f / 32767.0f;
 // The camera lens as a matrix: the constructor copies the rotation rows and w, SetPos the position
 // (built by a constructor, so the EH state store follows the copy as in the original).
 struct PreviousCameraMatrix : SceneTransform {
+    // fakematch: 2026-12-25 (iteration 363, untagged until now): __forceinline: without it Render is 1973 bytes long instead of 2113.
     __forceinline PreviousCameraMatrix(const Camera* camera)
     {
         m[0] = camera->previous.m[0];
@@ -151,6 +149,7 @@ struct PreviousCameraMatrix : SceneTransform {
 };
 
 // fakematch: helper so the lens scale stays on the x87 stack across the ?: arms
+// fakematch: 2026-12-25 (iteration 363, untagged until now): its __forceinline; without it Render is 2095 bytes long instead of 2113.
 static __forceinline float PreviousCameraView(const Camera* camera, SceneTransform& cam)
 {
     PreviousCameraMatrix lens(camera);
@@ -226,7 +225,7 @@ void CarSparks::Render(RenderDevice* device, Camera* camera)
             Vec3 w1, w2, pt;
             X87Xform((float*)&w1, (const float*)&p->position, view);
             pt = p->position;
-            pt -= (*(const Vec3*)&p->velocity) * scale;
+            pt -= p->velocity * scale;
             X87Xform((float*)&w2, (const float*)&pt, (const float*)&cam);
             float dx = (w1.x - w2.x) * k;
             float dy = (w1.y - w2.y) * k;
@@ -243,8 +242,8 @@ void CarSparks::Render(RenderDevice* device, Camera* camera)
                 float inv = 1.0f / (float)sqrt(len2);
                 float nx = inv * dx;
                 float ny = inv * dy;
-                ra = (*(const Vec3*)right) * nx;
-                ra += (*(const Vec3*)up) * ny;
+                ra = *right * nx;
+                ra += *up * ny;
                 X87Cross((float*)&rb, (const float*)&camera->Forward(), (const float*)&ra);
             }
             Vec3 pc, q;
@@ -313,9 +312,7 @@ void CarSparks::Emit(const Vec3* pos, const Vec3* d, float scale, float age)
     scratch.pointer = (float*)&u;
     CROSS_ASM(pa, d, scratch.pointer);
     float inv = 1.0f / u.Length();
-    u.x = u.x * inv;
-    u.y = u.y * inv;
-    u.z = u.z * inv;
+    u *= inv;
     scratch.pointer = (float*)&u;
     pa = (const float*)&axis;
     CROSS_ASM(scratch.pointer, d, pa);
@@ -331,7 +328,7 @@ void CarSparks::Emit(const Vec3* pos, const Vec3* d, float scale, float age)
 // fakematch: the first sideways term is added through local copies of each component; the extra
 // scheduled-then-removed copies place the next call's argument push where the original has it.
 // 2026-12-25 (iteration 361): only that push is left. `a.x = a.x + b.x` per component gives the original's operand orders (`+=` does not), 10 lines differ then.
-static __forceinline void AddToViaLocals(Vec3& a, const Vec3& b)
+static inline void AddToViaLocals(Vec3& a, const Vec3& b)
 {
     float x = a.x;
     x += b.x;
@@ -341,8 +338,7 @@ static __forceinline void AddToViaLocals(Vec3& a, const Vec3& b)
     y += ay;
     a.y = y;
     float z = b.z;
-    float az = a.z;
-    z += az;
+    z += a.z;
     a.z = z;
 }
 

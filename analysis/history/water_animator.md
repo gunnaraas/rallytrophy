@@ -12,3 +12,11 @@ analysis/range-46d830.md. What made it exact (2026-11-11):
 - `saved[i]` is indexed (pointer set up after the n > 0 guard, this in edi, esi pushed inside the guard) and v is
   stepped in the for increment (edi stepped before esi);
 - uv2 is assigned field by field (CopyV2), so x + 0.5 is taken straight from the subtraction result.
+
+Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the same bytes; the old lines of each place (commit d639a041):
+
+```cpp
+        float* p = &m->vertices[i].v;
+        copy[i].x = p[-1];
+        copy[i].y = p[0];
+```

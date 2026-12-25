@@ -39,3 +39,10 @@ Until iteration 361 three values were copied with a comma expression:
 What was missing is a value of its own for each, as an inlined accessor or an argument gives: CarSpring::Length() and Car::SetSteering(). Length() is exact only with the bits
 read through `FloatBits(const float&)` (as trace_ray.cpp has it): 132 insdiff lines with the macro on the local, 138 with a by-value FloatBits. The copies `th` and `hb` of the
 throttle and the handbrake went the same way (SetThrottle, SetHandbrake; plain member copies 20 lines), and `Car* car = carPtr` was not needed.
+
+Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the same bytes; the old lines of each place (commit d639a041):
+
+```cpp
+        const Vec3& velocity = carPtr->body->vel;
+        if (velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z < 100.0f) {
+```

@@ -535,6 +535,7 @@ void PlayerNameMenu::BuildRects()
         rect = new UIRect(a, b);
         if (i >= rowCount)
             rect->enabled = 0;
+        // fakematch: 2026-12-25 (iteration 363, untagged until now): a second name for m_items; m_items.insert(m_items.end(), rect) gives 1418 bytes instead of 1415, push_back 1086.
         std::vector<UIRect*>& v = m_items;
         v.insert(v.end(), rect);
     }

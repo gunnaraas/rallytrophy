@@ -78,6 +78,7 @@ void ExhaustSmoke::Update(float dt)
     while (p != 0) {
         Particle* next = p->next;
         if (*(int*)&p->age < *(int*)&p->lifetime) {
+            // fakematch: 2026-12-25 (iteration 363, untagged until now): the pointer; with p->velocity at the two places 4 bytes differ.
             Vec3* vel = &p->velocity;
             p->position += *vel * dt;
             *vel *= damp;
@@ -185,7 +186,6 @@ void ExhaustSmoke::Emit(const Vec3* pos, const Vec3* vel, float throttle, float 
     p->size = r1 * 0.05f + 0.05f;
     p->lifetime = 1.0f;
     Set(p->velocity, *vel);
-    Vec3* v = &p->velocity;
     p->gravity = r2 * 0.25f + 0.6f;
     p->alphaScale = throttle * 0.15f + 0.1f;
     p->frame = (rand() & 3) | 0x100;
@@ -193,7 +193,7 @@ void ExhaustSmoke::Emit(const Vec3* pos, const Vec3* vel, float throttle, float 
     p->rotation = (float)(rand() & 0x3ff);
     p->spin = (1.0f - 2.0f * r3) * 64.0f;
     float drag = (float)pow(kDamp, age);
-    *v *= drag;
+    p->velocity *= drag;
     p->position -= p->velocity * step;
     p->next = particles;
     particles = p;

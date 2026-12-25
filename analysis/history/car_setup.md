@@ -32,3 +32,11 @@ forwarding the setup index (agent found it with a padded-struct cast; the typed 
 SYMBOL: ?FUN_00466520@Car@@QAEXH@Z
 original: FUN_00466520
 Suspension preset: the four setup-derived values are stored before the four ApplyWheel calls.
+
+Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the same bytes; the old lines of each place (commit d639a041):
+
+```cpp
+static inline int Bal(int a) { return a + 1; }
+// ----
+static __forceinline void SetRestLength(
+```

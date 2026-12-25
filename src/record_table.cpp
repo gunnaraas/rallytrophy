@@ -56,6 +56,7 @@ void RecordTable::SetDefaults()
                 }
                 for (int e = 0; e < 10; e++) {
                     ScoreRecord* record = (ScoreRecord*)records + ((base + h) * 23 + k) * 10 + e;
+                    // fakematch: 2026-12-25 (iteration 363, untagged until now): the pointer; record->nationality and record->carModel give 9 differing bytes.
                     char* p = &record->carModel;
                     memset(record, 0, sizeof(ScoreRecord));
                     strcpy(record->name, "");

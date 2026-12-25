@@ -218,8 +218,7 @@ ModelFile::~ModelFile()
 void ModelFile::ReadMaterialList(File* file)
 {
     int count = ReadModelInt(file);
-    std::vector<void*>& refs = materialRefs;
-    refs.reserve(count);
+    materialRefs.reserve(count);
     while (count-- > 0) {
         ModelNamedValue* chunk = ReadModelNamedValue(file);
         if (chunk->name != "MATERIAL") {
@@ -227,7 +226,7 @@ void ModelFile::ReadMaterialList(File* file)
             throw file_error(Name(file), message);
         }
         void* material = ReadMaterial(file);
-        refs.push_back(material);
+        materialRefs.push_back(material);
     }
 }
 
@@ -357,6 +356,7 @@ void ModelFile::ReadBlock(File* file, unsigned int* size)
     object->meshes.Insert(entry, 0.0f);
     object->ownBounds = *(SceneBounds*)entry;
     delete entry;
+    // fakematch: 2026-12-25 (iteration 363, untagged until now): a second name for blocks; blocks.insert(blocks.end(), 1, object) gives 659 bytes instead of 658, push_back 660.
     std::vector<ModelObject*>& list = blocks;
     list.insert(list.end(), 1, object);
 }

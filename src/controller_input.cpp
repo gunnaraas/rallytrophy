@@ -600,7 +600,6 @@ void ControllerInput::CreateEffects()
     caps.size = sizeof(DeviceCaps);
     for (unsigned i = 0; i < m_devices.size(); i++) {
         IDirectInputDevice8A* device = m_devices[i].device;
-        InputDevice& entry = m_devices[i];
         device->Unacquire();
         if (device->GetCapabilities(&caps) >= 0 && (caps.flags & 0x100)) {
             property.size = sizeof(PropertyDword);
@@ -614,7 +613,7 @@ void ControllerInput::CreateEffects()
                 device->SetProperty(MAKEDIPROP(9), &property);
             }
             device->Acquire();
-            device->EnumEffects(AddEffectType, &entry, 0);
+            device->EnumEffects(AddEffectType, &m_devices[i], 0);
         }
     }
 }

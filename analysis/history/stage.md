@@ -329,3 +329,18 @@ Settled by cleanup, no declaration added:
 - the second names CarModelCache and CarTextureCache are gone from include/car.h: 1 less each. SetupDlgProc 0x4a2440 needed the second one.
 
 XformT of stage.cpp is a copy of X87XformT (include/x87_xform.h); using that one takes 6 symbols, for a later round.
+
+Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the same bytes; the old lines of each place (commit d639a041):
+
+```cpp
+ // DAT_004e13cc: the pooled literal 1.42, on the right keeps the original's fld DAT_005012f8 first
+// ----
+        d.x -= holder->box.center.x;
+        d.y -= holder->box.center.y;
+        d.z -= holder->box.center.z;
+        float dist2 = d.z * d.z + d.x * d.x;
+// ----
+    float d2 = d.x * d.x + d.y * d.y + d.z * d.z;
+// ----
+            float len = d.z * d.z + d.y * d.y + d.x * d.x;
+```

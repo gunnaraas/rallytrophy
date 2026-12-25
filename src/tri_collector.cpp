@@ -128,6 +128,7 @@ float TriCollector::Cast(float r, Vec3* org, Vec3* dir, Vec3* outPt, Vec3* outN)
     Tri** it = hits.begin();
     for (; i < hits.size(); i++, it++) {
         Tri* t = *it;
+        // fakematch: 2026-12-25 (iteration 363, untagged until now): the reference; with t->n at the three reads, or dv.Dot(t->n), 4 bytes differ.
         Vec3& n = t->n; // 2026-12-22 (iteration 307): named as in the second loop (was t->n.x / .y / .z: commit 75f23497)
         if (dv.x * n.x + dv.y * n.y + dv.z * n.z >= -1e-5f)
             continue;

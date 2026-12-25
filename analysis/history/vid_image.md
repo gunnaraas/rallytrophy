@@ -191,3 +191,12 @@ Moved from the source on 2026-12-25 (iteration 361); remaining replaced lines (h
 static __forceinline int RoundF(float v)
 static __forceinline void ClampChannel(float& v)
 ```
+
+Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the same bytes; the old lines of each place (commit d639a041):
+
+```cpp
+        const int& h2 = height;
+// ----
+            int n = h2 * width;
+            f.Write(data,n*3);
+```

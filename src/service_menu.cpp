@@ -1600,6 +1600,7 @@ void ServiceMenu::BuildRects()
         b.x = (i + 1) * 80.8f + g_tuneCellX;
         b.y = g_tuneCellY + 32.0f;
         rect = new UIRect(a, b);
+        // fakematch: 2026-12-25 (iteration 363, untagged until now): a second name for m_items; m_items.insert(m_items.end(), rect) gives 1334 bytes instead of 1331, push_back 1003.
         std::vector<UIRect*>& v = m_items;
         v.insert(v.end(), rect);
     }

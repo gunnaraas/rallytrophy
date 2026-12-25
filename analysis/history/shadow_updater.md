@@ -191,3 +191,14 @@ static __forceinline void Set3(float* d, const ScenePoint& v) { d[0] = v.x; d[1]
 // 758) or of the body's own symbols. Own names z before y (`axes.up.x = axes.up.z = 0.0f; axes.up.y = 1.0f;`, forward's length in the body as z, y, x) make all three invAxes sums right, but the scaling then
 // loads k before y and z, and forward loses its x87 holds. Rows filled through a MatrixRow& of a free helper are numbered in statement order, forward and up before right.
 ```
+
+Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the same bytes; the old lines of each place (commit d639a041):
+
+```cpp
+static __forceinline void SetInverse(
+// ----
+static __forceinline void ScaleUV(
+// ----
+        MeshChunk* c = model->chunks[i];
+        if (c->material->flags & 0x100) items
+```

@@ -202,6 +202,7 @@ void StageSign::Step(int dt)
         ColHolder* holderA = a->GetAttach();
         ColHolder* holderB = b->GetAttach();
         // 2026-12-23 (iteration 319, merge): the original keeps boxA in a stack slot of its own (frame 0xc4; 0xc0 with the two addresses written in the call).
+        // fakematch: 2026-12-25 (iteration 363, untagged until now): boxA and boxB are read once each; without them 2080 bytes instead of 2098.
         float* boxA = &holderA->box.min.x;
         float* boxB = &holderB->box.min.x;
         if (!BoxesOverlap(boxA, boxB, a->local.m, b->local.m, &a->GetPosition().x, &b->GetPosition().x)) continue;

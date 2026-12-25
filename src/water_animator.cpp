@@ -31,9 +31,8 @@ WaterAnimator::WaterAnimator(MeshChunk* m, Stage* o, float r, Vec2* s, Vec2* v1,
     velocity2.x = v2->x;
     velocity2.y = v2->y;
     for (int i = 0; i < n; i++) {
-        float* p = &m->vertices[i].v;
-        copy[i].x = p[-1];
-        copy[i].y = p[0];
+        copy[i].x = m->vertices[i].u;
+        copy[i].y = m->vertices[i].v;
     }
 }
 

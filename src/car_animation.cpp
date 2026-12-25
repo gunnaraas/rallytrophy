@@ -862,8 +862,7 @@ scaled:
             }
         }
         for (unsigned int n = 0; n < dirtMaterials.size(); n++) {
-            Sprite* l = dirtMaterials[n];
-            (RawVec4&)l->factorColor = acc;
+            (RawVec4&)dirtMaterials[n]->factorColor = acc;
         }
     }
 }
@@ -880,36 +879,6 @@ scaled:
 
 // A plain vector (no destructor: the function has no unwind frame).
 // 2026-12-24 (iteration 341): the views F2_V, F2_Rot, F2_Part, F2_CarView and F2_BodyView are gone: Vec3, SceneTransform, ModelObject, Car and CarBody. Previous lines: commit a8c87605.
-
-// The cross product *a x *b into *dst (inline assembler in the original).
-inline void F2_Cross(Vec3* dst, const Vec3* a, const Vec3* b)
-{
-    __asm {
-        mov ecx, a
-        mov edx, b
-        mov eax, dst
-        fld dword ptr [ecx+4]
-        fmul dword ptr [edx+8]
-        fld dword ptr [ecx+8]
-        fmul dword ptr [edx]
-        fld dword ptr [ecx]
-        fmul dword ptr [edx+4]
-        fld dword ptr [ecx+8]
-        fmul dword ptr [edx+4]
-        fld dword ptr [ecx]
-        fmul dword ptr [edx+8]
-        fld dword ptr [ecx+4]
-        fmul dword ptr [edx]
-        fxch st(2)
-        fsubp st(5), st
-        fsubp st(3), st
-        fsubp st(1), st
-        fxch st(2)
-        fstp dword ptr [eax]
-        fstp dword ptr [eax+4]
-        fstp dword ptr [eax+8]
-    }
-}
 
 // 2026-12-24 (iteration 341): the helpers F2_Copy3 / F2_Copy4 are plain Vec3 assignments. Previous lines: commit a8c87605.
 
@@ -973,10 +942,9 @@ void Car::UpdateDriverTilt()
         d *= inv;
         static Vec3 axis(0.0f, 0.0f, 1.0f);
         SceneTransform* R = &q->local;
-        Vec3* r0 = &R->Row(0);
-        F2_Cross(r0, &d, &axis);
-        R->Row(1) = d;
-        F2_Cross(&R->Row(2), r0, &R->Row(1));
+        X87Cross(&R->right.x, &d.x, &axis.x);
+        R->up = d;
+        X87Cross(&R->forward.x, &R->right.x, &R->up.x);
     }
 }
 

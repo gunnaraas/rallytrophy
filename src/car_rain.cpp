@@ -56,6 +56,7 @@ static inline void SetDropVertex(DWORD& color, Vec3& normal, float& u, float& v,
                                         float tv)
 {
     color = 0xffffffff;
+    // fakematch: 2026-12-25 (iteration 363, untagged until now): the pointer; normal.x = 0 and so on give 12 differing bytes in the constructor.
     float* n = &normal.x;
     n[0] = 0; n[1] = 0; n[2] = 0;
     u = tu;
@@ -332,36 +333,36 @@ void CarRain::Update(float dt)
 // sites flips the x add of the first and third vertex's AddRev (`fld [esi]; fadd [eax]`, 4 bytes; one Row expansion per site, iteration 281).
 // The count of Row expansions decides it (not parity alone): casts + CameraAxes exact; Row at both sites off; casts + camera->Right() /
 // Up() off; hoodTranslation + camera->Right() / Up() exact (kept: no casts left in the function).
+// 2026-12-25 (iteration 363): the row's name, liveHood.position, needs no reference and no Row(); the matrices are assigned. Previous lines: commit d639a041.
 void CarRain::Render(RenderDevice* device, Camera* camera)
 {
     if (texture == 0) {
         return;
     }
+    // fakematch: 2026-12-25 (iteration 363, untagged until now): the reference is read once; bodyObject->world itself gives 43 differing bytes.
     const SceneTransform& bodyWorld = bodyObject->world; // 2026-12-17 (iteration 258): CarMatrix is SceneTransform
-    SceneTransform* body = &liveBody;
-    memcpy(body, &bodyWorld, sizeof(liveBody));
-    Vec3& hoodTranslation = liveHood.Row(3);
+    liveBody = bodyWorld;
     // 2026-12-24 (iteration 340): plain read, the volatile cast had no effect. Previous line: commit 2e8ec187.
     CarBodyObject* hood = hoodObject;
     if (hood != 0) {
-        memcpy(&liveHood, &hood->world, sizeof(liveHood));
+        liveHood = hood->world;
     } else {
-        memcpy(&liveHood, &savedHood, sizeof(liveHood));
+        liveHood = savedHood;
 #if 0 // 2026-12-20 (iteration 282): the translation row through SceneTransform::Row. Old line (f3876b9):
         CopyBits((Vec3*)&liveHood.m[12], hoodPos);
 #endif
-        hoodTranslation = hoodPos;
-        liveHood.Multiply(body);
+        liveHood.position = hoodPos;
+        liveHood.Multiply(&liveBody);
     }
     if (trunkObject != 0) {
-        memcpy(&liveTrunk, &trunkObject->world, sizeof(liveTrunk));
+        liveTrunk = trunkObject->world;
     } else {
         // The original builds the trunk matrix in the hood's matrix here (copy and paste slip).
-        memcpy(&liveHood, &savedTrunk, sizeof(liveHood));
+        liveHood = savedTrunk;
 #if 0 // 2026-12-20 (iteration 282): as above. Old line (f3876b9):
         CopyBits((Vec3*)&liveHood.m[12], trunkPos);
 #endif
-        hoodTranslation = trunkPos;
+        liveHood.position = trunkPos;
         liveHood.Multiply(&liveBody);
     }
     mesh->material = texture;
