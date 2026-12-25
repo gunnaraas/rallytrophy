@@ -13,7 +13,8 @@
 // World position of a box point: the point times the rotation rows of m, plus the translation t.
 // asm-kept: the original's hand-written x87 block: nine products, then fxch st(2); faddp st(5); faddp st(3); faddp st(1), the same instructions at 224 places
 // of the binary. VC6 compiles the plain C++ sums one at a time (faddp st(1) only; control compile 2026-12-24, iteration 344).
-static __forceinline void BoxWorldPoint(Vec3* o, const float* p, const float* m, const float* t)
+// 2026-12-25 (iteration 361): plain inline, __forceinline was not needed. Previous lines: commit a957b479.
+static inline void BoxWorldPoint(Vec3* o, const float* p, const float* m, const float* t)
 {
     __asm {
         mov ecx, p
@@ -110,12 +111,8 @@ int BoxesOverlap(float* boxA, float* boxB, float* matrixA, float* matrixB,
         centerB.x += boxB[3];
         centerB.y += boxB[4];
         centerB.z += boxB[5];
-        centerA.x *= 0.5f;
-        centerA.y *= 0.5f;
-        centerA.z *= 0.5f;
-        centerB.x *= 0.5f;
-        centerB.y *= 0.5f;
-        centerB.z *= 0.5f;
+        centerA *= 0.5f;
+        centerB *= 0.5f;
         {
             BoxWorldPoint(&worldA, &centerA.x, matrixA, positionA);
             BoxWorldPoint(&worldB, &centerB.x, matrixB, positionB);

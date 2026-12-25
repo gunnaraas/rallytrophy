@@ -111,6 +111,7 @@ void CarLight::Render(RenderDevice* device, Camera* camera)
                           + v.z * camera->Forward().z;
     if (forwardDistance > nearPlane) {
         float inv = 1.0f / (float)sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
+        // fakematch: 2026-12-25 (iteration 361, untagged until now): zz and yy are read once each; `v *= inv` gives 1122 bytes instead of 1124.
         float zz = v.z;
         float yy = v.y;
         v.x = inv * v.x;
@@ -137,6 +138,7 @@ void CarLight::Render(RenderDevice* device, Camera* camera)
             return;
         }
         const float* m = device->GetViewMatrix();
+        // fakematch: 2026-12-25 (iteration 361, untagged until now): the double and the cast to float; as one float sum 1126 bytes instead of 1124.
         double d2 = world.translation().z * m[10];
         t = (float)(d2 + world.translation().y * m[6]) + world.translation().x * m[2] + m[14];
         float& depth = t;

@@ -60,3 +60,50 @@ Pushes changed parameters of a playing 3D source to its voice.
 // operands) with the translation stored as matrix.m[3][i] beside the row pointer for m_position: two spellings of one operation,
 // not kept. 4 also with a one-site SetRow(float*, const Vector3&) for the position copy. Discarded reads in InvertRigid: no change.
 ```
+
+Moved from the source on 2026-12-25 (iteration 361); AddTailInline removed, Update calls List::AddTail (same bytes)
+
+```cpp
+// ObjectList::AddTail expanded in place, as Update's original does. Update has no EH frame, and the real
+// `new Node` (Node has a dtor, so it needs EH states) is refused for inlining here: a raw operator new plus
+// the ctor stores behind the null check gives the same bytes without EH.
+static inline void AddTailInline(List<SoundSource*>& list, SoundSource* item)
+{
+    List<SoundSource*>::Node* node;
+    if (!list.m_free) {
+        node = (List<SoundSource*>::Node*)operator new(sizeof(*node));
+        node = node ? (node->next = node->prev = 0, node->data = 0, node) : 0;
+    } else {
+        node = list.m_free;
+        List<SoundSource*>::Node* next = node->next;
+        list.m_free = next;
+        list.m_freeCount -= 1;
+    }
+    node->data = item;
+    node->prev = list.m_tail;
+    node->next = 0;
+    if (list.m_tail) {
+        list.m_tail->next = node;
+    } else {
+        list.m_head = node;
+    }
+    list.m_tail = node;
+    list.m_count++;
+}
+```
+
+Moved from the source on 2026-12-25 (iteration 361); plainer spellings with the same bytes; the old lines of each place:
+
+```cpp
+            AddTailInline(m_audible, source);
+// ----
+    m_position.x = position.x;
+    m_position.y = position.y;
+    m_position.z = position.z;
+```
+
+Moved from the source on 2026-12-25 (iteration 361); remaining replaced lines (helpers that were __forceinline are plain inline or gone, same bytes):
+
+```cpp
+static __forceinline void AddTailInline(List<SoundSource*>& list, SoundSource* item)
+```

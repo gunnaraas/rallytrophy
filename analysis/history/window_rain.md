@@ -54,3 +54,39 @@ Pass 2026-11-16 (helper lever): inline-helper wrapping of 100.0 stores, 1.0/0.0 
 // NPUVC top 921 / 363 / 80, NPUVC after v0 915 / 351 / 87; vertex 2 as N-U-V-C-P / N-C-U-V-P (zero temp ending at vertex 2's
 // normal, as the original) with vertex 3 uniform or C-U-V-N-P: 919-922 B / 353-358 / 85-93. Unchanged (934 / 338).
 ```
+
+Moved from the source on 2026-12-25 (iteration 361); SetVec removed, whole-vector assignments (same bytes)
+
+```cpp
+// Inlined vector setter: its stores through the Vec3* keep VC6 from regrouping the right/up constants.
+static inline void SetVec(Vec3* v, float x, float y, float z)
+{
+    v->x = x;
+    v->y = y;
+    v->z = z;
+}
+```
+
+Moved from the source on 2026-12-25 (iteration 361); plainer spellings with the same bytes; the old lines of each place:
+
+```cpp
+        w->x = v.x;
+        w->y = v.y;
+        w->z = v.z;
+// ----
+        SetVec(&s->right, 1.0f, 0.0f, 0.0f);
+        SetVec(&s->up, 0.0f, 1.0f, 0.0f);
+```
+
+Moved from the source on 2026-12-25 (iteration 361); a comment that no longer describes the code:
+
+```cpp
+// right/up go through the SetVec forceinline helper; keep the angleA, angleB, right, up store order.
+```
+
+Moved from the source on 2026-12-25 (iteration 361); remaining replaced lines (helpers that were __forceinline are plain inline or gone, same bytes):
+
+```cpp
+static __forceinline void SetDropVertex(DWORD& color, Vec3& normal, float& u, float& v, float& u2, float& v2, float tu,
+static __forceinline void SetVec(Vec3* v, float x, float y, float z)
+```

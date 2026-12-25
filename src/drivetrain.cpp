@@ -116,9 +116,7 @@ Drivetrain::~Drivetrain()
 
 inline void SetRatio(Vec3* dst, const Vec3& v)
 {
-    dst->x = v.x;
-    dst->y = v.y;
-    dst->z = v.z;
+    *dst = v;
 }
 
 // FUNCTION: RALLYTROPHY 0x46a920
@@ -313,8 +311,7 @@ int Drivetrain::SelectGear()
     r = ratio[g + 1] * endRatio;
     r *= w;
     while (g < numGears && r >= shiftUp[g + 1]) {
-        r = ratio[g + 2];
-        r *= endRatio;
+        r = ratio[g + 2] * endRatio;
         r *= w;
         if (r < shiftDown[g + 2])
             break;
@@ -540,8 +537,7 @@ void Drivetrain::Update(int driveType, float dt)
     if (driveType == 3) {
         wb = &car->wheel[2].spin;
         wa = &car->wheel[3].spin;
-        sum = car->wheel[1].spin;
-        sum += car->wheel[0].spin;
+        sum = car->wheel[1].spin + car->wheel[0].spin;
         sum += *wb;
         sum += *wa;
         sum *= 0.5f;

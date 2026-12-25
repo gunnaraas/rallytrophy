@@ -197,3 +197,16 @@ static inline void SetLoop(MeshSet* set, int loop) { set->loop = loop; }
 View of Stage::groundTrace (the struct has been gone since iteration 349):
 // fakematch: 2026-12-24 (iteration 341): view of one Stage member; why it is not declared in Stage is told above.
 ```
+
+Moved from the source on 2026-12-25 (iteration 361); plainer spellings with the same bytes; the old lines of each place:
+
+```cpp
+                f4 = f4 - scene.animalScareDistance;
+                f4 = f4 / scene.animalScareDistance;
+```
+
+Moved from the source on 2026-12-25 (iteration 361); remaining replaced lines (helpers that were __forceinline are plain inline or gone, same bytes):
+
+```cpp
+static __forceinline int RoundF(float v)
+```

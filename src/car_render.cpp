@@ -136,9 +136,7 @@ void Car::DrawCar(Camera* view, DrawContext* context, int dt, Car* viewer)
         if (shadowBody) {
             target = shadowBody;
             ModelObject* src = body;
-            target->position.x = src->position.x;
-            target->position.y = src->position.y;
-            target->position.z = src->position.z;
+            target->position = src->position;
             memcpy(target->local.m, src->local.m, 64);
             memcpy(target->world.m, src->world.m, 64);
         }
@@ -303,12 +301,8 @@ void Car::EmitEffects(float a, float b, float c)
                 // 2026-12-15 (iteration 219): origin is constructed before dir in the original (unwind states 3 / 4).
                 Vec3 origin;
                 Vec3 dir;
-                dir.x = body->workNormal.x;
-                dir.y = body->workNormal.y;
-                dir.z = body->workNormal.z;
-                origin.x = body->workPos.x;
-                origin.y = body->workPos.y;
-                origin.z = body->workPos.z;
+                dir = body->workNormal;
+                origin = body->workPos;
                 sparks.Emit(&origin, &dir, b, c);
             } else {
                 sparks.SpawnOne(a, b, c);
@@ -356,7 +350,7 @@ void Car::UpdateDirt(float k)
                 int idx = stage->splash[surface] - 1;
                 const Vec3* vel = &body->vel;
                 float m = (float)sqrt((float)fabs(wheel[i].lonSlipSpeed) + (float)fabs(wheel[i].latSlipSpeed)) * (1.0f / 6.0f);
-                float speed = (float)sqrt(vel->x * vel->x + vel->y * vel->y + vel->z * vel->z);
+                float speed = vel->Length();
                 float w = speed * (1.0f / 60.0f) + m;
                 if (*(int*)&w < 0) {
                     w = 0.0f;
@@ -502,7 +496,7 @@ void Car::DrawGauges()
     }
     {
         Vec3* vel = &body->vel;
-        float speed = (float)sqrt(vel->x * vel->x + vel->y * vel->y + vel->z * vel->z) * 3.6f / overlaySpeedMax;
+        float speed = vel->Length() * 3.6f / overlaySpeedMax;
         if (*(int*)&speed < 0) {
             speed = 0.0f;
         } else if (*(int*)&speed > 0x3f800000) {

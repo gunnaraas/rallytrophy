@@ -44,29 +44,7 @@ TextureList::Node* TextureCacheState::Find(const char* name)
     return node;
 }
 
-static __forceinline void AppendTexture(TextureList* list, Texture* texture)
-{
-    TextureList::Node* node = list->m_free;
-    if (!node) {
-        node = (TextureList::Node*)operator new(sizeof(TextureList::Node));
-        if (node) {
-            node->prev = 0;
-            node->next = 0;
-            node->data = 0;
-        } else node = 0;
-    } else {
-        list->m_free = node->next;
-        list->m_freeCount--;
-    }
-    TextureList::Node* tail = list->m_tail;
-    node->data = texture;
-    node->prev = tail;
-    node->next = 0;
-    if (tail) tail->next = node;
-    else list->m_head = node;
-    list->m_tail = node;
-    list->m_count++;
-}
+// 2026-12-25 (iteration 361): AppendTexture is gone, Load and LoadSpecial call List::AddTail (same bytes). Previous lines: commit a957b479.
 
 // FUNCTION: RALLYTROPHY 0x4aef30
 Texture* TextureCacheState::Load(const char* name, int loadFlags)
@@ -79,7 +57,7 @@ Texture* TextureCacheState::Load(const char* name, int loadFlags)
     }
     Texture* texture = new Texture(name, flags | loadFlags, 1);
     if (enableAlpha) texture->EnableAlpha();
-    AppendTexture(&textures, texture);
+    textures.AddTail(texture);
     return texture;
 }
 
@@ -89,7 +67,7 @@ Texture* TextureCacheState::LoadSpecial(const char* name, int loadFlags)
     TextureList::Node* node = Find(name);
     if (node) return node->data;
     Texture* texture = new Texture(name, loadFlags, 1);
-    AppendTexture(&textures, texture);
+    textures.AddTail(texture);
     texture->mipMode = 2;
     return texture;
 }

@@ -97,7 +97,8 @@ void Sky::SetBase(const char* path, TextureCacheState* loader, float scale_)
 }
 
 // The render-state words of a sprite from +0x10 (unk10, unk14, unk18, ...).
-static __forceinline int* SpriteStates(Sprite* s)
+// 2026-12-25 (iteration 361): plain inline, __forceinline was not needed (also Normalize, Length3). Previous lines: commit a957b479.
+static inline int* SpriteStates(Sprite* s)
 {
     return &s->unk10;
 }
@@ -196,27 +197,21 @@ void Sky::Render(RenderDevice* device, Camera* camera)
 // Scales v to unit length.
 // 2026-12-17 (iteration 257): Sky::Update's normalisation of the projected sun position; through the reference the
 // n.y product loads n.y first (`fld n.y; fmul inv`), as in the original (inline, the n.y operands were swapped).
-static __forceinline void Normalize(Vec3& v)
+static inline void Normalize(Vec3& v)
 {
     // 2026-12-22 (iteration 305): sqrtf (previous lines: commit 7e984d50).
+    // fakematch: 2026-12-25 (iteration 361, untagged until now): the z, x, y order of the sum and the two locals; `v *= 1.0f / sqrtf(v.SquaredLength())` gives 1419 bytes instead of 1441.
     float len = sqrtf(v.z * v.z + v.x * v.x + v.y * v.y);
     float inv = 1.0f / len;
-    v.x = inv * v.x;
-    v.y = v.y * inv;
-    v.z = inv * v.z;
+    v *= inv;
 }
 
-// 2026-12-20 (iteration 280): the length of Sky::Update's `r - q`. The original sums (x*x + y*y) + z*z there (resolved
-// x87 trees); Vec3::Length's unparenthesised sum is re-associated by VC6 in this function to x*x + (y*y + z*z), while
-// its other users keep the written order (parentheses in Vec3::Length change the schedule of 14 exact users in 9 files).
-static inline float GroupedLength(const Vec3& v)
-{
-    return (float)sqrt((v.x * v.x + v.y * v.y) + v.z * v.z);
-}
+// 2026-12-25 (iteration 361): GroupedLength is gone, nothing called it (same bytes). Previous lines: commit a957b479.
 
 // 2026-12-23 (iteration 329): Length3, the helper of the exact Stage::UpdateAnimal (src/unk_416f30.cpp), for GroupedLength(r - q) above: the
 // original loads z, y, x and sums (x*x + y*y) + z*z. Previous lines: commit d1a538c5.
-static __forceinline float Length3(const Vec3& v)
+// fakematch: 2026-12-25 (iteration 361, untagged until now): the three locals set the order of the loads; with Vec3::Length() Update is 1424 bytes instead of 1441.
+static inline float Length3(const Vec3& v)
 {
     float c = v.z, b = v.y, a = v.x;
     return (float)sqrt(a * a + b * b + c * c);
@@ -326,9 +321,9 @@ void Sky::Update(RenderDevice* device, Camera* camera, DrawContext* world, float
         if ((BYTE)c <= 2) {
             continue;
         }
-        float s = g * l->params[SkyParams::OffsetGain] + 1.0f;
-        s = s * l->params[SkyParams::Scale] * 0.5f;
+        float s = (g * l->params[SkyParams::OffsetGain] + 1.0f) * l->params[SkyParams::Scale] * 0.5f;
         // tx stays on the x87 stack across cos/sin, so it is a double.
+        // fakematch: 2026-12-25 (iteration 361, untagged until now): a double only for the bytes; as a float 403 bytes differ.
         double tx = s * prev;
         // 2026-12-17 (iteration 257 merge): reusing v for the y half-extent (`v = y * s`, A.y/B.y reading v) gives the original's
         // loop frame (55 -> 41 before the renames) but was NOT merged: a variable reused for a second meaning only for bytes is

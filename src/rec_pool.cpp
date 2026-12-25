@@ -14,13 +14,7 @@
 static const float kByteUnit = 1.0f / 255.0f;    // 0x004e1334
 static const float kSteerUnit = 1.0f / 127.0f;   // 0x004e1338
 
-static __forceinline int RoundF(float v)
-{
-    int r;
-    __asm { fld v }
-    __asm { fistp r }
-    return r;
-}
+// 2026-12-25 (iteration 361): RoundF is gone, nothing called it (same bytes). Previous lines: commit a957b479.
 
 // FUNCTION: RALLYTROPHY 0x401270
 RecPool::RecPool()
@@ -67,7 +61,9 @@ struct RecSample {
 
 // Stores one interpolated control value. The playback writes throttle, clutch, damage and handbrake through a
 // setter (the original sinks those fstp's past the next call's argument loads; a plain member store does not).
-static __forceinline void SetControl(float& field, float value)
+// 2026-12-25 (iteration 361): plain inline, __forceinline was not needed. Previous lines: commit a957b479.
+// fakematch: 2026-12-25 (iteration 361, untagged until now): the helper is ours; plain assignments give 66 differing bytes in Push.
+static inline void SetControl(float& field, float value)
 {
     field = value;
 }

@@ -68,9 +68,7 @@ void TyreSmoke::Update(float dt)
     particles = 0;
     if (p != 0) {
         // 2026-12-15 (iteration 237): boundsA.a / .b are the particle box (Effect::boxMin / boxMax with the SceneNode base)
-        ownBounds.min.x = p->position.x;
-        ownBounds.min.y = p->position.y;
-        ownBounds.min.z = p->position.z;
+        ownBounds.min = p->position;
         ownBounds.max.x = p->position.x;
         ownBounds.max.y = p->position.y;
         ownBounds.max.z = p->position.z;
@@ -186,15 +184,14 @@ void TyreSmoke::Render(RenderDevice* device, Camera* camera)
         if (((BYTE*)&p->color)[3] == 0) {
             continue;
         }
+        // fakematch: 2026-12-25 (iteration 361, untagged until now): the parentheses round the products mean nothing to a reader; without them 6 bytes differ.
         float depth = ((m[10] * p->position.z) + (m[6] * p->position.y)) + (m[2] * p->position.x) + m[14];
         if (*(int*)&depth > nearZ && *(int*)&depth < farZ) {
             Vec3 a, b;
             int idx = FloatToInt(p->rotation) & 0x3ff;
             a = *right * (p->size * EffectTables::sinCos[idx].x);
-            float sineSizeA = p->size;
-            a += *up * (sineSizeA * EffectTables::sinCos[idx].y);
-            float sineSizeB = p->size;
-            b = *right * -(sineSizeB * EffectTables::sinCos[idx].y);
+            a += *up * (p->size * EffectTables::sinCos[idx].y);
+            b = *right * -(p->size * EffectTables::sinCos[idx].y);
             b += *up * (p->size * EffectTables::sinCos[idx].x);
             Vec3 c, d;
             c.x = a.x + b.x;
@@ -203,17 +200,11 @@ void TyreSmoke::Render(RenderDevice* device, Camera* camera)
             d.x = a.x - b.x;
             d.y = a.y - b.y;
             d.z = a.z - b.z;
-            v[0].position.x = p->position.x;
-            v[0].position.y = p->position.y;
-            v[0].position.z = p->position.z;
+            v[0].position = p->position;
             v[0].position -= d;
-            v[1].position.x = p->position.x;
-            v[1].position.y = p->position.y;
-            v[1].position.z = p->position.z;
+            v[1].position = p->position;
             v[1].position += c;
-            v[2].position.x = p->position.x;
-            v[2].position.y = p->position.y;
-            v[2].position.z = p->position.z;
+            v[2].position = p->position;
             v[2].position += d;
             v[3].position.x = p->position.x;
             v[3].position.y = p->position.y;
@@ -376,8 +367,7 @@ float TyreSmoke::SpawnCore1(float scale, float age)
         r = 256;
     }
     float alpha = (float)n1 * 0.0017578124534f;
-    alpha = (float)r * 0.0020703123882f + alpha;
-    alpha = alpha * 0.5f;
+    alpha = ((float)r * 0.0020703123882f + alpha) * 0.5f;
     if (!g_particlePool.head) {
         g_particlePool.Grow();
     }
@@ -400,9 +390,7 @@ float TyreSmoke::SpawnCore1(float scale, float age)
     Vec3 v = s_body->vel * 0.85f;
     v += s_body->PointVel(p->position) * 0.85f;
     Vec3* vel = &p->velocity;
-    vel->x = v.x;
-    vel->y = v.y;
-    vel->z = v.z;
+    *vel = v;
     float sl = s_wheel->lonSlipVelocity;
     *vel -= s_body->Forward() * sl * 0.15f;
     p->velocity.y *= 0.5f;
@@ -465,7 +453,7 @@ float TyreSmoke::SpawnCore2(float a, float b)
     } else {
         n0 = 0x100;
     }
-    v = (float)sqrt(s_body->vel.x * s_body->vel.x + s_body->vel.y * s_body->vel.y + s_body->vel.z * s_body->vel.z);
+    v = s_body->vel.Length();
     if (v < C2_hi1) {
         if (v > C2_lo1) {
             n1 = FloatToInt((v - C2_lo1) * inv1 * 256.0f);
@@ -523,9 +511,7 @@ float TyreSmoke::SpawnCore2(float a, float b)
     Vec3 vel = s_body->vel * 0.85f;
     vel += s_body->PointVel(p->position) * 0.85f;
     Vec3* pv = &p->velocity;
-    pv->x = vel.x;
-    pv->y = vel.y;
-    pv->z = vel.z;
+    *pv = vel;
     float slip = s_wheel->lonSlipVelocity;
     p->velocity -= s_body->Forward() * slip * 0.15f;
     p->velocity.y += 0.1f;
@@ -568,7 +554,7 @@ float TyreSmoke::SpawnCore3(float a, float b)
     } else {
         n0 = 0x100;
     }
-    v = (float)sqrt(s_body->vel.x * s_body->vel.x + s_body->vel.y * s_body->vel.y + s_body->vel.z * s_body->vel.z);
+    v = s_body->vel.Length();
     if (v < C3_hi1) {
         if (v > C3_lo1) {
             n1 = FloatToInt((v - C3_lo1) * inv1 * 256.0f);
@@ -626,9 +612,7 @@ float TyreSmoke::SpawnCore3(float a, float b)
     Vec3 vel = s_body->vel * 0.85f;
     vel += s_body->PointVel(p->position) * 0.85f;
     Vec3* pv = &p->velocity;
-    pv->x = vel.x;
-    pv->y = vel.y;
-    pv->z = vel.z;
+    *pv = vel;
     float slip = s_wheel->lonSlipVelocity;
     p->velocity -= s_body->Forward() * slip * 0.15f;
     p->velocity.y = p->velocity.y * 0.1f;
@@ -673,7 +657,7 @@ float TyreSmoke::SpawnCore4(float a, float b)
     } else {
         c0 = 256;
     }
-    v = (float)sqrt(s_body->vel.x * s_body->vel.x + s_body->vel.y * s_body->vel.y + s_body->vel.z * s_body->vel.z);
+    v = s_body->vel.Length();
     if (v < F4_hi1) {
         if (v > F4_lo1) {
             c1 = FloatToInt((v - F4_lo1) * inv1 * 256.0f);
@@ -731,9 +715,7 @@ float TyreSmoke::SpawnCore4(float a, float b)
     Vec3 vel = s_body->vel * 0.85f;
     vel += s_body->PointVel(p->position) * 0.85f;
     Vec3* pv = &p->velocity;
-    pv->x = vel.x;
-    pv->y = vel.y;
-    pv->z = vel.z;
+    *pv = vel;
     p->velocity -= s_body->Forward() * s_wheel->LonSlipVelocity() * 0.15f;
     p->velocity.y *= 0.05f;
     p->velocity.x += (float)((rand() & 0x3fff) - 0x1fff) * 3.0517578e-5f;
@@ -771,7 +753,7 @@ float TyreSmoke::SpawnCore5(float a, float b)
     } else {
         c0 = 256;
     }
-    v = (float)sqrt(s_body->vel.x * s_body->vel.x + s_body->vel.y * s_body->vel.y + s_body->vel.z * s_body->vel.z);
+    v = s_body->vel.Length();
     if (v < F5_hi1) {
         if (v > F5_lo1) {
             c1 = FloatToInt((v - F5_lo1) * inv1 * 256.0f);
@@ -828,9 +810,7 @@ float TyreSmoke::SpawnCore5(float a, float b)
     Vec3 vel = s_body->vel * 0.85f;
     vel += s_body->PointVel(p->position) * 0.85f;
     Vec3* pv = &p->velocity;
-    pv->x = vel.x;
-    pv->y = vel.y;
-    pv->z = vel.z;
+    *pv = vel;
     p->velocity -= s_body->Forward() * s_wheel->LonSlipVelocity() * 0.15f;
     p->velocity.y *= 0.1f;
     p->velocity.x += (float)((rand() & 0x3fff) - 0x1fff) * 3.0517578e-5f;

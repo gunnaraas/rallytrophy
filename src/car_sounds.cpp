@@ -16,6 +16,7 @@
 // The body velocity with the second speed sound's length: (y*y + z*z) + x*x.
 // LEAD (2026-12-25, iteration 355): Vec3::Length() here is 6 of 4039 bytes off in Car::UpdateSounds (the order of the sum).
 struct SoundVelocity : Vec3 {
+    // fakematch: 2026-12-25 (iteration 361, untagged until now): the class and the order of the sum are ours; with Vec3::Length() 6 bytes of UpdateSounds differ.
     float LengthYZX() const { return (float)sqrt((y * y + z * z) + x * x); }
 };
 
@@ -659,10 +660,7 @@ float SoundPitchCurve(float x, const SampleHolder* c)
     return c->pitchMinMax.x;
 }
 
-static inline float LengthSquared(const Vec3& v)
-{
-    return v.x * v.x + v.y * v.y + v.z * v.z;
-}
+// 2026-12-25 (iteration 361): LengthSquared is gone, Vec3::SquaredLength() (same bytes). Previous lines: commit a957b479.
 
 // FUNCTION: RALLYTROPHY 0x468550
 // 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
@@ -675,7 +673,7 @@ void Car::UpdateSurfaceSound()
         Vec3 d(*pos);
         d -= z->position;
         d.y = 0;
-        if (LengthSquared(d) < 100.0f) {
+        if (d.SquaredLength() < 100.0f) {
             d.y = 0;
             if ((float)fabs(d.x * z->direction.x + d.y * z->direction.y + d.z * z->direction.z) < 0.5f) {
                 paceNoteRing[paceNoteRingHead] = z;

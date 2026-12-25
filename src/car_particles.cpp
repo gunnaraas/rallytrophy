@@ -133,6 +133,7 @@ inline bool FloatBelow(const float& a, const float& b)
 
 // a = b + a, b * a per component (the operand order the original compiled).
 // 2026-12-24 (iteration 337): only Update's position step still needs it (`position += velocity * dt` there swaps one add); the other four sums are Vec3::operator+=. Previous lines: commit f36ec135.
+// fakematch: 2026-12-25 (iteration 361, untagged until now): Vec3::operator+= with the operands swapped; with += 4 bytes of Update differ.
 inline void AddTo(Vec3& a, const Vec3& b)
 {
     a.x = b.x + a.x;
@@ -185,13 +186,7 @@ inline void AddTo(Vec3& a, const Vec3& b)
     __asm fstp dword ptr [eax+8] \
     __asm fstp dword ptr [eax+4]
 
-// Body-local point -> world: point * rotation rows (m, row vectors) + translation.
-inline void BodyTransform(Vec3* out, const Vec3* in, const float* m, const Vec3* t)
-{
-    out->x = in->x * m[0] + in->y * m[4] + in->z * m[8] + t->x;
-    out->y = in->x * m[1] + in->y * m[5] + in->z * m[9] + t->y;
-    out->z = in->x * m[2] + in->y * m[6] + in->z * m[10] + t->z;
-}
+// 2026-12-25 (iteration 361): BodyTransform is gone, nothing called it (same bytes). Previous lines: commit a957b479.
 
 // Cores A-C were drafted against these views of the two file statics.
 #if 0 // 2026-12-20 (iteration 280): the statics are the Wheel / CarBody themselves (no views). Old lines:
@@ -409,17 +404,11 @@ void CarParticles::Render(RenderDevice* device, Camera* camera)
             d.x = a.x - b.x;
             d.y = a.y - b.y;
             d.z = a.z - b.z;
-            v[0].position.x = p->position.x;
-            v[0].position.y = p->position.y;
-            v[0].position.z = p->position.z;
+            v[0].position = p->position;
             v[0].position -= d;
-            v[1].position.x = p->position.x;
-            v[1].position.y = p->position.y;
-            v[1].position.z = p->position.z;
+            v[1].position = p->position;
             v[1].position += c;
-            v[2].position.x = p->position.x;
-            v[2].position.y = p->position.y;
-            v[2].position.z = p->position.z;
+            v[2].position = p->position;
             v[2].position += d;
             v[3].position.x = p->position.x;
             v[3].position.y = p->position.y;
@@ -887,7 +876,7 @@ Particle* CarParticles::SpawnCoreD(float rate)
         if (v > D_lo0) {
             chance = (v - D_lo0) * D_k256 * inv0;
         }
-        v = (float)sqrt(s_body->vel.x * s_body->vel.x + s_body->vel.y * s_body->vel.y + s_body->vel.z * s_body->vel.z);
+        v = s_body->vel.Length();
         if (v < D_hi1) {
             if (v > D_lo1) {
                 chance += (v - D_lo1) * D_k256 * inv1;
@@ -1007,7 +996,7 @@ Particle* CarParticles::SpawnCoreE(float rate)
         if (v > E_lo0) {
             chance = (v - E_lo0) * E_k256 * inv0;
         }
-        v = (float)sqrt(s_body->vel.x * s_body->vel.x + s_body->vel.y * s_body->vel.y + s_body->vel.z * s_body->vel.z);
+        v = s_body->vel.Length();
         if (v < E_hi1) {
             if (v > E_lo1) {
                 chance += (v - E_lo1) * E_k256 * inv1;

@@ -12,3 +12,35 @@ Was: not matching (1073 vs 1125 bytes), marker RALLYTROPHY 0x47d500
 The original transforms the point with a hand-written x87 block (it saves ebx for it and keeps all nine
 products on the FPU stack); BodyTransform compiles to a shorter sequence (1073 vs 1125 bytes), the rest of the
 function lines up. local is copy-constructed from the car position (as in cores A and C).
+
+Moved from the source on 2026-12-25 (iteration 361); an unused helper, no caller left.
+
+```cpp
+// Body-local point -> world: point * rotation rows (m, row vectors) + translation.
+inline void BodyTransform(Vec3* out, const Vec3* in, const float* m, const Vec3* t)
+{
+    out->x = in->x * m[0] + in->y * m[4] + in->z * m[8] + t->x;
+    out->y = in->x * m[1] + in->y * m[5] + in->z * m[9] + t->y;
+    out->z = in->x * m[2] + in->y * m[6] + in->z * m[10] + t->z;
+}
+```
+
+Moved from the source on 2026-12-25 (iteration 361); plainer spellings with the same bytes; the old lines of each place:
+
+```cpp
+            v[0].position.x = p->position.x;
+            v[0].position.y = p->position.y;
+            v[0].position.z = p->position.z;
+// ----
+            v[1].position.x = p->position.x;
+            v[1].position.y = p->position.y;
+            v[1].position.z = p->position.z;
+// ----
+            v[2].position.x = p->position.x;
+            v[2].position.y = p->position.y;
+            v[2].position.z = p->position.z;
+// ----
+        v = (float)sqrt(s_body->vel.x * s_body->vel.x + s_body->vel.y * s_body->vel.y + s_body->vel.z * s_body->vel.z);
+// ----
+        v = (float)sqrt(s_body->vel.x * s_body->vel.x + s_body->vel.y * s_body->vel.y + s_body->vel.z * s_body->vel.z);
+```

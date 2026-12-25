@@ -517,3 +517,127 @@ static __forceinline void SetZero(float& f) { f = 0; }
 
 Both helpers replaced by plain stores in the same places is exact, with or without the pragmas. One at a time misleads: only SetZero replaced (StoreTuning345 kept) differs in 72 lines; the three tuning stores moved up behind tuning[2] differ in 4.
 ```
+
+Moved from the source on 2026-12-25 (iteration 361); unused helpers, no caller left.
+
+```cpp
+// v += s per component (s through a pointer register, as the original's [ebx], [ebx+4], [ebx+8]).
+// 2026-12-21 (iteration 284): unk140 is a Vec3 (include/unk_481390.h). Previous line (commit f1e7bcc): `static __forceinline void
+// AddV(ScenePoint& v, const Vec3Slot& s)`.
+static inline void AddV(Vec3& v, const Vec3& s)
+{
+    v.x += s.x;
+    v.y += s.y;
+    v.z += s.z;
+}
+static inline void Copy(Vec3& d, const Vec3& s) { d.x = s.x; d.y = s.y; d.z = s.z; }
+```
+
+Moved from the source on 2026-12-25 (iteration 361); CopyXZ removed, the callers copy whole vectors (same bytes)
+
+```cpp
+static inline void CopyXZ(Vec3& d, const Vec3& s) { d.x = s.x; d.z = s.z; }
+```
+
+Moved from the source on 2026-12-25 (iteration 361); LenXZ removed, the callers use Vec3::Length(), y is 0 there (same bytes)
+
+```cpp
+static inline float LenXZ(const Vec3& v) { return (float)sqrt(v.z * v.z + v.x * v.x); }
+```
+
+Moved from the source on 2026-12-25 (iteration 361); SubXZ removed, the callers subtract whole vectors (same bytes)
+
+```cpp
+static inline void SubXZ(Vec3& d, const Vec3& s) { d.x -= s.x; d.z -= s.z; }
+```
+
+Moved from the source on 2026-12-25 (iteration 361); HorizontalLength removed, UpdateLookAheadTarget takes the lengths directly (same bytes)
+
+```cpp
+inline float HorizontalLength(const Vec3& v)
+{
+    float sq = v.x * v.x + v.z * v.z;
+    return (float)sqrt(sq);
+}
+```
+
+Moved from the source on 2026-12-25 (iteration 361); plainer spellings with the same bytes; the old lines of each place:
+
+```cpp
+    vel.x = b->vel.x;
+    vel.y = b->vel.y;
+    vel.z = b->vel.z;
+// ----
+    double dz = diff.z;
+// ----
+    float sq = dz * dz;
+    predictedOvershoot = (float)sqrt(sq + diff.x * diff.x) - predictedHalfWidth + skill[0];
+// ----
+    double ls0 = sqrt(dir.x * dir.x + dir.z * dir.z);
+    float acc = (1.0f - (float)splineParam) * ls0;
+// ----
+            CopyXZ(dir2, seg->control[1] - seg->control[0]);
+// ----
+            CopyXZ(dir2, seg->endNode->position - seg->control[1]);
+// ----
+            CopyXZ(dir2, next->control[0] - seg->endNode->position);
+// ----
+    splineParams.x = t;
+// ----
+    spline->y = t * t;
+    spline->z = t * t * t;
+// ----
+        spline->x = u;
+        spline->y = u * u;
+        spline->z = u * u * u;
+// ----
+        spline->x = u2;
+        spline->y = u2 * u2;
+        spline->z = u2 * u2 * u2;
+// ----
+    float len1 = LenXZ(lateral);
+    float inv = 1.0f / len1;
+// ----
+    CopyXZ(toTarget, steerTarget);
+    SubXZ(toTarget, car->body->position);
+// ----
+    float inv2 = 1.0f / LenXZ(toTarget);
+    toTarget.x = inv2 * toTarget.x;
+    toTarget.y = inv2 * toTarget.y;
+    toTarget.z = inv2 * toTarget.z;
+// ----
+    float speed = HorizontalLength(p);
+// ----
+        float k;
+// ----
+        p[0] *= (k = g_aiMaxPredictionSpeed / speed);
+        p[1] = p[1] * k;
+        p[2] = p[2] * k;
+// ----
+        float t = v0.Length();
+        t /= sqrtf(n.SquaredLength());
+// ----
+        float t = v1.Length();
+        t /= sqrtf(n.SquaredLength());
+// ----
+        float t = v2.Length();
+        t /= sqrtf(n.SquaredLength());
+// ----
+    double dz2 = (double)offset.z * offset.z;
+    float distance = (float)sqrt(dz2 + offset.x * offset.x);
+// ----
+            float* v = &car->body->vel.x;
+            if (v[0] * v[0] + v[1] * v[1] + v[2] * v[2] < 1.0f) {
+```
+
+Moved from the source on 2026-12-25 (iteration 361); remaining replaced lines (helpers that were __forceinline are plain inline or gone, same bytes):
+
+```cpp
+static __forceinline void Normalize(Vec3& v)
+static __forceinline void AddV(Vec3& v, const Vec3& s)
+__forceinline static void CopyXZ(Vec3& d, const Vec3& s) { d.x = s.x; d.z = s.z; }
+__forceinline static void SubXZ(Vec3& d, const Vec3& s) { d.x -= s.x; d.z -= s.z; }
+__forceinline static void Copy(Vec3& d, const Vec3& s) { d.x = s.x; d.y = s.y; d.z = s.z; }
+    float sq = v.x * v.x;
+    sq += v.z * v.z;
+```

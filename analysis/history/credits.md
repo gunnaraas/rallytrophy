@@ -8,3 +8,9 @@ Moved verbatim from the source comments of functions that are now exact (2026-12
 Matched 2026-11-15: the ring index is computed into a local first (`int idx = (slot + 1) % 25;`), then the
 store reads `DAT_005089b0[DAT_005089a8++]`; that statement order gives the `mov eax,ecx` copy of the held a8.
 The font string at 0x4f6940 is a guess (not read from rdata).
+
+Moved from the source on 2026-12-25 (iteration 361); plainer spellings with the same bytes; the old lines of each place:
+
+```cpp
+            double pos = head >= 25.0f ? head - 25.0f : head;
+```

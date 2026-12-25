@@ -70,3 +70,59 @@ Around the five tag lines, moved from src/car_tyre_smoke.cpp on 2026-12-25 (iter
     g_particlePool.head = nx;
 ...
 ```
+
+Moved from the source on 2026-12-25 (iteration 361); plainer spellings with the same bytes; the old lines of each place:
+
+```cpp
+        ownBounds.min.x = p->position.x;
+        ownBounds.min.y = p->position.y;
+        ownBounds.min.z = p->position.z;
+// ----
+            float sineSizeA = p->size;
+            a += *up * (sineSizeA * EffectTables::sinCos[idx].y);
+            float sineSizeB = p->size;
+            b = *right * -(sineSizeB * EffectTables::sinCos[idx].y);
+// ----
+            v[0].position.x = p->position.x;
+            v[0].position.y = p->position.y;
+            v[0].position.z = p->position.z;
+// ----
+            v[1].position.x = p->position.x;
+            v[1].position.y = p->position.y;
+            v[1].position.z = p->position.z;
+// ----
+            v[2].position.x = p->position.x;
+            v[2].position.y = p->position.y;
+            v[2].position.z = p->position.z;
+// ----
+    alpha = (float)r * 0.0020703123882f + alpha;
+    alpha = alpha * 0.5f;
+// ----
+    vel->x = v.x;
+    vel->y = v.y;
+    vel->z = v.z;
+// ----
+    v = (float)sqrt(s_body->vel.x * s_body->vel.x + s_body->vel.y * s_body->vel.y + s_body->vel.z * s_body->vel.z);
+// ----
+    pv->x = vel.x;
+    pv->y = vel.y;
+    pv->z = vel.z;
+// ----
+    v = (float)sqrt(s_body->vel.x * s_body->vel.x + s_body->vel.y * s_body->vel.y + s_body->vel.z * s_body->vel.z);
+// ----
+    pv->x = vel.x;
+    pv->y = vel.y;
+    pv->z = vel.z;
+// ----
+    v = (float)sqrt(s_body->vel.x * s_body->vel.x + s_body->vel.y * s_body->vel.y + s_body->vel.z * s_body->vel.z);
+// ----
+    pv->x = vel.x;
+    pv->y = vel.y;
+    pv->z = vel.z;
+// ----
+    v = (float)sqrt(s_body->vel.x * s_body->vel.x + s_body->vel.y * s_body->vel.y + s_body->vel.z * s_body->vel.z);
+// ----
+    pv->x = vel.x;
+    pv->y = vel.y;
+    pv->z = vel.z;
+```

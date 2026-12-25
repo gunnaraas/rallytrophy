@@ -119,16 +119,7 @@ static inline void Rest(XformMat& m)
     m.m[3][2] = 0; m.m[3][1] = 0; m.m[3][0] = 0;
 }
 #endif
-static inline void SetX0(Vec3& v) { v.x = 0; }
-static inline void SetZY(Vec3& v) { v.z = 0; v.y = 0; }
-static inline void Diag(SceneTransform& m) { m.m[0] = m.m[5] = m.m[10] = m.m[15] = 1.0f; }
-static inline void Rest(SceneTransform& m)
-{
-    m.m[3] = 0; m.m[2] = 0; m.m[1] = 0;
-    m.m[7] = 0; m.m[6] = 0; m.m[4] = 0;
-    m.m[11] = 0; m.m[9] = 0; m.m[8] = 0;
-    m.m[14] = 0; m.m[13] = 0; m.m[12] = 0;
-}
+// 2026-12-25 (iteration 361): SetX0 / SetZY / Diag / Rest is gone, the constructor clears pos and calls SceneTransform::SetIdentity (same bytes). Previous lines: commit a957b479.
 
 // FUNCTION: RALLYTROPHY 0x40a680
 // 2026-12-15 (iteration 240): was SceneXform::SceneXform (a view of this class; unk50 = m_target, m = mat).
@@ -136,11 +127,9 @@ static inline void Rest(SceneTransform& m)
 // `m_target = 0;`, `unk4c = 0;`: commit bf7c959).
 StageSign::StageSign()
 {
-    SetX0(pos);
-    Diag(mat);
-    SetZY(pos);
     body = 0;
-    Rest(mat);
+    pos.x = pos.y = pos.z = 0;
+    mat.SetIdentity();
     drag = 0;
     // 2026-12-19 (iteration 274): the shared query is the TriCollector (previous line `U40A850Pool::Shared.v.reserve(0x200);`: commit 893319e).
     SharedTriCollector::Shared.hits.reserve(0x200);

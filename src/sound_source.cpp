@@ -136,9 +136,7 @@ void SoundSource::SetRange(float nearDist, float farDist)
 // FUNCTION: RALLYTROPHY 0x49b880
 void SoundSource::SetPosition(const Vec3* p)
 {
-    position.x = p->x;
-    position.y = p->y;
-    position.z = p->z;
+    position = *p;
     flags |= SOUND_CHANGED_POSITION;
 }
 

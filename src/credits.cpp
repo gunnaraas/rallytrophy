@@ -114,7 +114,7 @@ void Game::RunCredits()
         if (g_renderDevice->BeginScene()) {
             video->Render(g_renderDevice);
             float head = g_creditScroll; head += 1.0f;
-            double pos = head >= 25.0f ? head - 25.0f : head;
+            float pos = head >= 25.0f ? head - 25.0f : head;
             int index = FloatToInt((float)floor(pos));
             double frac = (pos - floor(pos)) * -32.0;
             float x = g_screenScale.x; x *= 128.0f;

@@ -94,3 +94,72 @@ Moved unchanged from the comment above the function.
 // 2026-12-23 (iteration 331, 101 forms): body unchanged (9 bytes). `left = x` at the top with `pen = left` (96 mixes of place, newline, space and end
 // forms): 68 to 268 raw lines, 18 now: pen = left is copy-propagated or pen lives across the call. Glyph body written twice (5): 39 to 301, not merged.
 ```
+
+Moved from the source on 2026-12-25 (iteration 361); an unused helper, no caller left.
+
+```cpp
+// Transform each coordinate separately into a float before subtracting the two
+// world-space points. These stores are significant on the x87.
+// World position of a box point: the point times the rotation rows of m, plus the translation t.
+// asm-kept: the original's hand-written x87 block: nine products, then fxch st(2); faddp st(5); faddp st(3); faddp st(1), the same instructions at 224 places
+// of the binary. VC6 compiles the plain C++ sums one at a time (faddp st(1) only; control compile 2026-12-24, iteration 344).
+static inline void BoxWorldPoint(Vec3* o, const float* p, const float* m, const float* t)
+{
+    __asm {
+        mov ecx, p
+        mov edx, m
+        mov eax, o
+        mov ebx, t
+        fld dword ptr [ecx]
+        fmul dword ptr [edx]
+        fld dword ptr [ecx]
+        fmul dword ptr [edx+4]
+        fld dword ptr [ecx]
+        fmul dword ptr [edx+8]
+        fld dword ptr [ecx+4]
+        fmul dword ptr [edx+0x10]
+        fld dword ptr [ecx+4]
+        fmul dword ptr [edx+0x14]
+        fld dword ptr [ecx+4]
+        fmul dword ptr [edx+0x18]
+        fxch st(2)
+        faddp st(5), st
+        faddp st(3), st
+        faddp st(1), st
+        fld dword ptr [ecx+8]
+        fmul dword ptr [edx+0x20]
+        fld dword ptr [ecx+8]
+        fmul dword ptr [edx+0x24]
+        fld dword ptr [ecx+8]
+        fmul dword ptr [edx+0x28]
+        fxch st(2)
+        faddp st(5), st
+        faddp st(3), st
+        faddp st(1), st
+        fxch st(2)
+        fadd dword ptr [ebx]
+        fxch st(1)
+        fadd dword ptr [ebx+4]
+        fxch st(2)
+        fadd dword ptr [ebx+8]
+        fxch st(1)
+        fstp dword ptr [eax]
+        fstp dword ptr [eax+8]
+        fstp dword ptr [eax+4]
+    }
+}
+```
+
+Moved from the source on 2026-12-25 (iteration 361); plainer spellings with the same bytes; the old lines of each place:
+
+```cpp
+            cursor.x = lineStart.x;
+            cursor.y = lineStart.y;
+            cursor.z = lineStart.z;
+```
+
+Moved from the source on 2026-12-25 (iteration 361); remaining replaced lines (helpers that were __forceinline are plain inline or gone, same bytes):
+
+```cpp
+static __forceinline void BoxWorldPoint(Vec3* o, const float* p, const float* m, const float* t)
+```

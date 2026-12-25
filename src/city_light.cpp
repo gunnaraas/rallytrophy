@@ -156,6 +156,7 @@ inline float LengthXZY(const Vec3& v)
 
 // 2026-12-22 (iteration 294): the squared length in the spelling of the exact sibling Car::PhysicsStep 0x45bc20 (src/unk_45ad10.cpp,
 // W5_LengthSqN: x and z squared into locals, then y * y + (x + z)); the same sum, (x + z) + y, as LengthXZY above (x87check: 0 regrouped).
+// fakematch: 2026-12-25 (iteration 361, untagged until now): the order of the sum is for the bytes only; with Vec3::SquaredLength() 12 bytes of Render differ.
 inline float SquaredLengthXZY(const Vec3& v)
 {
     float a = v.x * v.x;
@@ -254,6 +255,7 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
 #endif
     // 2026-12-22 (iteration 309): sqrtf, and Dot(Forward(), -d) at the flare test below (together 68 -> 48 differing, 1767 B; neither
     // alone). Previous lines: commit ce65cf7e.
+    // fakematch: 2026-12-25 (iteration 361, untagged until now): the assignment inside the product; `inv = ..; d *= inv` gives 20 differing bytes.
     d.x *= (inv = 1.0f / sqrtf(SquaredLengthXZY(d)));
     d.y = d.y * inv;
     d.z = d.z * inv;
@@ -374,8 +376,7 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
     quad[3].color = col;
     float rightAngle = (d.z * camera->Right().z + d.y * camera->Right().y + d.x * camera->Right().x) * 0.7f;
     float upAngle = (d.z * camera->Up().z + d.y * camera->Up().y + d.x * camera->Up().x) * 0.7f;
-    float ang = rightAngle + upAngle;
-    ang = ang * 3.1415927f;
+    float ang = (rightAngle + upAngle) * 3.1415927f;
 #if 0 // 2026-12-17 (iteration 256, math-level sweep): cosf 1208 -> 1204 differing. Old line:
         float cs = (float)cos(ang) * 0.5f;
 #endif

@@ -30,3 +30,17 @@ float pushes, this build after them). The first loop, strings, EH states and reg
 2026-12-05 (rung 10, dead-log pass): DEBUG_LOG("audioinit") first (1.00 position): no byte changes (162); plain std::string (dir + name, std::string name) with the log inlines operator+ everywhere (3314 bytes): not kept.
 2026-12-08 (rung 10, ~15 compiles, EXACT 162 -> 0, no steering): standalone /FAs probes showed VC6 sinks the flag stores below the SetRange pushes when the slot is addressed by a constant or a pointer, but interleaves them (push; store; push; mov ecx; store) when it is indexed by an int (v->slot[k], k a parameter of an inline helper or a local); InitSlot/InitCrash take the index.
 
+Moved from the source on 2026-12-25 (iteration 361); LengthSquared removed, Vec3::SquaredLength() (same bytes)
+
+```cpp
+static inline float LengthSquared(const Vec3& v)
+{
+    return v.x * v.x + v.y * v.y + v.z * v.z;
+}
+```
+
+Moved from the source on 2026-12-25 (iteration 361); plainer spellings with the same bytes; the old lines of each place:
+
+```cpp
+        if (LengthSquared(d) < 100.0f) {
+```

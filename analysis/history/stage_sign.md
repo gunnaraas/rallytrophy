@@ -143,3 +143,28 @@ Moved verbatim from the source comments of functions that are now exact (2026-12
 // is read through Mass(): read directly, g.y stays on the x87 stack (`fst`). The rest is the 81-entry window: it has to end right after the
 // load of force.x (computed with the replay of the scheduler), one entry fewer than with rq summed in three steps (tagged below).
 ```
+
+Moved from the source on 2026-12-25 (iteration 361); SetX0 / SetZY / Diag / Rest removed, the constructor clears pos and calls SceneTransform::SetIdentity (same bytes)
+
+```cpp
+static inline void SetX0(Vec3& v) { v.x = 0; }
+static inline void SetZY(Vec3& v) { v.z = 0; v.y = 0; }
+static inline void Diag(SceneTransform& m) { m.m[0] = m.m[5] = m.m[10] = m.m[15] = 1.0f; }
+static inline void Rest(SceneTransform& m)
+{
+    m.m[3] = 0; m.m[2] = 0; m.m[1] = 0;
+    m.m[7] = 0; m.m[6] = 0; m.m[4] = 0;
+    m.m[11] = 0; m.m[9] = 0; m.m[8] = 0;
+    m.m[14] = 0; m.m[13] = 0; m.m[12] = 0;
+}
+```
+
+Moved from the source on 2026-12-25 (iteration 361); plainer spellings with the same bytes; the old lines of each place:
+
+```cpp
+    SetX0(pos);
+    Diag(mat);
+    SetZY(pos);
+// ----
+    Rest(mat);
+```

@@ -11,3 +11,9 @@ Tried 2026-11-01 re-pass: ~30 variants (m0 read before self store, volatile mode
 Pass 2026-11-16 (r21): 59 -> 41 insns differ (158 bytes) by storing 0x134c (r) after the last Lerp8 store; ~140 variants (named Lerp8 temps x32, store permutations, typed Car members, extra clock uses) did not move car/clock to ebp/ebx (only a redundant `&& clock >= *nx` loop test flips it, +2 bytes) nor delay the Lerp8 fstp as the original does.
 2026-11-18: volatile c-compare replaced by `*(int*)cur == clock` (reads the member, no CSE with c): same 579/158, one volatile fewer. Removing `self` volatile (this spill) puts this in ebp/clock spilled (577 bytes, 446); with it removed AND a redundant `&& clock >= *(int*)nx` loop test, ALL registers match the original (this=edi car=ebp clock=ebx, insns 116->83) but the compare is `mov eax,[esi]; cmp ebx,eax` = 581 bytes/344 diff; ~25 free-use forms (copies, clock-=tm, dup compares, locals for mode/tail) fold away or add code.
 2026-12-05 (rung 10, ~75 compiles): 158 -> 0. Typed program: Player* player = car->player, RecSample/CarStateView members (registers car=ebp clock=ebx then fall out without the volatile `self` copy); t as `t = clock - a; t /= b - a;` (fidiv slot); throttle/clutch/damage/handbrake through an inline setter (fstp sinking).
+
+Moved from the source on 2026-12-25 (iteration 361); remaining replaced lines (helpers that were __forceinline are plain inline or gone, same bytes):
+
+```cpp
+static __forceinline int RoundF(float v)
+```

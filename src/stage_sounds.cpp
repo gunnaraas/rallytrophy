@@ -267,7 +267,8 @@ struct SurfSlot {
 
 // 2026-12-24 (iteration 341): LoadSounds reads the Stage members; the raw offset macro FLD is gone. Previous lines: commit a8c87605.
 
-static __forceinline int RoundF(float v)
+// 2026-12-25 (iteration 361): plain inline, __forceinline was not needed. Previous lines: commit a957b479.
+static inline int RoundF(float v)
 {
     int r;
     __asm { fld v }
@@ -433,36 +434,36 @@ void Stage::AddSplit(PlaceObj* o)
         Vec3 ext;
     ext.z = 0.0f;
     ext.y = 0.0f;
+    // fakematch: 2026-12-25 (iteration 361, untagged until now): dst, pt1, pm1, pm, pt and pe are read once each, for the order of the asm operands; without them 24 bytes differ.
     float* dst = &rec->start.x;
     ext.x = o->boundsMin.x;
     float* pt1 = &o->position.x;
     float* pm1 = o->matrix;
-    float* pe1 = &ext.x;
-    PlaceTransform(pe1, pm1, dst, pt1);
+    PlaceTransform(&ext.x, pm1, dst, pt1);
     rec->start.y = o->position.y;
     ext.x = o->boundsMax.x;
     float* pm = o->matrix;
     float* pt = &o->position.x;
     float* pe = &ext.x;
-    float* pd2 = &rec->end.x;
-    PlaceTransform(pe, pm, pd2, pt);
+    PlaceTransform(pe, pm, &rec->end.x, pt);
     rec->end.y = o->position.y;
     rec->pos = o->position;
     rec->dir = rec->end;
     rec->dir -= rec->start;
     float len = rec->dir.Length();
     rec->length = len;
+    // fakematch: 2026-12-25 (iteration 361, untagged until now): a double cast back to float; `rec->dir *= 1.0f / len` gives 14 differing bytes.
     double inv = 1.0f / len;
     rec->dir *= (float)inv;
     Vec3 up;
+    // fakematch: 2026-12-25 (iteration 361, untagged until now): pd and pu likewise; without them 43 bytes differ.
     float* pd = &rec->dir.x;
     float* pu = &up.x;
     up.x = 0.0f;
     up.y = 1.0f;
     up.z = 0.0f;
     PlaceCross(pd, pu, &rec->side.x);
-    double bb = ext.y, c = ext.z;
-    float rad = (float)sqrt(ext.x * ext.x + (bb * bb + c * c)) * 1.1f;
+    float rad = ext.Length() * 1.1f;
     rec->radius = rad;
     rec->radius2 = rad * rad;
     int m = n + 1;

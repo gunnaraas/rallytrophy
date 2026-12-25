@@ -49,6 +49,7 @@ WaterAnimator::~WaterAnimator()
 }
 
 // original: FUN_0046fc10
+// fakematch: 2026-12-25 (iteration 361, untagged until now): the helper is ours and used once; `uv2 = ..` as for uv1 gives 61 differing bytes.
 static inline void CopyV2(Vec2& d, const Vec2& o) { d.x = o.x; d.y = o.y; }
 // FUNCTION: RALLYTROPHY 0x46fc10
 // 2026-12-24 (iteration 341): StageAnimator::stamp is an int. Previous lines: commit a8c87605.

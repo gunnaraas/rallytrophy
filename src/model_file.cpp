@@ -26,7 +26,8 @@ inline const std::string& Name(File* f) { return f->GetName(); }
 // 2026-12-24 (iteration 340): this file uses std::string, std::vector, Vec3 and SceneTransform throughout; the stand-ins BStr, InsStr,
 // BmfDirString, BatchStr, PStr, ModelRecordString, BmfString, BmfPath and BlkVec, and the discarded Bal(1) calls: commit 14e29c31.
 // 2026-12-25 (iteration 350): MatView was the Sprite and its name. Previous lines: commit 136fa465.
-static __forceinline void Zero3(Vec3& v) { v.x = v.y = v.z = 0; }
+// 2026-12-25 (iteration 361): plain inline, __forceinline was not needed. Previous lines: commit a957b479.
+static inline void Zero3(Vec3& v) { v.x = v.y = v.z = 0; }
 
 // 2026-12-15 (iteration 227): NegSrc retired (unused; the real Vec3::operator-() 0x4203b0 is in include/unk_481390.h).
 #if 0
@@ -491,11 +492,7 @@ MeshModel* ModelFile::ReadMeshChunk(File* file, unsigned int size)
     return e;
 }
 
-// Clears a matrix row (the translation) through its address.
-static inline void ClearRow(Vec3& row)
-{
-    row.x = row.y = row.z = 0;
-}
+// 2026-12-25 (iteration 361): ClearRow is gone, ReadCamera calls Zero3 as ReadLight does (same bytes). Previous lines: commit a957b479.
 
 // FUNCTION: RALLYTROPHY 0x4b1640
 // sizeof(ShadowObject) is 0x178 (its empty-destructor members sit at 0x128/0x138/0x148 as in the unwind table).
@@ -579,7 +576,7 @@ void ModelFile::ReadCamera(File* file)
 #if 0 // 2026-12-20 (iteration 282): the translation row through SceneTransform::Row (bytes identical). Old line (f3876b9):
     ScenePoint& translation = *(ScenePoint*)&view->local.m[12];
 #endif
-    ClearRow(view->local.Row(3)); // the site keeps the string assignment below its budget share (2026-12-24, iteration 343)
+    Zero3(view->local.Row(3)); // the site keeps the string assignment below its budget share (2026-12-24, iteration 343)
     view->position.x = rec->position.x;
     view->position.y = rec->position.y;
     view->position.z = rec->position.z;

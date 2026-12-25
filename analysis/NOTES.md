@@ -12848,3 +12848,11 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - LoadConfig's tie was settled by these cleanups and two includes stage.cpp does not need. One more include of stage.cpp, race_scene.h, is not needed either; it stays for now because the tie would move, which is a choice for the count and is said here so that nobody takes it for evidence.
 - In reserve for the next tie: XformT in stage.cpp is X87XformT of x87_xform.h (6 symbols).
 - The normal link has 2058 functions in the original's order (2068 before): the new inline accessors changed the order of late functions. 98.62 % of the bytes are right wherever they stand.
+
+## Iteration 362 (2026-12-25, night)
+
+- **Audit for steering without a tag** (lines dated iteration 361 in the sources), over all files but the race, game and menu files of iteration 361. About 1200 plain variants were compiled. In about 160 places the plain form is exact and stands now; 44 helpers are gone (24 had no user) and 63 `__forceinline` helpers are plain `inline`.
+- **63 places steer and had no tag.** They have one now, each with the measured difference. So the count of `fakematch:` lines goes up from 89 to 152: the older, lower numbers were too low.
+- Left without a tag as natural: parentheses that fix the order of a sum, vector code written per component, sums in two statements, one-use locals for a value, unused locals that leave original code behind. Parentheses around a product inside a sum mean nothing and are tagged.
+- **A plain form can have the right bytes and a wrong unwind table:** `dir.Length()` in AIDriver::UpdateLookAheadTarget matched, but its unwind slot was 8 bytes off. Run ehcheck after such changes.
+- Not covered: pointer or reference locals for members used up to three times. The race, game and menu files were measured but not changed; their list follows in the next iteration.

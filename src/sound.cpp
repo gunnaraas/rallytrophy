@@ -123,6 +123,7 @@ int ComparePriority(const void* a, const void* b); // 0x498360 (sound.cpp), qsor
 // 2026-12-25 (iteration 355): they are Vec3 now: with NegatedDot __forceinline their destructors cost it nothing. Previous lines: commit de751bd2.
 
 // Negated dot product of a rotation row and the translation row (one translation term of the rigid inverse).
+// fakematch: 2026-12-25 (iteration 361, untagged until now): as plain inline 983 bytes of Update differ.
 static __forceinline float NegatedDot(const float* row, const float* translation)
 {
     return -(translation[2] * row[2] + translation[1] * row[1] + translation[0] * row[0]);
@@ -146,32 +147,7 @@ static inline void InvertRigid(SceneTransform& matrix)
     matrix.Transpose3x3();
 }
 
-// ObjectList::AddTail expanded in place, as Update's original does. Update has no EH frame, and the real
-// `new Node` (Node has a dtor, so it needs EH states) is refused for inlining here: a raw operator new plus
-// the ctor stores behind the null check gives the same bytes without EH.
-static __forceinline void AddTailInline(List<SoundSource*>& list, SoundSource* item)
-{
-    List<SoundSource*>::Node* node;
-    if (!list.m_free) {
-        node = (List<SoundSource*>::Node*)operator new(sizeof(*node));
-        node = node ? (node->next = node->prev = 0, node->data = 0, node) : 0;
-    } else {
-        node = list.m_free;
-        List<SoundSource*>::Node* next = node->next;
-        list.m_free = next;
-        list.m_freeCount -= 1;
-    }
-    node->data = item;
-    node->prev = list.m_tail;
-    node->next = 0;
-    if (list.m_tail) {
-        list.m_tail->next = node;
-    } else {
-        list.m_head = node;
-    }
-    list.m_tail = node;
-    list.m_count++;
-}
+// 2026-12-25 (iteration 361): AddTailInline is gone, Update calls List::AddTail (same bytes). Previous lines: commit a957b479.
 
 // 2026-12-25 (iteration 356): the wrapper PopFront (a fakematch) is gone: with std::queue the plain loop gives the original's calls. Previous lines: commit 6ddca828.
 
@@ -881,7 +857,7 @@ void SoundSystem::Update()
     for (node = m_sources3D.Head(); node; node = node->Next()) {
         SoundSource* source = node->data;
         if (source->state == 1 || source->playing || source->culled) {
-            AddTailInline(m_audible, source);
+            m_audible.AddTail(source);
         }
         if (source->state == 2) {
             Stop3D(source);
@@ -938,6 +914,7 @@ void SoundSystem::Update()
             float oldMin = source->minDistance;
             source->minDistance = source->baseMinDistance;
             source->maxDistance = source->baseMaxDistance;
+            // fakematch: 2026-12-25 (iteration 361, untagged until now): two doubles read once and summed z before y; position.Length() gives 2 differing bytes.
             double y = position.y, z = position.z;
             float distance = (float)sqrt(position.x * position.x + z * z + y * y) + 0.001f;
             float nearDistance = source->nearDistance;
@@ -987,9 +964,7 @@ void SoundSystem::SetListener(const SceneTransform& matrix)
 // FUNCTION: RALLYTROPHY 0x49a4c0
 void SoundSystem::SetListenerPosition(const Vec3& position)
 {
-    m_position.x = position.x;
-    m_position.y = position.y;
-    m_position.z = position.z;
+    m_position = position;
 }
 
 // FUNCTION: RALLYTROPHY 0x49a4f0

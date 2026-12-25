@@ -13,3 +13,10 @@ Same stores; the compiler schedules the 0.1f stores before the sample/flag store
 2026-12-08 (rung 1): ~22 more, none new: chained position/velocity/rate/state assigns (z,y,x stores), 8 hand group orders, lo/hi float locals, local struct {lo,hi}, near=base chains, bool order; all 20 or 21-53 worse.
 2026-12-08 (e1): EXACT. The 0.1f pair written through an int-indexed forceinline helper (NOTES 77) is scheduled after the sample/bool stores; loops are not unrolled, indexing the 0.001f pair or the bools too is worse (25-30).
 
+Moved from the source on 2026-12-25 (iteration 361); plainer spellings with the same bytes; the old lines of each place:
+
+```cpp
+    position.x = p->x;
+    position.y = p->y;
+    position.z = p->z;
+```

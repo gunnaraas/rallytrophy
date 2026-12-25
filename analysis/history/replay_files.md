@@ -36,3 +36,10 @@ Moved unchanged from the comment above the function.
 // 2026-12-17 (iteration 251, 2 compiles): 0x1d4 is the Read size of the car record ({int hdr; CarRecord} = sizeof 0x1d4), not a second object: the original diff is the same late `mov esi,eax`. New forms: rec/j declared before car (27, same), if/else arms with `!= 0` first (54). No change.
 // 2026-12-22 (iteration 297, ~17 compiles, nothing kept): scratch-register ROTATION finding. With `float d` the loop block's scratch registers are the original's shifted back by one (ours lea eax / lea ecx / mov edx after the Reads, original ecx / edx / eax), and the `mov esi,eax` placement follows: a probe `g1 = g2;` at the loop top fixes the block (one more scratch allocation), the same probe right after the ternary does not. `RaceMode* race = DAT_00501450; race->unk28 = rally; race->unk2c = t2c;` (header or before Read(this)) sinks `mov esi,eax` to the call as in the original, but race then takes edi for the whole loop and the block rotates by two (edx / eax / ecx; 1118 B / 525). No change at 38 (float d): header temps t6e / t2c inlined (78 / 42), race declared after cars, `!i ?`, a p0 copy of the car. Lead stays: one natural scratch value at the loop top / preheader that leaves no instruction.
 ```
+
+Moved from the source on 2026-12-25 (iteration 361); remaining replaced lines (helpers that were __forceinline are plain inline or gone, same bytes):
+
+```cpp
+static __forceinline void ReadInt(File* f, int& v) { f->Read(&v, 4); }
+static __forceinline void ReadArray(File* f, float*& dst, int n)  // allocate n floats and read them
+```

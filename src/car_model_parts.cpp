@@ -32,6 +32,7 @@ void Car::ReloadTextures(int a)
 }
 
 // Shows (clears flag bit 0) or hides a model part.
+// fakematch: 2026-12-25 (iteration 361, untagged until now): the helper is ours and used once; the same lines written out, as at the other parts, give 851 differing bytes.
 static inline void SetVisible(SceneNode* part, int visible) { if (visible) part->flags &= 0xfe; else part->flags |= 1; }
 
 // FUNCTION: RALLYTROPHY 0x468c70

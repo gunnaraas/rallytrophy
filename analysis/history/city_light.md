@@ -229,3 +229,10 @@ CityLight::CityLight(LightSource* source, TextureCacheState* loader, Sprite* glo
 }
 #endif
 ```
+
+Moved from the source on 2026-12-25 (iteration 361); plainer spellings with the same bytes; the old lines of each place:
+
+```cpp
+    float ang = rightAngle + upAngle;
+    ang = ang * 3.1415927f;
+```

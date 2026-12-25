@@ -59,3 +59,9 @@ Moved verbatim from the source comments of functions that are now exact (2026-12
 // late; the whole quad as an inline helper (vectors by value or inside): larger or the frame differs. With `Vec3 previousPosition` and SceneTransform `world`
 // the lead needs no casts, but is 20 raw lines (against 16) and the reference `last` must stay (without it 60).
 ```
+
+Moved from the source on 2026-12-25 (iteration 361); remaining replaced lines (helpers that were __forceinline are plain inline or gone, same bytes):
+
+```cpp
+static __forceinline void Normalize(Vec3& v)
+```

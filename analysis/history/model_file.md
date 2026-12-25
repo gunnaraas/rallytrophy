@@ -18,3 +18,25 @@ Moved from the source on 2026-12-25 (iteration 358).
         DWORD c = rec.color | 0xff000000;
         v[i].color = c;
 ```
+
+Moved from the source on 2026-12-25 (iteration 361); ClearRow removed, ReadCamera calls Zero3 as ReadLight does (same bytes)
+
+```cpp
+// Clears a matrix row (the translation) through its address.
+static inline void ClearRow(Vec3& row)
+{
+    row.x = row.y = row.z = 0;
+}
+```
+
+Moved from the source on 2026-12-25 (iteration 361); plainer spellings with the same bytes; the old lines of each place:
+
+```cpp
+    ClearRow(view->local.Row(3)); // the site keeps the string assignment below its budget share (2026-12-24, iteration 343)
+```
+
+Moved from the source on 2026-12-25 (iteration 361); remaining replaced lines (helpers that were __forceinline are plain inline or gone, same bytes):
+
+```cpp
+static __forceinline void Zero3(Vec3& v) { v.x = v.y = v.z = 0; }
+```

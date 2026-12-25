@@ -135,12 +135,8 @@ void BoundsNode::FitBox(const ColModel* m)
 {
     Tri* tris = m->tris;
     TVert* first = tris[indices[0]].v[0];
-    min.x = first->position.x;
-    min.y = first->position.y;
-    min.z = first->position.z;
-    max.x = first->position.x;
-    max.y = first->position.y;
-    max.z = first->position.z;
+    min = first->position;
+    max = first->position;
     for (int i = 0; i < count; i++) {
         Tri* t = &tris[indices[i]];
         for (int k = 0; k < 3; k++) {

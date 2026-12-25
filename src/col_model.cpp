@@ -64,7 +64,8 @@ static inline int EdgeId(EdgeEnt* e, int lo, int hi, int& next)
     if (id == 0) { id = next; e->id = id; next++; e->lo = lo; e->hi = hi; }
     return id;
 }
-static __forceinline float PlaneD(const Vec3& a, const Vec3& n) { return a.z * n.z + a.y * n.y + a.x * n.x; }
+// 2026-12-25 (iteration 361): plain inline, __forceinline was not needed. Previous lines: commit a957b479.
+static inline float PlaneD(const Vec3& a, const Vec3& n) { return a.z * n.z + a.y * n.y + a.x * n.x; }
 
 // FUNCTION: RALLYTROPHY 0x419f00
 // SYMBOL: ??HScenePoint@@QBE?AU0@ABU0@@Z
@@ -226,14 +227,12 @@ ColModel::ColModel(MeshModel* mesh, int)
         // 2026-12-18 (iteration 265): the world and local vertex arrays through loop-body pointers wv / vv (the sibling 0x41a890
         // writes `ColVert* wv = wverts;` before its vertex stores): the four leas then take the original's [a*16 + base]
         // order (22 -> 18). Previous lines: commit 2bc50c0 (`tris[i].v[0] = &wverts[a];`, `&VP(&verts[b])`).
-        TVert* wv = wverts;
-        tris[i].v[0] = &wv[a];
-        tris[i].v[1] = &wv[b];
-        tris[i].v[2] = &wv[c];
-        TVert* vv = verts;
-        Vec3* pb = &vv[b].position;
-        Vec3* pc = &vv[c].position;
-        Vec3* pa = &vv[a].position;
+        tris[i].v[0] = &wverts[a];
+        tris[i].v[1] = &wverts[b];
+        tris[i].v[2] = &wverts[c];
+        Vec3* pb = &verts[b].position;
+        Vec3* pc = &verts[c].position;
+        Vec3* pa = &verts[a].position;
         tr->circle.SetTriple(pa, pb, pc);
         // 2026-12-22 (iteration 302): radius, id and the normal pointer through tris[i], as in 0x41a890. Previous lines: commit 00cef655 (`tr->`).
         if (tris[i].circle.radius == 0.0f) {
@@ -255,6 +254,7 @@ ColModel::ColModel(MeshModel* mesh, int)
 #if 0 // 2026-12-22 (iteration 289): old line (commit bb307e9):
             float* n = tr->n;
 #endif
+            // fakematch: 2026-12-25 (iteration 361, untagged until now): the pointer is read once; &tris[i].n.x as the argument gives 33 differing bytes.
             float* n = &tris[i].n.x;
             X87Cross(n, &((const Vec3&)(*pb - *pa)).x, &((const Vec3&)(*pc - *pa)).x);
             // 2026-12-22 (iteration 287): the normalisation as the exact sibling 0x41a890 writes it (`ColVec& m = tris[i].n;
@@ -503,10 +503,11 @@ ColModel::ColModel(MeshModel* mesh, int a, int b)
         Vec3& p1 = t->v[1]->position;
         Vec3& p0 = t->v[0]->position;
         Vec3& p2 = t->v[2]->position;
+        // fakematch: 2026-12-25 (iteration 361, untagged until now): the pointer is read once; &tris[i].n.x as the argument gives 33 differing bytes.
         float* n = &tris[i].n.x;
         X87Cross(n, &((const Vec3&)(p1 - p0)).x, &((const Vec3&)(p2 - p0)).x);
         Vec3& m = tris[i].n;
-        m *= 1.0f / (float)sqrt(m.z * m.z + m.y * m.y + m.x * m.x);
+        m *= 1.0f / m.Length();
         tris[i].d = PlaneD(tris[i].v[0]->position, tris[i].n);
 #if 0 // 2026-12-22 (iteration 290): the destination is the Vec3 centre itself (no cast). Old line (commit a82c2e9):
         *(ScenePoint*)&centers[i] = *(ScenePoint*)tris[i].c;

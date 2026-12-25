@@ -185,8 +185,7 @@ void __cdecl ClosestPointOnSegment(const Vec3* point, const Vec3* start, const V
     const Vec3& D = *dir;
     Vec3& O = *out;
     Vec3 rel = P - S;
-    float t = rel.y * D.y;
-    t += rel.x * D.x;
+    float t = rel.y * D.y + rel.x * D.x;
     t += rel.z * D.z;
     if (t <= 0.0f) {
         O = S;
@@ -260,7 +259,8 @@ bool PointInTriangle(const Vec3* point, const Vec3* normal, const Vec3* va, cons
 }
 
 // Smaller root of a*u^2 + b*u + c = 0 (the form the sweep solves for the end sphere); false when there is no real root.
-static __forceinline bool SmallestRoot(float a, float b, float c, float& u)
+// 2026-12-25 (iteration 361): plain inline, __forceinline was not needed. Previous lines: commit a957b479.
+static inline bool SmallestRoot(float a, float b, float c, float& u)
 {
     float disc = b * b - c * a * 4.0f;
     if (disc <= 0.0f)

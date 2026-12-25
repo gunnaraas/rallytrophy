@@ -19,6 +19,7 @@
 static const float kDropPeriod = 0.25f;       // 0x4e1f38: seconds a drop takes to run its course
 
 // dst += o with the operands added in the original's order (o first).
+// fakematch: 2026-12-25 (iteration 361, untagged until now): AddRev and AddRevX are Vec3::operator+= with other operand orders; with += in place of either 2 bytes of Render differ.
 inline void AddRev(Vec3* dst, const Vec3& o)
 {
     dst->x = o.x + dst->x;
@@ -26,12 +27,12 @@ inline void AddRev(Vec3* dst, const Vec3& o)
     dst->z = o.z + dst->z;
 }
 
-// AddRev with the x add built from two separate float temps (flips VC6's fadd operand order for x).
-static __forceinline void AddRevX(Vec3* d, const Vec3& o)
+// AddRev with the operands of the x add the other way round, dst first.
+// 2026-12-25 (iteration 361): plain inline, __forceinline was not needed (also SetZero, SetDropVertex). Previous lines: commit a957b479.
+static inline void AddRevX(Vec3* d, const Vec3& o)
 {
     float a = o.x;
-    float b = d->x;
-    d->x = b + a;
+    d->x = d->x + a;
     d->y = o.y + d->y;
     d->z = o.z + d->z;
 }
@@ -44,14 +45,14 @@ static __forceinline void AddRevX(Vec3* d, const Vec3& o)
 // 2026-12-22 (iteration 309): ResetPart(matrix, position) became the two SetIdentity member calls and SetZero below. Both
 // matrices are reset before both positions: the stores go through references, so those at equal offsets get alias edges
 // (savedTrunk -> savedHood -> trunkPos -> hoodPos), which gives the original's scheduler order. Previous lines: commit ce65cf7e.
-static __forceinline void SetZero(Vec3& p)
+static inline void SetZero(Vec3& p)
 {
     p.x = p.y = p.z = 0.0f;
 }
 // 2026-12-22 (iteration 308): one vertex of a drop's quad. The loop writes through `v`, one vertex pointer; the field
 // references are what give the original's six per-field induction pointers (member stores through `v` or an
 // EffectVertex& parameter keep one pointer: 1201 bytes).
-static __forceinline void SetDropVertex(DWORD& color, Vec3& normal, float& u, float& v, float& u2, float& v2, float tu,
+static inline void SetDropVertex(DWORD& color, Vec3& normal, float& u, float& v, float& u2, float& v2, float tu,
                                         float tv)
 {
     color = 0xffffffff;
@@ -221,8 +222,7 @@ void CarRain::Init(RainScene* scene)
         hoodVerts = new Vec3[n];
         memcpy(hoodVerts, hood->vertices, hood->vertexCount * sizeof(Vec3));
     }
-    totalCount = bodyCount;
-    totalCount += trunkCount;
+    totalCount = bodyCount + trunkCount;
     totalCount += hoodCount;
     int count;
     i = 0;

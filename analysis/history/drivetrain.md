@@ -15,3 +15,17 @@ built 311 vs original 307 bytes: the shared `fld rpm` before the branch is not h
 2026-12-04 rung 0: fixed 1 relocation target (rad/s constant was 1 ulp low: 0.10471976f)
 Moves the engine speed toward the speed the wheels impose through the clutch; returns the wheel
 speed the engine speed corresponds to.
+
+Moved from the source on 2026-12-25 (iteration 361); plainer spellings with the same bytes; the old lines of each place:
+
+```cpp
+    dst->x = v.x;
+    dst->y = v.y;
+    dst->z = v.z;
+// ----
+        r = ratio[g + 2];
+        r *= endRatio;
+// ----
+        sum = car->wheel[1].spin;
+        sum += car->wheel[0].spin;
+```

@@ -79,7 +79,8 @@ void FUN_004b3470(float* a, float* b, float* c, float* p, Vec3Slot* out); // 0x4
 // 2026-12-22 (iteration 288): the weights are a Vec3. Previous line (commit 616d4ef):
 // `void BarycentricWeights(float* a, float* b, float* c, float* p, Vec3Slot* out); // 0x4b3470`.
 
-static __forceinline int RoundF(float v)
+// 2026-12-25 (iteration 361): plain inline, __forceinline was not needed. Previous lines: commit a957b479.
+static inline int RoundF(float v)
 {
     int r;
     __asm { fld v }

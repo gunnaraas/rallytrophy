@@ -95,3 +95,38 @@ Moved from include/wheel.h on 2026-12-25 (iteration 358).
 // 0x4b55e0 Multiply act on the same 16 floats); the derived shape is chosen because the typedef (methods moved onto
 // SceneTransform) flips FUN_004a2440, LoadSlot, SnowFall and LoadConfig (declaration-count reactors). Unify when a real residue is found.
 // 2026-12-15 (iteration 232): unified: RawMatrix is SceneTransform, which declares the four methods below (include/scene_object.h). Old text:
+
+Moved from the source on 2026-12-25 (iteration 361); SetVector removed, a plain Vec3 assignment (same bytes)
+
+```cpp
+static inline void SetVector(Vec3& v, float x, float y, float z)
+{
+    v = Vec3(x, y, z);
+}
+```
+
+Moved from the source on 2026-12-25 (iteration 361); plainer spellings with the same bytes; the old lines of each place:
+
+```cpp
+    SetVector(normal, 0, 1.0f, 0);
+```
+
+Moved from the source on 2026-12-25 (iteration 361); a comment that no longer describes the code:
+
+```cpp
+// Whole-vector stores in inline helpers: VC6 keeps each group in order (flat stores get rescheduled around pop edi).
+```
+
+Moved from the source on 2026-12-25 (iteration 361); a comment that no longer describes the code:
+
+```cpp
+// normal is set by one SetVector(v, x, y, z) helper (x, z, y) and forceA by ClearVector (z, y, x); both are needed.
+```
+
+Moved from the source on 2026-12-25 (iteration 361); remaining replaced lines (helpers that were __forceinline are plain inline or gone, same bytes):
+
+```cpp
+    v.x = x;
+    v.z = z;
+    v.y = y;
+```

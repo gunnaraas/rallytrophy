@@ -58,11 +58,7 @@ void AIDriver::CheckObstacles()
     }
 }
 
-// A copy of a vector with y cleared (an inline helper in the original).
-static inline Vec3 Flat(const Vec3& v)
-{
-    return Vec3(v.x, 0, v.z);
-}
+// 2026-12-25 (iteration 361): Flat, SP, NormalizeXZ are gone, nothing called them (same bytes). Previous lines: commit a957b479.
 
 // Plain result of the out-of-line 0x414330 subtraction (no destructor, so no unwind state) and a thiscall view of it.
 // 2026-12-15 (iteration 230): SubPod / SubThis retired: 0x414330 is the real Vec3::operator-. FUN_004a0420 writes
@@ -86,8 +82,6 @@ static inline void Normalize(Vec3& v)
     v.z *= inv;
 }
 
-// ScenePoint view of a Vec3 (the decomp keeps two vector classes the original probably had as one).
-static inline const Vec3& SP(const Vec3& v) { return v; }
 
 // The speed of a car along a forward axis, 0 while the car is at rest (both speed tests of ScanObstacles).
 // 2026-12-19 (iteration 277): reads the body through the car (`car->body->vel`), not through ScanObstacles' ownBody / ocb
@@ -422,6 +416,7 @@ void AIDriver::AvoidObstacles()
 
     unk564 = dotA2;
     unk56c = dotA1;
+    // fakematch: 2026-12-25 (iteration 361, untagged until now): a double summed in two statements; `dotV2 + dotA2` gives 2 differing bytes.
     double right = dotV2;
     right += dotA2;
     if (right < dotA1 + dotV1) {
@@ -461,13 +456,6 @@ void AIDriver::AvoidObstacles()
 }
 
 
-// Scales the x/z components of a vector to unit length (inline in the original, 0x4a0e60).
-static inline void NormalizeXZ(Vec3* v)
-{
-    float inv = 1.0f / (float)sqrt(v->z * v->z + v->x * v->x);
-    v->x = inv * v->x;
-    v->z = inv * v->z;
-}
 
 // FUNCTION: RALLYTROPHY 0x4a0e60
 // The second parameter is unused (a Vec3* the caller passes). lat is normalised on all three components
@@ -488,11 +476,9 @@ float AIDriver::ObstacleDistance(Obstacle* ob, Vec3* unused)
     lat.x = own->vel.z;
     lat.y = 0;
     lat.z = -own->vel.x;
-    float len = (float)sqrt(lat.z * lat.z + lat.x * lat.x);
+    float len = lat.Length();
     float inv = 1.0f / len;
-    lat.x *= inv;
-    lat.y *= inv;
-    lat.z *= inv;
+    lat *= inv;
     for (int i = 0; i < 8; i++) {
         // 2026-12-21 (iteration 284): corners are Vec3 (include/unk_481390.h). Previous line (commit f1e7bcc): `Vec3 t =
         // *(Vec3*)&ob->corners[i] - own->position;`.
@@ -513,7 +499,7 @@ float AIDriver::ObstacleDistance(Obstacle* ob, Vec3* unused)
     }
     Vec3 d = ob->position - own->position;
     d.y = 0;
-    return (float)sqrt(d.x * d.x + d.z * d.z);
+    return d.Length();
 }
 
 // Transforms *point in place by the 4x4 matrix (row vectors, translation in row 3); the same
@@ -584,9 +570,7 @@ float AIDriver::ObstacleSideDeviation(Obstacle* ob, Vec3* dir, int side)
         TRANSFORM_IN_PLACE();
         Car* posCar = player->car;
         Vec3* pos = &posCar->body->position;
-        c.x = c.x + pos->x;
-        c.y = c.y + pos->y;
-        c.z = c.z + pos->z;
+        c += *pos;
     } else {
         c.x = own->ownBounds.min.x;
         c.z = own->ownBounds.max.z;
@@ -598,9 +582,7 @@ float AIDriver::ObstacleSideDeviation(Obstacle* ob, Vec3* dir, int side)
         TRANSFORM_IN_PLACE();
         Car* posCar = player->car;
         Vec3* pos = &posCar->body->position;
-        c.x = c.x + pos->x;
-        c.y = c.y + pos->y;
-        c.z = c.z + pos->z;
+        c += *pos;
     }
     float best = side ? 1000.0f : -1000.0f;
     int idx; // original bug: never initialised; read if no corner beats `best` (VC6 loads it from the `side` argument slot)
@@ -629,15 +611,13 @@ float AIDriver::ObstacleSideDeviation(Obstacle* ob, Vec3* dir, int side)
     // *(Vec3*)&ob->corners[idx] - c;`.
     Vec3 e = ob->corners[idx] - c;
     float inv = 1.0f / (float)sqrt(e.x * e.x + e.z * e.z + e.y * e.y);
-    e.x *= inv;
-    e.y *= inv;
-    e.z *= inv;
+    e *= inv;
     Vec3 f;
     f.x = dir->x;
     f.y = dir->y;
     f.z = dir->z;
     // 2026-12-24 (iteration 345): the length is a float: then 1.0f is the shared literal 0x4e1348 and g_floatOne is gone. Previous lines: commit e4b59d99.
-    float ls = (float)sqrt(f.z * f.z + f.y * f.y + f.x * f.x);
+    float ls = f.Length();
     float inv2 = (float)(1.0f / ls);
     float x = f.x, y = f.y, z = f.z;
     f.x = inv2 * x;
@@ -679,9 +659,7 @@ void AIDriver::BuildObstacleCorners(Obstacle* ob, CarBody* src)
         Vec3* p = &ob->corners[i];
         XformInPlace(p, src->local.m);
         Vec3* pos = &src->position;
-        p->x += pos->x;
-        p->y += pos->y;
-        p->z += pos->z;
+        *p += *pos;
     }
 }
 
