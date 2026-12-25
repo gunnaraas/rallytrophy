@@ -405,13 +405,9 @@ void CarBody::UpdateInertia()
 {
     // inertia = rot with rows scaled by the inverse scale, then multiplied by the rotation transpose
     inertia = local;
-    float sx = scaleInv.x;
-    SceneTransform* mi = &inertia;
-    mi->m[0] *= sx; mi->m[1] *= sx; mi->m[2] *= sx;
-    float sy = scaleInv.y;
-    inertia.m[4] *= sy; inertia.m[5] *= sy; inertia.m[6] *= sy;
-    float sz = scaleInv.z;
-    inertia.m[8] *= sz; inertia.m[9] *= sz; inertia.m[10] *= sz;
+    inertia.right.Scale(scaleInv.x);
+    inertia.up.Scale(scaleInv.y);
+    inertia.forward.Scale(scaleInv.z);
     SceneTransform t;
     const float* r = local.m;
     t.m[0] = r[0];  t.m[1] = r[4];  t.m[2] = r[8];  t.m[3] = r[3];

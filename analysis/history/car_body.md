@@ -360,3 +360,15 @@ static __forceinline void Z3(Vec3& v){ v.z = 0; v.y = 0; v.x = 0; }
 static __forceinline float DotXYZ(const Vec3& a, const Vec3& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
 static __forceinline void Record(BodyContact*& hit, Tri* t, const Vec3& cp, const Vec3& n)
 ```
+
+Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the same bytes; the old lines of each place (commit d639a041):
+
+```cpp
+    float sx = scaleInv.x;
+    SceneTransform* mi = &inertia;
+    mi->m[0] *= sx; mi->m[1] *= sx; mi->m[2] *= sx;
+    float sy = scaleInv.y;
+    inertia.m[4] *= sy; inertia.m[5] *= sy; inertia.m[6] *= sy;
+    float sz = scaleInv.z;
+    inertia.m[8] *= sz; inertia.m[9] *= sz; inertia.m[10] *= sz;
+```

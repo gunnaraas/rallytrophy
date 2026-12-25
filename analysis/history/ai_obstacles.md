@@ -251,3 +251,10 @@ Moved from the source on 2026-12-25 (iteration 361); plainer spellings with the 
         p->y += pos->y;
         p->z += pos->z;
 ```
+
+Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the same bytes; the old lines of each place (commit d639a041):
+
+```cpp
+        Vec3* pos = &posCar->body->position;
+        c += *pos;
+```

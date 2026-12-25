@@ -59,8 +59,8 @@ struct MatrixRow {
         return *this;
     }
     void Clear() { x = y = z = 0.0f; }
-    __forceinline void Scale(float k) { x *= k; y *= k; z *= k; }
-    __forceinline void Normalize()
+    void Scale(float k) { x *= k; y *= k; z *= k; }
+    void Normalize()
     {
         float len = (float)sqrt(x * x + y * y + z * z);
         float k = 1.0f / len;

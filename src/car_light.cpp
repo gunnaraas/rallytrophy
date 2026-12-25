@@ -144,11 +144,10 @@ void CarLight::Render(RenderDevice* device, Camera* camera)
         float& depth = t;
         float n = camera->nearPlane;
         if (*(int*)&depth > *(int*)&n && (n = camera->farPlane, *(int*)&depth < *(int*)&n)) {
-            t = depth - size;
-            float& z = t;
+            depth = depth - size;
             n = camera->nearPlane;
-            if (*(int*)&z <= *(int*)&n) {
-                z = n;
+            if (*(int*)&depth <= *(int*)&n) {
+                depth = n;
             }
             // 2026-12-24 (iteration 338): whole vectors, and the four corners start as one chained copy of the centre: exact only together, all the
             // fakematch lines of this block are resolved (r by reference, k2, the ta blocks, the volatile store). Previous lines: commit 4b5812f9.
@@ -189,7 +188,7 @@ void CarLight::Render(RenderDevice* device, Camera* camera)
                 s_quad[2].u = 0.0f;
                 s_quad[3].u = 1.0f;
             }
-            device->DrawQuad(s_quad, texture, z);
+            device->DrawQuad(s_quad, texture, depth);
         } else {
             return;
         }

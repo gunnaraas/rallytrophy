@@ -79,6 +79,7 @@ void ModelCacheState::Preload(std::vector<ModelObject*> objects)
 // Adds every sub-mesh of every mesh of the object to the cache.
 void ModelCacheState::Release(ModelObject* object)
 {
+    // fakematch: 2026-12-25 (iteration 363, untagged until now): the pointer; with object->meshes at the two places 124 bytes instead of 120.
     MeshList* meshes = &object->meshes;
     for (int i = 0; i < meshes->Count(); ++i) {
         MeshNode* mesh = meshes->At(i);
@@ -266,8 +267,7 @@ void ModelCacheState::UploadIndices(int count, std::vector<MeshChunk*>* meshList
             index += n;
         }
         if (!buffer->Unlock()) throw std::runtime_error(std::string("failed to unlock indexbuffer"));
-        std::vector<ModelUploadBuffer*>& buffers = indices; // 2026-12-15 (iteration 239): ModelCacheState::indices (was &b2c)
-        buffers.push_back(buffer);
+        indices.push_back(buffer);
     }
 }
 

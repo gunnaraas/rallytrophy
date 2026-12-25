@@ -43,3 +43,31 @@ The two old lines of `float k` in `#if 0` blocks (the live line keeps its tag):
 ```
 // fakematch: scale assigned inside ?: arms
 ```
+
+Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the same bytes; the old lines of each place (commit d639a041):
+
+```cpp
+static __forceinline void AddTo(
+// ----
+static __forceinline void AddToViaLocals(
+// ----
+    float az = a.z;
+    z += az;
+// ----
+        ownBounds.min.x = p->position.x;
+        ownBounds.min.y = p->position.y;
+        ownBounds.min.z = p->position.z;
+        ownBounds.max.x = p->position.x;
+        ownBounds.max.y = p->position.y;
+        ownBounds.max.z = p->position.z;
+// ----
+    u.x = u.x * inv;
+    u.y = u.y * inv;
+    u.z = u.z * inv;
+// ----
+(*(const Vec3*)&p->velocity) * scale
+// ----
+(*(const Vec3*)right) * nx
+// ----
+(*(const Vec3*)up) * ny
+```

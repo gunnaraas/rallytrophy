@@ -348,9 +348,8 @@ void Car::UpdateDirt(float k)
             int surface = wheelSurface[i];
             if (stage->splash[surface] > 0) {
                 int idx = stage->splash[surface] - 1;
-                const Vec3* vel = &body->vel;
                 float m = (float)sqrt((float)fabs(wheel[i].lonSlipSpeed) + (float)fabs(wheel[i].latSlipSpeed)) * (1.0f / 6.0f);
-                float speed = vel->Length();
+                float speed = body->vel.Length();
                 float w = speed * (1.0f / 60.0f) + m;
                 if (*(int*)&w < 0) {
                     w = 0.0f;
@@ -495,8 +494,7 @@ void Car::DrawGauges()
         return;
     }
     {
-        Vec3* vel = &body->vel;
-        float speed = vel->Length() * 3.6f / overlaySpeedMax;
+        float speed = body->vel.Length() * 3.6f / overlaySpeedMax;
         if (*(int*)&speed < 0) {
             speed = 0.0f;
         } else if (*(int*)&speed > 0x3f800000) {

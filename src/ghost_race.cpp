@@ -202,10 +202,10 @@ void GhostRace::Draw()
 // and the players around the local one, with their time differences.
 void GhostRace::UpdateStandings()
 {
-    Player* local = m_localPlayer;
-    int split = local->splitsPassed;
+    int split = m_localPlayer->splitsPassed;
     standingsSplit = split;
     if (g_race.gameMode == MODE_TIME_TRIAL) {
+        // fakematch: 2026-12-25 (iteration 363, untagged until now): the pointer is read once; g_game->records.GetRecordSkip3(..) gives 472 bytes instead of 471.
         RecordTable* table = &g_game->records;
         RecordEntry* record = table->GetRecordSkip3(m_rally - 1, m_stageNumber - 1, 0, 0);
         splitTime = record->splits[split];

@@ -37,3 +37,17 @@ Also resets the shared glow quad (zero normals/second uv set, white colour).
 // 2026-12-09 rung 5 (no gain, 11 B kept): permute.py 40 rounds x 24 (seed 11) stayed at the baseline score (8 insns, 11 B; its best.cpp only added steering casts/negated ifs), declorder.py found no groups, reorder.py 8 rounds x 24 over 8 blocks: no change from source order.
 // 2026-12-09 iteration 115, rung 1b (no gain, 11 B kept; ~10 compiles): quad[2].x written before/after/chained/copied from quad[1].x (11/11/17/11 B: the int-copy slot ignores source); two-step `n = r.y; n += p.y` locals (float/double) for quad[0] and quad[3]: 29-38 B, double better than float but still worse; volatile members and call fence do not apply (remaining hunks are x87 operand order + integer store schedule).
 // 2026-12-13 (iteration 126, rung 3b, ~260 compiles incl. sweeps): EXACT. Lever (i): r as `Vec3 rv(Right()); Vec3& r = rv;` (rx from rv.x) flips quad[0].y/z to `fld r; fadd p` and fixes the colour/copy schedule (11 -> 7 B); quad[0].y ta block fixes its `+= u.y` order (copy then 4 slots early, 10 B / 2 insns; copy slot set only by the quad[0].y form: plain 215, ta/AddTo helpers 213, orig 217; colour moves, reorder.py 63 compiles, quad[3].y at every source position, rv spellings per quad: no move); a volatile quad[0].z store makes the copy wait behind it (MATCH). Every ta block, k2, rx, the int puns and yy/zz are still required (removing any: 4-686 B). Rejected: p/u references (flip the Dot x term), Vec3::operator+= (14 B), q0 references.
+
+Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the same bytes; the old lines of each place (commit d639a041):
+
+```cpp
+            float& z = t;
+// ----
+t = depth - size;
+// ----
+*(int*)&z <=
+// ----
+                z = n;
+// ----
+DrawQuad(s_quad, texture, z)
+```

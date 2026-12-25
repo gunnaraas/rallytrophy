@@ -83,3 +83,11 @@ Moved from the source on 2026-12-25 (iteration 361); remaining replaced lines (h
     a.y = b.y + a.y;
     a.z = b.z + a.z;
 ```
+
+Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the same bytes; the old lines of each place (commit d639a041):
+
+```cpp
+    Vec3* v = &p->velocity;
+// ----
+    *v *= drag;
+```

@@ -42,3 +42,14 @@ Moved from the source on 2026-12-25 (iteration 361); plainer spellings with the 
 // ----
         float speed = (float)sqrt(vel->x * vel->x + vel->y * vel->y + vel->z * vel->z) * 3.6f / overlaySpeedMax;
 ```
+
+Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the same bytes; the old lines of each place (commit d639a041):
+
+```cpp
+                const Vec3* vel = &body->vel;
+// ----
+                float speed = vel->Length()
+// ----
+        Vec3* vel = &body->vel;
+        float speed = vel->Length()
+```

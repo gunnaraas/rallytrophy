@@ -417,6 +417,7 @@ void Car::ProcessContacts()
         float acc = damageDriveshaft;
         for (i8 = 0; i8 < contactCount; i8++) {
             DamageContact* r = &contacts[i8];
+            // fakematch: 2026-12-25 (iteration 363, untagged until now): the reference; r->pos.x and r->pos.y give 12 differing bytes.
             const Vec3& p = r->pos;
             float dx = p.x;
             float dy = p.y - body->ownBounds.min.y;

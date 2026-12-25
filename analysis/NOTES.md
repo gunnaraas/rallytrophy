@@ -12856,3 +12856,12 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - Left without a tag as natural: parentheses that fix the order of a sum, vector code written per component, sums in two statements, one-use locals for a value, unused locals that leave original code behind. Parentheses around a product inside a sum mean nothing and are tagged.
 - **A plain form can have the right bytes and a wrong unwind table:** `dir.Length()` in AIDriver::UpdateLookAheadTarget matched, but its unwind slot was 8 bytes off. Run ehcheck after such changes.
 - Not covered: pointer or reference locals for members used up to three times. The race, game and menu files were measured but not changed; their list follows in the next iteration.
+
+## Iteration 363 (2026-12-25, night)
+
+- **Second half of the audit for steering without a tag:** the race, game and menu files, and in all files the 585 pointer or reference locals for members used at most three times. 203 `fakematch:` lines now (152 before): 52 new, one gone. With this every class of steering we know of has been searched in all of src, so this is the first number to measure progress by.
+- Plain now, among others: RaceMode::DrawPosition (the squared length held in a variable replaces a tuned `z` local), CarRain::Render (whole matrix assignments), SetCockpitView, CarBody::UpdateInertia. G4_Quad and RM_Quad were Sprite::SetColor, F2_Cross was X87Cross.
+- A row's name (`position`, `right`) avoids Row() and a pointer local for it.
+- SetTint in stage.cpp keeps `__forceinline`: as plain inline 776 bytes of Stage::InitEnvironment change.
+- Judged natural although the bytes depend on them: references to array elements or long paths used two or three times, operands of inline assembly, one-use locals that hold a value.
+- Normal link: 2060 functions in the original's order; the runtime part is 16 bytes short again (the effect described in linking.md, iteration 358), so 10.41 % of the bytes stand at their address and 98.35 % are right anywhere (24.52 % and 98.62 % before).

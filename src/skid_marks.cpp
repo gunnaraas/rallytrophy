@@ -317,6 +317,7 @@ void SkidMarks::Render(RenderDevice* device, Camera* camera)
     SkidSegment* s = seg;
     for (int i = 0; i < n; i++, s++) {
         SceneVertex* quad = s->v;
+        // fakematch: 2026-12-25 (iteration 363, untagged until now): the reference is read once; `sphere.center = quad->position` gives 6 differing bytes.
         const Vec3& q = quad->position;
 #if 0 // 2026-12-20 (iteration 283): see above. Old lines (6fad110):
         sphere.center[0] = q.x;

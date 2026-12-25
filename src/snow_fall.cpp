@@ -41,6 +41,7 @@ static inline void SetSnowVertex(DWORD& color, Vec3& normal, float& u, float& v,
                                         float tv)
 {
     color = 0xffffffff;
+    // fakematch: 2026-12-25 (iteration 363, untagged until now): the pointer; normal.x = 0 and so on give 11 differing bytes in the constructor.
     float* n = &normal.x;
     n[0] = 0; n[1] = 0; n[2] = 0;
     u = tu;

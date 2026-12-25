@@ -266,3 +266,60 @@ std::string stand-ins (all retired since):
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 ```
+
+Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the same bytes; the old lines of each place (commit d639a041):
+
+```cpp
+                        Vec3& src = other->body->position;
+                        delta.x = src.x; delta.y = src.y; delta.z = src.z;
+                        Vec3& e = m_stage->GetResetPoint(otherNext)->position;
+                        delta.x -= e.x;
+                        delta.y -= e.y;
+                        float z = delta.z - e.z;
+                        delta.z = z;
+                        if (delta.x * delta.x + delta.y * delta.y + z * z < distance) {
+// ----
+float distance = delta.x * delta.x + delta.z * delta.z + delta.y * delta.y;
+// ----
+        pos.x = MouseState::cursor.x;
+        pos.y = MouseState::cursor.y;
+// ----
+            Vec3* pos = &car->body->position;
+            d -= *pos;
+// ----
+                float sq = d.Length();
+// ----
+mouse.x > (g_screenScale.x * 500.0f)
+// ----
+mouse.x <= (g_screenScale.x * 500.0f)
+// ----
+                Vec3& p = positions[count]; // 2026-12-22 (iteration 288): was `Vec3Slot& p = positions[count];` (commit 616d4ef)
+                p.x = world.x;
+                p.y = world.y;
+                p.z = world.z;
+// ----
+// bool-returning inline: its ternary gives the original's byte-wide `and al,1 / neg al / sbb / neg`.
+static inline bool OddVariant(char c) { return c & 1; }
+// ----
+// Id is a ternary over a bool inline (OddVariant); first Print's y
+// ----
+OddVariant((char)variant) ? 0x162 : 0x161
+// ----
+        Player* player = m_players[i];
+        if (player->kind != 3 && IsPlayerActive(m_players[i])) {
+```
+
+Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the same bytes; the old lines of each place (commit d639a041):
+
+```cpp
+static inline void RM_Quad(float* v, float f)
+{
+    v[0] = f;
+    v[1] = f;
+    v[2] = f;
+    v[3] = f;
+}   // 8 uses, now Sprite::SetColor
+// ----
+    float x = g_renderDevice->GetWidth() * 0.5f;
+    x -= text->GetWidth(GetText(0x118), 0) * 0.5f;
+```

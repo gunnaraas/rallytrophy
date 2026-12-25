@@ -299,13 +299,6 @@ void RaceMode::StopRecorders()
 }
 UIRect::~UIRect() {}
 
-static inline void RM_Quad(float* v, float f)
-{
-    v[0] = f;
-    v[1] = f;
-    v[2] = f;
-    v[3] = f;
-}
 
 // FUNCTION: RALLYTROPHY 0x486240
 // The colour/scale quads are an inline four-store helper (as in G4_Quad); that is what hoists the next `push` of the allocation size.
@@ -318,9 +311,9 @@ void RaceMode::LoadOverlays()
     m_cursor->flags = 2;
     m_cursor->materialSources = 15;
     m_cursor->srcBlend = 5;
-    RM_Quad(m_cursor->emissive, 1.0f);
+    Sprite::SetColor(m_cursor->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
     m_cursor->destBlend = 6;
-    RM_Quad(m_cursor->diffuse, 1.0f);
+    Sprite::SetColor(m_cursor->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
     m_cursor->alphaOp = 2;
 
     m_bars = new Sprite("OnScreenBars");
@@ -329,9 +322,9 @@ void RaceMode::LoadOverlays()
     m_bars->flags = 6;
     m_bars->materialSources = 15;
     m_bars->srcBlend = 5;
-    RM_Quad(m_bars->emissive, 1.0f);
+    Sprite::SetColor(m_bars->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
     m_bars->destBlend = 6;
-    RM_Quad(m_bars->diffuse, 1.0f);
+    Sprite::SetColor(m_bars->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
     m_bars->alphaOp = 2;
 
     m_barsLeft = new Sprite("OnScreenBarsLeft");
@@ -340,17 +333,17 @@ void RaceMode::LoadOverlays()
     m_barsLeft->flags = 6;
     m_barsLeft->materialSources = 15;
     m_barsLeft->srcBlend = 5;
-    RM_Quad(m_barsLeft->emissive, 1.0f);
+    Sprite::SetColor(m_barsLeft->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
     m_barsLeft->destBlend = 6;
-    RM_Quad(m_barsLeft->diffuse, 1.0f);
+    Sprite::SetColor(m_barsLeft->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
     m_barsLeft->alphaOp = 2;
 
     m_replaySprite.texture = new Texture("data/extras/replaybuttons.tga", 0x41, 1);
     m_replaySprite.texture->Upload(g_renderDevice);
-    RM_Quad(m_replaySprite.emissive, 1.0f);
+    Sprite::SetColor(m_replaySprite.emissive, 1.0f, 1.0f, 1.0f, 1.0f);
     m_replaySprite.flags = 2;
     m_replaySprite.materialSources = 15;
-    RM_Quad(m_replaySprite.diffuse, 1.0f);
+    Sprite::SetColor(m_replaySprite.diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
     m_replaySprite.srcBlend = 5;
     m_replaySprite.destBlend = 6;
     m_replaySprite.alphaOp = 2;
@@ -636,8 +629,7 @@ void RaceMode::DrawWrongWay()
 {
     WrappedGlyphFont* text = g_game->text;
     float y = g_screenScale.y * 300.0f;
-    float x = g_renderDevice->GetWidth() * 0.5f;
-    x -= text->GetWidth(GetText(0x118), 0) * 0.5f;
+    float x = g_renderDevice->GetWidth() * 0.5f - text->GetWidth(GetText(0x118), 0) * 0.5f;
     Color color(0xffff0000);
     int time = m_time;
     if (time < 0) {
@@ -871,6 +863,7 @@ int FormatHudText(const char* format, ...)
 // 2026-12-24 (iteration 343): retired, both are exact with std::string: DrawLapCounter with LimitTo (two inline sites after the last append), PauseMenu
 // with the accessors of game_state.h. Previous lines: commit 34835ac4.
 
+// fakematch: 2026-12-25 (iteration 363, untagged until now): the helper is ours and serves DrawLapCounter only (two inline sites); the ifs written out give 748 bytes instead of 674.
 inline void LimitTo(float& value, float limit)
 {
     if (value > limit) {
@@ -1005,7 +998,7 @@ void RaceMode::DrawPosition()
         CarBody* body = car->body;
         Vec3 delta = body->position;
         delta -= m_stage->GetResetPoint(next)->position;
-        float distance = delta.x * delta.x + delta.z * delta.z + delta.y * delta.y;
+        float distance = delta.SquaredLength();
         for (unsigned int i = 0; i < m_players.size(); i++) {
             Player* player = m_players[i];
             if (player != local && player->active) {
@@ -1027,14 +1020,10 @@ void RaceMode::DrawPosition()
                     if (otherCurrent > current) {
                         rank++;
                     } else if (otherCurrent == current) {
-                        Vec3& src = other->body->position;
-                        delta.x = src.x; delta.y = src.y; delta.z = src.z;
-                        Vec3& e = m_stage->GetResetPoint(otherNext)->position;
-                        delta.x -= e.x;
-                        delta.y -= e.y;
-                        float z = delta.z - e.z;
-                        delta.z = z;
-                        if (delta.x * delta.x + delta.y * delta.y + z * z < distance) {
+                        delta = other->body->position;
+                        delta -= m_stage->GetResetPoint(otherNext)->position;
+                        float length = delta.SquaredLength();
+                        if (length < distance) {
                             rank++;
                         }
                     }
@@ -1252,10 +1241,7 @@ void RaceMode::DrawNameTags(Camera* camera)
                 local.y = body->ownBounds.max.y;
                 RmXform(&world.x, &local.x, body->world.m);
                 world.y += 0.5f;
-                Vec3& p = positions[count]; // 2026-12-22 (iteration 288): was `Vec3Slot& p = positions[count];` (commit 616d4ef)
-                p.x = world.x;
-                p.y = world.y;
-                p.z = world.z;
+                positions[count] = world;
                 tagged[count] = player;
                 count++;
             }
@@ -1303,16 +1289,15 @@ void RaceMode::DrawSetup(DrawContext* context, Camera* view)
         int expiry = car->recorder.lastTime;
         if (m_time < expiry) {
             Vec3 d = view->position;
-            Vec3* pos = &car->body->position;
-            d -= *pos;
+            d -= car->body->position;
+            // fakematch: 2026-12-25 (iteration 363, untagged until now): a double only for the bytes; as a float 14 bytes differ.
             double range = g_renderOptions.drawDistance * 1.5;
             // 2026-12-24 (iteration 340): Vec3::SquaredLength and Length (were xx, y, z with volatile reads and a written-out sum). Previous lines: commit 2e8ec187.
             float S = d.SquaredLength();
             if (range * range > S && S > 100.0f) {
-                float sq = d.Length();
                 // fakematch: 2026-12-24 (iteration 341): the reference gives the alpha a memory home, as in the original; a plain float is pushed straight
                 // from the x87 stack (5 bytes shorter, 11 instructions differ; 13 forms tried). Previous lines (volatile store): commit a8c87605.
-                const float& r = ((float)(int)sq - 10.0f) * 0.02f;
+                const float& r = ((float)(int)d.Length() - 10.0f) * 0.02f;
                 car->SetBodyAlpha(r);
                 m_ghostVisible = 1;
                 car->BuildVisibleParts(context);
@@ -1351,15 +1336,14 @@ void RaceMode::DrawSetupExcept(DrawContext* context, Camera* view, Car* skip)
         int expiry = car->recorder.lastTime;
         if (m_time < expiry) {
             Vec3 d = view->position;
-            Vec3* pos = &car->body->position;
-            d -= *pos;
+            d -= car->body->position;
+            // fakematch: 2026-12-25 (iteration 363, untagged until now): a double only for the bytes; as a float 14 bytes differ.
             double range = g_renderOptions.drawDistance * 1.5;
             // 2026-12-24 (iteration 340): Vec3::SquaredLength and Length (were xx, y, z with volatile reads and a written-out sum). Previous lines: commit 2e8ec187.
             float S = d.SquaredLength();
             if (range * range > S && S > 100.0f) {
-                float sq = d.Length();
                 // fakematch: 2026-12-24 (iteration 341): a reference for the memory home, as in 0x488aa0.
-                const float& r = ((float)(int)sq - 10.0f) * 0.02f;
+                const float& r = ((float)(int)d.Length() - 10.0f) * 0.02f;
                 car->SetBodyAlpha(r);
                 m_ghostVisible = 1;
                 car->BuildVisibleParts(context);
@@ -1407,8 +1391,7 @@ void RaceMode::DrawShadows(int a, Camera* view)
 void RaceMode::UpdateCarLighting(DrawContext* context, Camera* view)
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
-        Player* player = m_players[i];
-        if (player->kind != 3 && IsPlayerActive(m_players[i])) {
+        if (m_players[i]->kind != 3 && IsPlayerActive(m_players[i])) {
             Car* car = m_players[i]->car;
             if (car) {
                 car->UpdateLighting(view, context);
@@ -1430,8 +1413,7 @@ void RaceMode::DrawLights(int a, int b)
 void RaceMode::DrawCarShadows(DrawContext* context, Camera* view)
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
-        Player* player = m_players[i];
-        if (player->kind != 3 && IsPlayerActive(m_players[i])) {
+        if (m_players[i]->kind != 3 && IsPlayerActive(m_players[i])) {
             Car* car = m_players[i]->car;
             if (car) {
                 car->RenderShadow(view, context);
@@ -1450,8 +1432,7 @@ void RaceMode::DrawLightsExcept(int a, int b, Car* skip)
 void RaceMode::DrawCarShadowsExcept(DrawContext* context, Camera* view, Car* skip)
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
-        Player* player = m_players[i];
-        if (player->kind != 3 && IsPlayerActive(m_players[i])) {
+        if (m_players[i]->kind != 3 && IsPlayerActive(m_players[i])) {
             Car* car = m_players[i]->car;
             if (car && car != skip) {
                 car->RenderShadow(view, context);
@@ -1473,8 +1454,7 @@ void RaceMode::DrawShadowsExcept(int a, Camera* view, Car* skip)
 void RaceMode::UpdateCarLightingExcept(DrawContext* context, Camera* view, Car* skip)
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
-        Player* player = m_players[i];
-        if (player->kind != 3 && IsPlayerActive(m_players[i])) {
+        if (m_players[i]->kind != 3 && IsPlayerActive(m_players[i])) {
             Car* car = m_players[i]->car;
             if (car && car != skip) {
                 car->UpdateLighting(view, context);
@@ -2444,12 +2424,12 @@ int RaceMode::NameMenu(int reset)
         if (!m_editing) {
             int low, high;
             int step;
-            if (mouse.x <= (g_screenScale.x * 500.0f) && g_screenScale.x * 100.0f <= mouse.x && g_screenScale.y * 150.0f <= mouse.y
+            if (mouse.x <= g_screenScale.x * 500.0f && g_screenScale.x * 100.0f <= mouse.x && g_screenScale.y * 150.0f <= mouse.y
                 && g_screenScale.y * 182.0f >= mouse.y) {
                 m_selectedItem = 0;
                 goto hit;
             }
-            if (g_screenScale.x * 100.0f <= mouse.x && mouse.x <= (g_screenScale.x * 500.0f) && g_screenScale.y * 520.0f <= mouse.y
+            if (g_screenScale.x * 100.0f <= mouse.x && mouse.x <= g_screenScale.x * 500.0f && g_screenScale.y * 520.0f <= mouse.y
                 && g_screenScale.y * 552.0f >= mouse.y) {
                 m_selectedItem = 1;
                 goto hit;
@@ -2494,13 +2474,13 @@ int RaceMode::NameMenu(int reset)
             if (step != 0) {
                 switch (m_selectedItem) {
                 case 0:
-                    if (mouse.x > (g_screenScale.x * 500.0f)) {
+                    if (mouse.x > g_screenScale.x * 500.0f) {
                         mouse.x = g_screenScale.x * 256.0f;
                     }
                     mouse.y = g_screenScale.y * 166.0f;
                     break;
                 case 1:
-                    if (mouse.x > (g_screenScale.x * 500.0f)) {
+                    if (mouse.x > g_screenScale.x * 500.0f) {
                         mouse.x = g_screenScale.x * 256.0f;
                     }
                     mouse.y = g_screenScale.y * 536.0f;
@@ -2758,11 +2738,9 @@ skip:
     }
     return result;
 }
-// bool-returning inline: its ternary gives the original's byte-wide `and al,1 / neg al / sbb / neg`.
-static inline bool OddVariant(char c) { return c & 1; }
 // FUNCTION: RALLYTROPHY 0x48cca0
 // Draws a titled message screen over the in-game image; returns 1 once Return or the mouse button was pressed.
-// Id is a ternary over a bool inline (OddVariant); first Print's y is its own variable (y0), `float y = y2;` after.
+// First Print's y is its own variable (y0), `float y = y2;` after.
 // History: analysis/history/race_mode.md
 int RaceMode::DrawGameOver(int unused, int variant)
 {
@@ -2780,7 +2758,7 @@ int RaceMode::DrawGameOver(int unused, int variant)
     text->SetColor(ColorArg(0xffffffff));
     text->SetScale(g_screenScale.x, g_screenScale.y);
     if (variant) {
-        int id = OddVariant((char)variant) ? 0x162 : 0x161;
+        int id = (variant & 1) ? 0x162 : 0x161;
         text->Print(g_renderDevice, g_renderDevice->GetWidth() * 0.5f - text->GetWidth(GetText(id), 0) * 0.5f, y, GetText(id), 0, 1.0f, 1.0f);
         y += step;
     }
@@ -2895,8 +2873,7 @@ int RaceMode::PauseMenu(int reset, int noRestart)
         if (g_keyPressed[VK_RETURN]) {
             enter = 1;
         }
-        pos.x = MouseState::cursor.x;
-        pos.y = MouseState::cursor.y;
+        pos = MouseState::cursor;
         if (g_screenScale.y * 304.0f > pos.y) {
             if (showFirst) {
                 m_selectedItem = 0;

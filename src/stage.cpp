@@ -176,6 +176,7 @@ typedef char StCellOffsetCheck[(offsetof(StCell, entries) == 0x60 && offsetof(St
 
 // 2026-12-23 (iteration 325): __forceinline as the identical helper of the exact Stage::UpdateAnimal (src/unk_416f30.cpp): its two uses then take
 // nothing from the inliner's budget in Stage::Stage (inlsim.py). Previous line: `static inline float Length3(const Vec3& v)`.
+// fakematch: 2026-12-25 (iteration 363, untagged until now): the helper is ours; as plain inline 606 bytes of Stage::Stage differ, with Vec3::Length() 622.
 static __forceinline float Length3(const Vec3& v)
 {
     float c = v.z, b = v.y, a = v.x;
@@ -183,6 +184,7 @@ static __forceinline float Length3(const Vec3& v)
 }
 
 // 2026-12-25 (iteration 357): SquaredLength3 and Scale were Vec3::SquaredLength and Vec3::operator*= (include/vec3.h). Previous lines: analysis/history/stage.md.
+// fakematch: 2026-12-25 (iteration 363, untagged until now): the helper is ours; `starts[0] = Vec3(..)` and so on give 8690 bytes in Stage::Stage instead of 8656.
 static inline void SetStart(Vec3& s, float x, float y, float z)
 {
     s.x = x;
@@ -207,6 +209,7 @@ struct StModelNode : SceneNode { StMeshList meshes; };   // model-file object: m
 static const int kTreeMinTriangles = 0x10;   // of ColModel::BuildTree, for the trees of the stage (2026-12-24, iteration 346; the name is ours)
 static const float kCellMargin = 15.0f;   // 0x004e13b4
 
+// fakematch: 2026-12-25 (iteration 363, untagged until now): __forceinline: as plain inline 412 bytes of Stage::Stage differ.
 static __forceinline int RoundF(float v)
 {
     int r;
@@ -327,6 +330,7 @@ ConfigKey FlareKeys[51] = {
 
 
 // The skid sprite's vector is read straight from this+offset: any struct view of it makes VC6 share this+0x1a0 across the function (213 -> 982 differing).
+// fakematch: 2026-12-25 (iteration 363, untagged until now): integer copies of three floats; `sunPosition = p->position` gives 6251 differing bytes in Stage::Stage, plain inline 412.
 static __forceinline int& Bits(float& f) { return *(int*)&f; }   // the int bit pattern of a float member (the original copies them with integer moves)
 #if 0 // 2026-12-18 (iteration 263): Stage::InitEnvironment sets each sprite colour through SetColor4 and writes the int fields plainly
 static __forceinline void SetV3(float& x, float& y, float& z, float a, float b, float c) { x = a; y = b; z = c; }
@@ -437,7 +441,7 @@ Stage::Stage(int a, int b, int c, int d)
     LoadConfig(cfg.c_str());
 
 // 2026-12-14 (iteration 189): 0x130 = DAT_005012f8 * the pooled literal 1.42 (was the static DAT_004e13cc: reloc order); LoadEffect's lake effect reads data/global/effects/lake.ini (was water.ini, a wrong string; the original pushes 0x4f5140). Sizes unchanged.
-    viewRadius = g_renderOptions.drawDistance * 1.42f; // DAT_004e13cc: the pooled literal 1.42, on the right keeps the original's fld DAT_005012f8 first
+    viewRadius = g_renderOptions.drawDistance * 1.42f; // DAT_004e13cc: the pooled literal 1.42
     // start grid positions (7 starts)
     SetStart(starts[0], 0.0f, 5.0f, 3.0f);
     SetStart(starts[1], 1.5f, 5.0f, 3.0f);
@@ -1143,7 +1147,7 @@ void Stage::Build()
             d.x -= p.x;
             d.y -= p.y;
             d.z -= p.z;
-            float len = d.z * d.z + d.y * d.y + d.x * d.x;
+            float len = d.x * d.x + d.y * d.y + d.z * d.z;
             float rr = f->ownBounds.radius + o->ownBounds.radius;
             float r2 = rr * rr;
             if (len < r2) {
@@ -1768,10 +1772,8 @@ void Stage::CollectInSphere(TriCollector* out, SceneSphere* sph)
         ColHolder* holder = (ColHolder*)lists.colModels[i];
         Vec3 d;
         d = sph->center;
-        d.x -= holder->box.center.x;
-        d.y -= holder->box.center.y;
-        d.z -= holder->box.center.z;
-        float dist2 = d.z * d.z + d.x * d.x;
+        d -= holder->box.center;
+        float dist2 = d.x * d.x + d.z * d.z;
         float r = sph->radius;
         r += holder->box.radius;
         if (dist2 <= r * r) {
@@ -1797,9 +1799,11 @@ extern char g_cpuFtcSplitKey[];          // "CPUFTCSplit0": digit at [11] [0x4f3
 // 2026-12-24 (iteration 341): Raw4 retired: Stage::splashColor is ConfigVector4. Previous lines: commit 14e29c31.
 
 // Float member copy of a config vector (as Copy3 in LoadCarIni); the CP macros copy as ints.
+// fakematch: 2026-12-25 (iteration 363, untagged until now): the helper is ours and used by LoadConfig only; four plain stores give 82 differing bytes, plain inline 1242.
 static __forceinline void Set4(float* d, float a, float b, float c, float e) { d[0] = a; d[1] = b; d[2] = c; d[3] = e; }
 // Member copies of config vectors.
 // 2026-12-24 (iteration 344): Config::GetVector2 / GetVector3 return Vec2 / Vec3: the overloads for the other types, and SetColor, are gone. Previous lines: commit dcdc8784.
+// fakematch: 2026-12-25 (iteration 363, untagged until now): ours and used by LoadConfig only; Vec2 has no operator= of its own, `forceRange[..] = cfg.GetVector2(..)` gives 8540 bytes instead of 8628.
 static inline void CopyVector(Vec2& d, const Vec2& s) { d.x = s.x; d.y = s.y; }
 // 2026-12-24 (iteration 343): SndStr, NameStr and XS were the std::string, the CP2 / CP3 macros CopyVector. Previous lines: commit 8124cf5a.
 
@@ -2922,7 +2926,7 @@ int SceneSphere::Contains(const Vec3& p, float extra) const
     float rr2 = rr * rr;
     Vec3 d(center);
     d -= p;
-    float d2 = d.x * d.x + d.y * d.y + d.z * d.z;
+    float d2 = d.SquaredLength();
     return *(int*)&d2 <= *(int*)&rr2;
 }
 

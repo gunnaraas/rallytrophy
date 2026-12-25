@@ -89,6 +89,7 @@ extern unsigned int g_engineIniChecksums[];    // engine.ini checksum, model - 1
 extern unsigned int g_tiresIniChecksums[];    // tires.ini checksum, model - 1 [0x4fb1e4]
 
 // Passes a float through an inline function's parameter (the copy then goes through the FPU).
+// fakematch: 2026-12-25 (iteration 363, untagged until now): it does nothing but copy; without it Car::Car is 13817 bytes long instead of 13705 and 251 bytes of AttachStage differ.
 inline float PassFloat(float v)
 {
     return v;
@@ -166,6 +167,7 @@ public:
 };
 #endif
 // A material of the model (node data of the three material lists).
+// fakematch: 2026-12-25 (iteration 363, untagged until now): Set2f, Set3f, SetSpringC and SetBumper are ours and serve the constructor only; with plain member stores for any of them it is 13809 to 13821 bytes long instead of 13705; Set4f likewise (13663 with Light::SetColor and colorAlpha).
 static inline void Set2f(float* d, float a, float b) { d[0] = a; d[1] = b; }
 static inline void Set3f(float* d, float a, float b, float c) { d[0] = a; d[1] = b; d[2] = c; }
 static inline void Set4f(float* d, float a, float b, float c, float e) { d[0] = a; d[1] = b; d[2] = c; d[3] = e; }
@@ -193,6 +195,8 @@ struct TexView {
 #endif
 
 // 2026-12-24 (iteration 346): FirstMeshNode was ModelObject::FirstMesh (0x4649b0, include/model_object.h). Previous lines: commit 0a468f49.
+// fakematch: 2026-12-25 (iteration 363, untagged until now): the setters from here to SetPosition, SetDriven above and IsNamed are ours and serve the constructor only (inline budget); written out, each of them
+// changes its length by 80 to 130 bytes (SetPosition: 3 differing bytes).
 // The material slot of a lamp and its unlit texture.
 static inline void SetLampSprite(LightRec& l, Sprite* s) { l.target = &s->texture; l.intact = s->texture; }
 static inline void SetLampSprite(CarWindow& l, Sprite* s) { l.target = &s->texture; l.intact = s->texture; }
@@ -522,6 +526,7 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
         for (i = 0; i < 4; i++) {
             ModelObject* t = tyre[i];
             MeshNode* mesh = t->FirstMesh(); // 2026-12-15 (iteration 237): was SnapMesh*
+            // fakematch: 2026-12-25 (iteration 363, untagged until now): the reference is there for its number of symbols; with spring[i].anchor.x and so on 18 bytes differ, with a whole assignment Car::Car is 13679 bytes long instead of 13705.
             Vec3& anchor = spring[i].anchor;
             anchor.x = t->position.x;
             anchor.y = t->position.y;
@@ -562,6 +567,7 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
         wheel[i].car = this;
         wheel[i].index = i;
         wheel[i].tireMass = tireMass;
+        // fakematch: 2026-12-25 (iteration 363, untagged until now): frontC and rearC are read once each; without either Car::Car is 13675 bytes long instead of 13705, without both 13671.
         float frontC = ffFrictionNominalLoad;
         wheel[i].invFfFrictionLoad = 1.0f / frontC;
         wheel[i].ffFrictionOffset = ffFrictionOffset;
@@ -1229,9 +1235,7 @@ inline void Copy2(Vec2& dst, const Vec2& c)
 
 inline void Copy3(Vec3& dst, const Vec3& c)
 {
-    dst.x = c.x;
-    dst.y = c.y;
-    dst.z = c.z;
+    dst = c;
 }
 
 inline void Copy3(RawVec3& dst, const Vec3& c)
@@ -1255,7 +1259,7 @@ inline void Copy2(float* dst, const Vec2& c)
 #define DEG_TO_RAD 0.017453292f
 
 // The two hinge axes of the hood/trunk: rotation by `angle` (radians) about x.
-static __forceinline void HingeAxes(Vec3& a, Vec3& b, float angle)
+static inline void HingeAxes(Vec3& a, Vec3& b, float angle)
 {
     a.x = 0;
     a.y = cosf(angle);
@@ -1305,11 +1309,11 @@ void Car::LoadCarIni(const char* path, unsigned int checksum)
     COPY2(overlaySpeedLocation, config.GetVector2("OverlaySpeedLocation"));
     COPY2(overlayRpmLocation, config.GetVector2("OverlayRpmLocation"));
     COPY2(overlayGearLocation, config.GetVector2("OverlayGearLocation"));
-    COPY3(t3, config.GetVector3("OverlaySpeedSize"));
+    t3 = config.GetVector3("OverlaySpeedSize");
     overlaySpeedSize.x = t3.x;
     overlaySpeedSize.y = t3.y;
     overlaySpeedSize.z = t3.z;
-    COPY3(t3, config.GetVector3("OverlayRpmSize"));
+    t3 = config.GetVector3("OverlayRpmSize");
     overlayRpmSize.x = t3.x;
     overlayRpmSize.y = t3.y;
     overlayRpmSize.z = t3.z;
@@ -1333,15 +1337,14 @@ void Car::LoadCarIni(const char* path, unsigned int checksum)
     ffCenteringOffset = config.GetFloat("FFCenteringOffset");
     float mass = config.GetFloat("Mass");
     bodyMass = mass;
-    {
-        // mass held as a double across the copy keeps it on the x87 stack (fld st(0) per axis); was a volatile read
-        const Vec3& r_ = config.GetVector3("MomentOfInertia");
-        double kd = mass;
-        float k = (float)kd;
-        Copy3(momentOfInertia, r_);
-        // 2026-12-24 (iteration 337): Vec3::operator*= (Scale3 is gone). Previous lines: commit f36ec135.
-        (Vec3&)momentOfInertia *= k;
-    }
+    // mass held as a double across the copy keeps it on the x87 stack (fld st(0) per axis); was a volatile read
+    // fakematch: 2026-12-25 (iteration 363, untagged until now): that double; with `*= mass` or `*= bodyMass` LoadCarIni is 4488 bytes long instead of 4484.
+    const Vec3& r_ = config.GetVector3("MomentOfInertia");
+    double kd = mass;
+    float k = (float)kd;
+    Copy3(momentOfInertia, r_);
+    // 2026-12-24 (iteration 337): Vec3::operator*= (Scale3 is gone). Previous lines: commit f36ec135.
+    (Vec3&)momentOfInertia *= k;
     COPY3(centerOfMass, config.GetVector3("CenterOfMass"));
     COPY3(aero, config.GetVector3("AeroDrag"));
     COPY3(aeroDragLoc, config.GetVector3("AeroDragLoc"));
@@ -1467,8 +1470,6 @@ void Car::LoadCarIni(const char* path, unsigned int checksum)
 // 2026-12-24 (iteration 340): the message is a std::string and the records are filled through TyreF2 / TyreF3::operator= (the stand-ins
 // PathString and TmpString, the byte cursor and the discarded TireInlineBalance calls: commit 14e29c31).
 // original: FUN_004634e0
-static inline void SetTyre3(TyreF3& d, const Vec3& c) { d.v[0] = c.x; d.v[1] = c.y; d.v[2] = c.z; }
-static inline void SetTyre2(TyreF2& d, const Vec2& c) { d.v[0] = c.x; d.v[1] = c.y; }
 // FUNCTION: RALLYTROPHY 0x4634e0
 // 2026-12-24 (iteration 341): the surface records are TyreSurface, copied as vectors (was a float cursor with raw offsets). Previous lines: commit a8c87605.
 // Probe history and relocation audit: docs/analysis/tire-config-loader.md.
@@ -1519,6 +1520,7 @@ void Car::LoadTiresIni(const char* path, unsigned int checksum)
 // The Sprite of race.h (0xd4 bytes, ctor 0x4a8580) as the texture loader fills it in.
 // 2026-12-24 (iteration 344): SpriteName was std::string: `name = "flare brake"` has the original's calls when the flare and light sprites get their
 // texture through an inline setter (inferred, the name is ours; the two meter sprites are written directly). Previous lines: commit 8124cf5a.
+// fakematch: 2026-12-25 (iteration 363, untagged until now): the setter is ours and serves LoadTextures only; with plain stores that is 2953 bytes long instead of 2926.
 static inline void SetSpriteTexture(Sprite* sprite, Texture* texture) { sprite->texture = texture; }
 
 // 2026-12-23 (iteration 334): the FlareSprite / FlareBlend / FlareMaterial / FlareState views of Sprite are retired, LoadTextures uses the real
@@ -1743,7 +1745,8 @@ void Car::SetLightIntensity(float level)
 // (ShadowCaster::f174), StagePart (WindowRain / CarRain) and StageMarker (the "windows" sprite) were views. Previous lines: commit 14e29c31.
 // Each emitter's texture is set through its Effect base, as the original does (the derived member
 // spelling lets VC6 hoist the debris store above the others).
-static __forceinline void SetEffectTexture(Effect* e, void* tex)
+// fakematch: 2026-12-25 (iteration 363, untagged until now): the helper is ours; `dust.texture = smoke` and so on give 26 differing bytes in AttachStage.
+static inline void SetEffectTexture(Effect* e, void* tex)
 {
     e->texture = tex;
 }
@@ -1801,17 +1804,16 @@ void Car::AttachStage(Stage* stage, int)
 // FUNCTION: RALLYTROPHY 0x464680
 void Car::ResetControls()
 {
-    Car* car = this;
-    car->handbrake = 0;
-    car->brake = 0;
-    car->throttle = 0;
-    car->steerDigital = 0;
-    car->steerAnalog = 0;
-    car->frameAcceleration.z = 0;
-    car->frameAcceleration.y = 0;
-    car->frameAcceleration.x = 0;
-    car->bodyContact = 0;
-    car->replayMode = 0;
+    handbrake = 0;
+    brake = 0;
+    throttle = 0;
+    steerDigital = 0;
+    steerAnalog = 0;
+    frameAcceleration.z = 0;
+    frameAcceleration.y = 0;
+    frameAcceleration.x = 0;
+    bodyContact = 0;
+    replayMode = 0;
 }
 
 #if 0 // 2026-12-15 (iteration 217): AttachLights reads Car::body->meshes (ModelObject::meshes, MeshNode::Find)
@@ -1877,44 +1879,41 @@ void Car::AttachLights()
 // FUNCTION: RALLYTROPHY 0x464800
 void Car::ResetState()
 {
-    Car* car = this;
     for (int n = 0; n < 4; n++) {
-        car->dirt[n] = 0;
+        dirt[n] = 0;
     }
-    car->unk1bcbc.x = 0;
-    car->unk1bcbc.y = 0;
+    unk1bcbc.x = 0;
+    unk1bcbc.y = 0;
     for (int i = 0; i < 4; i++) {
-        car->skid[i].Reset();
+        skid[i].Reset();
     }
-    car->maxSpeedSq = 0;
-    car->raceTime = 0;
-    car->passed = 0;
-    car->resetPoint = 0;
-    car->steerIndex = 0;
-    car->steerCount = 0;
+    maxSpeedSq = 0;
+    raceTime = 0;
+    passed = 0;
+    resetPoint = 0;
+    steerIndex = 0;
+    steerCount = 0;
     for (int m = 0; m < 8; m++) {
-        car->steerHist[m] = 0;
+        steerHist[m] = 0;
     }
-    car->respawnSpeechTime = 0;
-    car->hitSpeechTime = 0;
-    car->placeSpeechTime = 0;
-    car->hardHits = 0;
-    car->respawnCount = 0;
-    car->windowBreaks = 0;
-    car->lightBreaks = 0;
-    car->hardCount = 0;
-    car->softCount = 0;
-    car->contactCount = 0;
-    std::vector<Tri*>& first = car->placementQuery.hits;
-    first.erase(first.begin(), first.end());
-    std::vector<Tri*>& second = car->nearbyQuery.hits;
-    second.erase(second.begin(), second.end());
-    car->speechQueueHead = 0;
+    respawnSpeechTime = 0;
+    hitSpeechTime = 0;
+    placeSpeechTime = 0;
+    hardHits = 0;
+    respawnCount = 0;
+    windowBreaks = 0;
+    lightBreaks = 0;
+    hardCount = 0;
+    softCount = 0;
+    contactCount = 0;
+    placementQuery.hits.clear();
+    nearbyQuery.hits.clear();
+    speechQueueHead = 0;
     for (int k = 0; k < 8; k++) {
-        car->speechQueue[k].id = 0;
+        speechQueue[k].id = 0;
     }
-    car->messageId = 0;
-    car->messageTime = -60000;
+    messageId = 0;
+    messageTime = -60000;
 }
 
 // original: FUN_00464940

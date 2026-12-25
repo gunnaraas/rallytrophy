@@ -305,3 +305,15 @@ Moved from the source on 2026-12-25 (iteration 361); the members were read throu
     Car* v = this;
     v->brake = v->skipInput ? 1.0f : a;
 ```
+
+Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the same bytes; the old lines of each place (commit d639a041):
+
+```cpp
+        float* row2a = &this->wheel[2].local.m[0];
+        float* row3a = &this->wheel[3].local.m[0];
+// ----
+    Vec3* position = &body->position;
+    ResetPoint* cp = stage->NearestResetPoint((Vec3*)position, 0);
+// ----
+            d -= *position;
+```

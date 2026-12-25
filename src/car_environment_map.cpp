@@ -85,18 +85,16 @@ void Car::DrawEnvironmentMap(Camera* view, DrawContext* context)
     if (!cubeMap) {
         return;
     }
-    RenderDevice* device = g_renderDevice;
     int vx, vy, vw, vh;
-    device->GetViewport(&vx, &vy, &vw, &vh);
+    g_renderDevice->GetViewport(&vx, &vy, &vw, &vh);
     g_renderDevice->PushRenderTarget();
     // 2026-12-15 (iteration 236): lv was a MirrorView and the view an EnvCamera: both are the Camera (local at 0x20, world at 0x60);
     // the composition 0x4b55e0 is SceneTransform::Multiply (was LightViewEnv::Concat) and b is a SceneTransform (was EnvBuf).
     Camera lv;
-    const SceneTransform* frameSrc = &view->local;
     lv.fov = 1.5707964f;
     lv.nearPlane = 0.5f;
     lv.farPlane = 50.0f;
-    lv.local = *frameSrc;
+    lv.local = view->local;
     lv.world = view->world;
     // 2026-12-24 (iteration 341): the point is the middle of the body's box, and the volatile read of the body is gone. Previous lines: commit 14e29c31.
     Vec3 p;
@@ -112,8 +110,7 @@ void Car::DrawEnvironmentMap(Camera* view, DrawContext* context)
     EmptyFunction();
     Stage* stage = this->stage;
     stage->CollectVisible(&lv, &s_context);
-    DrawContext* ctx = &s_context;
-    ctx->ambient = stage->scene.ambientColor;
+    s_context.ambient = stage->scene.ambientColor;
 #if 0 // 2026-12-20 (iteration 282): 0x4b8310 is DrawContext::Slot1 (include/unk_4b7a40.h; MirrorContext's declaration retired). Old line (f3876b9):
     ctx->FUN_004b8310(0);
 #endif
@@ -201,7 +198,7 @@ void Car::DrawEnvironmentMap(Camera* view, DrawContext* context)
         m.Row(0) = CrossProduct(up, fwd);
         m.Row(1) = up;
         m.Row(2) = fwd;
-        b = *frameSrc;
+        b = view->local;
         b.position = lv.position;
         lv.local = m;
         lv.local.Multiply(&b);

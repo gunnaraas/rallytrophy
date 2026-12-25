@@ -641,3 +641,10 @@ __forceinline static void Copy(Vec3& d, const Vec3& s) { d.x = s.x; d.y = s.y; d
     float sq = v.x * v.x;
     sq += v.z * v.z;
 ```
+
+Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the same bytes; the old lines of each place (commit d639a041):
+
+```cpp
+    Car* car = player->car;
+    car->SetSteering(value);
+```

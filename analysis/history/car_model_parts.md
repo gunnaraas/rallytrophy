@@ -33,3 +33,27 @@ Tried 2026-10-31 re-pass: 16 more (o decl early/late, for/while, b&&a cond, adva
 2026-11-18: a-driven loops (while(a){if(!b)break;}, for, if(a)do..while(a), a&&b) all worse (46-61 raw vs 34; b load hoisted above damaged test); a-first decl with while(b){if(!a)break;} stays 34.
 2026-11-18 (lever8): A-driven while(a){if(!b)break;} works once the ELSE branch loads b then a (a-then-b there CSEs nodes1 above the damaged test: 537 bytes); now 543/18 bytes (was 20), 36 raw lines; ~20 more variants (if(a){while}, do-while, o first, next order, a?b:0) same 18; volatile still needed (40 bytes without).
 2026-12-04: EXACT. Testing the alternate-blend flag as `o->unk9c & 0x4000` (byte test at +0x9d, as before) instead of ((BYTE*)o)[0x9d] & 0x40 settled the a/b/1/2 register order; ~35 compiles (helpers m/o, a/b, next-early, o placement all inert). Without the volatile the test hoists above the quad stores (26 B).
+
+Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the same bytes; the old lines of each place (commit d639a041):
+
+```cpp
+    SceneNode* fx0 = &spray;
+    SceneNode* fx1 = &tyreSmoke;
+    SceneNode* fx2 = &dust;
+    SceneNode* fx3 = &sparks;
+    SceneNode* fx4 = &exhaust;
+// ----
+        fx0->flags |= 1;
+        fx1->flags |= 1;
+        fx2->flags |= 1;
+        fx3->flags |= 1;
+        fx4->flags |= 1;
+// ----
+        fx0->flags &= 0xfe;
+        fx1->flags &= 0xfe;
+        fx2->flags &= 0xfe;
+        fx3->flags &= 0xfe;
+        fx4->flags &= 0xfe;
+// ----
+// fakematch: 2026-12-25 (iteration 361, untagged until now): the helper is ours and used once; the same lines written out, as at the other parts, give 851 differing bytes.
+```

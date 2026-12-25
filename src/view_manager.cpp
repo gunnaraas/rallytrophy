@@ -154,9 +154,8 @@ void ViewManager::PlaceCamera()
 {
     CarBody* body = target->body;
     GetPresetPosition((float*)&look, (float*)&eye);
-    Vec3* pos = &body->position;
-    G1_Set(smoothLook, look - *pos);
-    G1_Set(smoothEye, eye - *pos);
+    G1_Set(smoothLook, look - body->position);
+    G1_Set(smoothEye, eye - body->position);
     reset = 1;
     // 2026-12-18 (iteration 270): was FUN_00456b10(0) (previous text: commit d47d37b).
     UpdatePose(0);

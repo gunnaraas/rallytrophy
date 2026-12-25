@@ -777,8 +777,7 @@ void AIDriver::UpdatePedals()
 void AIDriver::SetCarSteering(float steer)
 {
     float value = SteerToAxis(steer);
-    Car* car = player->car;
-    car->SetSteering(value);
+    player->car->SetSteering(value);
 }
 
 // FUNCTION: RALLYTROPHY 0x49d4b0

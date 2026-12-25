@@ -50,3 +50,9 @@ Tried 2026-11-01 re-pass: 13 variants (int return via header + return 0, result 
 2026-12-06 (rung 1, ~14 compiles): still 1 byte. No gain: stage==1 loop through a global race read (worse, race reloaded into ecx not edi), named `np` / `r2` locals, `race->unk28` re-store after AddPlayer (717), cipher as expression temporary (31), one magic local (compile fail), tmp declared after DAT store, do/while loop.
 2026-12-08 (rung 10, ~50 compiles + toys): 1 -> 0, exact. Two scope facts: (1) the size/read/close/delete/decrypt steps form one block that also holds the cipher (`buffer` declared before it, `size` inside), and (2) `FB3_Stats tmp` is declared in the else block. Toys show why: VC6 lets later locals reuse a block-scoped address-taken local's slot only if another address-taken local is declared in a later block (here tmp; otherwise the cipher counts as live to the end), and the earlier block start keeps the cipher off the car/race slots so the stage==1 loop temp takes it. Either fact alone: 1 byte (tmp in the else block with the short cipher block: 26).
 
+Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the same bytes; the old lines of each place (commit d639a041):
+
+```cpp
+// std::vector::size() as the original expands it inline (null begin -> 0).
+inline int PlayerListSize(const std::vector<Player*>& v) { return v.begin() == 0 ? 0 : (int)(v.end() - v.begin()); }
+```

@@ -25,3 +25,20 @@ Until iteration 361 (the first two locals had been in `#if 0` since iteration 21
 
 The comma expression as the callee, the address of the returned temporary and the nine component stores were ours: `m.SetIdentity(); m.Row(0) = CrossProduct(up, fwd);
 m.Row(1) = up; m.Row(2) = fwd;` is exact. A named result (`Vec3 right = CrossProduct(up, fwd)`) is not (16 insdiff lines).
+
+Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the same bytes; the old lines of each place (commit d639a041):
+
+```cpp
+    RenderDevice* device = g_renderDevice;
+// ----
+    device->GetViewport(&vx
+// ----
+    const SceneTransform* frameSrc = &view->local;
+// ----
+lv.local = *frameSrc
+// ----
+b = *frameSrc
+// ----
+    DrawContext* ctx = &s_context;
+    ctx->ambient
+```

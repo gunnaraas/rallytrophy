@@ -32,7 +32,7 @@ void Car::ReloadTextures(int a)
 }
 
 // Shows (clears flag bit 0) or hides a model part.
-// fakematch: 2026-12-25 (iteration 361, untagged until now): the helper is ours and used once; the same lines written out, as at the other parts, give 851 differing bytes.
+// 2026-12-25 (iteration 363): two functions need it: with the flags written out 851 bytes of the drive light's function and 268 of SetCockpitView differ. Previous lines: commit d639a041.
 static inline void SetVisible(SceneNode* part, int visible) { if (visible) part->flags &= 0xfe; else part->flags |= 1; }
 
 // FUNCTION: RALLYTROPHY 0x468c70
@@ -221,17 +221,12 @@ void Car::SetCockpitView(int cockpit)
     if (interior)
         interior->AttachTo(body);
     this->cockpit = cockpit;
-    SceneNode* fx0 = &spray;
-    SceneNode* fx1 = &tyreSmoke;
-    SceneNode* fx2 = &dust;
-    SceneNode* fx3 = &sparks;
-    SceneNode* fx4 = &exhaust;
     if (cockpit) {
-        fx0->flags |= 1;
-        fx1->flags |= 1;
-        fx2->flags |= 1;
-        fx3->flags |= 1;
-        fx4->flags |= 1;
+        SetVisible(&spray, 0);
+        SetVisible(&tyreSmoke, 0);
+        SetVisible(&dust, 0);
+        SetVisible(&sparks, 0);
+        SetVisible(&exhaust, 0);
         leftArmAnim = leftArmHi;
         rightArmAnim = rightArmHi;
         transmissionAnim = transmissionHi;
@@ -242,11 +237,11 @@ void Car::SetCockpitView(int cockpit)
             indicatorSpeed->flags |= 1;
         if (indicatorRpm)
             indicatorRpm->flags |= 1;
-        fx0->flags &= 0xfe;
-        fx1->flags &= 0xfe;
-        fx2->flags &= 0xfe;
-        fx3->flags &= 0xfe;
-        fx4->flags &= 0xfe;
+        SetVisible(&spray, 1);
+        SetVisible(&tyreSmoke, 1);
+        SetVisible(&dust, 1);
+        SetVisible(&sparks, 1);
+        SetVisible(&exhaust, 1);
         leftArmAnim = leftArmLo;
         rightArmAnim = rightArmLo;
         transmissionAnim = transmissionLo;

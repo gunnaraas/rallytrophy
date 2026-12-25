@@ -115,3 +115,26 @@ static __forceinline void AddRevX(Vec3* d, const Vec3& o)
 static __forceinline void SetZero(Vec3& p)
 static __forceinline void SetDropVertex(DWORD& color, Vec3& normal, float& u, float& v, float& u2, float& v2, float tu,
 ```
+
+Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the same bytes; the old lines of each place (commit d639a041):
+
+```cpp
+    SceneTransform* body = &liveBody;
+    memcpy(body, &bodyWorld, sizeof(liveBody));
+// ----
+liveHood.Multiply(body);
+// ----
+    Vec3& hoodTranslation = liveHood.Row(3);
+// ----
+hoodTranslation = hoodPos;
+// ----
+hoodTranslation = trunkPos;
+// ----
+memcpy(&liveHood, &hood->world, sizeof(liveHood));
+// ----
+memcpy(&liveHood, &savedHood, sizeof(liveHood));
+// ----
+memcpy(&liveTrunk, &trunkObject->world, sizeof(liveTrunk));
+// ----
+memcpy(&liveHood, &savedTrunk, sizeof(liveHood));
+```

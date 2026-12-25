@@ -604,6 +604,7 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         for (int v = 0; v < context->roots.m_count; v++) {
             ModelObject* o = (ModelObject*)context->roots.m_data[v];
             if (o->IsCurrent() && o->type == 1 && (o->flags & 4) && o->triangleCache != 0) {
+                // fakematch: 2026-12-25 (iteration 363, untagged until now): a second name for g_shadowCentre; without it 8 bytes differ, with `d -= o->ownBounds.center` 3371 bytes instead of 3336.
                 const Vec3& centre = g_shadowCentre;
                 Vec3 d; d.x = centre.x - o->ownBounds.center.x; d.y = centre.y - o->ownBounds.center.y; d.z = centre.z - o->ownBounds.center.z;
                 float r = g_shadowRadius + o->ownBounds.radius;
@@ -906,6 +907,7 @@ void ParallelShadow::ProjectMeshes(ModelObject* obj)
             }
             float faceRadius = face.circle.radius;
             const Vec3& center = face.circle.center;
+            // fakematch: 2026-12-25 (iteration 363, untagged until now): a second name for g_shadowCentre; without it 16 bytes differ, with `o -= center` 1807 bytes instead of 1788.
             const Vec3& origin = g_shadowCentre;
             Vec3 o;
             o.x = origin.x - center.x;

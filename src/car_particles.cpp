@@ -489,6 +489,7 @@ Particle* CarParticles::SpawnCoreA(float rate)
     float h = s_wheel->tireRadius;
     local.y -= h;
     local.x += 0.05f - (rand() & 0xff) * 0.000390625f;
+    // fakematch: 2026-12-25 (iteration 363, untagged until now): trans, mat, in and out are read once each, for the order of the asm operands; without them, as in SpawnCoreB, 4 bytes differ.
     const float* trans = &s_body->position.x;
     const float* mat = s_body->local.m;
     const float* in = (const float*)&local;
@@ -646,11 +647,7 @@ Particle* CarParticles::SpawnCoreB(float rate)
     float h = s_wheel->TireRadius();
     local.y -= h;
     local.x += 0.05f - (rand() & 0xff) * 0.000390625f;
-    const float* trans = (const float*)&s_body->position;
-    const float* mat = s_body->local.m;
-    const float* in = (const float*)&local;
-    float* out = (float*)&p->position;
-    X87XformT(out, in, mat, trans);
+    X87XformT(&p->position.x, &local.x, s_body->local.m, &s_body->position.x);
     Vec3 v = s_body->vel * 0.9f;
     // 2026-12-24 (iteration 337): whole-vector operators. Previous lines: commit f36ec135.
     v += s_body->PointVel(p->position) * 0.9f;
@@ -790,8 +787,7 @@ Particle* CarParticles::SpawnCoreC(float rate)
         g_particlePool.Grow();
     }
     Particle* p = g_particlePool.head;
-    Particle* nx = p->next;
-    g_particlePool.head = nx;
+    g_particlePool.head = p->next;
     Vec3 local = s_wheel->position;
     float h = s_wheel->tireRadius;
     local.y -= h;

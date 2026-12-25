@@ -1402,14 +1402,14 @@ int RaceSession::RaceLoop(int demo)
 #if 0 // 2026-12-16 (iteration 247): the full Stage's thresholds member is vec24d8
                         float* limits = m_stage->unk24d8;
 #endif
-                        Vec3* limits = &m_stage->commentTimes;   // 2026-12-23 (iteration 323): was StVec3*
+                        const Vec3& limits = m_stage->commentTimes;   // 2026-12-23 (iteration 323): was StVec3*
                         if ((rand() & 0xff) < 0x5c) {
                             speechId = 0x21;
                         } else {
-                            if (splitTime < FloatToInt(limits->x * 1000.0f)) {
+                            if (splitTime < FloatToInt(limits.x * 1000.0f)) {
                                 speechId = rand() % 3 + 0x2c;
                             } else {
-                                if (splitTime < FloatToInt(limits->y * 1000.0f)) {
+                                if (splitTime < FloatToInt(limits.y * 1000.0f)) {
                                     speechId = rand() % 6 + 0x26;
                                 } else {
                                     speechId = rand() % 4 + 0x22;

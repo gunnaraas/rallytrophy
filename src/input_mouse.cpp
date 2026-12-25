@@ -100,8 +100,7 @@ void MouseInput::SetPosition(Vec2* position)
 {
     SetCursorPos((int)position->x, (int)position->y);
     // 2026-12-19 (iteration 275): the cursor's holder (previous lines `cursor.x = position->x;`, `cursor.y = position->y;`: commit 495f1c4).
-    MouseState::cursor.x = position->x;
-    MouseState::cursor.y = position->y;
+    MouseState::cursor = *position;
 }
 
 

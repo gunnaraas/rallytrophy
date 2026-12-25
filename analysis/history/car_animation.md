@@ -118,3 +118,17 @@ static inline void G_Mul(Vec3& v, float k) { v.x *= k; v.y *= k; v.z *= k; }
         d.y *= inv;
         d.z *= inv;
 ```
+
+Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the same bytes; the old lines of each place (commit d639a041):
+
+```cpp
+        Vec3* r0 = &R->Row(0);
+        F2_Cross(r0, &d, &axis);
+        R->Row(1) = d;
+        F2_Cross(&R->Row(2), r0, &R->Row(1));
+// ----
+            Sprite* l = dirtMaterials[n];
+            (RawVec4&)l->factorColor
+```
+
+2026-12-25 (iteration 363): F2_Cross is gone, X87Cross (include/x87_cross.h) is the same assembler block. Previous lines: commit d639a041.

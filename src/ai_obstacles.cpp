@@ -569,8 +569,7 @@ float AIDriver::ObstacleSideDeviation(Obstacle* ob, Vec3* dir, int side)
         Vec3* point = &c;
         TRANSFORM_IN_PLACE();
         Car* posCar = player->car;
-        Vec3* pos = &posCar->body->position;
-        c += *pos;
+        c += posCar->body->position;
     } else {
         c.x = own->ownBounds.min.x;
         c.z = own->ownBounds.max.z;
@@ -581,8 +580,7 @@ float AIDriver::ObstacleSideDeviation(Obstacle* ob, Vec3* dir, int side)
         Vec3* point = &c;
         TRANSFORM_IN_PLACE();
         Car* posCar = player->car;
-        Vec3* pos = &posCar->body->position;
-        c += *pos;
+        c += posCar->body->position;
     }
     float best = side ? 1000.0f : -1000.0f;
     int idx; // original bug: never initialised; read if no corner beats `best` (VC6 loads it from the `side` argument slot)
@@ -658,6 +656,7 @@ void AIDriver::BuildObstacleCorners(Obstacle* ob, CarBody* src)
         // &ob->corners[i];`.
         Vec3* p = &ob->corners[i];
         XformInPlace(p, src->local.m);
+        // fakematch: 2026-12-25 (iteration 363, untagged until now): the pointer is read once; `*p += src->position` gives 4 differing bytes.
         Vec3* pos = &src->position;
         *p += *pos;
     }

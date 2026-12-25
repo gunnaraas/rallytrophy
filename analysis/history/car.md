@@ -216,3 +216,33 @@ them have since been declared too, and FUN_004a2440 is SetupDlgProc, so no choic
     // W4_CarView), the gauge maxima 0x1f08..0x1f14 (CarIniView), the nine event words 0x1f2b0..0x1f2d0 (CarSoundView, CarDamageView,
     // the respawn and light views) and CarSlot12's id/aux/timeout (CarSoundView's CrashSlot). Only the choice of this set is steered.
 ```
+
+Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the same bytes; the old lines of each place (commit d639a041):
+
+```cpp
+static __forceinline void HingeAxes(
+// ----
+static __forceinline void SetEffectTexture(
+// ----
+    COPY3(t3, config.GetVector3("OverlaySpeedSize"));
+// ----
+    COPY3(t3, config.GetVector3("OverlayRpmSize"));
+// ----
+    dst.x = c.x;
+    dst.y = c.y;
+    dst.z = c.z;
+// ----
+    std::vector<Tri*>& first = car->placementQuery.hits;
+    first.erase(first.begin(), first.end());
+    std::vector<Tri*>& second = car->nearbyQuery.hits;
+    second.erase(second.begin(), second.end());
+// ----
+    Car* car = this;   // in ResetControls and ResetState, every member through it
+```
+
+Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the same bytes; the old lines of each place (commit d639a041):
+
+```cpp
+static inline void SetTyre3(TyreF3& d, const Vec3& c) { d.v[0] = c.x; d.v[1] = c.y; d.v[2] = c.z; }
+static inline void SetTyre2(TyreF2& d, const Vec2& c) { d.v[0] = c.x; d.v[1] = c.y; }
+```

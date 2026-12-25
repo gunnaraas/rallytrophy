@@ -40,3 +40,12 @@ Moved from the source on 2026-12-25 (iteration 361); remaining replaced lines (h
 ```cpp
 static __forceinline void Zero3(Vec3& v) { v.x = v.y = v.z = 0; }
 ```
+
+Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the same bytes; the old lines of each place (commit d639a041):
+
+```cpp
+    std::vector<void*>& refs = materialRefs;
+    refs.reserve
+// ----
+        refs.push_back(material)
+```
