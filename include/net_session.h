@@ -73,8 +73,6 @@ public:
     DWORD m_rallyInfo[4];                      // 0x490: copied from the rally table entry
 };
 
-extern NetSession* g_callbackSession;  // the networking object [0x565368]
-extern const DWORD g_connectVersion; // 0x10002: connect data (checked by the host's INDICATE_CONNECT) [0x4e24c4]
 
 // DPN_PLAYER_INFO.
 struct PlayerInfo {
@@ -177,8 +175,6 @@ extern const GUID IID_IDirectPlay8Address; // IID_IDirectPlay8Address [0x4e2820]
 extern const GUID CLSID_DirectPlay8Address; // CLSID_DirectPlay8Address [0x4e2830]
 extern const GUID IID_IDirectPlay8Peer; // IID_IDirectPlay8Peer [0x4e2800]
 extern const GUID CLSID_DirectPlay8Peer; // CLSID_DirectPlay8Peer [0x4e2810]
-extern char g_connectArgument[]; // "+connect" argument scratch buffer [0x564f68]
-extern GUID g_serviceProvider;       // the chosen service provider [0x564758]
 
 // DPN_BUFFER_DESC.
 struct BufferDesc {
@@ -192,6 +188,5 @@ struct RallyEntry {
     const char* name;
     DWORD info[4]; // copied to T_56b0b8::m_rallyInfo
 };
-extern RallyEntry g_rallyTable[54];  // 0x4fe7c0
 
 #endif

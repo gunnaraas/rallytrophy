@@ -285,6 +285,7 @@ public:
 #if defined(RT_FILE_TYPED_LAYOUT) || defined(RT_FILE_CHUNK_HELPERS)
     // Declared only where used: more public declarations flip FUN_004a2440 (header-count effect, NOTES.md).
     int Tell();                         // 0x4a5fc0
+    char ReadByte();                    // 0x4a5ec0
     bool Skip(int count);               // 0x4a5f40
     int AtEnd();                        // 0x4a5f70
     int Error();                        // 0x4a5fa0
@@ -489,6 +490,7 @@ public:
     void Render(RenderDevice* device);                            // 0x40a0f0
     int Update();                                                 // 0x40a4a0: -1 done, 1 new frame
     void EmptyStub();                                             // 0x48e660 (empty, folded): called after creation and per frame
+    void FillVideoTextures();                                     // 0x40a560: copies the decoded 512x384 frame into the four textures
 
 private:
     char m_data[0xac];
@@ -822,24 +824,11 @@ public:
 // 2026-12-24 (iteration 343): g_crcTable is declared in its only user, src/config.cpp.
 
 /* language.cpp: languages and the game's text table */
-extern char* g_texts[0x1a3]; /* texts of the current language */  // 0x5074e0
-extern int g_languageIds[20];      /* language ids (PRIMARYLANGID) */  // 0x507b70
-extern std::string g_languageInitials[20]; /* language initials */  // 0x507bc0
-extern std::string g_languageNames[20]; /* language names */  // 0x507d00
-extern ConfigKey g_languageKeys[];     /* keys of language.ini */  // 0x4f2598
-extern int g_textsLoaded;          /* texts loaded */  // 0x507e44
-extern char g_textLine[0x400];  /* line buffer for loading texts */  // 0x5070e0
-extern char g_statement[];       /* current statement */  // 0x507e84
-extern int g_parsePos;          /* parse position */  // 0x508284
-extern int g_parseBufferSize;          /* parse buffer size */  // 0x508288
-extern char* g_parseBuffer;        /* parse buffer */  // 0x50828c
+// 2026-12-25 (iteration 349): the parser's own variables and functions (g_statement, g_parsePos, g_parseBufferSize, g_parseBuffer, IsSeparator, SkipComment,
+// ReadStatement, ReadWord) are private to src/config.cpp, their only user. Previous lines: commit 136fa465.
 const char* GetLanguageInitials(int index);
 const char* GetText(int index); /* text by index */
 int GetLanguage(void);
-int IsSeparator(char c);
-void SkipComment(void);
-int ReadStatement(void);
-int ReadWord(char* word);
 unsigned short __stdcall SaveFpuControlWord(void);
 void LoadLanguageList(void);
 extern char g_productKey[20];          /* decoded product key, "XXXX-XXXX-XXXX-XXXX" */  // 0x56ae78
@@ -854,7 +843,6 @@ BOOL CALLBACK ProductKeyDlgProc(HWND dialog, UINT message, WPARAM wParam, LPARAM
 /* timer.cpp */
 extern unsigned char g_keyPressed[0x100]; /* key states, indexed by virtual-key code */  // 0x57ba28
 extern int g_leftButtonPressed, g_rightButtonPressed;  // 0x57ba20, 0x57ba24
-extern int g_keyRepeatEnabled;  // 0x57bc58
 void SetKeyRepeatEnabled(int value);
 
 // Frame timer on top of timeGetTime. The first instance raises the multimedia

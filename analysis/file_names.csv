@@ -241,8 +241,8 @@ include/unk_4843e0.h,include/net_session.h,our inferred class name,NetSession
 include/unk_495640.h,include/controller_input.h,our inferred class name,ControllerInput
 include/unk_4aa430.h,include/glyph_record.h,function of the code,FontGlyph: one character of the bitmap font
 include/unk_4aaca0.h,include/vid_image.h,our inferred class name,VidImage
-include/unk_4ab010.h,include/vid_image_convert.h,function of the code,retired view; empty
-include/unk_4ab910.h,include/vid_image_decode.h,function of the code,DecodeArgb32
+include/unk_4ab010.h,include/vid_image_convert.h,function of the code,retired view; empty (removed in iteration 348: nothing left in it)
+include/unk_4ab910.h,include/vid_image_decode.h,function of the code,DecodeArgb32 (removed in iteration 348: VidImage::DecodeArgb32 in vid_image.h)
 include/unk_4acd60.h,include/bitmap_ops.h,our inferred class name,BitmapOps; includes glyph_font.h
 include/unk_4ade40.h,include/car_model_cache.h,function of the code,retired CarModelCache; empty
 include/unk_4ade80.h,include/model_cache_includes.h,named after its user,includes of model_cache.cpp
@@ -252,7 +252,7 @@ include/unk_4af230.h,include/model_file_records.h,function of the code,"ModelChu
 include/unk_4af950.h,include/model_file.h,our inferred class name,ModelFile
 include/unk_4af960.h,include/model_file_includes.h,function of the code,retired Bmf views; includes only
 include/unk_4b2530.h,include/triangle_projection_includes.h,named after its user,includes of the triangle projection and its neighbours
-include/unk_4b3050.h,include/light_mask.h,function of the code,LightMask
+include/unk_4b3050.h,include/light_mask.h,function of the code,LightMask (removed in iteration 348: SceneNode::LightMask in scene_object.h)
 include/unk_4b3470.h,include/triangle_math.h,function of the code,"point, segment and triangle functions"
 include/unk_4b5140.h,include/quat_includes.h,named after its user,includes of quat.cpp and scene_transform.cpp
 include/unk_4b7a40.h,include/draw_globals.h,function of the code,g_drawQueue and g_drawStamp

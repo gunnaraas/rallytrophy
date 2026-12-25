@@ -4,7 +4,6 @@
 #include <string.h>
 #include <math.h>
 #include "bitmap_ops.h"
-#include "vid_image_convert.h"
 #include "race.h"
 #include "rallytrophy.h"
 

@@ -177,15 +177,6 @@ struct StSample { StSample() : sample(0) {} ~StSample(); void* sample; BYTE pad[
 // 2026-12-23 (iteration 323): StVecBase, StPtrVecOut, StPtrVec, StHitVec, StVecD, StRecVec and TrackPointVec retired: the Stage members are std::vector. Previous lines: commit 1a3dffb7.
 // 2026-12-23 (iteration 319): the collector at Stage + 0x13b8 is one object (was StPtrVec<void> ptrs13b8 + StQuery query13c8): the layout of TriCollector
 // (include/unk_40b560.h), whose own type as the member makes ~Stage inexact (74 insdiff lines). fakematch: StHitVec, which keeps ~Stage 0x40ebc0 exact.
-struct StTriCollector {
-    StTriCollector() { mode = 0x11; }
-    void Reserve(unsigned int n) { hits.reserve(n); }   // room for n triangles (Stage::Reset)
-    std::vector<Tri*> hits;                                // +0x00 (Stage + 0x13b8)
-    Tri* head;                                    // +0x10
-    Vec3 mn, mx;                                  // +0x14, +0x20: the query box
-    SceneSphere* sphere;                          // +0x2c: the swept sphere
-    int mode;                                     // +0x30 (Stage + 0x13e8)
-};
 
 // 2026-12-15 (iteration 234): the track point records (0x48 bytes, TrackPoint of include/unk_414750.h): the vector's destructor destroys them through
 // their scalar deleting destructor 0x4147a0 (as StRecord48 did); the insert is the out-of-line 0x416a40 (TrackVec::Insert, retired with TrackOwner).
@@ -441,7 +432,7 @@ public:
 #if 0
     std::vector<void*> ptrs13b8;             // 0x13b8
 #endif
-    StTriCollector groundTrace;              // 0x13b8: 2026-12-23 (iteration 319): was `StPtrVec<void> ptrs13b8;` (0x13b8) and the next line
+    TriCollector groundTrace;              // 0x13b8: 2026-12-23 (iteration 319): was `StPtrVec<void> ptrs13b8;` (0x13b8) and the next line
     // StQuery query13c8;                      // 0x13c8: its constructor stores mode 0x11 at 0x13e8
     // 2026-12-15 (iteration 221): the save block of Stage::Save / LoadSaveBlock (S10Stage view retired); old line:
 #if 0

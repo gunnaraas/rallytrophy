@@ -6,6 +6,13 @@
 #include "rallytrophy.h"
 #include "dplay8.h"
 
+// 2026-12-25 (iteration 349): private to this file; were in include/net_session.h. Previous lines: commit 136fa465.
+extern NetSession* g_callbackSession;  // the networking object [0x565368]
+extern const DWORD g_connectVersion; // 0x10002: connect data (checked by the host's INDICATE_CONNECT) [0x4e24c4]
+extern char g_connectArgument[]; // "+connect" argument scratch buffer [0x564f68]
+extern GUID g_serviceProvider;       // the chosen service provider [0x564758]
+extern RallyEntry g_rallyTable[54];  // 0x4fe7c0
+
 // Nothing reads these four (2026-12-24, iteration 344; the names are ours).
 // 2026-12-24 (iteration 345): the definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
 // from the last to the first. Previous lines: commit e4b59d99.

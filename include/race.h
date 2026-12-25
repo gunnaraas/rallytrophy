@@ -884,6 +884,7 @@ public:
     int GetNationality() const { return nationality; }
     void SetNationality(int value) { nationality = value; }
     int GetAutomaticGears() const { return automaticGears; }
+    int HasFinished() const { return finished; }
     void SetAutomaticGears(int value) { automaticGears = value; }
     int GetCarModel() const { return carModel; }
     void SetCarModel(int value) { carModel = value; }
@@ -1123,6 +1124,11 @@ public:
     int GetRally() const { return m_rally; }
     int GetStage() const { return m_stageNumber; }
     void SetLocalPlayer(Player* player) { m_localPlayer = player; }
+    int GetTime() const { return m_time; }
+    int IsFrozen() const { return frozen; }
+    Player* GetLocalPlayer() const { return m_localPlayer; }
+    int IsRunEnded() const { return m_runEnded; }
+    void EndRun() { m_runEnded = 1; }
     // 2026-12-24 (iteration 344): inferred inline call sites of RaceSession::Run / RunAttract (include/game_state.h); the names are ours.
     void SetCamera(class ViewManager* view) { m_camera = view; }
     void SetDrawContext(class DrawContext* context) { m_drawContext = (int)context; }
@@ -1270,13 +1276,6 @@ public:
 #if 0
 int __stdcall GetTyreDynamicsId(int a, int b);
 #endif
-int FormatHudText(const char* format, ...);
-void FormatSplitTime(int time, char* text);   // 0x4885a0
-void FormatSessionTime(int time, char* text); // 0x486be0
-int CompareByStageTime(const void* a, const void* b); // 0x485a50
-int CompareByTotal(const void* a, const void* b);        // 0x485ad0
-int CompareBy1a54(const void* a, const void* b);         // 0x485b50
-extern char g_hudText[];  // 0x56541c
 
 // 2026-12-24 (iteration 340): the race messages (Msg...) are in include/net_messages.h: only the network code uses them.
 #pragma pack(push, 1)
@@ -1417,8 +1416,6 @@ public:
     int tickCount;                     // 0x844
     int splitTime;                     // 0x848: time of the reference split
 };
-int CompareSplits(const void* a, const void* b); // 0x48fcf0
-extern int g_ghostCompareSplitColumn;  // 0x5654e8
 // Single-player race mode (0x4807d0-0x48138f, vtable 0x4e23ac).
 class SingleRace : public RaceMode {
 public:
@@ -1437,21 +1434,16 @@ public:
     int warmupTicks;                   // 0x848: ticks since the start, running at 10 and canStart
 };
 
-extern char g_randomName[];            // RandomName buffer [0x564718]
-extern int g_compareSplitColumn;               // column compared by ComparePlayers1884 [0x564754]
-extern Player* g_gridPlayers[];         // grid order buffer [0x56473c]
 extern int g_sortedPlayerCount;               // players sorted by stage time [0x565490]
 extern Player* g_sortedPlayers[];  // 0x565494
 void FormatTime(int time, char* text);      // 0x4821d0: "MM:SS:hh"
 void FormatTimeDelta(int time, char* text); // 0x4822b0: "+M:SS:hh", leading zeros dropped
 // Race session loop state (0x493650).
 // 2026-12-24 (iteration 343): g_cameraViews is declared in its only user, src/unk_491fb0.cpp.
-extern int g_nextScreenshot;               // next screenshot number [0x4ffaac]
+// 2026-12-24 (iteration 348): g_nextScreenshot is declared by its definition in its only user, src/race_session.cpp. Previous line: commit 2a3bc3cb.
 extern int g_gameOverVariant, g_cameraKeyLocked, g_lastLocalPlayer, g_finalStageOfRally;  // 0x565508 [0x565504, 0x565500, 0x5654fc]: the first declaration decides the place in .bss
 extern int g_raceLoopTime;               // accumulated race-loop time (ms) [0x56b0d0]
 // 2026-12-24 (iteration 342): indexed by g_kickoutTime 1..6: the symbol lies one int before the real table (0x4e2428); [0] is other data.
-extern const int g_kickoutLimits[7];       // lag limit (ms) per GameOptions::kickoutTime 0..6 [0x4e2424]
-void ServiceCallback(int, int status, const char*, void* instance); // 0x483980 (gcd_authenticate_user callback; instance is the Player)
 
 // 2026-12-15 (iteration 236): MirrorView is the Camera (include/view_object.h: ViewObject, ctor 0x4b77b0, the SceneNode-derived
 // camera node). Its fields are the camera's: pos = SceneNode::position, unk20..unk40 = SceneNode::local (the rows the camera step

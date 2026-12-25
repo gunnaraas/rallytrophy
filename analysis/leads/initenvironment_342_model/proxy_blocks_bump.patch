@@ -1,0 +1,12 @@
+--- a/tools/c2trace/proxy.c
++++ b/tools/c2trace/proxy.c
+@@ -103,7 +103,9 @@
+       else { if(W(t,4)==0x163){ fprintf(out,"@Q spill web %d line %d freq %d n-block %d\n",W(w,0x1c),(int)H(t,0x10),fr,blk); wt[i]-=((F1)0x107254dc)(W(o,0x14))*fr; continue; } v=((F2)0x107254f6)(t,o); v=!v?((F1)0x10725b22)(W(o,0x14)):(B(o,0x10)&15)?0:((F2)0x10725751)(t,W(o,0x14)); }
+       fprintf(out,"@Q {%d/%d} web %d line %d op%x %s v %d freq %d n-block %d\n",W(W(w,0),0x1c),B(W(w,0),4),W(w,0x1c),(int)H(t,0x10),W(t,4),isdst?"def":"use",v,fr,blk); /* 2026-12-22 (iteration 307): one line per counted reference */
+       sum[i]+=v; wt[i]+=v*fr; refs[i]++; }
++    fprintf(out,"@B %d n %d freq %d blk %x line %d:",blk,n,fr,b,(W(b,0x1c)&&!bad(W(b,0x1c)))?(int)H(W(b,0x1c),0x10):-1); for(i=0;i<n;i++) fprintf(out," %d%s",W(seen[i],0x1c),isnew(seen[i],set)?"*":""); fprintf(out," | thru"); for(i=0;i<nw;i++) if(!hit[i]&&inset(W(b,0x40),W(webs[i],0x1c))&&inset(W(b,0x44),W(webs[i],0x1c))) fprintf(out," %d",W(webs[i],0x1c)); fprintf(out,"\n");
+     for(i=0;i<nw;i++) if(hit[i]) pr[i]+=n*fr*sum[i]; else if(inset(W(b,0x40),W(webs[i],0x1c))&&inset(W(b,0x44),W(webs[i],0x1c))) pr[i]-=n*fr; } }
++  if(GetFileAttributes("bump.txt")!=0xFFFFFFFF) for(i=0;i<nw;i++) if((int)W(webs[i],0xc)==66&&W(webs[i],0x24)==6&&wt[i]==6) { W(webs[i],0xc)=72; fprintf(out,"@BUMP %d\n",W(webs[i],0x1c)); }
+   for(i=0;i<nw;i++){ w=webs[i]; fprintf(out,"@P %s {%d/%d} web %d prio %d calc %d weight %d calc %d refs %d calc %d\n",pr[i]==(int)W(w,0xc)&&wt[i]==(int)W(w,0x3c)?"ok":"BAD",W(W(w,0),0x1c),B(W(w,0),4),W(w,0x1c),W(w,0xc),pr[i],W(w,0x3c),wt[i],W(w,0x24),refs[i]); } fflush(out);
+ }
+ /* 2026-12-23 (iteration 321): hook 107204d6 (a set of webs is about to be split; ecx = function, edx = set) prints the regions the split will use: `@V split` with the webs,

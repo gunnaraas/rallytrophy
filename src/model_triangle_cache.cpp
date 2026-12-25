@@ -16,7 +16,8 @@
 #include "x87_xform.h"
 #include "draw_queue.h"
 #include "fpu_control.h"
-#include "light_mask.h"
+#include "race.h"
+#include "scene_object.h"
 
 
 // 2026-12-24 (iteration 339): kind-1 materials and the flagged ones go into the sorted opaque list, the rest is drawn after it (overlay or transparent).
@@ -181,7 +182,7 @@ void ModelObject::AppendToSphere(SceneSphere* sphere)  // 0x10
 void ModelObject::Draw(RenderDevice* device, Camera* camera, DrawQueue* queue)
 {
     if (queue) {
-        int lightState = LightMask(this);
+        int lightState = LightMask();
         if (flags & 4) {
             Vec3 offset = boundsA.c - (const Vec3&)camera->world.translation();
             MeshNode* mesh = meshes.FindByRadiusSquared(offset.SquaredLength());
@@ -237,7 +238,7 @@ void ModelObject::Render(RenderDevice* device, Camera* camera)
         mesh = meshes.FindByRadiusSquared(offset.SquaredLength());
         owner = this;
     }
-    int lightState = LightMask(this);
+    int lightState = LightMask();
     if (mesh) {
         std::vector<MeshChunk*>::iterator it = mesh->chunks.begin();
         std::vector<MeshChunk*>::iterator end = mesh->chunks.end();

@@ -2417,6 +2417,16 @@ void Stage::LoadConfig(const char* path)
 // inline budget forced). Diagnosis with a patched compiler, no source form known: with this text, changing the priority of one web gives the original only if 0xb's last web drops below 18.
 // LEAD: `surfaceId = -1` of the two glow sprites after materialSources (or after flags) is 57 (68) bytes off, but then the original comes out exactly when the constant 2 gets priority 60 or 65
 // instead of 69, or the new Sky pointer 72 instead of 66 (two webs that compete at 69 / 66). So look for a form with that order that takes 4 off the 2 or adds 6 to the pointer; about 25 forms tried.
+// 2026-12-24 (iteration 348, about 100 forms, code unchanged: 6), traced with the inline budget forced. surfaceId = -1 directly behind materialSources, or behind the ambient colour, gives the original
+// byte for byte as soon as the web of the new Sky is coloured before the web of the constant 2 (diagnosis: a patched priority, 72 for 66); surfaceId first never does. The flare sprites of
+// Car::LoadTextures (exact) set surfaceId behind materialSources too, but behind the flags and the emissive colour: that order leaves 9 bytes here. Priorities: 2 = 69 = 133 - 64, Sky = 66 = 74 - 8;
+// a block adds (webs in it) x (weights), a block the web only passes through takes its number of webs off. Enough, by that rule (not compiled): one more web in the block of `sky->direction` (74), or three
+// more in the blocks between the skid sprite and the second particle sprite. A texture kept in a local is such a web: carEnvTex 68 (one step), the skid texture 70 (wrong way). Not a web: Sky or its
+// direction through a local, reference, chained assignment or inline setter, rings copied to a second local, const rings. Lead: analysis/leads/initenvironment_348_surfaceid_after_sources.patch.
+// 2026-12-24 (iteration 348, second part, 57 more forms, nearly all on that lead, code unchanged: 6). The rule holds: with the flare folder's name in a pointer variable the block of `sky->direction` gets one more web, Sky
+// is 74 and -1 / 1 / 0xb take eax / ecx / edx as in the original; but the pointer is then loaded from memory (306 lines), which the original does not do. The same code with other priorities came only from
+// carEnvTex through an inline setter or a named texture (2 = 68, two short). All else with equal code keeps 69 / 66: one shared texture cache reference or pointer at all uses, inline members of Sky
+// (reference, chained, accessor), five forms of Vec3::operator=, the folder as array or local, path.assign, long rings, `i` declared outside, wrappers of GetInt, Load and `new`, one-trip loops.
 // The ring keys' digits. 2026-12-24 (iteration 340): a const table: 0x4e13b8 lies in .rdata among this file's float constants, while the string literals (also the other files'
 // "0123456789") lie in .data.
 static const char kDigits[] = "0123456789";

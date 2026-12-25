@@ -10,6 +10,6 @@ struct CreditLine {
     char* text;          // 4: heap copy of the line text
 };
 
-void __fastcall RunCredits(class Game* game); // 0x425e50: the credits screen
+// 2026-12-24 (iteration 348): RunCredits is Game::RunCredits (include/game.h). Previous form: commit 2a3bc3cb.
 
 #endif

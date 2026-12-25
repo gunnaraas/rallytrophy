@@ -287,11 +287,6 @@ struct AnimTraceView {
 };
 #endif
 // fakematch: 2026-12-24 (iteration 341): view of one Stage member; why it is not declared in Stage is told above.
-struct AnimTraceView {
-    BYTE pad0[0x13b8];
-    TriCollector trace;                                 // 0x13b8
-};
-#define SV ((AnimTraceView*)this)
 #if 0 // 2026-12-15 (iteration 244): typed index (same bytes). Old line:
 #define REC(i) ((float*)((int)SV->recs.first + (i) * 0x24))
 #endif
@@ -609,13 +604,13 @@ tail:
         sph.center.z = animalPosition.z;
         sph.radius = kBoundsHeight + kBoundsHeight;
         // 2026-12-19 (iteration 277): the TriCollector (previous line `AnimTrace* trace = &SV->trace;`: commit f85f30c).
-        TriCollector* trace = &SV->trace;
+        TriCollector* trace = &groundTrace;
         // 2026-12-19 (iteration 277): the TriCollector (previous line `((AnimalTrace*)trace)->Erase(trace->first, trace->last);`: commit f85f30c).
         trace->hits.clear(); // 2026-12-23 (iteration 323): was TriVector::Erase(begin(), end()), commit 553a0dce
         // 2026-12-19 (iteration 277): the TriCollector (previous line `trace->mode = 0xf;`: commit f85f30c).
         trace->limit = 0xf;
         // 2026-12-22 (iteration 308): TriCollector::SetSphere (same bytes; the box stays, lo / hi are AnimVec). Previous line: commit a913c86d.
-        SV->trace.SetSphere(&sph);
+        groundTrace.SetSphere(&sph);
         // 2026-12-19 (iteration 277): the TriCollector (previous lines `trace->lo.x = lo.x; trace->lo.y = lo.y; trace->lo.z = lo.z; trace->hi.x = hi.x; trace->hi.y = hi.y; trace->hi.z = hi.z;`: commit f85f30c).
         trace->mn = lo;
         trace->mx = hi;

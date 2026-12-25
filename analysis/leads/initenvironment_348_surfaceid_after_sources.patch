@@ -1,6 +1,7 @@
---- a/src/unk_40c790.cpp
-+++ b/src/unk_40c790.cpp
-@@ -2540,18 +2540,18 @@
+2026-12-24 (iteration 348): 57 bytes as it stands; 0 bytes when the web of the new Sky is coloured before that of the constant 2 (see the comment above Stage::InitEnvironment). Same change as the 345 lead, on the present file names.
+--- a/src/stage.cpp
++++ b/src/stage.cpp
+@@ -2551,18 +2551,18 @@
      Sprite::SetColor(particleSprites[1]->ambient, 0, 0, 0, 0);
      particleSprites[1]->alphaOp = 4;
      Sprite::SetColor(sprite6b4.emissive, 0, 0, 0, 0);

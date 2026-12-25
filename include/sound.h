@@ -107,6 +107,7 @@ struct Vector3 { // 0xc bytes
 
 struct Matrix { // 4x4, 0x40 bytes
     ~Matrix() {}
+    void Transpose3x3(); // 0x49b570: transposes the rotation part in place
 
     float m[4][4];
 };

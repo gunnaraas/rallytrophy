@@ -27,6 +27,13 @@
 // file in the original, so it is the same TU.
 #include "debug_log.h"
 
+// 2026-12-25 (iteration 349): private to this file; were in include/race.h. Previous lines: commit 136fa465.
+extern char g_randomName[];            // RandomName buffer [0x564718]
+extern int g_compareSplitColumn;               // column compared by ComparePlayers1884 [0x564754]
+extern Player* g_gridPlayers[];         // grid order buffer [0x56473c]
+extern const int g_kickoutLimits[7];       // lag limit (ms) per GameOptions::kickoutTime 0..6 [0x4e2424]
+void ServiceCallback(int, int status, const char*, void* instance); // 0x483980 (gcd_authenticate_user callback; instance is the Player)
+
 // 2026-12-24 (iteration 345): nothing reads it.
 int g_unusedNetworkRace = 1;  // 0x4fe6a0
 
