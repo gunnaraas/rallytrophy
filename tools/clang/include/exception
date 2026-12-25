@@ -1,0 +1,17 @@
+// VC6: `exception` is a global class with a constructor from a string; what() has no exception specification.
+#pragma once
+class exception {
+public:
+    exception();
+    exception(const char* const& message);
+    exception(const exception& other);
+    exception& operator=(const exception& other);
+    virtual ~exception();
+    virtual const char* what() const;
+private:
+    const char* _m_what;
+    int _m_doFree;
+};
+namespace std {
+using ::exception;
+}

@@ -23,3 +23,14 @@ jobs:
           persist-credentials: false
       # Matching needs VC6 and the retail executable, so CI checks everything around it: tools/README.md, "Checks".
       - run: python3 -I tools/ci.py
+
+  # clang reads every source file (syntax, types, layout checks) with the Windows headers of mingw.
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends clang g++-mingw-w64-i686-win32
+      - run: python3 -I tools/ci.py compile tools

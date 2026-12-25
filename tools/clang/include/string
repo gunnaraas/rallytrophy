@@ -1,0 +1,112 @@
+// std::string of VC6: 16 bytes (allocator, pointer, length, capacity); the byte in front of the text counts its owners.
+#pragma once
+#include <algorithm>
+#include <exception>
+#include <memory>
+#include <string.h>
+namespace std {
+template<class E> struct char_traits {
+    typedef E char_type;
+    static void __cdecl assign(E& to, const E& from);
+    static E* __cdecl assign(E* to, size_t n, const E& value);
+    static int __cdecl compare(const E* a, const E* b, size_t n);
+    static E* __cdecl copy(E* to, const E* from, size_t n);
+    static E* __cdecl move(E* to, const E* from, size_t n);
+    static size_t __cdecl length(const E* s);
+};
+
+template<class E, class Tr = char_traits<E>, class A = allocator<E> > class basic_string {
+public:
+    typedef size_t size_type;
+    typedef E value_type;
+    typedef E* iterator;
+    typedef const E* const_iterator;
+    static const size_type npos;
+
+    explicit basic_string(const A& a = A());
+    basic_string(const basic_string& s);
+    basic_string(const basic_string& s, size_type from, size_type n, const A& a = A());
+    basic_string(const E* s, size_type n, const A& a = A());
+    basic_string(const E* s, const A& a = A());
+    basic_string(size_type n, E c, const A& a = A());
+    basic_string(const_iterator first, const_iterator last, const A& a = A());
+    ~basic_string();
+
+    basic_string& operator=(const basic_string& s);
+    basic_string& operator=(const E* s);
+    basic_string& operator=(E c);
+    basic_string& operator+=(const basic_string& s);
+    basic_string& operator+=(const E* s);
+    basic_string& operator+=(E c);
+    basic_string& append(const basic_string& s);
+    basic_string& append(const basic_string& s, size_type from, size_type n);
+    basic_string& append(const E* s, size_type n);
+    basic_string& append(const E* s);
+    basic_string& append(size_type n, E c);
+    basic_string& assign(const basic_string& s);
+    basic_string& assign(const basic_string& s, size_type from, size_type n);
+    basic_string& assign(const E* s, size_type n);
+    basic_string& assign(const E* s);
+    basic_string& assign(size_type n, E c);
+    basic_string& insert(size_type at, const basic_string& s);
+    basic_string& insert(size_type at, const E* s);
+    basic_string& erase(size_type from = 0, size_type n = npos);
+
+    iterator begin();
+    const_iterator begin() const;
+    iterator end();
+    const_iterator end() const;
+    E& at(size_type i);
+    const E& at(size_type i) const;
+    E& operator[](size_type i);
+    const E& operator[](size_type i) const;
+    const E* c_str() const;
+    const E* data() const;
+    size_type length() const;
+    size_type size() const;
+    size_type max_size() const;
+    size_type capacity() const;
+    void resize(size_type n);
+    void resize(size_type n, E c);
+    void reserve(size_type n = 0);
+    bool empty() const;
+    void swap(basic_string& s);
+    size_type find(const basic_string& s, size_type from = 0) const;
+    size_type find(const E* s, size_type from = 0) const;
+    size_type find(E c, size_type from = 0) const;
+    size_type rfind(E c, size_type from = npos) const;
+    basic_string substr(size_type from = 0, size_type n = npos) const;
+    int compare(const basic_string& s) const;
+    int compare(const E* s) const;
+    void _Tidy(bool built = false); // private, but VC6 lets src/config.cpp take its address
+private:
+    void _Copy(size_type n);
+    void _Eos(size_type n);
+    void _Freeze();
+    bool _Grow(size_type n, bool trim = false);
+    void _Split();
+    unsigned char& _Refcnt(const E* s);
+    A allocator;
+    E* _Ptr;
+    size_type _Len, _Res;
+};
+typedef basic_string<char> string;
+
+#define STR basic_string<E, Tr, A>
+#define TEMPLATE template<class E, class Tr, class A>
+TEMPLATE STR operator+(const STR& a, const STR& b);
+TEMPLATE STR operator+(const E* a, const STR& b);
+TEMPLATE STR operator+(E a, const STR& b);
+TEMPLATE STR operator+(const STR& a, const E* b);
+TEMPLATE STR operator+(const STR& a, E b);
+#define COMPARISON(op) \
+    TEMPLATE bool operator op(const STR& a, const STR& b); \
+    TEMPLATE bool operator op(const E* a, const STR& b); \
+    TEMPLATE bool operator op(const STR& a, const E* b);
+COMPARISON(==)
+COMPARISON(!=)
+COMPARISON(<)
+#undef COMPARISON
+#undef TEMPLATE
+#undef STR
+}
