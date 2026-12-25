@@ -769,7 +769,7 @@ public:
 };
 
 // 2026-12-24 (iteration 344): GetVector2 / GetVector3 return the game's own Vec2 / Vec3 (the menu layouts, the stage and the car files copy them as such). Included here and
-// not at the top: std::operator+ 0x408fd0 (src/config.cpp) needs file_error declared before them. Previous lines: commit 5a50847e.
+// not at the top: std::operator+ 0x408fd0 (src/config.cpp) needs file_error declared before them. Previous lines: commit dcdc8784.
 #include "vec2.h"
 #include "vec3.h"
 // Vector2/3/4 storage, confirmed by FUN_00405f50/00406390/004067e0.

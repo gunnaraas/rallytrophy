@@ -379,4 +379,4 @@ extern const float kEight = 8.0f;  // 0x4e2048
 // FUNCTION: RALLYTROPHY 0x476490
 // SYMBOL: ??HVec2@@QBE?AV0@ABV0@@Z
 // 2026-12-24 (iteration 344): an inline member of include/vec2.h, never expanded (it returns or takes a class with a destructor by value, which VC6 does not
-// inline under /GX): emitted behind the ctype guard of this unit, the first that calls it. Previous lines: commit 7529a67e (src/unk_476490.cpp).
+// inline under /GX): emitted behind the ctype guard of this unit, the first that calls it. Previous lines: commit ae1c7ca7 (src/unk_476490.cpp).

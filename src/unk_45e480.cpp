@@ -42,7 +42,7 @@ int g_carsCreated;  // 0x508f60: number of cars created so far (1 << n marks the
 // original's store order comes out of those. Previous lines: commit 56a4a7e1.
 static const float kGlowSize = 0.008f;   // 0x004e1c38
 // 2026-12-24 (iteration 344): the names of the parts of the car model: constant arrays of this unit, which lie in .rdata in the order below (a string literal lies in .data).
-// The names are ours. Previous lines, with the literals in place: commit 7529a67e.
+// The names are ours. Previous lines, with the literals in place: commit ae1c7ca7.
 static const char kBodyName[] = "body";  // 0x4e1c3c
 static const char kBodyLodName[] = "body_lod";  // 0x4e1c44
 static const char kTrunkName[] = "trunk";  // 0x4e1c50
@@ -401,6 +401,12 @@ static inline void SetDest(Sprite* m, int v) { m->destBlend = v; }
 //   was picked by grids (512 subsets of nine neutral spellings, 22 exact; then 16, 1 exact: this one), not read from the original. Left by component: light->position in
 //   LIGHT_BRANCH (whole copy there with the others: 13596 bytes), so->position, spring[i].anchor. An edit anywhere in this function can turn that byte again.
 // Still stand-ins: CarString, CtorPathString, PtrVec.
+// 2026-12-24 (iteration 345), lead: with std::string and std::vector (dir += number; dir += "/"; dir + "model.bmf"; push_back; a plain while loop over the
+// materials, FirstMesh and ResetMessage inline in their classes) every call is right when the inline shares (tools/c2trace/plan.py) are: first `+=` at most
+// 110 and the second at least 111, the name "rearlights left" 417 to 489, the last push_back 1319 to 1430, the path copy 1370 to 1388 or 1416 to 1533, and
+// the total before the path append 34110 to 34355. The 29 DEBUG_LOG lines (21 nodes each) do not fit in; without them, IsNamed(name, x) for the name tests
+// and a helper for the glow material come within 1 share and 250 nodes of the total. With empty calls added to meet every window 224 lines still differ
+// (loop invariants kept in registers in the wheel loop and at the Release calls, some operand orders), so the node count is not the only cause.
 // History: analysis/history/unk_45e480.md
 Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
 {
@@ -1360,7 +1366,7 @@ void* MaterialSprite::ScalarDelete(unsigned int flags)
 
 // ===== LoadCarIni (0x462350) =====
 
-// 2026-12-24 (iteration 345): the data in the order of the original. Previous place: commit f87e8a77.
+// 2026-12-24 (iteration 345): the data in the order of the original. Previous place: commit 2ab26e6c.
 // Keys of tire.ini (0x4fac70, 5 tyre sets x 9 keys).
 ConfigKey TireKeys[45] = {
     { "Tire0RollingResistance", CONFIG_FLOAT },

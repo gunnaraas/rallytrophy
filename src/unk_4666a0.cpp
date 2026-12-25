@@ -575,7 +575,7 @@ void Car::UpdateSounds(int dt)
             Wheel* w = &wheel[i];
             if (w->active) {
                 sum68 += w->lonSlipRatio;
-                // 2026-12-24 (iteration 344): the three slips through accessors of the wheel (were members in parentheses). Previous lines: commit 6b33af1f.
+                // 2026-12-24 (iteration 344): the three slips through accessors of the wheel (were members in parentheses). Previous lines: commit fe3d8011.
                 sum64 += w->GetSlipAngle();
                 sum6c += w->GetLonSlipSpeed();
                 sum70 += w->GetLatSlipSpeed();

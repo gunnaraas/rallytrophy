@@ -98,7 +98,7 @@ void BarycentricWeights(const Vec3* a, const Vec3* b, const Vec3* c, const Vec3*
 // inv, fresh locals for each out partial sum, and tagged store-order/bracketing variants that steer VC6's tail merging.
 // History: analysis/history/unk_4b3050.md
 // 2026-12-24 (iteration 344): the leaves in one spelling, that of the published algorithm (Eberly, distance from a point to a triangle): the different brackets and store orders were not
-// needed any more (three tags removed). Previous lines: commit 6b33af1f.
+// needed any more (three tags removed). Previous lines: commit fe3d8011.
 float __cdecl TriClosest4b(float* point, float* origin, float* e1, float* e2, float* out)
 {
     Vec3 diff = *(Vec3*)origin - *(Vec3*)point;

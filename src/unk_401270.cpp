@@ -359,4 +359,4 @@ BOOL RecPool::ReadFrom(File* f)
 // std::vector<T*>::~vector(), out of line; must be the real template instance (callers: stage.h StPtrVecOut,
 // unk_40a850_query.h).
 // History: analysis/history/unk_4018f0.md
-// 2026-12-24 (iteration 344): the lines that forced every member of vector<void*> are gone: the original's unit emits only what its own code uses. Previous lines: commit 7529a67e.
+// 2026-12-24 (iteration 344): the lines that forced every member of vector<void*> are gone: the original's unit emits only what its own code uses. Previous lines: commit ae1c7ca7.

@@ -438,7 +438,7 @@ ConfigKey g_mainMenuKeys[14] = {   // 0x4f7618
     { "QuitText_UpperLeft", CONFIG_VECTOR2 },
     { "QuitText_LowerRight", CONFIG_VECTOR2 },
 };
-// 2026-12-24 (iteration 345): the data in the order of the original. Previous place: commit f87e8a77.
+// 2026-12-24 (iteration 345): the data in the order of the original. Previous place: commit 2ab26e6c.
 // game.ini keys (0x4f7688)
 ConfigKey G9_GameIniKeys[12] = {
     { "NumberOfCars", CONFIG_INT },        { "NumberOfTracks", CONFIG_INT },       { "TorqueMultiplier", CONFIG_FLOAT },
@@ -597,7 +597,7 @@ int g_opponentCarModels[3][5] = {   // 0x4f7bc8
     { 3, 9, 15, 17, 13 },
     { 21, 19, 17, 11, 13 },
 };
-// 2026-12-24 (iteration 345): a structure per rally (the table is aligned to 8 in the original, an array of int is not). Previous line: commit f87e8a77.
+// 2026-12-24 (iteration 345): a structure per rally (the table is aligned to 8 in the original, an array of int is not). Previous line: commit 2ab26e6c.
 struct ArcadeRallyTyres { int leg[2]; };
 ArcadeRallyTyres g_arcadeTyreDynamics[5] = {   // 0x4f7c08
     { 1, 1 },
@@ -1272,7 +1272,7 @@ public:
     void SaveRelay(int level, int advance); // 0x44e3e0 (int arguments: the level is pushed from an int)
 };
 #endif
-// 2026-12-24 (iteration 344): G7_Player is retired: Player has the three setters itself. Previous lines: commit 6b33af1f.
+// 2026-12-24 (iteration 344): G7_Player is retired: Player has the three setters itself. Previous lines: commit fe3d8011.
 // The victory video is the free function PlayVictoryVideo() (unk_452530.cpp, 0x452530) but the original calls it with
 // the Game in ecx (this is never read).
 // 2026-12-15 (iteration 240): it is Game::PlayVictoryVideo (include/unk_4303e0.h, defined in unk_452530.cpp). Old text:
@@ -1282,16 +1282,13 @@ public:
     void PlayVictoryVideo();           // 0x452530
 };
 #endif
-class G7_Session : public RaceSession {   // also the G8/G9 views (iteration 204)
-public:
-    void EmptyStub();               // 0x48e660 (empty, folded)
-};
+// 2026-12-24 (iteration 345): G7_Session is gone: EmptyStub is a RaceSession member (defined at the end of this file). Previous lines: commit 21096e23.
 
 // 2026-12-23 (iteration 321): the menu's choice read through accessors (header wish: TrackSelectMenu members). A value from an accessor is a register
 // web of its own: StartRace needs it for the stage (its one-use local `picked` is retired), RunArcade for the rally.
 static inline int SelectedRally(const TrackSelectMenu& tracks) { return tracks.curRally; }
 static inline int SelectedStage(const TrackSelectMenu& tracks) { return tracks.curStage; }
-// 2026-12-24 (iteration 344): the tyres of a leg (0 or 1) of an arcade rally (1 to 5); inferred from the register its value has in RunArcade. Previous lines: commit 6b33af1f.
+// 2026-12-24 (iteration 344): the tyres of a leg (0 or 1) of an arcade rally (1 to 5); inferred from the register its value has in RunArcade. Previous lines: commit fe3d8011.
 static inline int ArcadeTyres(int rally, int leg) { return g_arcadeTyreDynamics[rally - 1].leg[leg]; }
 
 // FUNCTION: RALLYTROPHY 0x433220
@@ -1539,7 +1536,7 @@ int Game::StartRace()
                 race.m_stageNumber = first;
                 ReleaseFrontEnd();
                 RaceSession* s = &session;
-                ((G7_Session*)s)->EmptyStub();
+                s->EmptyStub();
                 int result = s->Run(&race, 0, a, b);
                 race.RestoreSnapshots(1, 1);
                 s->Shutdown();
@@ -1873,7 +1870,7 @@ int Game::RunArcade()
                 mode.m_rally = rally;
                 mode.m_stageNumber = s;
                 ReleaseFrontEnd();
-                ((G7_Session*)&session)->EmptyStub();
+                session.EmptyStub();
                 // The original holds each of these three values in a register of its own.
                 int first = trackSelect.rally[rally - 1].firstArcade + 1;
                 int leg = s - first;
@@ -2155,15 +2152,15 @@ void Game::RunNetworkGame()
                             net.m_stageNumber = stageNo + offset;
                             net.m_rally = rally;
                             ReleaseFrontEnd();
-                            ((G7_Session*)&session)->EmptyStub();
+                            session.EmptyStub();
                             net.ServiceNetwork();
                             net.SetRemovalAllowed(0);
                             net.ServiceNetwork();
-                            int ran = ((G7_Session*)&session)->Run(&net, 0, 0, 0);
+                            int ran = session.Run(&net, 0, 0, 0);
                             net.SetRemovalAllowed(1);
                             net.RestoreSnapshots(1, 1);
                             net.ServiceNetwork();
-                            ((G7_Session*)&session)->Shutdown();
+                            session.Shutdown();
                             BuildFrontEnd();
                             if (ran != 1) {
                                 goto done;
@@ -2210,7 +2207,7 @@ int Game::RunReplays()
     trackSelect.LoadRallyData();
     race.SaveSnapshots(2, 1);
     ReleaseFrontEnd();
-    ((G7_Session*)&session)->EmptyStub();
+    session.EmptyStub();
     session.RunAttract(&race);
     session.Shutdown();
     BuildFrontEnd();
@@ -2220,25 +2217,9 @@ int Game::RunReplays()
 }
 
 // The two stores sit in an inline member in the original (writing them in the body schedules differently).
-class G9_PlayerSet : public Player {
-public:
-    void Set(int car)
-    {
-        carModel = car;
-        automaticGears = 1;
-    }
-};
 
 // Same: an inline helper reproduces the original's store/argument scheduling.
-class G9_RaceSet : public GhostRace {
-public:
-    void Set(int track, int stage, Player* player)
-    {
-        m_stageNumber = stage;
-        m_rally = track;
-        AddPlayer(player);
-    }
-};
+// 2026-12-24 (iteration 345): G9_PlayerSet and G9_RaceSet are gone: RunDemo uses the setters of Player and RaceMode. Previous lines: commit 21096e23.
 
 // original: FUN_00434ba0 (thiscall)
 // FUNCTION: RALLYTROPHY 0x434ba0
@@ -2265,10 +2246,12 @@ int Game::RunDemo()
     ReleaseFrontEnd();
     g_controllerInput->Refresh();
     Player player(1, 0);
-    ((G9_PlayerSet&)player).Set(c[g_demoIndex]);
+    player.SetCarModel(c[g_demoIndex]);
+    player.SetAutomaticGears(1);
     GhostRace race;
-    ((G9_RaceSet&)race).Set(a[g_demoIndex], b[g_demoIndex], &player);
-    ((G7_Session*)&session)->EmptyStub();
+    race.SetStage(a[g_demoIndex], b[g_demoIndex]);
+    race.AddPlayer(&player);
+    session.EmptyStub();
     session.Run(&race, g_demoIndex + 1, 0, 0);
     session.Shutdown();
     g_controllerInput->Unacquire();
@@ -3144,7 +3127,7 @@ void Game::DrawBarSteps(float x, float y, float size, float step, int count)
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
 RaceSession::~RaceSession() {}
-void G7_Session::EmptyStub() {}
+void RaceSession::EmptyStub() {}
 ReplayFiles::ReplayFiles() {}
 ReplayFiles::~ReplayFiles() {}
 SaveGame::SaveGame() {}

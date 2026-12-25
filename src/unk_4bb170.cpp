@@ -171,7 +171,7 @@ static inline float DotZYX(const Vec3& a, const Vec3& b) { return a.z * b.z + a.
 static inline float DotZYX(const Vec3& a, const float* b) { return a.z * b[2] + a.y * b[1] + a.x * b[0]; }
 static inline float DotZYX(const float* a, const Vec3& b) { return a[2] * b.z + a[1] * b.y + a[0] * b.x; }
 static inline float DotZYX(const float* a, const float* b) { return a[2] * b[2] + a[1] * b[1] + a[0] * b[0]; }
-// 2026-12-24 (iteration 344): FloatBits as in the collision units (was NotPositive, tagged for its symbol count): the original compares the bits. Previous lines: commit 6b33af1f.
+// 2026-12-24 (iteration 344): FloatBits as in the collision units (was NotPositive, tagged for its symbol count): the original compares the bits. Previous lines: commit fe3d8011.
 static inline int FloatBits(const float& f) { return *(const int*)&f; }
 #if 0 // 2026-12-18 (iteration 263): df / ef are Vec3 now (named members give the original x, z, y order of the squared sums)
 struct GV3 { float v[3]; GV3() {} ~GV3() {} };

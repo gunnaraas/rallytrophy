@@ -161,7 +161,7 @@ static __forceinline float LensView(const Camera* camera, SceneTransform& cam)
     lens.position = camera->previousPosition;
     cam.SetInverseOf(lens);
     // chained x, z, y like the original (VC6 re-associates the one-line form)
-    // 2026-12-24 (iteration 344): the products are plain since the position is assigned as a vector; two split products and an array reference (all tagged) are gone. Previous lines: commit 6b33af1f.
+    // 2026-12-24 (iteration 344): the products are plain since the position is assigned as a vector; two split products and an array reference (all tagged) are gone. Previous lines: commit fe3d8011.
     const float* L = lens.m;
     float t0 = L[12] * L[0];
     t0 += L[14] * L[2];

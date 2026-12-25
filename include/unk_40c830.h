@@ -87,7 +87,7 @@ public:
 #if 0 // 2026-12-16 (iteration 247): the 4-byte member at 0x08 is the fog colour (StageConfigLoader::fogB/G/R/A, include/unk_411600.h), copied as a word to the draw context
 struct SceneDt4 { float v; ~SceneDt4() {} };
 #endif
-// 2026-12-24 (iteration 344): SceneDt4 (no user) and SceneDt8 (it was Vec2: shadowRange, shadowScale) are gone. Previous lines: commit 5a50847e.
+// 2026-12-24 (iteration 344): SceneDt4 (no user) and SceneDt8 (it was Vec2: shadowRange, shadowScale) are gone. Previous lines: commit dcdc8784.
 // 2026-12-24 (iteration 341): SceneDt12 was Vec3 (StageSceneOut, src/unk_40c790.cpp, had the last use). Previous line: commit 14e29c31.
 // 2026-12-24 (iteration 340): the 16 and 20 bytes at 0x58 are two colours and an int (StageConfigLoader::particleColor, interiorWindowColor, lensFlare;
 // include/unk_411600.h). Previous lines (SceneDt16, SceneDt20): commit a683ae03.

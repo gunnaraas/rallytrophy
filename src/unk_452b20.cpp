@@ -467,7 +467,7 @@ inline float H_Dot(const H_Vec* a, const float* b)
 }
 
 // 2026-12-24 (iteration 344): the names of the parts of the driver models: constant arrays of this unit, which lie in .rdata in the order below (a string literal lies in .data).
-// The names are ours. Previous lines, with the literals in place: commit 7529a67e.
+// The names are ours. Previous lines, with the literals in place: commit ae1c7ca7.
 static const char kDriverBodyName[] = "driver_body";  // 0x4e1aa0
 static const char kDriverHeadName[] = "driver_head";  // 0x4e1aac
 static const char kCoDriverBodyName[] = "co_driver_body";  // 0x4e1ab8
@@ -1080,200 +1080,133 @@ public:
 // 2026-12-24 (iteration 343): LoadDriverView is retired (nothing uses it; it was a partial copy of the Car). Previous lines: commit 8124cf5a.
 
 
-// std::string operations the original keeps out of line at some call sites and expands inline at others (VC6 spends
-// a small inline budget per function). The view has the layout of std::string (allocator, _Ptr, _Len, _Res);
-// Tidy 0x402700, Grow 0x402980, Eos 0x402960, append 0x403ba0, max_size 0x402aa0, _Copy 0x402ab0.
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-// 2026-12-24 (iteration 336): LoadDriverStr is a real std::string now. Previous lines: commit f36ec135.
-
-static inline int Bal(int a) { return a; }
-struct LDRaw { char a; char* ptr; size_t len; size_t res; };
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-struct LDStd : std::string {
-    LDRaw& R() { return *(LDRaw*)this; }
-    void Tidy(bool built);
-    bool Grow(size_t n, bool trim);
-    void Eos(size_t n);
-    void AppendOut(const char* s, size_t n);
-    size_t MaxSize() const;
-    void Copy(size_t n);
-    static unsigned char& Refcnt(const char* u) { return ((unsigned char*)u)[-1]; }
-    void AssignA(const char* s)
-    {
-        size_t n = strlen(s);
-        if (Grow(n, true)) { memcpy(R().ptr, s, n); Eos(n); }
-    }
-    void AssignB(const char* s)
-    {
-        size_t n = strlen(s);
-        if (Grow(n, true)) { memcpy(R().ptr, s, n); R().ptr[R().len = n] = 0; }
-    }
-    void AssignC(const char* s)
-    {
-        size_t n = strlen(s);
-        if (MaxSize() < n) std::_Xlen();
-        bool ok;
-        char*& ptr = R().ptr;
-        if (ptr != 0 && Refcnt(ptr) != 0 && Refcnt(ptr) != 255) {
-            if (n == 0) { --Refcnt(ptr), Tidy(false); ok = false; }
-            else { Copy(n); ok = true; }
-        } else if (n == 0) { Tidy(true); ok = false; }
-        else {
-            if (31 < R().res || R().res < n) { Tidy(true); Copy(n); }
-            ok = true;
-        }
-        if (ok) { memcpy(R().ptr, s, n); Eos(n); }
-    }
-    void AppendStd(const char* s) { append(s); }
-    void AssignStd(const char* s) { assign(s); }
-    void AppendA(const char* s)
-    {
-        size_t m = strlen(s);
-        if (std::string::npos - R().len <= m) std::_Xlen();
-        size_t n;
-        if (0 < m && Grow(n = m + R().len, false)) { memcpy(R().ptr + R().len, s, m); Eos(n); }
-    }
-    void AppendB(const char* s)
-    {
-        size_t m = strlen(s);
-        if (std::string::npos - R().len <= m) std::_Xlen();
-        size_t n;
-        if (0 < m && Grow(n = m + R().len, false)) { memcpy(R().ptr + R().len, s, m); R().ptr[R().len = n] = 0; }
-    }
-};
+// 2026-12-24 (iteration 345): LDStd (std::string stand-in), LDRaw and the Bal() ballast are gone. Previous lines: commit 21096e23.
+// Sets a position to the origin.
+static inline void SetZero(Vec3& v) { v.x = v.y = v.z = 0; }
+// The list that the model loader adds the materials to.
+static inline List<Sprite*>* CarMaterials(Car* car) { return &car->materials; }
 
 // FUNCTION: RALLYTROPHY 0x455070
 // 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 // Car::LoadDriver(dir): loads <dir>driver.bmf and co_driver.bmf (bodies, heads, pivots), then the optional arm and
 // transmission models.
-// 2026-12-24 (iteration 340): with std::string, Vec3 positions and SetZero(Vec3&) (so without LDStd and the Bal calls) every call is right and 10
-// bytes differ: the operand order of `len + n` and `ptr + len` in the last five appends. With the positions copied member by member the order is
-// right, but four inline sites are missing at the end.
-// 2026-12-24 (iteration 344): with one inferred inline call per optional set (its slot, the material list or Load) the sites are there with the
-// member-wise copies too, and the same 10 bytes differ: only the operand order is left (temporaries' numbers modulo 1024, as in LoadRallyData 0x442b20).
-// path is an LDStd (std::string subclass, Grow/Eos/AppendOut out of line); the swapped sites use the real
-// std::string assign/append.
+// 2026-12-24 (iteration 345): EXACT with std::string. The material list comes from an accessor (one inline site per optional set decides which string
+// operations are calls), and there is no local for the new part or set: the operand order of the last five appends follows the numbers of
+// the function's own symbols modulo 2048 (not those of the temporaries, as the note of iteration 344 said). Previous lines: commit 21096e23.
 // History: analysis/history/unk_452b20.md
 void Car::LoadDriver(const char* dir)
 {
     int i;
-    LDStd path;
-    {
-        float* v = &driverBodyPosition.x;
-        v[0] = v[1] = v[2] = 0;
-        v = &driverHeadPosition.x;
-        v[0] = v[1] = v[2] = 0;
-        v = &coDriverBodyPosition.x;
-        v[0] = v[1] = v[2] = 0;
-        v = &coDriverHeadPosition.x;
-        v[0] = v[1] = v[2] = 0;
-    }
-    path.AssignA(dir);
-    path.AppendOut("driver.bmf", strlen("driver.bmf"));
-    // 2026-12-15 (iteration 244): interim view cast: ModelFile is the one class of include/unk_4af950.h, whose constructor takes the List<Sprite*>
-    // the loader fills; Car::materials (CarList<MaterialSprite*>, 0xfac) is that list (same layout, AddTail 0x4aecf0) until CarList is List.
-#if 0
-    ModelFile driver(path.c_str(), dir, textureCache, materials, 0);
-#endif
-    // 2026-12-16 (iteration 246): the interim cast is gone (ModelFile takes CarList<Sprite*>*, Car::materials is CarList<Sprite*>); was `(List<Sprite*>*)&materials`.
-    ModelFile driver(path.c_str(), dir, textureCache, &materials, 0);
+    std::string path;
+    SetZero(driverBodyPosition);
+    SetZero(driverHeadPosition);
+    SetZero(coDriverBodyPosition);
+    SetZero(coDriverHeadPosition);
+    path = dir;
+    path += "driver.bmf";
+    ModelFile driver(path.c_str(), dir, textureCache, CarMaterials(this), 0);
     for (i = 0; i < (int)driver.parts.size(); i++) {
-        // 2026-12-15 (iteration 245): ModelFilePart is ModelObject (name is SceneNode::name); old lines:
-#if 0
-        ModelFilePart* part = driver.parts[i];
-        const char* name = !part->name ? NullStr::Get() : part->name;
-#endif
         ModelObject* part = driver.parts[i];
         const char* name = part->name.c_str();
         // 2026-12-23 (iteration 320): bug fix, the four name tests are _stricmp (0x4ce290 folds case); they were strcmp. The byte match cannot see a call target.
         if (!_stricmp(name, kDriverBodyName)) {
-            ModelObject* o = new ModelObject(part); // 2026-12-15 (iteration 245): was `LoadDriverObject* o = new LoadDriverObject(part);`
-            driverBody = o;
-            driverBodyPosition.x = o->position.x;
-            driverBodyPosition.y = o->position.y;
-            driverBodyPosition.z = o->position.z;
+            driverBody = new ModelObject(part);
+            driverBodyPosition.x = driverBody->position.x;
+            driverBodyPosition.y = driverBody->position.y;
+            driverBodyPosition.z = driverBody->position.z;
         } else if (!_stricmp(name, kDriverHeadName)) {
-            ModelObject* o = new ModelObject(part); // 2026-12-15 (iteration 245): was `LoadDriverObject* o = new LoadDriverObject(part);`
-            driverHead = o;
-            driverHeadPosition.x = o->position.x;
-            driverHeadPosition.y = o->position.y;
-            driverHeadPosition.z = o->position.z;
+            driverHead = new ModelObject(part);
+            driverHeadPosition.x = driverHead->position.x;
+            driverHeadPosition.y = driverHead->position.y;
+            driverHeadPosition.z = driverHead->position.z;
         }
     }
     for (i = 0; i < (int)driver.objects.size(); i++) {
         delete driver.objects[i];
     }
-    path.AssignA(dir);
-    path.AppendOut("co_driver.bmf", strlen("co_driver.bmf"));
-    // 2026-12-15 (iteration 244): interim view cast: ModelFile is the one class of include/unk_4af950.h, whose constructor takes the List<Sprite*>
-    // the loader fills; Car::materials (CarList<MaterialSprite*>, 0xfac) is that list (same layout, AddTail 0x4aecf0) until CarList is List.
-#if 0
-    ModelFile coDriver(path.c_str(), dir, textureCache, materials, 0);
-#endif
-    // 2026-12-16 (iteration 246): the interim cast is gone (ModelFile takes CarList<Sprite*>*, Car::materials is CarList<Sprite*>); was `(List<Sprite*>*)&materials`.
-    ModelFile coDriver(path.c_str(), dir, textureCache, &materials, 0);
+    path = dir;
+    path += "co_driver.bmf";
+    ModelFile coDriver(path.c_str(), dir, textureCache, CarMaterials(this), 0);
     for (i = 0; i < (int)coDriver.parts.size(); i++) {
-        // 2026-12-15 (iteration 245): ModelFilePart is ModelObject (name is SceneNode::name); old lines:
-#if 0
-        ModelFilePart* part = coDriver.parts[i];
-        const char* name = !part->name ? NullStr::Get() : part->name;
-#endif
         ModelObject* part = coDriver.parts[i];
         const char* name = part->name.c_str();
         if (!_stricmp(name, kCoDriverBodyName)) {
-            ModelObject* o = new ModelObject(part); // 2026-12-15 (iteration 245): was `LoadDriverObject* o = new LoadDriverObject(part);`
-            coDriverBody = o;
-            coDriverBodyPosition.x = o->position.x;
-            coDriverBodyPosition.y = o->position.y;
-            coDriverBodyPosition.z = o->position.z;
-            o->AttachTo(body);
+            coDriverBody = new ModelObject(part);
+            coDriverBodyPosition.x = coDriverBody->position.x;
+            coDriverBodyPosition.y = coDriverBody->position.y;
+            coDriverBodyPosition.z = coDriverBody->position.z;
+            coDriverBody->AttachTo(body);
         } else if (!_stricmp(name, kCoDriverHeadName)) {
-            ModelObject* o = new ModelObject(part); // 2026-12-15 (iteration 245): was `LoadDriverObject* o = new LoadDriverObject(part);`
-            coDriverHead = o;
-            coDriverHeadPosition.x = o->position.x;
-            coDriverHeadPosition.y = o->position.y;
-            coDriverHeadPosition.z = o->position.z;
-            o->AttachTo(body);
+            coDriverHead = new ModelObject(part);
+            coDriverHeadPosition.x = coDriverHead->position.x;
+            coDriverHeadPosition.y = coDriverHead->position.y;
+            coDriverHeadPosition.z = coDriverHead->position.z;
+            coDriverHead->AttachTo(body);
         }
     }
     for (i = 0; i < (int)coDriver.objects.size(); i++) {
         delete coDriver.objects[i];
     }
-// 2026-12-15 (iteration 244): interim view cast: ModelFile is the one class of include/unk_4af950.h, whose constructor takes the List<Sprite*>
-// the loader fills; Car::materials (CarList<MaterialSprite*>, 0xfac) is that list (same layout, AddTail 0x4aecf0) until CarList is List.
-// Old macro line: `        ModelFile file(path.c_str(), dir, textureCache, materials, 0);`
-// 2026-12-16 (iteration 246): the macro's ModelFile line passes `&materials` (was `(List<Sprite*>*)&materials`: ModelFile takes CarList<Sprite*>*, Car::materials is CarList<Sprite*>).
-#define LOADDRIVER_OPTIONAL(FILE, SLOT)                                                              \
-    ASSIGN(path, dir);                                                                               \
-    APPEND(path, FILE);                                                                              \
-    if (File::Exists(path.c_str())) {                                                                \
-        ModelFile file(path.c_str(), dir, textureCache, &materials, 0);                                      \
-        MeshSet* set = new MeshSet;                                                                  \
-        SLOT = set;                                                                               \
-        set->Load(&file);                                                                            \
-        for (i = 0; i < (int)file.objects.size(); i++) {                                             \
-            delete file.objects[i];                                                                  \
-        }                                                                                            \
+    path = dir;
+    path += "arm_left_lo.bmf";
+    if (File::Exists(path.c_str())) {
+        ModelFile file(path.c_str(), dir, textureCache, CarMaterials(this), 0);
+        leftArmLo = new MeshSet;
+        leftArmLo->Load(&file);
+        for (i = 0; i < (int)file.objects.size(); i++) {
+            delete file.objects[i];
+        }
     }
-#define ASSIGN(s, d) s.AssignA(d)
-#define APPEND(s, f) s.AppendOut(f, strlen(f))
-    LOADDRIVER_OPTIONAL("arm_left_lo.bmf", leftArmLo)
-#undef ASSIGN
-#undef APPEND
-#define ASSIGN(s, d) s.AssignStd(d)
-#define APPEND(s, f) s.AppendStd(f)
-    LOADDRIVER_OPTIONAL("arm_left_hi.bmf", leftArmHi)
-    LOADDRIVER_OPTIONAL("arm_right_lo.bmf", rightArmLo)
-#undef APPEND
-#define APPEND(s, f) s.AppendStd(f)
-    LOADDRIVER_OPTIONAL("arm_right_hi.bmf", rightArmHi)
-    LOADDRIVER_OPTIONAL("transmission_lo.bmf", transmissionLo)
-#undef ASSIGN
-#define ASSIGN(s, d) s.AssignC(d)
-    LOADDRIVER_OPTIONAL("transmission_hi.bmf", transmissionHi)
-    Bal(1); Bal(1); Bal(1); Bal(1); 
+    path = dir;
+    path += "arm_left_hi.bmf";
+    if (File::Exists(path.c_str())) {
+        ModelFile file(path.c_str(), dir, textureCache, CarMaterials(this), 0);
+        leftArmHi = new MeshSet;
+        leftArmHi->Load(&file);
+        for (i = 0; i < (int)file.objects.size(); i++) {
+            delete file.objects[i];
+        }
+    }
+    path = dir;
+    path += "arm_right_lo.bmf";
+    if (File::Exists(path.c_str())) {
+        ModelFile file(path.c_str(), dir, textureCache, CarMaterials(this), 0);
+        rightArmLo = new MeshSet;
+        rightArmLo->Load(&file);
+        for (i = 0; i < (int)file.objects.size(); i++) {
+            delete file.objects[i];
+        }
+    }
+    path = dir;
+    path += "arm_right_hi.bmf";
+    if (File::Exists(path.c_str())) {
+        ModelFile file(path.c_str(), dir, textureCache, CarMaterials(this), 0);
+        rightArmHi = new MeshSet;
+        rightArmHi->Load(&file);
+        for (i = 0; i < (int)file.objects.size(); i++) {
+            delete file.objects[i];
+        }
+    }
+    path = dir;
+    path += "transmission_lo.bmf";
+    if (File::Exists(path.c_str())) {
+        ModelFile file(path.c_str(), dir, textureCache, CarMaterials(this), 0);
+        transmissionLo = new MeshSet;
+        transmissionLo->Load(&file);
+        for (i = 0; i < (int)file.objects.size(); i++) {
+            delete file.objects[i];
+        }
+    }
+    path = dir;
+    path += "transmission_hi.bmf";
+    if (File::Exists(path.c_str())) {
+        ModelFile file(path.c_str(), dir, textureCache, CarMaterials(this), 0);
+        transmissionHi = new MeshSet;
+        transmissionHi->Load(&file);
+        for (i = 0; i < (int)file.objects.size(); i++) {
+            delete file.objects[i];
+        }
+    }
 }
 
 // ---- J: wiper and rain loaders ----

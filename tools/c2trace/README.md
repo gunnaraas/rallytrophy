@@ -116,3 +116,13 @@ Iteration 310: hook `10732f7c` prints `@N2` lines, one per uncoloured neighbour 
 
 Replays the allocator of register web numbers (freed numbers are reused last in first out) from a trace with `@L new / free` and `@V split`
 lines, and answers which web would get which number if one were added or removed. Full colouring ties go to the highest number.
+
+## Added 2026-12-24 (iteration 344): how many numbers are missing
+
+Two files in OUT, for causal tests only (the result is not the real build); hooks `107180fd,10707e6a`:
+
+- `skip.txt` (`NAME_PART K N [K N ...]`): N unused shared-expression temporaries are taken right after the K-th one of the function. `@Z` lines print the first
+  number and the count. Scan N: if some N makes the function exact, the difference is only the amount of code in front.
+- `size.txt` (`NAME_PART N`): the caller's inline node count. With it, `int zz0; zz0 = 0; ...` at the top of the function adds own symbols without moving the budget.
+
+The rule and the results are in analysis/NOTES.md, iteration 344.

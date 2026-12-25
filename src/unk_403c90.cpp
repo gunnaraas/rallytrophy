@@ -407,7 +407,7 @@ void ReplayFiles::WriteState(Player* p, File* f)
     memcpy(rec.tail, p->results, 0x28);
     rec.e = p->resultCount;
     memcpy(rec.block, &p->splitTimes[1], 0x168);
-    // 2026-12-24 (iteration 344): Player's accessor: its result is copied as a float, as in SaveGame::SaveStats (was the member in parentheses). Previous lines: commit 6b33af1f.
+    // 2026-12-24 (iteration 344): Player's accessor: its result is copied as a float, as in SaveGame::SaveStats (was the member in parentheses). Previous lines: commit fe3d8011.
     rec.d = p->GetMaxSpeed();
     rec.g = p->stagePlace;
     rec.h = p->bestLapTime;

@@ -58,9 +58,10 @@ DWORD g_relayCipherKey[4] = {0x87fa658f, 0xae89b2c4, 0x7ab568e1, 0x1871a5a};    
 // 2026-12-24 (iteration 341): the view is of SaveGame::body only, not of `this`. Previous lines: commit a8c87605.
 
 
-// A per-player stage result block (10 dwords at Player+0x1a28).
-struct FB3_Stats {
-    int v[10];
+// One player's stage results in the relay save (written by SaveRelay, read by LoadRelay).
+// 2026-12-24 (iteration 345): was named FB3_Stats. Previous lines: commit 21096e23.
+struct RelayResults {
+    int times[10];
 };
 
 // original: FUN_0044d260
@@ -385,7 +386,7 @@ int SaveGame::LoadRelay()
             race->AddPlayer(new Player(PLAYER_AI, i + 1));
         }
     } else {
-        FB3_Stats tmp;
+        RelayResults tmp;
         Car* car = player->car;
         CarSnapshot* s = car->GetSnapshot(2);
         s->Clear();
@@ -408,16 +409,16 @@ int SaveGame::LoadRelay()
             in += s->floatCount[2] * 4;
         }
         car->RestoreSnapshot(2);
-        memcpy(&tmp, in, sizeof(FB3_Stats));
-        in += sizeof(FB3_Stats);
-        for (int k = 0; k < 10; k++) { int t = tmp.v[k]; player->results[k] = t; } // the temp keeps VC6 from turning the loop into rep movs
+        memcpy(&tmp, in, sizeof(RelayResults));
+        in += sizeof(RelayResults);
+        for (int k = 0; k < 10; k++) { int t = tmp.times[k]; player->results[k] = t; } // the temp keeps VC6 from turning the loop into rep movs
         int used = body.stage - 1;
         player->resultCount = used;
         for (int i = 0; i < 0x13; i++) {
             Player* ai = new Player(PLAYER_AI, i + 1);
-            memcpy(&tmp, in, sizeof(FB3_Stats));
-            in += sizeof(FB3_Stats);
-            memcpy(ai->results, &tmp, sizeof(FB3_Stats));
+            memcpy(&tmp, in, sizeof(RelayResults));
+            in += sizeof(RelayResults);
+            memcpy(ai->results, &tmp, sizeof(RelayResults));
             ai->resultCount = used;
             race->AddPlayer(ai);
         }
@@ -438,12 +439,12 @@ int SaveGame::LoadRelay()
 
 // FUNCTION: RALLYTROPHY 0x44e3e0
 // 2026-12-24 (iteration 341): SaveGame::body has named members. Previous lines: commit a8c87605.
-// ONE function-scope `FB3_Stats tmp` filled by an element loop through a `Player* p` local, written with memcpy.
+// ONE function-scope `RelayResults tmp` filled by an element loop through a `Player* p` local, written with memcpy.
 // The three size blocks read `snap->size[k]` uniformly (no n0 local); `out` is taken after the header memcpy.
 // History: analysis/history/unk_44d260.md
 void SaveGame::SaveRelay(int level, bool advance)
 {
-    FB3_Stats tmp;
+    RelayResults tmp;
     int magic0 = 0x63777472;
     int magic1 = 0x20020109;
     RaceMode* race = g_race.netRace;
@@ -464,7 +465,7 @@ void SaveGame::SaveRelay(int level, bool advance)
     }
     File* file = new File("savegame/relay.sav", 0x82);
     int size = (snap->floatCount[0] + snap->floatCount[1] + snap->floatCount[2]) * 4 + 0x631;
-    size = (size + race->m_players.size() * sizeof(FB3_Stats) + 3) & ~3;
+    size = (size + race->m_players.size() * sizeof(RelayResults) + 3) & ~3;
     file->Write(&magic0, 4);
     file->Write(&magic1, 4);
     BYTE* buffer = new BYTE[size];
@@ -489,9 +490,9 @@ void SaveGame::SaveRelay(int level, bool advance)
     }
     for (int i = 0; i < (int)race->m_players.size(); i++) {
         Player* p = race->m_players[i];
-        for (int k = 0; k < 10; k++) tmp.v[k] = p->results[k];
-        memcpy(out, &tmp, sizeof(FB3_Stats));
-        out += sizeof(FB3_Stats);
+        for (int k = 0; k < 10; k++) tmp.times[k] = p->results[k];
+        memcpy(out, &tmp, sizeof(RelayResults));
+        out += sizeof(RelayResults);
     }
     Cipher cipher;
     cipher.Encrypt((DWORD*)buffer, g_relayCipherKey, size >> 2);
@@ -501,7 +502,7 @@ void SaveGame::SaveRelay(int level, bool advance)
     delete file;
 }
 
-// 2026-12-24 (iteration 344): FB3_PassFloat is the accessor Player::GetMaxSpeed now. Previous lines: commit 6b33af1f.
+// 2026-12-24 (iteration 344): FB3_PassFloat is the accessor Player::GetMaxSpeed now. Previous lines: commit fe3d8011.
 
 // FUNCTION: RALLYTROPHY 0x44e650
 // 2026-12-24 (iteration 341): SaveBody's two tables (was the view FB3_Career). Previous lines: commit a8c87605.
@@ -549,11 +550,7 @@ void SaveGame::GetSlotInfo(int index, SlotRecord* record)
 }
 
 // The game object's career position (Game+0xd40, +0xd44).
-struct FB1_GameView {
-    BYTE unk0[0xd40];
-    int position[2];                   // 0xd40: index, value (read as a pair)
-};
-#define FB1_GAME ((FB1_GameView*)g_game)
+// 2026-12-24 (iteration 345): FB1_GameView was the Game (rally and stage of its ServiceMenu). Previous lines: commit 21096e23.
 
 // std::vector::size() as the original expands it inline (null begin -> 0).
 inline int FB1_Count(const std::vector<Player*>& v) { return v.begin() == 0 ? 0 : (int)(v.end() - v.begin()); }
@@ -565,10 +562,10 @@ inline int FB1_Count(const std::vector<Player*>& v) { return v.begin() == 0 ? 0 
 void SaveGame::FillHeader()
 {
     RaceMode* race = g_race.netRace;
-    int* position = FB1_GAME->position;
+    const ServiceMenu& service = g_game->service;
     kind = FB1_Count(race->m_localPlayers);
-    rally = position[0] + 1;
-    stage = position[1] + 1;
+    rally = service.rally + 1;
+    stage = service.stage + 1;
     difficulty = g_options.difficulty;
     Player* local = race->m_localPlayer;
     place = local->place;

@@ -55,4 +55,4 @@ MeshTriangleCache::~MeshTriangleCache()
 // FUNCTION: RALLYTROPHY 0x4bc680
 // SYMBOL: ?insert@?$vector@PAUTriangleRecord@@V?$allocator@PAUTriangleRecord@@@std@@@std@@QAEXPAPAUTriangleRecord@@IABQAU3@@Z
 // std::vector<void*>::insert(it, n, x)
-// 2026-12-24 (iteration 344): the lines that forced every member of vector<void*> are gone: the original's unit emits only what its own code uses. Previous lines: commit 7529a67e.
+// 2026-12-24 (iteration 344): the lines that forced every member of vector<void*> are gone: the original's unit emits only what its own code uses. Previous lines: commit ae1c7ca7.

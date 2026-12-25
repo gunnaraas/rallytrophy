@@ -39,7 +39,7 @@ static const float A1_NameX = 381.0f;      // 0x4e17f0
 
 
 // ---- from group draft X2 ----
-// 2026-12-24 (iteration 345): three texts; nothing reads the first one. Previous line: commit f87e8a77.
+// 2026-12-24 (iteration 345): three texts; nothing reads the first one. Previous line: commit 2ab26e6c.
 int g_continueBackTextIds[3] = {148, 23, 24};  // 0x4f8f18: ?, Continue, Back
 
 

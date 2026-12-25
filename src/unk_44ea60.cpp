@@ -330,7 +330,7 @@ int SlotMenu::Frame()
                     labels[m_selected].text.resize(n);
                 }
             }
-            // 2026-12-24 (iteration 344): 0x4e19f8, in .rdata: a constant array, as in RaceMode (src/unk_4856e0.cpp). Previous lines: commit 7529a67e.
+            // 2026-12-24 (iteration 344): 0x4e19f8, in .rdata: a constant array, as in RaceMode (src/unk_4856e0.cpp). Previous lines: commit ae1c7ca7.
             static const char allowed[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ\305\304\326abcdefghijklmnopqrstuvwxyz\345\344\366\334\374"
                                           "0123456789!%&/()=-+* ";
             for (unsigned i = 0; i < strlen(allowed); i++) {

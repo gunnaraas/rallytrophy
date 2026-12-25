@@ -89,14 +89,14 @@ void WaterAnimator::Update()
 // FUNCTION: RALLYTROPHY 0x46fdf0
 // SYMBOL: ??GVec2@@QBE?AV0@ABV0@@Z
 // 2026-12-24 (iteration 344): an inline member of include/vec2.h, never expanded (it returns or takes a class with a destructor by value, which VC6 does not
-// inline under /GX): emitted behind the ctype guard of this unit, the first that calls it. Previous lines: commit 7529a67e (src/unk_46fdf0.cpp).
+// inline under /GX): emitted behind the ctype guard of this unit, the first that calls it. Previous lines: commit ae1c7ca7 (src/unk_46fdf0.cpp).
 
 // FUNCTION: RALLYTROPHY 0x46fe20
 // SYMBOL: ??DVec2@@QBE?AV0@M@Z
 // 2026-12-24 (iteration 344): an inline member of include/vec2.h, never expanded (it returns or takes a class with a destructor by value, which VC6 does not
-// inline under /GX): emitted behind the ctype guard of this unit, the first that calls it. Previous lines: commit 7529a67e (src/unk_46fdf0.cpp).
+// inline under /GX): emitted behind the ctype guard of this unit, the first that calls it. Previous lines: commit ae1c7ca7 (src/unk_46fdf0.cpp).
 
 // FUNCTION: RALLYTROPHY 0x46fe50
 // SYMBOL: ??KVec2@@QBE?AV0@M@Z
 // 2026-12-24 (iteration 344): an inline member of include/vec2.h, never expanded (it returns or takes a class with a destructor by value, which VC6 does not
-// inline under /GX): emitted behind the ctype guard of this unit, the first that calls it. Previous lines: commit 7529a67e (src/unk_46fdf0.cpp).
+// inline under /GX): emitted behind the ctype guard of this unit, the first that calls it. Previous lines: commit ae1c7ca7 (src/unk_46fdf0.cpp).

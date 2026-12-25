@@ -12679,3 +12679,32 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - GameSpy: the validation part of gcdkeyc.c is a second object (gcdkeys.c).
 - linkcheck.py compared the alignment bytes behind an item with the next item: the 4 "different contents" were none. 1011 definitions compared, 0 differ.
 - SlotMenu::Frame reads `.text` at one of two sites and `GetText()` at the other: tuned, tagged as fakematch.
+
+
+## Iteration 344 (how much code is missing: numbers modulo 1024 and 2048 in the operand order) (2026-12-24)
+
+- RULE (c2 0x1070db59, the low 16 bits of the sort key; `var` and `leaf` in tools/c2trace/key.py). A shared-expression temporary (storage type 3) has the key `number << 6`, so its order wraps at every multiple of 1024. Any other
+  symbol has `(number & 0x7ff) << 5` (plus the high bits, xor), so it wraps at 2048: number 1311 gives a3e0, 2112 gives 0801. The larger key is the first operand. Symbols and temporaries take blocks of 32 numbers from ONE counter
+  (0x107079c3), so an additional own symbol can move all later numbers by 32, or do nothing.
+- Consequence: a swapped pair of operands can be evidence about the AMOUNT of code in front of it, not about its own statement. TEST: `skip.txt` / `size.txt` of tools/c2trace (README): take N unused temporaries, or add N assigned
+  dummy locals with the node count held, and scan N. Diagnosis only; a dummy is never the answer.
+- TrackSelectMenu::LoadRallyData 0x442b20 with std::string at all three uses (4 raw lines): EXACT with 20 to 32 more temporaries taken before about the 170th of the function, or with 8 to 19 more own symbols (inline node count 1011
+  held; with 10 more symbols 1002 to 1017 are good, 999 and 1020 are not). Corrects "11 to 19 more expressions": that range repairs one of the two stores.
+- Car::LoadDriver 0x455070 with std::string (member-wise positions, one inline Load(set, &file) per optional set; 20 raw lines): NOT the temporaries (0 to 1008 more, step 16: no change). It is the wrap of own symbols at 2048: the
+  copy of `len` in the last append has number 1311, the original's lies in a block opened at 2048 or later. EXACT with 21 to 26 more own symbols, the same again 32 higher, so probably also with 6 to 11 FEWER (computed, not compiled).
+  Without the local `set`: the same range. Without `set` and the four locals `o`: 25 to 30 more, so 2 to 7 fewer.
+- Stage::InitEnvironment 0x4137c0 (6): NOT such a wrap. 0 to 1016 more temporaries in front (step 8), 112 cases later in the function, and 0 to 129 more own symbols (step 3, node count 1916 held): the same 6 bytes every time. The two
+  constants are register webs; the count that matters is that of the web numbers freed by the second region split (comment above the function).
+- ShadowUpdater::Update 0x4b9d30 (16): NOT the count alone. The body as it stands and lead E (shadowupdate_342_E_refreshed.patch) with 0 to 63 more own symbols times 0 to 992 more temporaries (step 32), lead E with 64 to 703 more own
+  symbols, and lead E with temporaries added at 8 later places: never better than without (22 and 26 raw lines). Unread locals that name the y / z of axes' rows (z before y or y before z, four places): 46 lines or more. The text
+  itself has to change; dead code in front does not explain it.
+
+## Iteration 345 (2026-12-24, night)
+
+- Stage::InitEnvironment written again from the machine code alone, without our text: the same function and the same 6 bytes (with the node count forced; its natural size is 1906). So the text is confirmed by a second reading, and the residue is only the order in which the register webs get their registers.
+- Lead (analysis/leads/initenvironment_345_surfaceid_order.patch, 57 bytes off, not applied): `surfaceId = -1` of both glow sprites behind `materialSources`. The original then appears if the web of the constant 2 gets priority 60 or 65 instead of 69, or the web of the new Sky pointer 72 instead of 66. No evidence that this order is the original's.
+- ShadowUpdater::Update written again from the machine code alone: lead F (analysis/leads/shadowupdate_345_F_scale_helper.patch), 12 bytes instead of 16, 1750/1750, no parentheses and no dummies: one `ScaleUV(row, k)` for the seven rows, a one-level SetInverse, Normalize as a member of the matrix row. Not applied: two sums are added in another association ((x + y) + z against (y + z) + x), so the last bit can differ; the present body only swaps inside the first addition. Left: the numbers of forward's and up's y / z.
+- x87check.py does not see that difference of association (it says "0 regrouped"): do not take its word for it on this function.
+- std::string and the real classes in VidImage::Convert, Car::LoadDriver, TrackSelectMenu::LoadRallyData and GameScreen1E9C::Frame, all exact. Gone: AStr, ImgString, LDStd, LDRaw, TD_Str, H4b_String, Z6_GameData, G7_Session, G9_PlayerSet, G9_RaceSet, FB1_GameView. LoadRallyData lacked own symbols: UseImperialUnits() at three places brings them. GameScreen1E9C::Frame: one of three clamps stays written out (tagged).
+- Phantoms 37 -> 27 definite, stand-ins 33 -> 18. Left: Car::Car (CarString, CtorPathString, PtrVec: 224 lines with every call right), LoadLayout (98 lines), LoadCars (1 byte), SunFactor (2 lines); leads above the functions.
+- "Previous lines: commit X" must name a commit that is on main: 64 references to rewritten local commits corrected.

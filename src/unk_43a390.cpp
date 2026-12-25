@@ -45,18 +45,7 @@ static float s_toggleX = kListWidth - kToggleWidth + kListX; // 0x508c10
 //     int ConfirmExit(MenuScreen* screen);
 // };
 // 2026-12-24 (iteration 343): Z6_Mouse is retired (nothing uses it; it was a partial copy of Vec2). Previous lines: commit 8124cf5a.
-struct Z6_Entry {
-    int value, unk4;
-};
-class Z6_GameData {
-public:
-    BYTE unk0[0x5b08];
-    int index;                         // 0x5b08
-    int unk5b0c;
-    Z6_Entry table[32];                // 0x5b10
-    int unk5c10;                       // 0x5c10
-};
-#define Z6_DATA ((Z6_GameData*)g_game)
+// 2026-12-24 (iteration 345): Z6_GameData was the Game (its car selection screen: carSel, list, automaticGears). Previous lines: commit 21096e23.
 // 2026-12-15 (iteration 203): Z6_MenuView is gone: Game::menu (0x2df4).
 // struct Z6_MenuView {
 //     BYTE unk0[0x2df4];
@@ -292,10 +281,10 @@ int LobbyScreen::Frame()
             Player* player = n->m_localPlayer;
             entered = 1;
             player->Lock();
-            int cls = Z6_DATA->table[Z6_DATA->index].value;
-            int unk = Z6_DATA->unk5c10;
+            int cls = g_game->screen59e4.list[g_game->screen59e4.carSel[0]].car;
+            int gears = g_game->screen59e4.automaticGears;
             player->carModel = cls + 1;
-            player->automaticGears = unk;
+            player->automaticGears = gears;
             player->SetName(g_options.playerNames[0]);
             player->nationality = g_options.playerNationalities[0];
             player->Unlock();
@@ -307,7 +296,7 @@ int LobbyScreen::Frame()
             }
         }
         if (g_netSession->GetStatus() == 1) {
-            int cls = Z6_DATA->table[Z6_DATA->index].value;
+            int cls = g_game->screen59e4.list[g_game->screen59e4.carSel[0]].car;
             int bit = 1 << cls;
             int cars = g_netSession->m_cars;
             if (!(g_unlocks.availableCars[cars] & bit)) {
@@ -560,7 +549,7 @@ void LobbyScreen::Layout()
 // 2026-12-23 (iteration 321): the members LobbyScreen::Draw reads through accessors. A member read through an inlined accessor is a register
 // web of its own and takes no turn of the eax / ecx / edx rotor; the original's scratch registers behind each of these reads show it. They
 // also give the inliner's count of call sites, which decides where std::string's _Eos is expanded (see the comment of Draw).
-// 2026-12-24 (iteration 344): they are members of NetSession, NetRace and Player now (were free functions of this file, eight of them tagged). Previous lines: commit 6b33af1f.
+// 2026-12-24 (iteration 344): they are members of NetSession, NetRace and Player now (were free functions of this file, eight of them tagged). Previous lines: commit fe3d8011.
 // The start button's text id: 0x12f once the start / ready message was sent.
 inline int ReadyText(const LobbyScreen* screen, int before) { return screen->readySent ? 0x12f : before; }
 inline int Selected(const LobbyScreen* screen) { return screen->m_selected; }

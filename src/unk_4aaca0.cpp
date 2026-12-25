@@ -19,7 +19,6 @@
 // sizes and insdiff --norm counts are unchanged (ConvertImageFormat 1241 bytes/333 lines, FUN_004ab910 51/6, FUN_004abf30 474/104, FUN_004ac920 886/6, FUN_004ad1d0 21/8).
 #include <string.h>
 #include <string>
-#include "xstring_rep.h"         // 2026-12-17 (iteration 261): AStr / CStr's shared std::string part
 #include <stdexcept>
 #include "rallytrophy.h"
 #include "unk_4aaca0.h"
@@ -183,100 +182,8 @@ extern unsigned int* __fastcall DecodeArgb32(ImgW5* img, int unused);
 void* __cdecl operator new(unsigned int bytes);
 extern void __cdecl PoolFree(void* p);              // 0x4bd000 (operator delete)
 
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-// 2026-12-17 (iteration 261): the allocator/ptr/len/res members, Refcnt and TidyIn are the shared XStringRep (include/xstring_rep.h).
-#if 0 // 2026-12-17 (iteration 261): XStringRep base. Old lines:
-struct AStr {
-    std::allocator<char> alloc; char* ptr; unsigned int len; unsigned int res;
-#endif
-struct AStr : XStringRep {
-    void Assign(const char* s, unsigned int n);
-#if 0 // 2026-12-17 (iteration 261): XStringRep base. Old line:
-    AStr(const char* const& s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al) { ptr = 0; len = 0; res = 0; Assign(s, strlen(s)); }
-#endif
-    AStr(const char* const& s, const std::allocator<char>& al = std::allocator<char>()) : XStringRep(al) { ptr = 0; len = 0; res = 0; Assign(s, strlen(s)); }
-    // 2026-12-17 (iteration 260): BEHAVIOUR FIX: the destructor is std::string's (`~basic_string() {_Tidy(true); }`, _Tidy
-    // expanded): the empty one never freed the throw's string temporary when the unwind funclet ran it (the original's funclets
-    // jump to the std::string destructor 0x430720). Bytes of every function in the file unchanged; ehcheck --nonmatching: the
-    // state-12 funclet finding is gone. Old line:
-#if 0
-    ~AStr() {}
-#endif
-    ~AStr() { TidyIn(true); }
-#if 0 // 2026-12-17 (iteration 261): now XStringRep's (include/xstring_rep.h). Old lines:
-    unsigned char& Refcnt(const char* u) { return ((unsigned char*)u)[-1]; }   // xstring's _Refcnt
-    void TidyIn(bool built)                                              // xstring's _Tidy, expanded
-    {
-        if (!built || ptr == 0)
-            ;
-        else if (Refcnt(ptr) == 0 || Refcnt(ptr) == 255)
-            alloc.deallocate(ptr - 1, res + 2);
-        else
-            --Refcnt(ptr);
-        ptr = 0, len = 0, res = 0;
-    }
-#endif
-};
-#pragma comment(linker, "/alternatename:?Assign@AStr@@QAEXPBDI@Z=?assign@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@PBDI@Z")
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-// 2026-12-17 (iteration 261): the allocator/ptr/len/res members, Refcnt and TidyIn are the shared XStringRep (include/xstring_rep.h).
-#if 0 // 2026-12-17 (iteration 261): XStringRep base. Old lines:
-struct CStr {
-    std::allocator<char> alloc; char* ptr; unsigned int len; unsigned int res;
-#endif
-struct ImgString : XStringRep {
-    bool Grow(unsigned int n, bool trim);
-    void Eos(unsigned int n);
-#if 0 // 2026-12-17 (iteration 261): XStringRep base. Old line:
-    CStr(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al) {
-#endif
-    ImgString(const char* s, const std::allocator<char>& al = std::allocator<char>()) : XStringRep(al) {
-        ptr = 0; len = 0; res = 0;
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) { memcpy(ptr, s, n); Eos(n); }
-    }
-    // 2026-12-17 (iteration 260): BEHAVIOUR FIX: the destructor is std::string's (`~basic_string() {_Tidy(true); }`, _Tidy
-    // expanded): the empty one never freed the throw's string temporary when the unwind funclet ran it (the original's funclets
-    // jump to the std::string destructor 0x430720). Bytes of every function in the file unchanged; ehcheck --nonmatching: the
-    // state-12 funclet finding is gone. Old line:
-#if 0
-    ~CStr() {}
-#endif
-    ~ImgString() { TidyIn(true); }
-#if 0 // 2026-12-17 (iteration 261): now XStringRep's (include/xstring_rep.h). Old lines:
-    unsigned char& Refcnt(const char* u) { return ((unsigned char*)u)[-1]; }   // xstring's _Refcnt
-    void TidyIn(bool built)                                              // xstring's _Tidy, expanded
-    {
-        if (!built || ptr == 0)
-            ;
-        else if (Refcnt(ptr) == 0 || Refcnt(ptr) == 255)
-            alloc.deallocate(ptr - 1, res + 2);
-        else
-            --Refcnt(ptr);
-        ptr = 0, len = 0, res = 0;
-    }
-#endif
-};
-#pragma comment(linker, "/alternatename:?Grow@ImgString@@QAE_NI_N@Z=?_Grow@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAE_NI_N@Z")
-#pragma comment(linker, "/alternatename:?Eos@ImgString@@QAEXI@Z=?_Eos@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXI@Z")
-// Bytes per row of a packed image, rounded up to whole bytes.
-static inline int RowBytes(int bpp, int width) { return (bpp * width + 7) >> 3; }
-// Pixel format code with its byte and bit depth.
-// 2026-12-18 (iteration 269): SetFormat and the ALLOC macros below write VidImage members (format / bpp / bits, data), was the ImgW5 view's
-// format / bytesPerPixel / bpp, pixels (previous text: commit 403cd46).
-static inline void SetFormat(VidImage* img, int format, int bytesPerPixel, int bits) { img->format = format; img->bpp = bytesPerPixel; img->bits = bits; }
-// One grey palette entry.
-static inline void SetGrey(unsigned char* p, int i) { p[0] = (unsigned char)i; p[1] = (unsigned char)i; p[2] = (unsigned char)i; }
-// Green channel of a 32-bit ARGB pixel, used as the grey level.
-static inline unsigned char Green(unsigned int argb) { return (unsigned char)(argb >> 8); }
-// Storage for a 256-entry RGB palette.
-static inline unsigned char* NewPalette() { return (unsigned char*)operator new(0x300); }
-// 2026-12-24 (tools/linkcheck.py): the ThrowInfo behind every throw here names .?AVruntime_error@std@@; was std::logic_error. Previous lines: commit acb60c81.
-#define ALLOC0(d, T, n) d = (T*)operator new(n); img->data = (unsigned char*)d; if (!d) throw std::runtime_error(*(std::string*)&ImgString(outOfMemory))
-#define ALLOC(d, T, n) d = (T*)operator new(n); img->data = (unsigned char*)d; if (!d) throw std::runtime_error(*(std::string*)&AStr(outOfMemory))
-
+// 2026-12-24 (iteration 345): AStr and ImgString (std::string stand-ins), the ALLOC macros and the helpers SetFormat, SetGrey, Green, RowBytes and
+// NewPalette are gone: Convert throws a real std::string. Previous lines: commit 21096e23.
 // 2026-12-14 (iteration 160, TU merge, ~8 compiles): now in the merged TU with the single file-static outOfMemory (the extern PTR_s_Out_of_memory_0050216c is gone): 2282/1241 bytes unchanged, insdiff --norm 335 -> 331 lines.
 // FUNCTION: RALLYTROPHY 0x4ab010
 // 2026-12-22 (iteration 304): EXACT (2302) with natural code; the attempt history is in the file named below. What differed: the old buffers and the
@@ -286,103 +193,136 @@ static inline unsigned char* NewPalette() { return (unsigned char*)operator new(
 // 2026-12-22 (iteration 304): ehcheck, open: the state 12 funclet calls ~CStr (same effect), the original std::string's destructor 0x430720.
 // 2026-12-23 (iteration 332): ehcheck finding gone: the stand-in CStr is renamed ImgString (the name CStr resolved its destructor to the real
 // char* wrapper's, 0x4bc8b0). Previous lines: commit b86f1ed4.
+// 2026-12-24 (iteration 345): the inline choice for the strings (assign(s, n) a call in the first six throws, expanded in the last) needs a function
+// of 1940 nodes or more: counted loops, pointer steps as statements of their own, sizes through bpp and an indexed palette give that.
 // History: analysis/history/unk_4aaca0.md
 void VidImage::Convert(int fmt)
 {
-    VidImage* img = this;
-    if (fmt == (unsigned int)img->format) return;
-    unsigned int* src = DecodeArgb32(img);
-#if 0 // 2026-12-18 (iteration 269): VidImage member name. Old line:
-    PoolFree(img->pixels); // guess: extraout_ECX args; likely the old pixel/palette buffers
-#endif
-    delete[] img->data; // guess: extraout_ECX args; likely the old pixel/palette buffers
-    delete[] img->palette;
-    img->palette = 0;
-    img->data = 0;
-    int n;
+    if (fmt == (unsigned int)format) return;
+    unsigned int* src = DecodeArgb32(this);
+    delete[] data; // guess: extraout_ECX args; likely the old pixel/palette buffers
+    delete[] palette;
+    palette = 0;
+    data = 0;
+    int n;   // pixels
     if (fmt == 1) {
-        n = img->height * img->width;
-        SetFormat(img, 1, 2, 16);
-        unsigned short* d; ALLOC(d, unsigned short, n * 2);
-        unsigned short* dd = d; unsigned int* sp = src;
-        for (; n > 0; n--) {
-            unsigned int v = *sp++;
-            *dd++ = (unsigned short)((v >> 9) & 0x7c00 | (v >> 6) & 0x3e0 | (v >> 3) & 0x1f);
+        n = height * width;
+        format = 1; bpp = 2; bits = 16;
+        data = new BYTE[n * bpp];
+        if (data == 0) throw std::runtime_error(std::string(outOfMemory));
+        unsigned short* d = (unsigned short*)data;
+        unsigned int* sp = src;
+        for (int k = 0; k < n; k++) {
+            unsigned int v = *sp;
+            *d = (unsigned short)((v >> 9) & 0x7c00 | (v >> 6) & 0x3e0 | (v >> 3) & 0x1f);
+            sp++;
+            d++;
         }
         delete[] src;
     } else if (fmt == 2) {
-        n = img->height * img->width;
-        SetFormat(img, 2, 2, 16);
-        unsigned short* d; ALLOC(d, unsigned short, n * 2);
-        unsigned short* dd = d; unsigned int* sp = src;
-        for (; n > 0; n--) {
-            unsigned int v = *sp++;
-            *dd++ = (unsigned short)((v >> 8) & 0xf800 | (v >> 5) & 0x7e0 | (v >> 3) & 0x1f);
+        n = height * width;
+        format = 2; bpp = 2; bits = 16;
+        data = new BYTE[n * bpp];
+        if (data == 0) throw std::runtime_error(std::string(outOfMemory));
+        unsigned short* d = (unsigned short*)data;
+        unsigned int* sp = src;
+        for (int k = 0; k < n; k++) {
+            unsigned int v = *sp;
+            *d = (unsigned short)((v >> 8) & 0xf800 | (v >> 5) & 0x7e0 | (v >> 3) & 0x1f);
+            sp++;
+            d++;
         }
         delete[] src;
     } else if (fmt == 3) {
-        n = img->height * img->width;
-        SetFormat(img, 3, 3, 24);
-        unsigned char* d; ALLOC(d, unsigned char, n * 3);
-        unsigned char* dd = d; unsigned char* sb = (unsigned char*)src;
-        for (; n > 0; n--) { *dd++ = *sb++; *dd++ = *sb++; *dd++ = *sb++; sb++; }
+        n = height * width;
+        format = 3; bpp = 3; bits = 24;
+        data = new BYTE[n * bpp];
+        if (data == 0) throw std::runtime_error(std::string(outOfMemory));
+        unsigned char* d = data;
+        unsigned char* sb = (unsigned char*)src;
+        for (int k = 0; k < n; k++) {
+            *d++ = *sb++;
+            *d++ = *sb++;
+            *d++ = *sb++;
+            sb++;
+        }
         delete[] src;
     } else if (fmt == 5) {
-        img->format = fmt;
-        n = img->height * img->width;
-        img->bpp = 2; img->bits = 16;
-        unsigned short* d; ALLOC(d, unsigned short, n * 2);
-        unsigned short* dd = d; unsigned int* sp = src;
-        for (; n > 0; n--) {
-            unsigned int v = *sp++;
-            *dd++ = (unsigned short)((v >> 6) & 0x3e0 | (v >> 3) & 0x1f | (v >> 16) & 0x8000 | (v >> 9) & 0x7c00);
+        format = fmt;
+        n = height * width;
+        bpp = 2; bits = 16;
+        data = new BYTE[n * bpp];
+        if (data == 0) throw std::runtime_error(std::string(outOfMemory));
+        unsigned short* d = (unsigned short*)data;
+        unsigned int* sp = src;
+        for (int k = 0; k < n; k++) {
+            unsigned int v = *sp;
+            *d = (unsigned short)((v >> 6) & 0x3e0 | (v >> 3) & 0x1f | (v >> 16) & 0x8000 | (v >> 9) & 0x7c00);
+            sp++;
+            d++;
         }
         delete[] src;
     } else if (fmt == 6) {
-        img->format = fmt;
-        n = img->height * img->width;
-        img->bpp = 2; img->bits = 16;
-        unsigned short* d; ALLOC(d, unsigned short, n * 2);
-        unsigned short* dd = d; unsigned int* sp = src;
-        for (; n > 0; n--) {
-            unsigned int v = *sp++;
-            *dd++ = (unsigned short)((v >> 16) & 0xf000 | (v >> 12) & 0xf00 | (v >> 8) & 0xf0 | (v >> 4) & 0xf);
+        format = fmt;
+        n = height * width;
+        bpp = 2; bits = 16;
+        data = new BYTE[n * bpp];
+        if (data == 0) throw std::runtime_error(std::string(outOfMemory));
+        unsigned short* d = (unsigned short*)data;
+        unsigned int* sp = src;
+        for (int k = 0; k < n; k++) {
+            unsigned int v = *sp;
+            *d = (unsigned short)((v >> 16) & 0xf000 | (v >> 12) & 0xf00 | (v >> 8) & 0xf0 | (v >> 4) & 0xf);
+            sp++;
+            d++;
         }
         delete[] src;
     } else if (fmt == 7) {
-        SetFormat(img, 7, 4, 32);
-        img->data = (unsigned char*)src;
+        format = 7; bpp = 4; bits = 32;
+        data = (unsigned char*)src;
     } else if (fmt == 10) {
-        SetFormat(img, 10, 1, 1);
-        int rowBytes = RowBytes(1, img->width);
-        unsigned char* d; ALLOC(d, unsigned char, img->height * rowBytes);
-        memset(img->data, 0, img->height * rowBytes);
+        format = 10; bpp = 1; bits = 1;
+        int rowBytes = (bits * width + 7) >> 3;
+        data = new BYTE[height * rowBytes];
+        if (data == 0) throw std::runtime_error(std::string(outOfMemory));
+        memset(data, 0, height * rowBytes);
         unsigned int* s = src;
-        unsigned char* row = img->data;
-        for (int y = img->height; y > 0; y--) {
-            for (int x = 0; x < img->width; x++) {
-                unsigned int v = *s++;
-                if (v & 0x80000000)
-                    row[x >> 3] |= (unsigned char)(1 << (x & 7));
+        unsigned char* row = data;
+        for (int y = height; y > 0; y--) {
+            for (int x = 0; x < width; x++) {
+                unsigned int v = *s;
+                s++;
+                if (v & 0x80000000) {
+                    int bit = 1 << (x & 7);
+                    row[x >> 3] = (unsigned char)(row[x >> 3] | bit);
+                }
             }
-            row += rowBytes;
+            row = row + rowBytes;
         }
         delete[] src;
     } else if (fmt == 0) {
-        n = img->height * img->width;
-        SetFormat(img, 0, 1, 8);
-        unsigned char* d; ALLOC0(d, unsigned char, n);
-        unsigned char* dd = d; unsigned int* sp = src;
-        for (; n > 0; n--) { unsigned int v = *sp++; *dd++ = Green(v); }
-        unsigned char* p = NewPalette();
-        img->palette = p;
-        for (int i = 0; i < 256; i++, p += 3) SetGrey(p, i);
+        n = height * width;
+        format = 0; bpp = 1; bits = 8;
+        data = new BYTE[n * bpp];
+        if (data == 0) throw std::runtime_error(std::string(outOfMemory));
+        unsigned char* d = data;
+        unsigned int* sp = src;
+        for (int k = 0; k < n; k++) {
+            unsigned int v = *sp++;
+            *d++ = (unsigned char)(v >> 8);   // the green channel
+        }
+        palette = new BYTE[256 * 3];
+        for (int i = 0; i < 256; i++) {
+            palette[i * 3] = (unsigned char)i;
+            palette[i * 3 + 1] = (unsigned char)i;
+            palette[i * 3 + 2] = (unsigned char)i;
+        }
         delete[] src;
     } else {
-        SetFormat(img, 4, 4, 32);
-        img->data = (unsigned char*)src;
+        format = 4; bpp = 4; bits = 32;
+        data = (unsigned char*)src;
     }
-    img->pitch = RowBytes(img->bits, img->width);
+    pitch = (bits * width + 7) >> 3;
 }
 
 

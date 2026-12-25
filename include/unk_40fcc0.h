@@ -33,7 +33,7 @@ struct GridPtrVec {
 #endif
     void Ins(StageBase** pos, int n, StageBase** x); // 0x4bc680 (vector<StageBase*>::_Insert_n)
 };
-// 2026-12-24 (iteration 343): GridFree (operator delete, 0x4bd000) and the alias GridCell had no user left. Previous lines: commit f0c34a90.
+// 2026-12-24 (iteration 343): GridFree (operator delete, 0x4bd000) and the alias GridCell had no user left. Previous lines: commit 5d5c5b83.
 
 // vector<GridRef*> with the out-of-line _Insert_n (0x4bc680) as a member.
 #if 0 // 2026-12-15 (iteration 240): StageBase (GridRef retired)

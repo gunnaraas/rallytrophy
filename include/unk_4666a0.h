@@ -52,7 +52,7 @@ struct SoundSlot {
     class SampleHolder* surface;       // 0x70 (set by UpdateSounds, cleared by the start/stop code)
 };
 
-// 2026-12-24 (iteration 343): CrashSlot (12-byte ring entry at Car+0x1f24c) had no user left: the ring is Car's own member. Previous lines: commit f0c34a90.
+// 2026-12-24 (iteration 343): CrashSlot (12-byte ring entry at Car+0x1f24c) had no user left: the ring is Car's own member. Previous lines: commit 5d5c5b83.
 
 // A surface zone with up to four sound ids, found under the car by Stage::0x416980 (0x28+ bytes).
 // 2026-12-24 (iteration 336): SurfaceZone moved to include/surface_zone.h. Previous lines: commit f36ec135.
