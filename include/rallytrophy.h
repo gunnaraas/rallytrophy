@@ -332,13 +332,6 @@ private:
 
 // 2026-12-24 (iteration 343): the alias DisplayAdapter is gone, the code says RenderDevice.
 
-struct AdapterEntry { // 0x14 bytes; array at DAT_0056b968
-    RenderDevice* adapter; // 0x0
-    DisplayMode* mode;       // 0x4: selected mode
-    int modeIndex;           // 0x8
-    int refresh;             // 0xc: Settings::refresh
-    int antialias;           // 0x10: Settings::antialias
-};
 
 #include "list.h"                      // List<T> (2026-12-24, iteration 343: moved there)
 
@@ -570,34 +563,9 @@ void FreeLanguageTexts(void);
 void FreeArchiveCaches(void);
 unsigned short GetFpuControlWord(void);
 extern RenderDevice* g_renderDevice; /* active renderer device */  // 0x56b0ac
-// Game settings, saved as a 0x98-byte file (see FUN_004a4440 / FUN_004a45c0).
 #define SETTINGS_MAGIC 0x20011015
-struct Settings {
-    DWORD magic;       // 0x00: SETTINGS_MAGIC
-    GUID adapter;      // 0x04: selected adapter
-    char device[80];   // 0x14: selected sound device name
-    int speakers;      // 0x64: 0 = 2 speakers, 1 = headphones, 2 = surround, 3 = 4 speakers
-    int width;         // 0x68
-    int height;        // 0x6c
-    int bpp;           // 0x70
-    int refresh;       // 0x74: refresh rate (Hz, 0 = default)
-    int antialias;     // 0x78: anti-aliasing samples (0 = none)
-    char tripleBuffered; // 0x7c: window creation flag (cleared if the mode fails)
-    // 2026-12-24 (iteration 342): was unk7d; the control 0x3fa is not in the setup dialog (neither 1.00 nor 1.01), so OK always stores 0.
-    char removedCheckBox; // 0x7d
-    // 2026-12-24 (iteration 342): both callers of SaveSettingsFile pass 1; nothing in this program reads it.
-    char unk7e;        // 0x7e: set by FUN_004a45c0
-    int language;      // 0x80: index into the language list
-    int textureQuality; // 0x84: 0 = 16 bits, 1 = 32 bits, 2 = compressed (render state 6)
-    int textureFilter;  // 0x88: 0 nearest, 1 linear, 2 anisotropic (render state 7)
-    int mipFilter;      // 0x8c: 0 none, 1 nearest, 2 linear (render state 8)
-    int sampleRate;     // 0x90: index into DAT_005015b0 (11/22/44 kHz)
-    int voices;         // 0x94: index into DAT_00501590 (8..64 voices)
-};
 int GetLanguageCount(void);              /* language count */
 int GetLanguageId(int index);         /* language id (PRIMARYLANGID) */
-extern LARGE_INTEGER g_performanceFrequency; /* performance counter frequency */  // 0x501530
-extern int g_frameLimitDebt, g_frameLimitOvershoot, g_frameLimiterReady;  // 0x56b0ec, 0x56b0f4 [0x56b0f0]
 // 2026-12-24 (iteration 343): the six g_...ByLevel tables (0x5015bc...) are declared in their only user, src/winmain.cpp.
 // Option blocks (initialised data in .data; the original has them as objects: values of 0 lie between the others, where
 // VC6 puts a plain int without a value into .bss, and each block starts at a multiple of 8). The names are ours.
@@ -785,7 +753,6 @@ const char* GetText(int index); /* text by index */
 int GetLanguage(void);
 unsigned short __stdcall SaveFpuControlWord(void);
 void LoadLanguageList(void);
-extern char g_productKey[20];          /* decoded product key, "XXXX-XXXX-XXXX-XXXX" */  // 0x56ae78
 extern unsigned char g_productKeyBlob[20]; /* stored product key blob (4 x {xor byte, 4 data bytes}) */  // 0x56b0d8
 const char* GetProductKey(void);
 

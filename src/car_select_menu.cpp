@@ -1067,6 +1067,13 @@ int CarSelectMenu::IsOddCar(int car)
     return available;
 }
 
+// 2026-12-25 (iteration 354): private to this file; was in include/car_select_menu.h. Previous lines: commit 136fa465.
+struct PtrArray {                      // vector<T*>-like: element array pointer at +4 (0x4242f0)
+    BYTE alloc;
+    DWORD* first;                      // 0x04
+    DWORD* At(int i);                  // 0x4242f0
+};
+
 // FUNCTION: RALLYTROPHY 0x4242f0
 DWORD* PtrArray::At(int i)
 {

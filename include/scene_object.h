@@ -2,6 +2,7 @@
 #define SCENE_OBJECT_H
 
 // 2026-12-15 (iteration 223): ScenePoint and Vec3 are one class (include/vec3.h); the struct below is the old text.
+#include <string>
 #include "vec3.h"
 // 2026-12-24 (iteration 343): the alias ScenePoint is gone, the code says Vec3.
 #if 0
@@ -43,7 +44,13 @@ struct ScenePoint {
 // 2026-12-23 (iteration 331): the vector part of one row of the 4x4 matrix. Not a Vec3: VC6 accepts Vec3 rows beside m[], but Vec3's own
 // operator= then turns every matrix copy into a copy member by member, where the original copies 64 bytes as a block (measured: 21 functions
 // differ, among them SceneNode::CopyFrom 0x4b2a10 and CarBody::UpdateInertia 0x41bed0).
+// 2026-12-24 (iteration 348): empty constructor and destructor, as Vec3 has; the copy stays implicit, so a matrix copy is still one block copy. They leave no
+// instructions, but VC6 numbers their temporaries, and ShadowUpdater::Update 0x4b9d30 needs those numbers for the order of its sums.
 struct MatrixRow {
+#ifndef __clang__ // standard C++ has no such class inside an anonymous struct; VC6 allows it (tools/ci.py checks the sources with clang)
+    MatrixRow() {}
+    ~MatrixRow() {}
+#endif
     MatrixRow& operator=(const Vec3& v)
     {
         x = v.x;
@@ -51,12 +58,21 @@ struct MatrixRow {
         z = v.z;
         return *this;
     }
+    void Clear() { x = y = z = 0.0f; }
+    __forceinline void Scale(float k) { x *= k; y *= k; z *= k; }
+    __forceinline void Normalize()
+    {
+        float len = (float)sqrt(x * x + y * y + z * z);
+        float k = 1.0f / len;
+        Scale(k);
+    }
     float x, y, z;
 };
 
 struct SceneTransform {
-    SceneTransform() {}
-    ~SceneTransform() {}
+    // 2026-12-24 (iteration 348): __forceinline, because with the rows' constructors VC6 calls this one in Car::Car, CityLight and CarEmitterC::Render.
+    __forceinline SceneTransform() {}
+    __forceinline ~SceneTransform() {}
     void Multiply(const SceneTransform* other); // original: FUN_004b55e0
     void Mul(const SceneTransform& o); // 0x4b5490: this = this * o (2026-12-15, iteration 217: was Mat4::Mul, include/unk_41b9e0.h)
     // 2026-12-15 (iteration 232): RawMatrix (include/unk_46c2c0.h) is this class; its methods (src/unk_4b5360.cpp):

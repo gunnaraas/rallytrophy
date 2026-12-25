@@ -229,6 +229,8 @@ static inline void AddText(std::string& s, const char* text, int length) { s.app
 //   Here: 110, 111, 334, 425, 1350, 1377, 34338. Braces count (2 nodes each), so a brace around a single statement can move a share. No DEBUG_LOG lines: with the
 //   29 of 1.00 the total is 35545, past the limit of 35000, and the first `+=` gets 116.
 // - The operands of the window flags: the load goes first when the number of the temporary that holds &m->flags is 2 or 3 modulo 4 (key: number << 14).
+// 2026-12-24 (iteration 348): MatrixRow has a constructor and destructor now, so each of the three SceneTransform members costs 80 nodes for 20 (total before the
+//   path append 34354). The one-use local `mc` of the model cache is gone: with it, two operand orders of the path append flip (3 bytes). Previous lines: commit 136fa465.
 // Several other combinations of the same neutral spellings are exact too, so the helpers above are one consistent choice, not a proof.
 // History: analysis/history/car.md
 Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
@@ -246,10 +248,9 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
         textureCache = a;
     } else {
         ownsCaches = 1;
-        CarModelCache* mc = new CarModelCache;
-        modelCache = mc;
+        modelCache = new CarModelCache;
         textureCache = new CarTextureCache;
-        mc->grouped = 1;               // 2026-12-15 (iteration 239): was mc->flag0 (ModelCacheState::grouped)
+        modelCache->grouped = 1;               // 2026-12-15 (iteration 239): was mc->flag0 (ModelCacheState::grouped)
     }
     int detail = g_carDetailLevels[c].textureDetail;
     if (detail >= 2 && !(g & 1))
@@ -353,6 +354,8 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
     // fakematch: 2026-12-24 (iteration 346): `dir += "/";`, which gives every byte but one operand order (`lea eax, [ecx+edi]` in the inline append): there the
     // length must have a lower symbol number modulo 2048 than dir's length field, that is, be a symbol of the constructor itself. About 256 more symbols
     // in front would do the same.
+    // 2026-12-24 (iteration 348): with the row constructors `dir += "/";` needs 154 nodes less elsewhere (at most 34355 before the path append). Tried with helpers simplified:
+    // the calls and sizes are then right, but this operand order and two in the path append are not (4 bytes, all 139 combinations of the simpler helpers).
     int slash = strlen("/");
     AddText(dir, "/", slash);
     LoadCarIni((dir + "car.ini").c_str(), g_carIniChecksums[b - 1]);
