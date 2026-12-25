@@ -1,0 +1,181 @@
+--- a/src/unk_4b9d30.cpp
++++ b/src/unk_4b9d30.cpp
+@@ -48,7 +48,14 @@
+ // Translation . row, written z, y, x as the original does (fixes the operand order of the inverse-matrix sums).
+ // 2026-12-22 (iteration 311): DotZYX over the matrix rows, as the exact ParallelShadow::RasteriseObject 0x4721b0 (src/unk_46fdf0.cpp).
+ // Previous lines (Dot3 over float pointers): commit 80d23ce6.
+-static inline float DotZYX(const Vec3& a, const Vec3& b) { return a.z * b.z + a.y * b.y + a.x * b.x; }
++static __forceinline float Dot(const MatrixRow& a, const MatrixRow& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
++static __forceinline void SetInverse(SceneTransform& out, const SceneTransform& m) { out.SetInverseOf(m);
++    out.m[12] = -Dot(m.position, m.right);
++    out.m[13] = -Dot(m.position, m.up);
++    out.m[14] = -Dot(m.position, m.forward);
++}
++
++static __forceinline void ScaleUV(float* row, float k) { row[0] = row[0] * k * 0.5f; row[1] = row[1] * k; }
+ #if 0 // 2026-12-17 (iteration 261): ScenePoint (the SceneNode position and ScenePoint::operator-'s result). Old line:
+ static __forceinline void Set3(float* d, const Vec3& v) { d[0] = v.x; d[1] = v.y; d[2] = v.z; }
+ #endif
+@@ -222,22 +229,12 @@
+ void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre, float radius)
+ {
+     SceneTransform invBody, invCam, prod, invProd;
+-    const SceneTransform& bw = body->world;
+-    invBody.SetInverseOf(bw);
+-    invBody.m[12] = -DotZYX(bw.Row(3), bw.Row(0));
+-    invBody.m[13] = -DotZYX(bw.Row(3), bw.Row(1));
+-    invBody.m[14] = -DotZYX(bw.Row(3), bw.Row(2));
+-    const SceneTransform& cw = cam->world;
+-    invCam.SetInverseOf(cw);
+-    invCam.m[12] = -DotZYX(cw.Row(3), cw.Row(0));
+-    invCam.m[13] = -DotZYX(cw.Row(3), cw.Row(1));
+-    invCam.m[14] = -DotZYX(cw.Row(3), cw.Row(2));
+-    prod.Multiply(&body->world, &invCam);
+-    invProd.SetInverseOf(prod);
+-    invProd.m[12] = -((prod.m[0] * prod.m[12] + prod.m[2] * prod.m[14]) + prod.m[1] * prod.m[13]);
+-    invProd.m[13] = -((prod.m[4] * prod.m[12] + prod.m[5] * prod.m[13]) + prod.m[6] * prod.m[14]);
+-    invProd.m[14] = -((prod.m[9] * prod.m[13] + prod.m[10] * prod.m[14]) + prod.m[8] * prod.m[12]);
+-    prod.Row(3) = Vec3(0.0f, 0.0f, 0.0f);
++    const SceneTransform& world = body->world;
++    SetInverse(invBody, world);
++    SetInverse(invCam, cam->world);
++    prod.Multiply(&world, &invCam);
++    SetInverse(invProd, prod);
++    prod.position.Clear();
+ 
+     Vec3 w;
+     float x = cam->world.m[8];
+@@ -249,95 +246,41 @@
+     float len = (float)sqrt(x * x + z * z);
+     x /= len;
+     z /= len;
+-#if 0 // 2026-12-22 (iteration 293): the u offset is one variable, its angle part first and the clip translation added before
+-      // the loop (the original keeps both in one slot, cam's dead arg home [ebp+0xc]: one web). Old line (previous commit 9d51646):
+-    float ang = (float)((atan2(z, x) + DAT_004e2a20) * DAT_004e2a18);
+-#endif
+     float uOffset = (float)((atan2(z, x) + 3.1415927f) * (1.0 / 3.1415927f));
+ 
+     X87XformT(&w.x, centre, body->local.m, &body->position.x);
+     SceneTransform axes, invAxes, clip, q;
+-    // axes: the light's frame, rows side, up, view direction and eye position (inverted like the matrices above)
+-    // 2026-12-22 (iteration 310): the rows are read as axes.m[] (no float* side / up / dir / eye locals; with the locals the
+-    // X87Cross arguments are not address expressions at the calls). Previous lines: commit 5acfd786.
+-#if 0 // 2026-12-20 (iteration 282): the view-direction row assigned from ScenePoint::operator- through SceneTransform::Row and its length
+-      // as Row(2).Length() (raw insdiff 366 -> 354; attempt line above the function). Old line:
+-    Set3(dir, w - cam->position);
+-#endif
+-    axes.Row(2) = w - cam->position;
+-#if 0 // 2026-12-17 (iteration 256, math-level sweep): back to (float)sqrt: 945 -> 942 differing. Old line:
+-    float s = DAT_004e1348 / sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+-#endif
+-    // 2026-12-20 (iteration 279): parentheses keep the original's (y + z) + x (d8a61fb had none; VC6 computed (z + x) + y)
+-#if 0 // 2026-12-20 (iteration 282): Row(2).Length() (x87check --sym --resolve --locals: the same (y + z) + x tree, 0 regrouped). Old line:
+-    float s = DAT_004e1348 / (float)sqrt(dir[0] * dir[0] + (dir[1] * dir[1] + dir[2] * dir[2]));
+-#endif
+-    double dy = axes.m[9], dz = axes.m[10];
+-    double dk = 1.0f / (float)sqrt((dz * dz + dy * dy) + axes.m[8] * axes.m[8]);
+-    axes.m[8] = (float)dk * axes.m[8];
+-    axes.m[9] = axes.m[9] * dk;
+-    axes.m[10] = axes.m[10] * dk;
+-    axes.Row(1) = Vec3(0.0f, 1.0f, 0.0f);
++    const Vec3& eye = cam->position;
++    axes.forward = w - eye;
++    axes.forward.Normalize();
++    axes.up = Vec3(0.0f, 1.0f, 0.0f);
+     X87Cross(&axes.m[0], &axes.m[4], &axes.m[8]);
+-    double az = axes.m[2], ay = axes.m[1];
+-    double ak = 1.0f / (float)sqrt(axes.m[0] * axes.m[0] + ay * ay + az * az);
+-    axes.m[0] = axes.m[0] * ak;
+-    axes.m[1] = axes.m[1] * ak;
+-    axes.m[2] = axes.m[2] * ak;
++    axes.right.Normalize();
+     X87Cross(&axes.m[4], &axes.m[8], &axes.m[0]);
+-    axes.Row(3) = cam->position;
+-    double uy = axes.m[5], uz = axes.m[6];
+-    double uk = 1.0f / (float)sqrt(axes.m[4] * axes.m[4] + uy * uy + uz * uz);
+-    axes.m[4] = (float)uk * axes.m[4];
+-    axes.m[5] = axes.m[5] * uk;
+-    axes.m[6] = axes.m[6] * uk;
+-    invAxes.SetInverseOf(axes);
+-    invAxes.m[12] = -((axes.m[0] * axes.m[12] + axes.m[2] * axes.m[14]) + axes.m[1] * axes.m[13]);
+-    invAxes.m[13] = -((axes.m[5] * axes.m[13] + axes.m[6] * axes.m[14]) + axes.m[4] * axes.m[12]);
+-    invAxes.m[14] = -((axes.m[9] * axes.m[13] + axes.m[10] * axes.m[14]) + axes.m[8] * axes.m[12]);
+-    clip.Multiply(&body->world, &invAxes);
++    axes.up.Normalize();
++    axes.position = eye;
++    SetInverse(invAxes, axes);
++    clip.Multiply(&world, &invAxes);
+ 
+     float k = 0.3f / radius;
+-    for (int j = 0; j < 16; j++)
+-        q.m[j] = clip.m[j];
+-    float* cl = clip.m;
++    q = clip;
+     unsigned i = 0;
+     std::vector<ShadowMesh*>::iterator it = meshes.begin();
+-    cl[0] = cl[0] * k * 0.5f;
+-    cl[1] = cl[1] * k;
+-    cl[4] = cl[4] * k * 0.5f;
+-    cl[5] = cl[5] * k;
+-    cl[8] = cl[8] * k * 0.5f;
+-    cl[9] = cl[9] * k;
+-    cl[12] = cl[12] * k * 0.5f;
+-    cl[13] = cl[13] * k;
+-    q.m[0] = q.m[0] * 0.15f;
+-    q.m[1] = q.m[1] * 0.3f;
+-    q.m[4] = q.m[4] * 0.15f;
+-    q.m[5] = q.m[5] * 0.3f;
+-    q.m[8] = q.m[8] * 0.15f;
+-    q.m[9] = q.m[9] * 0.3f;
+-#if 0 // 2026-12-22 (iteration 293): uOffset (see above). Old line:
+-    float f4 = cl[12] + ang;
+-#endif
+-    uOffset += cl[12];
+-    float f8 = 0.5f - cl[13];
++    ScaleUV(&clip.m[0], k);
++    ScaleUV(&clip.m[4], k);
++    ScaleUV(&clip.m[8], k);
++    ScaleUV(&clip.m[12], k);
++    ScaleUV(&q.m[0], 0.3f);
++    ScaleUV(&q.m[4], 0.3f);
++    ScaleUV(&q.m[8], 0.3f);
++    uOffset += clip.m[12];
++    float f8 = 0.5f - clip.m[13];
+     for (; i < (unsigned)meshes.size(); i++, it++) {
+         ShadowMesh* m = *it;
+         ShadowVertex* v = m->verts;
+         for (int n = m->count; n > 0; n--) {
+-            // 2026-12-20 (iteration 280): g1 / g2 parenthesised (behaviour fix, note above Update); previous text: 9fed5b1.
+-#if 0 // 2026-12-22 (iteration 310): g1..g4 are the Vec2s a / b. Previous lines: commit 5acfd786
+-            v->u = g1 + g3 + uOffset; v->v = f8 - g2 - g4;
+-#endif
+-#if 0 // 2026-12-22 (iteration 293): uOffset. Old line:
+-            v->u = g1 + g3 + f4; v->v = f8 - g2 - g4;
+-#endif
+-            // 2026-12-22 (iteration 310): the two 2D results are Vec2s built by the constructor: the loop is then the original's (one
+-            // vertex pointer, the x halves held on the x87 stack, the y halves in temporaries; g1..g4 as floats never spilled).
+-            Vec2 a((cl[8] * v->position.z + cl[4] * v->position.y) + cl[0] * v->position.x, (cl[9] * v->position.z + cl[5] * v->position.y) + cl[1] * v->position.x);
+-            Vec2 b(q.m[0] * v->normal.x + q.m[8] * v->normal.z + q.m[4] * v->normal.y,
+-                   q.m[1] * v->normal.x + q.m[9] * v->normal.z + q.m[5] * v->normal.y);
++            Vec2 a(v->position.x * clip.m[0] + v->position.y * clip.m[4] + v->position.z * clip.m[8], v->position.x * clip.m[1] + v->position.y * clip.m[5] + v->position.z * clip.m[9]);
++            Vec2 b(v->normal.x * q.m[0] + v->normal.y * q.m[4] + v->normal.z * q.m[8], v->normal.x * q.m[1] + v->normal.y * q.m[5] + v->normal.z * q.m[9]);
+             v->u = a.x + b.x + uOffset; v->v = f8 - a.y - b.y;
+             v++;
+         }
+--- a/include/scene_object.h
++++ b/include/scene_object.h
+@@ -51,6 +51,14 @@
+         z = v.z;
+         return *this;
+     }
++    void Clear() { x = y = z = 0.0f; }
++    __forceinline void Normalize()
++    {
++        float len = (float)sqrt(x * x + y * y + z * z);
++        float k = 1.0f / len;
++        *this *= k;
++    }
++    MatrixRow& operator*=(float k) { x *= k; y *= k; z *= k; return *this; }
+     float x, y, z;
+ };
+ 

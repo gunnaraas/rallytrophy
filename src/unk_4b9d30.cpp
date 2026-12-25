@@ -219,6 +219,12 @@ static __forceinline void Set3(float* d, const ScenePoint& v) { d[0] = v.x; d[1]
 // invBody and invProd are never read, so the original had code here that VC6 removed as dead; such code would give the missing numbers (a guess).
 // 2026-12-24 (iteration 344, code unchanged, 16): the amount of code in front alone is not the cause (NOTES 344): this body and lead E with 0 to 63 more own symbols times 0 to 992 more
 // temporaries, and lead E with up to 703 own symbols, are never better than without. This speaks against the guess of iteration 342 that removed code in front explains the rest.
+// 2026-12-24 (iteration 345, read again from the machine code; code unchanged, 16). LEAD F, not merged: analysis/leads/shadowupdate_345_F_scale_helper.patch, 12 bytes: one one-level SetInverse for all four
+// inverses, MatrixRow::Normalize for the three rows, ScaleUV(row, k) for the seven scaled rows of clip and q (0.3f * 0.5f folds to the original's 0.15f) and plain x, y, z sums in the vertex loop. Ten of the
+// twelve inverse sums are right without dummies or parentheses. Left: invAxes.m[13] and m[14], which VC6 adds as (x + y) + z, the original as (y + z) + x: the last bit can differ, so this body stays.
+// Traced on lead F: the eye row's y / z are 1475 / 1476, up.x 546, forward.x 382; the y / z products have to sort before the x product, so up's and forward's y / z need numbers of about 1120 to 1300 (they are 755 to
+// 758) or of the body's own symbols. Own names z before y (`axes.up.x = axes.up.z = 0.0f; axes.up.y = 1.0f;`, forward's length in the body as z, y, x) make all three invAxes sums right, but the scaling then
+// loads k before y and z, and forward loses its x87 holds. Rows filled through a MatrixRow& of a free helper are numbered in statement order, forward and up before right.
 void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre, float radius)
 {
     SceneTransform invBody, invCam, prod, invProd;
