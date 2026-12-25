@@ -102,14 +102,6 @@ void CarSparks::Update(float dt)
 // the first sideways add), so the named constant stays for now: 4 bytes too many in .rdata.
 static const float kInv32767 = 1.0f / 32767.0f;
 
-// Component-wise copy (the original's three load/store pairs).
-inline void Set(Vec3& a, const Vec3& b)
-{
-    a.x = b.x;
-    a.y = b.y;
-    a.z = b.z;
-}
-
 // Cross product r = a x b as a hand-written x87 block (the original's inline assembler).
 #define CROSS_ASM(A, B, R) \
     __asm mov ecx, A \
@@ -327,10 +319,10 @@ void CarSparks::Emit(const Vec3* pos, const Vec3* d, float scale, float age)
     scratch.pointer = (float*)&u;
     pa = (const float*)&axis;
     CROSS_ASM(scratch.pointer, d, pa);
-    Set(origin, *pos);
-    Set(axisA, axis);
-    Set(axisB, u);
-    Set(dir, *d);
+    origin = *pos;
+    axisA = axis;
+    axisB = u;
+    dir = *d;
     budget = 0.1f;
     SpawnOne(0.0f, scale, age);
     SpawnOne(0.0f, scale, age);
@@ -338,6 +330,7 @@ void CarSparks::Emit(const Vec3* pos, const Vec3* d, float scale, float age)
 
 // fakematch: the first sideways term is added through local copies of each component; the extra
 // scheduled-then-removed copies place the next call's argument push where the original has it.
+// 2026-12-25 (iteration 361): only that push is left. `a.x = a.x + b.x` per component gives the original's operand orders (`+=` does not), 10 lines differ then.
 static __forceinline void AddToViaLocals(Vec3& a, const Vec3& b)
 {
     float x = a.x;
@@ -357,6 +350,7 @@ static __forceinline void AddToViaLocals(Vec3& a, const Vec3& b)
 // Emits one particle: a random direction in a cone around dir, widened sideways along axisA/axisB.
 // Lifetime store before Set(p->position, origin); the first sideways add goes through AddToViaLocals, the second
 // is plain Vec3::operator+=.
+// 2026-12-25 (iteration 361): the vectors are assigned whole (was a helper Set) and the sine is written in both terms (was a local). Previous lines: commit a957b479.
 // History: analysis/history/car_debris.md
 void CarSparks::SpawnOne(float cost, float scale, float age)
 {
@@ -371,7 +365,7 @@ void CarSparks::SpawnOne(float cost, float scale, float age)
     g_particlePool.head = p->next;
     p->age = age;
     p->lifetime = 1.0f;
-    Set(p->position, origin);
+    p->position = origin;
     p->size = 0.015f;
     p->gravity = -6.81f;
     p->alphaScale = 1.0f;
@@ -381,10 +375,9 @@ void CarSparks::SpawnOne(float cost, float scale, float age)
     p->spin = 0.0f;
     float azimuth = rand() * kInv32767 * 6.2831855f;
     float tilt = rand() * kInv32767 * 0.7853982f;
-    Set(p->velocity, dir * ((float)cos(tilt) * (rand() * kInv32767) * 2.5f));
-    float s = (float)sin(tilt);
-    AddToViaLocals(p->velocity, axisA * ((float)cos(azimuth) * s * 1.8f));
-    p->velocity += axisB * ((float)sin(azimuth) * s * 1.8f);
+    p->velocity = dir * ((float)cos(tilt) * (rand() * kInv32767) * 2.5f);
+    AddToViaLocals(p->velocity, axisA * ((float)cos(azimuth) * (float)sin(tilt) * 1.8f));
+    p->velocity += axisB * ((float)sin(azimuth) * (float)sin(tilt) * 1.8f);
     p->velocity.y += 1.0f;
     p->position -= p->velocity * scale;
     p->next = particles;

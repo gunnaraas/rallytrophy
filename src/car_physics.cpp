@@ -699,11 +699,8 @@ inline float W6_Rd(const float* p) { return *p; }
 // (fld [eax]; fadd torque.x) as the original does; the plain form commutes that one add.
 // 2026-12-24 (iteration 337): W6_AddTorque is gone: `torque += CrossProduct(...)` with the force added the same way. Previous lines: commit f36ec135.
 
-// 2026-12-25 (iteration 358): the anti-roll terms read the lengths through this accessor (was the helper W6_Roll with two copies, tagged; text in analysis/history/car_physics.md):
-// an accessor's value is a web of its own, so both lengths are loaded before the subtraction. ApplySuspensionForces.
-// fakematch: 2026-12-25 (iteration 359): the accessor is ours and used here only, for the two loads. As CarSpring::Length() it serves this function as well, but not
-// CarInput::Update, which reads the same member (1387 of 1393 bytes), so nothing else speaks for it.
-static inline float SpringLength(const CarSpring& s) { return s.length; }
+// 2026-12-25 (iteration 361): the anti-roll terms read the lengths through CarSpring::Length(), as CarInput::Update does (were W6_Roll, then SpringLength, both tagged;
+// text in analysis/history/car_physics.md): an accessor's value is a web of its own, so both lengths are loaded before the subtraction. Previous lines: commit a957b479.
 
 
 // ---- W7 helpers ----
@@ -1570,8 +1567,8 @@ void Car::ApplySuspensionForces()
     Car* c = this;
     // 2026-12-24 (iteration 337): on the real CarBody (was a WheelBody view), force and torque through Vec3's operators. Previous lines: commit f36ec135.
     CarBody* body = c->body;
-    float front = (SpringLength(c->spring[1]) - SpringLength(c->spring[0])) * c->frontRollBar[c->setup[2]];
-    float rear = (SpringLength(c->spring[2]) - SpringLength(c->spring[3])) * c->rearRollBar[c->setup[2]];
+    float front = (c->spring[1].Length() - c->spring[0].Length()) * c->frontRollBar[c->setup[2]];
+    float rear = (c->spring[2].Length() - c->spring[3].Length()) * c->rearRollBar[c->setup[2]];
     float arb[4];
     arb[0] = front;
     arb[1] = -front;

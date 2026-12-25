@@ -233,7 +233,7 @@ static inline void AddText(std::string& s, const char* text, int length) { s.app
 //   path append 34354). The one-use local `mc` of the model cache is gone: with it, two operand orders of the path append flip (3 bytes). Previous lines: commit 136fa465.
 // Several other combinations of the same neutral spellings are exact too, so the helpers above are one consistent choice, not a proof.
 // History: analysis/history/car.md
-Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
+Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g)
 {
     // ---- phase B/C: counters, the shared caches, default values ----
     int i;
@@ -244,12 +244,12 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
     detailLevel = c;
     effectDetail = f;
     if (a) {
-        modelCache = (CarModelCache*)((BYTE*)g_game + 0x139424);
+        modelCache = (ModelCacheState*)((BYTE*)g_game + 0x139424);
         textureCache = a;
     } else {
         ownsCaches = 1;
-        modelCache = new CarModelCache;
-        textureCache = new CarTextureCache;
+        modelCache = new ModelCacheState;
+        textureCache = new TextureCacheState;
         modelCache->grouped = 1;               // 2026-12-15 (iteration 239): was mc->flag0 (ModelCacheState::grouped)
     }
     int detail = g_carDetailLevels[c].textureDetail;

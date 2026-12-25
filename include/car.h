@@ -190,7 +190,7 @@ public:
 };
 #endif
 #include "model_cache.h"             // 2026-12-15 (iteration 239): ModelCacheState (CarModelCache)
-typedef ModelCacheState CarModelCache;
+// 2026-12-25 (iteration 361): the second name CarModelCache is gone; the Car, the Game and car.cpp name the class itself. Previous line: commit a957b479.
 // 2026-12-15 (iteration 239): CarTextureCache is TextureCacheState (include/texture_cache.h: ctor 0x4aee00, dtor 0x4aee20, SetDetail 0x4aeec0,
 // Load 0x4aef30, 0x20 bytes); the Stage's StTexCache is the same class. Old text:
 #if 0
@@ -203,7 +203,7 @@ public:
     BYTE data[0x20];
 };
 #endif
-typedef TextureCacheState CarTextureCache;
+// 2026-12-25 (iteration 361): so is CarTextureCache. Previous line: commit a957b479.
 
 // 2026-12-15 (iteration 239): OwnedSet is MeshSet (include/mesh_set.h: dtor 0x401c30; LoadWipers / LoadDriver create them with ctor 0x401c10 and
 // fill them with Load 0x401cf0); the Car members below are MeshSet*. Old text:
@@ -350,6 +350,8 @@ struct CarSpring {
     // 2026-12-17 (iteration 260): the minimum length as an inline accessor: Car::PlaceAt's spring clamp reads it twice
     // (the original reloads suspMin for the clamped value: `fld top; fld ly; fsub st,st(1)` twice, which a plain re-read CSEs).
     float MinLength() const { return suspMin; }
+    // 2026-12-25 (iteration 361): name ours. Car::ApplySuspensionForces (52 lines off with the member) and CarInput::Update (132) both need the value as one of its own.
+    float Length() const { return length; }
     Vec3 anchor;                       // 0x00: attachment point of the spring on the body (2026-12-25, iteration 350: was float[3])
     float springConst;                 // 0x0c: frontConst/rearConst[setup[2]]
     float bump;                        // 0x10: frontBump/rearBump[setup[2]]
@@ -394,7 +396,7 @@ public:
     // 2 replay; guess), e, f = player slot / detail (+0x1ec0), g = flags (bit0 spectator view,
     // bit1 no reflection object, bit2 no sounds).
     // 2026-12-24 (iteration 342): corrected by Player::CreateCar: c = detail level (row of g_carDetailLevels, 4 = ghost car), d = reflection detail, e = 0 for the ghost car (never read), f = effect detail.
-    Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g); // 0x45e480
+    Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g); // 0x45e480
     ~Car();                            // 0x461a40
     void ResetMessage()                // 0x464a50
     {
@@ -440,14 +442,17 @@ public:
     // 2026-12-15 (iteration 205 residue fix): the four car-method declarations that stood here (UpdateSteering 0x45ad40,
     // ApplySuspensionForces 0x45c400, SetupBrakes 0x45cb80, SetBrake 0x45da60) are withdrawn: they are defined as Car:: methods
     // (src/unk_45ad10.cpp), not CarObject methods, so the declarations were phantoms.
-    // fakematch: 2026-12-15 (iteration 205 residue fix): FUN_004a2440 0x4a2440 (winmain.cpp, a declaration-count reactor) is exact only with +6..+12
-    // symbols after the iteration-205 members; the residue is +10 real members: car.ini locations (interiorLoc..coDriverLoc 0xff4..0x1030,
-    // damageSpeedMin/Max 0x1080) and dashboard overlay values (0x1ed8..0x1f08), named from the CarIniView of src/unk_45e480.cpp.
+    // 2026-12-25 (iteration 361): a tag on the choice of ten data members (iteration 205) is in analysis/history/car.md: every member is declared now.
     // 2026-12-15 (iteration 210, Car plan step 5): the methods of the former partial Car view (include/unk_481390.h) that the
     // declarations above lack, each defined as Car:: (the PlaceAt overload taking a Vec3 is a call-site spelling of 0x45cc30,
     // used by src/unk_491fb0.cpp). Declaration lines as they stood there:
     void ResetState();
     void SetBrake(float a);
+    // 2026-12-25 (iteration 361): names ours. SetThrottle: CarInput::Update and AIDriver::SetCarPedals both need the copy that an argument makes.
+    void SetThrottle(float value) { throttle = value; }
+    // fakematch: 2026-12-25 (iteration 361): these two are needed by CarInput::Update alone (AIDriver::SetCarSteering writes the same pair and is exact either way).
+    void SetHandbrake(float value) { handbrake = value; }
+    void SetSteering(float value) { steerAnalog = value; analog = 1; }
     void SetReplayMode(int mode);
     void ClearDirt();
     void RespawnAtIndex(int index);
@@ -564,11 +569,7 @@ public:
     void Draw459270(class ViewManager* view, class DrawContext* context); // 0x459270
 #endif
     void DrawEnvironmentMap(class Camera* view, class DrawContext* context); // 0x459270
-    // fakematch: 2026-12-15 (iteration 210, Car plan step 5): the one-class switch moved two declaration-count reactors, FUN_004a2440 0x4a2440
-    // (winmain.cpp) and SaveGame::LoadSlot 0x44d6a0 (unk_44d260.cpp); unused-typedef probes: exact again with +14..+16 symbols (LoadSlot
-    // +6..+16). The residue is +14 real members named from the car views: contactTimer/effectsTimer/tracksTimer 0x1414 (Car::Update,
-    // W4_CarView), the gauge maxima 0x1f08..0x1f14 (CarIniView), the nine event words 0x1f2b0..0x1f2d0 (CarSoundView, CarDamageView,
-    // the respawn and light views) and CarSlot12's id/aux/timeout (CarSoundView's CrashSlot). Only the choice of this set is steered.
+    // 2026-12-25 (iteration 361): a tag on the choice of fourteen data members (iteration 210) is in analysis/history/car.md: every member is declared now.
 
     int setup[5];                      // 0x00: CarSetup values (default 2; +0x8 = 2 set by the ctor)
     float brakeFrontShare;             // 0x14: share of the brake torque on the front axle (selected from brakeBalance)
@@ -582,8 +583,8 @@ public:
     Wheel wheel[4];                    // 0x28: state 0x00 (vector ctor 0x4c11f4, dtor callback 0x46c420), stride 0x330
     CarSpring spring[4];               // 0xce8: state 0x01, per-wheel geometry (Car+0xd00 + n*0x34)
     Drivetrain drivetrain;             // 0xdb8: state 0x02 (0x1e8 bytes)
-    CarModelCache* modelCache;         // 0xfa0: borrowed (Game+0x139424) or new 0x3c
-    CarTextureCache* textureCache;     // 0xfa4: borrowed (arg a) or new 0x20
+    ModelCacheState* modelCache;       // 0xfa0: borrowed (Game+0x139424) or new 0x3c
+    TextureCacheState* textureCache;   // 0xfa4: borrowed (arg a) or new 0x20
     int ownsCaches;                    // 0xfa8
 #if 0 // 2026-12-16 (iteration 246): the lists hold the loader's Sprites (ModelFile::ReadMaterial `new Sprite`; ModelFile takes CarList<Sprite*>*)
     CarList<MaterialSprite*> materials;   // 0xfac: state 0x03 (dtor 0x49ad30)

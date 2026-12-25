@@ -1058,11 +1058,8 @@ int NetRace::GetHostState()
 // FUNCTION: RALLYTROPHY 0x4831c0
 // Per-frame network service: removes dropped players, sends the answer of the player check,
 // the host's player list, state, clock corrections and player check challenges.
-// 2026-12-09 iteration 122 (rung 3b): EXACT. Why it matches: the name is copied with memcpy into message.name and then
-// memcpy'd from message.name into player->unk1830 (the original's order: load name[0], store it into the message, load name[1];
-// the stack copy is then forwarded to the player stores), the host loop index is loop-local, plus the iteration-121 steering
-// tagged `fakematch:` below (do/while(0) chat wrapper for the cached zero register, one-use peer/id locals, int temps for the
-// BYTE message fields). Without any one of them: do/while 1939 bytes, peer 11 bytes, int temps 45 bytes, id 87 bytes differ.
+// 2026-12-25 (iteration 361): the removal test is one condition (`removalAllowed && m_removed.size() > 0`). With it the player check is a plain `if`; the
+// do/while(0) around it only supplied a block boundary that the nested form lacks. Previous lines: commit a957b479.
 // History: analysis/history/net_race.md
 void NetRace::ServiceNetwork()
 {
@@ -1081,26 +1078,23 @@ void NetRace::ServiceNetwork()
             removeQueue.resize(0);
         }
     }
-    if (removalAllowed) {
-        if (m_removed.size() > 0) {
-            Lock();
-            for (i = 0; i < m_removed.size(); i++) {
-                Player* player = m_removed[i];
-                std::vector<Player*>::iterator it;
-                for (it = m_players.begin(); it != m_players.end(); it++) {
-                    if (player == *it) {
-                        delete player;
-                        m_players.erase(it);
-                        break;
-                    }
+    if (removalAllowed && m_removed.size() > 0) {
+        Lock();
+        for (i = 0; i < m_removed.size(); i++) {
+            Player* player = m_removed[i];
+            std::vector<Player*>::iterator it;
+            for (it = m_players.begin(); it != m_players.end(); it++) {
+                if (player == *it) {
+                    delete player;
+                    m_players.erase(it);
+                    break;
                 }
             }
-            m_removed.resize(0);
-            Unlock();
         }
+        m_removed.resize(0);
+        Unlock();
     }
-    // fakematch: do/while(0) wrapper starts the original's cached zero register (xor ebp,ebp) at the player check guard
-    do { if (challengeReceived && m_hostPlayer && m_localPlayer) {
+    if (challengeReceived && m_hostPlayer && m_localPlayer) {
         MsgKeyResponse message;
         BufferDesc buffer;
         DWORD handle;
@@ -1116,7 +1110,7 @@ void NetRace::ServiceNetwork()
         peer->SendTo(m_hostPlayer->GetId(), &buffer, 1, 0, 0, &handle, 8);
         challengeReceived = 0;
         Unlock();
-    } } while (0);
+    }
     if (IsHost()) {
         Lock();
         for (unsigned int h = 0; h < m_players.size(); h++) {

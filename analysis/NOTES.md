@@ -12838,3 +12838,13 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - The tags in shared headers that called a declaration "chosen for the symbol count" are in analysis/history/headers.md: every one of these declarations is the real one now.
 - Tried and not possible with std::queue: a shared ClearSpeechQueue or Voice::Stop member in QueueSpeech (713 of 887 bytes).
 - LoadConfig's tie: settled by PropPoint's redundant copy constructor (2 symbols). SnowFall and Car::Car are exact at all 64 positions in this state, SetupDlgProc not at +9, 14, 27 to 45, 53 and 60.
+
+## Iteration 361 (2026-12-25, night)
+
+- **Hand-tuned spots, third round, race, game and menu files.** 89 `fakematch:` lines are left (98 before).
+- **CarInput::Update needs all its accessors together.** Iteration 359 tried CarSpring::Length() alone and dismissed it (1387 of 1393 bytes). With the setters for throttle, handbrake and steering and FloatBits as an inline function it is exact without a comma expression. So Length() has two users and no tag, and SetThrottle stands beside the existing SetBrake in AIDriver::SetCarPedals. Lesson: a failed test of one accessor says little while other tricks of the same function are still in place.
+- `a && b` and two nested ifs differ by a block boundary: NetRace::ServiceNetwork needed a do/while(0) only because of our nested form.
+- Car::DrawEnvironmentMap assigns the rows of a matrix whole; Stage::trackObj is a Car (TrackObj and TrackBody were views of it); LightColor4 and SceneColor are one class.
+- LoadConfig's tie was settled by these cleanups and two includes stage.cpp does not need. One more include of stage.cpp, race_scene.h, is not needed either; it stays for now because the tie would move, which is a choice for the count and is said here so that nobody takes it for evidence.
+- In reserve for the next tie: XformT in stage.cpp is X87XformT of x87_xform.h (6 symbols).
+- The normal link has 2058 functions in the original's order (2068 before): the new inline accessors changed the order of late functions. 98.62 % of the bytes are right wherever they stand.

@@ -314,7 +314,7 @@ void Player::CreateCar()
     }
 
     int a = g_detail.effects, b = g_detail.reflections, mode = 0, flag = 1, index;
-    CarTextureCache* setup;
+    TextureCacheState* setup;
     if (IsLocal()) { // 2026-12-24 (iteration 344): the accessor (was a copy of the member, tagged as steering). Previous lines: commit fe3d8011.
         index = g_detail.player;
         setup = &g_game->textures1; // 2026-12-15 (iteration 241): was `(CarTextureCache*)DAT_0056b0c8->textures1` (GameView BYTE array)

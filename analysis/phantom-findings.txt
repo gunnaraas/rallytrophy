@@ -16,7 +16,7 @@ src/model_file.cpp:97 [suspect] declared ModelReadMatrix::ModelReadMatrix, real 
 # folded: the address is a linker-folded shared body, not evidence of a phantom (see tools/phantoms.py)
 include/basis_matrix.h:8 [folded] declared BasisMatrix::~BasisMatrix, real Vec3::~Vec3 @0x402c90 (other class; folded address: 1-byte stub)
 include/bink_video.h:37 [folded] declared BinkVideo::EmptyStub, real RaceMode::Lock @0x48e660 (other class; folded address: 1-byte stub)
-include/car.h:436 [folded] declared Car::EmptyStub, real RaceMode::Lock @0x48e660 (other class; folded address: 1-byte stub)
+include/car.h:438 [folded] declared Car::EmptyStub, real RaceMode::Lock @0x48e660 (other class; folded address: 1-byte stub)
 include/cstr.h:6 [folded] declared CStr::CStr, real SampleHolder::SampleHolder @0x40c6f0 (other class; folded address: the class has its own definition with this body)
 include/game_mode_menu.h:14 [folded] declared GameModeMenu::Release, real RaceOptionsMenu::Release @0x43ff80 (other class; folded address: the class has its own definition with this body)
 include/game_mode_menu.h:18 [folded] declared GameModeMenu::Draw, real TrackSelectMenu::Draw @0x4414c0 (other class; folded address: 3-byte stub)

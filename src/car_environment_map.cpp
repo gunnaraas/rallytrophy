@@ -106,9 +106,7 @@ void Car::DrawEnvironmentMap(Camera* view, DrawContext* context)
     const float* mat = body->local.m;
     const float* in = (const float*)&p;
     float* out = &lv.position.x;
-    p.x *= 0.5f;
-    p.y *= 0.5f;
-    p.z *= 0.5f;
+    p *= 0.5f;
     ENV_TRANSFORM();
     s_context.ClearViews();
     EmptyFunction();
@@ -198,27 +196,14 @@ void Car::DrawEnvironmentMap(Camera* view, DrawContext* context)
         SceneTransform b;
         // 2026-12-15 (iteration 219, EH findings C): the original's unwind map (tools/ehcheck.py) has no `pad` / `tmp` objects; its states 2 / 3 are fwd / up
         // (Vec3, constructed after Slot24: EnvVec was a trivial stand-in) before m (4) and b (5). pad and tmp are gone, the code is the same bytes.
-#if 0
-        Vec3 pad;
-        Vec3 tmp; // fakematch: never read; stands in for the result local the original passed to CrossProduct (frame slot and unwind state)
-#endif
-        // 2026-12-15 (iteration 207): CrossProduct is the one declaration in include/cross_product.h (by value); the call
-        // keeps its shape through the address of the returned temporary (VC6 accepts it); it was (&tmp, up, fwd) on an EnvVec overload.
-        const Vec3* right = &(m.SetIdentity(), CrossProduct)(up, fwd);
-        m.m[0] = right->x;
-        m.m[1] = right->y;
-        m.m[2] = right->z;
-        m.m[4] = up.x;
-        m.m[5] = up.y;
-        m.m[6] = up.z;
-        m.m[8] = fwd.x;
-        m.m[9] = fwd.y;
-        m.m[10] = fwd.z;
+        // 2026-12-25 (iteration 361): the three axes are the rows of the matrix, assigned whole. Previous lines: commit a957b479 and analysis/history/car_environment_map.md.
+        m.SetIdentity();
+        m.Row(0) = CrossProduct(up, fwd);
+        m.Row(1) = up;
+        m.Row(2) = fwd;
         b = *frameSrc;
-        b.m[12] = lv.position.x;
-        b.m[13] = lv.position.y;
-        b.m[14] = lv.position.z;
-        lv.local = *(SceneTransform*)m.m;
+        b.position = lv.position;
+        lv.local = m;
         lv.local.Multiply(&b);
         lv.world = lv.local;
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetMatrix(lv.world.m, 1);`: commit f85f30c).

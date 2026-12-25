@@ -127,9 +127,7 @@ struct TrackVec {
     void push_back(const TrackPoint& x) { Insert(last, 1, &x); }
 };
 #endif
-// 2026-12-15 (iteration 231): m is a SceneTransform (was `float m[16];`).
-struct TrackBody { BYTE unk0[0x60]; SceneTransform m; };
-struct TrackObj { BYTE unk0[0x24]; TrackBody* body; };
+// 2026-12-25 (iteration 361): TrackObj and TrackBody were the Car and its CarBody (Car::body 0x24, CarBody::world 0x60). Previous lines: commit a957b479.
 #if 0 // 2026-12-15 (iteration 234): the Stage (see above)
 struct TrackOwner {
     BYTE unk0[0x9ec];

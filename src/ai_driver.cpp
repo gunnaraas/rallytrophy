@@ -787,8 +787,7 @@ void AIDriver::SetCarSteering(float steer)
 {
     float value = SteerToAxis(steer);
     Car* car = player->car;
-    car->steerAnalog = value;
-    car->analog = 1;
+    car->SetSteering(value);
 }
 
 // FUNCTION: RALLYTROPHY 0x49d4b0
@@ -798,8 +797,7 @@ void AIDriver::SetCarPedals()
     if (throttle > 1.0f) {
         throttle = 1.0f;
     }
-    float t = throttle;
-    car->throttle = t;
+    car->SetThrottle(throttle); // 2026-12-25 (iteration 361): was a local copy. Previous lines: commit a957b479.
     if (brake > 1.0f) {
         brake = 1.0f;
     }

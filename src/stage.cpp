@@ -3,7 +3,6 @@
 // 2026-12-14 (iteration 175, type B): one TU with the former unk_4137c0.cpp (SceneSetup::FUN_004137c0 0x4137c0): its only caller in .text is inside this Stage body and FlareKeys 0x4f3000 is referenced only inside it
 // (iteration 174). Blocker removed: TextureLoader was defined twice (unk_4758b0.h, unk_474c50.h; the old source renamed one copy), now once in include/texture_loader.h. The raw-offset SceneSetup view of the
 // Stage stays a separate class (it does not redefine Stage). Appended at its address position (after StageScene::LoadEffect 0x410720..0x4110c0).
-#include <string>
 #include "race.h"
 #include "net_session.h"
 #include "rallytrophy.h"
@@ -33,7 +32,6 @@
 // Stage::~Stage (0x40ebc0): releases all owned sub-objects. Layout: include/stage.h.
 // Stage grid cell population (0x40f390).
 #include "trail_queue.h"
-#include "stage_grid.h"
 #include "x87_xform.h"
 // StageScene::LoadEffect (0x410720): picks the river/waterfall/water material effect for a mesh by name.
 #include "car_particles.h"
@@ -65,7 +63,7 @@
 #include "model_file.h"
 #include "light.h"
 #include "fpu_control.h"
-#include "race_scene.h"
+#include "race_scene.h"            // 2026-12-25 (iteration 361): not needed here; without it LoadConfig is 6 bytes off (its symbol-count tie, NOTES iteration 361)
 #include "game_options.h"
 #include "stage_base.h"
 // 2026-12-23 (iteration 319): stage_record.h, unk_46eec0.h, unk_4af950.h and unk_4ba440.h: the constructor's real types.
@@ -820,7 +818,6 @@ Stage::Stage(int a, int b, int c, int d)
 // FUNCTION: RALLYTROPHY 0x414460
 // SYMBOL: ?size@?$vector@PAUResetPoint@@V?$allocator@PAUResetPoint@@@std@@@std@@QBEIXZ
 
-static inline void ReleaseEvent(const AmbientSound& event) { g_soundSystem->ReleaseSample(event.eventSample); }
 // FUNCTION: RALLYTROPHY 0x40ebc0
 // The body deletes the owned objects in the original's order; the member destruction that follows is generated
 // from the layout in stage.h (states 41..0, StageScene's destructor inlined with states 42-51).
@@ -861,14 +858,13 @@ Stage::~Stage()
     delete aiPath;
     // 2026-12-15 (iteration 237): ambientTrack / ambient / ambientCount / eventSample were sound15f8 / sounds15fc / soundCount1600 / sample
     if (ambientTrack) {
-        // fakematch: 2026-12-25 (iteration 357): a local used once (`ambientTrack->sample` in the call is 4 bytes off). The helper ReleaseSample that held it
-        // is written out: without its call the function has the inline budget that two extra tests of particleSprites had to supply.
-        Sample* sample = ambientTrack->sample;
-        g_soundSystem->ReleaseSample(sample);
+        // 2026-12-25 (iteration 361): through the accessor GetSample (include/sound.h). With it the helper ReleaseEvent of the events below is not needed
+        // either. Previous lines: commit a957b479 and analysis/history/stage.md.
+        g_soundSystem->ReleaseSample(ambientTrack->GetSample());
     }
     delete ambientTrack;
     for (int k = 0; k < ambientCount; k++) {
-        ReleaseEvent(ambient[k]);
+        g_soundSystem->ReleaseSample(ambient[k].eventSample);
     }
     delete[] ambient;
     delete[] paceNotes;   // 2026-12-15 (iteration 234): was signs24c8

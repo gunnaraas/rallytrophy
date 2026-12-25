@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 #include "trail_queue.h"
+#include "light.h"                  // SceneColor
 
 // 2026-12-15 (iteration 220): SceneVec / SceneMesh / SceneMeshes / SceneHolder were the stand-ins for the Stage's object vectors and ModelObject / MeshNode (include/model_object.h,
 // include/model_triangle_cache.h); Stage::sceneObjs / blockObjs use those now. Old text:
@@ -92,7 +93,7 @@ struct SceneDt4 { float v; ~SceneDt4() {} };
 // 2026-12-24 (iteration 341): SceneDt12 was Vec3 (StageSceneOut, src/unk_40c790.cpp, had the last use). Previous line: commit 14e29c31.
 // 2026-12-24 (iteration 340): the 16 and 20 bytes at 0x58 are two colours and an int (StageConfigLoader::particleColor, interiorWindowColor, lensFlare;
 // include/unk_411600.h). Previous lines (SceneDt16, SceneDt20): commit a683ae03.
-struct SceneColor { float v[4]; ~SceneColor() {} }; // r, g, b, a
+// 2026-12-25 (iteration 361): SceneColor is in include/light.h (was here a second time, without the subscript). Previous line: commit a957b479.
 enum StageWeather { // the stage ini's WeatherEffect; InitEnvironment 0x4137c0 creates RainEffect for 1 and SnowFall for 2 (names ours)
     WEATHER_NONE,
     WEATHER_RAIN,

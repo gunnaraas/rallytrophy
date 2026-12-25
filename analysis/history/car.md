@@ -200,3 +200,19 @@ include/car.h, four declarations withdrawn in the residue fix of 205:
     // fakematch: 2026-12-15 (iteration 205): these four real declarations are the residue that keeps FUN_004a2440 0x4a2440 (winmain.cpp)
     // exact after the iteration-205 members above (it needs +6..+12 symbols after them, see analysis/NOTES.md); a probe of unused typedefs found the residue.
 ```
+
+## include/car.h: two tags on the choice of data members, moved 2026-12-25 (iteration 361)
+
+Each said that a set of members was declared at that time because of the number of symbols it adds. All of them are plain typed members that the code uses, the fields around
+them have since been declared too, and FUN_004a2440 is SetupDlgProc, so no choice is left. Checked: every name below is declared in the class outside `#if 0` and used in src/.
+
+```
+    // fakematch: 2026-12-15 (iteration 205 residue fix): FUN_004a2440 0x4a2440 (winmain.cpp, a declaration-count reactor) is exact only with +6..+12
+    // symbols after the iteration-205 members; the residue is +10 real members: car.ini locations (interiorLoc..coDriverLoc 0xff4..0x1030,
+    // damageSpeedMin/Max 0x1080) and dashboard overlay values (0x1ed8..0x1f08), named from the CarIniView of src/unk_45e480.cpp.
+    // fakematch: 2026-12-15 (iteration 210, Car plan step 5): the one-class switch moved two declaration-count reactors, FUN_004a2440 0x4a2440
+    // (winmain.cpp) and SaveGame::LoadSlot 0x44d6a0 (unk_44d260.cpp); unused-typedef probes: exact again with +14..+16 symbols (LoadSlot
+    // +6..+16). The residue is +14 real members named from the car views: contactTimer/effectsTimer/tracksTimer 0x1414 (Car::Update,
+    // W4_CarView), the gauge maxima 0x1f08..0x1f14 (CarIniView), the nine event words 0x1f2b0..0x1f2d0 (CarSoundView, CarDamageView,
+    // the respawn and light views) and CarSlot12's id/aux/timeout (CarSoundView's CrashSlot). Only the choice of this set is steered.
+```
