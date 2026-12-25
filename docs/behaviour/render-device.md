@@ -31,7 +31,7 @@ Slots not listed are never called by the game.
 | 0xa8 | SetDepthFunc | 4 less or equal, 8 always |
 | 0xb0, 0xb8 | ResetWorldMatrix, SetWorldMatrix | |
 | 0xc0 | SetCameraMatrix | **camera to world**; the device inverts it |
-| 0xc8, 0xcc | SetOrtho, SetPerspective | perspective: vertical field of view in radians, aspect, near, far, flag |
+| 0xc8, 0xcc | SetOrtho, SetPerspective | perspective: field of view in radians (it acts on the width, see below), aspect, near, far, flag |
 | 0xd0 | SetupFrustum | |
 | 0xe4, 0xe8 | GetViewMatrix, GetMatrixB | world to camera; camera to world |
 | 0xf4, 0xf8 | ProjectPoint, ClipToScreen | name tags, sun |

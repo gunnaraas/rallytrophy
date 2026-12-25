@@ -53,7 +53,7 @@ Reader: Car::LoadCarIni 0x462350, checksum required. Keys: `CarIniKeys` (100). F
 | `BrakeBalance` | 3 floats | brakeBalance | front share of the brake torque for setup 0, 2, 4; setups 1 and 3 take the mean (0x466590) |
 | `BrakeTorque`, `HandBrakeTorque` | float | brakeTorque, handBrakeTorque | N m |
 | `SteeringSpeeds` | 2 floats | steeringSpeeds[0..1] | speed of the digital steering near the centre, and at full lock |
-| `SteeringLimit` | float | steeringLimit, steeringReduction | m/s of the full reduction; share by which the lock is reduced then (0.4 = 40 %) |
+| `SteeringLimit` | float | steeringLimit, steeringReduction | read and stored, but nothing uses them: no effect |
 | `SteeringReduction` | float | as above | as above |
 | `TireTurnAngleIn` | float | tireTurnAngleIn, tireTurnAngleOut | degrees, stored in radians; times 0.75 .. 1.25 for steering setup 0..4 (0x466610) |
 | `TireTurnAngleOut` | float | as above | as above |
@@ -90,7 +90,7 @@ Reader: Car::LoadCarIni 0x462350, checksum required. Keys: `CarIniKeys` (100). F
 | `FrontFlareSharpness`, `RearFlareSharpness`, `BrakeFlareSharpness` | float | flare[0..3].exponent | exponent of the falloff with the view angle |
 | `ReverseFlareSharpness` | float | as above | as above |
 | `FrontFlareAlphaMin`, `RearFlareAlphaMin`, `BrakeFlareAlphaMin`, `ReverseFlareAlphaMin` | float | flare[0..3].bias | smallest alpha |
-| `InteriorLoc`, `BumperLoc`, `HoodLoc` | 3 floats | interiorLoc, bumperLoc, hoodLoc | m, camera positions; InteriorLoc goes to CameraTable::presets[8] |
+| `InteriorLoc`, `BumperLoc`, `HoodLoc` | 3 floats | interiorLoc, bumperLoc, hoodLoc | m, camera positions; InteriorLoc goes to CameraTable::presets[8], BumperLoc to [7], HoodLoc to [6] |
 | `DriverLoc`, `CoDriverLoc` | 3 floats | driverLoc, coDriverLoc | m, seats |
 | `DriverType` | int | driverType | digit of data/drivers/driver<N>/ (one digit only) |
 | `FFFrictionNominalLoad`, `FFCenteringNominalLoad` | float | ffFrictionNominalLoad, ffCenteringNominalLoad | N, load that gives force feedback factor 1 |

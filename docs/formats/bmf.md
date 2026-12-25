@@ -84,7 +84,7 @@ Behind the part record, by the tag of the chunk:
 - Light: when `rangeUsed` is 0, which is so in all files, the range is 10000. `theta` 2.25 and `phi` 0.187 of the spot lights do not follow the Direct3D rule
   that theta is the smaller cone.
 - CAMERA2: the axes are exchanged after reading: new row 1 = old row 2, new row 2 = minus old row 1. CAMERA takes the rows as they are.
-  `turning`: not 0 = the camera follows the car; 0 = it keeps its direction and is chosen only when the car is in its picture. Its `far` is the greatest distance to the car.
+  `turning`: not 0 = the camera follows the car; 0 = it keeps its direction and is chosen only when the car is in a cone of 45° (with 3 m to spare) before it. Its `far` is the greatest distance to the car.
 
 The first characters of the name are flags (0x4af890): a leading `_` alone sets 0x20. Otherwise three leading digits are one **decimal** number (`012` = 12 = 8 + 4):
 

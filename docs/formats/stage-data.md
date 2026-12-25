@@ -84,7 +84,7 @@ Reader: `AiPath::Load` 0x49faf0. Our reader: `aipath.py`, 10 files (the arcade c
 | i32 | segmentCount | equal to nodeCount; the game does not check this, and it needs at least 1 |
 | 40 bytes each | segments | i32 brakingAllowed, float curve, vec3 control[2], float offsetControl0, offsetControl1 |
 
-The line is closed (`LinkSegments` 0x49fd50): segment i goes from node i to node i + 1 as a Bezier curve with the two control points; the offset of
+The line is closed (`LinkSegments` 0x49fd50): segment i goes from node i to node i + 1 as a Catmull-Rom curve (0x4a7f30) **through** the two control points; the offset of
 the racing line from the middle runs the same way with its own two controls. `brakingAllowed` holds for the whole segment. `curve` is
 0 .. 97.6; values above 70 count as sharp.
 
