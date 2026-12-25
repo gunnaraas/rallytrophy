@@ -221,7 +221,7 @@ void StageSign::Step(int dt)
         if (it->ghosted != 0 || !a->CollideWith(b, 1)) continue;
         hits++;
         // 2026-12-19 (iteration 274): Car::stageRef.hits (previous line `car->stageRef.unk14f4++;`: commit 893319e).
-        // 2026-12-25 (iteration 355): CountHit: with the member written here the force sums below have the other operand order (6 bytes). Previous line: commit 97095b5e.
+        // 2026-12-25 (iteration 355): CountHit: with the member written here the force sums below have the other operand order (6 bytes). Previous line: commit de751bd2.
         car->CountHit();
     }
     if (hits) {

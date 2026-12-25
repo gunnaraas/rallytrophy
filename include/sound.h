@@ -4,7 +4,7 @@
 #ifndef SOUND_H
 #define SOUND_H
 
-#include <deque>
+#include <queue>
 #include "scene_object.h"
 
 /* Miles Sound System API (mss32.dll). No SDK headers are used; these are
@@ -99,7 +99,7 @@ struct DeviceInfo {
     HPROVIDER provider; // 0x4
 };
 
-// 2026-12-25 (iteration 355): Vector3 was the Vec3 and Matrix the SceneTransform (with Transpose3x3). Previous lines: commit 97095b5e.
+// 2026-12-25 (iteration 355): Vector3 was the Vec3 and Matrix the SceneTransform (with Transpose3x3). Previous lines: commit de751bd2.
 
 // A loaded sample, shared by reference count (0x2c bytes).
 // original: FUN_00498ec0 (allocation, fields), FUN_00499340 (release)
@@ -192,6 +192,7 @@ struct SoundSource {
 };
 
 struct SpeechItem { // queued speech sample (8 bytes)
+    SpeechItem(Sample* s, int* d) : sample(s), done(d) {}
     Sample* sample; // 0x0
     int* done;      // 0x4: set to 1 when the sample starts
 };
@@ -275,7 +276,9 @@ public:
     // 0x258: guarded by m_lock, which PlayNextSpeech takes on the Miles thread. volatile: StopSpeech's clear stays
     // after the queue flush, before the unlock's push (a plain store is scheduled below it).
     volatile int m_speechPriority;
-    std::deque<SpeechItem> m_speechQueue; // 0x25c
+    // 2026-12-25 (iteration 356): a std::queue, was a std::deque. 0x4985b0 stands directly behind the constructor, the place of the implicit ~queue (a ~deque is a
+    // template member and comes behind the last function), and pop_front 0x49b000 and _Buyback 0x49b380 stand where queue::pop asks for them. Previous lines: commit 6ddca828.
+    std::queue<SpeechItem> m_speechQueue; // 0x25c
     int m_volume;                        // 0x28c
     int m_volumeDirty;                   // 0x290
     CRITICAL_SECTION m_lock;             // 0x294

@@ -5,6 +5,10 @@
 // 2026-12-14 (iteration 184): the `#define private public` / `#undef private` pair around the include is removed (VC6 accepts &std::string::_Tidy without it); with the hack <string> suppressed the ctype<wchar_t>::id guard/atexit pair (ends this TU at 0x409640/0x409660), now our object has it.
 // 2026-12-22 (iteration 304): <string> ahead of rallytrophy.h (so ahead of <windows.h>): the std::string members whose bodies are compiled last then end
 // with string::_Copy (try / catch, ebp frame) right before operator+ 0x408fd0, which makes operator+ exact (see there). Previous line: commit f290d75b.
+// 2026-12-25 (iteration 356): <math.h> in front of the standard library: only with its inline functions there does the compiler emit this file's inline and template
+// functions in the original's order (analysis/linking.md, "What decides the order behind the last function").
+#include <windows.h>
+#include <math.h>
 #include <string>
 #include "rallytrophy.h"
 #include "config_type.h"
@@ -175,10 +179,7 @@ void Config::ParseString(ConfigStringEntry* entry)
 
 
 // 2026-12-24 (iteration 343): g_erase, a pointer that forced std::string::erase, is gone: the code above calls it. Previous lines: commit 34835ac4.
-// _Tidy must be compiled before file_error's constructor (see 0x409390). A direct reference from this file's own
-// code puts it in the first group of late instances; the references that inlined string code makes do not.
-// What the original source did to get the same order is unknown.
-void (std::string::*const g_tidy)(bool) = &std::string::_Tidy;
+// 2026-12-25 (iteration 356): the pointer g_tidy, which forced std::string::_Tidy, is gone: nothing depends on it any more. Previous lines: commit 6ddca828.
 
 // FUNCTION: RALLYTROPHY 0x405aa0
 // SYMBOL: ??0file_error@@QAE@ABV0@@Z
@@ -552,24 +553,22 @@ const ConfigVector4& Config::GetVector4(const char* key)
 // file_error::~file_error
 
 // FUNCTION: RALLYTROPHY 0x409670
-inline ConfigEntry::ConfigEntry()
-{
-    m_assigned = 0;
-}
+// SYMBOL: ??0ConfigEntry@@QAE@XZ
+// 2026-12-25 (iteration 356): inline in include/rallytrophy.h.
 
-// The destructors of the entries that Define creates (vtables 0x4e136c..0x4e1384). The five ConfigValue types without a string share ConfigEntry's.
+// The destructors of the entries that Define creates (vtables 0x4e136c..0x4e1384). The five types without a string share ConfigEntry's.
 // 2026-12-24 (iteration 343): were NamedHolder / NamedDerived in unk_409690.cpp. Previous lines: commit 34835ac4.
 // FUNCTION: RALLYTROPHY 0x409690
 // SYMBOL: ??1ConfigEntry@@UAE@XZ
 
 // FUNCTION: RALLYTROPHY 0x4096e0
-// SYMBOL: ??_G?$ConfigValue@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@$0A@@@UAEPAXI@Z
+// SYMBOL: ??_GConfigStringEntry@@UAEPAXI@Z
 
 // FUNCTION: RALLYTROPHY 0x409700
 // SYMBOL: ??_GConfigEntry@@UAEPAXI@Z
 
 // FUNCTION: RALLYTROPHY 0x409720
-// SYMBOL: ??1?$ConfigValue@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@$0A@@@UAE@XZ
+// SYMBOL: ??1ConfigStringEntry@@UAE@XZ
 
 // The table of the CRC-16 of the config files' checksum line (polynomial 0x1021, most significant bit first).
 unsigned short g_crcTable[256] = {   // 0x4f2c10

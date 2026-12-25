@@ -1,0 +1,21 @@
+// Declarations of VC6's <queue>, as far as the game uses it (tools/ci.py, check "compile").
+#ifndef CI_QUEUE
+#define CI_QUEUE
+#include <deque>
+
+namespace std {
+
+template<class T, class Container = deque<T> > class queue { // 0x30 bytes with a deque
+public:
+    bool empty() const;
+    unsigned int size() const;
+    T& front();
+    T& back();
+    void push(const T& value);
+    void pop();
+protected:
+    Container c;
+};
+
+}
+#endif

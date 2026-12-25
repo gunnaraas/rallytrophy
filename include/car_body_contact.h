@@ -55,7 +55,7 @@ struct CHit {                   // 0x50-byte contact record (array at body+0x238
 Vec3 operator*(float k, const Vec3& v); // 0x420430
 #endif
 
-// 2026-12-25 (iteration 355): CPlane was the FrustumPlane. Previous lines: commit 97095b5e.
+// 2026-12-25 (iteration 355): CPlane was the FrustumPlane. Previous lines: commit de751bd2.
 
 // 2026-12-24 (iteration 336): Tri3 is in include/unk_41d7d0.h. Previous lines: commit f36ec135.
 

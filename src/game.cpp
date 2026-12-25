@@ -34,6 +34,14 @@
 #include "bitmap_ops.h"
 #include "config_type.h"
 #include "game_options.h"
+
+// 2026-12-25 (iteration 358): private to this file; was in include/game.h. Previous lines: commit 0f928b69.
+// One menu music set (0x10 bytes, table at 0x4f7ae8): the tracks are played in turn.
+struct MusicSet {
+    int count;                         // 0x00: number of tracks in use
+    int current;                       // 0x04: next track
+    const char* tracks[2];             // 0x08
+};
 #include <math.h>
 #include <memory>
 #include <stdlib.h>
@@ -3120,7 +3128,4 @@ void Game::DrawBarSteps(float x, float y, float size, float step, int count)
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
 RaceSession::~RaceSession() {}
 void RaceSession::EmptyStub() {}
-ReplayFiles::ReplayFiles() {}
-ReplayFiles::~ReplayFiles() {}
-SaveGame::SaveGame() {}
-SaveGame::~SaveGame() {}
+// 2026-12-25 (iteration 356): the empty constructors and destructors of ReplayFiles and SaveGame are in their own files. Previous lines: commit 6ddca828.

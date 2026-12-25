@@ -6,6 +6,7 @@
 #include "net_session.h"
 #include "rallytrophy.h"
 #include "rec_pool.h"
+#include "format_decimal.h"
 #include "car_state.h"
 
 

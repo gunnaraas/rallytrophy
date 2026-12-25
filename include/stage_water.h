@@ -3,7 +3,7 @@
 #ifndef STAGE_WATER_H
 #define STAGE_WATER_H
 // 2026-12-24 (iteration 345): the empty constructor and destructor: each global has an empty initialiser pair (0x410470..). Previous line: commit e4b59d99.
-// 2026-12-25 (iteration 355): EffectUV was the Vec2. Previous lines: commit 97095b5e.
+// 2026-12-25 (iteration 355): EffectUV was the Vec2. Previous lines: commit de751bd2.
 extern Vec2 g_waterfallScale1, g_waterfallScale2, g_waterfallSpeed1, g_waterfallSpeed2;  // waterfall layers: scale1, scale2, speed1, speed2 [0x508438, 0x508430, 0x508428, 0x508420]
 extern Vec2 g_river1Scale, g_river1Speed;  // river1 scale, speed [0x508418, 0x508410]
 extern Vec2 g_river2Scale, g_river2Speed;  // river2 scale, speed [0x508408, 0x508400]

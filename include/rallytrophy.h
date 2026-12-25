@@ -681,9 +681,8 @@ struct ConfigKey {
 // original: FUN_00409670 (constructor), FUN_004076c0 (allocation sizes).
 class ConfigEntry {
 public:
-    ConfigEntry();
+    ConfigEntry() { m_assigned = 0; } // 0x409670
     virtual ~ConfigEntry() {}
-    void SetType(int type) { m_type = type; }
 
     std::string m_name; // 0x4
     int m_type;         // 0x14: 1 = integer
@@ -700,18 +699,38 @@ public:
 // 2026-12-24 (iteration 341): the empty constructor: Stage::Stage 0x40c9b0 builds Stage::splashColor with the array constructor helper.
 struct ConfigVector4 { ConfigVector4() {} ~ConfigVector4() {} float values[4]; };
 
-template<class T, int Type> class ConfigValue : public ConfigEntry {
+// 2026-12-25 (iteration 356): ordinary classes, were a template ConfigValue<T, Type>: the original has their destructors (0x4096e0, 0x409720) behind the guard of config.cpp, where
+// the members of classes of the precompiled header stand; template members stand in front of it. The setter SetType, which only their constructors called, is gone. Previous lines: commit 6ddca828.
+class ConfigStringEntry : public ConfigEntry {
 public:
-    ConfigValue() { SetType(Type); }
-    T m_value; // 0x1c; scalar/vector storage is not initialized by Define.
+    ConfigStringEntry() { m_type = 0; } // CONFIG_STRING
+    std::string m_value; // 0x1c
 };
-
-typedef ConfigValue<std::string, 0> ConfigStringEntry;
-typedef ConfigValue<int, 1> ConfigIntEntry;
-typedef ConfigValue<float, 2> ConfigFloatEntry;
-typedef ConfigValue<Vec2, 3> ConfigVector2Entry;
-typedef ConfigValue<Vec3, 4> ConfigVector3Entry;
-typedef ConfigValue<ConfigVector4, 5> ConfigVector4Entry;
+class ConfigIntEntry : public ConfigEntry {
+public:
+    ConfigIntEntry() { m_type = 1; } // CONFIG_INT
+    int m_value; // 0x1c; a number is not initialized by Define
+};
+class ConfigFloatEntry : public ConfigEntry {
+public:
+    ConfigFloatEntry() { m_type = 2; } // CONFIG_FLOAT
+    float m_value; // 0x1c
+};
+class ConfigVector2Entry : public ConfigEntry {
+public:
+    ConfigVector2Entry() { m_type = 3; } // CONFIG_VECTOR2
+    Vec2 m_value; // 0x1c
+};
+class ConfigVector3Entry : public ConfigEntry {
+public:
+    ConfigVector3Entry() { m_type = 4; } // CONFIG_VECTOR3
+    Vec3 m_value; // 0x1c
+};
+class ConfigVector4Entry : public ConfigEntry {
+public:
+    ConfigVector4Entry() { m_type = 5; } // CONFIG_VECTOR4
+    ConfigVector4 m_value; // 0x1c
+};
 
 class Config {
 public:
@@ -750,7 +769,7 @@ const char* GetLanguageInitials(int index);
 const char* GetText(int index); /* text by index */
 int GetLanguage(void);
 // 2026-12-25 (iteration 357): the x87 control word functions are declared once, in include/fpu_control.h; g_installPath and g_renderPluginLoader
-// are private to src/winmain.cpp. Previous lines: commit c18448e0.
+// are private to src/winmain.cpp. Previous lines: commit 6ddca828.
 void LoadLanguageList(void);
 extern unsigned char g_productKeyBlob[20]; /* stored product key blob (4 x {xor byte, 4 data bytes}) */  // 0x56b0d8
 const char* GetProductKey(void);

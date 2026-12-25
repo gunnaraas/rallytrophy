@@ -21,7 +21,7 @@ public:
     int Step(class RenderDevice* device);
     List<Texture*> textures;
     // 2026-12-15 (iteration 228): Stage::Stage (src/unk_40c790.cpp, not renamed this round) sets it as `texCache.unk14 = 1`.
-    int enableAlpha;                   // 2026-12-25 (iteration 355): the second name unk14 is gone. Previous line: commit 97095b5e.
+    int enableAlpha;                   // 2026-12-25 (iteration 355): the second name unk14 is gone. Previous line: commit de751bd2.
     int flags;
     int detail;
 };

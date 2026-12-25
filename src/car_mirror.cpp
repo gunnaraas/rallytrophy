@@ -11,6 +11,7 @@
 #include "car_particles.h"
 #include "skid_marks.h"
 #include "car_mirror.h"
+#include "view_frustum.h"
 
 // The mirror rectangle in 1024x768 units (x, y, width, height), file-scope statics with an empty
 // destructor. original: 0x464ab0..0x464b40

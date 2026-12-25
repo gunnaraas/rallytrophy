@@ -77,12 +77,6 @@ public:
     float attenuation[2];              // 0x18: "SfxNNAttenuation" (near, far)
 };
 
-// One menu music set (0x10 bytes, table at 0x4f7ae8): the tracks are played in turn.
-struct MusicSet {
-    int count;                         // 0x00: number of tracks in use
-    int current;                       // 0x04: next track
-    const char* tracks[2];             // 0x08
-};
 // 2026-12-24 (iteration 343): g_musicSets is declared in its only user, src/unk_4303e0.cpp.
 
 class Game {

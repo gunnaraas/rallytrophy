@@ -42,10 +42,9 @@ extern NetRace* DAT_00501450;
 // 2026-12-23 (iteration 322): ReplayPath is retired, Load uses std::string. Previous lines: commit 0ef44b3d.
 
 // FUNCTION: RALLYTROPHY 0x403c90
-void* LoadScreen::Self()
-{
-    return this;
-}
+// 2026-12-25 (iteration 356): the empty constructor stands in front of the class's first function; was a stand-in, LoadScreen::Self. Previous lines: commit 6ddca828.
+ReplayFiles::ReplayFiles() {}
+ReplayFiles::~ReplayFiles() {}
 
 // Opaque types for the replay loader (savegame/replay<n>.dat).
 // 2026-12-15 (iteration 227): ReplayFile is File (rallytrophy.h: ctor 0x4a4e00, dtor 0x4a4d90, Read 0x4a5e00, Close 0x4a5d00); the two

@@ -2,7 +2,7 @@
 // 2026-12-14 (TU merge): input_mouse.cpp, input_static_init.cpp and input_deque.cpp merged in, markers in address order. Evidence: the mouse code 0x4b6d00-0x4b6d60 and the _$E stubs 0x4b6dc0-0x4b6e00 sit between this file's 0x4b6c10 and 0x4b6e10 (interleave); the key queue 0x57bc28 (g_keyboardCharacterQueue) is referenced from the initialisers, the hook 0x4b6f90 and the deque COMDATs 0x4b73c0-0x4b7490. `#pragma inline_depth(0)` is restored right after the queue definition (left on, it changes the constructors' inlining; in a file's last position the hook inlines differently); the _$E anchors were rebound with renum.py (E5->E28 by reloccheck after renum.py bound a look-alike stub, E2->E25, E4->E27) and E3->E26 by hand (the atexit thunk, same bytes; renum.py could not match it). Not merged: unk_4b7390.cpp (ClearKeys 0x4b7390 and 0x4b73b0 use the same input state, and the deque COMDATs sit between them and Timer 0x4b7520; the rest of that file is likely a separate TU, lead for a later split). All 16 functions exact, no byte changes.
 // 2026-12-14: ClearKeys 0x4b7390 and FUN_004b73b0 (former unk_4b7390.cpp) moved in: they use the same key-state objects 0x57ba28/0x57bc58 and sit between the hook 0x4b6f90 and the deque COMDATs 0x4b73c0.. (interleave with input.cpp).
 #include "rallytrophy.h"
-#include <deque>
+#include <queue>
 
 // 2026-12-25 (iteration 349): private to this file; were in include/rallytrophy.h. Previous lines: commit 136fa465.
 extern int g_keyRepeatEnabled;  // 0x57bc58
@@ -20,7 +20,7 @@ int g_textInputEnabled;  // 0x57bc5c
 int g_keyRepeatEnabled;  // 0x57bc58
 
 // The original callback stores translated character input in a global deque.
-extern std::deque<unsigned char> g_keyboardCharacterQueue;
+extern std::queue<unsigned char> g_keyboardCharacterQueue;
 
 LRESULT CALLBACK KeyboardHookProc(int code, WPARAM key, LPARAM flags);
 
@@ -30,10 +30,9 @@ inline assertion_error::assertion_error(const std::string& what)
 }
 
 
-// Keep the shared VC6 deque constructor out of the startup initializer.
-#pragma inline_depth(0)
-std::deque<unsigned char> g_keyboardCharacterQueue;
-#pragma inline_depth()
+// 2026-12-25 (iteration 356): a std::queue, was a std::deque under `#pragma inline_depth(0)`: 0x4b73c0 and 0x4b7490 are queue's own constructor and destructor
+// with the deque's expanded in them. Previous lines: commit 6ddca828.
+std::queue<unsigned char> g_keyboardCharacterQueue;
 unsigned char g_keyStates[0x100];  // 0x57bb28
 unsigned char g_keyPressed[0x100];  // 0x57ba28
 
@@ -146,7 +145,7 @@ LRESULT CALLBACK KeyboardHookProc(int code, WPARAM key, LPARAM flags)
             }
             if (ch) {
             push:
-                g_keyboardCharacterQueue.push_back((unsigned char)ch);
+                g_keyboardCharacterQueue.push((unsigned char)ch);
             }
         }
     }
@@ -167,11 +166,11 @@ void SetKeyRepeatEnabled(int value)
 }
 
 // FUNCTION: RALLYTROPHY 0x4b73c0
-// SYMBOL: ??0?$deque@EV?$allocator@E@std@@@std@@QAE@ABV?$allocator@E@1@@Z
+// SYMBOL: ??0?$queue@EV?$deque@EV?$allocator@E@std@@@std@@@std@@QAE@ABV?$allocator@E@1@@Z
 
 // FUNCTION: RALLYTROPHY 0x4b73f0
 // SYMBOL: ?_Growmap@?$deque@EV?$allocator@E@std@@@std@@IAEPAPAEI@Z
 
 // FUNCTION: RALLYTROPHY 0x4b7490
-// SYMBOL: ??1?$deque@EV?$allocator@E@std@@@std@@QAE@XZ
+// SYMBOL: ??1?$queue@EV?$deque@EV?$allocator@E@std@@@std@@@std@@QAE@XZ
 

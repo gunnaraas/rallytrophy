@@ -121,7 +121,6 @@ public:
     int idx[18];                       // 0xd0
 };
 #endif
-#include "view_frustum.h"
 
 // DynamicMesh: include/dynamic_mesh.h (2026-12-14, iteration 175).
 

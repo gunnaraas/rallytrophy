@@ -3,6 +3,7 @@
 // Formerly src/unk_4ba5f0.cpp.
 #include <string>
 #include "light.h"
+#include "view_frustum.h"
 #include "rallytrophy.h"
 #include <math.h>
 #include <string.h>
@@ -77,7 +78,7 @@ void ViewFrustum::Init(RenderDevice* device)
 }
 
 // A vector with an empty destructor and the out-of-line operator- (0x414330): the live copy gives the original its EH frame.
-// 2026-12-25 (iteration 355): FrVec was the Vec3. Previous lines: commit 97095b5e.
+// 2026-12-25 (iteration 355): FrVec was the Vec3. Previous lines: commit de751bd2.
 // 2026-12-15 (iteration 230): FrVec::operator- retired (it was 0x414330, Vec3::operator-); TestSphereMargin uses `Vec3 pt(b->c); ... Vec3 dv = pt - *(const Vec3*)(cam + 12);`, exact (a three-float Vec3 constructor for pt is 19 bytes off). Old line:
 #if 0
 struct FrVec { float x, y, z; ~FrVec() {} FrVec operator-(const FrVec& o) const; };

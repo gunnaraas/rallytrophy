@@ -242,7 +242,7 @@ inline void XformT(float* o, const float* p, const float* m, const float* t)
     }
 }
 
-// 2026-12-25 (iteration 355): one type on the SceneSphere for Sph and SphC (four floats each). Previous lines: commit 97095b5e.
+// 2026-12-25 (iteration 355): one type on the SceneSphere for Sph and SphC (four floats each). Previous lines: commit de751bd2.
 // LEAD (2026-12-25, iteration 355): one test for both, or SceneSphere::Contains 0x414370 expanded: with that function's body the second test has its sum in the
 // other operand order (6 of 6021 bytes), the first one needs three floats (a Vec3: 1698 bytes); as free functions both fail.
 struct CollideSphere : SceneSphere {

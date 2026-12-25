@@ -9,10 +9,10 @@
 #include "tri_collector.h"
 
 // A vertex of a collision triangle (position at +0x04).
-// 2026-12-25 (iteration 355): CollVertex was the TVert. Previous lines: commit 97095b5e.
+// 2026-12-25 (iteration 355): CollVertex was the TVert. Previous lines: commit de751bd2.
 
 // A collision triangle of the track surface, as far as the rain reads it.
-// 2026-12-25 (iteration 355): CollTri was the Tri. Previous lines: commit 97095b5e.
+// 2026-12-25 (iteration 355): CollTri was the Tri. Previous lines: commit de751bd2.
 
 // std::vector<CollTri*> whose erase(first, last) the original calls out of line (0x484380).
 // 2026-12-15 (iteration 233): renamed CollTriVector (was TriVector): TriVector is the std::vector<Tri*> of TriCollector (include/unk_418570.h), of
@@ -49,7 +49,7 @@ struct RainSplash {
 
 // The track-query block (0x48-0x7c of the weather effects): one member object whose constructor body sets the
 // kind, so that store lands between the vector init and the EH state of the completed member.
-// 2026-12-25 (iteration 355): TrackQuery was the TriCollector. Previous lines: commit 97095b5e.
+// 2026-12-25 (iteration 355): TrackQuery was the TriCollector. Previous lines: commit de751bd2.
 // 2026-12-22 (iteration 310): the setters of a query, as TriCollector::SetSphere / SetBox. SetBox stores per component: `queryMin = lo; queryMax = hi;`
 // gives RainEffect::Update 3330 bytes against 3324 (a frame 0x18 larger).
 // 2026-12-24 (iteration 343): as TriCollector::Reset: the setter is a second inline site, so clear() calls vector::erase (was the class CollTriVector).

@@ -64,6 +64,10 @@ struct RelayResults {
     int times[10];
 };
 
+// 2026-12-25 (iteration 356): from src/game.cpp. Previous lines: commit 6ddca828.
+SaveGame::SaveGame() {}
+SaveGame::~SaveGame() {}
+
 // original: FUN_0044d260
 // FUNCTION: RALLYTROPHY 0x44d260
 // The itoa buffer is `char buf[2]` at function scope (original slot map); per-branch `RaceMode* race` locals.

@@ -31,7 +31,7 @@ Camera::~Camera()
 // 2026-12-15 (iteration 236): was `// SYMBOL: ??_GViewObject@@UAEPAXI@Z` (ViewObject is Camera).
 
 // LEAD (2026-12-25, iteration 350): basis.Row(1) / Row(2) as Vec3 instead of this view: UpdateBasis is 12 of 223 bytes off.
-// 2026-12-25 (iteration 355): ViewVector was the MatrixRow of the SceneTransform. Previous lines: commit 97095b5e.
+// 2026-12-25 (iteration 355): ViewVector was the MatrixRow of the SceneTransform. Previous lines: commit de751bd2.
 
 // asm-kept: the cross product is the original's hand-written x87 block (fsubp st(5) schedule; same as W7_CROSS).
 // FUNCTION: RALLYTROPHY 0x4b78f0

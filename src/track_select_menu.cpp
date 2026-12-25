@@ -286,6 +286,7 @@ public:
 #include "hit_rects.h"
 #include "game_options.h"
 #include "rec_pool.h"
+#include "format_decimal.h"
 #include "game_state.h"
 ConfigKey g_rallyMenuKeys[16] = {   // 0x4f94d8
     { "CountryText_UpperLeft", CONFIG_VECTOR2 },

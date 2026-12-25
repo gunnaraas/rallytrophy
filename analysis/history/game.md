@@ -142,7 +142,7 @@ Moved unchanged from the comment above the function.
 // `count = count - rally + 1;` (identical). Worse: `return -1;` for the state-99 exit (1828 / 1348).
 ```
 
-## Retired fakematch tags (2026-12-25 (iteration 357); previous code: commit c18448e0)
+## Retired fakematch tags (2026-12-25 (iteration 357); previous code: commit 6ddca828)
 
 include/race.h, GameView (in `#if 0`):
 

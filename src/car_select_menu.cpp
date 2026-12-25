@@ -1059,12 +1059,9 @@ int CarSelectMenu::IsOddCar(int car)
     return available;
 }
 
-// 2026-12-25 (iteration 354): private to this file; was in include/car_select_menu.h. Previous lines: commit 136fa465.
-
 // FUNCTION: RALLYTROPHY 0x4242f0
 // SYMBOL: ??A?$vector@PAVUIRect@@V?$allocator@PAVUIRect@@@std@@@std@@QAEAAPAVUIRect@@I@Z
-// std::vector<UIRect*>::operator[], the real template instance.
-// 2026-12-25 (iteration 355): PtrArray::At was a hand-written copy of it. Previous lines: commit 97095b5e.
+// 2026-12-25 (iteration 356): std::vector<UIRect*>::operator[], which this file emits; the stand-in PtrArray::At is gone. Previous lines: commit 6ddca828.
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
 // 2026-12-24 (iteration 343): StageScreen::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).

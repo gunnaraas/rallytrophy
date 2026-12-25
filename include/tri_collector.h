@@ -21,7 +21,7 @@ struct Tri {                     // 0x40 bytes
 };
 #endif
 struct Tri {                     // collision triangle, 0x40 bytes
-    SceneSphere circle;          // 0x00: circumcircle of the corners as a sphere (2026-12-25, iteration 355: was float c[3], r; commit 97095b5e)
+    SceneSphere circle;          // 0x00: circumcircle of the corners as a sphere (2026-12-25, iteration 355: was float c[3], r; commit de751bd2)
     // 2026-12-24 (iteration 342): was id; the surface of the triangle's material (Sprite::surfaceId).
     short surfaceId;             // 0x10
     unsigned short sel;          // 0x12: packed min/max vertex index per axis
@@ -104,7 +104,7 @@ struct TriCollector {
     void SetLimit(int n) { limit = n; }
     void Reset() { hits.clear(); SetLimit(0x11); }
     void Reset(int n) { hits.clear(); SetLimit(n); }   // 2026-12-25 (iteration 355): RainEffect asks for 0xf; its TrackQuery was a second view of this class
-    // 2026-12-25 (iteration 355): number by number (whole vectors make RainEffect::Update 3330 of 3324 bytes). Previous line: commit 97095b5e.
+    // 2026-12-25 (iteration 355): number by number (whole vectors make RainEffect::Update 3330 of 3324 bytes). Previous line: commit de751bd2.
     void SetBox(const Vec3& lo, const Vec3& hi)
     {
         mn.x = lo.x;
@@ -115,7 +115,7 @@ struct TriCollector {
         mx.z = hi.z;
     }
     // 2026-12-25 (iteration 355): the vectors are Vec3* (were float*). Contact / ContactList: direction = the sum of (pos - closest point) over the triangles,
-    // normalised; point and normal = closest point and plane normal of the first one; surf its surface. Previous lines: commit 97095b5e.
+    // normalised; point and normal = closest point and plane normal of the first one; surf its surface. Previous lines: commit de751bd2.
     float Cast(float r, Vec3* org, Vec3* dir, Vec3* outPt, Vec3* outN); // 0x418b90 (was SweepQuery::Cast)
     // 2026-12-23 (iteration 324): one axis of the box test of Gather.
     bool Overlaps(const Tri* t, int axis) { return !(t->High(axis) < mn[axis]) && t->Low(axis) <= mx[axis]; }

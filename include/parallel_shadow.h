@@ -66,7 +66,7 @@ struct ShadowMesh;
 // 2026-12-24 (iteration 336): ShadowTexture was the Texture, its locked pixels the VidImage. Previous lines: commit f36ec135.
 
 // The render target texture's first fields (0x18 and 0x1c are non-zero once the target exists).
-// 2026-12-25 (iteration 355): ShadowTarget was the Texture (unk18, unk1c). Previous lines: commit 97095b5e.
+// 2026-12-25 (iteration 355): ShadowTarget was the Texture (unk18, unk1c). Previous lines: commit de751bd2.
 
 // 2026-12-24 (iteration 343): CasterVertex was the SceneVertex (include/scene_object.h). Previous lines: commit 8124cf5a.
 #include "scene_object.h"
@@ -167,7 +167,7 @@ struct ShadowMeshNodeRaw {
 extern Vec3 g_shadowAxisY;  // 0x509560
 extern Vec3 g_shadowAxisX;  // 0x509570
 // A 4x4 matrix whose constructor and destructor are out of line (the initialisers jump to them).
-// 2026-12-25 (iteration 355): ShadowMat was the SceneTransform. Previous lines: commit 97095b5e.
+// 2026-12-25 (iteration 355): ShadowMat was the SceneTransform. Previous lines: commit de751bd2.
 
 extern SceneTransform g_shadowCarWorld;  // 0x5095c0
 extern SceneTransform g_shadowObjectToLight;  // 0x509600
@@ -180,7 +180,7 @@ extern float g_shadowHalfHeight, g_shadowHalfWidth;  // 0x5096dc, 0x5096e0
 // The same memory as the structured views ProjectMeshes uses.
 // 2026-12-24 (iteration 340): one storage: g_shadowPlane0..2Normal / Dist were g_shadowPlanes[0..2], and g_shadowSphere was the two variables g_shadowRadius
 // and g_shadowCentre (previous declarations: commit 14e29c31).
-// 2026-12-25 (iteration 355): ShadowPlane was the FrustumPlane. Previous lines: commit 97095b5e.
+// 2026-12-25 (iteration 355): ShadowPlane was the FrustumPlane. Previous lines: commit de751bd2.
 // 2026-12-24 (iteration 348): moved here from include/scene_object.h (was MatrixRow, which has a constructor and destructor now): no constructor or destructor, because
 // the original has no initialiser function for g_shadowAxes. Previous lines: commit 136fa465.
 // 2026-12-25 (iteration 355): not the Vec3: with its constructor g_shadowAxes gets initialiser functions, which the original does not have.
@@ -292,5 +292,27 @@ void StepEdgeB();                         // 0x472970: advance the edge that wal
 void FillTriangleFlat(ProjVertex** tri);  // 0x472a30 (cdecl, 32-bit pixels)
 
 void BuildColourLuts(const Vec3* light); // 0x4701b0
+
+// 2026-12-25 (iteration 356): from src/parallel_shadow.cpp. An inline function of a header of the game's units: 0x472c90 stands behind the guard of parallel_shadow.cpp;
+// the engine's units did not see its body (TraceNodeSweep 0x4bb3a0 calls it).
+inline void SceneTransform::SetInverseOf(const SceneTransform& src)
+{
+    m[0] = src.m[0];
+    m[1] = src.m[4];
+    m[2] = src.m[8];
+    m[3] = src.m[3];
+    m[4] = src.m[1];
+    m[5] = src.m[5];
+    m[6] = src.m[9];
+    m[7] = src.m[7];
+    m[8] = src.m[2];
+    m[9] = src.m[6];
+    m[10] = src.m[10];
+    m[11] = src.m[11];
+    m[12] = src.m[12];
+    m[13] = src.m[13];
+    m[14] = src.m[14];
+    m[15] = src.m[15];
+}
 
 #endif

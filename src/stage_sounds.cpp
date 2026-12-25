@@ -40,7 +40,7 @@
 #include "editor_note_icons.h"   // the tables 0x4f52c8..0x4f56ec
 #include "editor_stage_icons.h"
 
-// 2026-12-25 (iteration 355): F3 was the RawVec3. Previous lines: commit 97095b5e.
+// 2026-12-25 (iteration 355): F3 was the RawVec3. Previous lines: commit de751bd2.
 
 // FUNCTION: RALLYTROPHY 0x414870
 // Nearest-zone scan. Use `continue` exits with the `always` case in an else arm (gives the original's edi/ebx
@@ -392,7 +392,7 @@ inline void PlaceCross(const float* ca, const float* cb, float* cresult)
 }
 
 // 2026-12-24 (iteration 341): AddSplit's two plain locals (no destructor, so no unwind state); the gate's members are Vec3 now. Previous lines: commit 14e29c31.
-// 2026-12-25 (iteration 355): PlaceVec was the Vec3. Previous lines: commit 97095b5e.
+// 2026-12-25 (iteration 355): PlaceVec was the Vec3. Previous lines: commit de751bd2.
 // 2026-12-15 (iteration 237): PlaceVec and PlaceRec moved to include/stage.h (Stage::splits / arra08). Old text:
 #if 0
 struct PlaceVec {
@@ -553,9 +553,8 @@ void Stage::LoadSounds()
 
 
 // FUNCTION: RALLYTROPHY 0x416000
-SoundHolder416000::SoundHolder416000()
-{
-}
+// SYMBOL: ??0AmbientSound@@QAE@XZ
+// 2026-12-25 (iteration 356): the implicit constructor of AmbientSound, which this file emits; the stand-in class SoundHolder416000 is gone. Previous lines: commit 6ddca828.
 
 
 // FUNCTION: RALLYTROPHY 0x416010
@@ -700,7 +699,7 @@ struct NpfRec {            // 0x2c bytes: 4 speech ids, two Vector3 at 0x14 and 
 };
 #endif
 // 2026-12-24 (iteration 336): the size check is in include/surface_zone.h.
-// 2026-12-25 (iteration 355): SfxRec was the SfxRecord of Game::sfx. Previous lines: commit 97095b5e.
+// 2026-12-25 (iteration 355): SfxRec was the SfxRecord of Game::sfx. Previous lines: commit de751bd2.
 extern char g_stageNumberText[];   // _itoa scratch buffer [0x508440]
 
 // The one path string of LoadSoundFiles, in the flavours the original has at each site: default ctor and the

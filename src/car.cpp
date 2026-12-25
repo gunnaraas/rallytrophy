@@ -1033,17 +1033,8 @@ Car::~Car()
 
 // FUNCTION: RALLYTROPHY 0x462330
 // 2026-12-24 (iteration 341): the base destructor by name (was a cast of `this`). Previous lines: commit a8c87605.
-// SYMBOL: ?ScalarDelete@MaterialSprite@@QAEPAXI@Z
-// The three material lists are emptied through the scalar deleting destructor of the 0xd4-byte
-// sprite: ~Sprite() (0x4a86d0), then operator delete(this) when bit 0 of `flags` is set.
-void* MaterialSprite::ScalarDelete(unsigned int flags)
-{
-    this->Sprite::~Sprite();
-    if (flags & 1) {
-        operator delete(this);
-    }
-    return this;
-}
+// SYMBOL: ??_GSprite@@QAEPAXI@Z
+// 2026-12-25 (iteration 356): the deleting destructor of Sprite, which this file emits for its `delete`s; the stand-in MaterialSprite::ScalarDelete is gone. Previous lines: commit 6ddca828.
 
 
 // ===== LoadCarIni (0x462350) =====
@@ -1975,16 +1966,8 @@ void Car::SetEnvironmentMap(Texture* texture)
 // SYMBOL: ?ResetMessage@Car@@QAEXXZ
 
 // FUNCTION: RALLYTROPHY 0x464a70
-LightRec::LightRec()
-{
-    light = 0;
-    broken = 0;
-    damage = 0;
-    target = 0;
-    intact = 0;
-    unk14 = 0;
-    damaged = 0;
-}
+// SYMBOL: ??0LightRec@@QAE@XZ
+// 2026-12-25 (iteration 356): inline in include/car.h. Previous lines: commit 6ddca828.
 
 // FUNCTION: RALLYTROPHY 0x464a90
 // SYMBOL: ??0SoundLayer@@QAE@XZ

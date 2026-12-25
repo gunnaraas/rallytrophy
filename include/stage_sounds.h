@@ -63,7 +63,4 @@ public:
 };
 #endif
 
-struct SoundHolder416000 : public SoundSource {
-    SoundHolder416000();               // 0x416000
-};
 #endif

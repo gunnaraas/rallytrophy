@@ -15,7 +15,7 @@ Matched 2026-11-15 by the H4c_Vec twin (first three pushes) plus the `items` ref
 
 2026-12-04 rung 0: fixed 12 relocation targets (K * DAT_0056aea8/c scale used extern DAT_004e15xx constants, so the constant loads first)
 
-## Retired fakematch tags (2026-12-25 (iteration 357); previous code: commit c18448e0)
+## Retired fakematch tags (2026-12-25 (iteration 357); previous code: commit 6ddca828)
 
 HighScoreMenu::Frame 0x42c8e0:
 

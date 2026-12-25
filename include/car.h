@@ -112,7 +112,6 @@ public:
 class MaterialSprite : public Sprite {
 public:
     MaterialSprite() {}
-    void* ScalarDelete(unsigned int flags); // 0x462330
 #if 0 // 2026-12-15 (iteration 239): Sprite::Assign 0x4a87f0 (include/sprite.h); the copy loop passes the MaterialSprite as its Sprite base
     void Assign(const MaterialSprite* other); // 0x4a87f0
 #endif
@@ -283,7 +282,17 @@ struct LightRec {
 // (0x4b9790, float* in include/unk_4b8b10.h; UpdateLights breaks the light when *mesh > 0.3), `target` is the glow material's texture slot
 // (the constructor stores the material and its first dword, `off`), `on` the value the broken light writes (never set: 0).
 struct LightRec {
-    LightRec();                        // 0x464a70
+    // 2026-12-25 (iteration 356): inline, it stands behind the guard of car.cpp among the inline members. Previous lines: commit 6ddca828.
+    LightRec()                         // 0x464a70
+    {
+        light = 0;
+        broken = 0;
+        damage = 0;
+        target = 0;
+        intact = 0;
+        unk14 = 0;
+        damaged = 0;
+    }
     ~LightRec() {}
     CarLight* light;                   // 0x00: the glow sprite (deleted by ~CarObject)
     BYTE broken;                       // 0x04: set when the light is broken (was `flag`)
@@ -336,7 +345,7 @@ struct CarTrace {
 // One suspension record of the car (Car+0xce8 + n*0x34, one per wheel).
 // 2026-12-25 (iteration 355): the template EmptyBlock<N> ("members of unknown content") is gone: this is a struct of its own, whose empty constructor and destructor
 // are those of the anchor; the block of 0x10 bytes at Car+0x1498 is a Quat, EmptyInts8 a Vec2. CarStageRef (Car+0x14e8, 0x18 bytes) was no object either: the one
-// unwind state there is that of its first member, a Vec3; the rest are plain members of Car. Previous lines: commit 97095b5e.
+// unwind state there is that of its first member, a Vec3; the rest are plain members of Car. Previous lines: commit de751bd2.
 struct CarSpring {
     // 2026-12-17 (iteration 260): the minimum length as an inline accessor: Car::PlaceAt's spring clamp reads it twice
     // (the original reloads suspMin for the clamped value: `fld top; fld ly; fsub st,st(1)` twice, which a plain re-read CSEs).

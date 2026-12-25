@@ -255,7 +255,7 @@ void ViewManager::UpdateZone()
 // ---- G2: camera step ----
 
 // A plain float triple (no ctor/dtor, so it adds no unwind state).
-// 2026-12-25 (iteration 355): G2_P3 was the RawVec3. Previous lines: commit 97095b5e.
+// 2026-12-25 (iteration 355): G2_P3 was the RawVec3. Previous lines: commit de751bd2.
 
 // 2026-12-18 (iteration 270): G2_Body / G2_Car retired: UpdatePose reads the real Car (target, body, vec20b8) and CarBody (SceneNode
 // position / local, boundsA: unka4 / unka8 = boundsA.a.y / .z, unkb0 / unkb4 = boundsA.b.y / .z, unkb8 = boundsA.c, size = boundsA.d, as
@@ -311,7 +311,7 @@ struct G2_Sphere {
     float radius;
 };
 #endif
-// 2026-12-25 (iteration 355): G2_Sphere was the SceneSphere. Previous lines: commit 97095b5e.
+// 2026-12-25 (iteration 355): G2_Sphere was the SceneSphere. Previous lines: commit de751bd2.
 // A corner of the query box from a Vec3 (inline, the Vec3 copy's member order).
 #if 0 // 2026-12-22 (iteration 308): retired, the box is set with TriCollector::SetBox. Old text:
 inline void G2_CopyCorner(float* corner, const Vec3& v)

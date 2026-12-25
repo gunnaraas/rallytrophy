@@ -182,7 +182,7 @@ Moved unchanged from the comment above the function.
 // 8682 / 4702 differing -> 8668 / 839, raw insdiff 560 -> 202. Previous lines: commit 56a4a7e1.
 ```
 
-## Retired fakematch tags (2026-12-25 (iteration 357); previous code: commit c18448e0)
+## Retired fakematch tags (2026-12-25 (iteration 357); previous code: commit 6ddca828)
 
 std::string stand-ins (all retired since):
 

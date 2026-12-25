@@ -456,7 +456,7 @@ Moved unchanged from the comment above the function.
 // from va.y, the fst / fstp. Sq(float) by value, locals in Length(), SquaredLength() and a copy of a: folded into a.y / a.z, or the same op 162.
 ```
 
-## Retired fakematch tags (2026-12-25 (iteration 357); previous code: commit c18448e0)
+## Retired fakematch tags (2026-12-25 (iteration 357); previous code: commit 6ddca828)
 
 include/race.h, AiBody (retired in 245):
 

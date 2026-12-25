@@ -29,7 +29,6 @@ public:
     void Cleanup();
     void Init(int level);
     void SetText(const char* s);
-    void* Self();
     void Draw(float t);
     // 2026-12-24 (iteration 343): inferred inline call sites of RaceSession::Run / RunAttract (include/game_state.h); the names are ours.
     void SetFont(WrappedGlyphFont* f) { font = f; }

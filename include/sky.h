@@ -24,7 +24,6 @@ Vec3 operator*(float k, const Vec3& v); // 0x420430 (cdecl, hidden return pointe
 
 // The world object the sky traces against (another module).
 // 2026-12-24 (iteration 341): SkyWorld was the DrawContext, and TraceRay was declared twice. Previous lines: commit 14e29c31.
-#include "trace_ray.h"
 
 // The five layer parameters from the stage ini (sprite scale, alpha exponent, view offset gain, screen parallax,
 // rotation gain), indexable like the material colours (SpriteColor): AddLayer's stores through operator float*
