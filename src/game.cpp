@@ -220,6 +220,9 @@ public:
 // 2026-12-24 (iteration 337): the 1.00 build has the same code here (0x42ee90) and maxState 5, exactly this source: the six dead states came with 1.01. They are numbered by
 // text position, so the six dead `new` stand after the five live ones, each at function level (parent -1). A literal used only in dead code is not written to the object file, so
 // the missing font names in the exe prove nothing. 16 live constructs tried: only an empty `try` leaves such states (two each), and it changes the code (438 or 442 bytes).
+// 2026-12-25 (iteration 355): about 80 more forms, among them value classes with an empty (also __forceinline) constructor and destructor as arguments, temporaries, copies and
+// unused locals, and inline helpers that make the font: a state without cleanup came only from an EH construct in code that can never run, or from an empty `try`. Three dead `try` blocks
+// give six such states too, but move the frame slot in all five cleanups (-0x14 against -0x10). In the linked program these 48 bytes (0x4e7a98) are what .rdata is short of.
 void Game::CreateTextRenderers()
 {
     if (!bigText) {

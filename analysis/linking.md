@@ -1,6 +1,23 @@
 # Linking the whole program
 
-## Where it stands (2026-12-24, iteration 348)
+## Where it stands (2026-12-25, iteration 355)
+
+**98.46 % of the readable bytes (1029237 of 1045302) are right wherever the linker put them, 24.15 % stand at the original's address as well; with the function order forced 67.33 %.**
+
+- **.text has the original's size to the byte** (game code 770048, runtime 75696, zlib 17920, exception funclets 49756), so .rdata, .data and .rsrc start on the original's pages.
+  zlib, nearly all funclets and .data stand at their addresses now.
+- **0x495640 was a static function.** `/OPT:ICF` of LINK 6 merges in three groups that never mix: inline or template functions (0x402c90 is the empty one), public functions defined out of line (0x48e660), and
+  *static* functions (0x495640). Tested with a small program: same bytes, same section flags, only the storage class differs. Size-optimised code (`#pragma optimize("s")`) is a further group, but there the linker
+  fills the gap with 0xCC, and the original has 0x90. Earlier rounds could not see it because link.py made all static functions public; it leaves them static now, and the ordered link, where
+  `/ORDER` needs public names, separates them by another COMDAT selection type.
+- *Use it as evidence:* an address in the original shared by functions of two groups is impossible, so a static function never shares its address with a public one.
+- **.rdata: 47 bytes short, traced.** 48 bytes are the six entries without cleanup in the unwind table of Game::CreateTextRenderers (0x4e7a98; tested: with six dead `new` our .rdata is 65855 bytes). The remaining byte
+  too many is in the import tables, whose names stand in another order; the constants in another form (below) add nothing, their gains and losses cancel (32 bytes each).
+- *Ordered link: one place left*, the thunk 0x4a4b06, which only `/ORDER` moves. The pair 0x403c90 / 0x490ad0 is right in this link.
+
+Where the older text below says otherwise, this holds.
+
+## Where it stood (2026-12-24, iteration 348)
 
 `python3 -I tools/link.py` (after `match.py`) links the program and ends with one table: how many bytes of the original our linked image reproduces.
 
