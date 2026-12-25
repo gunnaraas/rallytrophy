@@ -91,3 +91,27 @@ ours: fstp tmp + int-copy store), and the inlined Respawn vertex copies use diff
 // constructor (0x4766d0); the whole loop is now the original's. Left: the prologue only, the scheduler's order of the
 // trunkPos stores against savedHood.m[1] / m[2]. The loop history above is for the cursor form. Previous lines: commit a913c86d.
 ```
+
+Moved from the source on 2026-12-25 (iteration 361); plainer spellings with the same bytes; the old lines of each place:
+
+```cpp
+    float b = d->x;
+    d->x = b + a;
+// ----
+    totalCount = bodyCount;
+    totalCount += trunkCount;
+```
+
+Moved from the source on 2026-12-25 (iteration 361); a comment that no longer describes the code:
+
+```cpp
+// AddRev with the x add built from two separate float temps (flips VC6's fadd operand order for x).
+```
+
+Moved from the source on 2026-12-25 (iteration 361); remaining replaced lines (helpers that were __forceinline are plain inline or gone, same bytes):
+
+```cpp
+static __forceinline void AddRevX(Vec3* d, const Vec3& o)
+static __forceinline void SetZero(Vec3& p)
+static __forceinline void SetDropVertex(DWORD& color, Vec3& normal, float& u, float& v, float& u2, float& v2, float tu,
+```

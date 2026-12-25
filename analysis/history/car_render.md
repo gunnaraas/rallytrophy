@@ -23,3 +23,22 @@ Tried 2026-10-31 re-pass: 22 more variants (mark before contact test, nested ifs
 block after the two in-scope calls), so VC6 no longer splits the wheel cursor into ebx around the asm block; the
 track id read into a local before the last call gives the original argument registers.
 Stamps a tyre mark for each wheel on a marked surface whose slip exceeds 2.5, or ends its mark.
+
+Moved from the source on 2026-12-25 (iteration 361); plainer spellings with the same bytes; the old lines of each place:
+
+```cpp
+            target->position.x = src->position.x;
+            target->position.y = src->position.y;
+            target->position.z = src->position.z;
+// ----
+                dir.x = body->workNormal.x;
+                dir.y = body->workNormal.y;
+                dir.z = body->workNormal.z;
+                origin.x = body->workPos.x;
+                origin.y = body->workPos.y;
+                origin.z = body->workPos.z;
+// ----
+                float speed = (float)sqrt(vel->x * vel->x + vel->y * vel->y + vel->z * vel->z);
+// ----
+        float speed = (float)sqrt(vel->x * vel->x + vel->y * vel->y + vel->z * vel->z) * 3.6f / overlaySpeedMax;
+```

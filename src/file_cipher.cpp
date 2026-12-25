@@ -9,13 +9,7 @@
 #include "car_state.h"
 
 
-static __forceinline int RoundF(float v)
-{
-    int r;
-    __asm { fld v }
-    __asm { fistp r }
-    return r;
-}
+// 2026-12-25 (iteration 361): RoundF is gone, nothing called it (same bytes). Previous lines: commit a957b479.
 
 // 2026-12-24 (iteration 336): the cipher class is in include/file_cipher.h. Previous lines: commit f36ec135.
 #include "file_cipher.h"

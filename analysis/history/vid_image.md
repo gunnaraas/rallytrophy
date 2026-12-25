@@ -167,3 +167,27 @@ Was: same size; only the throw path swaps esi/edi (string pointer vs strlen regi
 // 2026-12-22 (iteration 304): new[] / delete[] as in ConvertImageFormat (the same operator new 0x4c1276 / delete 0x4bd000 calls); insdiff 237 -> 219 lines.
 // Previous lines (PoolAlloc / PoolFree): commit d908c6f9.
 ```
+
+Moved from the source on 2026-12-25 (iteration 361); an unused helper, no caller left.
+
+```cpp
+static inline void ClampChannel(float& v)
+{
+    if (*(int*)&v<0) v=0.0f;
+    else if (*(int*)&v>0x437f0000) v=255.0f;
+}
+```
+
+Moved from the source on 2026-12-25 (iteration 361); plainer spellings with the same bytes; the old lines of each place:
+
+```cpp
+            const int& h2 = height;
+            int n = h2 * width;
+```
+
+Moved from the source on 2026-12-25 (iteration 361); remaining replaced lines (helpers that were __forceinline are plain inline or gone, same bytes):
+
+```cpp
+static __forceinline int RoundF(float v)
+static __forceinline void ClampChannel(float& v)
+```

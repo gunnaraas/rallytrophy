@@ -573,8 +573,7 @@ int VidImage::Save(const char* name)
         if ((char)f.Open(name,0x82)) {
             f.Write(h,18);
             f.Write(s_tgaId,h[0]);
-            const int& h2 = height;
-            int n = h2 * width;
+            int n = height * width;
             f.Write(data,n*4);
             f.Close();
         }
@@ -582,18 +581,15 @@ int VidImage::Save(const char* name)
     return 1;
 }
 
-static __forceinline int RoundF(float v)
+// 2026-12-25 (iteration 361): plain inline, __forceinline was not needed. Previous lines: commit a957b479.
+static inline int RoundF(float v)
 {
     int r;
     __asm { fld v }
     __asm { fistp r }
     return r;
 }
-static __forceinline void ClampChannel(float& v)
-{
-    if (*(int*)&v<0) v=0.0f;
-    else if (*(int*)&v>0x437f0000) v=255.0f;
-}
+// 2026-12-25 (iteration 361): ClampChannel is gone, nothing called it (same bytes). Previous lines: commit a957b479.
 static const float fixed16ToFloat = 0.0000152587890625f; // 1 / 65536: fraction of a 16.16 source coordinate
 // 2026-12-24 (iteration 348): the original reads the shared literal 0.5f (0x4e138c); with the literal here Resize is 1085 bytes long, so the name stays.
 static const float roundingBias = 0.5f;                  // added to each blended channel

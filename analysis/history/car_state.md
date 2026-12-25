@@ -30,3 +30,34 @@ byte matches the target's x87 multiply order. Open: scheduling of body copies (t
 and the hit-array induction pointer (original: Car+0x1e0c + n*12).
 Tried 2026-10-30 night: handbrake/steerSet/steer/gear/rpm volatile barriers, hn=&hitNormal[0][2] induction pointer (hn-2/hn+18/hn+30 args; grows to 939 bytes with extra spill slots); no gain over 74 insns differ, original also stores tyre in a local and tests the call result with the else arm first.
 Tried 2026-10-31 re-pass: inverted if(!hit){active=0}else{...} (-4 bytes) plus volatile steerSet store last (74->73); 10 further variants (steerSet/gear/rpm order, volatile handbrake, block temps, idx volatile, inline tyre) gave no gain; remaining diff is the original's late Car+0x24 body-copy load and Car+0x1e0c+n*12 induction pointers, not a small scheduling slip.
+
+Moved from the source on 2026-12-25 (iteration 361); an unused helper, no caller left.
+
+```cpp
+static inline void CopyVector(float* to, const float* from)
+{
+    to[0] = from[0];
+    to[1] = from[1];
+    to[2] = from[2];
+}
+```
+
+Moved from the source on 2026-12-25 (iteration 361); a comment that no longer describes the code:
+
+```cpp
+// Hit normal is copied by an inline CopyVector helper, the wheel position by the Vec3 copy constructor then
+```
+
+Moved from the source on 2026-12-25 (iteration 361); a comment that no longer describes the code:
+
+```cpp
+via inline accessors (Controls, Drive)
+```
+
+Moved from the source on 2026-12-25 (iteration 361); remaining replaced lines (helpers that were __forceinline are plain inline or gone, same bytes):
+
+```cpp
+static __forceinline Drivetrain* Drive(Car* car)
+static __forceinline void CopyVector(float* to, const float* from)
+// control stores stay in source order via inline accessors (Controls, Drive), rpm/gear read into locals rpm first;
+```

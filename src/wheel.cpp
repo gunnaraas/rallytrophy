@@ -89,6 +89,7 @@ static inline float Dot(const Vec3& a, const Vec3& b) { return a.x * b.x + a.y *
 // 2026-12-23 (iteration 319): squared length through the accessors, the spelling of the exact Car::UpdateCheckpoints (src/unk_468720.cpp).
 // Each accessor result is a value of its own: the original holds y and z on the x87 stack until after the compare. Read directly
 // (v.x * v.x ...) the products are shared with the square root's sum and the held values are gone.
+// fakematch: 2026-12-25 (iteration 361, untagged until now): the accessors are used for the bytes only; with Vec3::SquaredLength() UpdateForces is 3567 bytes long and 2127 differ.
 static inline float LengthSq(const Vec3& v) { return v.X() * v.X() + v.Y() * v.Y() + v.Z() * v.Z(); }
 
 // Scales v to unit length unless it is shorter than 1e-5; returns the length it had.
@@ -107,13 +108,8 @@ static inline float NormalizeTo(Vec3& out, const Vec3& v)
     return len;
 }
 
-// Whole-vector stores in inline helpers: VC6 keeps each group in order (flat stores get rescheduled around pop edi).
-static inline void SetVector(Vec3& v, float x, float y, float z)
-{
-    v.x = x;
-    v.z = z;
-    v.y = y;
-}
+// 2026-12-25 (iteration 361): SetVector is gone, a plain Vec3 assignment (same bytes). Previous lines: commit a957b479.
+// fakematch: 2026-12-25 (iteration 361, untagged until now): the helper is ours and used once, for the order z, y, x; `tireForce = Vec3(0, 0, 0)` gives 2 differing bytes.
 static inline void ClearVector(Vec3& v)
 {
     v.z = 0;
@@ -122,7 +118,7 @@ static inline void ClearVector(Vec3& v)
 }
 
 // FUNCTION: RALLYTROPHY 0x46c2c0
-// normal is set by one SetVector(v, x, y, z) helper (x, z, y) and forceA by ClearVector (z, y, x); both are needed.
+// tireForce is cleared by ClearVector (z, y, x).
 // History: analysis/history/wheel.md
 Wheel::Wheel()
 {
@@ -139,7 +135,7 @@ Wheel::Wheel()
     ffCenteringOffset = 2.0f;
     roughness = 0;
     Reset();
-    SetVector(normal, 0, 1.0f, 0);
+    normal = Vec3(0, 1.0f, 0);
     driven = 0;
     active = 0;
     ClearVector(tireForce);

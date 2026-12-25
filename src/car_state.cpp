@@ -164,24 +164,21 @@ inline float ByteToUnitF(int b)
 // return a sub-object pointer. VC6 keeps a store through such a pointer (plus a non-zero offset) in source order,
 // which is what the original shows for the handbrake, steer and rpm stores.
 // 2026-12-24 (iteration 341): the overlays StateControls / StateDrive are gone: the Car members, and its drivetrain through this accessor. Previous lines: commit a8c87605.
-static __forceinline Drivetrain* Drive(Car* car)
+// 2026-12-25 (iteration 361): plain inline, __forceinline was not needed. Previous lines: commit a957b479.
+// fakematch: 2026-12-25 (iteration 361, untagged until now): the accessor is ours; with the member drivetrain 114 bytes of SetState differ (order of the stores).
+static inline Drivetrain* Drive(Car* car)
 {
     return &car->drivetrain;
 }
 
-static __forceinline void CopyVector(float* to, const float* from)
-{
-    to[0] = from[0];
-    to[1] = from[1];
-    to[2] = from[2];
-}
+// 2026-12-25 (iteration 361): CopyVector is gone, nothing called it (same bytes). Previous lines: commit a957b479.
 
 // original: FUN_004658a0 (declared with PlayerSample*, the same packet seen from the player side)
 // FUNCTION: RALLYTROPHY 0x4658a0
 // 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
-// Hit normal is copied by an inline CopyVector helper, the wheel position by the Vec3 copy constructor then
+// The wheel position is copied by the Vec3 copy constructor, then
 // `local.y -= ...`;
-// control stores stay in source order via inline accessors (Controls, Drive), rpm/gear read into locals rpm first;
+// control stores stay in source order via the inline accessor Drive, rpm/gear read into locals rpm first;
 // the 13 body dwords are in plain packet order (rotation words through local `b`, position/velocities through
 // V->body).
 // History: analysis/history/car_state.md

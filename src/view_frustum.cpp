@@ -52,13 +52,15 @@ void ViewFrustum::Init(FrustumDevice* device)
 #endif
 void ViewFrustum::Init(RenderDevice* device)
 {
+    // fakematch: 2026-12-25 (iteration 361, untagged until now): a second name for this, used for the camera only; without it 525 bytes instead of 523.
     ViewFrustum* self = this;
     device->SetupFrustum(this);
     camera = device->GetCameraToWorldMatrix();
     for (int i = 0; i < 6; i++) {
         Vec3 t = planes[i].normal * planes[i].d;
         XformSelf(&t.x, &t.x, self->camera);
-        FrustumPlane* P = &planes[i]; FrustumPlane* T = &worldPlanes[i];
+        // 2026-12-25 (iteration 361): an unused local is gone, same bytes. Previous lines: commit a957b479.
+        FrustumPlane* T = &worldPlanes[i];
         Rot(&worldPlanes[i].normal.x, &planes[i].normal.x, self->camera);
         float q = t.y * T->normal.y;
         q = t.z * T->normal.z + q;
@@ -178,10 +180,7 @@ int ViewFrustum::TestBounds(const SceneBounds* b)
     return 1;
 }
 
-static inline float PlaneDot(float a, float b, float c, const float* p)
-{
-    return a * p[-1] + c * p[1] + b * p[0];
-}
+// 2026-12-25 (iteration 361): PlaneDot is gone, nothing called it (same bytes). Previous lines: commit a957b479.
 
 // FUNCTION: RALLYTROPHY 0x4bab80
 int ViewFrustum::TestTreeBounds(const SceneBounds* b)

@@ -22,3 +22,64 @@ not kDamp. pop edi resisted: tail statement orders, SubBy/-=/ScenePoint/named te
 2026-12-08 (rung 1, iteration 65-69 levers, ~24 compiles): still 405/3. No effect: block scopes around the drag / position update, `*v * step` / pointer / reference Vec3 targets, SubBy helper, const Particle* p, popped-head local, pow(kDamp, p->age), step copied to a local, tail orders (size before/after the list link: 3, or 53-100 worse), color store moved. `pop edi` stays one slot late.
 2026-12-08 (rung 2, NOTES 73/74/77/78 levers, ~30 compiles): still 405/3. No effect: int-indexed SubAt/Sub3/SubV helpers for the position update (whole or per component: 3, 9 or 58-66), first-component temps (px/x/dx: 77-103), Damp/Advance/Grav inline helpers, `size = size - ...` forms, SubXY/SubZ split, const-ref temp, update moved after the list link (65). `pop edi` stays one slot late.
 2026-12-08 (rung 7, ~13 compiles): EXACT. Spin as `(1.0f - 2.0f * r3) * 64.0f` (source form the original had: `fadd st,st` came from 2*r3, not r3 + r3). Earlier cases: const drag, Vec3& v, v->x * drag, double pow args, Vec3* v declared first, stores reordered: no effect.
+
+Moved from the source on 2026-12-25 (iteration 361); an unused helper, no caller left.
+
+```cpp
+// position -= delta (component-wise, reading the temporary in place).
+inline void SubBy(Vec3& a, const Vec3& b)
+{
+    a.x = a.x - b.x;
+    a.y = a.y - b.y;
+    a.z = a.z - b.z;
+}
+```
+
+Moved from the source on 2026-12-25 (iteration 361); ClearVector removed, a plain Vec3 assignment (same bytes)
+
+```cpp
+// Zeroes a vector.
+static inline void ClearVector(Vec3& v)
+{
+    v.x = 0.0f;
+    v.y = 0.0f;
+    v.z = 0.0f;
+}
+```
+
+Moved from the source on 2026-12-25 (iteration 361); MoveBy removed, Vec3::operator+= (same bytes)
+
+```cpp
+// position += delta, with the operand order the original compiled (b + a per component).
+inline void MoveBy(Vec3& a, const Vec3& b)
+{
+    a += b;
+}
+```
+
+Moved from the source on 2026-12-25 (iteration 361); plainer spellings with the same bytes; the old lines of each place:
+
+```cpp
+    ClearVector(ownBounds.center);
+// ----
+    a.x = b.x;
+    a.y = b.y;
+    a.z = b.z;
+// ----
+            MoveBy(p->position, *vel * dt);
+            vel->x = damp * vel->x;
+            vel->y = damp * vel->y;
+            vel->z = damp * vel->z;
+// ----
+    v->x = drag * v->x;
+    v->y = drag * v->y;
+    v->z = drag * v->z;
+```
+
+Moved from the source on 2026-12-25 (iteration 361); remaining replaced lines (helpers that were __forceinline are plain inline or gone, same bytes):
+
+```cpp
+    a.x = b.x + a.x;
+    a.y = b.y + a.y;
+    a.z = b.z + a.z;
+```

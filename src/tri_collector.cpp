@@ -413,9 +413,7 @@ float TriCollector::Closest(float r, Vec3* pos, Vec3* out, Vec3* nrm)
     if (out != 0) {
         if (hit != -1) {
             if (hit == 0) {
-                out->x = res.x;
-                out->y = res.y;
-                out->z = res.z;
+                *out = res;
             }
         } else {
             out->x = 0.0f;
@@ -424,9 +422,7 @@ float TriCollector::Closest(float r, Vec3* pos, Vec3* out, Vec3* nrm)
         }
         if (nrm != 0) {
             if (hit == 0) {
-                nrm->x = found->n.x;
-                nrm->y = found->n.y;
-                nrm->z = found->n.z;
+                *nrm = found->n;
             } else {
                 nrm->x = 0.0f;
                 nrm->y = 0.0f;
@@ -507,9 +503,7 @@ int TriCollector::Contact(float r, Vec3* pos, Vec3* direction, Vec3* point, Vec3
             continue;
         if (n == 0) {
             if (point != 0) {
-                point->x = cp.x;
-                point->y = cp.y;
-                point->z = cp.z;
+                *point = cp;
             }
             if (normal != 0) {
                 normal->x = t->n.x;
@@ -524,6 +518,7 @@ int TriCollector::Contact(float r, Vec3* pos, Vec3* direction, Vec3* point, Vec3
         n++;
     }
     if (n != 0) {
+        // fakematch: 2026-12-25 (iteration 361, untagged until now): the doubles, the float copy of the length and the second use of zv are for the bytes only; `s *= 1.0f / s.Length()` gives 1126 bytes instead of 1130.
         double zv = s.z, yv = s.y;
         float len;
         double l = yv * yv;
@@ -532,14 +527,11 @@ int TriCollector::Contact(float r, Vec3* pos, Vec3* direction, Vec3* point, Vec3
         zv = sqrt(l);
         len = (float)zv;
         double k = 1.0f / len;
-        float kf = (float)k;
-        s.x = kf * s.x;
+        s.x = (float)k * s.x;
         s.y = s.y * k;
         s.z = s.z * k;
     }
-    direction->x = s.x;
-    direction->y = s.y;
-    direction->z = s.z;
+    *direction = s;
     return n;
 }
 
@@ -584,9 +576,7 @@ int TriCollector::ContactList(float r, Vec3* pos, Vec3* direction, Vec3* point, 
             continue;
         if (n == 0) {
             if (point != 0) {
-                point->x = cp.x;
-                point->y = cp.y;
-                point->z = cp.z;
+                *point = cp;
             }
             if (normal != 0) {
                 normal->x = t->n.x;
@@ -601,6 +591,7 @@ int TriCollector::ContactList(float r, Vec3* pos, Vec3* direction, Vec3* point, 
         n++;
     }
     if (n != 0) {
+        // fakematch: 2026-12-25 (iteration 361, untagged until now): the doubles, the float copy of the length and the second use of zv are for the bytes only; `ss *= 1.0f / ss.Length()` gives 744 bytes instead of 748.
         double zv = ss.z, yv = ss.y;
         float len;
         double l = yv * yv + zv * zv;
@@ -608,14 +599,11 @@ int TriCollector::ContactList(float r, Vec3* pos, Vec3* direction, Vec3* point, 
         zv = sqrt(l);
         len = (float)zv;
         double k = 1.0f / len;
-        float kf = (float)k;
-        ss.x = kf * ss.x;
+        ss.x = (float)k * ss.x;
         ss.y = ss.y * k;
         ss.z = ss.z * k;
     }
-    direction->x = ss.x;
-    direction->y = ss.y;
-    direction->z = ss.z;
+    *direction = ss;
     return n;
 }
 

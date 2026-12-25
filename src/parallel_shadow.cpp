@@ -409,17 +409,8 @@ void ParallelShadow::Render(RenderDevice* device, Camera* camera)
     }
 }
 
-inline void CrossInto(const Vec3* a, const Vec3* b, Vec3* out)
-{
-    out->x = a->y * b->z - a->z * b->y;
-    out->y = a->z * b->x - a->x * b->z;
-    out->z = a->x * b->y - a->y * b->x;
-}
+// 2026-12-25 (iteration 361): CrossInto, Dot are gone, nothing called them (same bytes). Previous lines: commit a957b479.
 
-inline float Dot(const Vec3& a, const Vec3& b)
-{
-    return a.x * b.x + a.y * b.y + a.z * b.z;
-}
 
 struct Quad4 { float a, b, c, d; };
 // 2026-12-19 (iteration 272): row `row` of a node's world matrix (right, up, forward), the shape of Camera::Right / Up / Forward.
@@ -451,6 +442,7 @@ static inline float DotFromZ(const Vec3& a, const Vec3& b)
 }
 // 2026-12-23 (iteration 331): moved up from RasteriseObject, forced inline: VC6 regroups the sum to (x + z) + y in Prepare and keeps
 // (z + y) + x in RasteriseObject, as the original in both.
+// fakematch: 2026-12-25 (iteration 361, untagged until now): as plain inline 1009 bytes of Prepare and 707 of RasteriseObject differ.
 static __forceinline float DotZYX(const Vec3& a, const Vec3& b) { return a.z * b.z + a.y * b.y + a.x * b.x; }
 // 2026-12-23 (iteration 331, form of iteration 330): the inverse of a rigid transform: transposed rotation, and minus the translation dotted with each row.
 static inline void SetInverse(SceneTransform& out, const SceneTransform& m)
@@ -830,6 +822,7 @@ void ParallelShadow::RenderToTexture(ModelObject* lead)
 
 // Adds a caster vertex to the output mesh unless its remap slot already holds an index.
 // 2026-12-23 (iteration 330): one exit, __forceinline (plain inline: the budget refuses calls inside it). Previous lines: commit 0acd26a1.
+// fakematch: 2026-12-25 (iteration 361, untagged until now): as plain inline 1176 bytes of ProjectMeshes differ.
 __forceinline WORD EmitVertex(WORD vi, SceneVertex* src)
 {
     WORD n = g_shadowRemap[vi];
@@ -856,7 +849,8 @@ __forceinline WORD EmitVertex(WORD vi, SceneVertex* src)
 }
 
 // Signed distance of a point from one of the planes that bound the shadow.
-static __forceinline float PlaneDistance(const FrustumPlane& plane, const Vec3& p)
+// 2026-12-25 (iteration 361): plain inline, __forceinline was not needed. Previous lines: commit a957b479.
+static inline float PlaneDistance(const FrustumPlane& plane, const Vec3& p)
 {
     return p.x * plane.normal.x + p.y * plane.normal.y + p.z * plane.normal.z - plane.d;
 }
@@ -1060,9 +1054,7 @@ void ParallelShadow::RasteriseObject(ModelObject* obj)
             // The two edges have equal reference counts, and VC6 breaks that frame-slot tie by the names (as Sky::Update's sun / wide /
             // high, NOTES iteration 257): edge1 / edge2 (and edgeA / edgeB) give the original's e1 -0x58 / e2 -0x64.
             Vec3 edge1 = *v1;
-            edge1.x -= v0->x;
-            edge1.y -= v0->y;
-            edge1.z -= v0->z;
+            edge1 -= *v0;
             Vec3 edge2 = *v2;
             edge2.x -= v0->x;
             edge2.y -= v0->y;

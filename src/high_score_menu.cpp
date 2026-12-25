@@ -49,6 +49,7 @@
 // 2026-12-24 (iteration 344): H4a_Str (and H4a_OUT / H4a_IN) was std::string: `text = GetText(id)` has the original's calls (the first four _Eos out of
 // line, the last three inline) with six inline calls after the last text: the two Sprite::SetColor, the two existing TrackSelectMenu accessors and these
 // two (inferred, the names are ours). Previous lines: commit 8124cf5a.
+// fakematch: 2026-12-25 (iteration 361, untagged until now): both helpers are ours and used once, for the count of inline calls; without either 721 bytes of Setup differ.
 static inline void UploadTexture(Texture* texture) { texture->Upload(g_renderDevice); }
 static inline Sprite* GetFlagSprite(Game* game) { return game->flags; }
 // Layout constants (the original reads each as a separate .rdata object: fld const; fmul scale).

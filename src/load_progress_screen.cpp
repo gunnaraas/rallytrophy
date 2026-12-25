@@ -29,7 +29,8 @@ public:
 };
 #endif
 
-static __forceinline int RoundF(float v)
+// 2026-12-25 (iteration 361): plain inline, __forceinline was not needed. Previous lines: commit a957b479.
+static inline int RoundF(float v)
 {
     int r;
     __asm { fld v }

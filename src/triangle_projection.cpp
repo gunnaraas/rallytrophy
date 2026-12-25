@@ -6,7 +6,8 @@
 #include "car_body_integration.h"
 #include "stage_cell.h"
 // The original copies each edge through int registers, then subtracts in place (forwarding is not applied).
-static __forceinline void CopyBits(float* dst, const float* src)
+// 2026-12-25 (iteration 361): plain inline, __forceinline was not needed (also SubFrom, FloatBits, Dot). Previous lines: commit a957b479.
+static inline void CopyBits(float* dst, const float* src)
 {
     const int* from = (const int*)src;
     int* to = (int*)dst;
@@ -14,14 +15,14 @@ static __forceinline void CopyBits(float* dst, const float* src)
     to[1] = from[1];
     to[2] = from[2];
 }
-static __forceinline void SubFrom(float* dst, const float* s)
+static inline void SubFrom(float* dst, const float* s)
 {
     dst[0] -= s[0];
     dst[1] -= s[1];
     dst[2] -= s[2];
 }
 // FUNCTION: RALLYTROPHY 0x4b5920
-// Int-pun copies in forceinline helpers (CopyBits then SubFrom per edge); a plain loop gets forwarded by VC6 and
+// Int-pun copies in inline helpers (CopyBits then SubFrom per edge); a plain loop gets forwarded by VC6 and
 // is the wrong size.
 // History: analysis/history/unk_4b2530.md
 void Tri3::Init(const float* a, const float* b, const float* c, const float* normal, float planeDist)
@@ -46,9 +47,9 @@ extern const int g_triangleEpsilonBits;  // 0x4e29b8
 const float* g_otherTriangleC;  // 0x57b9c8
 int g_projectedAxisX;  // 0x57b9c4
 int g_projectedAxisY;  // 0x57b9c0
-static __forceinline int FloatBits(float f) { return *(int*)&f; }
+static inline int FloatBits(float f) { return *(int*)&f; }
 // 2026-12-25 (iteration 358): one dot product (x, y, z); the second one, DotSum (z, y, x in statements), is retired. Previous lines: commit 0f928b69.
-static __forceinline float Dot(const float* a,const float* b) {return a[0]*b[0]+a[1]*b[1]+a[2]*b[2];}
+static inline float Dot(const float* a,const float* b) {return a[0]*b[0]+a[1]*b[1]+a[2]*b[2];}
 
 // o = a x b; inline assembler in the original (the operands are reloaded from stack locals, which forces an ebp frame).
 inline void Cross(float* o,const float* a,const float* b)
@@ -84,6 +85,7 @@ inline void Cross(float* o,const float* a,const float* b)
 // History: analysis/history/unk_4b2530.md
 int Tri3::Overlap(const float* a,const float* b,const float* c,const float* normal,float plane)
 {
+    // fakematch: 2026-12-25 (iteration 361, untagged until now): a second name for this; with the members directly 8 bytes differ.
     TriangleProjection* t=this;
     // fakematch: only the argument order of u1 is a choice: it gives that x term the original's x87 operand order (4 bytes).
     float u0=Dot(a,t->n)+t->d,u1=Dot(t->n,b)+t->d,u2=Dot(c,t->n)+t->d;
@@ -206,6 +208,7 @@ int TriangleProjection::Contains(const float* p)
 // 2026-12-25 (iteration 358): the one Dot for all three products; EdgeDot, the Vec3 views and the unused local pn are gone. Previous lines: commit 0f928b69.
 float Tri3::EdgeDist(const float* a,const float* b,float* out,float* endpoint)
 {
+    // fakematch: 2026-12-25 (iteration 361, untagged until now): a second name for this; with the members directly 4 bytes differ.
     TriangleProjection* t=this;
     float da=Dot(t->n,a)+t->d;
     if((Dot(b,t->n)+t->d)*da<=0) {

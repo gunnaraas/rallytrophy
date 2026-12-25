@@ -116,7 +116,8 @@ extern int g_minSplitTriangles;  // 0x4f6048
 static const float kBoundsHeight = 25.0f;   // 0x004e13f4
 static const float kGroundProbe = 10.0f;   // 0x004e13f8
 
-static __forceinline int RoundF(float v)
+// 2026-12-25 (iteration 361): plain inline, __forceinline was not needed. Previous lines: commit a957b479.
+static inline int RoundF(float v)
 {
     int r;
     __asm { fld v }
@@ -538,8 +539,7 @@ tail:
             if (f4 <= scene.animalScareDistance) {
                 rate = scene.animalSpeed[1];
             } else {
-                f4 = f4 - scene.animalScareDistance;
-                f4 = f4 / scene.animalScareDistance;
+                f4 = (f4 - scene.animalScareDistance) / scene.animalScareDistance;
                 rate = (1.0f - f4) * scene.animalSpeed[1];
                 rate += f4 * scene.animalSpeed[0];
             }

@@ -64,3 +64,15 @@ Same switch and field values as the original (the condition cases leave the DIEF
 // (0x2c) ranks above the player*20 temp (0x34) in both builds, yet the original reloads the temp first, so the back-edge order is
 // not the slot rank order. (b) / (c) / (d) are already in place (case-11 x shares 0x10 with case 1's steering; per-case blocks).
 ```
+
+Moved from the source on 2026-12-25 (iteration 361); Bal removed, a call that did nothing, one inline site more in Init (same bytes without it)
+
+```cpp
+static inline int Bal(int a) { return a + 1; }
+```
+
+Moved from the source on 2026-12-25 (iteration 361); plainer spellings with the same bytes; the old lines of each place:
+
+```cpp
+    Bal(1);
+```

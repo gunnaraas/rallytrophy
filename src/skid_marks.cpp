@@ -10,7 +10,8 @@
 #include "view_frustum.h"           // 2026-12-20 (iteration 283): ViewFrustum
 
 
-static __forceinline void SetZero(Vec3& v) { v.x = v.y = v.z = 0; }
+// 2026-12-25 (iteration 361): plain inline, __forceinline was not needed (also SkCopy, SkVertA, SkLink). Previous lines: commit a957b479.
+static inline void SetZero(Vec3& v) { v.x = v.y = v.z = 0; }
 // FUNCTION: RALLYTROPHY 0x4741a0
 // This constructor has to be the first function emitted in the translation unit: the target clones the full epilogue
 // at each `return` of the inlined string assign, and VC6 only does that for the first emitted function (with any
@@ -150,22 +151,20 @@ inline void Cross(const Vec3* a, const Vec3* b, Vec3* out)
     }
 }
 
-__forceinline void SkCopy(Vec3& d, const Vec3& r)
+inline void SkCopy(Vec3& d, const Vec3& r)
 {
-    d.x = r.x;
-    d.y = r.y;
-    d.z = r.z;
+    d = r;
 }
 
 // Vertex k of a mark: tyre alpha byte and the v texture coordinate. The int index makes VC6 interleave the stores
 // the way the original does (NOTES iteration 77).
-__forceinline void SkVertA(SkidSegment* s, int k, BYTE a)
+inline void SkVertA(SkidSegment* s, int k, BYTE a)
 {
     ((BYTE*)&s->v[k].color)[3] = a;
 }
 
 // Start of a continued mark: copy the previous segment's far edge, alpha and v.
-__forceinline void SkLink(SkidSegment* s, SkidSegment* p)
+inline void SkLink(SkidSegment* s, SkidSegment* p)
 {
     s->start.x = p->end.x;
     int y = *(int*)&p->end.y; // fakematch: int copy loaded early, stored last (original sinks the a.y store)
@@ -251,14 +250,17 @@ void SkidMarks::AddSegment(Vec3* pos, Vec3* axis, Vec3* fallback, float alpha, i
         side.y = fallback->y;
         side.z = fallback->z;
     } else {
+        // fakematch: 2026-12-25 (iteration 361, untagged until now): inv twice, as a double and a float; `delta *= 1.0f / len` gives 332 differing bytes.
         double inv = 1.0f / len;
-        double ix = inv;
+        float ix = inv;
         delta.x = ix * delta.x;
         delta.y *= inv;
         delta.z *= inv;
+        // fakematch: 2026-12-25 (iteration 361, untagged until now): the pointer is read once; &delta as the argument gives 4 differing bytes.
         Vec3* pd = &delta;
         Cross(axis, pd, &side);
     }
+    // fakematch: 2026-12-25 (iteration 361, untagged until now): width twice, as two doubles; `side *= width` gives 223 differing bytes.
     double w = width;
     double wx = w;
     side.x *= wx;
@@ -271,12 +273,8 @@ void SkidMarks::AddSegment(Vec3* pos, Vec3* axis, Vec3* fallback, float alpha, i
     s->v[2].v = s->v[3].v = s->v[0].v + len + len;
     if (linked) {
         SkidSegment* p = prev;
-        p->v[2].position.x = s->v[1].position.x;
-        p->v[2].position.y = s->v[1].position.y;
-        p->v[2].position.z = s->v[1].position.z;
-        p->v[3].position.x = s->v[0].position.x;
-        p->v[3].position.y = s->v[0].position.y;
-        p->v[3].position.z = s->v[0].position.z;
+        p->v[2].position = s->v[1].position;
+        p->v[3].position = s->v[0].position;
     }
     active = 1;
     markKind = newId;
@@ -326,9 +324,7 @@ void SkidMarks::Render(RenderDevice* device, Camera* camera)
         sphere.center[2] = q.z;
         if (frustum.Test(&sphere)) {
 #endif
-        sphere.center.x = q.x;
-        sphere.center.y = q.y;
-        sphere.center.z = q.z;
+        sphere.center = q;
         if (frustum.TestBounds(&sphere)) {
             float depth = view[6] * quad->position.y + view[2] * quad->position.x + view[10] * quad->position.z;
             depth += view[14];

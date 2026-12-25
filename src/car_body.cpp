@@ -33,7 +33,7 @@
 HashMap g_edgePairs;  // 0x508510
 
 
-static inline const Vec3* Addr(const Vec3& v) { return &v; }
+// 2026-12-25 (iteration 361): Addr, Extend, Bits are gone, nothing called them (same bytes). Previous lines: commit a957b479.
 
 // Hand-written x87 blocks (inline assembler in the original; the pointers live in stack locals).
 // Point times a 4x4 row-vector matrix, translation in row 3.
@@ -148,15 +148,14 @@ struct BodyTail {                      // contact bookkeeping at the end of a bo
 // 2026-12-24 (iteration 337): only Respond and ResolveContacts still use it; CollideWith's records take Vec3::operator*=. Previous lines: commit f36ec135.
 static inline void Scale(Vec3& v, float k)
 {
-    v.x *= k;
-    v.y *= k;
-    v.z *= k;
+    v *= k;
 }
 
 // DOT2: the original chains dot2 z,y,x for the shA edges and x,z,y for the shB edges.
 // 2026-12-23 (iteration 314): the two sum orders as inline functions, used for both contact velocities. Previous lines (accumulating macros): commit e92556f4.
-static __forceinline float DotGroupYZ(const Vec3& a, const Vec3& b) { return a.x * b.x + (a.y * b.y + a.z * b.z); }
-static __forceinline float DotGroupXZ(const Vec3& a, const Vec3& b) { return (a.x * b.x + a.z * b.z) + a.y * b.y; }
+// 2026-12-25 (iteration 361): plain inline, __forceinline was not needed (also DotGroupXZ, Z3, DotXYZ, Record). Previous lines: commit a957b479.
+static inline float DotGroupYZ(const Vec3& a, const Vec3& b) { return a.x * b.x + (a.y * b.y + a.z * b.z); }
+static inline float DotGroupXZ(const Vec3& a, const Vec3& b) { return (a.x * b.x + a.z * b.z) + a.y * b.y; }
 // 2026-12-19 (iteration 277): RECORD calls CarBody::PointVel 0x4204f0 on this / other and counts on contactCount (were
 // `((CPointVel*)this)->PointVel(hit)`, `((CPointVel*)other)->PointVel(hit)`, `B1(this)->cnt = B1(this)->cnt + 1;` and
 // `B1(other)->cnt = B1(other)->cnt + 1;`: previous commit f85f30c).
@@ -295,7 +294,7 @@ static inline unsigned int Mask(int* cell, CPlane* planes)
 
 
 
-static __forceinline void Z3(Vec3& v){ v.z = 0; v.y = 0; v.x = 0; }
+static inline void Z3(Vec3& v){ v.z = 0; v.y = 0; v.x = 0; }
 
 // FUNCTION: RALLYTROPHY 0x41ba60
 // Bit i is set when p lies on the negative side of plane i (6 planes of a,b,c,d).
@@ -336,9 +335,7 @@ CarBody::CarBody(const ModelObject* proto, float m, const Vec3* s, const Vec3* u
     invMass = inv;
     SetScale(*(const Vec3*)s);
     Vec3* pu = &centerOfMass;
-    pu->x = u->x;
-    pu->y = u->y;
-    pu->z = u->z;
+    *pu = *u;
     centre = position + centerOfMass * local;
     Z3(force);
     Z3(torque);
@@ -511,9 +508,7 @@ void CarBody::UpdateDerived()
     orientation.ToMatrix(local.m);
     Xform(&off.x, &centerOfMass.x, local.m);
     centre = position;
-    centre.x = off.x + centre.x;
-    centre.y = off.y + centre.y;
-    centre.z = off.z + centre.z;
+    centre += off;
     UpdateInertia();
     vel = linMom * invMass;
     Rot(&angVel.x, &angMom.x, inertia.m);
@@ -649,26 +644,12 @@ inline void Xform(float* result, const float* point, const float* matrix, const 
     }
 }
 
-// Adds the edge e to the lower or upper corner of the box, per component, by the sign bit of e
-// (the same helper as Car::FUN_004581f0's in car_collision.cpp).
-inline void Extend(const Vec3& e, Vec3& mn, Vec3& mx)
-{
-    unsigned int sign = 0x80000000;
-    unsigned int sx = *(unsigned int*)&e.x;
-    float a = e.x;
-    if (sign & sx) { float t = a; t = t + mn.x; mn.x = t; } else { float t = a; t = t + mx.x; mx.x = t; }
-    unsigned int sy = *(unsigned int*)&e.y;
-    float b = e.y;
-    if (sign & sy) { float t = b; t = t + mn.y; mn.y = t; } else { float t = b; t = t + mx.y; mx.y = t; }
-    unsigned int sz = *(unsigned int*)&e.z;
-    float c = e.z;
-    if (sign & sz) { float t = c; t = t + mn.z; mn.z = t; } else { float t = c; t = t + mx.z; mx.z = t; }
-}
 
 // Outcode of a vertex against the six box planes, cached in the vertex's flag word (0x100 = computed).
 // 2026-12-23 (iteration 313): moved up from the Respond helpers; CollideWith's planes use it too.
-static __forceinline float DotXYZ(const Vec3& a, const Vec3& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+static inline float DotXYZ(const Vec3& a, const Vec3& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
 // 2026-12-23 (iteration 326): __forceinline, so that it still expands inside TriMask below. Previous line: commit 287a887f.
+// fakematch: 2026-12-25 (iteration 361, untagged until now): as plain inline 1533 bytes of Collide and 5250 of CollideWith differ.
 static __forceinline unsigned int VertMask(TVert* v, const FrustumPlane* pl)
 {
     // 2026-12-23 (iteration 313): one exit, as in CollideWith's three joins (the result is in eax on both arms). Previous lines: commit ecb20a48.
@@ -705,7 +686,7 @@ inline Vec3& Axis(SceneTransform& m, int i) { return *(Vec3*)&m.m[i * 4]; }
 #define NEG(f) (*(unsigned int*)&(f) & 0x80000000)
 
 // 2026-12-19 (iteration 276): the records are BodyElem (was `CHit*& hit`, previous commit bed2c18).
-static __forceinline void Record(BodyContact*& hit, Tri* t, const Vec3& cp, const Vec3& n)
+static inline void Record(BodyContact*& hit, Tri* t, const Vec3& cp, const Vec3& n)
 {
     hit->tri = t;
     // 2026-12-22 (iteration 312): whole-vector copies, same bytes. Previous lines: commit 8b843699.
@@ -1870,7 +1851,6 @@ typedef char ImpOffsetCheck[(offsetof(CarBody, position) == 0x14 && offsetof(Car
 #if 0
 static inline void Scale(ScenePoint& v, float k) { v.x *= k; v.y *= k; v.z *= k; }
 #endif
-inline int Bits(const float& f) { return *(const int*)&f; }
 
 // Plain (ctor-less) vector: copies are dword moves, like the original's by-value copies of contact vectors.
 // 2026-12-24 (iteration 343): V3 is retired (nothing uses it; it was a partial copy of Vec3). Previous lines: commit 8124cf5a.

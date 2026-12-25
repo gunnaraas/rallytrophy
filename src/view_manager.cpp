@@ -92,6 +92,7 @@ void G1_ConstructPtr(Car** p, Car* const& v); // 0x403140 (std::_Construct, cdec
 
 // 2026-12-24 (iteration 344): G1_IntVec (and G1_ConstructInt) was std::vector<int>: hits.reserve is expanded as in the original when two inline calls
 // follow it, here the look-at point and its setter (inferred, the names are ours). Previous lines: commit 8124cf5a.
+// fakematch: 2026-12-25 (iteration 361, untagged until now): both helpers are ours and used once, for the count of inline calls; a plain assignment gives 316 bytes instead of 329.
 static inline Vec3& GetInCarLookAt() { return g_inCarCameraLookAt; }
 static inline void SetPoint(Vec3& point, float x, float y, float z)
 {
@@ -105,9 +106,7 @@ static inline void SetPoint(Vec3& point, float x, float y, float z)
 // Memberwise copy of a Vec3 temporary (field by field from the returned object).
 inline void G1_Set(Vec3& d, const Vec3& s)
 {
-    d.x = s.x;
-    d.y = s.y;
-    d.z = s.z;
+    d = s;
 }
 
 // original: FUN_00456490
@@ -505,6 +504,7 @@ inline float G2_PassFloat(float v)
 #endif
 
 // 2026-12-22 (iteration 307): sqrtf here and in G2_Normalize as in G2_UnitDir (same bytes; G2_NormLen keeps sqrt, sqrtf costs it one swap).
+// fakematch: 2026-12-25 (iteration 361, untagged until now): the order of the sum is for the bytes only; with G2_Normalize 112 bytes of UpdatePose differ.
 inline void G2_NormalizeZXY(float* p)
 {
     float z = p[2];
@@ -535,10 +535,10 @@ inline void G2_Normalize(float* p)
 #endif
 inline void G2_Normalize(float* p)
 {
-    float inv;
-    p[0] *= (inv = 1.0f / sqrtf(p[0] * p[0] + p[1] * p[1] + p[2] * p[2]));
-    p[1] = p[1] * inv;
-    p[2] = p[2] * inv;
+    float inv = 1.0f / sqrtf(p[0] * p[0] + p[1] * p[1] + p[2] * p[2]);
+    p[0] *= inv;
+    p[1] *= inv;
+    p[2] *= inv;
 }
 
 // 2026-12-22 (iteration 290): the unit direction from `to` towards `from` written into a matrix row (row = from - to, then
@@ -561,6 +561,7 @@ inline void G2_UnitDir(float* row, const Vec3& from, const Vec3& to)
     float z = row[2] - to.z;
     row[2] = z;
     float inv;
+    // fakematch: 2026-12-25 (iteration 361, untagged until now): the assignment inside the product; in a statement of its own 6 bytes differ.
     row[0] *= (inv = 1.0f / sqrtf(x * x + y * y + z * z));
     row[1] *= inv;
     row[2] *= inv;
@@ -708,9 +709,7 @@ void ViewManager::UpdatePose(float dt)
             c.z = d.z * 0.5f;
             c += p0;
             SceneSphere sph;
-            sph.center.x = c.x;
-            sph.center.y = c.y;
-            sph.center.z = c.z;
+            sph.center = c;
             sph.radius = d.Length() * 0.5f;
             Vec3 lo;
             Vec3 hi;

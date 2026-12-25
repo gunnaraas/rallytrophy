@@ -90,3 +90,37 @@ static __forceinline float RecipLength(float x, float y, float z)
                 outN->y = vy * RecipLength(vx, vy, vz);
                 outN->z = vz * RecipLength(vx, vy, vz);
 ```
+
+Moved from the source on 2026-12-25 (iteration 361); plainer spellings with the same bytes; the old lines of each place:
+
+```cpp
+                out->x = res.x;
+                out->y = res.y;
+                out->z = res.z;
+// ----
+                nrm->x = found->n.x;
+                nrm->y = found->n.y;
+                nrm->z = found->n.z;
+// ----
+                point->x = cp.x;
+                point->y = cp.y;
+                point->z = cp.z;
+// ----
+        float kf = (float)k;
+        s.x = kf * s.x;
+// ----
+    direction->x = s.x;
+    direction->y = s.y;
+    direction->z = s.z;
+// ----
+                point->x = cp.x;
+                point->y = cp.y;
+                point->z = cp.z;
+// ----
+        float kf = (float)k;
+        ss.x = kf * ss.x;
+// ----
+    direction->x = ss.x;
+    direction->y = ss.y;
+    direction->z = ss.z;
+```

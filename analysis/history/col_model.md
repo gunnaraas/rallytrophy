@@ -134,3 +134,24 @@ Moved from the source on 2026-12-25 (iteration 358).
 // (exact -> 3 bytes, a register tie), so it is a file-local helper here.
 static inline float EdgeLengthSq(const Vec3& v) { return (float)(v.x * v.x + v.y * v.y + v.z * v.z); }
 ```
+
+Moved from the source on 2026-12-25 (iteration 361); plainer spellings with the same bytes; the old lines of each place:
+
+```cpp
+        TVert* wv = wverts;
+        tris[i].v[0] = &wv[a];
+        tris[i].v[1] = &wv[b];
+        tris[i].v[2] = &wv[c];
+        TVert* vv = verts;
+        Vec3* pb = &vv[b].position;
+        Vec3* pc = &vv[c].position;
+        Vec3* pa = &vv[a].position;
+// ----
+        m *= 1.0f / (float)sqrt(m.z * m.z + m.y * m.y + m.x * m.x);
+```
+
+Moved from the source on 2026-12-25 (iteration 361); remaining replaced lines (helpers that were __forceinline are plain inline or gone, same bytes):
+
+```cpp
+static __forceinline float PlaneD(const Vec3& a, const Vec3& n) { return a.z * n.z + a.y * n.y + a.x * n.x; }
+```

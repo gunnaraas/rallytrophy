@@ -46,6 +46,7 @@ void EmptyFunction();          // the folded empty function 0x48e660
 #include "float_to_int.h"
 
 // Passes a float through an inline function's parameter (the copy then goes through the FPU).
+// fakematch: 2026-12-25 (iteration 361, untagged until now): the helper is ours; the plain copy of fog.z is an integer move (24 bytes differ).
 inline float PassFloat(float v)
 {
     return v;
@@ -211,7 +212,7 @@ void Car::DrawMirror(float dt)
     eye.y = body->ownBounds.max.y * 0.85f + body->world.m[17] * 0.15f;
     const float* matrix = body->world.m;
     const float* point = (const float*)&eye;
-    float* result = &s_view.position.x;
+    // 2026-12-25 (iteration 361): an unused local is gone, same bytes. Previous lines: commit a957b479.
     MIRROR_TRANSFORM();
     CarBody* b = body;
     s_view.local.m[0] = b->local.m[0];

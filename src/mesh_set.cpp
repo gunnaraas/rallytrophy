@@ -160,7 +160,8 @@ void MeshSet::Load(ModelFile* file)
 
 extern unsigned int g_reciprocalSqrtTable[4096];  // 0x573bc0
 
-static __forceinline int RoundF(float v)
+// 2026-12-25 (iteration 361): plain inline, __forceinline was not needed. Previous lines: commit a957b479.
+static inline int RoundF(float v)
 {
     int r;
     __asm { fld v }
@@ -182,7 +183,7 @@ void MeshSet::Interp(float t)
         t = 0.0f;
     else if (*(int*)&t > 0x3f800000)
         t = 1.0f;
-    double x;
+    float x;
     float f;
     int prev, nxt, nxt2;
     x = (frames - 1) * t;

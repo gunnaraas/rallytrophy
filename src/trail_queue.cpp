@@ -155,10 +155,8 @@ void TrailQueue::Push(int corner, int t)
     used[i] = 1;
     quad[i][0].x = quad[i][3].x = g_paceNoteCells[corner].x;
     quad[i][0].y = quad[i][1].y = g_paceNoteCells[corner].y;
-    float dx = quad[i][0].x;
-    quad[i][1].x = quad[i][2].x = dx + 0.25f;
-    float dy = quad[i][0].y;
-    quad[i][2].y = quad[i][3].y = dy + 0.25f;
+    quad[i][1].x = quad[i][2].x = quad[i][0].x + 0.25f;
+    quad[i][2].y = quad[i][3].y = quad[i][0].y + 0.25f;
     head = (head + 1) & 3;
 }
 
@@ -168,6 +166,7 @@ void TrailQueue::Push(int corner, int t)
 void TrailQueue::Draw(int now)
 {
     int total = 0, alive = 0;
+    // fakematch: 2026-12-25 (iteration 361, untagged until now): the local is read once; `t < now - 5000` gives 444 differing bytes.
     int cut = now - 5000;
     for (int k = 0; k < 4; k++) {
         if (used[k]) {
@@ -222,8 +221,7 @@ void TrailQueue::Draw(int now)
     uv[2].y = uv[3].y = (g_paceNoteSize.y + g_paceNoteOrigin.y) * xs;
     float fade = (s - 1.0f) * g_paceNoteGap;
     float offset = (g_paceNoteSize.x * s + fade) * 0.5f;
-    float y = g_paceNoteOrigin.x - offset;
-    y *= ys;
+    float y = (g_paceNoteOrigin.x - offset) * ys;
     h = g_paceNoteSize.x * ys;
     step = g_paceNoteGap * ys + h;
     g_renderDevice->EnableLights(0);

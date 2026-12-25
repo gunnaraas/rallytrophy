@@ -226,7 +226,8 @@ inline void Set(ScenePoint& a, const Vec3& b) { Set(a, SP(b)); }
 // 2026-12-17 (iteration 258): RainEffect::Update's tangent; through the reference the y and z products are the
 // original's `fld e.y; fmul st,st(1)` / `fxch st(1); fmul st,st(1)` (inline: `fld st(0); fmul e.y`).
 // 2026-12-22 (iteration 309): the length through Vec3::Length(). Previous lines: commit ce65cf7e.
-static __forceinline void Normalize(Vec3& v)
+// 2026-12-25 (iteration 361): plain inline, __forceinline was not needed. Previous lines: commit a957b479.
+static inline void Normalize(Vec3& v)
 {
     float inv = 1.0f / v.Length();
     v.x *= inv;
@@ -355,6 +356,7 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
     hi = camera->position;
     lo -= Vec3(20.0f, 20.0f, 20.0f);
     hi += Vec3(20.0f, 20.0f, 20.0f);
+    // fakematch: 2026-12-25 (iteration 361, untagged until now): the pointer is read once; query.Reset(0xf) gives 15 differing bytes.
     TriCollector* q = &query;
     q->Reset(0xf);
     query.SetSphere(&sphere);

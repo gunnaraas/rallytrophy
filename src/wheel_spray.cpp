@@ -172,17 +172,11 @@ void WheelSpray::Render(RenderDevice* device, Camera* camera)
             d.x = a.x - b.x;
             d.y = a.y - b.y;
             d.z = a.z - b.z;
-            v[0].position.x = p->position.x;
-            v[0].position.y = p->position.y;
-            v[0].position.z = p->position.z;
+            v[0].position = p->position;
             v[0].position -= d;
-            v[1].position.x = p->position.x;
-            v[1].position.y = p->position.y;
-            v[1].position.z = p->position.z;
+            v[1].position = p->position;
             v[1].position += c;
-            v[2].position.x = p->position.x;
-            v[2].position.y = p->position.y;
-            v[2].position.z = p->position.z;
+            v[2].position = p->position;
             v[2].position += d;
             v[3].position.x = p->position.x;
             v[3].position.y = p->position.y;
@@ -196,12 +190,13 @@ void WheelSpray::Render(RenderDevice* device, Camera* camera)
             int row = p->frame >> 4;
             v[0].u = v[3].u = EffectTables::uv2x2b[col].x + EffectTables::uv4x4a[row].x;
             v[0].v = v[1].v = EffectTables::uv2x2b[col].y + EffectTables::uv4x4a[row].y;
+            // fakematch: 2026-12-25 (iteration 361, untagged until now): a double only for the bytes; as a float, like atlasV, 8 bytes differ.
             double atlasU = kAtlasStep;
             atlasU += v[3].u;
             v[1].u = v[2].u = (float)atlasU;
-            double atlasV = kAtlasStep;
+            float atlasV = kAtlasStep;
             atlasV += v[1].v;
-            v[2].v = v[3].v = (float)atlasV;
+            v[2].v = v[3].v = atlasV;
             device->DrawQuad(v, texture, depth);
         }
     }
@@ -287,7 +282,7 @@ void WheelSpray::SpawnCore(float scale, float age)
     float c = 0.0f;
     float b = 0.0f;
     float a;
-    float t = (float)sqrt(s_body->vel.x * s_body->vel.x + s_body->vel.y * s_body->vel.y + s_body->vel.z * s_body->vel.z);
+    float t = s_body->vel.Length();
     if (t > kSpeedLo) {
         if (t > kSpeedHi) {
             a = kMax;
@@ -334,12 +329,8 @@ void WheelSpray::SpawnCore(float scale, float age)
             vel.x += (float)((rand() & 0xff) - 0x80) * a * 0.00859375f;
             vel.z += (float)((rand() & 0xff) - 0x80) * a * 0.00859375f;
             Vec3* pv = &p->velocity;
-            p->position.x = world.x;
-            p->position.y = world.y;
-            p->position.z = world.z;
-            pv->x = vel.x;
-            pv->y = vel.y;
-            pv->z = vel.z;
+            p->position = world;
+            *pv = vel;
             p->lifetime = t * 3.0f + 2.0f;
             p->age = age;
             p->size = 0.2f;

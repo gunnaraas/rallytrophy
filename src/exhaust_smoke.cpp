@@ -36,13 +36,7 @@ static float s_fadeOut = 1.0f / (1.0f - kFadeAt);     // 0x561b68
 // FUNCTION: RALLYTROPHY 0x478060
 // SYMBOL: _$E27
 
-// Zeroes a vector.
-static inline void ClearVector(Vec3& v)
-{
-    v.x = 0.0f;
-    v.y = 0.0f;
-    v.z = 0.0f;
-}
+// 2026-12-25 (iteration 361): ClearVector is gone, a plain Vec3 assignment (same bytes). Previous lines: commit a957b479.
 
 // FUNCTION: RALLYTROPHY 0x478080
 ExhaustSmoke::ExhaustSmoke()
@@ -52,7 +46,7 @@ ExhaustSmoke::ExhaustSmoke()
     // cleared through a pointer as before (three member stores put the vptr store after them: 6 bytes)
     // fakematch (resolved 2026-12-24, iteration 338): the centre is cleared as a Vec3 by ClearVector. Previous lines: commit 4b5812f9.
     // Was: 2026-12-15 (iteration 237 merge): the store through a pointer is the byte-matching spelling (three member stores move the vptr store: 6 bytes), not evidence.
-    ClearVector(ownBounds.center);
+    ownBounds.center = Vec3(0.0f, 0.0f, 0.0f);
     ownBounds.radius = 20.0f;
 }
 
@@ -64,29 +58,15 @@ ExhaustSmoke::~ExhaustSmoke()
 {
 }
 
-// position += delta, with the operand order the original compiled (b + a per component).
-inline void MoveBy(Vec3& a, const Vec3& b)
-{
-    a.x = b.x + a.x;
-    a.y = b.y + a.y;
-    a.z = b.z + a.z;
-}
+// 2026-12-25 (iteration 361): MoveBy is gone, Vec3::operator+= (same bytes). Previous lines: commit a957b479.
 
 // Component-wise copy (the original's three load/store pairs).
 inline void Set(Vec3& a, const Vec3& b)
 {
-    a.x = b.x;
-    a.y = b.y;
-    a.z = b.z;
+    a = b;
 }
 
-// position -= delta (component-wise, reading the temporary in place).
-inline void SubBy(Vec3& a, const Vec3& b)
-{
-    a.x = a.x - b.x;
-    a.y = a.y - b.y;
-    a.z = a.z - b.z;
-}
+// 2026-12-25 (iteration 361): SubBy is gone, nothing called it (same bytes). Previous lines: commit a957b479.
 
 // FUNCTION: RALLYTROPHY 0x4780f0
 // Ages, moves, damps and fades the particles; dead ones go back to the pool.
@@ -99,10 +79,8 @@ void ExhaustSmoke::Update(float dt)
         Particle* next = p->next;
         if (*(int*)&p->age < *(int*)&p->lifetime) {
             Vec3* vel = &p->velocity;
-            MoveBy(p->position, *vel * dt);
-            vel->x = damp * vel->x;
-            vel->y = damp * vel->y;
-            vel->z = damp * vel->z;
+            p->position += *vel * dt;
+            *vel *= damp;
             p->rotation = dt * p->spin + p->rotation;
             p->size = dt * p->gravity + p->size;
             float ratio = p->age / p->lifetime;
@@ -156,6 +134,7 @@ void ExhaustSmoke::Render(RenderDevice* device, Camera* camera)
     int nearZ = *(int*)&camera->nearPlane;
     int farZ = *(int*)&camera->farPlane;
     for (Particle* p = particles; p; p = p->next) {
+        // fakematch: 2026-12-25 (iteration 361, untagged until now): the pointer is read once; p->position.y gives 8 differing bytes.
         Vec3* pp = &p->position;
         float depth = pp->y * m[6] + p->position.z * m[10] + p->position.x * m[2] + m[14];
         if (*(int*)&depth > nearZ && *(int*)&depth < farZ) {
@@ -214,9 +193,7 @@ void ExhaustSmoke::Emit(const Vec3* pos, const Vec3* vel, float throttle, float 
     p->rotation = (float)(rand() & 0x3ff);
     p->spin = (1.0f - 2.0f * r3) * 64.0f;
     float drag = (float)pow(kDamp, age);
-    v->x = drag * v->x;
-    v->y = drag * v->y;
-    v->z = drag * v->z;
+    *v *= drag;
     p->position -= p->velocity * step;
     p->next = particles;
     particles = p;

@@ -202,3 +202,52 @@ Moved from the source on 2026-12-25 (iteration 358).
 // forms x 6 orders tried) swap the fld/fmul operand order of three products; reading y and z into locals first
 // reproduces it. fakematch: those two locals.
 ```
+
+Moved from the source on 2026-12-25 (iteration 361); unused helpers, no caller left.
+
+```cpp
+// A copy of a vector with y cleared (an inline helper in the original).
+static inline Vec3 Flat(const Vec3& v)
+{
+    return Vec3(v.x, 0, v.z);
+}
+// ScenePoint view of a Vec3 (the decomp keeps two vector classes the original probably had as one).
+static inline const Vec3& SP(const Vec3& v) { return v; }
+// Scales the x/z components of a vector to unit length (inline in the original, 0x4a0e60).
+static inline void NormalizeXZ(Vec3* v)
+{
+    float inv = 1.0f / (float)sqrt(v->z * v->z + v->x * v->x);
+    v->x = inv * v->x;
+    v->z = inv * v->z;
+}
+```
+
+Moved from the source on 2026-12-25 (iteration 361); plainer spellings with the same bytes; the old lines of each place:
+
+```cpp
+    float len = (float)sqrt(lat.z * lat.z + lat.x * lat.x);
+// ----
+    lat.x *= inv;
+    lat.y *= inv;
+    lat.z *= inv;
+// ----
+    return (float)sqrt(d.x * d.x + d.z * d.z);
+// ----
+        c.x = c.x + pos->x;
+        c.y = c.y + pos->y;
+        c.z = c.z + pos->z;
+// ----
+        c.x = c.x + pos->x;
+        c.y = c.y + pos->y;
+        c.z = c.z + pos->z;
+// ----
+    e.x *= inv;
+    e.y *= inv;
+    e.z *= inv;
+// ----
+    float ls = (float)sqrt(f.z * f.z + f.y * f.y + f.x * f.x);
+// ----
+        p->x += pos->x;
+        p->y += pos->y;
+        p->z += pos->z;
+```

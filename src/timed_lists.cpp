@@ -29,7 +29,8 @@ NearbyLists::~NearbyLists()
 
 // 2026-12-24 (iteration 341): the entries are the cell's StageBase objects (Stage::FillCells) and their nodes go to the draw context's roots; TimedItem and
 // GrowArray were views of the two. Previous lines: commit 14e29c31.
-static __forceinline void AddHandles(std::vector<NearbyEntry>& v, DrawContext* out)
+// 2026-12-25 (iteration 361): plain inline, __forceinline was not needed. Previous lines: commit a957b479.
+static inline void AddHandles(std::vector<NearbyEntry>& v, DrawContext* out)
 {
     for (std::vector<NearbyEntry>::iterator it = v.begin(); it != v.end(); ++it) {
         SceneNode* node = ((StageBase*)it->entry)->node;

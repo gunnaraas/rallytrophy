@@ -251,3 +251,20 @@ void ViewManager::GetPresetPosition(float* look, float* eye)
 #undef P
 }
 ```
+
+Moved from the source on 2026-12-25 (iteration 361); plainer spellings with the same bytes; the old lines of each place:
+
+```cpp
+    d.x = s.x;
+    d.y = s.y;
+    d.z = s.z;
+// ----
+    float inv;
+    p[0] *= (inv = 1.0f / sqrtf(p[0] * p[0] + p[1] * p[1] + p[2] * p[2]));
+    p[1] = p[1] * inv;
+    p[2] = p[2] * inv;
+// ----
+            sph.center.x = c.x;
+            sph.center.y = c.y;
+            sph.center.z = c.z;
+```

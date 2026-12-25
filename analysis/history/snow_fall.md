@@ -69,3 +69,18 @@ Moved from src/snow_fall.cpp on 2026-12-25 (iteration 358).
 // `for (int j = n; j > 0; j--)` is the exact form again (`while (j--)` flips it, 4 bytes). Same tie as iterations 177-180.
 // fakematch: 2026-12-22 (iteration 302): the file's float constants are macros (InitParticles 0x475030 reads literals), eight symbols fewer;
 // `int j = n; while (j--)` is the exact form again (the `for (j > 0)` form flips it, 4 bytes). Same tie as iterations 177-180.
+
+Moved from the source on 2026-12-25 (iteration 361); a comment that no longer describes the code:
+
+```cpp
+// The vertex loop lives in the forceinline free helper FillSnowVerts
+```
+
+Moved from the source on 2026-12-25 (iteration 361); remaining replaced lines (helpers that were __forceinline are plain inline or gone, same bytes):
+
+```cpp
+static __forceinline void SetSnowVertex(DWORD& color, Vec3& normal, float& u, float& v, float& u2, float& v2, float tu,
+static __forceinline void FillSnowVerts(SceneVertex* v, int n)
+// The vertex loop lives in the forceinline free helper FillSnowVerts(mesh->vertices, n); counts and array pointers
+static __forceinline void CpV(Vec3& d, const Vec3& s){ d.x=s.x; d.y=s.y; d.z=s.z; }
+```

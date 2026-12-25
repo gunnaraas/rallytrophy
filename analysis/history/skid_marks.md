@@ -42,3 +42,33 @@ Cull each segment and submit its quad with depth accumulated in target y,x,z ord
 // 2026-12-09 (iteration 115, rung 1b, ~2 compiles): still 20 bytes (972), 10 insdiff lines. Else arm with `Vec3 pp = *pos` copy between the A0/x and A1 stores to force y/z loads early: 56 lines, worse. Levers (a)-(d) judged not applicable: no member the original re-loads (the diff is store scheduling of A1/v/y only), no call or inline-result store in the arms, no x87 sums involved, no helper budget effect (arms byte-identical across contexts per 12-08 r5).
 // 2026-12-13 (iteration 126, rung 3b, ~58 compiles): still 20 bytes (972), 10 insdiff lines; source unchanged. Steered best (scratch/best_steered.cpp, 9->10 bytes, 2 insdiff lines, NOT exact): linked arm as `s->a.x=; int y = *(int*)&p->b.y; s->a.z=; A0; A1; s->v[0].v = s->v[1].v = v; *(int*)&s->a.y = y;` is exact for the linked arm (y loaded early into an int local, stored last, chained v stores); else arm `A0; x; int y (pun); z; A1; v0=0; y; v1=0` leaves only the z store (original stores z after y). Else arm with both y and z as int locals makes the arm exact but newId-1 temp then takes eax not edx (23 bytes, 44 lines, register cascade). No effect/worse: DWORD-pun yy/zz outside order (34), z-only local (20/24), struct YZ copy (12/6), z via pointer (18/24), outer-scope y/z decl, u-computation forms, linked z local, natural chain-only forms (21/8, 30/12).
 // 2026-12-13 (iteration 127, rung 3b, ~14 compiles): EXACT (972). Started from the 10-byte steered lead (linked arm exact). Else arm with y and z int locals fixed the arm but shifted every later scratch register by one (newId-1 eax, 23 bytes); an extra `int x` copy for a.x shifts the rotation back (VC6 hands out eax/ecx/edx round-robin per temp), giving MATCH. No effect/worse: volatile v[0].v or a.y store as barrier (k) with z copied after it (10/21/23: the z load moves late too), float x local (23), z-then-y local order (27). Removed the now-unused SkVertV/SkVert helpers.
+
+Moved from the source on 2026-12-25 (iteration 361); plainer spellings with the same bytes; the old lines of each place:
+
+```cpp
+    d.x = r.x;
+    d.y = r.y;
+    d.z = r.z;
+// ----
+        double ix = inv;
+// ----
+        p->v[2].position.x = s->v[1].position.x;
+        p->v[2].position.y = s->v[1].position.y;
+        p->v[2].position.z = s->v[1].position.z;
+        p->v[3].position.x = s->v[0].position.x;
+        p->v[3].position.y = s->v[0].position.y;
+        p->v[3].position.z = s->v[0].position.z;
+// ----
+        sphere.center.x = q.x;
+        sphere.center.y = q.y;
+        sphere.center.z = q.z;
+```
+
+Moved from the source on 2026-12-25 (iteration 361); remaining replaced lines (helpers that were __forceinline are plain inline or gone, same bytes):
+
+```cpp
+static __forceinline void SetZero(Vec3& v) { v.x = v.y = v.z = 0; }
+__forceinline void SkCopy(Vec3& d, const Vec3& r)
+__forceinline void SkVertA(SkidSegment* s, int k, BYTE a)
+__forceinline void SkLink(SkidSegment* s, SkidSegment* p)
+```

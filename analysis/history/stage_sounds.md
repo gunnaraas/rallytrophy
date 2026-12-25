@@ -24,3 +24,22 @@ Tried 2026-10-31 re-pass: ~30 variants (ext init order, brace init, pos/dir copy
 2026-11-17: size now exact (697), 24 -> 5 hunks: ext.y/z as doubles + (y*y+z*z) grouping reproduces the FPU-resident Length; PlaceCross/PlaceTransform
 args via pointer locals. Round 2: pointer locals declared in order m,t,e,d for each PlaceTransform, pd/pu after up init: 5 -> 2 hunks.
 Left: first call stores [ebp-0x24]=ecx before [ebp-0x8]=edi (orig after); scale fstp/arg-slot scheduling. Scale forms/ext.x moves no gain.
+
+Moved from the source on 2026-12-25 (iteration 361); plainer spellings with the same bytes; the old lines of each place:
+
+```cpp
+    float* pe1 = &ext.x;
+    PlaceTransform(pe1, pm1, dst, pt1);
+// ----
+    float* pd2 = &rec->end.x;
+    PlaceTransform(pe, pm, pd2, pt);
+// ----
+    double bb = ext.y, c = ext.z;
+    float rad = (float)sqrt(ext.x * ext.x + (bb * bb + c * c)) * 1.1f;
+```
+
+Moved from the source on 2026-12-25 (iteration 361); remaining replaced lines (helpers that were __forceinline are plain inline or gone, same bytes):
+
+```cpp
+static __forceinline int RoundF(float v)
+```

@@ -49,7 +49,8 @@ ReplayFiles::~ReplayFiles() {}
 // Opaque types for the replay loader (savegame/replay<n>.dat).
 // 2026-12-15 (iteration 227): ReplayFile is File (rallytrophy.h: ctor 0x4a4e00, dtor 0x4a4d90, Read 0x4a5e00, Close 0x4a5d00); the two
 // helpers are free functions (File gains no member for them: header-count effect).
-static __forceinline void ReadInt(File* f, int& v) { f->Read(&v, 4); }
+// 2026-12-25 (iteration 361): plain inline, __forceinline was not needed (also ReadArray). Previous lines: commit a957b479.
+static inline void ReadInt(File* f, int& v) { f->Read(&v, 4); }
 // 2026-12-15 (iteration 237): CarSnapshot::buffer is float* (MeshModel::Save's weights); the BYTE* form follows, disabled.
 #if 0
 static __forceinline void ReadArray(File* f, BYTE*& dst, int n)   // allocate n ints and read them
@@ -58,7 +59,7 @@ static __forceinline void ReadArray(File* f, BYTE*& dst, int n)   // allocate n 
     f->Read(dst, n * 4);
 }
 #endif
-static __forceinline void ReadArray(File* f, float*& dst, int n)  // allocate n floats and read them
+static inline void ReadArray(File* f, float*& dst, int n)  // allocate n floats and read them
 {
     dst = (float*)operator new(n * 4);
     f->Read(dst, n * 4);

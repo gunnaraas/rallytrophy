@@ -369,20 +369,7 @@ void MenuScreen::DrawIconCell(WrappedGlyphFont* text, SpriteCell* cell, float x,
     DrawCellB(x, g_screenScale.y * 5.0f + y, w, h, color, selected && icon < b);
 }
 
-static inline void ClampPlay(MenuScreen* g, int* value, int delta, int lo, int hi)
-{
-    int result;
-    result = (*value += delta);
-    if (result < lo) {
-        *value = lo;
-        g->m_game->Play(3);
-    } else if (result > hi) {
-        *value = hi;
-        g->m_game->Play(3);
-    } else {
-        g->m_game->Play(0);
-    }
-}
+// 2026-12-25 (iteration 361): ClampPlay is gone, nothing called it (same bytes). Previous lines: commit a957b479.
 
 // FUNCTION: RALLYTROPHY 0x438be0
 // SYMBOL: ?AdjustVolume@MenuScreen@@QAEXPAHH@Z

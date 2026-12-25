@@ -127,11 +127,7 @@ ConfigKey g_trackInfoKeys[66] = {   // 0x4f92c8
 
 extern ConfigKey g_rallyInfoKeys[];       // info.ini keys (66 entries, table 0x4f92c8) [0x4f9d68]
 
-// The records table inside the game object (Game+0x5c30).
-// 2026-12-15 (iteration 241): was `inline RecordTable* TD_Records(MenuGame* game) { return &((GameView*)game)->records; } // GameView (unk_481390.h) names the record table`
-// (interim view cast: MenuGame is a view of the Game; Game::records).
-// 2026-12-16 (iteration 248): MenuGame is Game: the interim view cast is gone (was `&((Game*)game)->records`).
-inline RecordTable* TD_Records(Game* game) { return &game->records; }
+// 2026-12-25 (iteration 361): TD_Records is gone, nothing called it (same bytes). Previous lines: commit a957b479.
 // 2026-12-24 (iteration 345): TD_MsPerHour is the literal of a division: it stands behind the vtable (0x4e18c4). Previous line: commit e4b59d99.
 
 // The record entry fields LoadRallyData reads beyond RecordEntry (same object, 0x60 bytes).
@@ -548,7 +544,7 @@ void TrackSelectMenu::LoadRallyData()
             if (UseImperialUnits()) {
                 km *= 0.6213712f;
             }
-            double d = km;
+            float d = km;
             int whole = TSB_FloatToInt((float)floor(d));
             double fr = d - floor(d);
             int tenth = TSB_FloatToInt((float)(fr * 10.0));
@@ -974,7 +970,7 @@ int TrackSelectMenu::Run()
             text->SetScale(g_screenScale.x, g_screenScale.y);
             DrawTrackBook();
             DrawRally(rally[curRally]);
-            double yd = kFirstRowY * sy;
+            float yd = kFirstRowY * sy;
             float y = (float)yd;
             for (int i = 0; i < 4; i++) {
                 if (g_race.gameMode < MODE_SINGLE_STAGE && i == 1) {

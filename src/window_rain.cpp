@@ -14,7 +14,8 @@
 
 // 2026-12-22 (iteration 308): one vertex of a drop's quad. The loop writes through `vx`, one vertex pointer; the field
 // references are what give the original's six per-field induction pointers (CarRain's loop has the same form).
-static __forceinline void SetDropVertex(DWORD& color, Vec3& normal, float& u, float& v, float& u2, float& v2, float tu,
+// 2026-12-25 (iteration 361): plain inline, __forceinline was not needed. Previous lines: commit a957b479.
+static inline void SetDropVertex(DWORD& color, Vec3& normal, float& u, float& v, float& u2, float& v2, float tu,
                                         float tv)
 {
     color = 0xffffffff;
@@ -112,18 +113,12 @@ void WindowRain::AddView(int unused, const Vec3* position, float a, float b, flo
 // FUNCTION: RALLYTROPHY 0x477080
 // SYMBOL: ?Draw@WindowRain@@UAEXPAVRenderDevice@@PAVCamera@@PAVDrawQueue@@@Z
 
-// Inlined vector setter: its stores through the Vec3* keep VC6 from regrouping the right/up constants.
-static __forceinline void SetVec(Vec3* v, float x, float y, float z)
-{
-    v->x = x;
-    v->y = y;
-    v->z = z;
-}
+// 2026-12-25 (iteration 361): SetVec is gone, whole-vector assignments (same bytes). Previous lines: commit a957b479.
 
 // FUNCTION: RALLYTROPHY 0x476be0
 // Indexed `RainSpot* s = &spots[j]` + `const Vec3& v = md->vertices[j]` and `Vec3* w = &s->world` build the
 // induction pair;
-// right/up go through the SetVec forceinline helper; keep the angleA, angleB, right, up store order.
+// keep the angleA, angleB, right, up store order.
 // History: analysis/history/window_rain.md
 void WindowRain::Init(RainScene* scene)
 {
@@ -166,13 +161,11 @@ void WindowRain::Init(RainScene* scene)
         RainSpot* s = &spots[j];
         const Vec3& v = md->vertices[j];
         Vec3* w = &s->world;
-        w->x = v.x;
-        w->y = v.y;
-        w->z = v.z;
+        *w = v;
         s->angleA = 100.0f;
         s->angleB = 100.0f;
-        SetVec(&s->right, 1.0f, 0.0f, 0.0f);
-        SetVec(&s->up, 0.0f, 1.0f, 0.0f);
+        s->right = Vec3(1.0f, 0.0f, 0.0f);
+        s->up = Vec3(0.0f, 1.0f, 0.0f);
         float dx = s->world.x - viewPos[0].x;
         float dy = s->world.y - viewPos[0].y;
         float d = dy * dy + dx * dx;

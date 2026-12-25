@@ -155,3 +155,153 @@ Moved from src/car_physics.cpp on 2026-12-25 (iteration 358); the lengths are re
 // fixes the preheader interleave (ApplySuspensionForces).
 static inline float W6_Roll(float a, float b, const float& rate) { float u = a; float t = b; return (u - t) * rate; }
 ```
+
+Moved from the source on 2026-12-25 (iteration 361); an unused helper, no caller left.
+
+```cpp
+inline float W6_Rd(const float* p) { return *p; }
+```
+
+Moved from the source on 2026-12-25 (iteration 361); W4_Set removed, plain assignments (same bytes)
+
+```cpp
+static inline void W4_Set(Vec3& d, const Vec3& s)
+{
+    d = s;
+}
+```
+
+Moved from the source on 2026-12-25 (iteration 361); W4_CopyBits removed, a plain assignment (same bytes)
+
+```cpp
+static inline void W4_CopyBits(Vec3& d, const Vec3& s)
+{
+    d = s;
+}
+```
+
+Moved from the source on 2026-12-25 (iteration 361); plainer spellings with the same bytes; the old lines of each place:
+
+```cpp
+    W4_CopyBits(frameStartVelocity, b->vel);
+// ----
+    W4_Set(frameAcceleration, body->vel);
+// ----
+    W4_Set(stepAcceleration, body->vel);
+// ----
+    d.x *= k;
+    d.y *= k;
+    d.z *= k;
+// ----
+        world.x += body->position.x;
+        world.y += body->position.y;
+        world.z += body->position.z;
+// ----
+            wp.x += body->position.x;
+            wp.y += body->position.y;
+            wp.z += body->position.z;
+// ----
+        wp.x += body->position.x;
+        wp.y += body->position.y;
+        wp.z += body->position.z;
+// ----
+    float rr = tireWidth;
+    rr *= W7_kTyreScale;
+// ----
+        wp.x += this->body->position.x;
+        wp.y += this->body->position.y;
+        wp.z += this->body->position.z;
+// ----
+        float base = W6_Depth(this->body);
+```
+
+Moved from the source on 2026-12-25 (iteration 361); remaining replaced lines (helpers that were __forceinline are plain inline or gone, same bytes):
+
+```cpp
+static __forceinline void W4_Zero(Vec3& p)
+static __forceinline void W4_Set(Vec3& d, const Vec3& s)
+    d.x = s.x;
+    d.y = s.y;
+    d.z = s.z;
+static __forceinline void W4_CopyBits(Vec3& d, const Vec3& s)
+    d.x = s.x;
+    d.y = s.y;
+    d.z = s.z;
+static __forceinline float W6_Depth(const CarBody* b)
+static __forceinline void W7_Zero(Vec3& v)
+```
+
+Moved from the source on 2026-12-25 (iteration 361); the members were read through a local copy of `this`:
+
+```cpp
+    Car* v = this;
+    if (!v->analog) {
+        float a = (float)fabs(v->steerAnalog);
+        if (a > v->steerPeak) {
+            v->steerPeak = a;
+        if ((float)fabs(v->steerDigital) < 0.1f) {
+            v->steerPeak = 0;
+            v->steerAnalog = (float)pow(1.0f - v->tireCenteringSpeed, dt) * v->steerAnalog;
+            float rate = (1.0f - v->steerPeak) * v->steeringSpeeds[0] + v->steeringSpeeds[1] * v->steerPeak;
+            if (v->steerDigital < 0.0f) {
+            float s = rate * dt + v->steerAnalog;
+            v->steerAnalog = s;
+                v->steerAnalog = 1.0f;
+                v->steerAnalog = -1.0f;
+    float sp1 = v->spring[1].length;
+    float tb = v->frontCamberAngle;
+    float s0 = v->spring[0].length; float tb0 = v->frontCamberAngle;
+    dt = v->frontStatic[v->setup[2]];
+    if (s0 < dt) x = (dt - s0) * v->frontInvStatic[v->setup[2]] * v->frontCamberTravelUp + tb0;
+    else x = (s0 - dt) * v->frontInvTravel[v->setup[2]] * v->frontCamberTravelDown + tb0;
+    if (sp1 < dt) tb = (dt - sp1) * v->frontInvStatic[v->setup[2]] * v->frontCamberTravelUp + tb;
+    else tb = (sp1 - dt) * v->frontInvTravel[v->setup[2]] * v->frontCamberTravelDown + tb;
+    float steer = v->steerAnalog;
+    float l0 = (1.0f - v->wheel[0].steerDamage * 0.5f) * steer - v->wheel[0].steerDamage * 0.25f;
+    float l1 = (1.0f - v->wheel[1].steerDamage * 0.5f) * steer + v->wheel[1].steerDamage * 0.25f;
+        a0 = l0 * v->lockOut;
+        a1 = l1 * v->lockIn;
+        a0 = l0 * v->lockIn;
+        a1 = l1 * v->lockOut;
+    Wheel* w = &v->wheel[0];
+    w = &v->wheel[1];
+    if (v->solidRearAxle) {
+        float* row2a = &v->wheel[2].local.m[0];
+        float* row3a = &v->wheel[3].local.m[0];
+        float ang = atanf((v->wheel[2].position.y - v->wheel[3].position.y) /
+                                (v->wheel[2].position.x - v->wheel[3].position.x));
+        float p = ang - v->rearCamberAngle;
+        v->wheel[2].local.m[1] = sinf(p);
+        float q = ang + v->rearCamberAngle;
+        v->wheel[3].local.m[1] = sinf(q);
+        v->wheel[2].local.up = CrossProduct(v->wheel[2].local.Row(2), v->wheel[2].local.Row(0));
+        v->wheel[3].local.up = CrossProduct(v->wheel[3].local.Row(2), v->wheel[3].local.Row(0));
+        sp1 = v->spring[2].length;
+        tb = v->rearCamberAngle;
+        float s3 = v->spring[3].length; float cb0 = v->rearCamberAngle;
+        dt = v->rearStatic[v->setup[2]];
+        if (s3 < dt) x2 = (dt - s3) * v->rearInvStatic[v->setup[2]] * v->rearCamberTravelUp + cb0;
+        else x2 = (s3 - dt) * v->rearInvTravel[v->setup[2]] * v->rearCamberTravelDown + cb0;
+        if (sp1 < dt) tb = (dt - sp1) * v->rearInvStatic[v->setup[2]] * v->rearCamberTravelUp + tb;
+        else tb = (sp1 - dt) * v->rearInvTravel[v->setup[2]] * v->rearCamberTravelDown + tb;
+        Wheel* w3 = &v->wheel[3];
+        Wheel* w2 = &v->wheel[2];
+    Car* c = this;
+    CarBody* body = c->body;
+    float front = (SpringLength(c->spring[1]) - SpringLength(c->spring[0])) * c->frontRollBar[c->setup[2]];
+    float rear = (SpringLength(c->spring[2]) - SpringLength(c->spring[3])) * c->rearRollBar[c->setup[2]];
+    Wheel* w = &c->wheel[0];
+        CarSpring* s = &c->spring[i];
+        float* last = &c->lastLoad[i]; // at the loop top: the latch then steps arb's IV before this one
+    Car* c = this;
+    float b = c->brake * c->brakeTorque * 0.5f;
+    float f = b * c->brakeFrontShare;
+    c->wheel[0].brakingTorque = (1.0f - c->wheel[0].brakeDamage * 0.7f) * f;
+    c->wheel[1].brakingTorque = (1.0f - c->wheel[1].brakeDamage * 0.7f) * f;
+    float r = (1.0f - c->brakeFrontShare) * b;
+    float h = c->handbrake * c->handBrakeTorque * 0.5f;
+    c->wheel[2].brakingTorque = (1.0f - c->wheel[2].brakeDamage * 0.7f) * r + h;
+    c->wheel[3].brakingTorque = (1.0f - c->wheel[3].brakeDamage * 0.7f) * r + h;
+    Car* v = this;
+    v->brake = v->skipInput ? 1.0f : a;
+```

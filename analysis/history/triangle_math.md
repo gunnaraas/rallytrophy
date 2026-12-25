@@ -130,3 +130,16 @@ Moved from the source on 2026-12-25 (iteration 358).
     (void)ac.x;
     (void)u.x;
 ```
+
+Moved from the source on 2026-12-25 (iteration 361); plainer spellings with the same bytes; the old lines of each place:
+
+```cpp
+    float t = rel.y * D.y;
+    t += rel.x * D.x;
+```
+
+Moved from the source on 2026-12-25 (iteration 361); remaining replaced lines (helpers that were __forceinline are plain inline or gone, same bytes):
+
+```cpp
+static __forceinline bool SmallestRoot(float a, float b, float c, float& u)
+```

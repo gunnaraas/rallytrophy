@@ -288,7 +288,7 @@ static BOOL __stdcall MapDevice(const DeviceInstance* instance, IDirectInputDevi
                                 DWORD remaining, void* context);
 static BOOL __stdcall ConfigureCallback(void* surface, void* context);
 
-static inline int Bal(int a) { return a + 1; }
+// 2026-12-25 (iteration 361): Bal is gone, a call that did nothing, one inline site more in Init (same bytes without it). Previous lines: commit a957b479.
 
 // FUNCTION: RALLYTROPHY 0x495a60
 // Creates DirectInput, names the players ("<text 0x94> <n>"), fills the action format and maps each player's devices.
@@ -296,7 +296,6 @@ static inline int Bal(int a) { return a + 1; }
 // History: analysis/history/controller_input.md
 int ControllerInput::Init(int unused, int players)
 {
-    Bal(1);
     m_devices.resize(0);
     m_playerCount = players;
     if (players < 1) {

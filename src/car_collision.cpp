@@ -167,12 +167,7 @@ inline void Extend(const Vec3& e, Vec3& mn, Vec3& mx)
     if (sign & sz) mn.z = c + mn.z; else mx.z = c + mx.z;
 }
 
-inline void Scale(Vec3& v, float s)
-{
-    v.x *= s;
-    v.y *= s;
-    v.z *= s;
-}
+// 2026-12-25 (iteration 361): Scale is gone, nothing called it (same bytes). Previous lines: commit a957b479.
 
 // Registers the car's world box (the body's local box, enlarged, rotated into the world) with the stage.
 // FUNCTION: RALLYTROPHY 0x4581f0
@@ -250,10 +245,8 @@ void Car::CollectNearbyGeometry()
     h.x = mx.x - mn.x;
     h.y = mx.y - mn.y;
     h.z = mx.z - mn.z;
-    h.x *= 0.5f;
-    h.y *= 0.5f;
-    h.z *= 0.5f;
-    double r = sqrt(h.z * h.z + h.y * h.y + h.x * h.x);
+    h *= 0.5f;
+    float r = h.Length();
 #if 0 // 2026-12-22 (iteration 298): the centre through Vec3::operator+= / operator= (same stores). Old lines (commit 10ee0b4):
     h.x += mn.x;
     h.y += mn.y;

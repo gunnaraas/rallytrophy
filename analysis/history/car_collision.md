@@ -74,3 +74,23 @@ Was: NONMATCHING (246/246 bytes, 18 differing: register naming only - ours keeps
 // 2026-12-22 (iteration 305, x87 copies, ~200 variants): 67 unchanged, none under the 14 differing lines. Tried to move the windows by x87 copies: the axis scale as a float or double local, a double cast, `v = v * d`
 // and `v = d * v`; h and radius as single statements, Length(), a statement sum; the centre and box statements; each with the limit store before and after the erase.
 ```
+
+Moved from the source on 2026-12-25 (iteration 361); an unused helper, no caller left.
+
+```cpp
+inline void Scale(Vec3& v, float s)
+{
+    v.x *= s;
+    v.y *= s;
+    v.z *= s;
+}
+```
+
+Moved from the source on 2026-12-25 (iteration 361); plainer spellings with the same bytes; the old lines of each place:
+
+```cpp
+    h.x *= 0.5f;
+    h.y *= 0.5f;
+    h.z *= 0.5f;
+    double r = sqrt(h.z * h.z + h.y * h.y + h.x * h.x);
+```

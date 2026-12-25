@@ -110,3 +110,21 @@ DrawTrackBook, the corners:
     *(DWORD*)&pos[3].y = *(DWORD*)&bottom;
     pos[3].x = g_screenScale.x * kBookX;
 ```
+
+Moved from the source on 2026-12-25 (iteration 361); an unused helper, no caller left.
+
+```cpp
+// The records table inside the game object (Game+0x5c30).
+// 2026-12-15 (iteration 241): was `inline RecordTable* TD_Records(MenuGame* game) { return &((GameView*)game)->records; } // GameView (unk_481390.h) names the record table`
+// (interim view cast: MenuGame is a view of the Game; Game::records).
+// 2026-12-16 (iteration 248): MenuGame is Game: the interim view cast is gone (was `&((Game*)game)->records`).
+inline RecordTable* TD_Records(Game* game) { return &game->records; }
+```
+
+Moved from the source on 2026-12-25 (iteration 361); plainer spellings with the same bytes; the old lines of each place:
+
+```cpp
+            double d = km;
+// ----
+            double yd = kFirstRowY * sy;
+```

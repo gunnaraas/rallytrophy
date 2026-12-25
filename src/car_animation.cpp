@@ -88,7 +88,7 @@ inline void F_Set(Vec3& v, float x, float y, float z)
 #define F_STORE(dst) \
     H_Cp(dst, body->PointVel(w))
 
-static __forceinline void H_Cp(Vec3& d, const Vec3& r) { d.x = r.x; d.y = r.y; d.z = r.z; }
+static inline void H_Cp(Vec3& d, const Vec3& r) { d = r; }
 // 2026-12-24 (iteration 341): the helper H_P (offset plus location, copied through int pointers) is gone: `p = location; p += offset;`. Previous lines: commit a8c87605.
 /* FUNCTION: RALLYTROPHY 0x452b20 */
 void Car::UpdatePointVelocities()
@@ -209,11 +209,12 @@ void Car::UpdatePointVelocities()
     __asm fstp dword ptr [eax+8] \
     __asm fstp dword ptr [eax+4]
 
-static inline float G_DotV(const Vec3& a, const Vec3& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+static inline float G_DotV(const Vec3& a, const Vec3& b) { return a.Dot(b); }
 static inline float G_DotC(const Vec3& a, const Vec3& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
-static __forceinline void G_Copy(Vec3& d, const Vec3& s) { d.x = s.x; d.y = s.y; d.z = s.z; }
-static __forceinline void G_AddRev(Vec3& d, const Vec3& s) { float a = s.x; d.x = a + d.x; d.y = s.y + d.y; d.z = s.z + d.z; }
-static inline void G_Mul(Vec3& v, float k) { v.x *= k; v.y *= k; v.z *= k; }
+static inline void G_Copy(Vec3& d, const Vec3& s) { d = s; }
+// fakematch: 2026-12-25 (iteration 361, untagged until now): Vec3::operator+= with the operands swapped; with += 46 bytes of UpdateSpringPoints differ.
+static inline void G_AddRev(Vec3& d, const Vec3& s) { float a = s.x; d.x = a + d.x; d.y = s.y + d.y; d.z = s.z + d.z; }
+static inline void G_Mul(Vec3& v, float k) { v *= k; }
 static inline void G_Set(Vec3& v, float x, float y, float z) { v.x = x; v.y = y; v.z = z; }
 
 // FUNCTION: RALLYTROPHY 0x452eb0
@@ -461,10 +462,7 @@ static const char kCoDriverHeadName[] = "co_driver_head";  // 0x4e1ac8
 static const float H_kSpeedLo = 5.0f;   // 0x4e1ad8
 static const float H_kSpeedHi = 20.0f;  // 0x4e1adc
 
-inline float H_Ratio(float a, float b)
-{
-    return a / b;
-}
+// 2026-12-25 (iteration 361): H_Ratio is gone, nothing called it (same bytes). Previous lines: commit a957b479.
 
 // Unit-length scaling of a three-float vector (inline function in the original).
 inline void H_Normalize(float* v)
@@ -487,13 +485,14 @@ inline void H_NormalizeDriver(float* v)
     p->z *= (float)inv;
 }
 // Same scaling with the squares summed x, z, y (part2020) and z, y, x (part2024).
+// fakematch: 2026-12-25 (iteration 361, untagged until now): two normalisations that differ only in the order of the sum; with one for both 6 bytes of UpdateVisuals differ, with `dir2 *= 1.0f / dir2.Length()` it is 8 bytes short.
 inline void H_NormalizeXZY(float* v)
 {
     float s = v[0] * v[0];
     s = v[2] * v[2] + s;
     s = v[1] * v[1] + s;
     float len = (float)sqrt(s);
-    v[0] = v[0] * (1.0f / len); v[1] = (1.0f / len) * v[1]; v[2] = (1.0f / len) * v[2];
+    v[0] *= 1.0f / len; v[1] *= 1.0f / len; v[2] *= 1.0f / len;
 }
 inline void H_NormalizeZYX(float* v)
 {
@@ -501,7 +500,7 @@ inline void H_NormalizeZYX(float* v)
     s = v[1] * v[1] + s;
     s = v[0] * v[0] + s;
     float len = (float)sqrt(s);
-    v[0] = v[0] * (1.0f / len); v[1] = (1.0f / len) * v[1]; v[2] = (1.0f / len) * v[2];
+    v[0] *= 1.0f / len; v[1] *= 1.0f / len; v[2] *= 1.0f / len;
 }
 
 // FUNCTION: RALLYTROPHY 0x453940
@@ -679,9 +678,7 @@ void Car::UpdateVisuals(float k)
         ModelObject* p = leftArmAnim->owner;
         leftArm = p;
         if (p) {
-            p->position.x = leftArmAnim->position.x;
-            p->position.y = leftArmAnim->position.y;
-            p->position.z = leftArmAnim->position.z;
+            p->position = leftArmAnim->position;
             p->AttachTo(body);
         }
     }
@@ -703,9 +700,7 @@ void Car::UpdateVisuals(float k)
             ModelObject* p = transmissionAnim->owner;
             rightArm = p;
             if (p) {
-                p->position.x = transmissionAnim->position.x;
-                p->position.y = transmissionAnim->position.y;
-                p->position.z = transmissionAnim->position.z;
+                p->position = transmissionAnim->position;
                 p->AttachTo(body);
             }
         }
@@ -713,9 +708,7 @@ void Car::UpdateVisuals(float k)
         ModelObject* p = rightArmAnim->owner;
         rightArm = p;
         if (p) {
-            p->position.x = rightArmAnim->position.x;
-            p->position.y = rightArmAnim->position.y;
-            p->position.z = rightArmAnim->position.z;
+            p->position = rightArmAnim->position;
             p->AttachTo(body);
         }
         armLevel = steerHalf;
@@ -740,14 +733,10 @@ void Car::UpdateVisuals(float k)
         } else {
             float len = (float)sqrt(lenSq);
             float inv = 1.0f / (float)sqrt(d.y * d.y + d.z * d.z + d.x * d.x);
-            d.x *= inv;
-            d.y *= inv;
-            d.z *= inv;
+            d *= inv;
             scale = (len - 2.0f) * 0.083333336f;
         }
-        d.x *= scale;
-        d.y *= scale;
-        d.z *= scale;
+        d *= scale;
     }
 scaled:
     loc.x = d.z * body->local.m[2];
@@ -783,9 +772,7 @@ scaled:
             ModelObject* q = leftArm;
             Vec3 A;
             Vec3 B;
-            A.x = q->position.x;
-            A.y = q->position.y;
-            A.z = q->position.z;
+            A = q->position;
             B.x = q->position.x;
             B.y = q->position.y;
             B.z = q->position.z;
@@ -983,9 +970,7 @@ void Car::UpdateDriverTilt()
         d.y = 1.0f;
         d.z = d.z * -0.2f;
         float inv = 1.0f / d.Length();
-        d.x *= inv;
-        d.y *= inv;
-        d.z *= inv;
+        d *= inv;
         static Vec3 axis(0.0f, 0.0f, 1.0f);
         SceneTransform* R = &q->local;
         Vec3* r0 = &R->Row(0);

@@ -332,3 +332,32 @@ static __forceinline void BuildLut(BYTE* lut, const float& channel, float dim, f
     }
 }
 ```
+
+Moved from the source on 2026-12-25 (iteration 361); unused helpers, no caller left.
+
+```cpp
+inline void CrossInto(const Vec3* a, const Vec3* b, Vec3* out)
+{
+    out->x = a->y * b->z - a->z * b->y;
+    out->y = a->z * b->x - a->x * b->z;
+    out->z = a->x * b->y - a->y * b->x;
+}
+inline float Dot(const Vec3& a, const Vec3& b)
+{
+    return a.x * b.x + a.y * b.y + a.z * b.z;
+}
+```
+
+Moved from the source on 2026-12-25 (iteration 361); plainer spellings with the same bytes; the old lines of each place:
+
+```cpp
+            edge1.x -= v0->x;
+            edge1.y -= v0->y;
+            edge1.z -= v0->z;
+```
+
+Moved from the source on 2026-12-25 (iteration 361); remaining replaced lines (helpers that were __forceinline are plain inline or gone, same bytes):
+
+```cpp
+static __forceinline float PlaneDistance(const FrustumPlane& plane, const Vec3& p)
+```

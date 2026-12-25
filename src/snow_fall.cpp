@@ -36,7 +36,8 @@ enum SnowNumbers {
 // 2026-12-22 (iteration 308): one vertex of a flake's quad, each field by reference, as SetDropVertex of the rain classes (src/unk_4766d0.cpp,
 // src/unk_46d830.cpp): the references give the original's six per-field induction pointers. Previous lines (hand-written field cursors and
 // the dated switches between `for (j > 0)` and `while (j--)`): commit 2df30acc.
-static __forceinline void SetSnowVertex(DWORD& color, Vec3& normal, float& u, float& v, float& u2, float& v2, float tu,
+// 2026-12-25 (iteration 361): plain inline, __forceinline was not needed (also FillSnowVerts, CpV). Previous lines: commit a957b479.
+static inline void SetSnowVertex(DWORD& color, Vec3& normal, float& u, float& v, float& u2, float& v2, float tu,
                                         float tv)
 {
     color = 0xffffffff;
@@ -49,7 +50,7 @@ static __forceinline void SetSnowVertex(DWORD& color, Vec3& normal, float& u, fl
 }
 
 // Vertex setup of the snow quads: 4 vertices per flake, white, zero normal, UVs 0/0.5.
-static __forceinline void FillSnowVerts(SceneVertex* v, int n)
+static inline void FillSnowVerts(SceneVertex* v, int n)
 {
     for (int j = 0; j < n; j++) {
         SetSnowVertex(v->color, v->normal, v->u, v->v, v->u2, v->v2, 0, 0);
@@ -65,7 +66,7 @@ static __forceinline void FillSnowVerts(SceneVertex* v, int n)
 
 // original: FUN_00474c50
 // FUNCTION: RALLYTROPHY 0x474c50
-// The vertex loop lives in the forceinline free helper FillSnowVerts(mesh->vertices, n); counts and array pointers
+// The vertex loop lives in the inline free helper FillSnowVerts(mesh->vertices, n); counts and array pointers
 // are read via this->mesh. Loop is `if (n > 0) { ...; int j = n; while (j--) {...} }`. Strided field cursors model
 // the six per-field vertex pointers (+0x2c steps).
 // History: analysis/history/snow_fall.md
@@ -202,7 +203,7 @@ void SnowFall::InitParticles()
     __asm fstp dword ptr [eax+4] \
     __asm fstp dword ptr [eax+8]
 
-static __forceinline void CpV(Vec3& d, const Vec3& s){ d.x=s.x; d.y=s.y; d.z=s.z; }
+static inline void CpV(Vec3& d, const Vec3& s){ d.x=s.x; d.y=s.y; d.z=s.z; }
 // Ctor-less matrix: identity stores written inline after the EH state store.
 // 2026-12-25 (iteration 355): SnowMatrix was the SceneTransform. Previous lines: commit de751bd2.
 // original: FUN_004751b0

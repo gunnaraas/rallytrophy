@@ -65,3 +65,56 @@ Moved from src/car_animation.cpp on 2026-12-25 (iteration 358).
 // a real destructor for exception unwinding (matches the folded string dtor at 0x430720).
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
+
+Moved from the source on 2026-12-25 (iteration 361); an unused helper, no caller left.
+
+```cpp
+inline float H_Ratio(float a, float b)
+{
+    return a / b;
+}
+```
+
+Moved from the source on 2026-12-25 (iteration 361); plainer spellings with the same bytes; the old lines of each place:
+
+```cpp
+static __forceinline void H_Cp(Vec3& d, const Vec3& r) { d.x = r.x; d.y = r.y; d.z = r.z; }
+// ----
+static inline float G_DotV(const Vec3& a, const Vec3& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+// ----
+static __forceinline void G_Copy(Vec3& d, const Vec3& s) { d.x = s.x; d.y = s.y; d.z = s.z; }
+static __forceinline void G_AddRev(Vec3& d, const Vec3& s) { float a = s.x; d.x = a + d.x; d.y = s.y + d.y; d.z = s.z + d.z; }
+static inline void G_Mul(Vec3& v, float k) { v.x *= k; v.y *= k; v.z *= k; }
+// ----
+    v[0] = v[0] * (1.0f / len); v[1] = (1.0f / len) * v[1]; v[2] = (1.0f / len) * v[2];
+// ----
+    v[0] = v[0] * (1.0f / len); v[1] = (1.0f / len) * v[1]; v[2] = (1.0f / len) * v[2];
+// ----
+            p->position.x = leftArmAnim->position.x;
+            p->position.y = leftArmAnim->position.y;
+            p->position.z = leftArmAnim->position.z;
+// ----
+                p->position.x = transmissionAnim->position.x;
+                p->position.y = transmissionAnim->position.y;
+                p->position.z = transmissionAnim->position.z;
+// ----
+            p->position.x = rightArmAnim->position.x;
+            p->position.y = rightArmAnim->position.y;
+            p->position.z = rightArmAnim->position.z;
+// ----
+            d.x *= inv;
+            d.y *= inv;
+            d.z *= inv;
+// ----
+        d.x *= scale;
+        d.y *= scale;
+        d.z *= scale;
+// ----
+            A.x = q->position.x;
+            A.y = q->position.y;
+            A.z = q->position.z;
+// ----
+        d.x *= inv;
+        d.y *= inv;
+        d.z *= inv;
+```

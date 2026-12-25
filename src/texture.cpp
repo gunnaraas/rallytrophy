@@ -130,8 +130,8 @@ void Texture::Upload(RenderDevice* device)
     Load(name.Get());
     VidImage* source = image;
     int flagBits = flags;
+    // 2026-12-25 (iteration 361): an unused local is gone, same bytes. Previous lines: commit a957b479.
     int width = source->width;
-    int height = source->height;
     int targetWidth = source->width;
     int targetHeight = source->height;
     if (!(flagBits & 0x400)) {

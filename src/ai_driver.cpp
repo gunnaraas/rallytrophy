@@ -222,7 +222,8 @@ void AIDriver::ClearTick()
 // Scales a heading to unit length (the members are re-read after each store, as in the original).
 // 2026-12-21 (iteration 284): forward is a Vec3 (include/unk_481390.h). Previous line (commit f1e7bcc): `static __forceinline void
 // Normalize(Vec3Slot& v)`.
-static __forceinline void Normalize(Vec3& v)
+// 2026-12-25 (iteration 361): plain inline, __forceinline was not needed. Previous lines: commit a957b479.
+static inline void Normalize(Vec3& v)
 {
     // 2026-12-24 (iteration 337): Vec3::operator*= and Length(). Previous lines: commit f36ec135.
     v *= 1.0f / v.Length();
@@ -311,15 +312,7 @@ static inline void SetSpline(Vec3Slot& s, float t)
     s.z = t * t * t;
 }
 
-// v += s per component (s through a pointer register, as the original's [ebx], [ebx+4], [ebx+8]).
-// 2026-12-21 (iteration 284): unk140 is a Vec3 (include/unk_481390.h). Previous line (commit f1e7bcc): `static __forceinline void
-// AddV(ScenePoint& v, const Vec3Slot& s)`.
-static __forceinline void AddV(Vec3& v, const Vec3& s)
-{
-    v.x += s.x;
-    v.y += s.y;
-    v.z += s.z;
-}
+// 2026-12-25 (iteration 361): AddV, Copy are gone, nothing called them (same bytes). Previous lines: commit a957b479.
 
 // ScenePoint (the original's vector class) with the AI code's own length helpers. As members (through `this`) they
 // let VC6 keep y/z on the x87 stack when a call is CSE'd, as the original does; free helpers do not. The assignment
@@ -337,6 +330,7 @@ struct AiVec3 : Vec3 {
     // VC6 re-associates LengthXZY there to (z + y) + x; the parenthesised copy keeps it (parentheses in LengthXZY itself break the
     // v0 / v1 / v2 sites, whose original association is the re-associated one: compared per fsqrt chain).
     // 2026-12-23 (iteration 317): LengthXZY() and LengthXZ() retired, no user left (Vec3::Length() everywhere). Previous lines: commit ee7ce195.
+    // fakematch: 2026-12-25 (iteration 361, untagged until now): the class and the parenthesised sum are ours; with Vec3::Length() UpdatePathTarget is 3869 bytes instead of 3877.
     float LengthXZYGrouped() const { return (float)sqrt((x * x + z * z) + y * y); }
     // 2026-12-22 (iteration 291): the vector scale (the inline `operator*=(float)` of the original's other vector classes: ColVec,
     // stage.h, unk_46d830.h), used by UpdatePredictedTarget's speed cap.
@@ -624,6 +618,7 @@ float AIDriver::UpdatePathTarget()
         // `qs = qs + Q.x * Q.x;`, `float iq = DAT_004e1348 / (float)sqrt(qs);`.
         // 2026-12-23 (iteration 318): the scale in the spelling of the exact Car::PhysicsStep 0x45bc20 and UpdatePredictedTarget (iq held for x).
         float iq;
+        // fakematch: 2026-12-25 (iteration 361, untagged until now): the assignment inside the product keeps iq on the x87 stack; in a statement of its own 3871 bytes instead of 3877, with `Q *= 1.0f / Q.Length()` 3863.
         Q[0] *= (iq = 1.0f / Q.Length());
         Q[1] *= iq;
         Q[2] *= iq;
@@ -695,19 +690,15 @@ void AIDriver::UpdatePedals()
     Car* car = player->car;
     Vec3 vel;
     CarBody* b = car->body;
-    vel.x = b->vel.x;
-    vel.y = b->vel.y;
-    vel.z = b->vel.z;
+    vel = b->vel;
     vel.y = 0;
     // the difference goes through the POD twin of Vec3 (it carries no EH state)
     // 2026-12-21 (iteration 284): diff is a Vec3 (exact, EH data identical: ehcheck; the result is built in diff itself, so the PV
     // twin was not needed here). Previous line (commit f1e7bcc): `PV diff = (const PV&)(car->body->position + unkd4) - (const
     // PV&)(car->body->position + vel);`.
     Vec3 diff = (car->body->position + toPathPoint) - (car->body->position + vel);
-    double dz = diff.z;
     diff.y = 0;
-    float sq = dz * dz;
-    predictedOvershoot = (float)sqrt(sq + diff.x * diff.x) - predictedHalfWidth + skill[0];
+    predictedOvershoot = diff.Length() - predictedHalfWidth + skill[0];
     float limit = skill[1] + tuning[5];
     if (predictedOvershoot < limit) {
         predictedOvershoot = limit;
@@ -904,7 +895,7 @@ float AIDriver::ProportionalSteer(float unused)
     return (skill[2] + tuning[3]) * (avoidSteer - steerOffset) * steerWander;
 }
 
-__forceinline static void CopyXZ(Vec3& d, const Vec3& s) { d.x = s.x; d.z = s.z; }
+// 2026-12-25 (iteration 361): CopyXZ is gone, the callers copy whole vectors (same bytes). Previous lines: commit a957b479.
 // 2026-12-15 (iteration 223): ScenePoint is a typedef of Vec3, so the ScenePoint overload below is the Vec3 one above.
 #if 0
 __forceinline static void CopyXZ(ScenePoint& d, const ScenePoint& s) { d.x = s.x; d.z = s.z; }
@@ -920,16 +911,18 @@ __forceinline static void CopyXZ(ScenePoint& d, const ScenePoint& s) { d.x = s.x
 // 2026-12-21 (iteration 284): spelled Vec3 (ScenePoint is its typedef). Previous line (commit f1e7bcc): `static inline float LenZXY(const
 // ScenePoint& v) { return (float)sqrt((v.z * v.z + v.x * v.x) + v.y * v.y); }`.
 // 2026-12-22 (iteration 304): the horizontal length, for the two vectors whose y is 0 (lateral, sideways). Previous lines: commit f290d75b
-static inline float LenXZ(const Vec3& v) { return (float)sqrt(v.z * v.z + v.x * v.x); }
+// 2026-12-25 (iteration 361): LenXZ is gone, the callers use Vec3::Length(), y is 0 there (same bytes). Previous lines: commit a957b479.
+// fakematch: 2026-12-25 (iteration 361, untagged until now): the z, x, y order of the sum is for the bytes only; with Vec3::Length() UpdateLookAheadTarget is 2644 bytes instead of 2648.
 static inline float LenZXY(const Vec3& v) { return (float)sqrt((v.z * v.z + v.x * v.x) + v.y * v.y); }
 // 2026-12-21 (iteration 284): lateral / sideways and unk48 are Vec3, so the Vec3Slot overloads of LenZXY / CopyXZ are the Vec3 ones above.
 // Previous line (commit f1e7bcc): `static inline float LenZXY(const Vec3Slot& v) { return (float)sqrt((v.z * v.z + v.x * v.x) + v.y * v.y);
 // }` / `__forceinline static void CopyXZ(Vec3Slot& d, const Vec3Slot& s) { d.x = s.x; d.z = s.z; }` / `__forceinline static void
 // SubXZ(Vec3Slot& d, const Vec3& s) { d.x -= s.x; d.z -= s.z; }`.
-__forceinline static void SubXZ(Vec3& d, const Vec3& s) { d.x -= s.x; d.z -= s.z; }
+// 2026-12-25 (iteration 361): SubXZ is gone, the callers subtract whole vectors (same bytes). Previous lines: commit a957b479.
 // 2026-12-22 (iteration 303): the racer's car through an accessor (as PlayerCar in unk_403c90.cpp), at the two tail reads of
 // UpdateLookAheadTarget: 84 -> 27 differing bytes (the unkc8 / unkd4 register chain now equals the original; the direct
 // `player->car->body` gives a rotated eax / ecx / edx chain). Previous lines: commit 416f2662.
+// fakematch: 2026-12-25 (iteration 361, untagged until now): the accessor is ours; with player->car at the two reads 57 bytes differ (registers).
 static inline Car* PlayerCar(const Player* p) { return p->car; }
 // 2026-12-22 (iteration 305): the interpolated path width through an accessor, at the two reads of UpdateLookAheadTarget's else arm (tag there).
 // 2026-12-25 (iteration 350): pathWidth is the sideways offset of the racing line, not a width.
@@ -1011,6 +1004,8 @@ float AIDriver::UpdateLookAheadTarget()
     dir.y = 0;
     dir2.y = 0;
     int k1 = index + 1;
+    // fakematch: 2026-12-25 (iteration 361, untagged until now): the double and the sum without y are for the stack only; `* dir.Length()` gives the same code, but
+    // the unwind code of one temporary then names another slot (tools/ehcheck.py: [ebp-0x78], the original has [ebp-0x80]).
     double ls0 = sqrt(dir.x * dir.x + dir.z * dir.z);
     float acc = (1.0f - (float)splineParam) * ls0;
     // 2026-12-20 (iteration 281): the loop as the original's control flow shows it: the header test is not copied to the bottom
@@ -1019,6 +1014,7 @@ float AIDriver::UpdateLookAheadTarget()
     // lines `while (acc < look) {` and, at the bottom, `acc += (float)sqrt(dir.x * dir.x + dir.z * dir.z);` alone: commit 6c4453f.
     // 2026-12-20 (iteration 281 merge): the `(bool)` is a stand-in -- the original's exact condition is unknown (a bool variable,
     // `!= 0`, `?:` or an inline bool helper give the same bytes); what the asm fixes is only that the header test is not rotated.
+    // fakematch: 2026-12-25 (iteration 361, untagged until now): the cast means nothing to a reader; without it 2636 bytes instead of 2648 (the loop is rotated).
     while ((bool)(acc < look)) {
         phase++;
         if (phase > 2) {
@@ -1037,15 +1033,15 @@ float AIDriver::UpdateLookAheadTarget()
             // *(ScenePoint*)seg->b - *(ScenePoint*)&seg->control[1];`, `CopyXZ(dir2, *(ScenePoint*)&next->control[0] -
             // *(ScenePoint*)seg->b);`.
             dir = seg->control[0] - seg->startNode->position;
-            CopyXZ(dir2, seg->control[1] - seg->control[0]);
+            dir2 = seg->control[1] - seg->control[0];
             break;
         case 1:
             dir = seg->control[1] - seg->control[0];
-            CopyXZ(dir2, seg->endNode->position - seg->control[1]);
+            dir2 = seg->endNode->position - seg->control[1];
             break;
         case 2:
             dir = seg->endNode->position - seg->control[1];
-            CopyXZ(dir2, next->control[0] - seg->endNode->position);
+            dir2 = next->control[0] - seg->endNode->position;
             break;
         }
         dir.y = 0;
@@ -1134,18 +1130,14 @@ float AIDriver::UpdateLookAheadTarget()
         unk14c.z = spline->Eval(pts[1].y, pts[2].y, pts[3].y, pts[4].y);
     }
 #endif
-    splineParams.x = t;
     Vec3Slot* spline = &splineParams;        // the original keeps &unk134 in a register for the stores and the Spline calls
-    spline->y = t * t;
-    spline->z = t * t * t;
+    SetSpline(splineParams, t);
     targetLineOffset = spline->Spline(w[0], w[1], w[2], w[3]);
     pathPoint.x = spline->Spline(pts[0].x, pts[1].x, pts[2].x, pts[3].x);
     pathPoint.z = spline->Spline(pts[0].y, pts[1].y, pts[2].y, pts[3].y);
     float u = t + f1;
     if (u <= 1.0f) {
-        spline->x = u;
-        spline->y = u * u;
-        spline->z = u * u * u;
+        SetSpline(*spline, u);
         pathPointAhead.x = spline->Spline(pts[0].x, pts[1].x, pts[2].x, pts[3].x);
         pathPointAhead.z = spline->Spline(pts[0].y, pts[1].y, pts[2].y, pts[3].y);
     } else {
@@ -1157,12 +1149,11 @@ float AIDriver::UpdateLookAheadTarget()
         // instruction that leaves no expression value on the stack: the product then ends in a variable, so the length is popped before
         // the f2 multiply (the original's). A float len is copied into the expression and popped after it.
         // Previous lines: commit 43e1adac.
+        // fakematch: 2026-12-25 (iteration 361, untagged until now): the double and the separate `u2 *= f2` are for the bytes only; one statement gives 16 differing bytes, a float len 11.
         double len = LenZXY(dir);
         float u2 = (u - 1.0f) * len;
         u2 *= f2;
-        spline->x = u2;
-        spline->y = u2 * u2;
-        spline->z = u2 * u2 * u2;
+        SetSpline(*spline, u2);
         pathPointAhead.x = spline->Spline(pts[1].x, pts[2].x, pts[3].x, pts[4].x);
         pathPointAhead.z = spline->Spline(pts[1].y, pts[2].y, pts[3].y, pts[4].y);
     }
@@ -1184,8 +1175,7 @@ float AIDriver::UpdateLookAheadTarget()
 #endif
     // 2026-12-20 (iteration 281): LenZXY (lateral.y is 0: the y term folds; the z, x order is the original's). Previous line
     // `float len1 = sqrtf(lateral.z * lateral.z + lateral.x * lateral.x);` (commit 6c4453f).
-    float len1 = LenXZ(lateral);
-    float inv = 1.0f / len1;
+    float inv = 1.0f / lateral.Length();
     lateral.x = inv * lateral.x;
     lateral.z = inv * lateral.z;
     float m;
@@ -1200,8 +1190,8 @@ float AIDriver::UpdateLookAheadTarget()
     steerTarget.z = m * lateral.z + pathPoint.z;
     // 2026-12-20 (iteration 281): through CopyXZ / SubXZ (the helpers' note). Previous lines (commit 6c4453f): `sideways.x = unk48.x;`,
     // `sideways.z = unk48.z;`, `sideways.x -= car->body->position.x;`, `sideways.z -= car->body->position.z;`.
-    CopyXZ(toTarget, steerTarget);
-    SubXZ(toTarget, car->body->position);
+    toTarget = steerTarget;
+    toTarget -= car->body->position;
     float sx = toTarget.x; toTarget.x = toTarget.z; toTarget.z = -sx;
     toTarget.y = 0; // 2026-12-22 (iteration 304): after the rotation (it was before the copy: commit f290d75b)
 #if 0 // 2026-12-17 (iteration 256, math-level sweep): sqrtf at the two lateral/sideways lengths 1319 -> 1318 differing. Old line:
@@ -1209,10 +1199,7 @@ float AIDriver::UpdateLookAheadTarget()
 #endif
     // 2026-12-20 (iteration 281): LenZXY. Previous line `float inv2 = 1.0f / sqrtf(sideways.z * sideways.z + sideways.x * sideways.x);`
     // (commit 6c4453f).
-    float inv2 = 1.0f / LenXZ(toTarget);
-    toTarget.x = inv2 * toTarget.x;
-    toTarget.y = inv2 * toTarget.y;
-    toTarget.z = inv2 * toTarget.z;
+    toTarget *= 1.0f / toTarget.Length();
     // 2026-12-22 (iteration 304): one expression. Previous lines: commit f290d75b
     steerOffset = toTarget.y * forward.y + toTarget.z * forward.z + toTarget.x * forward.x;
     // 2026-12-21 (iteration 284): the members are Vec3, the casts retired. Previous line (commit f1e7bcc): `SetV(*(Vec3*)&unkc8,
@@ -1227,18 +1214,12 @@ float AIDriver::UpdateLookAheadTarget()
 
 
 
-__forceinline static void Copy(Vec3& d, const Vec3& s) { d.x = s.x; d.y = s.y; d.z = s.z; }
 
 
 // 2026-12-22 (iteration 294): the horizontal length as statements, x * x first (the spelling of the exact sibling 0x4a0420's
 // `float sq = dir.x * dir.x; sq += dir.z * dir.z;`, src/unk_49fee0.cpp); AiVec3::LengthXZ loads z * z first here, and a direct
 // `sqrt(p.x * p.x + p.z * p.z)` names p.x / p.z before the cap (NOTES "Iteration 293 (VC6 x87 operand order)").
-inline float HorizontalLength(const Vec3& v)
-{
-    float sq = v.x * v.x;
-    sq += v.z * v.z;
-    return (float)sqrt(sq);
-}
+// 2026-12-25 (iteration 361): HorizontalLength is gone, UpdateLookAheadTarget takes the lengths directly (same bytes). Previous lines: commit a957b479.
 
 // Finds the point the driver aims at a little ahead on the AI path: nearest spline piece, position and width on it, then the steering line and its offset.
 // FUNCTION: RALLYTROPHY 0x49e3d0
@@ -1279,7 +1260,7 @@ float AIDriver::UpdatePredictedTarget()
 #endif
     p = body->vel;
     p.y = 0;
-    float speed = HorizontalLength(p);
+    float speed = p.Length();
     if (speed > g_aiMaxPredictionSpeed) {
 #if 0 // 2026-12-22 (iteration 291): the cap as one vector scale (`p *= cap / speed`, no named k): 3590 / 1519 -> 3592 / 1339 (size
       // exact); the arm itself is unchanged, the n normalise squares and the SetSpline t * t loads now come out as the original's.
@@ -1294,11 +1275,9 @@ float AIDriver::UpdatePredictedTarget()
       // at the merge, as in the original. Old line (commit c36370d):
         p *= DAT_00500d08 / speed;
 #endif
-        float k;
+
         // 2026-12-23 (iteration 317): through Vec3::operator[] (x, y, z of p stay unnamed, so the arm adds below load p first). Previous lines: commit ee7ce195.
-        p[0] *= (k = g_aiMaxPredictionSpeed / speed);
-        p[1] = p[1] * k;
-        p[2] = p[2] * k;
+        p *= g_aiMaxPredictionSpeed / speed;
     }
     p = car->body->position + p * g_aiLookAheadTime;
     p.y = 0;
@@ -1380,8 +1359,7 @@ float AIDriver::UpdatePredictedTarget()
         v0.y = 0.0f;
         n = *u0 - cur->startNode->position;
         spline = &splineParams;
-        float t = v0.Length();
-        t /= sqrtf(n.SquaredLength());
+        float t = v0.Length() / sqrtf(n.SquaredLength());
         predictedSegmentPos = t * len0 / total;
         SetSpline(*spline, t);
         targetLineOffset = spline->Spline(prev->offsetControl1, cur->startNode->offset, cur->offsetControl0, cur->offsetControl1);
@@ -1410,8 +1388,7 @@ float AIDriver::UpdatePredictedTarget()
         v1.y = 0.0f;
         n = *u1 - *u0;
         spline = &splineParams;
-        float t = v1.Length();
-        t /= sqrtf(n.SquaredLength());
+        float t = v1.Length() / sqrtf(n.SquaredLength());
         predictedSegmentPos = t * len1 + len0;
         predictedSegmentPos /= total;
         SetSpline(*spline, t);
@@ -1441,8 +1418,7 @@ float AIDriver::UpdatePredictedTarget()
         v2.y = 0.0f;
         n = cur->endNode->position - *u1;
         spline = &splineParams;
-        float t = v2.Length();
-        t /= sqrtf(n.SquaredLength());
+        float t = v2.Length() / sqrtf(n.SquaredLength());
         predictedSegmentPos = t * len2 + len1 + len0;
         predictedSegmentPos /= total;
         SetSpline(*spline, t);
@@ -1478,6 +1454,7 @@ float AIDriver::UpdatePredictedTarget()
     side *= 1.0f / side.Length();
     steerTarget.y = 0;
     if (inStartPhase) {
+        // fakematch: 2026-12-25 (iteration 361, untagged until now): a double only for the bytes; as a float the function is 3572 bytes instead of 3592.
         double lineOffset = (1.0f - startBlend) * startOffset + GetTargetLineOffset() * startBlend;
         steerTarget.x = side.x * lineOffset + pathPoint.x;
         steerTarget.z = side.z * lineOffset + pathPoint.z;
@@ -1560,8 +1537,7 @@ int AIDriver::CanOvertake(Player* other)
     Car* mine = me->car;
     Vec3 offset = theirs->body->position - mine->body->position;
     offset.y = 0;
-    double dz2 = (double)offset.z * offset.z;
-    float distance = (float)sqrt(dz2 + offset.x * offset.x);
+    float distance = sqrtf(offset.SquaredLength());
     float closeness = 15.0f - distance;
     if (closeness < 1.0f) {
         closeness = 1.0f;
@@ -1687,8 +1663,7 @@ void AIDriver::UpdateStuckState(float dt)
             stuckState = 1;
             stuckTime += dt;
         } else {
-            float* v = &car->body->vel.x;
-            if (v[0] * v[0] + v[1] * v[1] + v[2] * v[2] < 1.0f) {
+            if (car->body->vel.SquaredLength() < 1.0f) {
                 if (car->bodyContact != 0) {
                     stuckState = 2;
                     stuckTime += dt;

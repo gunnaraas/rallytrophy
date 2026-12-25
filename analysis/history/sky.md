@@ -104,3 +104,34 @@ Moved unchanged from the comment above the function.
 // each (the two statements of s are folded into one definition). The original's slots (s / v / ty at +0x10, y at +0x14, cs at -0x14)
 // follow if s is counted 4 times and before y. Declaration scope, statement splits and operand swaps do not change the count.
 ```
+
+Moved from the source on 2026-12-25 (iteration 361); an unused helper, no caller left.
+
+```cpp
+// 2026-12-20 (iteration 280): the length of Sky::Update's `r - q`. The original sums (x*x + y*y) + z*z there (resolved
+// x87 trees); Vec3::Length's unparenthesised sum is re-associated by VC6 in this function to x*x + (y*y + z*z), while
+// its other users keep the written order (parentheses in Vec3::Length change the schedule of 14 exact users in 9 files).
+static inline float GroupedLength(const Vec3& v)
+{
+    return (float)sqrt((v.x * v.x + v.y * v.y) + v.z * v.z);
+}
+```
+
+Moved from the source on 2026-12-25 (iteration 361); plainer spellings with the same bytes; the old lines of each place:
+
+```cpp
+    v.x = inv * v.x;
+    v.y = v.y * inv;
+    v.z = inv * v.z;
+// ----
+        float s = g * l->params[SkyParams::OffsetGain] + 1.0f;
+        s = s * l->params[SkyParams::Scale] * 0.5f;
+```
+
+Moved from the source on 2026-12-25 (iteration 361); remaining replaced lines (helpers that were __forceinline are plain inline or gone, same bytes):
+
+```cpp
+static __forceinline int* SpriteStates(Sprite* s)
+static __forceinline void Normalize(Vec3& v)
+static __forceinline float Length3(const Vec3& v)
+```

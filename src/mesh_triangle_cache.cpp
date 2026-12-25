@@ -37,9 +37,7 @@ MeshTriangleCache::MeshTriangleCache(const MeshModel* source)
             float inverse_length = 1.0f / (float)sqrt(record->normal.x * record->normal.x +
                                                       record->normal.y * record->normal.y +
                                                       record->normal.z * record->normal.z);
-            record->normal.x *= inverse_length;
-            record->normal.y *= inverse_length;
-            record->normal.z *= inverse_length;
+            record->normal *= inverse_length;
             record->offset = (record->normal.z * p0.z + record->normal.y * p0.y) + record->normal.x * p0.x;
         }
     }

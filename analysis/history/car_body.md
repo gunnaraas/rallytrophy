@@ -312,3 +312,51 @@ struct PlainMat4 {                      // 4x4 float matrix without constructor 
 };
 #endif
 ```
+
+Moved from the source on 2026-12-25 (iteration 361); unused helpers, no caller left.
+
+```cpp
+static inline const Vec3* Addr(const Vec3& v) { return &v; }
+// Adds the edge e to the lower or upper corner of the box, per component, by the sign bit of e
+// (the same helper as Car::FUN_004581f0's in car_collision.cpp).
+inline void Extend(const Vec3& e, Vec3& mn, Vec3& mx)
+{
+    unsigned int sign = 0x80000000;
+    unsigned int sx = *(unsigned int*)&e.x;
+    float a = e.x;
+    if (sign & sx) { float t = a; t = t + mn.x; mn.x = t; } else { float t = a; t = t + mx.x; mx.x = t; }
+    unsigned int sy = *(unsigned int*)&e.y;
+    float b = e.y;
+    if (sign & sy) { float t = b; t = t + mn.y; mn.y = t; } else { float t = b; t = t + mx.y; mx.y = t; }
+    unsigned int sz = *(unsigned int*)&e.z;
+    float c = e.z;
+    if (sign & sz) { float t = c; t = t + mn.z; mn.z = t; } else { float t = c; t = t + mx.z; mx.z = t; }
+}
+inline int Bits(const float& f) { return *(const int*)&f; }
+```
+
+Moved from the source on 2026-12-25 (iteration 361); plainer spellings with the same bytes; the old lines of each place:
+
+```cpp
+    v.x *= k;
+    v.y *= k;
+    v.z *= k;
+// ----
+    pu->x = u->x;
+    pu->y = u->y;
+    pu->z = u->z;
+// ----
+    centre.x = off.x + centre.x;
+    centre.y = off.y + centre.y;
+    centre.z = off.z + centre.z;
+```
+
+Moved from the source on 2026-12-25 (iteration 361); remaining replaced lines (helpers that were __forceinline are plain inline or gone, same bytes):
+
+```cpp
+static __forceinline float DotGroupYZ(const Vec3& a, const Vec3& b) { return a.x * b.x + (a.y * b.y + a.z * b.z); }
+static __forceinline float DotGroupXZ(const Vec3& a, const Vec3& b) { return (a.x * b.x + a.z * b.z) + a.y * b.y; }
+static __forceinline void Z3(Vec3& v){ v.z = 0; v.y = 0; v.x = 0; }
+static __forceinline float DotXYZ(const Vec3& a, const Vec3& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+static __forceinline void Record(BodyContact*& hit, Tri* t, const Vec3& cp, const Vec3& n)
+```

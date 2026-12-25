@@ -35,3 +35,20 @@ Moved verbatim from the source comments of functions that are now exact (2026-12
 // outranks `fadd hi.x` (66560, earliest 56). The original needs the fadd above the load: its x chain one priority unit (1024) longer, or the y copy's
 // chain two shorter than now (below 66560; z's load is 63488). DAT_004e138c as the literal 0.5f: identical code.
 ```
+
+Moved from the source on 2026-12-25 (iteration 361); plainer spellings with the same bytes; the old lines of each place:
+
+```cpp
+        centerA.x *= 0.5f;
+        centerA.y *= 0.5f;
+        centerA.z *= 0.5f;
+        centerB.x *= 0.5f;
+        centerB.y *= 0.5f;
+        centerB.z *= 0.5f;
+```
+
+Moved from the source on 2026-12-25 (iteration 361); remaining replaced lines (helpers that were __forceinline are plain inline or gone, same bytes):
+
+```cpp
+static __forceinline void BoxWorldPoint(Vec3* o, const float* p, const float* m, const float* t)
+```
