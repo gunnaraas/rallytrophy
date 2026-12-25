@@ -31,6 +31,7 @@ import reset  # noqa: E402
 import saves  # noqa: E402
 import spf  # noqa: E402
 import tga  # noqa: E402
+import x87check  # noqa: E402
 from common import Cursor, FormatError, Report  # noqa: E402
 
 KEY = (0x01234567, 0x89ABCDEF, 0x02468ACE, 0x13579BDF)     # made up
@@ -217,6 +218,30 @@ class Objects(Folder):
         self.assertEqual(status, 1)
         self.assertIn("1 differing bytes", text)
         self.assertIn("-add    eax,0x2", text)
+
+
+@unittest.skipUnless(shutil.which("objdump"), "x87check.py reads code with objdump (binutils)")
+class Sums(unittest.TestCase):
+    @staticmethod
+    def function(*fields):
+        """A local 0x40-byte matrix: m[12] = the sum of three float fields of *this, added in the order given, then
+        Use(&m). Only the call reads the sum."""
+        total = b"\xd9\x41" + bytes(fields[:1]) + b"".join(b"\xd8\x41" + bytes([f]) for f in fields[1:])
+        return (b"\x83\xec\x40\x8d\x04\x24" + total + b"\xd9\x5c\x24\x30"  # sub esp; lea eax; ...; fstp [esp+0x30]
+                b"\x50\xe8\0\0\0\0\x83\xc4\x44\xc3")                   # push eax; call; add esp; ret
+
+    def regrouped(self, original, built):
+        (so, eo), (sb, eb) = (x87check.walk(c, None, True, True) for c in (original, built))
+        o, b, stores_o, stores_b = x87check.stable_events(so, eo, sb, eb, 0x401000)
+        self.assertEqual([e for _, e in o], [e for _, e in b])
+        return x87check.regrouped(o + stores_o, b + stores_b)
+
+    def test_sum_in_a_local_matrix(self):
+        found = self.regrouped(self.function(4, 8, 0), self.function(0, 4, 8))
+        self.assertEqual([(kind, a, b) for kind, a, b, _, _ in found], [("regrouped", 0x40100F, 0xF)])
+
+    def test_commuted_sum_is_the_same(self):
+        self.assertEqual(self.regrouped(self.function(4, 8, 0), self.function(8, 4, 0)), [])
 
 
 class Source(Folder):
