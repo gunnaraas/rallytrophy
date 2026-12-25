@@ -1,7 +1,7 @@
 # Settings: device.cfg, options.cfg
 
 Our reader: `saves.py`. Both files are a memory copy of one struct. A missing file, a wrong size or a wrong magic gives the default values, without a message.
-Single values are **not checked**: a port must check each against the range below, since many are used as an index.
+Single values are **not checked** against the range below, though many are used as an index.
 
 ## data/device.cfg
 
@@ -52,5 +52,3 @@ Single values are **not checked**: a port must check each against the range belo
 | 0x1bc | i32 x 3 | paceNotesEnabled, speechEnabled, qualifyRequired | 0 or 1; 1, 1, 1 |
 
 The file of program 1.00 (magic 0x20010918, 0x1bc bytes) has the same offsets but ends before `paceNotesEnabled`. The game sets the first two to 1 and leaves `qualifyRequired` as it was.
-
-For a port: read the fields one by one, leave the key out, and check every index. A new file gets zeros in the place of the key.

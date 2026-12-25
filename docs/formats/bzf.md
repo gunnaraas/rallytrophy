@@ -50,17 +50,16 @@ The streams are ordinary zlib (RFC 1950, with header and Adler-32). The game doe
 - The archive name is the path up to the last `/` or `\` with `.bzf` put behind it. A path without a folder is never looked for in an archive.
 - An archive is read once; the directory stays in memory until `FreeArchiveCaches`. If a name occurs twice, the first entry counts.
 - Files for writing (`Open` with mode 2) are always loose files.
-- Neither the archives nor the paths in the program agree in upper and lower case (`Data/Global/fonts.bzf`, `data/global/fonts/`). A port to a system that
-  distinguishes case must search without case.
+- Neither the archives nor the paths in the program agree in upper and lower case (`Data/Global/fonts.bzf`, `data/global/fonts/`).
 
 ## Invalid data and quirks
 
 - **Reading past the end never returns.** `Read` waits for bytes that do not come: the game hangs. This holds for archives and loose files. It is the
-  answer of the original to every file that is too short, in all formats below, unless their page says otherwise. A port must return an error.
+  answer of the original to every file that is too short, in all formats below, unless their page says otherwise.
 - `ReadLine` skips all CR and LF before a line, so empty lines do not exist for the caller. It has no test for the end of the file: a
   last line without CR or LF hangs too. A line that fills the buffer gets no NUL.
 - Opening a missing loose file for reading creates an empty one: the old stream library of Visual C++ does this unless told not to. Nearly all callers
-  ask `Exists` first. `LoadTga` opens with "do not create" and throws "Bitmap not loaded". A port must not copy this.
+  ask `Exists` first. `LoadTga` opens with "do not create" and throws "Bitmap not loaded".
 
 ## Differences between the versions
 

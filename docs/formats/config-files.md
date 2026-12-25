@@ -51,11 +51,6 @@ It is used for four files only. All 71 shipped ones match.
 
 A wrong checksum in a network game throws. Otherwise the game goes on with `g_dataCorrupted` = 1, and records are not kept.
 
-## For a port
-
-- Keep the dropped last statement and the `atof` rule, or correct the few files. Stop on overlong statements.
-- A changed car file breaks the checksum. A port that lets people edit cars needs its own rule for records and network games.
-
 ## Differences between the versions
 
 The grammar and the checksum are the same. Program 1.01 needs more keys in three menu files. The patch brings them under a new path, `data/extras/mainmenu.ini`,

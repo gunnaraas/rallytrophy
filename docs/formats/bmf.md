@@ -113,7 +113,7 @@ BATCH has another float u2, v2. Triangle corners are 0-based numbers of vertices
   the material of each triangle, leaves out triangles with a surface of 17 or more (S2, S3, S4: one can drive through them) and with two equal corners. The normal is
   `(v1 - v0) x (v2 - v0)`. An object without the two lists cannot collide ("missing collision model" is thrown if the game asks for it).
 - "illegal vertex index" is thrown for a corner that is not smaller than the vertex count, and "illegal material index" for a wrong material in a POLYLIST. A wrong material
-  in a batch, a wrong parent and a corner in a POLYLIST are not checked; a port must do it.
+  in a batch, a wrong parent and a corner in a POLYLIST are not checked.
 
 ## Files and part names
 

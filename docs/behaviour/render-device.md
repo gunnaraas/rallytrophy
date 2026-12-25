@@ -3,7 +3,7 @@
 All drawing goes through a C++ object from `Device/bbdx8.dll`. The class is `RenderDevice` in [rallytrophy.h](../../include/rallytrophy.h); numbers below are byte offsets in its table of
 virtual functions as the **game** uses them. In the 1.00 DLL everything from 0x20 on sits 8 bytes lower (DLL).
 
-A port does not need this interface, only its behaviour. Slots not listed are never called by the game.
+Slots not listed are never called by the game.
 
 ## Calls
 
@@ -47,7 +47,7 @@ Members read directly: width, height, texture memory in MB, `m_active` (window i
 ## Conventions
 
 - Left-handed, row vectors, y up, z forward. Projection (DLL): `x = 1 / tan(fov / 2)`, `y` the same times the screen ratio, `z = far / (far - near)`, `w = z`. Depth 0 to 1.
-  So the field of view acts on the **width** of the picture, although the API name speaks of the height. Whether wide screens get more height or less follows from this; test it in the port.
+  So the field of view acts on the **width** of the picture, although the API name speaks of the height.
 - Pixel centres of 2D are those of Direct3D 8, half a pixel off from newer systems (API).
 - Menus are laid out for 1024 x 768 and scaled by `g_screenScaleX` and `g_screenScaleY`.
 
@@ -163,5 +163,4 @@ Indices are 16-bit, always triangle lists. Meshes share buffers of up to 65 000 
 | 11 | WindowLodAlphaCube | 23 | DirtConstStandard |
 | 12 | WindowLodConstCube | 24 | Lake |
 
-"Cube" uses the reflection above, "Standard" a fixed picture. The choice is made with `HasEffect` in [winmain.cpp](../../src/winmain.cpp) and [car.cpp](../../src/car.cpp). The contents were not analysed here; a port
-has to rewrite them as modern shaders.
+"Cube" uses the reflection above, "Standard" a fixed picture. The choice is made with `HasEffect` in [winmain.cpp](../../src/winmain.cpp) and [car.cpp](../../src/car.cpp). The contents were not analysed here.
