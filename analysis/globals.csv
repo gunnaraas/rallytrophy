@@ -67,7 +67,7 @@ address,name,type,evidence
 0x4e1348,g_floatOne,float,the pooled literal 1.0f; as a literal it gives other code in ObstacleSideDistance (NOTES 339)
 0x4e134c,g_floatZero,float,the pooled literal 0.0f; as a literal it gives other code in TraceNodeSweep (NOTES 339)
 0x4e2178,g_particleCellSizes,float[],"width and height in texture units of the atlas cell, indexed by particle row - 0x11"
-0x4e2428,g_kickoutLimits,int[],"milliseconds without a packet before a player is flagged, by GameOptions::kickoutTime 1..6 (500..3000)"
+0x4e2424,g_kickoutLimits,int[],"milliseconds without a packet before a player is flagged, by GameOptions::kickoutTime 0..6 (60000, then 500..3000)"
 0x4e24c4,g_connectVersion,DWORD,"0x10002, the connect data of IDirectPlay8Peer::Connect; the host refuses less than 0x10002 (INDICATE_CONNECT)"
 0x4e27d0,IID_IDirectPlay8LobbiedApplication,GUID,"{819074A3-016C-11D3-AE14-006097B01411}, the DirectX 8 SDK name"
 0x4e27e0,CLSID_DirectPlay8LobbiedApplication,GUID,"{667955AD-6B3B-43CA-B949-BC69B5BAFF7F}, the DirectX 8 SDK name"

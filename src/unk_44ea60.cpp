@@ -48,14 +48,16 @@ public:
 #endif
 
 // Layout constants of the 1024x768 design space (kept as named constants: the original does not fold them).
-static const float A_LEFT = 54.0f;       // title and back text x
-static const float A_TOP = 262.0f;       // first row
-static const float A_TITLEY = 142.0f;    // Slot3 header text y
-static const float DF_RIGHT = 908.0f;    // right-aligned record text x
-static const float A_PITCH = 42.0f;      // row pitch
-static const float A_BACKY = 610.0f;     // back text y
+// 2026-12-24 (iteration 345): the constants of this file in the order the original has them in .rdata (0x4e19d4..0x4e19f8). Previous lines: commit e4b59d99.
+static const float A_TOP = 262.0f;       // first row (0x4e19d4)
+static const float A_PITCH = 42.0f;      // row pitch (0x4e19d8)
 static const float A_TITLEX = 54.0f;     // Slot3 header text x (its own constant at 0x4e19dc)
-static const float A_COLX = 485.0f;      // slot column x
+static const float A_TITLEY = 142.0f;    // Slot3 header text y (0x4e19e0)
+static const float A_BACKY = 610.0f;     // back text y (0x4e19e4)
+static const float A_LEFT = 54.0f;       // title and back text x (0x4e19e8)
+static const float A_COLX = 485.0f;      // slot column x (0x4e19ec)
+static const float DF_COLX = 485.0f;    // the record text's column x, a constant of its own beside the slots' (iteration 345) (0x4e19f0)
+static const float DF_RIGHT = 908.0f;    // right-aligned record text x (0x4e19f4)
 static const float A_ROWY = 260.0f;      // slot rows y
 // A_MARGIN (20.0f) is the pooled literal 0x4e1654 in the original: written as the literal (iteration 188).
 // A_TITLEW (420.0f) is the pooled literal 0x4e16a0 in the original: written as the literal (iteration 188).
@@ -408,7 +410,7 @@ void SlotMenu::DrawField(int k)
     std::string left;
     std::string right;
     Color color(TextColors::item.value);
-    float x = g_screenScaleX * 485.0f;
+    float x = DF_COLX * g_screenScaleX;
     float y = g_screenScaleY * 598.0f;
     char buf[0x20];
     char dateBuf[0x20];
@@ -432,7 +434,7 @@ void SlotMenu::DrawField(int k)
         text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
     }
     y = g_screenScaleY * 18.0f + y;
-    x = g_screenScaleX * 485.0f;
+    x = DF_COLX * g_screenScaleX;
     left = GetText(0x9f);
     left += ": ";
     text->SetColorObj(color);
@@ -451,7 +453,7 @@ void SlotMenu::DrawField(int k)
     text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
     if (records[k].kind == 1) {
         y = g_screenScaleY * 18.0f + y;
-        x = g_screenScaleX * 485.0f;
+        x = DF_COLX * g_screenScaleX;
         left = GetText(0xa0);
         left += ": ";
         text->SetColorObj(color);
@@ -465,7 +467,7 @@ void SlotMenu::DrawField(int k)
         x = DF_RIGHT * g_screenScaleX - text->GetWidth(left.c_str(), 0);
         text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
         y = g_screenScaleY * 18.0f + y;
-        x = g_screenScaleX * 485.0f;
+        x = DF_COLX * g_screenScaleX;
         left = GetText(0xa1);
         left += ": ";
         text->SetColorObj(color);
@@ -480,7 +482,7 @@ void SlotMenu::DrawField(int k)
         text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
     }
     y = g_screenScaleY * 18.0f + y;
-    x = g_screenScaleX * 485.0f;
+    x = DF_COLX * g_screenScaleX;
     left = GetText(0x171);
     left += ": ";
     text->SetColorObj(color);

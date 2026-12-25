@@ -9,7 +9,6 @@
 #include <math.h>
 
 float g_aiAvoidDistance = 0.28f;  // 0x500e98: base avoidance distance
-extern const float g_floatOne;  // 0x4e1348
 extern "C" void* dat_004de1d8;
 // 2026-12-24 (iteration 342): the fun_00... declarations (and their linker aliases) that nothing used are gone. Previous lines: commit 1c250117.
 // 2026-12-04 (rung 10): EXACT. Two plain-code levers, no steering: (1) the corner loop as float if/else stores
@@ -643,8 +642,9 @@ float AIDriver::ObstacleSideDistance(Obstacle* ob, Vec3* dir, int side)
     f.x = dir->x;
     f.y = dir->y;
     f.z = dir->z;
-    double ls = sqrt(f.z * f.z + f.y * f.y + f.x * f.x);
-    float inv2 = (float)(g_floatOne / ls);
+    // 2026-12-24 (iteration 345): the length is a float: then 1.0f is the shared literal 0x4e1348 and g_floatOne is gone. Previous lines: commit e4b59d99.
+    float ls = (float)sqrt(f.z * f.z + f.y * f.y + f.x * f.x);
+    float inv2 = (float)(1.0f / ls);
     float x = f.x, y = f.y, z = f.z;
     f.x = inv2 * x;
     f.y = inv2 * y;
@@ -696,6 +696,3 @@ void AIDriver::BuildObstacleCorners(Obstacle* ob, CarBody* src)
 
 // FUNCTION: RALLYTROPHY 0x4a14d0
 // SYMBOL: _$E22
-
-// Behind its use: visible before it, VC6 takes the value and orders the division differently.
-extern const float g_floatOne = 1.0f;  // 0x4e1348

@@ -56,7 +56,15 @@ ConfigKey g_raceMenuKeys[26] = {   // 0x4f8f58
     { "PaceNotesArrow2_LowerRight", CONFIG_VECTOR2 },
 };
 
+// 2026-12-24 (iteration 345): the constants of this file in the order the original has them in .rdata (0x4e181c..0x4e183c). Previous lines: commit e4b59d99.
+static const float B1_firstY = 262.0f;       // 0x4e181c
+static const float B1_step = 42.0f;          // 0x4e1820
+static const float B1_textX = 54.0f;         // 0x4e1824
+static const float B1_listX = 520.0f;   // 0x4e1828
+static const float B1_titleX = 54.0f;   // 0x4e182c
+static const float B1_titleY = 142.0f;  // 0x4e1830
 static const float B2_COLW = 400.0f;   // value column width (0x4e1834; plain static: the original multiplies const * scale)
+static const float B1_backY = 610.0f;        // 0x4e1838
 
 // ---- from group draft X7 ----
 
@@ -95,13 +103,6 @@ RaceOptionsMenu::~RaceOptionsMenu()
 }
 
 // Layout constants the original reads from .rdata as separate objects (literal * scale: fld const; fmul var).
-static const float B1_firstY = 262.0f;       // 0x4e181c
-static const float B1_step = 42.0f;          // 0x4e1820
-static const float B1_textX = 54.0f;         // 0x4e1824
-static const float B1_titleX = 54.0f;   // 0x4e182c
-static const float B1_titleY = 142.0f;  // 0x4e1830
-static const float B1_listX = 520.0f;   // 0x4e1828
-static const float B1_backY = 610.0f;        // 0x4e1838
 
 // FUNCTION: RALLYTROPHY 0x43fba0
 // Evidence: ev_661facc1a875ec8b1093b9b1f68ce6eea90333c45f5b7b898d8fc7b7becb3766.

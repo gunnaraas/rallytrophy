@@ -12708,3 +12708,11 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - std::string and the real classes in VidImage::Convert, Car::LoadDriver, TrackSelectMenu::LoadRallyData and GameScreen1E9C::Frame, all exact. Gone: AStr, ImgString, LDStd, LDRaw, TD_Str, H4b_String, Z6_GameData, G7_Session, G9_PlayerSet, G9_RaceSet, FB1_GameView. LoadRallyData lacked own symbols: UseImperialUnits() at three places brings them. GameScreen1E9C::Frame: one of three clamps stays written out (tagged).
 - Phantoms 37 -> 27 definite, stand-ins 33 -> 18. Left: Car::Car (CarString, CtorPathString, PtrVec: 224 lines with every call right), LoadLayout (98 lines), LoadCars (1 byte), SunFactor (2 lines); leads above the functions.
 - "Previous lines: commit X" must name a commit that is on main: 64 references to rewritten local commits corrected.
+
+## Iteration 346 (2026-12-24, night)
+
+- The original was compiled with a real precompiled header (/Yc, then /Yu). Evidence: only with /Yu does VC6 lay out the variables without initialiser from the last to the first; with /YX or without, their order is a hash of the names. match.py now builds every file so: 209 of 209 public .bss items in the original's order (98 before), .data 152 of 154. Details: analysis/linking.md, "how the original was compiled and linked".
+- The units from 0x4a4c20 on were linked from a static library.
+- Not the cause of the last two: under the new mode ShadowUpdater::Update has 16 bytes (lead F: 12) at every count of 0 to 63 extra symbols, InitEnvironment 6 at every fourth count (its lead 57 at count 0).
+- SnowFall::SnowFall needs one or two symbols fewer under /Yu: SNOW_BOX_MASK became a macro beside the other fixed-point numbers (tagged). F3::Sub and GetGearboxDamage stay declared, LoadConfig's count needs both.
+- Play test of the new link (invisible): the product key dialog and the setup window as the original, same files in the same order.

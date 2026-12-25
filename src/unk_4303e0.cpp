@@ -27,6 +27,9 @@
 #include "unk_45e480.h"
 #include "sound.h"
 #include "unk_425d80.h"
+// 2026-12-24 (iteration 345): the classes from here on are outside the precompiled part: MenuLabel::MenuLabel 0x430700 stands behind the first
+// function that needs it, as in the original, not behind the ctype guard.
+#pragma hdrstop
 #include "unk_4303e0.h"
 #include "unk_4acd60.h"
 #include "config_type.h"
@@ -125,8 +128,10 @@ extern "C" void __fastcall ReleaseMenus(Game*);
 extern "C" void __fastcall FUN_004a9520(void*, void*, const char*, float, float);
 extern "C" void __fastcall FUN_004a95d0(void*);
 #endif
-int g_startDemo;  // 0x508bdc
+// 2026-12-24 (iteration 345): the definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
+// from the last to the first. Previous lines: commit e4b59d99.
 int g_demoIndex;  // 0x508be0
+int g_startDemo;  // 0x508bdc
 extern float g_cpuGapsNovice, g_cpuGapsIntermediate, g_cpuGapsExpert, g_resetTimeAir, g_resetTimeJam, g_resetTimeOutOfTrack, g_resetTimeIllegal1, g_resetTimeIllegal2;  // 0x50150c, 0x501510, 0x501514, 0x501518, 0x50151c, 0x501520, 0x501524, 0x501528
 extern ConfigKey G9_GameIniKeys[12];
 // 2026-12-24 (iteration 342): the fun_00... declarations (and their linker aliases) that nothing used are gone. Previous lines: commit 1c250117.

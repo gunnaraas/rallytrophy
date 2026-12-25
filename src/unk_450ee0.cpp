@@ -114,10 +114,15 @@ SoundMenu::~SoundMenu()
 // FUNCTION: RALLYTROPHY 0x451040
 // Mutable statics preserve the target's literal-first x87 loads for the row scale products. The ten NOPs after
 // the target ret 4 are alignment padding, outside the 998-byte function body.
-static const float SMA_SetupListY = 262.0f;
-static const float SMA_SetupListX = 54.0f;
-static const float SMA_SetupStep = 42.0f;
-static const float SMA_SetupBackY = 610.0f;
+// 2026-12-24 (iteration 345): the constants of this file in the order the original has them in .rdata (0x4e1a5c..0x4e1a7c). Previous lines: commit e4b59d99.
+static const float SMA_SetupListY = 262.0f;  // 0x4e1a5c
+static const float SMA_SetupStep = 42.0f;  // 0x4e1a60
+static const float SMA_SetupListX = 54.0f;  // 0x4e1a64
+static const float kToggleX = 520.0f;   // 0x004e1a68
+static const float kTitleX = 42.0f;   // 0x004e1a6c
+static const float kTitleY = 142.0f;   // 0x004e1a70
+static const float kToggleWidth = 400.0f;   // 0x004e1a74
+static const float SMA_SetupBackY = 610.0f;  // 0x4e1a78
 void SoundMenu::Setup(MenuGame* game)
 {
     if (m_state) {
@@ -162,10 +167,6 @@ int SoundMenu::Run(MenuGame* game, NetRace* net_)
     return r;
 }
 
-static const float kToggleX = 520.0f;   // 0x004e1a68
-static const float kTitleX = 42.0f;   // 0x004e1a6c
-static const float kTitleY = 142.0f;   // 0x004e1a70
-static const float kToggleWidth = 400.0f;   // 0x004e1a74
 // FUNCTION: RALLYTROPHY 0x451460
 // Title colour goes through the inline SetColorObj(Color(...)) setter; the (1, 1) scale object is set in both arms.
 // 400.0f is the plain float DAT_004e1a74; `selected` is declared before the colour and scale objects.

@@ -14,12 +14,14 @@ extern unsigned short g_crcTable[256];  // 0x4f2c10, defined below
 // Private to this file.
 // (The reader state is referenced only from 0x404d50..0x409670; the other four objects, 0x507e84 and
 // 0x508284/88/8c, stay externs in rallytrophy.h, see the header note.)
-static int g_statementPos;          /* read position within the current statement */  // 0x507e7c
-static int g_statementLength;          /* length of the current statement */  // 0x507e80
-char g_statement[1024];  // 0x507e84
-int g_parsePos;  // 0x508284
-int g_parseBufferSize;  // 0x508288
+// 2026-12-24 (iteration 345): the definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
+// from the last to the first. Previous lines: commit e4b59d99.
 char* g_parseBuffer;  // 0x50828c
+int g_parseBufferSize;  // 0x508288
+int g_parsePos;  // 0x508284
+char g_statement[1024];  // 0x507e84
+static int g_statementLength;          /* length of the current statement */  // 0x507e80
+static int g_statementPos;          /* read position within the current statement */  // 0x507e7c
 
 // FUNCTION: RALLYTROPHY 0x4053e0
 // Word separators of the text format.

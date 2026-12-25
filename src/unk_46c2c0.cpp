@@ -26,8 +26,9 @@ typedef char AssertWheelF32c[offsetof(Wheel, driveShare) == 0x32c ? 1 : -1];
 typedef char AssertWheelF264[offsetof(Wheel, tireRadius) == 0x264 ? 1 : -1];
 typedef char AssertWheelF28c[offsetof(Wheel, latSlipVelocity) == 0x28c ? 1 : -1];
 #endif
-extern float g_physicsRate;             // runtime friction scale (.data, written elsewhere) [0x509418]
-extern float g_physicsStep;             // runtime relaxation scale [0x50941c]
+// 2026-12-24 (iteration 345): defined here (were in unk_45ad10.cpp, which writes them; the .bss order says this unit). Previous lines: commit e4b59d99.
+float g_physicsStep;                    // 0x50941c: runtime relaxation scale
+float g_physicsRate;                    // 0x509418: runtime friction scale
 static const float kMinLoad = 0.01f;   // 0x4e1edc
 static const float kMinLengthSq = 0.0001f; // 0x4e1ee0
 static const float kLoadScale = 0.001f;    // 0x4e1ee4
@@ -398,7 +399,8 @@ void Wheel::UpdateForces()
         }
         float latSlip;
         if (t < 0.0001f) {
-            latSlip = latSlipN * 10000.0f;
+            // 2026-12-24 (iteration 345): the original divides (the constant has its own place in .rdata, 0x4e1f20: VC6 names an unrounded reciprocal differently). Previous lines: commit e4b59d99.
+            latSlip = latSlipN / 0.0001f;
         } else {
             latSlip = latSlipN / t;
         }

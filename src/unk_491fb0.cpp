@@ -33,6 +33,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+// 2026-12-24 (iteration 345): the tables stand behind the precompiled part: with /Yu the compiler drops unread statics of precompiled headers,
+// and the original has every copy (0x4f52c8, 0x4ff918, 0x500180).
+#pragma hdrstop
 #include "editor_stage_icons.h" // 2026-12-24 (iteration 343): this unit's copy at 0x4ff918, behind it g_nextScreenshot
 int g_nextScreenshot = 1;  // 0x4ffaac
 ConfigKey g_videoKeys[1] = {   // 0x4ffab0
@@ -117,7 +120,13 @@ void RaceSession::DestroyCountdown()
 
 
 
-extern int g_gameOverVariant, g_finalStageOfRally, g_lastLocalPlayer;  // 0x565508 [0x5654fc, 0x565500]
+// 2026-12-24 (iteration 345): the definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
+// from the last to the first. Previous lines: commit e4b59d99.
+int g_gameOverVariant;  // 0x565508
+int g_cameraKeyLocked;  // 0x565504
+int g_lastLocalPlayer;  // 0x565500
+int g_finalStageOfRally;  // 0x5654fc
+extern int g_gameOverVariant, g_lastLocalPlayer, g_finalStageOfRally;  // 0x565508 [0x565500, 0x5654fc]
 void BuildColourLuts(const Vec3* light);  // 0x4701b0 (include/unk_46fdf0.h)
 // 2026-12-15 (iteration 245): ObjA and GameCacheView retired: the caches are Game::textures1 / textures2 (TextureCacheState) and Game::models
 // (ModelCacheState, Reload 0x4ae1f0; DAT_0056b0c8 is the Game). Old text:
@@ -842,7 +851,8 @@ int RaceSession::RaceLoop(int demo)
                 dt = total;
             }
             g_raceLoopTime += dt;
-            float dtSec = (float)total * 0.001f;
+            // 2026-12-24 (iteration 345): the original divides (the constant has its own place in .rdata, 0x4e1400: VC6 names an unrounded reciprocal differently). Previous lines: commit e4b59d99.
+            float dtSec = (float)total / 1000.0f;
             m_stage->UpdateAmbient(dt);
             if (demo) {
                 if (RaceTime(m_mode) + dt >= m_car->recorder.lastTime) {
@@ -877,7 +887,7 @@ int RaceSession::RaceLoop(int demo)
                     }
                 }
             }
-            ring[ringIndex++] = (float)elapsed * 0.001f;
+            ring[ringIndex++] = (float)elapsed / 1000.0f;
             ringIndex %= 8;
             if (!m_paused) {
                 CarInput* input = m_input;
@@ -1650,7 +1660,7 @@ void RaceSession::DrawCountdown(RaceMode* mode)
             uv[0].x = uv[3].x = u;
             uv[1].x = uv[2].x = u + 0.5f;
             uv[2].y = uv[3].y = v + 0.5f;
-            float t = fraction * 0.001f;
+            float t = fraction / 1000.0f; // 2026-12-24 (iteration 345): a division, as in Frame. Previous lines: commit e4b59d99.
             float g = t * 320.0f;
             float h = t * 320.0f;
             position[0].x = position[3].x = 480.0f - g;
@@ -1688,7 +1698,3 @@ void RaceSession::DrawCountdown(RaceMode* mode)
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
 void DebugOverlay::EmptyStub() {}
 
-int g_finalStageOfRally;  // 0x5654fc
-int g_lastLocalPlayer;  // 0x565500
-int g_cameraKeyLocked;  // 0x565504
-int g_gameOverVariant;  // 0x565508

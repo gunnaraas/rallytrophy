@@ -1441,10 +1441,10 @@ void FormatTimeDelta(int time, char* text); // 0x4822b0: "+M:SS:hh", leading zer
 // Race session loop state (0x493650).
 // 2026-12-24 (iteration 343): g_cameraViews is declared in its only user, src/unk_491fb0.cpp.
 extern int g_nextScreenshot;               // next screenshot number [0x4ffaac]
-extern int g_finalStageOfRally, g_lastLocalPlayer, g_cameraKeyLocked, g_gameOverVariant;  // 0x565508 [0x5654fc, 0x565500, 0x565504]
+extern int g_gameOverVariant, g_cameraKeyLocked, g_lastLocalPlayer, g_finalStageOfRally;  // 0x565508 [0x565504, 0x565500, 0x5654fc]: the first declaration decides the place in .bss
 extern int g_raceLoopTime;               // accumulated race-loop time (ms) [0x56b0d0]
 // 2026-12-24 (iteration 342): indexed by g_kickoutTime 1..6: the symbol lies one int before the real table (0x4e2428); [0] is other data.
-extern const int g_kickoutLimits[6];       // lag limit (ms) per GameOptions::kickoutTime 1..6 [0x4e2428]
+extern const int g_kickoutLimits[7];       // lag limit (ms) per GameOptions::kickoutTime 0..6 [0x4e2424]
 void ServiceCallback(int, int status, const char*, void* instance); // 0x483980 (gcd_authenticate_user callback; instance is the Player)
 
 // 2026-12-15 (iteration 236): MirrorView is the Camera (include/view_object.h: ViewObject, ctor 0x4b77b0, the SceneNode-derived

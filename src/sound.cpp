@@ -94,8 +94,10 @@ int g_speakerTypes[4] = {   // 0x500478: Miles speaker type per Settings::speake
     2, // AIL_3D_SURROUND
     3, // AIL_3D_4_SPEAKER
 };
-int g_audibleSourceCount;  // 0x569e70
+// 2026-12-24 (iteration 345): the definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
+// from the last to the first. Previous lines: commit e4b59d99.
 SoundSource* g_audibleSources[1024];  // 0x569e74: audible 3D sources sorted by priority
+int g_audibleSourceCount;  // 0x569e70
 // T_56b0b0::~T_56b0b0 (0x498650): Miles Sound System wrapper destructor.
 // T_56b0b0::ReleaseSample (0x499340): Miles Sound System wrapper.
 // T_56b0b0::Play (0x4995d0): Miles Sound System wrapper.

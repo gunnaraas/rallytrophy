@@ -8,11 +8,11 @@
 // the TU 0x4b6dc0..0x4b7490 (pair 0x4b7460; the deque destructor 0x4b7490 is a COMDAT placed after it).
 
 
-unsigned char g_keyPressed[0x100];  // 0x57ba28
-unsigned char g_keyStates[0x100];  // 0x57bb28
-int g_keyboardHookUsers;  // 0x57bc60
-HHOOK g_keyboardHook;  // 0x57bc64
+// 2026-12-24 (iteration 345): the definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
+// from the last to the first. Previous lines: commit e4b59d99.
 int g_keysDownCount;  // 0x57bc68
+HHOOK g_keyboardHook;  // 0x57bc64
+int g_keyboardHookUsers;  // 0x57bc60
 int g_textInputEnabled;  // 0x57bc5c
 int g_keyRepeatEnabled;  // 0x57bc58
 
@@ -31,6 +31,8 @@ inline assertion_error::assertion_error(const std::string& what)
 #pragma inline_depth(0)
 std::deque<unsigned char> g_keyboardCharacterQueue;
 #pragma inline_depth()
+unsigned char g_keyStates[0x100];  // 0x57bb28
+unsigned char g_keyPressed[0x100];  // 0x57ba28
 
 // 2026-12-24 (iteration 344): the lines that forced every member of deque<unsigned char> are gone: the original's unit emits only what its own code uses. Previous lines: commit ae1c7ca7.
 

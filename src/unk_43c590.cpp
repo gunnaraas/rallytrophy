@@ -29,9 +29,12 @@
 
 // ---- Group M1 ----
 // Layout constants of Setup (the original reads each from .rdata as a separate object: fld const; fmul scale).
+// 2026-12-24 (iteration 345): the constants of this file in the order the original has them in .rdata (0x4e17b0..0x4e17c8). Previous lines: commit e4b59d99.
 static const float M1_firstY = 262.0f;         // 0x4e17b0
-static const float M1_textX = 54.0f;          // 0x4e17b8
 static const float M1_step = 42.0f;           // 0x4e17b4
+static const float M1_textX = 54.0f;          // 0x4e17b8
+static const float M3_titleX = 54.0f;    // 0x4e17bc (plain static: the original multiplies const * scale)
+static const float M3_titleY = 142.0f;   // 0x4e17c0
 static const float M1_backY = 610.0f;          // 0x4e17c4
 
 
@@ -43,8 +46,6 @@ static const float M1_backY = 610.0f;          // 0x4e17c4
 
 
 // ---- from group draft Y3 ----
-static const float M3_titleX = 54.0f;    // 0x4e17bc (plain static: the original multiplies const * scale)
-static const float M3_titleY = 142.0f;   // 0x4e17c0
 
 
 // ---- from group draft Y4 ----

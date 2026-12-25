@@ -21,6 +21,9 @@
 #include "xstring_rep.h"         // 2026-12-17 (iteration 261): SndPath's shared std::string part
 #include <new>
 #include "unk_416260.h"
+// 2026-12-24 (iteration 345): the tables stand behind the precompiled part: with /Yu the compiler drops unread statics of precompiled headers,
+// and the original has every copy (0x4f52c8, 0x4ff918, 0x500180).
+#pragma hdrstop
 #include "editor_note_icons.h"   // the tables 0x4f52c8..0x4f56ec
 #include "editor_stage_icons.h"
 

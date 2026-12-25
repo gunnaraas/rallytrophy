@@ -8,6 +8,9 @@
 #include "rallytrophy.h"
 #include "text_colors.h"
 #include "unk_450ee0.h"
+// 2026-12-24 (iteration 345): the classes from here on are outside the precompiled part: TrackSelectMenu::Draw 0x4414c0 stands behind the first
+// function that needs it, as in the original, not behind the ctype guard.
+#pragma hdrstop
 #include "unk_441370.h"
 // 2026-12-15 (iteration 241): the record table is read through the Game (was the GameView view): the Game class and its remaining prerequisite headers.
 #include "unk_445e80.h"
@@ -129,7 +132,7 @@ extern ConfigKey g_rallyInfoKeys[];       // info.ini keys (66 entries, table 0x
 // (interim view cast: MenuGame is a view of the Game; Game::records).
 // 2026-12-16 (iteration 248): MenuGame is Game: the interim view cast is gone (was `&((Game*)game)->records`).
 inline RecordTable* TD_Records(MenuGame* game) { return &game->records; }
-const float TD_MsPerHour = 1.0f / 3600000.0f; // 0x4e18c4 (speed = km / (ms * this))
+// 2026-12-24 (iteration 345): TD_MsPerHour is the literal of a division: it stands behind the vtable (0x4e18c4). Previous line: commit e4b59d99.
 
 // The record entry fields LoadRallyData reads beyond RecordEntry (same object, 0x60 bytes).
 struct TD_Record {
@@ -160,6 +163,7 @@ struct TSE_WarpPoint {
 // commit 1742f9c1.
 // Layout values of the 1024x768 design space. The original keeps them in .rdata as data objects (0x4e184c..0x4e18a4),
 // so they stay loads (`fld [const]; fmul [scale]`) instead of folding into the multiply.
+// 2026-12-24 (iteration 345): the constants of this file in the order the original has them in .rdata (0x4e184c..0x4e18b4). Previous lines: commit e4b59d99.
 static const float TSE_LISTY = 262.0f;  // 0x4e184c: first row
 static const float TSE_STEP = 42.0f;    // 0x4e1850: row pitch
 static const float TSE_LISTX = 54.0f;   // 0x4e1854: row label x
@@ -168,11 +172,26 @@ static const float TSE_TITLEX = 54.0f;  // 0x4e185c
 static const float TSE_TITLEY = 142.0f; // 0x4e1860
 static const float TSE_NAMEX = 576.0f;  // 0x4e1864
 static const float TSE_NAMEY = 424.0f;  // 0x4e1868
+static const float TF_X1 = 575.0f;     // 0x4e186c
+static const float TF_X2 = 755.0f;     // 0x4e1870
+static const float TF_Y0 = 460.0f;     // 0x4e1874
+static const float TSG_DESC_Y = 450.0f;  // 0x4e1878
+static const float TSG_DESC_X = 575.0f;  // 0x4e187c
+static const float TF_ROW = 48.0f;     // 0x4e1880
+static const float TF_INDENT = 25.0f;  // 0x4e1884
+static const float TF_LINE = 15.0f;    // 0x4e1888
+static const float TSG_DESC_W = 365.0f;  // 0x4e188c
+static const float TF_PHOTOX = 552.0f; // 0x4e1890
+static const float TF_PHOTOY = 146.0f; // 0x4e1894
+static const float TSB_BookX = 541.0f;  // 0x4e1898
+static const float TSB_BookY = 413.0f;  // 0x4e189c
 static const float TSE_BACKY = 610.0f;  // 0x4e18a0
 static const float TSE_COUNTW = 130.0f; // 0x4e18a4
+static const float TF_FADE = 600.0f;   // 0x4e18a8: fade-in duration of the photo (ms)
+static const float TF_FADEWAIT = 400.0f; // 0x4e18ac: delay before the fade-in starts (ms)
+static const float TSE_SLIDE_MS = 400.0f;  // 0x4e18b0
 
 // The slide animation length in milliseconds; a data object in the original (the division is not folded).
-static const float TSE_SLIDE_MS = 400.0f;
 
 // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous text of TSE_WARP's SetPosition line: commit 495f1c4).
 #define TSE_WARP(items, sel, sx, sy)                                                                                  \
@@ -211,12 +230,6 @@ inline int TF_FloatToInt(float f)
 
 // Layout constants of the details table (file-scope const objects in the original: VC6 neither folds sums of them
 // nor hoists them out of the loop; .rdata 0x4e186c..0x4e1888).
-static const float TF_X1 = 575.0f;     // 0x4e186c
-static const float TF_X2 = 755.0f;     // 0x4e1870
-static const float TF_Y0 = 460.0f;     // 0x4e1874
-static const float TF_ROW = 48.0f;     // 0x4e1880
-static const float TF_INDENT = 25.0f;  // 0x4e1884
-static const float TF_LINE = 15.0f;    // 0x4e1888
 
 
 // ---- from group draft W7 ----
@@ -306,9 +319,6 @@ ConfigKey g_rallyMenuKeys[16] = {   // 0x4f94d8
 
 // Layout values of the 1024x768 design space (0x4e1878, 0x4e187c, 0x4e188c). VC6 moves a literal to the right operand of
 // a commutative multiply; the original multiplies literal * scale, so they are plain (non-const) globals here.
-static const float TSG_DESC_Y = 450.0f;
-static const float TSG_DESC_X = 575.0f;
-static const float TSG_DESC_W = 365.0f;
 
 // FUNCTION: RALLYTROPHY 0x441370
 // SYMBOL: _$E32
@@ -572,7 +582,7 @@ void TrackSelectMenu::LoadRallyData()
             FormatTime(time, text);
             info->recordTime[k] = text;
             float speed = info->length[k];
-            speed /= time * TD_MsPerHour;
+            speed /= time / 3600000.0f;
             float topSpeed = record->topSpeed;
             int unitText;
             if (UseImperialUnits()) {
@@ -747,8 +757,6 @@ int TrackSelectMenu::Open(MenuGame* game, int mode)
 }
 
 // The track-book quad origin (a memory constant in the original: the sums below are not folded).
-static const float TSB_BookX = 541.0f;
-static const float TSB_BookY = 413.0f;
 
 // A colour built from four float channels (0..255), as the track-book quad passes it.
 class TSB_Color {
@@ -1154,10 +1162,6 @@ void TrackSelectMenu::DrawDetails()
 }
 
 // Constants of the rally photo block (file-scope const objects: .rdata 0x4e1890..0x4e18b0).
-static const float TF_PHOTOX = 552.0f; // 0x4e1890
-static const float TF_PHOTOY = 146.0f; // 0x4e1894
-static const float TF_FADE = 600.0f;   // 0x4e18a8: fade-in duration of the photo (ms)
-static const float TF_FADEWAIT = 400.0f; // 0x4e18ac: delay before the fade-in starts (ms)
 // TF_SLIDE (400.0f, 0x4e18b0, stage picture slide duration in ms) is TSE_SLIDE_MS: one static serves both (iteration 188).
 
 // A colour built from float channels (1.0 = 255); the original's inline constructor.

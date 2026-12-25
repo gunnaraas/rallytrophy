@@ -21,7 +21,45 @@ static Wheel* s_wheel; // 0x563fdc
 static CarBody* s_body; // 0x563fd8
 
 // original: sin/cos table filled elsewhere; [i*2] = sin, [i*2+1] = cos
+// 2026-12-24 (iteration 345): the constants of this file in the order the original has them in .rdata (0x4e22b4..0x4e237c). Previous lines: commit e4b59d99.
+static const float kInv32767 = 1.0f / 32767.0f;  // 0x4e22b4
+static const float SIZE_SMALL = 0.02f;                 // 0x4e22b8
+static const float SIZE_LARGE = 0.05f;                 // 0x4e22bc
 static const float kDampingBase = 1.0f;   // 0x004e22c0
+static const float SCALE_A = 256.0f;                   // 0x4e22c4
+static const float SLIP_A_LO = 1.0f;  // 0x4e22c8
+static const float SLIP_A_HI = 4.0f;  // 0x4e22cc
+static const float SPEED_A_LO = 10.0f;  // 0x4e22d0
+static const float SPEED_A_HI = 60.0f;  // 0x4e22d4
+static const float SLIP2_A_LO = 4.0f;  // 0x4e22d8
+static const float SLIP2_A_HI = 15.0f;  // 0x4e22dc
+static const float SLIP_B_LO = 1.0f;  // 0x4e22f8
+static const float SLIP_B_HI = 3.0f;  // 0x4e22fc
+static const float SPEED_B_LO = 10.0f;  // 0x4e2300
+static const float SPEED_B_HI = 80.0f;  // 0x4e2304
+static const float SLIP2_B_LO = 5.0f;  // 0x4e2308
+static const float SLIP2_B_HI = 15.0f;  // 0x4e230c
+static const float SCALE_C = 256.0f;                         // 0x4e2328
+static const float SLIP_C_LO = 1.0f;  // 0x4e232c
+static const float SLIP_C_HI = 4.0f;  // 0x4e2330
+static const float SPEED_C_LO = 5.0f;  // 0x4e2334
+static const float SPEED_C_HI = 30.0f;  // 0x4e2338
+static const float SLIP2_C_LO = 1.0f;  // 0x4e233c
+static const float SLIP2_C_HI = 4.0f;  // 0x4e2340
+static const float D_k256 = 256.0f;  // 0x4e2344
+static const float D_lo0 = 1.0f;  // 0x4e2348
+static const float D_hi0 = 5.0f;  // 0x4e234c
+static const float D_lo1 = 5.0f;  // 0x4e2350
+static const float D_hi1 = 30.0f;  // 0x4e2354
+static const float D_lo2 = 2.0f;  // 0x4e2358
+static const float D_hi2 = 8.0f;  // 0x4e235c
+static const float E_k256 = 256.0f;  // 0x4e2360
+static const float E_lo0 = 1.0f;  // 0x4e2364
+static const float E_hi0 = 4.0f;  // 0x4e2368
+static const float E_lo1 = 2.0f;  // 0x4e236c
+static const float E_hi1 = 25.0f;  // 0x4e2370
+static const float E_lo2 = 1.0f;  // 0x4e2374
+static const float E_hi2 = 4.0f;  // 0x4e2378
 #include "unk_478be0.h"           // EffectTables
 
 // FUNCTION: RALLYTROPHY 0x47c460
@@ -163,20 +201,7 @@ inline void BodyTransform(Vec3* out, const Vec3* in, const float* m, const Vec3*
 // VC6 loads const float objects from memory instead of folding them, which
 // the guarded function statics below (1 / (hi - lo)) rely on.
 // RAND_SCALE (1.0f / 32767.0f, 0x4e22b4) is kInv32767: one static serves both (iteration 188).
-static const float SIZE_SMALL = 0.02f;                 // 0x4e22b8
-static const float SIZE_LARGE = 0.05f;                 // 0x4e22bc
-static const float SCALE_A = 256.0f;                   // 0x4e22c4
-static const float SLIP_A_LO = 1.0f, SLIP_A_HI = 4.0f;       // 0x4e22c8
-static const float SPEED_A_LO = 10.0f, SPEED_A_HI = 60.0f;   // 0x4e22d0
-static const float SLIP2_A_LO = 4.0f, SLIP2_A_HI = 15.0f;    // 0x4e22d8
-static const float SLIP_B_LO = 1.0f, SLIP_B_HI = 3.0f;       // 0x4e22f8
-static const float SPEED_B_LO = 10.0f, SPEED_B_HI = 80.0f;   // 0x4e2300
-static const float SLIP2_B_LO = 5.0f, SLIP2_B_HI = 15.0f;    // 0x4e2308
-static const float SCALE_C = 256.0f;                         // 0x4e2328
-static const float SLIP_C_LO = 1.0f, SLIP_C_HI = 4.0f;       // 0x4e232c
-static const float SPEED_C_LO = 5.0f, SPEED_C_HI = 30.0f;    // 0x4e2334
-static const float SLIP2_C_LO = 1.0f, SLIP2_C_HI = 4.0f;     // 0x4e233c
-static const float SPEED_SCALE_C = 1.0f / 35.0f;             // 0x4e23a4
+// 2026-12-24 (iteration 345): SPEED_SCALE_C (0x4e23a4) is a division by 35 in the three cores that read it. Previous lines: commit e4b59d99.
 
 // Same block as X87XformT (include/x87_xform.h); kept only for SpawnCoreC, where the helper call schedules differently.
 // Transforms the vector in ECX-load order by the 3x3 rows at ptr EDX and adds the vector at EBX.
@@ -223,9 +248,7 @@ static const float SPEED_SCALE_C = 1.0f / 35.0f;             // 0x4e23a4
     __asm fstp dword ptr [eax+8] \
     __asm fstp dword ptr [eax+4]
 
-static const float kInv32767 = 1.0f / 32767.0f;
 
-static const float D_k256 = 256.0f, D_lo0 = 1.0f, D_hi0 = 5.0f, D_lo1 = 5.0f, D_hi1 = 30.0f, D_lo2 = 2.0f, D_hi2 = 8.0f;
 
 // FUNCTION: RALLYTROPHY 0x47c5a0
 // Ages, moves and recycles the particles; keeps their bounding box.
@@ -783,7 +806,7 @@ Particle* CarParticles::SpawnCoreC(float rate)
     float r1 = rand() * kInv32767;
     float r2 = rand() * kInv32767;
     float r3 = rand() * kInv32767;
-    float push = BODY_VELOCITY.Length() * SPEED_SCALE_C;
+    float push = BODY_VELOCITY.Length() / 35.0f;
     if (*(int*)&push < 0) {
         push = 0.0f;
     } else if (*(int*)&push > 0x3f800000) {
@@ -950,7 +973,6 @@ void CarParticles::Kind10(float scale, float age)
     }
 }
 
-static const float E_k256 = 256.0f, E_lo0 = 1.0f, E_hi0 = 4.0f, E_lo1 = 2.0f, E_hi1 = 25.0f, E_lo2 = 1.0f, E_hi2 = 4.0f;
 
 
 // FUNCTION: RALLYTROPHY 0x47e8f0

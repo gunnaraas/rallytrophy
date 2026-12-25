@@ -11,6 +11,9 @@
 #include "load_progress.h"
 // Stage scene mesh scans and the object grid (0x40eb80-0x4110c0).
 #include <windows.h>
+// 2026-12-24 (iteration 345): the classes from here on are outside the precompiled part: StageScene::~StageScene 0x40eb80 stands behind the first
+// function that needs it, as in the original, not behind the ctype guard.
+#pragma hdrstop
 #include "unk_40c830.h"
 #include "scene_object.h"
 // Stage::Stage (0x40c9b0): loads a stage - track/stage config, the stage model (objects, lights,
@@ -81,19 +84,6 @@
 
 
 
-float g_waterAnimationRate;  // 0x5083e0
-EffectUV g_waterSpeed2;  // 0x5083e8
-EffectUV g_waterSpeed1;  // 0x5083f0
-EffectUV g_waterScale;  // 0x5083f8
-EffectUV g_river2Speed;  // 0x508400
-EffectUV g_river2Scale;  // 0x508408
-EffectUV g_river1Speed;  // 0x508410
-EffectUV g_river1Scale;  // 0x508418
-EffectUV g_waterfallSpeed2;  // 0x508420
-EffectUV g_waterfallSpeed1;  // 0x508428
-EffectUV g_waterfallScale2;  // 0x508430
-EffectUV g_waterfallScale1;  // 0x508438
-char g_stageNumberText[32];  // 0x508440: _itoa scratch buffer
 // 2026-12-15 (iteration 241): was `extern class GameView* DAT_0056b0c8;` (GameView is Game).
 extern class Game* g_game;  // 0x56b0c8
 // 2026-12-24 (iteration 344): GetText is declared by rallytrophy.h. Previous line: commit dcdc8784.
@@ -392,6 +382,7 @@ static LoadSpan g_loadSpanColModels(0.2f, 0.3f);  // 0x508478
 static LoadSpan g_loadSpanColParts(0.5f, 0.3f);  // 0x508470
 static LoadSpan g_loadSpanGridObjects(0.8f, 0.1f);  // 0x508468
 static LoadSpan g_loadSpanNodes(0.9f, 0.1f);  // 0x508460
+char g_stageNumberText[32];  // 0x508440: _itoa scratch buffer
 
 // FUNCTION: RALLYTROPHY 0x40c830
 // SYMBOL: _$E28
@@ -1344,17 +1335,21 @@ void Stage::ScanEffects()
 
 // FUNCTION: RALLYTROPHY 0x410700
 // SYMBOL: _$E106
-Vec3 g_unusedPoint0;
-Vec3 g_unusedPoint1;
-Vec3 g_unusedPoint2;
-Vec3 g_unusedPoint3;
-Vec3 g_unusedPoint4;
-Vec3 g_unusedPoint5;
-Vec3 g_unusedPoint6;
-Vec3 g_unusedPoint7;
-Vec3 g_unusedPoint8;
-Vec3 g_unusedPoint9;
-Vec3 g_unusedPoint10;
+// 2026-12-24 (iteration 345): these eleven own the eleven empty initialisers (g_unusedPoint0..10 are gone: the original has no room for them, and
+// 0x5083e8..0x50843f holds exactly eleven objects). Order: with a precompiled header the compiler lays .bss out from the last to the first.
+// Previous lines: commit e4b59d99.
+EffectUV g_waterfallScale1;  // 0x508438
+EffectUV g_waterfallScale2;  // 0x508430
+EffectUV g_waterfallSpeed1;  // 0x508428
+EffectUV g_waterfallSpeed2;  // 0x508420
+EffectUV g_river1Scale;  // 0x508418
+EffectUV g_river1Speed;  // 0x508410
+EffectUV g_river2Scale;  // 0x508408
+EffectUV g_river2Speed;  // 0x508400
+EffectUV g_waterScale;  // 0x5083f8
+EffectUV g_waterSpeed1;  // 0x5083f0
+EffectUV g_waterSpeed2;  // 0x5083e8
+float g_waterAnimationRate;  // 0x5083e0
 
 // FUNCTION: RALLYTROPHY 0x410470
 // SYMBOL: _$E54

@@ -59,9 +59,12 @@ void SegmentInfo::Update()
 
 // Compiler-generated $E initialiser and atexit registration of this global.
 // File-statics of the TU (only 0x4ba440-0x4bbdef reference 0x581de8..0x581e28).
-static SegmentInfoGlobal g_segment;  // 0x581de8
+// 2026-12-24 (iteration 345): the definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
+// from the last to the first. Previous lines: commit e4b59d99.
+static int g_traceMode;  // 0x581e28
+static int DAT_00581e24;
 static float g_traceCoverage;  // 0x581e20
-static int DAT_00581e24, g_traceMode;  // 0x581e28
+static SegmentInfoGlobal g_segment;  // 0x581de8
 
 // FUNCTION: RALLYTROPHY 0x4bb230
 // SYMBOL: _$E14

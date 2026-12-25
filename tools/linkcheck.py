@@ -443,7 +443,8 @@ def align_initializers(P):
     for o in P.objs:  # a unit without functions: the place its name gives
         if not spans[o.path] and re.fullmatch(r"unk_[0-9a-f]{6}", o.name):
             spans[o.path].append(int(o.name[4:], 16))
-    P.middle = {o.path: sorted(spans[o.path] or [0])[len(spans[o.path]) // 2] for o in P.objs}
+    # dxguid holds only data, of a library: in front of the import thunks, where the other libraries stand
+    P.middle = {o.path: sorted(spans[o.path] or [0x4a4b01 if o.name == "dxguid" else 0])[len(spans[o.path]) // 2] for o in P.objs}
     P.order = sorted(P.objs, key=lambda o: P.middle[o.path])
     ours = [(o, s) for o in P.order for sec, info in enumerate(o.secs) if info and info[0] == ".CRT$XCU"
             for _, s, _ in sorted(o.rel[sec])]

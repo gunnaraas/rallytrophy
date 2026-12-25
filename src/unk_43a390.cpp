@@ -24,8 +24,15 @@ extern DWORD g_menuTitleColor, g_menuItemColor, g_menuSelectedColor;  // 0x508bf
 #include "mouse_cursor.h"
 
 // The layout of this menu, as in src/unk_427600.cpp; nothing reads the sum, in the original either.
+// 2026-12-24 (iteration 345): the constants of this file in the order the original has them in .rdata (0x4e1740..0x4e1764). Previous lines: commit e4b59d99.
+static const float LL_TitleX = 54.0f;  // 0x4e1740
+static const float LL_TitleY = 142.0f;  // 0x4e1744
+static const float LL_Y = 262.0f;  // 0x4e1748
+static const float LL_Step = 42.0f;  // 0x4e174c
+static const float LL_BackY = 610.0f;  // 0x4e1750
 static const float kToggleWidth = 64.0f;  // 0x4e1754
 static const float kListWidth = 200.0f;   // 0x4e1758
+static const float LL_X = 54.0f;  // 0x4e175c
 static const float kListX = 200.0f;       // 0x4e1760
 static float s_toggleX = kListWidth - kToggleWidth + kListX; // 0x508c10
 
@@ -509,13 +516,7 @@ public:
 #pragma comment(linker, "/alternatename:??0LL_Rect@@QAE@ULL_Point@@VHudPoint@@@Z=??0A_Rect@@QAE@VHudPoint@@0@Z")
 // 2026-12-23 (iteration 318): Draw's title position, 0x4e1740 / 0x4e1744, directly before LL_Y (0x4e1748), LL_Step and LL_BackY
 // (0x4e1750); Draw loads them from memory with the constant first, as it does LL_BackY for the third button.
-static const float LL_TitleX = 54.0f;
-static const float LL_TitleY = 142.0f;
-static const float LL_Y = 262.0f;
 #define LL_Margin 20.0f
-static const float LL_X = 54.0f;
-static const float LL_Step = 42.0f;
-static const float LL_BackY = 610.0f;
 #define LL_BackMargin 10.0f
 
 /* FUNCTION: RALLYTROPHY 0x43afa0 */
@@ -541,7 +542,7 @@ void LobbyScreen::Layout()
     top.x = LL_X;
     bottom.x = LL_X + 200.0f;
     top.y = LL_BackY - LL_BackMargin;
-    bottom.y = LL_BackY + 42.0f;
+    bottom.y = LL_BackY + LL_Step;
     r = new UIRect(top, bottom);
     m_items.push_back(r);
 }

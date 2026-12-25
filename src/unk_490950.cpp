@@ -508,8 +508,9 @@ int Player::HandleMessage(const void* data, int size)
     return length;
 }
 
-#define K255 (1.0f / 255)
-#define K127 (1.0f / 127)
+// 2026-12-24 (iteration 345): constants of this file, not shared literals (their own places in .rdata). Previous lines: commit e4b59d99.
+static const float K255 = 1.0f / 255; // 0x4e2780
+static const float K127 = 1.0f / 127; // 0x4e2784
 
 // FUNCTION: RALLYTROPHY 0x491620
 // 2026-12-24 (iteration 341): the message structs of include/net_messages.h (were raw offsets). Previous lines: commit a8c87605.
@@ -798,8 +799,9 @@ void Player::SimulateStageTimes(Stage* stage)
     int* target = stage->aiTimeSpread;
     float* ai = aiTable;
     splitsPassed = 10;
-    float skill = ai[rally * 8 + index + 1] * 0.01f;
-    float error = ai[rally - 1] * 0.01f;
+    // 2026-12-24 (iteration 345): the original divides (the constant has its own place in .rdata, 0x4e15c8: VC6 names an unrounded reciprocal differently). Previous lines: commit e4b59d99.
+    float skill = ai[rally * 8 + index + 1] / 100.0f;
+    float error = ai[rally - 1] / 100.0f;
     float fatal = ai[rally + 4] * 163.84f;
     int fatalLimit = FloatToInt(fatal);
     float rest = 1.0f - skill;

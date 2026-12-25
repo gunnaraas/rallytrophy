@@ -10,8 +10,6 @@
 extern unsigned int g_archiveXorTable[256];     // XOR key table [0x501d10]
 extern "C" int inflateInit_(FileZStream* state, const char* version, int stateSize);
 
-static char g_lookupPath[0x104]; // 0x56b9a0: scratch path of FUN_004a5920
-static char g_openPath[0x104];   // 0x56baa4: scratch path of File::OpenArchiveEntry
 
 char g_archiveSignature[] = "(c) 2001 by JoWooD Productions Software AG"; // 0x501ce4: first bytes of an archive
 // XOR key of the archive's directory.
@@ -59,6 +57,10 @@ FileArchiveCache::~FileArchiveCache()
 unsigned int g_archiveSignatureLength = strlen(g_archiveSignature) + 1; // 0x56bbb8: with the terminator
 // Compiler-generated initialiser, atexit registration and destructor thunk of the global.
 static std::vector<FileArchiveCache*> g_archiveCaches;
+// 2026-12-24 (iteration 345): the definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
+// from the last to the first. Previous lines: commit e4b59d99.
+static char g_openPath[0x104];   // 0x56baa4: scratch path of File::OpenArchiveEntry
+static char g_lookupPath[0x104]; // 0x56b9a0: scratch path of FUN_004a5920
 
 // FUNCTION: RALLYTROPHY 0x4a4c20
 // SYMBOL: _$E35

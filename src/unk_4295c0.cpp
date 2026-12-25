@@ -139,9 +139,14 @@ MenuScreen2A8::~MenuScreen2A8()
 }
 
 // Layout constants the original reads from .rdata as separate objects (literal * scale: fld const; fmul var).
+// 2026-12-24 (iteration 345): the constants of this file in the order the original has them in .rdata (0x4e1594..0x4e15b4). Previous lines: commit e4b59d99.
 static const float H3a_firstY = 262.0f;      // 0x4e1594
 static const float H3a_step = 42.0f;         // 0x4e1598
 static const float H3a_textX = 54.0f;        // 0x4e159c
+static const float kListX = 520.0f;   // 0x004e15a0
+static const float MS2A8_COLW = 400.0f; // value column width (non-const so the original fld K; fmul sx order is kept) (0x4e15a4)
+static const float kTitleX = 54.0f;   // 0x004e15a8
+static const float kTitleY = 142.0f;   // 0x004e15ac
 static const float H3a_backY = 610.0f;       // 0x4e15b0
 
 // FUNCTION: RALLYTROPHY 0x4298c0
@@ -204,9 +209,6 @@ void MenuScreen2A8::Setup(MenuGame* game)
 }
 
 // Screen-layout constants the original reads from .rdata (not literals), scaled by the screen size.
-static const float kListX = 520.0f;   // 0x004e15a0
-static const float kTitleX = 54.0f;   // 0x004e15a8
-static const float kTitleY = 142.0f;   // 0x004e15ac
 
 // original: FUN_0042a210
 // FUNCTION: RALLYTROPHY 0x42a210
@@ -227,7 +229,8 @@ void MenuScreen2A8::ApplyDetailSettings(int arg)
     g_renderOptions.alphaBlendingOff = g_detail.alphaBlending == 0;
     g_renderDevice->SetRenderState(RS_NO_BLENDING, g_renderOptions.alphaBlendingOff);
     g_renderOptions.loadCarEnvMaps = 0;
-    float distance = g_detail.viewDistance * 0.01f;
+    // 2026-12-24 (iteration 345): the original divides (the constant has its own place in .rdata, 0x4e15c8: VC6 names an unrounded reciprocal differently). Previous lines: commit e4b59d99.
+    float distance = g_detail.viewDistance / 100.0f;
     g_renderOptions.drawDistance = distance * 400.0f + 100.0f;
     if (!g_renderOptions.standardReflections && g_detail.reflections >= 1) {
         g_detail.reflections = 0;
@@ -260,7 +263,6 @@ int MenuScreen2A8::Run(MenuGame* game, NetRace* net_)
 // Module end: guard-bit initialiser of the STL header statics and its atexit registration.
 
 struct LoopCol0 { int v; LoopCol0() {} ~LoopCol0() {} };
-static const float MS2A8_COLW = 400.0f; // value column width (non-const so the original fld K; fmul sx order is kept)
 
 struct LoopSclQ { float x, y; LoopSclQ() {} ~LoopSclQ() {} };
 // FUNCTION: RALLYTROPHY 0x42a330

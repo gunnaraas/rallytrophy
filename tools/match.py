@@ -24,13 +24,15 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TARGET_EXE = os.path.join(ROOT, "orig", "RallyTrophy.exe")
 CFLAGS = ["/nologo", "/c", "/O2", "/Oa", "/G6", "/W3", "/I", "..\\..\\include"]
-# /YX (automatic precompiled header, the VC6 project default): byte-neutral for normal functions, but it makes
-# the compiler emit the out-of-line copies of header inline functions at the end of the object, after the
-# normal functions, as the original layout shows (see analysis/NOTES.md, "Emission order").
+# /YX stands for a precompiled header here; compile_source() makes a real one (/Yc, then /Yu) of each file's leading #includes, up to
+# "#pragma hdrstop" if there is one. The original was built so (analysis/linking.md, iteration 345): only with /Yu does VC6 lay out the
+# variables without initialiser from the last to the first; without it, and with /YX, their order is a hash of the names. As with /YX the
+# out-of-line copies of header inline functions come at the end of the object (analysis/NOTES.md, "Emission order").
 CXXFLAGS = CFLAGS + ["/GX", "/YX"]
 # Extra flags for experiments, e.g. RT_EXTRA_FLAGS="/Oa" (not for normal use).
 CFLAGS += os.environ.get("RT_EXTRA_FLAGS", "").split()
@@ -84,6 +86,56 @@ def changed_sources():
                   if p.startswith("src/") and p.endswith((".c", ".cpp")) and os.path.exists(os.path.join(ROOT, p)))
 
 
+def include_block(text):
+    """Length of the leading #include block: up to #pragma hdrstop, or else the last #include in
+    front of the first code, as /YX finds it."""
+    blank = lambda m: re.sub(r"[^\n]", " ", m[0])
+    plain = re.sub(r"//[^\n]*", blank, re.sub(r"/\*.*?\*/", blank, text, flags=re.S))
+    end = depth = 0
+    for m in re.finditer(r"[^\n]*\n", plain):
+        line = m[0].strip()
+        depth += bool(re.match(r"#\s*if", line)) - bool(re.match(r"#\s*endif", line))
+        if re.match(r"#\s*pragma\s+hdrstop\b", line):
+            break
+        if re.match(r"#\s*(include|endif)\b", line) and not depth:
+            end = m.end()
+        elif line and not line.startswith("#"):
+            break
+    return end
+
+
+def split_source(src, folder):
+    """Write src into folder as includes.pch.h (its leading #includes), includes.cpp and the rest under its own name. False: it has none."""
+    with open(src, encoding="latin1", newline="") as f:
+        text = f.read()
+    end = include_block(text)
+    header = '#include "includes.pch.h"\n'
+    if end:
+        for name, content in (("includes.pch.h", text[:end]), ("includes.cpp", header),
+                              (os.path.basename(src), header + "#line %d\n" % (text.count("\n", 0, end) + 1) + text[end:])):
+            with open(os.path.join(folder, name), "w", encoding="latin1", newline="") as f:
+                f.write(content)
+    return bool(end)
+
+
+def compile_source(src, outdir, flags):
+    """cl in outdir. With /YX in flags the leading #includes become a header of their own, precompiled with /Yc and used with /Yu:
+    see CXXFLAGS. The files have the source's name, so the object and the messages look as if cl had read the source."""
+    cl = [os.path.join(ROOT, "tools", "vc6.sh"), "cl"]
+    run = lambda folder, *a: subprocess.run([*cl, *a], capture_output=True, text=True, cwd=folder)
+    name = os.path.basename(src)
+    stem = os.path.splitext(name)[0]
+    with tempfile.TemporaryDirectory(prefix=stem + ".", dir=outdir) as d:
+        up = [os.path.relpath(os.path.join(ROOT, "include"), d).replace("/", "\\") if f.startswith("..") else f for f in flags if f != "/YX"]
+        up += ["/I", os.path.relpath(os.path.dirname(src), d).replace("/", "\\")]
+        if "/YX" not in flags or not split_source(src, d):
+            return run(outdir, *flags, os.path.relpath(src, outdir).replace("/", "\\"))
+        cc = run(d, *up, "/Ycincludes.pch.h", "/Fpincludes.pch", "includes.cpp")
+        if cc.returncode == 0:
+            cc = run(d, *up, "/Yuincludes.pch.h", "/Fpincludes.pch", "/Fo..\\" + stem + ".obj", name)
+        return cc
+
+
 def main(argv):
     quiet = "--quiet" in argv
     changed = "--changed" in argv
@@ -119,13 +171,7 @@ def main(argv):
         obj = os.path.join(outdir, os.path.splitext(os.path.basename(src))[0] + ".obj")
         flags = CXXFLAGS if cplusplus else CFLAGS
         rel = os.path.relpath(src, outdir).replace("/", "\\")
-        # one precompiled header per source file: a shared vc60.pch from another file's headers would be ignored
-        pch = os.path.splitext(os.path.basename(src))[0] + ".pch"
-        extra = ["/Fp" + pch] if cplusplus and "/YX" in flags else []
-        cc = subprocess.run([os.path.join(ROOT, "tools", "vc6.sh"), "cl", *flags, *extra, rel],
-                            capture_output=True, text=True, cwd=outdir)
-        if extra and os.path.exists(os.path.join(outdir, pch)):
-            os.remove(os.path.join(outdir, pch))
+        cc = compile_source(src, outdir, flags)
         log = "\n".join(l for l in cc.stdout.replace("\r", "").splitlines()
                         if l.strip() and l.strip() != os.path.basename(src))
         if log:

@@ -39,21 +39,16 @@ int g_reflectionByLevel[5] = {0, 0, 1, 1, 1};            // 0x5015e4
 int g_effectDetailByLevel[5] = {0, 0, 1, 2, 2};          // 0x5015f8
 int g_playerDetailByLevel[5] = {1, 2, 3, 4, 4};          // 0x50160c
 int g_opponentDetailByLevel[5] = {0, 0, 0, 0, 1};        // 0x501620
-int g_setupAdvancedOptions;  // 0x56b0f8
-void* g_shaderFiles[0x40];  // 0x56b0fc
-char g_typedProductKey[MAX_PATH];  // 0x56b1fc
-char g_installPath[0x400];  // 0x56b300
-Progress g_progress;  // 0x56b700
-Settings g_settings;  // 0x56b8c8
-HANDLE g_setupImage1;  // 0x56b960
-HANDLE g_setupImage0;  // 0x56b964
-RenderPluginLoader* g_renderPluginLoader;  // 0x56b980
-int g_selectedAdapter;  // 0x56b984
-int g_selectedSoundDevice;  // 0x56b988
-HICON g_appIcon;  // 0x56b98c
-int g_settingsMissing;  // 0x56b990
-int g_progressInvalid;  // 0x56b994
-int g_setupOnly;  // 0x56b998
+// 2026-12-24 (iteration 345): the definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
+// from the last to the first. Previous lines: commit e4b59d99.
+// 2026-12-24 (iteration 345): the original has these seven behind std::_Ios_init of <iostream>, so they have an initialiser. Previous lines: commit e4b59d99.
+RenderPluginLoader* g_renderPluginLoader = 0;  // 0x56b980
+int g_selectedAdapter = 0;  // 0x56b984
+int g_selectedSoundDevice = 0;  // 0x56b988
+HICON g_appIcon = 0;  // 0x56b98c
+int g_settingsMissing = 0;  // 0x56b990
+int g_progressInvalid = 0;  // 0x56b994
+int g_setupOnly = 0;  // 0x56b998
 // <iostream> declares the static ios_base::Init (0x56b97d) and _Winit (0x56b97c) objects; in this module it is
 // included after the particle pool.
 #include <iostream>
@@ -61,6 +56,14 @@ int g_setupOnly;  // 0x56b998
 // The display adapter list: preallocates 64 entries.
 // 2026-12-24 (iteration 341): this defines g_adapterEntries itself; AdapterArray g_displayAdapters was a second storage for it, which nothing else read. Previous lines: commit 14e29c31.
 Array<AdapterEntry> g_adapterEntries(64, 64);  // 0x56b968
+HANDLE g_setupImage0;  // 0x56b964
+HANDLE g_setupImage1;  // 0x56b960
+Settings g_settings;  // 0x56b8c8
+Progress g_progress;  // 0x56b700
+char g_installPath[0x400];  // 0x56b300
+char g_typedProductKey[MAX_PATH];  // 0x56b1fc
+void* g_shaderFiles[0x40];  // 0x56b0fc
+int g_setupAdvancedOptions;  // 0x56b0f8
 
 // FUNCTION: RALLYTROPHY 0x4a19f0
 // SYMBOL: _$E18
@@ -683,7 +686,7 @@ bool OpenWindowAndCreateSubsystems(HINSTANCE instance)
     int value = g_settings.mipFilter ? 12 : 0;
     g_renderDevice->SetRenderState(RS_MIP_LEVELS, value);
     g_screenScaleX = g_renderDevice->GetWidth() / 1024.0f;
-    g_screenScaleY = g_renderDevice->GetHeight() / 768.0f;
+    g_screenScaleY = g_renderDevice->GetHeight() * (1.0f / 768.0f); // 2026-12-24 (iteration 345): the shared literal 0x4e1354. Previous lines: commit e4b59d99.
     g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 0);
     g_renderDevice->SetDepthFunc(DEPTH_ALWAYS);
     g_renderDevice->EnableLights(0);

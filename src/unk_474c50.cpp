@@ -16,8 +16,7 @@ enum SnowNumbers {
     SNOW_QUAD_INDICES = 6,
     SNOW_SWAY_STEPS = 1024,            // entries of a sway table
     SNOW_SWAY_MASK = SNOW_SWAY_STEPS - 1,
-    SNOW_RANDOM_MASK = 0x3fff,         // bits of rand() used
-    SNOW_BOX_MASK = 0xffff             // the weather box in fixed point, wraps around
+    SNOW_RANDOM_MASK = 0x3fff          // bits of rand() used
 };
 
 // 2026-12-22 (iteration 302): macros, not `static const float` objects: InitParticles 0x475030 needs plain literals (see there).
@@ -25,6 +24,9 @@ enum SnowNumbers {
 #define kFixedScale 3.9999390f       // 0x4e2008: 16383 * this = 65535
 #define kInvFixed (1.0f / 65535.0f)    // 0x4e2010 (0x37800080, not 1/65536)
 #define kMaxFixed 65535.0f           // 0x4e2040
+// 2026-12-24 (iteration 346): with the other fixed-point numbers and a macro like them, no longer in SnowNumbers. fakematch: 2026-12-24 (symbol count: with the
+// real precompiled header SnowFall::SnowFall 0x474c50 needs one or two symbols fewer in front of it). Previous line: commit 0a468f49.
+#define SNOW_BOX_MASK 0xffff         // the weather box in fixed point, wraps around
 #define kTwoPiOver1024 0.0061359233f // 0x4e2044
 #define kOnePointFive 1.5f
 #define kZeroPointSeven 0.7f

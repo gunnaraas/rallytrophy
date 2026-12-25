@@ -22,7 +22,7 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from match import CFLAGS, CXXFLAGS, TARGET_EXE, marked_functions  # noqa: E402
+from match import CFLAGS, CXXFLAGS, TARGET_EXE, compile_source, marked_functions  # noqa: E402
 from objcmp import PE, relocations  # noqa: E402
 from triage import compare, sizes_table  # noqa: E402
 
@@ -76,10 +76,7 @@ def main(argv):
         body = open(variant).read().strip().replace("NONMATCHING:", "FUNCTION:")
         trial = os.path.join(outdir, os.path.basename(source))
         open(trial, "w").write(off(text[:start]) + body + "\n" + off(text[end:]))
-        include = os.path.relpath(os.path.join(ROOT, "include"), outdir).replace("/", "\\")
-        flags = [include if f == "..\\..\\include" else f for f in (CXXFLAGS if trial.endswith(".cpp") else CFLAGS)]
-        cc = subprocess.run([os.path.join(ROOT, "tools", "vc6.sh"), "cl", *flags, os.path.basename(trial)],
-                            capture_output=True, text=True, cwd=outdir)
+        cc = compile_source(trial, outdir, CXXFLAGS if trial.endswith(".cpp") else CFLAGS)
         log = "\n".join(l for l in cc.stdout.replace("\r", "").splitlines()
                         if l.strip() and l.strip() != os.path.basename(trial) and " warning " not in l)
         if cc.returncode != 0:

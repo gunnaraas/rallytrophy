@@ -215,6 +215,7 @@ static __forceinline void G_AddRev(Vec3& d, const Vec3& s) { float a = s.x; d.x 
 static inline void G_Mul(Vec3& v, float k) { v.x *= k; v.y *= k; v.z *= k; }
 static inline void G_Set(Vec3& v, float x, float y, float z) { v.x = x; v.y = y; v.z = z; }
 
+static const float kSpringRise = 2.5f;  // 0x4e1ae4: a named constant (the literal 2.5f is at 0x4e1eb8)
 // FUNCTION: RALLYTROPHY 0x452eb0
 // 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 // The p = vec copies use plain G_Copy (not the int/float G_Copy3).
@@ -232,7 +233,7 @@ void Car::UpdateSpringPoints(float dt)
         if (sp2 > 0.25f) {
             factor = 1.0f;
         } else {
-            factor = ((float)sqrt(sp2) - 0.1f) * 2.5f;
+            factor = ((float)sqrt(sp2) - 0.1f) * kSpringRise;
         }
     }
     {

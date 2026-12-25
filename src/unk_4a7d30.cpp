@@ -14,8 +14,10 @@
 
 // Mantissa lookup tables for fast reciprocal and reciprocal-square-root approximations. Index = top 12
 // mantissa bits (bit 11 selects the exponent parity for the square-root tables).
-unsigned int g_reciprocalTable[4096]; // 1 / x: exponent delta | mantissa [0x56bbc0]
-unsigned int g_sqrtTable[4096]; // sqrt(x): mantissa only [0x56fbc0]
+// 2026-12-24 (iteration 345): the definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
+// from the last to the first. Previous lines: commit e4b59d99.
+static unsigned int dat_00577bc4;
+static unsigned short dat_00577bc0;
 unsigned int g_reciprocalSqrtTable[4096]; // 1 / sqrt(x): exponent delta | mantissa [0x573bc0]
 
 static inline unsigned int FloatBits(float f) { return *(unsigned int*)&f; }
@@ -26,8 +28,8 @@ public:
 };
 
 // x87 control word of the last SaveFpuControlWord() call (set by 0x4a7d30).
-static unsigned int dat_00577bc4;
-static unsigned short dat_00577bc0;
+unsigned int g_sqrtTable[4096]; // sqrt(x): mantissa only [0x56fbc0]
+unsigned int g_reciprocalTable[4096]; // 1 / x: exponent delta | mantissa [0x56bbc0]
 
 // Why it matches: the original builds the forced control word in one hand-written asm block (mov ax,control; and/or/and; mov forced,ax;
 // fldcw forced) with C-style tests on the stack word, and returns it as a 16-bit value (mov ax,cx).

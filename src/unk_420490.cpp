@@ -495,24 +495,31 @@ static inline int Bal(int a) { return a; }
 static inline void SetText(std::string& s, const char* text) { s = text; }
 static inline void AddText(std::string& s, const char* text) { s += text; }
 
-static const float K262 = 262.0f;
-static const float K42 = 42.0f;
-static const float K54 = 54.0f;
-static const float K250 = 250.0f;
-static const float K350 = 350.0f;
-static const float K576 = 576.0f;
-static const float K424 = 424.0f;
-static const float K575 = 575.0f;
-static const float K798 = 798.0f;
-static const float K450 = 450.0f;
-static const float K48 = 48.0f;
-static const float K25 = 25.0f;
-static const float K15 = 15.0f;
-static const float K610 = 610.0f;
-static const float K230 = 230.0f;
-static const float K130 = 130.0f;
+// 2026-12-24 (iteration 345): the constants of this file in the order the original has them in .rdata (0x4e144c..0x4e14ac). Previous lines: commit e4b59d99.
 static const float KTitleX = 54.0f;  // title position; the original has a second 54.0f pool entry for it (0x4e144c)
-static const float KTitleY = 142.0f;
+static const float KTitleY = 142.0f;  // 0x4e1450
+static const float K262 = 262.0f;  // 0x4e1454
+static const float K42 = 42.0f;  // 0x4e1458
+static const float K54 = 54.0f;  // 0x4e145c
+static const float K250 = 250.0f;  // 0x4e1460
+static const float K350 = 350.0f;  // 0x4e1464
+static const float K576 = 576.0f;  // 0x4e1468
+static const float K424 = 424.0f;  // 0x4e146c
+static const float K575 = 575.0f;  // 0x4e1470
+static const float K798 = 798.0f;  // 0x4e1474
+static const float K450 = 450.0f;  // 0x4e1478
+static const float K48 = 48.0f;  // 0x4e147c
+static const float K25 = 25.0f;  // 0x4e1480
+static const float K15 = 15.0f;  // 0x4e1484
+static const float kPhotoX = 552.0f;   // 0x004e1488
+static const float kPhotoY = 146.0f;   // 0x004e148c
+static const float kBookX = 541.0f;   // 0x004e1490
+static const float kBookY = 413.0f;   // 0x004e1494
+static const float K610 = 610.0f;  // 0x4e1498
+static const float K230 = 230.0f;  // 0x4e149c
+static const float K130 = 130.0f;  // 0x4e14a0
+static const float kPhotoFadeTime = 800.0f;   // 0x004e14a4
+static const float kPhotoFadeDelay = 500.0f;   // 0x004e14a8
 // FUNCTION: RALLYTROPHY 0x421fa0
 // Matches because: the `one` stores sit in both arms of the colour select (cross-jumped back into one tail, so VC6
 // cannot hoist them out of the row loop), the colour stores come before the ia/ib float reads, and both row loops
@@ -860,12 +867,6 @@ int StageScreen::Layout()
 #include <vector>
 #include <windows.h>
 #include <mmsystem.h>
-static const float kPhotoX = 552.0f;   // 0x004e1488
-static const float kPhotoY = 146.0f;   // 0x004e148c
-static const float kBookX = 541.0f;   // 0x004e1490
-static const float kBookY = 413.0f;   // 0x004e1494
-static const float kPhotoFadeTime = 800.0f;   // 0x004e14a4
-static const float kPhotoFadeDelay = 500.0f;   // 0x004e14a8
 
 #if 0   // 2026-12-15 (iteration 227): Pair / A_Rect of include/hud_pair.h
 struct C_Point {

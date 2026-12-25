@@ -1775,11 +1775,13 @@ void Car::LoadCarIni(const char* path, unsigned int checksum)
     COPY3(wiper1Pivot, config.GetVector3("Wiper1Pivot"));
     COPY3(wiper2Pivot, config.GetVector3("Wiper2Pivot"));
     float* w = wiper1Angle;
-    w[0] *= 0.017453292f;
-    w[1] *= 0.017453292f;
+    // 2026-12-24 (iteration 345): the wiper angles read 0x4e1e80, neither kDegToRad's 0x4e1e84 nor the literal 0x4e1b54; a division gives a constant of its own (a guess). Previous lines: commit e4b59d99.
+    // 0x4e1e84 lies among the literals too: `* 3.1415927f / 180.0f` gives such a third constant, but then 174 bytes differ here (not solved).
+    w[0] /= 57.29578f;
+    w[1] /= 57.29578f;
     w = wiper2Angle;
-    w[0] *= 0.017453292f;
-    w[1] *= 0.017453292f;
+    w[0] /= 57.29578f;
+    w[1] /= 57.29578f;
     config.Close();
 }
 

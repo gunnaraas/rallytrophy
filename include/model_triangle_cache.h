@@ -16,6 +16,10 @@
 
 // ScenePoint and Vec3 are the same 12-byte vector; vertex math uses Vec3's out-of-line operators.
 // 2026-12-24 (iteration 345): AsVec3 is gone (no user; it was kept for the symbol count only). Previous lines: commit 21096e23.
+// 2026-12-15 (iteration 224): fakematch: an identity since ScenePoint is a typedef of Vec3, and unused (CheckTriangles
+// names the positions directly). Kept as residue: removing it moves the symbol count of every TU that includes this
+// header by ~4 (via unk_45e480.h: winmain.cpp, unk_44d260.cpp, unk_45dac0.cpp); measured in iteration 224's intermediate
+// state it flipped FUN_004a2440. Holds FUN_004a2440 and SaveGame::LoadSlot 0x44d6a0 with the vec3.h choice.
 
 // A mesh in a MeshList: the 0x64-byte mesh container plus the list link (0x70 bytes).
 struct MeshNode : public MeshModel {

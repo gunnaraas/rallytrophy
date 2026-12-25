@@ -6,6 +6,12 @@
 #include "dplay8.h"
 
 // Nothing reads these four (2026-12-24, iteration 344; the names are ours).
+// 2026-12-24 (iteration 345): the definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
+// from the last to the first. Previous lines: commit e4b59d99.
+NetSession* g_callbackSession;  // 0x565368
+char g_connectArgument[1024];  // 0x564f68: "+connect" argument scratch buffer
+char g_unusedNetText[2048];  // 0x564768: nothing reads or writes it
+GUID g_serviceProvider;  // 0x564758
 wchar_t g_unusedGameTitle[] = L"Rally Trophy";  // 0x4fe6e0
 wchar_t g_unusedCopyright[] = L"Rally Trophy (c) 2001 Bugbear Entertainment Ltd.";  // 0x4fe6fc
 wchar_t g_unusedExecutable0[] = L"RallyTrophy.exe";  // 0x4fe760
@@ -764,16 +770,4 @@ void NetSession::ResendSettings()
 void NetSession::EmptyStub() {}
 
 extern const DWORD g_connectVersion = 0x10002;  // 0x4e24c4
-// The names and values of the DirectX 8 SDK. The original has the GUIDs of dplay8.h and dinput8.h (unk_495640.cpp) in one piece, 0x4e27d0..0x4e292f,
-// only those it uses, between two units: probably from dxguid.lib, which the toolchain has not in this version.
-const GUID IID_IDirectPlay8LobbiedApplication = {0x819074a3, 0x016c, 0x11d3, {0xae, 0x14, 0x00, 0x60, 0x97, 0xb0, 0x14, 0x11}};  // 0x4e27d0
-const GUID CLSID_DirectPlay8LobbiedApplication = {0x667955ad, 0x6b3b, 0x43ca, {0xb9, 0x49, 0xbc, 0x69, 0xb5, 0xba, 0xff, 0x7f}};  // 0x4e27e0
-const GUID CLSID_DP8SP_TCPIP = {0xebfe7ba0, 0x628d, 0x11d2, {0xae, 0x0f, 0x00, 0x60, 0x97, 0xb0, 0x14, 0x11}};  // 0x4e27f0
-const GUID IID_IDirectPlay8Peer = {0x5102dacf, 0x241b, 0x11d3, {0xae, 0xa7, 0x00, 0x60, 0x97, 0xb0, 0x14, 0x11}};  // 0x4e2800
-const GUID CLSID_DirectPlay8Peer = {0x286f484d, 0x375e, 0x4458, {0xa2, 0x72, 0xb1, 0x38, 0xe2, 0xf8, 0x0a, 0x6a}};  // 0x4e2810
-const GUID IID_IDirectPlay8Address = {0x83783300, 0x4063, 0x4c8a, {0x9d, 0xb3, 0x82, 0x83, 0x0a, 0x7f, 0xeb, 0x31}};  // 0x4e2820
-const GUID CLSID_DirectPlay8Address = {0x934a9523, 0xa3ca, 0x4bc5, {0xad, 0xa0, 0xd6, 0xd9, 0x5d, 0x97, 0x94, 0x21}};  // 0x4e2830
-GUID g_serviceProvider;  // 0x564758
-char g_unusedNetText[2048];  // 0x564768: nothing reads or writes it
-char g_connectArgument[1024];  // 0x564f68: "+connect" argument scratch buffer
-NetSession* g_callbackSession;  // 0x565368
+// 2026-12-24 (iteration 345): the GUIDs of dplay8.h are in src/dxguid.cpp. Previous lines: commit e4b59d99.

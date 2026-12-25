@@ -4,16 +4,15 @@
 #   scan("tag", "src/x.cpp", 0x419f30, {"name": variant_source, ...}, base_source, show=4); objects stay in build/vscan/tag_name/
 import os,sys,subprocess,difflib,time,concurrent.futures as cf
 R=os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); sys.path.insert(0,R+'/tools')
-from match import TARGET_EXE,marked_functions
+from match import CXXFLAGS,TARGET_EXE,compile_source,marked_functions
 from objcmp import PE,relocations
 from triage import compare,original_size
 C=R+'/build/vscan'
-FL='/nologo /c /O2 /Oa /G6 /W3 /GX /YX'.split()
 pe=PE(TARGET_EXE); RL=relocations(pe)
 def cc(tag,n,src):
     d=f'{C}/{tag}_{n}'; os.makedirs(d,exist_ok=True); open(d+'/u.cpp','w').write(src)
     if os.path.exists(d+'/u.obj'): os.remove(d+'/u.obj')
-    p=subprocess.run([R+'/tools/vc6.sh','cl',*FL,'/I',f'Z:{R}/include','/I',f'Z:{R}/src','/Fpu.pch','/Fou.obj','u.cpp'],cwd=d,capture_output=True,text=True,timeout=55)
+    p=compile_source(d+'/u.cpp',d,CXXFLAGS+['/I',f'Z:{R}/src'])
     return n,(d if os.path.exists(d+'/u.obj') else None),p.stdout.strip()[-110:]
 def scan(tag,file,addr,variants,base,show=0,quiet=True,exact=None):
     sym=next(n for a,n,_ in marked_functions(f'{R}/{file}') if a==addr)

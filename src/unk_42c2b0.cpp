@@ -51,8 +51,32 @@
 static inline void UploadTexture(Texture* texture) { texture->Upload(g_renderDevice); }
 static inline Sprite* GetFlagSprite(MenuGame* game) { return game->flags; }
 // Layout constants (the original reads each as a separate .rdata object: fld const; fmul scale).
+// 2026-12-24 (iteration 345): the constants of this file in the order the original has them in .rdata (0x4e15cc..0x4e1630). Previous lines: commit e4b59d99.
 static const float H4a_step = 42.0f;         // 0x4e15cc
+static const float H4D_ROWSTEP = 32.0f;   // 0x004e15d0
 static const float H4a_backY = 684.0f;       // 0x4e15d4
+static const float H4b_titleX = 54.0f;       // 0x4e15d8
+static const float H4b_titleY = 136.0f;      // 0x4e15dc
+static const float H4c_x = 54.0f;        // 0x4e15e0
+static const float H4D_X0 = 212.0f;  // 0x4e15e4
+static const float H4D_COLRANK = 227.0f;   // 0x004e15e8
+static const float H4D_COLFLAG = 243.0f;   // 0x004e15ec
+static const float H4D_HEADX = 247.0f;   // 0x004e15f0
+static const float H4D_COLCLASS = 516.0f;  // 0x4e15f4
+static const float H4D_TITLEX = 613.0f;   // 0x004e15f8
+static const float H4D_COLTIME = 723.0f;  // 0x4e15fc
+static const float H4D_COLDATE = 875.0f;  // 0x4e1600
+static const float H4D_COLNAME = 277.0f;  // 0x4e1604
+static const float H4b_valueX = 300.0f;      // 0x4e1608
+static const float H4b_toggleX = 250.0f;     // 0x4e160c
+static const float H4c_base = 166.0f;    // 0x4e1610
+static const float H4D_Y0 = 251.0f;  // 0x4e1614
+static const float H4D_ROWY = 366.0f;   // 0x004e1618
+static const float H4D_HEADY = 333.0f;   // 0x004e161c
+static const float H4D_RALLYY = 261.0f;   // 0x004e1620
+static const float H4D_STAGEY = 293.0f;   // 0x004e1624
+static const float H4b_valueW = 270.0f;      // 0x4e1628
+static const float H4b_toggleW = 320.0f;     // 0x4e162c
 
 
 // ---- from group draft H4b ----
@@ -81,12 +105,6 @@ static inline void LimitTo(int& value, int max)
 int g_rowValueTextIds[3] = {9, 10, 11};  // 0x4f7548: text ids of the value row's first three entries (index stage - 1)
 
 // Layout constants (the original multiplies const * scale: fld const; fmul mem).
-static const float H4b_titleX = 54.0f;       // 0x4e15d8
-static const float H4b_titleY = 136.0f;      // 0x4e15dc
-static const float H4b_toggleX = 250.0f;     // 0x4e160c
-static const float H4b_toggleW = 320.0f;     // 0x4e162c
-static const float H4b_valueX = 300.0f;      // 0x4e1608
-static const float H4b_valueW = 270.0f;      // 0x4e1628
 
 
 // ---- from group draft H4d ----
@@ -99,19 +117,8 @@ int g_carByRankingFilter[22] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 13, 14, 15, 16
 
 // The layout constants stay variables (the original does not fold sums like 212 + 1024).
 // Screen-layout constants the original reads from .rdata (not literals), scaled by the screen size.
-static const float H4D_ROWSTEP = 32.0f;   // 0x004e15d0
-static const float H4D_COLRANK = 227.0f;   // 0x004e15e8
-static const float H4D_COLFLAG = 243.0f;   // 0x004e15ec
-static const float H4D_HEADX = 247.0f;   // 0x004e15f0
-static const float H4D_TITLEX = 613.0f;   // 0x004e15f8
-static const float H4D_ROWY = 366.0f;   // 0x004e1618
-static const float H4D_HEADY = 333.0f;   // 0x004e161c
-static const float H4D_RALLYY = 261.0f;   // 0x004e1620
-static const float H4D_STAGEY = 293.0f;   // 0x004e1624
 // 2026-12-24 (iteration 339): constants of this file (0x4e15e4, 0x4e1614); the size 1024 x 512 reads the program's shared literals. Previous line: commit 49036c08.
-static const float H4D_X0 = 212.0f, H4D_Y0 = 251.0f;
 // H4D_TIMEOFS (73.0f, 0x4e165c) and H4D_DATEOFS (64.0f, 0x4e1658) are pooled float literals in the original: written as the literals (iteration 188).
-static const float H4D_COLNAME = 277.0f, H4D_COLCLASS = 516.0f, H4D_COLTIME = 723.0f, H4D_COLDATE = 875.0f;
 
 // FUNCTION: RALLYTROPHY 0x42c2b0
 GameScreen1E9C::GameScreen1E9C()
@@ -432,7 +439,6 @@ int GameScreen1E9C::Frame()
 // ---- Group H4c ----
 // 2026-12-15 (iteration 203): H4c_Point is HudPointOut in include/hud_prims.h.
 // 2026-12-15 (iteration 203): H4c_Rect is HudRectNew in include/hud_prims.h.
-static const float H4c_x = 54.0f;        // 0x4e15e0
 #define H4c_w 720.0f       // 0x4e1650
 // H4c_mid (300.0f, 0x4e1608) is H4b_valueX: one static serves both functions (iteration 188).
 // H4c_gap (8.0f) is the pooled literal 0x4e1644 in the original: written as the literal (iteration 188).
@@ -441,7 +447,6 @@ static const float H4c_x = 54.0f;        // 0x4e15e0
 // H4c_margin (10.0f) is the pooled literal 0x4e1330 in the original: written as the literal (iteration 188).
 // H4c_three (3.0f, 0x4e13dc) is a pooled float literal in the original: written as the literal (iteration 187).
 // H4c_four (4.0f, 0x4e164c) is a pooled float literal in the original: written as the literal (iteration 187).
-static const float H4c_base = 166.0f;    // 0x4e1610
 // H4c_trim (20.0f) is the pooled literal 0x4e1654 in the original: written as the literal (iteration 188).
 
 // 2026-12-24 (iteration 344): H4c_Vec was std::vector<UIRect*>. All eight rectangles are added with insert(end(), rect), which has one

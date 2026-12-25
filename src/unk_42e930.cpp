@@ -32,15 +32,17 @@
 // ---- Group H5a ----
 // Layout constants of the 1024x768 design space (the same values as SlotMenu's: 0x4e1678, 0x4e1664, 0x4e1674,
 // 0x4e167c, 0x4e1698, 0x4e1668).
-static const float H5a_LEFT = 54.0f;     // title and back text x
-static const float H5a_TOP = 262.0f;     // title y
-static const float H5a_BACKY = 610.0f;   // back text y
-static const float H5a_COLX = 485.0f;    // slot column x
-static const float H5d_RIGHT = 908.0f;   // right-aligned record text x
-static const float H5a_ROWY = 260.0f;    // slot rows y
-static const float H5a_PITCH = 42.0f;    // row pitch
+// 2026-12-24 (iteration 345): the constants of this file in the order the original has them in .rdata (0x4e1664..0x4e1688). Previous lines: commit e4b59d99.
+static const float H5a_TOP = 262.0f;     // title y (0x4e1664)
+static const float H5a_PITCH = 42.0f;    // row pitch (0x4e1668)
 static const float H5a_TITLEX = 54.0f;   // Draw's header text x (0x4e166c, a constant of its own beside H5a_LEFT 0x4e1678)
-static const float H5a_TITLEY = 142.0f;  // Draw's header text y
+static const float H5a_TITLEY = 142.0f;  // Draw's header text y (0x4e1670)
+static const float H5a_BACKY = 610.0f;   // back text y (0x4e1674)
+static const float H5a_LEFT = 54.0f;     // title and back text x (0x4e1678)
+static const float H5a_COLX = 485.0f;    // slot column x (0x4e167c)
+static const float H5d_COLX = 485.0f;    // the record text's column x, a constant of its own beside the slots' (iteration 345) (0x4e1680)
+static const float H5d_RIGHT = 908.0f;   // right-aligned record text x (0x4e1684)
+static const float H5a_ROWY = 260.0f;    // slot rows y
 
 
 // ---- from group draft H5b ----
@@ -298,7 +300,7 @@ void GameScreen24FC::DrawField(int k)
     std::string left;
     std::string right;
     Color color(TextColors::item.value);
-    float x = g_screenScaleX * 485.0f;
+    float x = H5d_COLX * g_screenScaleX;
     float y = g_screenScaleY * 598.0f;
     char buf[0x20];
     char dateBuf[0x20];
@@ -322,7 +324,7 @@ void GameScreen24FC::DrawField(int k)
         text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
     }
     y = g_screenScaleY * 18.0f + y;
-    x = g_screenScaleX * 485.0f;
+    x = H5d_COLX * g_screenScaleX;
     left = GetText(0x9f);
     left += ": ";
     text->SetColorObj(color);
@@ -341,7 +343,7 @@ void GameScreen24FC::DrawField(int k)
     text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
     if (records[k].kind == 1) {
         y = g_screenScaleY * 18.0f + y;
-        x = g_screenScaleX * 485.0f;
+        x = H5d_COLX * g_screenScaleX;
         left = GetText(0xa0);
         left += ": ";
         text->SetColorObj(color);
@@ -355,7 +357,7 @@ void GameScreen24FC::DrawField(int k)
         x = H5d_RIGHT * g_screenScaleX - text->GetWidth(left.c_str(), 0);
         text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
         y = g_screenScaleY * 18.0f + y;
-        x = g_screenScaleX * 485.0f;
+        x = H5d_COLX * g_screenScaleX;
         left = GetText(0xa1);
         left += ": ";
         text->SetColorObj(color);
@@ -370,7 +372,7 @@ void GameScreen24FC::DrawField(int k)
         text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
     }
     y = g_screenScaleY * 18.0f + y;
-    x = g_screenScaleX * 485.0f;
+    x = H5d_COLX * g_screenScaleX;
     left = GetText(0x171);
     left += ": ";
     text->SetColorObj(color);

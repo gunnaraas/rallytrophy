@@ -11,7 +11,9 @@
 
 #include "vec2.h"
 extern const char* GetText(int index);   // text by index
-char g_loadLevelText[32];  // 0x5070b8: _itoa scratch buffer
+// 2026-12-24 (iteration 345): the definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
+// from the last to the first. Previous lines: commit e4b59d99.
+static Vec2 g_loadTextPosition(32.0f, 600.0f);     // loading screen: text position in the 1024x768 design space [0x5070d8]
 
 class Game; // the one definition is include/unk_4303e0.h
 extern Game* g_game;  // 0x56b0c8
@@ -37,7 +39,7 @@ static __forceinline int RoundF(float v)
 // 2026-12-24: the _$E block is the initialiser of this global (ctor thunk 0x403230, atexit registration 0x403250, empty
 // destructor 0x403260, wrapper 0x403220); the hand-written InitDat5070d8 / Register403260 are gone.
 // Previous lines: commit 0d22901a.
-static Vec2 g_loadTextPosition(32.0f, 600.0f);     // loading screen: text position in the 1024x768 design space [0x5070d8]
+char g_loadLevelText[32];  // 0x5070b8: _itoa scratch buffer
 
 // FUNCTION: RALLYTROPHY 0x403220
 // SYMBOL: _$E21

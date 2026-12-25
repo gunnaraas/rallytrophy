@@ -20,8 +20,8 @@ Everything is written under build/link/ (untracked, and it must stay so: the ima
                          because /ORDER and the map cannot tell them apart; nothing else is changed
 
 The settings come from the original's PE header and its first import table (the linker's own, at the start of .rdata; the live one
-is SecuROM's). Library order: binkw32, mss32 and dinput8 stand between the units (their call thunks are at 0x4a4b00), the
-system libraries follow in the order of the import descriptors, then the C++ and C runtime, wsock32 and zlib, which is the
+is SecuROM's). Library order: binkw32, mss32 and dinput8 (their call thunks are at 0x4a4b00), then engine.lib with the units behind
+0x4a4c00, then the system libraries in the order of the import descriptors, the C++ and C runtime, wsock32 and zlib, which is the
 order of the code behind 0x4bd000.
 """
 import os
@@ -236,20 +236,25 @@ def prepare(P, groups):
                            lambda m: m[0].replace(stem.encode(), os.path.splitext(real)[0].encode()), b))
         libs[stem] = stem + ".lib"
     middle = [libs.pop(n) for n in ("binkw32", "mss32", "dinput8")] + list(libs.values())
-    objects = []
+    objects, engine = [], []
     for o in P.order:
-        if o.name == "import_thunks":  # 0x4a4b00: the units behind it are the ones after these libraries. It is no unit itself:
-            objects += middle          # the linker makes these thunks from the import libraries
-            middle = []
+        if o.name == "import_thunks":  # 0x4a4b00: no unit, LINK makes these thunks from the import libraries
             continue
-        objects.append(f"obj\\{o.name}.obj")
+        # The units behind the thunks were a static library: LINK puts everything from libraries behind the last .obj, in the order of the
+        # libraries on its command line, and here the thunks of mss32.dll and dinput8.dll and the GUIDs of dxguid.lib stand in the middle.
+        (engine if P.middle[o.path] > 0x4a4c00 else objects).append(f"obj\\{o.name}.obj")
+    with open(os.path.join(OUT, "engine.rsp"), "w") as f:
+        f.write("\n".join(["/nologo", "/out:engine.lib"] + engine))
+    r = subprocess.run([os.path.join(TOOLS, "vc6.sh"), "lib", "@engine.rsp"], cwd=OUT, capture_output=True, text=True)
+    if r.returncode:
+        sys.exit("lib failed: " + r.stdout + r.stderr)
     # /NODEFAULTLIB: match.py compiles without /MT, so the objects ask for LIBC
     return stubs, (["/nologo", "/MACHINE:IX86", f"/BASE:0x{original.base:x}", "/SUBSYSTEM:WINDOWS", "/INCREMENTAL:NO",
                     "/FIXED:NO", "/OPT:REF", "/OPT:ICF", "/STACK:0x%x,0x%x" % tuple(original.memory[:2]),
                     "/HEAP:0x%x,0x%x" % tuple(original.memory[2:]),
-                    "/NODEFAULTLIB:LIBC", "/NODEFAULTLIB:LIBCP", "/NODEFAULTLIB:LIBCI"] + objects + middle +
-                   [wine_path(GAMEDATA), "rsrc.res"] + [n + ".lib" for n in SYSTEM + RUNTIME] + ["wsock32.lib", "stubs.obj",
-                   wine_path(os.path.join(linkcheck.ZLIB_OBJECTS, "zlib.lib"))])
+                    "/NODEFAULTLIB:LIBC", "/NODEFAULTLIB:LIBCP", "/NODEFAULTLIB:LIBCI"] + objects +
+                   [wine_path(GAMEDATA), "stubs.obj", "rsrc.res"] + middle + ["engine.lib"] + [n + ".lib" for n in SYSTEM + RUNTIME] +
+                   ["wsock32.lib", wine_path(os.path.join(linkcheck.ZLIB_OBJECTS, "zlib.lib"))])
 
 
 def run(tag, output, lines):
@@ -283,7 +288,7 @@ def read_map(tag):
         m = re.match(r" [0-9a-f]{4}:[0-9a-f]{8}  +(\S+) +([0-9a-f]{8}) .{3} ?(\S*)$", line.rstrip("\n"))
         if not m:
             continue
-        name, a, home = m[1], int(m[2], 16), m[3]
+        name, a, home = m[1], int(m[2], 16), m[3].removeprefix("engine:")  # our own library: units like the others
         if static:
             statics[(home[:-4] if home.endswith(".obj") else home, name)] = a
         else:

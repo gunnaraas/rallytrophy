@@ -73,6 +73,10 @@ public:
     ~ScreenPoint() {}
     float x, y;
 };
+// 2026-12-24 (iteration 345): the definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
+// from the last to the first. Previous lines: commit e4b59d99.
+Player* g_sortedPlayers[21];  // 0x565494: sorted by stage time
+int g_sortedPlayerCount;  // 0x565490
 ScreenPoint g_stageTimePos(710.0f, 10.0f);  // 0x565488
 ScreenPoint g_distancePos(890.0f, 10.0f);  // 0x565480
 ScreenPoint g_barsPos(512.0f, 0.0f);  // 0x565478
@@ -90,6 +94,8 @@ struct MenuColors {
 };
 Color MenuColors::selected(0xffeaf1f7);
 Color MenuColors::normal(0xff000000);
+char g_hudText[32];  // 0x56541c
+char g_timeText[32];  // 0x5653fc: formatted time text
 
 // FUNCTION: RALLYTROPHY 0x4859c0
 // SYMBOL: _$E76
@@ -908,7 +914,10 @@ void RaceMode::DrawLapCounter()
     text->SetScale(g_screenScaleX, g_screenScaleY);
 }
 
-char g_timeText[32];  // 0x5653fc: formatted time text
+// The characters a player name may have.
+static const char kNameCharacters[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ\xc5\xc4\xd6"
+                                      "abcdefghijklmnopqrstuvwxyz\xe5\xe4\xf6\xdc\xfc"
+                                      "0123456789!%&/()=-+* ";
 static const float kRecordLeft = 16.0f;   // record list text x (read from .rdata, not a literal)
 
 // FUNCTION: RALLYTROPHY 0x487e00
@@ -1881,8 +1890,6 @@ static inline const char* CarTypeName(int type)
 {
     return GetText(type + 0x138);
 }
-int g_sortedPlayerCount;  // 0x565490
-Player* g_sortedPlayers[21];  // 0x565494: sorted by stage time
 
 // FUNCTION: RALLYTROPHY 0x48a070
 // Stage results table: collects the players that finished every stage (sorted by FUN_00491f70), writes
@@ -2586,11 +2593,9 @@ int RaceMode::NameMenu(int reset)
                         m_text.resize(length);
                     }
                 } else {
-                    static const char allowed[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ\xc5\xc4\xd6"
-                                                  "abcdefghijklmnopqrstuvwxyz\xe5\xe4\xf6\xdc\xfc"
-                                                  "0123456789!%&/()=-+* ";
-                    for (unsigned int i = 0; i < strlen(allowed); i++) {
-                        if (allowed[i] == ch) {
+                    // 2026-12-24 (iteration 345): kNameCharacters was a static of this block (it stands in front of kRecordLeft in .rdata). Previous lines: commit e4b59d99.
+                    for (unsigned int i = 0; i < strlen(kNameCharacters); i++) {
+                        if (kNameCharacters[i] == ch) {
                             if (m_text.size() == 0x16) {
                                 m_text.resize(0x15);
                             }
@@ -3532,7 +3537,6 @@ void RaceMode::BuildHud()
     rect = new UIRect(topLeft, bottomRight);
     m_ui.push_back(rect);
 }
-char g_hudText[32];  // 0x56541c
 
 // File-scope ScreenPoint statics (original: 0x4856e0-0x485a2b): per object a wrapper
 // (_$E, the CRT initializer), the initialiser, the atexit registration and the empty

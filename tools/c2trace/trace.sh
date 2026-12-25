@@ -11,9 +11,13 @@ if [ ! -f "$T/c2.dll" ] || [ "$ROOT/tools/c2trace/proxy.c" -nt "$T/c2.dll" ]; th
 fi
 cd "$OUT"
 printf '%s\n%8d %8d\n%8s %8d\n%s\n' c2t.out "${4:-0}" "${5:-9999999}" "${6:-0}" "${7:-0}" "$HOOKS" > c2t.cfg
-set -- env WINEPREFIX="$HOME/.local/share/wineprefixes/rt-vc6" WINEDEBUG=-all WINEPATH="Z:$T;Z:$ROOT/toolchain/msdev98/bin" \
+# with a precompiled header, as match.py compiles (the symbol numbers depend on it); only the second pass is traced
+rm -f includes.cpp
+python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import match; match.split_source(sys.argv[2], ".")' "$ROOT/tools" "$SRC"
+RUN='if [ -f includes.cpp ]; then wine "$0" "$@" /Ycincludes.pch.h /Fpincludes.pch includes.cpp; rm -f c2t.out; exec wine "$0" "$@" /Yuincludes.pch.h /Fpincludes.pch /Fotrace.obj "$(basename "$SRC")"; fi; exec wine "$0" "$@" /Fotrace.obj "Z:$SRC"'
+set -- env SRC="$SRC" WINEPREFIX="$HOME/.local/share/wineprefixes/rt-vc6" WINEDEBUG=-all WINEPATH="Z:$T;Z:$ROOT/toolchain/msdev98/bin" \
 	INCLUDE="Z:$ROOT/toolchain/vc98/include" LIB="Z:$ROOT/toolchain/vc98/lib" \
-	wine "$T/cl.exe" /nologo /c /O2 /Oa /G6 /W3 /I "Z:$ROOT/include" /GX /Fotrace.obj "Z:$SRC"
+	sh -c "$RUN" "$T/cl.exe" /nologo /c /O2 /Oa /G6 /W3 /I "Z:$ROOT/include" /I "Z:$(dirname "$SRC")" /GX
 if command -v wine >/dev/null 2>&1; then exec "$@"; fi
 if command -v distrobox-host-exec >/dev/null 2>&1; then exec distrobox-host-exec distrobox enter rt-vc6 -- "$@"; fi
 exec distrobox enter rt-vc6 -- "$@"

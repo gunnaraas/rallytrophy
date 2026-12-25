@@ -556,7 +556,8 @@ tail:
                 rate += f4 * scene.animalSpeed[0];
             }
         }
-        f5 = (float)dt * 0.001f;
+        // 2026-12-24 (iteration 345): the original divides (the constant has its own place in .rdata, 0x4e1400: VC6 names an unrounded reciprocal differently). Previous lines: commit e4b59d99.
+        f5 = (float)dt / 1000.0f;
         // 2026-12-22 (iteration 311): the record is taken before the time step (the original's ebx / edi use). Previous lines: commit 80d23ce6.
         r = &animalPaths[cur];
         animalTime = animalTime + dt;

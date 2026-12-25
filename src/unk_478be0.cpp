@@ -9,17 +9,16 @@
 
 // Shared lookup tables, filled by Effect::InitTables on first use. The
 // elements have an empty ctor/dtor, so each array gets a static initialiser.
+// 2026-12-24 (iteration 345): the definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
+// from the last to the first. Previous lines: commit e4b59d99.
+static int s_tablesReady; // 0x563ec0
 Vec2 EffectTables::sinCos[1024];
 Vec2 EffectTables::uv8x8[64];
 Vec2 EffectTables::uv4x4a[16];
 Vec2 EffectTables::uv4x4b[16];
 Vec2 EffectTables::uv2x2a[4];
+
 Vec2 EffectTables::uv2x2b[4];
-
-extern const float kTwoPi;   // 0x4e1ec8
-extern const float kInv1024; // 0x4e1358
-
-static int s_tablesReady; // 0x563ec0
 
 // FUNCTION: RALLYTROPHY 0x478e80
 Effect::Effect()
@@ -49,7 +48,9 @@ void Effect::InitTables()
     int k, i, j;
     for (k = 0; k < 1024; k++) {
         Vec2* e = &EffectTables::sinCos[k];
-        float a = k * kInv1024 * kTwoPi;
+        // 2026-12-24 (iteration 345): the angle in two steps reads the shared literals 0x4e1358 and 0x4e1ec8; kInv1024 and kTwoPi are gone. Previous lines: commit e4b59d99.
+        float turn = k * 6.2831855f;
+        float a = turn / 1024.0f;
         e->x = (float)cos(a);
         e->y = (float)sin(a);
     }
@@ -180,7 +181,3 @@ void Effect::Clear()
 
 // FUNCTION: RALLYTROPHY 0x479160
 // SYMBOL: _$E59
-
-// Behind their use: visible before it, VC6 multiplies them at compile time.
-extern const float kInv1024 = 1.0f / 1024.0f;  // 0x4e1358
-extern const float kTwoPi = 6.2831855f;  // 0x4e1ec8
