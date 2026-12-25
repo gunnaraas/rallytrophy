@@ -467,7 +467,7 @@ inline float H_Dot(const H_Vec* a, const float* b)
 }
 
 // 2026-12-24 (iteration 344): the names of the parts of the driver models: constant arrays of this unit, which lie in .rdata in the order below (a string literal lies in .data).
-// The names are ours. Previous lines, with the literals in place: commit 7529a67e.
+// The names are ours. Previous lines, with the literals in place: commit ae1c7ca7.
 static const char kDriverBodyName[] = "driver_body";  // 0x4e1aa0
 static const char kDriverHeadName[] = "driver_head";  // 0x4e1aac
 static const char kCoDriverBodyName[] = "co_driver_body";  // 0x4e1ab8
@@ -1080,7 +1080,7 @@ public:
 // 2026-12-24 (iteration 343): LoadDriverView is retired (nothing uses it; it was a partial copy of the Car). Previous lines: commit 8124cf5a.
 
 
-// 2026-12-24 (iteration 345): LDStd (std::string stand-in), LDRaw and the Bal() ballast are gone. Previous lines: commit 0193fe7c.
+// 2026-12-24 (iteration 345): LDStd (std::string stand-in), LDRaw and the Bal() ballast are gone. Previous lines: commit 21096e23.
 // Sets a position to the origin.
 static inline void SetZero(Vec3& v) { v.x = v.y = v.z = 0; }
 // The list that the model loader adds the materials to.
@@ -1092,7 +1092,7 @@ static inline List<Sprite*>* CarMaterials(Car* car) { return &car->materials; }
 // transmission models.
 // 2026-12-24 (iteration 345): EXACT with std::string. The material list comes from an accessor (one inline site per optional set decides which string
 // operations are calls), and there is no local for the new part or set: the operand order of the last five appends follows the numbers of
-// the function's own symbols modulo 2048 (not those of the temporaries, as the note of iteration 344 said). Previous lines: commit 0193fe7c.
+// the function's own symbols modulo 2048 (not those of the temporaries, as the note of iteration 344 said). Previous lines: commit 21096e23.
 // History: analysis/history/unk_452b20.md
 void Car::LoadDriver(const char* dir)
 {

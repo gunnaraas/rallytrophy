@@ -412,7 +412,7 @@ void StageScreen::Release()
 }
 
 // 2026-12-16 (iteration 248): DAT_005014e0 (int[]) comes from include/unk_43a390.h now; was declared DWORD[] on the line below.
-// 2026-12-24 (iteration 345): the data in the order of the original. Previous place: commit f87e8a77.
+// 2026-12-24 (iteration 345): the data in the order of the original. Previous place: commit 2ab26e6c.
 ConfigKey g_carMenuKeys[16] = {   // 0x4f60d0
     { "CarSelectionText_UpperLeft", CONFIG_VECTOR2 },
     { "CarSelectionText_LowerRight", CONFIG_VECTOR2 },

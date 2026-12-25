@@ -438,7 +438,7 @@ ConfigKey g_mainMenuKeys[14] = {   // 0x4f7618
     { "QuitText_UpperLeft", CONFIG_VECTOR2 },
     { "QuitText_LowerRight", CONFIG_VECTOR2 },
 };
-// 2026-12-24 (iteration 345): the data in the order of the original. Previous place: commit f87e8a77.
+// 2026-12-24 (iteration 345): the data in the order of the original. Previous place: commit 2ab26e6c.
 // game.ini keys (0x4f7688)
 ConfigKey G9_GameIniKeys[12] = {
     { "NumberOfCars", CONFIG_INT },        { "NumberOfTracks", CONFIG_INT },       { "TorqueMultiplier", CONFIG_FLOAT },
@@ -597,7 +597,7 @@ int g_opponentCarModels[3][5] = {   // 0x4f7bc8
     { 3, 9, 15, 17, 13 },
     { 21, 19, 17, 11, 13 },
 };
-// 2026-12-24 (iteration 345): a structure per rally (the table is aligned to 8 in the original, an array of int is not). Previous line: commit f87e8a77.
+// 2026-12-24 (iteration 345): a structure per rally (the table is aligned to 8 in the original, an array of int is not). Previous line: commit 2ab26e6c.
 struct ArcadeRallyTyres { int leg[2]; };
 ArcadeRallyTyres g_arcadeTyreDynamics[5] = {   // 0x4f7c08
     { 1, 1 },
@@ -1272,7 +1272,7 @@ public:
     void SaveRelay(int level, int advance); // 0x44e3e0 (int arguments: the level is pushed from an int)
 };
 #endif
-// 2026-12-24 (iteration 344): G7_Player is retired: Player has the three setters itself. Previous lines: commit 6b33af1f.
+// 2026-12-24 (iteration 344): G7_Player is retired: Player has the three setters itself. Previous lines: commit fe3d8011.
 // The victory video is the free function PlayVictoryVideo() (unk_452530.cpp, 0x452530) but the original calls it with
 // the Game in ecx (this is never read).
 // 2026-12-15 (iteration 240): it is Game::PlayVictoryVideo (include/unk_4303e0.h, defined in unk_452530.cpp). Old text:
@@ -1282,13 +1282,13 @@ public:
     void PlayVictoryVideo();           // 0x452530
 };
 #endif
-// 2026-12-24 (iteration 345): G7_Session is gone: EmptyStub is a RaceSession member (defined at the end of this file). Previous lines: commit 0193fe7c.
+// 2026-12-24 (iteration 345): G7_Session is gone: EmptyStub is a RaceSession member (defined at the end of this file). Previous lines: commit 21096e23.
 
 // 2026-12-23 (iteration 321): the menu's choice read through accessors (header wish: TrackSelectMenu members). A value from an accessor is a register
 // web of its own: StartRace needs it for the stage (its one-use local `picked` is retired), RunArcade for the rally.
 static inline int SelectedRally(const TrackSelectMenu& tracks) { return tracks.curRally; }
 static inline int SelectedStage(const TrackSelectMenu& tracks) { return tracks.curStage; }
-// 2026-12-24 (iteration 344): the tyres of a leg (0 or 1) of an arcade rally (1 to 5); inferred from the register its value has in RunArcade. Previous lines: commit 6b33af1f.
+// 2026-12-24 (iteration 344): the tyres of a leg (0 or 1) of an arcade rally (1 to 5); inferred from the register its value has in RunArcade. Previous lines: commit fe3d8011.
 static inline int ArcadeTyres(int rally, int leg) { return g_arcadeTyreDynamics[rally - 1].leg[leg]; }
 
 // FUNCTION: RALLYTROPHY 0x433220
@@ -2219,7 +2219,7 @@ int Game::RunReplays()
 // The two stores sit in an inline member in the original (writing them in the body schedules differently).
 
 // Same: an inline helper reproduces the original's store/argument scheduling.
-// 2026-12-24 (iteration 345): G9_PlayerSet and G9_RaceSet are gone: RunDemo uses the setters of Player and RaceMode. Previous lines: commit 0193fe7c.
+// 2026-12-24 (iteration 345): G9_PlayerSet and G9_RaceSet are gone: RunDemo uses the setters of Player and RaceMode. Previous lines: commit 21096e23.
 
 // original: FUN_00434ba0 (thiscall)
 // FUNCTION: RALLYTROPHY 0x434ba0

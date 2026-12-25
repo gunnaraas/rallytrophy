@@ -45,7 +45,7 @@ static float s_toggleX = kListWidth - kToggleWidth + kListX; // 0x508c10
 //     int ConfirmExit(MenuScreen* screen);
 // };
 // 2026-12-24 (iteration 343): Z6_Mouse is retired (nothing uses it; it was a partial copy of Vec2). Previous lines: commit 8124cf5a.
-// 2026-12-24 (iteration 345): Z6_GameData was the Game (its car selection screen: carSel, list, automaticGears). Previous lines: commit 0193fe7c.
+// 2026-12-24 (iteration 345): Z6_GameData was the Game (its car selection screen: carSel, list, automaticGears). Previous lines: commit 21096e23.
 // 2026-12-15 (iteration 203): Z6_MenuView is gone: Game::menu (0x2df4).
 // struct Z6_MenuView {
 //     BYTE unk0[0x2df4];
@@ -549,7 +549,7 @@ void LobbyScreen::Layout()
 // 2026-12-23 (iteration 321): the members LobbyScreen::Draw reads through accessors. A member read through an inlined accessor is a register
 // web of its own and takes no turn of the eax / ecx / edx rotor; the original's scratch registers behind each of these reads show it. They
 // also give the inliner's count of call sites, which decides where std::string's _Eos is expanded (see the comment of Draw).
-// 2026-12-24 (iteration 344): they are members of NetSession, NetRace and Player now (were free functions of this file, eight of them tagged). Previous lines: commit 6b33af1f.
+// 2026-12-24 (iteration 344): they are members of NetSession, NetRace and Player now (were free functions of this file, eight of them tagged). Previous lines: commit fe3d8011.
 // The start button's text id: 0x12f once the start / ready message was sent.
 inline int ReadyText(const LobbyScreen* screen, int before) { return screen->readySent ? 0x12f : before; }
 inline int Selected(const LobbyScreen* screen) { return screen->m_selected; }

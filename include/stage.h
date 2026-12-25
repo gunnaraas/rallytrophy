@@ -378,7 +378,7 @@ public:
     Texture* lakeFrames[0x20];              // 0x884: water_loop frames
     Texture* lakeTex;                       // 0x904: the first frame, the lake material's texture
     Sprite sprites908[1];                   // 0x908
-    // 2026-12-24 (iteration 344): was sprite9dc, sprite9e0. Previous lines: commit 5a50847e.
+    // 2026-12-24 (iteration 344): was sprite9dc, sprite9e0. Previous lines: commit dcdc8784.
     Sprite* particleSprites[2];            // 0x9dc: the car dust, [0] dirt, [1] smoke (Car::AttachStage reads them)
     Texture* carEnvTex;                     // 0x9e4: CarBodyEnv<stage>.tga (SceneSetup)
     // 2026-12-15 (iteration 234): the track recorder (TrackOwner view retired, include/unk_414750.h): CollectVisible 0x411170 calls AddPoint 0x4149d0 while

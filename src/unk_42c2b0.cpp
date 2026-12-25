@@ -56,7 +56,7 @@ static const float H4a_backY = 684.0f;       // 0x4e15d4
 
 
 // ---- from group draft H4b ----
-// 2026-12-24 (iteration 345): H4b_String was a stand-in of std::string for Frame. Previous lines: commit 0193fe7c.
+// 2026-12-24 (iteration 345): H4b_String was a stand-in of std::string for Frame. Previous lines: commit 21096e23.
 // The three input lines and the limit of a value as functions are inferred (the names are ours): with them the inline choice of the original comes out of
 // the plain string code (first assign and both appends call _Grow, the other five assigns expand it and _Eos).
 static inline void ClearInput()
@@ -95,7 +95,7 @@ static const float H4b_valueW = 270.0f;      // 0x4e1628
 int g_carByRankingFilter[22] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 13, 14, 15, 16, 17, 10, 11, 18, 19, 20, 21};  // 0x4f7554
 
 // 2026-12-24 (iteration 340): DrawRanking uses std::string (its stand-in H4D_Str: commit 14e29c31). 2026-12-24 (iteration 345): Setup and Frame
-// use std::string too, no stand-in is left in this file. Previous lines: commit 0193fe7c.
+// use std::string too, no stand-in is left in this file. Previous lines: commit 21096e23.
 
 // The layout constants stay variables (the original does not fold sums like 212 + 1024).
 // Screen-layout constants the original reads from .rdata (not literals), scaled by the screen size.

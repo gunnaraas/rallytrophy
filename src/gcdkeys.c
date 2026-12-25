@@ -1,6 +1,6 @@
 // GameSpy gcdkeys.c: CD-key validation (UDP to the key server), compiled as C.
 // Third-party SDK code recorded for byte matching; see analysis/range-47c460.md.
-// 2026-12-24 (iteration 345): split off src/gcdkeyc.c (commit f87e8a77).
+// 2026-12-24 (iteration 345): split off src/gcdkeyc.c (commit 2ab26e6c).
 #include "gamespy.h"
 // 2026-12-14 (iteration 187): current_time is declared before <stdlib.h> brings in rand: MSVC's C front end
 // evaluates the operands of `rand() ^ current_time()` in reverse declaration order, so send_auth calls rand first

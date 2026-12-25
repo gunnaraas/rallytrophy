@@ -183,7 +183,7 @@ void* __cdecl operator new(unsigned int bytes);
 extern void __cdecl PoolFree(void* p);              // 0x4bd000 (operator delete)
 
 // 2026-12-24 (iteration 345): AStr and ImgString (std::string stand-ins), the ALLOC macros and the helpers SetFormat, SetGrey, Green, RowBytes and
-// NewPalette are gone: Convert throws a real std::string. Previous lines: commit 0193fe7c.
+// NewPalette are gone: Convert throws a real std::string. Previous lines: commit 21096e23.
 // 2026-12-14 (iteration 160, TU merge, ~8 compiles): now in the merged TU with the single file-static outOfMemory (the extern PTR_s_Out_of_memory_0050216c is gone): 2282/1241 bytes unchanged, insdiff --norm 335 -> 331 lines.
 // FUNCTION: RALLYTROPHY 0x4ab010
 // 2026-12-22 (iteration 304): EXACT (2302) with natural code; the attempt history is in the file named below. What differed: the old buffers and the

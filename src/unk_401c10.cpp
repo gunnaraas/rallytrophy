@@ -286,7 +286,7 @@ void MeshSet::Interp(float t)
 // 2026-12-24 (units): from here on the former src/unk_4024f0.cpp, the same object of the original (no ctype guard between them).
 // VC6 <string>/<stdexcept> instantiations at the start of the image (see include/unk_4024f0.h).
 
-// 2026-12-24 (iteration 344): the lines that forced every member of std::string are gone: the original's unit emits only what its own code uses. Previous lines: commit 7529a67e.
+// 2026-12-24 (iteration 344): the lines that forced every member of std::string are gone: the original's unit emits only what its own code uses. Previous lines: commit ae1c7ca7.
 
 // FUNCTION: RALLYTROPHY 0x4024f0
 // SYMBOL: ?assign@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@ABV12@II@Z
@@ -316,7 +316,7 @@ void MeshSet::Interp(float t)
 // SYMBOL: ?max_size@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QBEIXZ
 // std::string::max_size()
 
-// 2026-12-24 (iteration 344): the lines that forced runtime_error's members are gone: the original's unit emits only what its own code uses. Previous lines: commit 7529a67e.
+// 2026-12-24 (iteration 344): the lines that forced runtime_error's members are gone: the original's unit emits only what its own code uses. Previous lines: commit ae1c7ca7.
 
 // FUNCTION: RALLYTROPHY 0x402750
 // SYMBOL: ??1runtime_error@std@@UAE@XZ

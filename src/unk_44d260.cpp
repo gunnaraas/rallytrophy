@@ -59,7 +59,7 @@ DWORD g_relayCipherKey[4] = {0x87fa658f, 0xae89b2c4, 0x7ab568e1, 0x1871a5a};    
 
 
 // One player's stage results in the relay save (written by SaveRelay, read by LoadRelay).
-// 2026-12-24 (iteration 345): was named FB3_Stats. Previous lines: commit 0193fe7c.
+// 2026-12-24 (iteration 345): was named FB3_Stats. Previous lines: commit 21096e23.
 struct RelayResults {
     int times[10];
 };
@@ -502,7 +502,7 @@ void SaveGame::SaveRelay(int level, bool advance)
     delete file;
 }
 
-// 2026-12-24 (iteration 344): FB3_PassFloat is the accessor Player::GetMaxSpeed now. Previous lines: commit 6b33af1f.
+// 2026-12-24 (iteration 344): FB3_PassFloat is the accessor Player::GetMaxSpeed now. Previous lines: commit fe3d8011.
 
 // FUNCTION: RALLYTROPHY 0x44e650
 // 2026-12-24 (iteration 341): SaveBody's two tables (was the view FB3_Career). Previous lines: commit a8c87605.
@@ -550,7 +550,7 @@ void SaveGame::GetSlotInfo(int index, SlotRecord* record)
 }
 
 // The game object's career position (Game+0xd40, +0xd44).
-// 2026-12-24 (iteration 345): FB1_GameView was the Game (rally and stage of its ServiceMenu). Previous lines: commit 0193fe7c.
+// 2026-12-24 (iteration 345): FB1_GameView was the Game (rally and stage of its ServiceMenu). Previous lines: commit 21096e23.
 
 // std::vector::size() as the original expands it inline (null begin -> 0).
 inline int FB1_Count(const std::vector<Player*>& v) { return v.begin() == 0 ? 0 : (int)(v.end() - v.begin()); }

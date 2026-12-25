@@ -96,9 +96,9 @@ EffectUV g_waterfallScale1;  // 0x508438
 char g_stageNumberText[32];  // 0x508440: _itoa scratch buffer
 // 2026-12-15 (iteration 241): was `extern class GameView* DAT_0056b0c8;` (GameView is Game).
 extern class Game* g_game;  // 0x56b0c8
-// 2026-12-24 (iteration 344): GetText is declared by rallytrophy.h. Previous line: commit 5a50847e.
+// 2026-12-24 (iteration 344): GetText is declared by rallytrophy.h. Previous line: commit dcdc8784.
 // 2026-12-24 (iteration 342): declarations nothing used removed here. Previous lines: commit 5498de5a.
-// 2026-12-24 (iteration 344): DebugLogStub (no use in this file) removed. Previous line: commit 5a50847e.
+// 2026-12-24 (iteration 344): DebugLogStub (no use in this file) removed. Previous line: commit dcdc8784.
 // 2026-12-24 (iteration 342): declarations nothing used removed here. Previous lines: commit 5498de5a.
 
 // Pointer vectors whose push_back stays the shared out-of-line insert(end(), 1, x) instance (0x4bc680).
@@ -268,13 +268,13 @@ struct StageIntVec {                       // std::vector<int> layout (0x10 byte
 struct CellLists { BYTE pad[0x60]; StageIntVec list[5]; };
 #endif
 
-// 2026-12-24 (iteration 345): defined behind LoadConfig, in the order of the original's data. Previous lines: commit f87e8a77.
+// 2026-12-24 (iteration 345): defined behind LoadConfig, in the order of the original's data. Previous lines: commit 2ab26e6c.
 extern ConfigKey g_waterfallKeys[4];   // 0x4f3b50
 extern ConfigKey g_riverKeys[2];       // 0x4f3b70
 extern ConfigKey g_lakeKeys[4];        // 0x4f3b80
 extern char g_waterLoopPath[];         // 0x4f3ba0
 // 2026-12-24 (iteration 342): declarations nothing used removed here. Previous lines: commit 5498de5a.
-// 2026-12-24 (iteration 344): _stricmp is declared by <string.h>. Previous line: commit 5a50847e.
+// 2026-12-24 (iteration 344): _stricmp is declared by <string.h>. Previous line: commit dcdc8784.
 
 
 #if 0 // 2026-12-22 (iteration 309): retired, LoadEffect reads Sprite::name. Old text:
@@ -351,7 +351,7 @@ ConfigKey FlareKeys[51] = {
 };
 
 // 2026-12-24 (iteration 342): declarations nothing used removed here. Previous lines: commit 5498de5a.
-// 2026-12-24 (iteration 344): _itoa is declared by <stdlib.h>. Previous line: commit 5a50847e.
+// 2026-12-24 (iteration 344): _itoa is declared by <stdlib.h>. Previous line: commit dcdc8784.
 
 
 // 2026-12-24 (iteration 340): FlareRect, StSceneState and Live() retired: StageScene has the real members (include/unk_40c830.h). Previous lines: commit a683ae03.
@@ -566,7 +566,7 @@ Stage::Stage(int a, int b, int c, int d)
                         float dz = nz / len;
                         // 2026-12-24 (iteration 341): the row's y in a local: one inline site less, as StageScene's Color and Vec3 members (fogColor, fog) add two. Previous lines: commit 14e29c31.
                         // 2026-12-24 (iteration 344): read by element, as the row is written below: one Row() site less, which pays for SpanAt() in the
-                        // colBlocks loop (the constructor's inline total was 35002 of 35000 before the last c_str()). Previous lines: commit 5a50847e.
+                        // colBlocks loop (the constructor's inline total was 35002 of 35000 before the last c_str()). Previous lines: commit dcdc8784.
                         float k = 1.0f - light->local.m[9] * light->local.m[9];
                         if (k <= 0.0f)
                             k = 0.0f;
@@ -579,7 +579,7 @@ Stage::Stage(int a, int b, int c, int d)
                         light->local.m[5] = 1.0f;
                         light->local.m[6] = 0.0f;
                         X87Cross(&light->local.Row(0).x, &light->local.Row(1).x, &light->local.Row(2).x);
-                        // 2026-12-24 (iteration 344): the row named once: with Vec2 for StageScene::shadowRange / shadowScale the inline total was 35043. Previous lines: commit 5a50847e.
+                        // 2026-12-24 (iteration 344): the row named once: with Vec2 for StageScene::shadowRange / shadowScale the inline total was 35043. Previous lines: commit dcdc8784.
                         Vec3& right = light->local.Row(0);
                         Scale(right, 1.0f / Length3(right));
                         X87Cross(&light->local.Row(1).x, &light->local.Row(2).x, &light->local.Row(0).x);
@@ -763,7 +763,7 @@ Stage::Stage(int a, int b, int c, int d)
             delete o;
         // fakematch: 2026-12-24 (iteration 343): without SpanAt here the constructor's inline total is 34986 before the last c_str() (the limit is
         // 35000; name.length() above, now of a real std::string, brought it to 35015).
-        // 2026-12-24 (iteration 344): SpanAt() again, as the other bars (see `float k` at the light's row); the fakematch above is settled. Previous line: commit 5a50847e.
+        // 2026-12-24 (iteration 344): SpanAt() again, as the other bars (see `float k` at the light's row); the fakematch above is settled. Previous line: commit dcdc8784.
         loadingLabel->Draw(SpanAt(g_loadSpanColModels, (float)((int)(n + 1)) / (float)colBlocks.size()));
     }
     for (i = 0; i < (int)mf3.parts.size(); i++) {
@@ -1780,7 +1780,7 @@ void Stage::UpdateSky(RaceDeviceSlots* device, Camera* view, DrawContext* contex
 // S6Inner stays a std::vector<S6Item*>; changing it to avoid the volatile Item() would break 0x411520, which shares
 // S6Inner.
 // 2026-12-24 (iteration 344): S6Item is ColHolder (Stage::FillCells pushes it) and S6Inner the cell's TimedLists; the volatile read is gone from both
-// functions. Previous lines: commit 5a50847e.
+// functions. Previous lines: commit dcdc8784.
 // History: analysis/history/unk_411170.md
 // 2026-12-19 (iteration 274): the sphere is the SceneSphere (previous lines `void Stage::CollectNearPoint(TriCollector* out, S414Sphere* pos)`,
 // `S6Inner* in = (S6Inner*)&Cell((float*)pos)->lists;`: commit 893319e).
@@ -1840,7 +1840,7 @@ extern char g_cpuFtcSplitKey[];          // "CPUFTCSplit0": digit at [11] [0x4f3
 // Float member copy of a config vector (as Copy3 in LoadCarIni); the CP macros copy as ints.
 static __forceinline void Set4(float* d, float a, float b, float c, float e) { d[0] = a; d[1] = b; d[2] = c; d[3] = e; }
 // Member copies of config vectors.
-// 2026-12-24 (iteration 344): Config::GetVector2 / GetVector3 return Vec2 / Vec3: the overloads for the other types, and SetColor, are gone. Previous lines: commit 5a50847e.
+// 2026-12-24 (iteration 344): Config::GetVector2 / GetVector3 return Vec2 / Vec3: the overloads for the other types, and SetColor, are gone. Previous lines: commit dcdc8784.
 static inline void CopyVector(Vec2& d, const Vec2& s) { d.x = s.x; d.y = s.y; }
 // 2026-12-24 (iteration 343): SndStr, NameStr and XS were the std::string, the CP2 / CP3 macros CopyVector. Previous lines: commit 8124cf5a.
 
@@ -2522,7 +2522,7 @@ void Stage::InitEnvironment(const std::string& dir)
     env += "textures/particles.tga";
     SceneColor rc = scene.particleColor;
     // 2026-12-24 (iteration 344): sprite9dc / sprite9e0 are an array (dirt, smoke). With Vec2 `size` copy-constructed the inline budget needs 1915 to 1918 nodes for both builds:
-    // the array gives 38 more, the names of the two maps above 10 (1916). Previous lines: commit 5a50847e.
+    // the array gives 38 more, the names of the two maps above 10 (1916). Previous lines: commit dcdc8784.
     particleSprites[0] = new Sprite;
     particleSprites[0]->texture = texCache.Load(env.c_str(), 0x40);
     particleSprites[0]->materialSources = 0xd;
@@ -2970,7 +2970,7 @@ CpRecord::~CpRecord() {}  // original: folded into 0x402c90
 // std::string::_Freeze(), with _Grow(_Len) expanded inline; the Stage code calls it out of line from begin()/end().
 // 2026-12-15 (iteration 222): was the FreezeStringData::Freeze copy below (a std::string view); now the <xstring> member itself.
 // Explicit instantiation, as in src/unk_4024f0.cpp: emits the out-of-line _Freeze (and the other members, as COMDATs).
-// 2026-12-24 (iteration 344): the lines that forced every member of std::string are gone: the original's unit emits only what its own code uses. Previous lines: commit 7529a67e.
+// 2026-12-24 (iteration 344): the lines that forced every member of std::string are gone: the original's unit emits only what its own code uses. Previous lines: commit ae1c7ca7.
 
 #if 0 // 2026-12-15 (iteration 222): replaced by the explicit instantiation of std::string::_Freeze above
 void FreezeStringData::Freeze()

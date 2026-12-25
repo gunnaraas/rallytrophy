@@ -27,7 +27,7 @@ __forceinline static void SetV(Vec3& d, const Vec3& s) { d.x = s.x; d.y = s.y; d
 __forceinline static void SetV(Vec3& d, const ScenePoint& s) { d.x = s.x; d.y = s.y; d.z = s.z; }
 #endif
 
-// 2026-12-24 (iteration 345): a structure per difficulty (the table is aligned to 8 in the original, an array of int is not). Previous lines: commit f87e8a77.
+// 2026-12-24 (iteration 345): a structure per difficulty (the table is aligned to 8 in the original, an array of int is not). Previous lines: commit 2ab26e6c.
 struct AIWander {
     int steer;              // per cent of 1.0
     int unk4;               // nothing reads it

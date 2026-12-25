@@ -85,7 +85,7 @@ struct S6Handle { BYTE unk0[0xc]; int value; };   // object at scene+0x13a4
 #if 0
 struct S6Item { int id; int pad[6]; float x; float y; float z; float r; };   // x at 0x1c, r at 0x28
 #endif
-// 2026-12-24 (iteration 344): S6Item was ColHolder, S6Inner the TimedLists of the cell (lists.c). Previous lines: commit 5a50847e.
+// 2026-12-24 (iteration 344): S6Item was ColHolder, S6Inner the TimedLists of the cell (lists.c). Previous lines: commit dcdc8784.
 #if 0 // 2026-12-15 (iteration 234): the cell is StageLoader (Stage::Cell 0x411080); S6Inner is the view of its TimedLists (lists.c at +0x20)
 struct S6Cell {
     BYTE unk0[0xc];

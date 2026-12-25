@@ -15,7 +15,7 @@
 #include "float_to_int.h"
 
 // ScenePoint and Vec3 are the same 12-byte vector; vertex math uses Vec3's out-of-line operators.
-// 2026-12-24 (iteration 345): AsVec3 is gone (no user; it was kept for the symbol count only). Previous lines: commit 0193fe7c.
+// 2026-12-24 (iteration 345): AsVec3 is gone (no user; it was kept for the symbol count only). Previous lines: commit 21096e23.
 
 // A mesh in a MeshList: the 0x64-byte mesh container plus the list link (0x70 bytes).
 struct MeshNode : public MeshModel {

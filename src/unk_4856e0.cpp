@@ -2176,7 +2176,7 @@ int RaceMode::PointsScreen(int award)
         for (int i = 0; i < scored; i++) {
             Player* p = g_sortedPlayers[i];
             int old = p->GetPoints();
-            p->SetPoints(old + g_championshipPoints[i]); // 2026-12-24 (iteration 344): through the accessor. Previous lines: commit 6b33af1f.
+            p->SetPoints(old + g_championshipPoints[i]); // 2026-12-24 (iteration 344): through the accessor. Previous lines: commit fe3d8011.
         }
         qsort(g_sortedPlayers, count, 4, CompareBy1a54);
         for (int k = 0; k < g_sortedPlayerCount; k++) {

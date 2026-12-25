@@ -106,7 +106,7 @@ CityLight::CityLight(SceneNode* source, TextureCacheState* loader, Sprite* glowS
     name = source->name;
     glow = glowSprite;
     flare = flareSprite;
-    // 2026-12-24 (iteration 344): whole assignments, the matrix read without a pointer of our own: the int copy of y and the volatile store of the type (tagged) are gone. Previous lines: commit 6b33af1f.
+    // 2026-12-24 (iteration 344): whole assignments, the matrix read without a pointer of our own: the int copy of y and the volatile store of the type (tagged) are gone. Previous lines: commit fe3d8011.
     local = source->local;
     type = 5;
     local.position = source->position;

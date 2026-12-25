@@ -142,7 +142,7 @@ struct TD_Record {
     float topSpeed;                    // 0x5c
 };
 
-// 2026-12-24 (iteration 345): TD_Str (std::string stand-in) is gone. Previous lines: commit 0193fe7c.
+// 2026-12-24 (iteration 345): TD_Str (std::string stand-in) is gone. Previous lines: commit 21096e23.
 
 
 // ---- from group draft W5 ----
@@ -519,7 +519,7 @@ void TrackSelectMenu::Setup(MenuGame* game)
 
 // FUNCTION: RALLYTROPHY 0x442b20
 // 2026-12-24 (iteration 345): EXACT with std::string: the unit option is read through UseImperialUnits (as in ServiceMenu::Init), whose three inline
-// results give the symbols that the operand order of the last two terminator stores needs. Previous lines: commit 0193fe7c.
+// results give the symbols that the operand order of the last two terminator stores needs. Previous lines: commit 21096e23.
 // `float speed = info->length[k]; speed /= time * TD_MsPerHour;` Per rally: re-reads
 // data/tracks/track<n>/data/info.ini and fills the per-stage texts (length, record time, speeds, car class).
 // History: analysis/history/unk_441370.md

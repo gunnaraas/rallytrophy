@@ -42,7 +42,7 @@ int g_carsCreated;  // 0x508f60: number of cars created so far (1 << n marks the
 // original's store order comes out of those. Previous lines: commit 56a4a7e1.
 static const float kGlowSize = 0.008f;   // 0x004e1c38
 // 2026-12-24 (iteration 344): the names of the parts of the car model: constant arrays of this unit, which lie in .rdata in the order below (a string literal lies in .data).
-// The names are ours. Previous lines, with the literals in place: commit 7529a67e.
+// The names are ours. Previous lines, with the literals in place: commit ae1c7ca7.
 static const char kBodyName[] = "body";  // 0x4e1c3c
 static const char kBodyLodName[] = "body_lod";  // 0x4e1c44
 static const char kTrunkName[] = "trunk";  // 0x4e1c50
@@ -1366,7 +1366,7 @@ void* MaterialSprite::ScalarDelete(unsigned int flags)
 
 // ===== LoadCarIni (0x462350) =====
 
-// 2026-12-24 (iteration 345): the data in the order of the original. Previous place: commit f87e8a77.
+// 2026-12-24 (iteration 345): the data in the order of the original. Previous place: commit 2ab26e6c.
 // Keys of tire.ini (0x4fac70, 5 tyre sets x 9 keys).
 ConfigKey TireKeys[45] = {
     { "Tire0RollingResistance", CONFIG_FLOAT },
