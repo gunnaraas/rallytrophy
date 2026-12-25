@@ -35,11 +35,12 @@ int g_gameMenuTextIds[5] = {53, 54, 55, 56, 24};            // text ids of the f
 
 // ---- Group H1b ----
 // Layout constants of Frame (the original reads each from .rdata as a separate object: fld const; fmul scale).
-static const float H1b_titleX = 54.0f;       // 0x4e1540
-static const float H1b_titleY = 142.0f;      // 0x4e1544
+// 2026-12-24 (iteration 345): the constants of this file in the order the original has them in .rdata (0x4e1534..0x4e1548). Previous lines: commit e4b59d99.
 static const float H1b_firstY = 262.0f;      // 0x4e1534
 static const float H1b_step = 42.0f;         // 0x4e1538
 static const float H1b_backY = 610.0f;       // 0x4e153c
+static const float H1b_titleX = 54.0f;       // 0x4e1540
+static const float H1b_titleY = 142.0f;      // 0x4e1544
 
 
 // ---- from group draft H1c ----

@@ -23,6 +23,10 @@
 #include <string.h>
 #include <stddef.h>
 
+// 2026-12-24 (iteration 345): constants of this file (the literals 0.5f and 9.549296f have other places in .rdata). Previous lines: commit e4b59d99.
+static const float kClutchEngaged = 0.5f;        // 0x4e1ec0
+static const float kRadPerSecToRpm = 9.549296f;  // 0x4e1ec4
+
 // File-local view of the Game singleton (DAT_0056b0c8): the game.ini TorqueMultiplier (Game::torqueMultiplier in
 // unk_4303e0.h).
 // 2026-12-15 (iteration 200): the members of the former CarGameView now live in GameView (include/unk_481390.h):
@@ -557,7 +561,7 @@ void Drivetrain::Update(int driveType, float dt)
         wa = &p->spin;
         sum += *wa;
     }
-    if (clutch > 0.5f) {
+    if (clutch > kClutchEngaged) {
         if (gear == -1) {
             if (sum > 0)
                 sum = 0;
@@ -567,7 +571,7 @@ void Drivetrain::Update(int driveType, float dt)
         }
     }
     float r = IntegrateEngineSpeed(dt, sum * 0.5f) * 2;
-    if (clutch > 0.5f) {
+    if (clutch > kClutchEngaged) {
         if (gear == -1) {
             if (r > 0)
                 r = 0;
@@ -620,7 +624,7 @@ float Drivetrain::IntegrateEngineSpeed(float dt, float wheelSpeed)
             float e2 = endRatio * endRatio;
             inertia = (e2 * inertiaDriveShaft + g2 * gearInertia[gear + 1] + car->wheel[0].inertia * 2) * clutch / g2 + inertiaEngine;
         }
-        float drive = (1.0f - clutch) * engineTorque * 9.549296f;
+        float drive = (1.0f - clutch) * engineTorque * kRadPerSecToRpm;
         engineSpeed = drive * dt / inertia + (x - engineSpeed) * clutch + engineSpeed;
         if (*(unsigned int*)&engineSpeed & 0x80000000)
             engineSpeed = 0;

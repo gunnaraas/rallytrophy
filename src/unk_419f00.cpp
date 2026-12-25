@@ -15,9 +15,11 @@
 
 // 2026-12-24 (iteration 343): ColSrc is retired (nothing uses it). Previous lines: commit 8124cf5a.
 // 2026-12-24 (iteration 341): the throw is a std::runtime_error with a real std::string (ColString, ErrStr and ColLogicError are retired). Previous lines: commit 14e29c31.
-int g_colModelVertexCount;  // 0x508504
-int g_colModelTriangleCount;  // 0x508508
+// 2026-12-24 (iteration 345): the definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
+// from the last to the first. Previous lines: commit e4b59d99.
 int g_colModelIntCount;  // 0x50850c
+int g_colModelTriangleCount;  // 0x508508
+int g_colModelVertexCount;  // 0x508504
 
 // Raw view of a ColTri (0x40 bytes).
 struct ColTriRaw {

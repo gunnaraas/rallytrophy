@@ -254,7 +254,7 @@ void NetRace::Update(int dt)
                     m_players[i]->ApplyReceivedSamples(time);
                     if (time > 1000) {
                         int age = time - m_players[i]->samples.time;
-                        if (m_host && g_options.kickoutTime && age > g_kickoutLimits[g_options.kickoutTime - 1]) {
+                        if (m_host && g_options.kickoutTime && age > g_kickoutLimits[g_options.kickoutTime]) {
                             QueueRemoval((int)m_players[i]);
                         }
                         int ping = 0;
@@ -1588,7 +1588,8 @@ void NetRace::DrawEntry(float x, float y, int kind)
 // FUNCTION: RALLYTROPHY 0x4843d0
 // SYMBOL: _$E23
 
-extern const int g_kickoutLimits[6] = {500, 1000, 1500, 2000, 2500, 3000};  // 0x4e2428
+// 2026-12-24 (iteration 345): seven entries: 60000 at 0x4e2424 belongs to kickoutTime 0, and the index is kickoutTime itself. Previous lines: commit e4b59d99.
+extern const int g_kickoutLimits[7] = {60000, 500, 1000, 1500, 2000, 2500, 3000};  // 0x4e2424
 char g_randomName[36];  // 0x564718
 Player* g_gridPlayers[6];  // 0x56473c: grid order buffer
 int g_compareSplitColumn;  // 0x564754

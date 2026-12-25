@@ -102,7 +102,8 @@ void SoundSource::SetVolume(int v)
         }
         volume = v;
         if (is3D) {
-            rolloff = v * (1.0f / 127.0f);
+            // 2026-12-24 (iteration 345): the original divides (the constant has its own place in .rdata, 0x4e27b0: VC6 names an unrounded reciprocal differently). Previous lines: commit e4b59d99.
+            rolloff = v / 127.0f;
             baseMinDistance = nearDistance * rolloff + 0.001f;
             baseMaxDistance = farDistance * rolloff + 0.1f;
             flags |= SOUND_CHANGED_VOLUME | SOUND_CHANGED_DISTANCES;

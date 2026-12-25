@@ -35,14 +35,16 @@ void Tri3::Init(const float* a, const float* b, const float* c, const float* nor
     CopyBits(n, normal);
     d = -planeDist;
 }
-int g_projectedAxisY;  // 0x57b9c0
-int g_projectedAxisX;  // 0x57b9c4
+// 2026-12-24 (iteration 345): the definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
+// from the last to the first. Previous lines: commit e4b59d99.
+const float* g_otherTriangleA;  // 0x57b9d0
+const float* g_otherTriangleB;  // 0x57b9cc
 // Executable constants: 0x4e29b8 = float 1e-6, 0x4e29c0 = double zero,
 // 0x4e1b30 = double 9.999999747378752e-6; 0x4e1344 holds the empty string.
 extern const int g_triangleEpsilonBits;  // 0x4e29b8
 const float* g_otherTriangleC;  // 0x57b9c8
-const float* g_otherTriangleB;  // 0x57b9cc
-const float* g_otherTriangleA;  // 0x57b9d0
+int g_projectedAxisX;  // 0x57b9c4
+int g_projectedAxisY;  // 0x57b9c0
 static __forceinline int FloatBits(float f) { return *(int*)&f; }
 static __forceinline float Dot(const float* a,const float* b) {return (a[2]*b[2]+a[1]*b[1])+a[0]*b[0];}
 // Same dot as an accumulated sum (z, then y, then x); VC6 orders the x87 operands of its products differently.

@@ -267,7 +267,8 @@ void AIDriver::Update(float dt, int local)
             if (time > 10000) {
                 inStartPhase = 0;
             } else {
-                startBlend = time * 0.0001f;
+                // 2026-12-24 (iteration 345): the original divides (the constant has its own place in .rdata, 0x4e27b4: VC6 names an unrounded reciprocal differently). Previous lines: commit e4b59d99.
+                startBlend = time / 10000.0f;
             }
         }
         float steer = ComputeSteer();
@@ -1747,7 +1748,8 @@ void AIDriver::UpdateWander()
     int difficulty = g_options.difficulty;
     if (steerWander == steerWanderTarget) {
         int n = g_aiWander[difficulty].steer;
-        steerWanderTarget = (rand() % (2 * n) - n) * 0.01f + 1.0f;
+        // 2026-12-24 (iteration 345): the original divides (the constant has its own place in .rdata, 0x4e15c8: VC6 names an unrounded reciprocal differently). Previous lines: commit e4b59d99.
+        steerWanderTarget = (rand() % (2 * n) - n) / 100.0f + 1.0f;
     } else if (steerWanderTarget > steerWander) {
         steerWander += 0.0001f;
     } else {
@@ -1755,7 +1757,7 @@ void AIDriver::UpdateWander()
     }
     if (throttleWander == throttleWanderTarget) {
         int n = g_aiWander[difficulty].throttle;
-        throttleWanderTarget = (rand() % (2 * n) - n) * 0.01f + 1.0f;
+        throttleWanderTarget = (rand() % (2 * n) - n) / 100.0f + 1.0f;
     } else if (throttleWanderTarget > throttleWander) {
         throttleWander += 0.0001f;
     } else {

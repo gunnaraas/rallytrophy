@@ -30,7 +30,16 @@
 
 // ---- Group A1 ----
 // Layout constants of the constructor (the original reads each from .rdata; sums are not folded).
+// 2026-12-24 (iteration 345): the constants of this file in the order the original has them in .rdata (0x4e17d8..0x4e17fc). Previous lines: commit e4b59d99.
+static const float A3_TOP = 262.0f;          // 0x4e17d8: first row y
+static const float A3_PITCH = 42.0f;         // 0x4e17dc: row pitch
+static const float A4_TITLE_X = 54.0f;   // 0x4e17e0
+static const float A4_TITLE_Y = 142.0f;  // 0x4e17e4
+static const float A3_BACKY = 610.0f;        // 0x4e17e8: Back row y
+static const float A3_X = 54.0f;             // 0x4e17ec: name column x
 static const float A1_NameX = 381.0f;      // 0x4e17f0
+static const float A3_ARROWX = 762.0f;       // 0x4e17f4: arrow column x
+static const float A4_ICONS = 64.0f;   // icon cells (the grid is 4 x 16) (0x4e17f8)
 #define A1_NameXAdd 58.0f    // 0x4e14c4
 // A1_RowY is A3_TOP: one static serves both groups (iteration 188).
 // A1_RowStep is A3_PITCH: one static serves both groups (iteration 188).
@@ -46,11 +55,6 @@ int g_continueBackTextIds[3] = {148, 23, 24};  // 0x4f8f18: ?, Continue, Back
 // ---- from group draft X3 ----
 // 2026-12-15 (iteration 203): A3_Point is HudPointOut in include/hud_prims.h.
 // 2026-12-15 (iteration 203): A3_Rect is HudRectNew in include/hud_prims.h.
-static const float A3_X = 54.0f;             // 0x4e17ec: name column x
-static const float A3_ARROWX = 762.0f;       // 0x4e17f4: arrow column x
-static const float A3_BACKY = 610.0f;        // 0x4e17e8: Back row y
-static const float A3_TOP = 262.0f;          // 0x4e17d8: first row y
-static const float A3_PITCH = 42.0f;         // 0x4e17dc: row pitch
 
 
 // ---- from group draft X4 ----
@@ -59,11 +63,8 @@ static const float A3_PITCH = 42.0f;         // 0x4e17dc: row pitch
 // 2026-12-15 (iteration 203): A4_WarpPoint is WarpPoint in include/hud_prims.h.
 // 2026-12-24 (iteration 340): the std::string stand-in A4_Str is gone (Run uses std::string). Previous lines: commit 1742f9c1.
 // Constants the original reads from .rdata as separate objects.
-static const float A4_ICONS = 64.0f;   // icon cells (the grid is 4 x 16)
 #define A4_ONE 1.0f
 // A4_ARROW_X is A3_ARROWX: one static serves both groups (iteration 188).
-static const float A4_TITLE_X = 54.0f;   // 0x4e17e0
-static const float A4_TITLE_Y = 142.0f;  // 0x4e17e4
 // The player profile global DAT_00501300: the six default names are 30-byte slots at +0x38 (0x501338), the six icon
 // indices follow at +0xec (0x5013ec) and the row count is the dword at +0x34. Run writes names and icons back through
 // this one array (separate externs let VC6 turn the icon copy into a rep movs).
@@ -514,7 +515,7 @@ void PlayerNameMenu::BuildRects()
     b.x = A3_X + 200.0f;
     a.x = A3_X;
     a.y = A3_BACKY - 10.0f;
-    b.y = A3_BACKY + 42.0f;
+    b.y = A3_BACKY + A3_PITCH;
     rect = new UIRect(a, b);
     m_items.push_back(rect);
     for (i = 0; i < rowCount; i++) {
@@ -571,10 +572,10 @@ void PlayerNameMenu::SetupLabels()
 {
     rowCount = g_options.playerCount;
     labels[6].text = GetText(g_continueBackTextIds[1]);
-    labels[6].x = g_screenScaleX * 54.0f;
-    labels[6].y = (rowCount * 42.0f + 262.0f) * g_screenScaleY;
+    labels[6].x = A3_X * g_screenScaleX;
+    labels[6].y = (rowCount * A3_PITCH + A3_TOP) * g_screenScaleY;
     labels[7].text = GetText(g_continueBackTextIds[2]);
-    labels[7].x = g_screenScaleX * 54.0f;
+    labels[7].x = A3_X * g_screenScaleX;
     labels[7].y = A3_BACKY * g_screenScaleY;
     blinkTick = timeGetTime();
 }

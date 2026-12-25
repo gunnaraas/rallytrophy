@@ -1,7 +1,7 @@
 # Linking the whole program
 
-**2026-12-24, iteration 345:** 157 C++ and 4 C units as in the original (`analysis/units.csv`), 2109 of 2111 functions exact, 18 stand-ins (16 alias, 2 folded).
-.rdata 65705 of 65854 bytes, .data 86167 of 86191, .data with .bss 596456 (original 596584 without page rounding); with the function order forced, 4 distance
+**2026-12-24, iteration 346:** 157 C++ and 4 C units as in the original (`analysis/units.csv`), 2109 of 2111 functions exact, 18 stand-ins (16 alias, 2 folded).
+.rdata 65721 of 65854 bytes, .data 86167 of 86191, .data with .bss 596264 (original 596584 without page rounding); with the function order forced, 4 distance
 differences (+16 and -32 bytes). Start and `setup` of this link: same screenshots and same files opened as the original. Numbers further down are older where they differ.
 
 State of 2026-12-24 (iteration 341, part 2: 2108 of 2110 functions exact). Repeat with `python3 -I tools/link.py` (25 s, after
@@ -238,3 +238,46 @@ Each data item of ours was put beside its address in the original, object by obj
 - Stage::LoadConfig: with the key tables where the original has them (all but the flare keys behind the function), it is exact with 7, 12, 56 or 57 more symbols in front (so 7 or 8 fewer should do the same: the rule counts mod 64, not compiled). With the tables in front of it no number of symbols makes it exact.
 - The 5 ordered places and the 44 + 13 functions out of order are unchanged.
 - .rdata: 53 bytes too few now (it was 5 while the layout values and tables lay in the wrong sections and hid each other); not traced yet.
+
+## Update 2026-12-24 (iteration 345, second part): how the original was compiled and linked
+
+| | original | before | now |
+|---|---:|---:|---:|
+| public .bss items in the original's order | 209 | 98 | 209 |
+| public .data items in order | 154 | 148 | 152 |
+| .data with .bss (true size 596584) | 598016, rounded | 596456 | 596264 |
+| .rdata | 65854 | 65705 | 65721 |
+| runtime members in order | 145 | 129 | 137 |
+| places where the distance changes, by units / ordered | 0 | 137 / 4 | 125 / 4 |
+
+**The original was compiled with a precompiled header (/Yc and /Yu).** VC6 lays out variables without an initialiser in two ways (tested with small sources):
+
+- without a precompiled header, and with /YX: by a hash of the name. Definitions, uses and linkage have no influence. C files are always so (gcdkeys.c: its names are ours, so its order is not right);
+- with /Yu: from the last to the first, by the first use or definition of the variable in the file. The original has this order. The constructors prove it: the initialisers of the HUD positions of unk_4856e0.cpp run against the addresses.
+- Variables written `= 0` come behind these, in the order of definition (seven in winmain.cpp, behind `std::_Ios_init`).
+
+So the addresses in .bss give the order of the definitions in the original's files, and `match.py` now makes a real precompiled header of each file's leading `#include` lines. All matches held but one symbol-count tie.
+
+**What was in the precompiled header.** `#pragma hdrstop` in a source ends the precompiled part. Two things tell that a header was outside:
+
+- its static tables are in the object although nothing reads them (VC6 drops them if the header is precompiled): the editor's icon tables;
+- its inline and implicit members stand behind the first function that needs them, not behind the ctype guard. In unk_472c90, unk_46fdf0, unk_441370, unk_4303e0 and unk_40c790 that is the unit's own header or that of its base class.
+
+**The units from 0x4a4c20 on were a static library.** LINK puts everything from libraries behind the last .obj. In the original the call thunks of mss32.dll and dinput8.dll and the 22 DirectX GUIDs (0x4e27d0) stand in the middle, so what follows them came from a
+library too. With `engine.lib` (39 objects) on the command line behind mss32, dinput8 and binkw32, the thunks and all 39 units fall into the original's order. link.py does this now.
+
+**Float constants.** VC6 names a literal by its 80-bit value. `x / 1000.0f` becomes a multiplication by the unrounded reciprocal, which is another constant than `0.001f` with the same four bytes. So two places for one value mean a division, or a named constant. Named constants
+of a file form one block in front of its literals and vtables. 15 divisions and about 20 named constants were found this way.
+
+**Objects with an empty constructor and destructor.** The eleven `g_unusedPoint` of unk_40c790.cpp did not exist: their initialisers belong to the eleven water and river values at 0x5083e8. In winmain_preinit.cpp the same holds for `g_screenScaleX` / `g_screenScaleY`, which are one
+Vec2 in the original. With `g_screenScale.x` / `.y` everywhere all but four functions stay exact: LobbyScreen::Draw 0x43b1d0, ReplayMenu::DrawField 0x44c580, GameScreen1E9C::Setup 0x42c400 and DrawRanking 0x42ddc0, which differ in what is expanded of std::string.
+
+**Function order.** For all but four of the misplaced functions our object of the right unit holds the same body, so no use of a template is missing or too many. What is left is the choice among folded bodies, which follows from the whole list, and the
+place behind or in front of the guard in config.cpp, sound.cpp and unk_45e480.cpp. The four: SoundLayer's constructor and destructor (0x464a90) and two members of ConfigValue (0x4096e0, 0x409720) lie behind the unit border of units.csv.
+
+**Still open**
+
+- .rdata, 133 bytes: about 30 for an import of `GetSystemTimeAsFileTime` (probably the runtime's clock(), a guess); 76 are constants of functions the linker threw away (particle emitters around 0x4e2290..0x4e2327); the rest are separate places of equal values.
+- .data, 24 bytes. .bss, 320 bytes: 260 unread at 0x564614, 72 at 0x508c18.
+- The guard bytes of TextColors (0x508be4) stand in front of all ten colours, ours between them.
+- Ordered link: 0x495640 (an empty function the original does not fold), `AddTailCall` 0x4aed60 (string stand-ins of Car::Car). The thunk 0x4a4b06 is right in the link by units; /ORDER moves it to the end.

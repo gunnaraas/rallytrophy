@@ -16,9 +16,31 @@
 #include "unk_458700.h"           // InputExponents
 
 // 2026-12-19 (iteration 275): Zeroed403190 is DebugOverlay (previous line `Zeroed403190 DAT_0056aeb0;`: commit 495f1c4).
+// 2026-12-24 (iteration 345): the definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
+// from the last to the first. Previous lines: commit e4b59d99.
+int g_frameLimiterReady;  // 0x56b0f4
+int g_frameLimitOvershoot;  // 0x56b0f0
+int g_frameLimitDebt;  // 0x56b0ec
+unsigned char g_productKeyBlob[20];  // 0x56b0d8
+int g_raceLoopTime;  // 0x56b0d0
+HWND g_gameWindow;  // 0x56b0cc
+Game* g_game;  // 0x56b0c8
+CommandLine* g_commandLine;  // 0x56b0c4
+MouseInput* g_mouseInput;  // 0x56b0c0
+T_56b0bc* g_keyboardInput;  // 0x56b0bc
+NetSession* g_netSession;  // 0x56b0b8
+ControllerInput* g_controllerInput;  // 0x56b0b4
+T_56b0b0* g_soundSystem;  // 0x56b0b0
+RenderDevice* g_renderDevice;  // 0x56b0ac
+HKEY g_registryKey;  // 0x56b0a8
 DebugOverlay g_debugOverlay;  // 0x56aeb0
+// 2026-12-24 (iteration 345): a stand-in. In .bss exactly g_screenScaleX / Y lie between the pool and the overlay, whose initialisers stand on both
+// sides of this one, so the original has one Vec2 there (analysis/linking.md). Four functions with string stand-ins are not exact with it yet.
 Vec3 g_unusedPoint;                // empty constructor and destructor
+float g_screenScaleY;  // 0x56aeac
+float g_screenScaleX;  // 0x56aea8
 ParticlePool g_particlePool;  // 0x56ae90
+char g_productKey[20];  // 0x56ae78
 
 // FUNCTION: RALLYTROPHY 0x4a1760
 // SYMBOL: _$E21
@@ -95,24 +117,6 @@ float g_resetTimeOutOfTrack = 2.0f;  // 0x501520
 float g_resetTimeIllegal1 = 2.0f;  // 0x501524
 float g_resetTimeIllegal2 = 0.1f;  // 0x501528
 LARGE_INTEGER g_performanceFrequency = {1000};  // 0x501530
-char g_productKey[20];  // 0x56ae78
-float g_screenScaleX;  // 0x56aea8
-float g_screenScaleY;  // 0x56aeac
-HKEY g_registryKey;  // 0x56b0a8
-RenderDevice* g_renderDevice;  // 0x56b0ac
-T_56b0b0* g_soundSystem;  // 0x56b0b0
-ControllerInput* g_controllerInput;  // 0x56b0b4
-NetSession* g_netSession;  // 0x56b0b8
-T_56b0bc* g_keyboardInput;  // 0x56b0bc
-MouseInput* g_mouseInput;  // 0x56b0c0
-CommandLine* g_commandLine;  // 0x56b0c4
-Game* g_game;  // 0x56b0c8
-HWND g_gameWindow;  // 0x56b0cc
-int g_raceLoopTime;  // 0x56b0d0
-unsigned char g_productKeyBlob[20];  // 0x56b0d8
-int g_frameLimitDebt;  // 0x56b0ec
-int g_frameLimitOvershoot;  // 0x56b0f0
-int g_frameLimiterReady;  // 0x56b0f4
 // FUNCTION: RALLYTROPHY 0x4a1820
 // Decodes the stored product key into "XXXX-XXXX-XXXX-XXXX".
 const char* GetProductKey(void)

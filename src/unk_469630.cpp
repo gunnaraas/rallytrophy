@@ -460,7 +460,7 @@ void Car::DrawGauges()
     int ih = g_renderDevice->m_height;
     fh = (float)ih;
     sx = fw / 1024.0f;
-    sy = fh / 768.0f;
+    sy = fh * (1.0f / 768.0f); // 2026-12-24 (iteration 345): the shared literal 0x4e1354. Previous lines: commit e4b59d99.
     pos[0].x = pos[3].x = sx * dashPos.x;
     pos[1].x = pos[2].x = (dashPos.x + 256.0f) * sx;
     pos[0].y = pos[1].y = sy * dashPos.y;

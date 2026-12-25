@@ -13,9 +13,11 @@
 
 
 
-std::vector<Vector3> g_unusedVector; // element type unknown: has an empty destructor; Vector3 reproduces the code [0x569e48]
-AxisCalibration g_axisRanges[3];  // 0x569e30
-AxisCalibration g_rotationAxisRanges[3];  // 0x569e18
+// 2026-12-24 (iteration 345): the definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
+// from the last to the first. Previous lines: commit e4b59d99.
+char g_playerNameSuffix[4];  // 0x569e6c: appended after each player name, always empty
+int g_enumeratedPlayer;  // 0x569e68: player being enumerated
+int g_deviceCount;  // 0x569e64: devices collected by CollectDevice
 
 // Compiler-generated $E initialisers (construct, then atexit the destructor) of the three globals above.
 
@@ -113,18 +115,18 @@ ConfigKey g_inputKeys[14] = {   // 0x500130
 int g_inputBufferSize = 8;   // 0x5001a0
 int g_axisMinValue = -1000;   // 0x5001a4
 int g_axisMaxValue = 1000;   // 0x5001a8
-DeviceInstance g_candidateInstances[32];  // 0x565510: instance data of the candidates
-IDirectInputDevice8A* g_candidateDevices[32];  // 0x569d90: their devices
-int g_deviceMapped;  // 0x569e10: a device was mapped for this player
-bool g_inputIniLoaded;  // 0x569e58
-bool g_configureUiInGame;  // 0x569e59: configure UI drawn by the game (windowed)
-bool g_forceDigitalSteering;  // 0x569e5a: input.ini
-bool g_overrideRanges;  // 0x569e5b: input.ini
-IDirectInput8A* g_directInput;  // 0x569e5c
 int g_candidateCount;  // 0x569e60: unmapped candidates seen by MapDevice
-int g_deviceCount;  // 0x569e64: devices collected by CollectDevice
-int g_enumeratedPlayer;  // 0x569e68: player being enumerated
-char g_playerNameSuffix[4];  // 0x569e6c: appended after each player name, always empty
+IDirectInput8A* g_directInput;  // 0x569e5c
+bool g_overrideRanges;  // 0x569e5b: input.ini
+bool g_forceDigitalSteering;  // 0x569e5a: input.ini
+bool g_configureUiInGame;  // 0x569e59: configure UI drawn by the game (windowed)
+bool g_inputIniLoaded;  // 0x569e58
+std::vector<Vector3> g_unusedVector; // element type unknown: has an empty destructor; Vector3 reproduces the code [0x569e48]
+AxisCalibration g_axisRanges[3];  // 0x569e30
+AxisCalibration g_rotationAxisRanges[3];  // 0x569e18
+int g_deviceMapped;  // 0x569e10: a device was mapped for this player
+IDirectInputDevice8A* g_candidateDevices[32];  // 0x569d90: their devices
+DeviceInstance g_candidateInstances[32];  // 0x565510: instance data of the candidates
 extern const GUID IID_IDirectInput8A;   // IID_IDirectInput8A [0x4e2920]
 extern GUID g_applicationGuid;   // the game's action-map GUID [0x5012d0]
 void TraceAxisGuid(const GUID* type);
@@ -1329,19 +1331,4 @@ void ControllerInput::DrawConfigImage()
 // SYMBOL: ?erase@?$vector@UInputDevice@@V?$allocator@UInputDevice@@@std@@@std@@QAEPAUInputDevice@@PAU3@0@Z
 // std::vector<InputDevice>::erase(first, last) (from Init's resize(0))
 
-// The names and values of the DirectX 8 SDK (see the end of unk_4843e0.cpp).
-const GUID GUID_Friction = {0x13541c2a, 0x8e33, 0x11d0, {0x9a, 0xd0, 0x00, 0xa0, 0xc9, 0xa0, 0x6e, 0x35}};  // 0x4e2840
-const GUID GUID_Spring = {0x13541c27, 0x8e33, 0x11d0, {0x9a, 0xd0, 0x00, 0xa0, 0xc9, 0xa0, 0x6e, 0x35}};  // 0x4e2850
-const GUID GUID_SawtoothDown = {0x13541c26, 0x8e33, 0x11d0, {0x9a, 0xd0, 0x00, 0xa0, 0xc9, 0xa0, 0x6e, 0x35}};  // 0x4e2860
-const GUID GUID_SawtoothUp = {0x13541c25, 0x8e33, 0x11d0, {0x9a, 0xd0, 0x00, 0xa0, 0xc9, 0xa0, 0x6e, 0x35}};  // 0x4e2870
-const GUID GUID_Triangle = {0x13541c24, 0x8e33, 0x11d0, {0x9a, 0xd0, 0x00, 0xa0, 0xc9, 0xa0, 0x6e, 0x35}};  // 0x4e2880
-const GUID GUID_Sine = {0x13541c23, 0x8e33, 0x11d0, {0x9a, 0xd0, 0x00, 0xa0, 0xc9, 0xa0, 0x6e, 0x35}};  // 0x4e2890
-const GUID GUID_Square = {0x13541c22, 0x8e33, 0x11d0, {0x9a, 0xd0, 0x00, 0xa0, 0xc9, 0xa0, 0x6e, 0x35}};  // 0x4e28a0
-const GUID GUID_ConstantForce = {0x13541c20, 0x8e33, 0x11d0, {0x9a, 0xd0, 0x00, 0xa0, 0xc9, 0xa0, 0x6e, 0x35}};  // 0x4e28b0
-const GUID GUID_RzAxis = {0xa36d02e3, 0xc9f3, 0x11cf, {0xbf, 0xc7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00}};  // 0x4e28c0
-const GUID GUID_RyAxis = {0xa36d02f5, 0xc9f3, 0x11cf, {0xbf, 0xc7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00}};  // 0x4e28d0
-const GUID GUID_RxAxis = {0xa36d02f4, 0xc9f3, 0x11cf, {0xbf, 0xc7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00}};  // 0x4e28e0
-const GUID GUID_ZAxis = {0xa36d02e2, 0xc9f3, 0x11cf, {0xbf, 0xc7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00}};  // 0x4e28f0
-const GUID GUID_YAxis = {0xa36d02e1, 0xc9f3, 0x11cf, {0xbf, 0xc7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00}};  // 0x4e2900
-const GUID GUID_XAxis = {0xa36d02e0, 0xc9f3, 0x11cf, {0xbf, 0xc7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00}};  // 0x4e2910
-const GUID IID_IDirectInput8A = {0xbf798030, 0x483a, 0x4da2, {0xaa, 0x99, 0x5d, 0x64, 0xed, 0x36, 0x97, 0x00}};  // 0x4e2920
+// 2026-12-24 (iteration 345): the GUIDs of dinput8.h are in src/dxguid.cpp. Previous lines: commit e4b59d99.

@@ -9,6 +9,8 @@
 #include "unk_401000.h"
 #include "unk_4654f0.h"
 
+// 2026-12-24 (iteration 345): 0x4e1334 is read by this function group only, so it is a named constant, not the shared literal. Previous lines: commit e4b59d99.
+static const float kByteUnit = 1.0f / 255.0f;    // 0x004e1334
 static const float kSteerUnit = 1.0f / 127.0f;   // 0x004e1338
 
 static __forceinline int RoundF(float v)
@@ -137,7 +139,7 @@ void RecPool::Push(Car* car, int clock)
 // FUNCTION: RALLYTROPHY 0x401610
 float __cdecl Lerp8(float t, BYTE a, BYTE b)
 {
-    return (b * (1.0f / 255.0f) - a * (1.0f / 255.0f)) * t + a * (1.0f / 255.0f);
+    return (b * kByteUnit - a * kByteUnit) * t + a * kByteUnit;
 }
 
 // FUNCTION: RALLYTROPHY 0x401650

@@ -5,14 +5,16 @@
 #include "rallytrophy.h"
 #include "mouse_cursor.h"
 
-HHOOK g_mouseHook;  // 0x57ba08
-int g_mouseHookUsers;  // 0x57ba0c
-int g_leftButtonDown;  // 0x57ba10
-int g_leftButtonReleased;  // 0x57ba14
-int g_rightButtonDown;  // 0x57ba18
-int g_rightButtonReleased;  // 0x57ba1c
-int g_leftButtonPressed;  // 0x57ba20
+// 2026-12-24 (iteration 345): the definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
+// from the last to the first. Previous lines: commit e4b59d99.
 int g_rightButtonPressed;  // 0x57ba24
+int g_leftButtonPressed;  // 0x57ba20
+int g_rightButtonReleased;  // 0x57ba1c
+int g_rightButtonDown;  // 0x57ba18
+int g_leftButtonReleased;  // 0x57ba14
+int g_leftButtonDown;  // 0x57ba10
+int g_mouseHookUsers;  // 0x57ba0c
+HHOOK g_mouseHook;  // 0x57ba08
 
 extern LRESULT CALLBACK MouseHookProc(int code, WPARAM message, LPARAM data);
 

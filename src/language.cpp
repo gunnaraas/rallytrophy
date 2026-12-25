@@ -80,17 +80,19 @@ ConfigKey g_languageKeys[61] = {   // 0x4f2598
     { "LanguageInitials20", CONFIG_STRING },
     { "LanguageId20", CONFIG_INT },
 };
-char g_textLine[0x400];  // 0x5070e0
-char* g_texts[0x1a3];  // 0x5074e0
-int g_currentLanguage;  // 0x507b6c
-int g_languageIds[20];  // 0x507b70
-int g_languageCount;  // 0x507e40
+// 2026-12-24 (iteration 345): the definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
+// from the last to the first. Previous lines: commit e4b59d99.
 int g_textsLoaded;  // 0x507e44
+int g_languageCount;  // 0x507e40
+std::string g_languageNames[20];  // 0x507d00
+std::string g_languageInitials[20];  // 0x507bc0
+int g_languageIds[20];  // 0x507b70
+int g_currentLanguage;  // 0x507b6c
 
 // 2026-12-24 (units): in front of the functions, as their initialisers 0x404c80..0x404d40 show. They stood behind them until
 // LoadLanguageList had its `number` local.
-std::string g_languageNames[20];  // 0x507d00
-std::string g_languageInitials[20];  // 0x507bc0
+char* g_texts[0x1a3];  // 0x5074e0
+char g_textLine[0x400];  // 0x5070e0
 
 // Compiler-generated static-init stubs of the two arrays above (vector ctor, atexit vector dtor);
 // the dummy declarations only anchor the match markers.

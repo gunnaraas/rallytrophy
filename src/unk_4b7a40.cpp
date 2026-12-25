@@ -6,8 +6,10 @@
 #include "unk_4b7a40.h"
 #include "view_frustum.h"           // 2026-12-20 (iteration 283): the culling frustum
 
-DrawQueue g_drawQueue;  // 0x57bda0
+// 2026-12-24 (iteration 345): the definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
+// from the last to the first. Previous lines: commit e4b59d99.
 DrawContext* g_drawContext;  // 0x581de4
+DrawQueue g_drawQueue;  // 0x57bda0
 int g_drawStamp = 1;  // 0x502470: number of the current draw pass
 
 // 2026-12-24 (iteration 341): DrawItem (unused) is retired. Previous lines: commit 14e29c31.

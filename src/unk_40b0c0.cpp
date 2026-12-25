@@ -176,7 +176,8 @@ void TrailQueue::Draw(int now)
             } else {
                 int age = now - t;
                 if (age < 500) {
-                    float scaled = (float)age * 0.002f; // original: (age * 0.002) * 255, VC6 regroups the one-liner
+                    // 2026-12-24 (iteration 345): the original divides (the constant has its own place in .rdata, 0x4e13b0: VC6 names an unrounded reciprocal differently). Previous lines: commit e4b59d99.
+                    float scaled = (float)age / 500.0f; // original: (age * 0.002) * 255, VC6 regroups the one-liner
                     scaled = scaled * 255.0f;
                     int a = TrailFloatToInt(scaled);
                     BYTE alpha = (BYTE)a;
@@ -186,7 +187,7 @@ void TrailQueue::Draw(int now)
                 }
                 else if (age > 0x1194)
                 {
-                    float scaled = (float)(age - 0x1194) * 0.002f;
+                    float scaled = (float)(age - 0x1194) / 500.0f;
                     scaled = scaled * 255.0f;
                     int delta = TrailFloatToInt(scaled);
                     // 2026-12-19 (iteration 277): Color::a (previous line `((BYTE*)&color[k])[3] = (BYTE)(0xff - delta);`: commit f85f30c).

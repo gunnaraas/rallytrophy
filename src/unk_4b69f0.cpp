@@ -5,8 +5,10 @@
 #include "unk_41c390.h"
 #include "unk_40c280.h"
 int g_messageLoopRunning = 1;  // 0x50243c
-MSG g_message;  // 0x57b9d8
+// 2026-12-24 (iteration 345): the definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
+// from the last to the first. Previous lines: commit e4b59d99.
 char g_quitRequested;  // 0x57b9f4
+MSG g_message;  // 0x57b9d8
 // FUNCTION: RALLYTROPHY 0x4b69f0
 // 2026-12-24 (iteration 341): the argument is the RenderDevice (m_active, was a raw offset). Previous lines: commit a8c87605.
 int __cdecl PumpMessages(int wait)

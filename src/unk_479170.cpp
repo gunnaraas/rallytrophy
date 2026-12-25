@@ -16,18 +16,20 @@
 static ParticleCar* s_car;   // 0x563f40
 static ParticleBody* s_body; // 0x563f3c
 #endif
-static Wheel* s_wheel;   // 0x563f40
-static CarBody* s_body; // 0x563f3c
+// 2026-12-24 (iteration 345): the definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
+// from the last to the first. Previous lines: commit e4b59d99.
+static int s_tablesReady;  // 0x563f44
 
-extern const float g_particleCellSizes[]; // quad width per sprite row 0x11..0x15: 0.0625, 0.0625, 0.125, 0.0625, 0.125 [0x4e2178]
 
 // Per sprite row 0x11..0x15: velocity damping base per second, fade-in fraction.
 static const float DAMP_BASE[5] = { 0.5f, 0.5f, 0.35f, 0.5f, 0.3f }; // 0x4e2150
 static const float FADE_AT[5] = { 0.1f, 0.1f, 0.1f, 0.1f, 0.25f };    // 0x4e2164
+extern const float g_particleCellSizes[5] = {0.0625f, 0.0625f, 0.125f, 0.0625f, 0.125f};  // 0x4e2178: quad width per sprite row 0x11..0x15
 
-static int s_tablesReady;  // 0x563f44
-static float s_fadeOut[5]; // 0x563f14: 1 / (1 - FADE_AT)
+static Wheel* s_wheel;   // 0x563f40
+static CarBody* s_body; // 0x563f3c
 static float s_fadeIn[5];  // 0x563f28: 1 / FADE_AT
+static float s_fadeOut[5]; // 0x563f14: 1 / (1 - FADE_AT)
 
 // FUNCTION: RALLYTROPHY 0x479170
 CarEmitterB::CarEmitterB()
@@ -238,9 +240,37 @@ void CarEmitterB::Render(RenderDevice* device, Camera* camera)
 }
 
 // Core 1 thresholds (the guarded function statics below are 1 / (hi - lo)).
-static const float C1_SLIP_LO = 1.0f, C1_SLIP_HI = 4.0f;      // 0x4e218c, 0x4e2190
-static const float C1_SPEED_LO = 5.0f, C1_SPEED_HI = 40.0f;   // 0x4e2194, 0x4e2198
-static const float C1_SLIP2_LO = 4.0f, C1_SLIP2_HI = 35.0f;   // 0x4e219c, 0x4e21a0
+// 2026-12-24 (iteration 345): the constants of this file in the order the original has them in .rdata (0x4e218c..0x4e2204). Previous lines: commit e4b59d99.
+static const float C1_SLIP_LO = 1.0f;  // 0x4e218c
+static const float C1_SLIP_HI = 4.0f;  // 0x4e2190
+static const float C1_SPEED_LO = 5.0f;  // 0x4e2194
+static const float C1_SPEED_HI = 40.0f;  // 0x4e2198
+static const float C1_SLIP2_LO = 4.0f;  // 0x4e219c
+static const float C1_SLIP2_HI = 35.0f;  // 0x4e21a0
+static const float C2_lo0 = 1.0f;  // 0x4e21a4
+static const float C2_hi0 = 4.0f;  // 0x4e21a8
+static const float C2_lo1 = 5.0f;  // 0x4e21ac
+static const float C2_hi1 = 40.0f;  // 0x4e21b0
+static const float C2_lo2 = 4.0f;  // 0x4e21b4
+static const float C2_hi2 = 35.0f;  // 0x4e21b8
+static const float C3_lo0 = 1.0f;  // 0x4e21bc
+static const float C3_hi0 = 4.0f;  // 0x4e21c0
+static const float C3_lo1 = 5.0f;  // 0x4e21c4
+static const float C3_hi1 = 30.0f;  // 0x4e21c8
+static const float C3_lo2 = 1.0f;  // 0x4e21cc
+static const float C3_hi2 = 5.0f;  // 0x4e21d0
+static const float F4_lo0 = 1.0f;  // 0x4e21d4
+static const float F4_hi0 = 5.0f;  // 0x4e21d8
+static const float F4_lo1 = 5.0f;  // 0x4e21dc
+static const float F4_hi1 = 30.0f;  // 0x4e21e0
+static const float F4_lo2 = 2.0f;  // 0x4e21e4
+static const float F4_hi2 = 8.0f;  // 0x4e21e8
+static const float F5_lo0 = 1.0f;  // 0x4e21ec
+static const float F5_hi0 = 4.0f;  // 0x4e21f0
+static const float F5_lo1 = 2.0f;  // 0x4e21f4
+static const float F5_hi1 = 30.0f;  // 0x4e21f8
+static const float F5_lo2 = 1.0f;  // 0x4e21fc
+static const float F5_hi2 = 4.0f;  // 0x4e2200
 
 // local point -> world: point * rotation (rows at matrix) + trans, a hand-written x87 block in the original
 // asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
@@ -329,7 +359,8 @@ float CarEmitterB::SpawnCore1(float scale, float age)
         total = 256;
     }
     float count = (float)total;
-    float ratio = count * 0.003921568859f;
+    // 2026-12-24 (iteration 345): the original divides (the constant has its own place in .rdata, 0x4e200c: VC6 names an unrounded reciprocal differently). Previous lines: commit e4b59d99.
+    float ratio = count / 255.0f;
     if (!((rand() & 0xff) < total / 2)) {
         return ratio;
     }
@@ -399,20 +430,20 @@ float CarEmitterB::SpawnCore1(float scale, float age)
 static const float kInv32767 = 1.0f / 32767.0f;
 
 // Core 2 constants (.rdata 0x4e21a4..0x4e21b8, 0x4e222c..0x4e2240).
-static const float C2_lo0 = 1.0f, C2_hi0 = 4.0f, C2_lo1 = 5.0f, C2_hi1 = 40.0f, C2_lo2 = 4.0f, C2_hi2 = 35.0f;
-#define C_inv255 (1.0f / 255.0f)                      // 0x4e200c
-static const float C_inv512 = 1.0f / 512.0f;                      // 0x4e222c
-static const float C_spinScale = 1.0f / 10240.0f;                 // 0x4e2230
+// 2026-12-24 (iteration 345): cores 2 and 3 read the shared literals of the other cores, so these are macros; 1 / 255 is a division in every core. Previous lines: commit e4b59d99.
+#define C_inv512 (1.0f / 512.0f)                      // 0x4e222c
+#define C_spinScale (1.0f / 10240.0f)                 // 0x4e2230
 #define C_jit 9.1552734375e-5f                      // 0x4e2234
 #define C_off (1.0f / 2560.0f)                        // 0x4e2238
-static const float C2_mixB = 0.00207031239f, C2_mixA = 0.00175781245f; // 0x4e223c, 0x4e2240
+#define C2_mixB 0.00207031239f                      // 0x4e223c
+#define C2_mixA 0.00175781245f                      // 0x4e2240
 
 
 // Core 3 constants (.rdata 0x4e21bc..0x4e21d0, 0x4e2244..0x4e2250).
-static const float C3_lo0 = 1.0f, C3_hi0 = 4.0f, C3_lo1 = 5.0f, C3_hi1 = 30.0f, C3_lo2 = 1.0f, C3_hi2 = 5.0f;
-static const float C3_grav = 0.000683593738f;                     // 0x4e2244
+#define C3_grav 0.000683593738f                     // 0x4e2244
 #define C3_jit 3.0517578125e-5f                     // 0x4e2248
-static const float C3_mixB = 0.00253906241f, C3_mixA = 0.00134765625f; // 0x4e224c, 0x4e2250
+#define C3_mixB 0.00253906241f                      // 0x4e224c
+#define C3_mixA 0.00134765625f                      // 0x4e2250
 
 // 2026-12-14 (iteration 187, reloccheck): the scale is the pooled literal 256.0 (0x4e14e0), applied after the static reciprocal.
 // FUNCTION: RALLYTROPHY 0x479f60
@@ -457,7 +488,7 @@ float CarEmitterB::SpawnCore2(float a, float b)
         total = 0x100;
     }
     float totalF;
-    float ret = (totalF = (float)total) * C_inv255;
+    float ret = (totalF = (float)total) / 255.0f;
     if ((rand() & 0xff) >= total / 2) {
         return ret;
     }
@@ -564,7 +595,7 @@ float CarEmitterB::SpawnCore3(float a, float b)
         total = 0x100;
     }
     float totalF;
-    float ret = (totalF = (float)total) * C_inv255;
+    float ret = (totalF = (float)total) / 255.0f;
     if ((rand() & 0xff) >= total / 2) {
         return ret;
     }
@@ -630,7 +661,6 @@ float CarEmitterB::SpawnCore3(float a, float b)
 #define WCAR ((ParticleWheel*)s_car)
 #endif
 
-static const float F4_lo0 = 1.0f, F4_hi0 = 5.0f, F4_lo1 = 5.0f, F4_hi1 = 30.0f, F4_lo2 = 2.0f, F4_hi2 = 8.0f;
 
 // 2026-12-14 (iteration 187, reloccheck): inv1 is initialised before inv2 (0x4e21dc 5.0 comes ahead of 0x4e21e4 2.0).
 // The scale is the pooled literal 256.0 (0x4e14e0) and comes after the static reciprocal: `(v - lo) * inv * 256.0f`.
@@ -672,7 +702,7 @@ float CarEmitterB::SpawnCore4(float a, float b)
     if (total > 256) {
         total = 256;
     }
-    float ratio = (float)total * (1.0f / 255.0f);
+    float ratio = (float)total / 255.0f;
     if ((rand() & 0xff) >= total / 2) {
         return ratio;
     }
@@ -733,7 +763,6 @@ float CarEmitterB::SpawnCore4(float a, float b)
     return ratio;
 }
 
-static const float F5_lo0 = 1.0f, F5_hi0 = 4.0f, F5_lo1 = 2.0f, F5_hi1 = 30.0f, F5_lo2 = 1.0f, F5_hi2 = 4.0f;
 
 // 2026-12-14 (iteration 187, reloccheck): the scale is the pooled literal 256.0 (0x4e14e0), applied after the static reciprocal.
 // FUNCTION: RALLYTROPHY 0x47af50
@@ -774,7 +803,7 @@ float CarEmitterB::SpawnCore5(float a, float b)
     if (total > 256) {
         total = 256;
     }
-    float ratio = (float)total * (1.0f / 255.0f);
+    float ratio = (float)total / 255.0f;
     if ((rand() & 0xff) >= total / 2) {
         return ratio;
     }
@@ -843,4 +872,3 @@ float CarEmitterB::SpawnCore5(float a, float b)
 // FUNCTION: RALLYTROPHY 0x47b4b0
 // SYMBOL: _$E33
 
-extern const float g_particleCellSizes[5] = {0.0625f, 0.0625f, 0.125f, 0.0625f, 0.125f};  // 0x4e2178: quad width per sprite row 0x11..0x15

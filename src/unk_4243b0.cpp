@@ -84,9 +84,14 @@ MenuScreen8DC::~MenuScreen8DC()
     Release();
 }
 
+// 2026-12-24 (iteration 345): the constants of this file in the order the original has them in .rdata (0x4e14f4..0x4e1514). Previous lines: commit e4b59d99.
 static const float M8_firstY = 262.0f;         // 0x4e14f4
-static const float M8_textX = 54.0f;           // 0x4e14fc
 static const float M8_step = 42.0f;            // 0x4e14f8
+static const float M8_textX = 54.0f;           // 0x4e14fc
+static const float kSelectorX = 520.0f;   // 0x004e1500
+static const float kTitleX = 54.0f;   // 0x004e1504
+static const float kTitleY = 142.0f;   // 0x004e1508
+static const float kSelectorWidth = 400.0f;   // 0x004e150c
 static const float M8_backY = 610.0f;          // 0x4e1510
 
 // FUNCTION: RALLYTROPHY 0x424590
@@ -199,10 +204,6 @@ ConfigKey g_controlMenuKeys[28] = {   // 0x4f64c8
 };
 class MouseInput;
 
-static const float kSelectorX = 520.0f;   // 0x004e1500
-static const float kTitleX = 54.0f;   // 0x004e1504
-static const float kTitleY = 142.0f;   // 0x004e1508
-static const float kSelectorWidth = 400.0f;   // 0x004e150c
 // 2026-12-24 (iteration 343): LoopE is retired (nothing uses it). Previous lines: commit 8124cf5a.
 // 2026-12-24 (iteration 343): LoopCol is retired (nothing uses it). Previous lines: commit 8124cf5a.
 // 2026-12-24 (iteration 343): LoopScl is retired (nothing uses it). Previous lines: commit 8124cf5a.

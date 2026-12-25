@@ -49,20 +49,22 @@ public:
 #endif
 
 // Layout constants of the 1024x768 design space (kept as named constants: the original does not fold them).
-static const float FA1_LEFT = 54.0f;     // title and back text x
+// 2026-12-24 (iteration 345): the constants of this file in the order the original has them in .rdata (0x4e19a0..0x4e19c4). Previous lines: commit e4b59d99.
+static const float FA1_TOP = 262.0f;     // first row (0x4e19a0)
+static const float FA1_PITCH = 42.0f;    // row pitch (0x4e19a4)
 static const float FA1_TITLEX = 54.0f;    // Slot3 header text x (its own constant at 0x4e19a8)
-static const float FA1_TITLEY = 142.0f;   // Slot3 header text y
-static const float FA1_TOP = 262.0f;     // first row
-static const float FA1_PITCH = 42.0f;    // row pitch
-static const float FA1_BACKY = 610.0f;   // back text y
-static const float FA1_COLX = 485.0f;    // replay column x
+static const float FA1_TITLEY = 142.0f;   // Slot3 header text y (0x4e19ac)
+static const float FA1_BACKY = 610.0f;   // back text y (0x4e19b0)
+static const float FA1_LEFT = 54.0f;     // title and back text x (0x4e19b4)
+static const float FA1_COLX = 485.0f;    // replay column x (0x4e19b8)
+static const float FA3_COLX = 485.0f;    // the record text's column x, a constant of its own beside the slots' (iteration 345) (0x4e19bc)
+static const float FA3_RIGHT = 908.0f;    // DrawField: right-aligned value x (0x4e19c0)
 #define FA1_ROWY 260.0f    // replay rows y
 // FA1_MARGIN (20.0f) is the pooled literal 0x4e1654 in the original: written as the literal (iteration 188).
 // FA1_TITLEW (420.0f) is the pooled literal 0x4e16a0 in the original: written as the literal (iteration 188).
 // FA1_BACKW (200.0f) is the pooled literal 0x4e1648 in the original: written as the literal (iteration 187).
 // FA1_SLOTW (430.0f) is the pooled literal 0x4e169c in the original: written as the literal (iteration 188).
 // FA1_BACKMARGIN (10.0f) is the pooled literal 0x4e1330 in the original: written as the literal (iteration 188).
-static const float FA3_RIGHT = 908.0f;    // DrawField: right-aligned value x
 
 // ---- Group FA-2: Frame ----
 struct FA2_Point {
@@ -324,7 +326,7 @@ void ReplayMenu::DrawField(int k)
     if (rec->empty) {
         return;
     }
-    float x = g_screenScaleX * 485.0f;
+    float x = FA3_COLX * g_screenScaleX;
     float y = g_screenScaleY * 598.0f;
     left = GetText(0x9a);
     left += ": ";
@@ -333,7 +335,7 @@ void ReplayMenu::DrawField(int k)
     x = FA3_RIGHT * g_screenScaleX - text->GetWidth(rec->driver, 0);
     text->Print(g_renderDevice, x, y, rec->driver, 0, 1.0f, 1.0f);
     y = g_screenScaleY * 18.0f + y;
-    x = g_screenScaleX * 485.0f;
+    x = FA3_COLX * g_screenScaleX;
     left = GetText(0x61);
     left += ": ";
     text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
@@ -341,7 +343,7 @@ void ReplayMenu::DrawField(int k)
     x = FA3_RIGHT * g_screenScaleX - text->GetWidth(left.c_str(), 0);
     text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
     y = g_screenScaleY * 18.0f + y;
-    x = g_screenScaleX * 485.0f;
+    x = FA3_COLX * g_screenScaleX;
     left = GetText(0xf9);
     left += ": ";
     text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
@@ -363,7 +365,7 @@ void ReplayMenu::DrawField(int k)
     x = FA3_RIGHT * g_screenScaleX - text->GetWidth(left.c_str(), 0);
     text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
     y = g_screenScaleY * 18.0f + y;
-    x = g_screenScaleX * 485.0f;
+    x = FA3_COLX * g_screenScaleX;
     left = GetText(0x1a0);
     left += ": ";
     text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
@@ -375,7 +377,7 @@ void ReplayMenu::DrawField(int k)
     x = FA3_RIGHT * g_screenScaleX - text->GetWidth(left.c_str(), 0);
     text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
     y = g_screenScaleY * 18.0f + y;
-    x = g_screenScaleX * 485.0f;
+    x = FA3_COLX * g_screenScaleX;
     left = GetText(0x171);
     left += ": ";
     text->SetColorObj(color);

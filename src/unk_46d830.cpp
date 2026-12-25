@@ -15,7 +15,7 @@
 // Float to int with the x87 default rounding (inline assembler, as in the original).
 #include "float_to_int.h"
 
-static const float kDropSizeStep = 5.3710937e-5f; // 0x4e1f60 (0x386147ae): 0.055 / 1024
+// 2026-12-24 (iteration 345): the size step (0x4e1f60, 0.055 / 1024) lies behind the vtable, among the literals: no named constant. Previous lines: commit e4b59d99.
 static const float kDropPeriod = 0.25f;       // 0x4e1f38: seconds a drop takes to run its course
 
 // dst += o with the operands added in the original's order (o first).
@@ -155,7 +155,7 @@ CarRain::~CarRain()
 // Picks a new size and a random rain mesh vertex for a drop (inlined into Init and Update).
 inline void CarRain::Respawn(CarDrop* drop)
 {
-    drop->size = (float)(rand() & 0x3ff) * kDropSizeStep + 0.015f;
+    drop->size = (float)(rand() & 0x3ff) * 0.055f / 1024.0f + 0.015f;
     int r = rand() % totalCount;
     if (r < bodyCount) {
         drop->pos = bodyVerts[r];

@@ -26,15 +26,17 @@
 // 2026-12-24 (iteration 340): g_creditLines.resize(0) gives 1091 / 1108 bytes: _Destroy is expanded (to nothing) where the original calls it.
 // 2026-12-24 (iteration 344): CreditVector was std::vector<CreditLine*>: RunCredits is exact with resize(0) when the input is cleared by an inline
 // function (ClearInput, inferred): one inline site after the resize. Previous lines: commit 8124cf5a.
-static std::vector<CreditLine*> g_creditLines;  // 0x5089b0
-float g_creditScroll;  // 0x508940
-CreditLine* g_visibleCredits[25];  // 0x508944
-int g_nextCredit;  // 0x5089a8
-static int g_creditFlagCount;  // 0x5089c0
-static int g_creditTextLength;  // 0x5089c4
-static char g_creditFlags[16];  // 0x5089c8
+// 2026-12-24 (iteration 345): the definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
+// from the last to the first. Previous lines: commit e4b59d99.
 // 2026-12-24 (iteration 345): 512 (was 256): nothing else uses the 256 bytes behind it.
 static char g_creditText[512];  // 0x5089d8
+static char g_creditFlags[16];  // 0x5089c8
+static int g_creditTextLength;  // 0x5089c4
+static int g_creditFlagCount;  // 0x5089c0
+static std::vector<CreditLine*> g_creditLines;  // 0x5089b0
+int g_nextCredit;  // 0x5089a8
+CreditLine* g_visibleCredits[25];  // 0x508944
+float g_creditScroll;  // 0x508940
 extern char __fastcall FileReadByte(void* file);
 // 2026-12-24 (iteration 342): declarations nothing used removed here. Previous lines: commit 5498de5a.
 

@@ -36,8 +36,14 @@
 int g_arcadeLapCounts[3] = {3, 6, 9};  // 0x4f6af8
 int g_gameSettingsTextIds[6] = {150, 151, 152, 153, 23, 24};            // text ids of the six items [0x4f6b04]
 // Screen-layout constants the original reads from .rdata (not literals), scaled by the screen size.
+// 2026-12-24 (iteration 345): the constants of this file in the order the original has them in .rdata (0x4e155c..0x4e157c). Previous lines: commit e4b59d99.
+static const float H2b_firstY = 262.0f;      // 0x4e155c (.rdata in the original: read as constants)
+static const float H2b_step = 42.0f;         // 0x4e1560
+static const float H2b_backY = 610.0f;       // 0x4e1564
 static const float H2b_titleX = 54.0f;   // 0x004e1568
 static const float H2b_titleY = 142.0f;   // 0x004e156c
+static const float H2b_toggleW = 64.0f;      // 0x4e1570
+static const float H2b_listW = 350.0f;       // 0x4e1574
 static const float H2b_listX = 520.0f;   // 0x004e1578
 
 // 2026-12-15 (iteration 204): H2b_Game is gone: Game::FUN_00437e20 (include/unk_4303e0.h); the old text follows.
@@ -46,11 +52,6 @@ static const float H2b_listX = 520.0f;   // 0x004e1578
 //     void FUN_00437e20(float a, float b, float c, float d, int e); // 0x437e20 (ret 0x14)
 // };
 
-static const float H2b_firstY = 262.0f;      // 0x4e155c (.rdata in the original: read as constants)
-static const float H2b_step = 42.0f;         // 0x4e1560
-static const float H2b_backY = 610.0f;       // 0x4e1564
-static const float H2b_toggleW = 64.0f;      // 0x4e1570
-static const float H2b_listW = 350.0f;       // 0x4e1574
 static float H2b_toggleX = H2b_listW - H2b_toggleW + H2b_listX; // 0x508bd8: the toggles end where the list does
 
 // FUNCTION: RALLYTROPHY 0x427600
@@ -123,8 +124,8 @@ public:
 #define H2c_ITEM(i) items[i]
 #define H2c_RAISE(i) \
     do { \
-        H2c_ITEM(i)->SetTopLeft(Vec2(H2c_ITEM(i)->GetTopLeft().x, H2c_ITEM(i)->GetTopLeft().y - 42.0f)); \
-        H2c_ITEM(i)->SetBottomRight(Vec2(H2c_ITEM(i)->GetBottomRight().x, H2c_ITEM(i)->GetBottomRight().y - 42.0f)); \
+        H2c_ITEM(i)->SetTopLeft(Vec2(H2c_ITEM(i)->GetTopLeft().x, H2c_ITEM(i)->GetTopLeft().y - H2b_step)); \
+        H2c_ITEM(i)->SetBottomRight(Vec2(H2c_ITEM(i)->GetBottomRight().x, H2c_ITEM(i)->GetBottomRight().y - H2b_step)); \
     } while (0)
 ConfigKey g_gameSettingsMenuKeys[24] = {   // 0x4f6b20
     { "PlayersText_UpperLeft", CONFIG_VECTOR2 },

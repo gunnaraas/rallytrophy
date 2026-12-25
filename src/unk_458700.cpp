@@ -18,6 +18,8 @@ static const float kBrakeRise = 5.0f;   // 0x004e1bb4
 static const float kBrakeFall = 5.0f;   // 0x004e1bb8
 static const float kHandbrakeRise = 2.0f;   // 0x004e1bbc
 static const float kHandbrakeFall = 5.0f;   // 0x004e1bc0
+// 2026-12-24 (iteration 345): a constant of this file (the literal 0.001f is at 0x4e1398). Previous lines: commit e4b59d99.
+static const float kMsToSeconds = 0.001f;   // 0x4e1bc4
 
 // FUNCTION: RALLYTROPHY 0x458700
 CarInput::CarInput(HWND window, void* unused)
@@ -331,7 +333,7 @@ struct IC_Car {
 void CarInput::Update(Car* carPtr, int dtMs, int flag)
 {
 Car* car = carPtr;
-    float dt = dtMs * 0.001f;
+    float dt = dtMs * kMsToSeconds;
     feedback = feedback - dt * 0.7f;
     float lim = car->maxStrength;
     if (lim > feedback) {

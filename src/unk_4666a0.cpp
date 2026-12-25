@@ -11,6 +11,9 @@
 #include <stdlib.h>
 #include <stddef.h>
 
+// 2026-12-24 (iteration 345): a constant of this file (the literal 1 / 256 is at 0x4e16f8). Previous lines: commit e4b59d99.
+static const float kFadeStep = 1.0f / 256.0f;  // 0x4e1e98
+
 // The Car as the sound update sees it: the drivetrain at +0xdb8 (CarSoundView has no member there).
 // 2026-12-15 (iteration 199): CarSoundView::drive (unk_4666a0.h) is that member now; the CarDriveView struct is gone.
 
@@ -346,9 +349,9 @@ void Car::StopSounds()
             SampleHolder* ref = slotSurface##SRC; \
             if (ref) { \
                 float x = XEXPR; \
-                float volume = SoundCurveA(x, ref) * g_volumes.engine * 0.01f; \
+                float volume = SoundCurveA(x, ref) * g_volumes.engine / 100.0f; \
                 float pitch = SoundCurveB(x, ref); \
-                float f = (float)level * 0.00390625f; \
+                float f = (float)level * kFadeStep; \
                 if (*(int*)&f < 0) \
                     f = 0.0f; \
                 else if (*(int*)&f > 0x3f800000) \

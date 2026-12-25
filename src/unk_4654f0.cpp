@@ -10,6 +10,10 @@
 // Float to int with the x87 default rounding (inline assembler, as in the original).
 #include "float_to_int.h"
 
+// 2026-12-24 (iteration 345): the two scales are constants of this file, not shared literals (their own places in .rdata). Previous lines: commit e4b59d99.
+static const float kByteUnit = 1.0f / 255.0f;   // 0x4e1e8c
+static const float kSteerUnit = 1.0f / 127.0f;  // 0x4e1e90
+
 // original: FUN_004654f0
 // FUNCTION: RALLYTROPHY 0x4654f0
 // 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
@@ -152,7 +156,7 @@ void Car::GetState(CarState* packet)
 
 inline float ByteToUnitF(int b)
 {
-    return (float)b * 0.003921569f;
+    return (float)b * kByteUnit;
 }
 
 // The controls block (Car+0x1338) and the drivetrain block as SetState reaches them: through inline accessors that
@@ -188,7 +192,7 @@ void Car::SetState(PlayerSample* packet)
     handbrake = ByteToUnitF(state->handbrake);
     Drive(this)->clutch = ByteToUnitF(state->clutch);
     analog = 1;
-    steerAnalog = (float)(state->steer - 128) * 0.007874016f;
+    steerAnalog = (float)(state->steer - 128) * kSteerUnit;
     int rpm = state->rpm;
     int gear = (signed char)state->gear;
     Drive(this)->gear = gear;
@@ -205,9 +209,9 @@ void Car::SetState(PlayerSample* packet)
     int i;
     for (i = 0; i < 4; i++) {
         float d = spring[i].suspMax;
-        wheel[i].position.y = wheel[i].vec124.y - d * ((float)state->compression[i] * 0.003921569f);
-        wheel[i].spin = (float)state->spin[i] * 0.003921569f;
-        spring[i].vel = (float)state->load[i] * 0.003921569f;
+        wheel[i].position.y = wheel[i].vec124.y - d * ((float)state->compression[i] * kByteUnit);
+        wheel[i].spin = (float)state->spin[i] * kByteUnit;
+        spring[i].vel = (float)state->load[i] * kByteUnit;
         spring[i].compress = wheel[i].vec124.y - wheel[i].position.y;
     }
     CollectNearbyGeometry();
@@ -236,7 +240,7 @@ void Car::SetState(PlayerSample* packet)
             w->params.y = forceRange.y;
         }
     }
-    shiftProgress = (float)state->shiftProgress * 0.003921569f;
+    shiftProgress = (float)state->shiftProgress * kByteUnit;
 }
 
 static unsigned char ClampScale(float v, float scale, int lo, int hi);

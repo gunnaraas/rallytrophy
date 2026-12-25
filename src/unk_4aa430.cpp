@@ -30,12 +30,13 @@ extern "C" size_t __cdecl wcslen(const unsigned short* s);   // wcslen
 
 
 extern "C" size_t __cdecl wcslen(const unsigned short* s);   // wcslen
-unsigned short g_wrappedText[4096];  // 0x577bcc
 #include "font_pen.h"
-static char g_printfText[0x400];            // formatted text of Printf [0x579bd8]
-static unsigned short g_printfWideText[0x400];  // its wide copy [0x579fd8]
-// 2026-12-24 (iteration 345): 0x800 (was 0x400): nothing else uses the 2048 bytes behind it.
+// 2026-12-24 (iteration 345): the definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
+// from the last to the first. Previous lines: commit e4b59d99.
 static unsigned short g_printText[0x800];  // wide copy of Print's text [0x57a7d8]
+static unsigned short g_printfWideText[0x400];  // its wide copy [0x579fd8]
+static char g_printfText[0x400];            // formatted text of Printf [0x579bd8]
+// 2026-12-24 (iteration 345): 0x800 (was 0x400): nothing else uses the 2048 bytes behind it.
 
 // FUNCTION: RALLYTROPHY 0x4a9520
 // The two EH states before the Sprite unwinds come from the GlyphColor (0x120) and GlyphTail (0x148) members
@@ -359,6 +360,8 @@ struct QuadPoints {
     ~QuadPoints() {}
 };
 
+
+unsigned short g_wrappedText[4096];  // 0x577bcc
 
 // FUNCTION: RALLYTROPHY 0x4aa690
 // The lw temp is assigned inside the else branch (not in the condition); keep decl order float line, word, int

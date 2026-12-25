@@ -5,6 +5,9 @@
 #include "rallytrophy.h"
 #include "unk_47c460.h"
 #include "unk_47b4c0.h"
+// 2026-12-24 (iteration 345): the classes from here on are outside the precompiled part: their inline and implicit members stand behind the first
+// function that needs them, as in the original (0x472c90, 0x4732a0), not behind the ctype guard.
+#pragma hdrstop
 #include "unk_474c50.h"
 #include "unk_46fdf0.h"
 #include <math.h>
@@ -43,6 +46,8 @@ void ReleaseShadowInterface(StageAnimator* p) { p->StageAnimator::~StageAnimator
 
 // 2026-12-24 (iteration 340): the shadow pass's statics under their own names, in the order of the initialisers, which is also the order of their
 // addresses from high to low (previous lines, with stand-ins s_mat0..4 and s_empty1..10: commit aa0cbe30).
+// 2026-12-24 (iteration 345): the definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
+// from the last to the first. Previous lines: commit e4b59d99.
 ShadowLight g_shadowLight;            // 0x561af8
 BYTE g_shadowLutR[256];               // 0x5619f8
 BYTE g_shadowLutG[256];               // 0x5618f8
@@ -69,6 +74,10 @@ ShadowMat g_shadowLightToObject;      // 0x509580
 Vec3 g_shadowAxisX;                   // 0x509570
 Vec3 g_shadowAxisY;                   // 0x509560
 ShadowAxes g_shadowAxes;              // 0x509540
+BYTE* g_scanline;                      // 0x50953c
+int g_pitch;                           // 0x509538
+WORD g_fillColor16;                    // 0x509534
+int g_fillColor32;                     // 0x509530
 ShadowPlane g_shadowPlanes[3];        // 0x509500
 
 // FUNCTION: RALLYTROPHY 0x46feb0
@@ -238,7 +247,8 @@ void BuildColourLuts(const Vec3* light)
 {
     g_shadowLight.r = light->x;
     g_shadowLight.g = light->y;
-    g_shadowLight.average = (light->y + light->y + light->x) * (1.0f / 3.0f);
+    // 2026-12-24 (iteration 345): the original divides (the constant has its own place in .rdata, 0x4e1fc4: VC6 names an unrounded reciprocal differently). Previous lines: commit e4b59d99.
+    g_shadowLight.average = (light->y + light->y + light->x) / 3.0f;
     g_shadowLight.b = light->z;
     Vec3 dim;
     float c;
@@ -952,20 +962,16 @@ void ParallelShadow::ProjectMeshes(ModelObject* obj)
 }
 
 // Scan-converter statics (0x5094d0-0x50953c).
-ProjVertex* g_tri[3];                  // 0x5094d0
-static int s_rowsB;                    // 0x5094dc: rows left on edge B
-static int s_stepB;                    // 0x5094e0: x step per row of edge B (16.16)
-static int s_xB;                       // 0x5094e4: current x of edge B
-static int s_rowsA;                    // 0x5094e8
-static int s_stepA;                    // 0x5094ec
-static int s_xA;                       // 0x5094f0
-static int s_idxA;                     // 0x5094f4: vertex edge A starts at
-static int s_idxB;                     // 0x5094f8
 static ProjVertex** s_tri;             // 0x5094fc
-int g_fillColor32;                     // 0x509530
-WORD g_fillColor16;                    // 0x509534
-int g_pitch;                           // 0x509538
-BYTE* g_scanline;                      // 0x50953c
+static int s_idxB;                     // 0x5094f8
+static int s_idxA;                     // 0x5094f4: vertex edge A starts at
+static int s_xA;                       // 0x5094f0
+static int s_stepA;                    // 0x5094ec
+static int s_rowsA;                    // 0x5094e8
+static int s_xB;                       // 0x5094e4: current x of edge B
+static int s_stepB;                    // 0x5094e0: x step per row of edge B (16.16)
+static int s_rowsB;                    // 0x5094dc: rows left on edge B
+ProjVertex* g_tri[3];                  // 0x5094d0
 
 static const float kInvFixed = 1.0f / 65536.0f; // 0x4e1fc0
 

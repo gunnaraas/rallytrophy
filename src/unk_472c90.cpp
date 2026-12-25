@@ -6,6 +6,9 @@
 #include "rallytrophy.h"
 #include "unk_47c460.h"
 #include "unk_47b4c0.h"
+// 2026-12-24 (iteration 345): the classes from here on are outside the precompiled part: their inline and implicit members stand behind the first
+// function that needs them, as in the original (0x472c90, 0x4732a0), not behind the ctype guard.
+#pragma hdrstop
 #include "unk_474c50.h"
 #include "unk_472c90.h"
 #include "unk_479170.h"
@@ -399,7 +402,8 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
         if (Dot(s->pos, *fwd) >= eyeDot) {
             Vec3 A = s->axisA;
             Vec3 B = s->axisB;
-            float t = (float)s->delay * 0.003921569f;
+            // 2026-12-24 (iteration 345): the original divides (the constant has its own place in .rdata, 0x4e200c: VC6 names an unrounded reciprocal differently). Previous lines: commit e4b59d99.
+            float t = (float)s->delay / 255.0f;
             float size = t * splashSizeOld + (1.0f - t) * splashSizeNew;
             A *= size;
             B *= size;

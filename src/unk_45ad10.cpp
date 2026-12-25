@@ -27,7 +27,12 @@
 // ---- W3 helpers ----
 // 1 / g; nothing reads it (dead global). The compiler makes two functions of the dynamic initialiser: the init-table
 // entry (a jmp, 0x45ad10) and its body (0x45ad20).
-static const float W3_kGravity = 9.81f;
+// 2026-12-24 (iteration 345): the constants of this file in the order the original has them in .rdata (0x4e1c1c..0x4e1c2c). Previous lines: commit e4b59d99.
+static const float W7_kOne = 1.0f;  // 0x4e1c1c
+static const float W7_kRay = 15.0f;  // 0x4e1c20
+static const float W3_kGravity = 9.81f;  // 0x4e1c24
+static const float kMsToSeconds = 0.001f;            // 0x4e1c28
+// 2026-12-24 (iteration 345): 0x4e1c28 is a constant of this file (the literal 0.001f is at 0x4e1398). Previous lines: commit e4b59d99.
 static float g_inverseGravity = 1.0f / W3_kGravity;  // 0x508f5c
 
 // FUNCTION: RALLYTROPHY 0x45ad10
@@ -335,8 +340,11 @@ struct W4_CarView {
 #include <stddef.h>
 
 // The two scale factors the tyre code reads (src/unk_46c2c0.cpp): PhysicsStep is their only writer.
-float g_physicsRate;                    // 0x509418: Car+0x1380
-float g_physicsStep;                    // 0x50941c: Car+0x137c
+// 2026-12-24 (iteration 345): the definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
+// from the last to the first. Previous lines: commit e4b59d99.
+// 2026-12-24 (iteration 345): defined in unk_46c2c0.cpp: they lie between the .bss of unk_465e90.cpp and unk_46e880.cpp. Previous lines: commit e4b59d99.
+extern float g_physicsStep;             // 0x50941c: Car+0x137c
+extern float g_physicsRate;             // 0x509418: Car+0x1380
 
 // 2026-12-15 (iteration 205): W5_Mat is the real RawMatrix. Its old text:
 // struct W5_Mat {
@@ -913,8 +921,6 @@ inline void W7_Normalize(float* p)
 
 // Non-folded constants (loaded from memory in the original: .rdata 0x4e1c18 / 0x4e1c1c / 0x4e1c20).
 #define W7_kTyreScale 0.45f
-static const float W7_kOne = 1.0f;
-static const float W7_kRay = 15.0f;
 
 // 2026-12-15 (iteration 204): W7_Block is the real RawMatrix (include/unk_46c2c0.h; CarObject::tyreSurface[30]). Its old text:
 // struct W7_Block {                      // 0x40 bytes: Car+0x1680 is an array of tyre matrices
@@ -1127,7 +1133,7 @@ void Car::UpdateSteering(float dt)
 void Car::BeginFrame(void* camera, int time, int dt)
 {
     raceTime = time;
-    dtSec = dt * 0.001f;
+    dtSec = dt * kMsToSeconds;
     this->camera = (ViewManager*)camera;
     dtMs = dt;
     prevClock = time;
@@ -1162,7 +1168,7 @@ void Car::EndFrame()
         t.z = t.z + y * b->local.m[9];
         driveLight->position = t;
     }
-    float dtSec = dtMs * 0.001f;
+    float dtSec = dtMs * kMsToSeconds;
     W4_Set(ctrl0, body->vel);
     ctrl0 -= ctrl1;
     ctrl0 *= 1.0f / dtSec;
@@ -1311,10 +1317,10 @@ void Car::Update(int dt)
     CarBody* b = body;
     if (player->roundState == 1)
         ShiftToSelectedGear();
-    this->dt = dt * 0.001f;
+    this->dt = dt * kMsToSeconds;
     invDt = 1000.0f / dt;
-    float dtClock = (raceTime - prevClock) * 0.001f;
-    float dtSec = dt * 0.001f;
+    float dtClock = (raceTime - prevClock) * kMsToSeconds;
+    float dtSec = dt * kMsToSeconds;
     if (replayMode)
         recorder.Push(this, raceTime);
     steerCount -= dt;

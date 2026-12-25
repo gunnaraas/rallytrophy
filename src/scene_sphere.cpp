@@ -5,6 +5,9 @@
 // SetQuad 0x4b4e80 in the original, so it belongs to this TU.
 
 // Original vector at 0x57b960: begin +4, end +8, capacity end +0xc.
+// 2026-12-24 (iteration 345): the definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
+// from the last to the first. Previous lines: commit e4b59d99.
+int DAT_0057b970;
 static std::vector<Vec3*> s_spherePoints;
 
 // The compiler emits this four-function initializer/destructor group for the
@@ -63,7 +66,6 @@ static void __cdecl SphereBoundary1(SceneSphere*, int, Vec3**, const Vec3*);
 static void __cdecl SphereBoundary2(SceneSphere*, int, Vec3**, const Vec3*, const Vec3*);
 static void __cdecl SphereBoundary3(SceneSphere*, int, Vec3**, const Vec3*, const Vec3*, const Vec3*);
 
-int DAT_0057b970;
 #define kInitialSquaredRadius 0.0f // original bits at 0x4e134c
 
 // FUNCTION: RALLYTROPHY 0x4b4870
@@ -248,7 +250,7 @@ void SceneSphere::SetTriple(const Vec3* p0, const Vec3* p1, const Vec3* p2)
         radius = (float)sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
     }
 }
-static const double kSphereDetEpsilon = 1.0e-6; // original: 0x4e29b0, bits 0x3eb0c6f7a0b5ed8d
+// 2026-12-24 (iteration 345): the third circle reads the same literal 0.000001 (0x4e29b0) as the other two. Previous lines: commit e4b59d99.
 
 #define kSphereOne 1.0       // original: 0x4e2978
 
@@ -283,7 +285,7 @@ void SceneSphere::SetQuad(const Vec3* a, const Vec3* b,
     inverse[2][1] = uy * offset[0] - ux * offset[1];
     inverse[2][2] = vy * ux - vx * uy;
     double determinant = ux * inverse[0][0] + uy * inverse[1][0] + uz * inverse[2][0];
-    if (fabs(determinant) > kSphereDetEpsilon) {
+    if (fabs(determinant) > 0.000001) {
         double scale = kSphereOne / determinant;
         for (int row = 0; row < 3; ++row) {
             for (int col = 0; col < 3; ++col) inverse[row][col] *= scale;
