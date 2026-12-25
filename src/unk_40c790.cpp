@@ -2417,6 +2417,10 @@ void Stage::LoadConfig(const char* path)
 // 2026-12-24 (iteration 344, still 6): (1) above is merged: Config::GetVector2 / GetVector3 return Vec2 / Vec3 and the three getters are gone. operator+, SetupDlgProc and LoadConfig are exact.
 // 2026-12-24 (iteration 344, code unchanged): the 6 bytes do not depend on the amount of code in front (the wrap of temporaries' numbers at 1024, NOTES 344): 0 to 1016 more temporaries and
 // 0 to 129 more own symbols, with the node count held, give the same 6 bytes. Only the number of webs freed by the second split counts, as in (2).
+// 2026-12-24 (iteration 345, code unchanged: 6): the body was written again from the machine code of both builds without looking at this text; it came out as the same function (same 6 bytes with the
+// inline budget forced). Diagnosis with a patched compiler, no source form known: with this text, changing the priority of one web gives the original only if 0xb's last web drops below 18.
+// LEAD: `surfaceId = -1` of the two glow sprites after materialSources (or after flags) is 57 (68) bytes off, but then the original comes out exactly when the constant 2 gets priority 60 or 65
+// instead of 69, or the new Sky pointer 72 instead of 66 (two webs that compete at 69 / 66). So look for a form with that order that takes 4 off the 2 or adds 6 to the pointer; about 25 forms tried.
 // The ring keys' digits. 2026-12-24 (iteration 340): a const table: 0x4e13b8 lies in .rdata among this file's float constants, while the string literals (also the other files'
 // "0123456789") lie in .data.
 static const char kDigits[] = "0123456789";

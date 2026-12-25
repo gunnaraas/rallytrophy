@@ -12698,3 +12698,8 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - ShadowUpdater::Update 0x4b9d30 (16): NOT the count alone. The body as it stands and lead E (shadowupdate_342_E_refreshed.patch) with 0 to 63 more own symbols times 0 to 992 more temporaries (step 32), lead E with 64 to 703 more own
   symbols, and lead E with temporaries added at 8 later places: never better than without (22 and 26 raw lines). Unread locals that name the y / z of axes' rows (z before y or y before z, four places): 46 lines or more. The text
   itself has to change; dead code in front does not explain it.
+
+## Iteration 345 (2026-12-24, night)
+
+- Stage::InitEnvironment written again from the machine code alone, without our text: the same function and the same 6 bytes (with the node count forced; its natural size is 1906). So the text is confirmed by a second reading, and the residue is only the order in which the register webs get their registers.
+- Lead (analysis/leads/initenvironment_345_surfaceid_order.patch, 57 bytes off, not applied): `surfaceId = -1` of both glow sprites behind `materialSources`. The original then appears if the web of the constant 2 gets priority 60 or 65 instead of 69, or the web of the new Sky pointer 72 instead of 66. No evidence that this order is the original's.

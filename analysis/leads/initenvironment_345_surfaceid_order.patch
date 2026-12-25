@@ -1,0 +1,23 @@
+--- a/src/unk_40c790.cpp
++++ b/src/unk_40c790.cpp
+@@ -2540,18 +2540,18 @@
+     Sprite::SetColor(particleSprites[1]->ambient, 0, 0, 0, 0);
+     particleSprites[1]->alphaOp = 4;
+     Sprite::SetColor(sprite6b4.emissive, 0, 0, 0, 0);
+-    sprite6b4.surfaceId = -1;
+     sprite6b4.srcBlend = 2;
+     sprite6b4.destBlend = 2;
+     sprite6b4.materialSources = 0xb;
++    sprite6b4.surfaceId = -1;
+     Sprite::SetColor(sprite6b4.ambient, 0, 0, 0, 0);
+     sprite6b4.flags = 2;
+     sprite6b4.fogColorMode = 1;
+     Sprite::SetColor(sprite788.emissive, 0, 0, 0, 0);
+-    sprite788.surfaceId = -1;
+     sprite788.srcBlend = 2;
+     sprite788.destBlend = 2;
+     sprite788.materialSources = 0xb;
++    sprite788.surfaceId = -1;
+     Sprite::SetColor(sprite788.ambient, 0, 0, 0, 0);
+     sprite788.flags = 2;
+     sprite788.fogColorMode = 1;
