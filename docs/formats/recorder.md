@@ -34,7 +34,7 @@ Purpose: the drive of one car as samples. `Push` 0x4013c0, `Save` 0x401920, `Wri
 | 0x58 | i32 | ghostTime | ms, when the car became see-through; it stays so for 5000 ms |
 
 Numbers are rounded to the nearest and limited to the range given. The first 0x57 bytes are `CarStateData`, the same as in the network message 1/0 ([network.md](network.md)). The struct is packed.
-Between two samples the game runs the physics and blends towards the next sample; a replay is therefore only as exact as the physics of the port.
+Between two samples the game runs the physics and blends towards the next sample.
 
 A wrong magic or `count` 0 makes the loader return without samples. It does not check `count`, or that the times grow.
 
@@ -62,4 +62,4 @@ Purpose: setup and damage of a car between stages. 0x8c bytes, then three buffer
 | 0x80 | u32[3] | buffer | pointers of the running program; ignore them, write 0 |
 | 0x8c | float[floatCount[0] + [1] + [2]] | | the dents of the body, trunk and hood meshes, in this order |
 
-The buffer sizes depend on the car's model file. The program does not compare them with the model; a port must.
+The buffer sizes depend on the car's model file. The program does not compare them with the model.

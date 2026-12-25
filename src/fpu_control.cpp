@@ -45,7 +45,7 @@ unsigned short __stdcall SaveFpuControlWord(void)
     unsigned short forced;
     __asm fstcw control
     // Force 64-bit precision (bits 8-9 cleared, 0x3f exception masks set) and round-to-nearest (bits 10-11 cleared).
-    // 2026-12-24 (iteration 348): "64-bit" is wrong: bits 8-9 = 00 is 24-bit precision (11 would be 64-bit). docs/porting/determinism.md.
+    // 2026-12-24 (iteration 348): "64-bit" is wrong: bits 8-9 = 00 is 24-bit precision (11 would be 64-bit). docs/behaviour/determinism.md.
     if ((control & 0x300) || (control & 0x3f) != 0x3f || (control & 0xc00)) {
         __asm {
             mov ax, control

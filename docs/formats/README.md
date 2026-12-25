@@ -58,13 +58,13 @@ Results of 2026-12-24 for the disc version and the unpacked patch 1.01 together 
 - Replays, ghosts, save games, `relay.sav`, and high scores: **no real file was at hand**. They are checked only against files that
   `saves.py` builds after the writing functions. A mistake in our reading of the source would be in both. Save files of the original would settle this.
 
-## What a port should know first
+## In short
 
-1. A file that is too short makes the original hang, whatever the format ([bzf.md](bzf.md)). Return an error instead.
+1. A file that is too short makes the original hang, whatever the format ([bzf.md](bzf.md)).
 2. The archive wins over the loose file when reading, but `Exists` looks at the loose file first ([bzf.md](bzf.md)).
 3. No configuration key has a default. A missing key is an error, also for keys that nothing reads.
-4. The language files, fonts and three menu files of the disc do not fit program 1.01. The patch is needed.
+4. The language files, fonts and three menu files of the disc do not fit program 1.01.
 5. The number of a surface (`surfaceId` of a material, 0..19) links models, `stage<N>.txt`, tyre dynamics, sounds and effects.
 6. Many numbers are expanded at load: setups with 3 values become 5 steps, the tyre table is multiplied with the car's factors.
-7. Save files are memory copies with sizes, indexes and lengths that the original never checks. Check all of them, and those of the network.
-8. Replays and ghosts are played through the physics. They stay in step only if the physics are the same.
+7. Save files are memory copies with sizes, indexes and lengths that the original never checks. The same holds for network messages.
+8. Replays and ghosts are played through the physics.

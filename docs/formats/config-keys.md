@@ -6,7 +6,7 @@ Grammar and checksum: [config-files.md](config-files.md). In all tables:
 - `[1-6]` is one of these digits, `<00-31>` a counted number with leading zeros, `<1-10>` one without, `(A/B)` one of these words.
   `<S>` is one of the 20 surfaces R0..R4, T0..T9, S0..S4 (numbers 0..19 in this order), `<S15>` one of the first 15.
 - `python3 -I tools/formats/keys_doc.py` compares every key and type below with the source. "Field" is the name in our source.
-- The parser checks no range. A number that the game uses as an index is then read past the end of the table; a port must check it.
+- The parser checks no range. A number that the game uses as an index is then read past the end of the table.
 - Units come from the arithmetic of the source; where the source shows none, from the comments in the shipped files.
 - `PROD5`: three numbers {a, b, c} become the five setup steps {a b, (a + 1) b / 2, b, (c + 1) b / 2, c b}. The middle number has the unit.
 - `MID5`: {a, b, c} become {a, (a + b) / 2, b, (b + c) / 2, c}.

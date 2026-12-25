@@ -8,8 +8,7 @@ are accepted. The three Nordic letters are on fixed key codes, whatever the keyb
 
 ## Driving controls
 
-[controller_input.cpp](../../src/controller_input.cpp) uses DirectInput 8 **action mapping**: the game names 37 actions, Windows assigns them to devices and shows the settings dialog (`ConfigureDevices`). No modern system has this; a port
-needs its own table and its own menu.
+[controller_input.cpp](../../src/controller_input.cpp) uses DirectInput 8 **action mapping**: the game names 37 actions, Windows assigns them to devices and shows the settings dialog (`ConfigureDevices`).
 
 | Action | Meaning | Action | Meaning |
 |---|---|---|---|
@@ -64,8 +63,7 @@ Period: `0.2 - 0.175 * min(1, speed / 35)` seconds. `ffCentering` drops when the
 ## Video
 
 [bink_video.cpp](../../src/bink_video.cpp). `BinkOpen`, `BinkSetSoundSystem` (through Miles), `BinkSetVolume`; then for each picture `BinkService`, `BinkWait`, `BinkDoFrame`, `BinkCopyToBuffer`, `BinkNextFrame`. Pictures are cut
-into textures of at most 256 pixels. Only 320 x 240 and 512 x 384 are accepted, others throw. `Update` returns 1 for a new picture, 0 for none, -1 at the end. A port needs a Bink decoder or converted files
-([media.md](../formats/media.md)).
+into textures of at most 256 pixels. Only 320 x 240 and 512 x 384 are accepted, others throw. `Update` returns 1 for a new picture, 0 for none, -1 at the end. Files: [media.md](../formats/media.md).
 
 ## Network
 
@@ -83,14 +81,14 @@ Callbacks handled: connection asked for, connect complete, player created, playe
 The program contains no search for hosts (`EnumHosts` is never called); it joins at a given address or through a lobby.
 
 There is no server. Each computer simulates its own car and only its own result counts. Contacts between cars are computed on both sides separately. DirectPlay's own packet format is
-not documented here, so a port can play with the original only by implementing DirectPlay 8. The original trusts every length and index it receives: check them all.
-The product-key messages are not described and are not needed.
+not documented here. The game trusts every length and index it receives.
+The product-key messages are not described.
 
 ## Settings, files, window
 
 - **Registry**: `HKEY_LOCAL_MACHINE\Software\Bugbear\Rally Trophy`, opened for writing, so it needs administrator rights on newer systems. The game writes the install path `HDPath`; settings are in files.
 - **Settings**: `data/device.cfg` and `data/options.cfg` ([settings.md](../formats/settings.md)).
-- **Files**: [file.cpp](../../src/file.cpp). All names are relative to the working directory, with `/` and in any upper or lower case: a port for Linux needs a search that ignores case. A folder can be replaced
+- **Files**: [file.cpp](../../src/file.cpp). All names are relative to the working directory, with `/` and in any upper or lower case. A folder can be replaced
   by an archive `<folder>.bzf` beside it ([bzf.md](../formats/bzf.md)). The archive wins when reading.
 - **Folders the game does not create**: `data/replay`, `data/highscores`, `savegame`, `screenshots`. The installer makes them. Without them the end of a race fails with "Cannot open file".
 - **Text**: one byte per character, Windows code page ([language.md](../formats/language.md), [font.md](../formats/font.md)).

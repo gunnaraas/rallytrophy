@@ -103,10 +103,3 @@ The follow camera runs inside the simulation step, so it moves in 4 ms steps too
 - a player with too much delay is made a ghost, and in the worst state is not simulated. The limits are 250 and 450 ms of ping, 300 and 500 ms of silence.
 
 The car state is sent every 100 ms, the exact state with damage every second. Layouts: [network.md](../formats/network.md).
-
-## Advice for a port
-
-- Keep the 4 ms step, the integer milliseconds and the rest that is carried over.
-- Read the controls once per frame and feed the same values to every step of that frame. Record at the step level if a test must repeat exactly.
-- Sleep or wait for the display instead of the busy loop, and limit `dt` after a stall. Both change nothing inside a step.
-- Smooth motion above 250 pictures per second needs interpolation when drawing. The original has none.

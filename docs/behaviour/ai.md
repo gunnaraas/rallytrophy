@@ -47,11 +47,11 @@ The middle of the road is a Catmull-Rom spline through node, control point, cont
 - `skill[0..2]` comes from the difficulty and is multiplied per rally: 1, 0, 1; for rally number 3: 1.5, 1, 1.5.
 - `steerWander` and `throttleWander` move by 0.0001 per step toward a random target around 1: within 90 % for novice, 25 % intermediate, 15 % expert. A new target is drawn only when the value is **exactly equal** to the old one.
   In a calculation of 400 000 steps (27 minutes) for each level, the value practically never hit the first real target; it stayed beside it. So in effect each driver has one random
-  value per race. Keep the exact comparison to keep that.
+  value per race.
 
 ## Other cars
 
 Up to five opponents. One counts if it is ahead, slower, within 30 m (40 m when already avoiding), and its corners reach a band of 1.2 m around the own course. The driver compares the
 angles needed to pass left and right, and takes a side if the road is wide enough. `avoidSteer` is limited to 0.28 (novice 0.43, intermediate 0.31), and is ±0.1 if it cannot overtake. Below 1 m/s it is 0.
 
-One rotation in this code is broken in the original; see [quirks.md](quirks.md#computer-drivers). A port must choose what to do there and will not get the same avoidance.
+One rotation in this code is broken in the original; see [quirks.md](quirks.md#computer-drivers).

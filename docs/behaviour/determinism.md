@@ -29,13 +29,9 @@ Static tables such as `FastMathTables` ([fpu_control.cpp](../../src/fpu_control.
 | `float` to `int` with a cast (`_ftol`) | toward zero |
 | `FloatToInt` in [float_to_int.h](../../include/float_to_int.h) (`fistp`) | to nearest, ties to even |
 
-So the often heard "x87 needs 80 bits" is not true for this game's race code. A port uses `f32`:
+Single-precision arithmetic in the order of the machine code therefore gives the same results for everything but these functions.
 
-- the same order of operations as the machine code;
-- no fused multiply-add, no fast-math, no regrouping. Rust does none of these on its own;
-- **not `f64`**: wider intermediate results give other bits.
-
-A calculation with the real x87 instructions at this control word, one million random inputs each, against portable code:
+A calculation with the real x87 instructions at this control word, one million random inputs each, against the same expressions in portable code:
 
 | Expression | `f32` functions | `f64` functions, each next operation rounded to `f32` | all in `f64`, rounded at the end |
 |---|---|---|---|
@@ -43,8 +39,7 @@ A calculation with the real x87 instructions at this control word, one million r
 | tyre curve, aligning torque | 47 % differ | 0 differ | 84 % differ |
 | tyre curve, combined grip | 19 % differ | 0 differ | 20 % differ |
 
-The differences are in the last bits. The third column is the recipe: compute `sin`, `atan` and so on in `f64`, do the next multiplication or addition in `f64` too, then
-round to `f32`. It is evidence from samples, not a proof: the processor's functions and a library may still differ in a rare case.
+The differences are in the last bits. It is evidence from samples, not a proof: the processor's functions and a library may still differ in a rare case.
 Range: results smaller than the smallest normal `f32` stay normal inside the x87. No such case is known in the physics; this was not tested.
 
 ### Places in the physics with more than 24 bits
@@ -59,8 +54,7 @@ Found by a program that follows every x87 value through the machine code of the 
 | `Car::UpdateSteering` | [car_physics.cpp](../../src/car_physics.cpp) | `pow(1 - tireCenteringSpeed, dt) * steerAnalog`; products of `sin` and `cos` of the wheel angles; `atan` of the rear axle minus the camber |
 | `CarBody::IntegrateRotation` | [car_body.cpp](../../src/car_body.cpp) | only a comparison of the length with the doubles 0.9999 and 1.0001 |
 
-`exp(x)` is inlined as `z = f32(x * log2(e))`, `i = round(z)`, `m = 2^(z-i) - 1`, `f32(m + 1) * 2^i`. The rounding of `z` makes it less exact than a library `exp`:
-port these steps, not the call.
+`exp(x)` is inlined as `z = f32(x * log2(e))`, `i = round(z)`, `m = 2^(z-i) - 1`, `f32(m + 1) * 2^i`. The rounding of `z` makes it less exact than a library `exp`.
 
 Clean: suspension, wheel contact, wheel spin, drivetrain, integration, collision with stage and cars, triangle tests, path following of the AI (one division
 undecided). Outside the physics, unrounded values also occur in force feedback (`CarInput::Update`), the animals, rotation matrices from
@@ -91,7 +85,7 @@ One generator of the C runtime with results 0 to 32767, seeded once from the clo
 | particles, smoke, spray, rain, snow, car animation, sounds, speech, camera, videos | drawing and sound only |
 
 All share one stream, and the drawing code takes a number of values that depends on the frame rate. So the values the AI and the damage get cannot be repeated,
-and nothing in the original relies on it. A port should give each group its own generator; the simulation then becomes repeatable, which the original is not.
+and nothing in the original relies on it.
 
 ## Replays and ghosts
 
@@ -103,7 +97,6 @@ Recording: [rec_pool.cpp](../../src/rec_pool.cpp), formats [recorder.md](../form
 - Between samples the controls are interpolated and the normal physics run.
 
 So playback in the original is itself not equal to the race, because of the rounded values, and errors last at most until the next sample.
-An `f32` port with ordinary functions stays within that window: its difference comes from the last bits over ten steps (inferred, not measured).
 
 Damage in a replay comes from the contacts found during playback plus the recorded state. The random choice of broken parts can differ (inferred).
 
@@ -117,13 +110,3 @@ The step is fixed, but these happen once per frame and so depend on the frame ra
 - `operator*(Vec3, SceneTransform)` in [scene_transform.cpp](../../src/scene_transform.cpp) multiplies with words of the stack instead of the matrix. The AI's obstacle test uses it.
 
 Details in [quirks.md](quirks.md). No use of uninitialised values was found in the car physics; it was read, not run under a checker.
-
-## What a port must do
-
-| Goal | Needed |
-|---|---|
-| Play old replays and ghosts well | `f32` everywhere, 4 ms step, state reset at samples. Library functions are good enough (inferred) |
-| Same bits as the original per step | also: order of operations from the machine code, `f64` functions with the rounding above, the inlined `exp` |
-| Same bits on all systems of the port | one software implementation of `sin`, `cos`, `atan`, `pow` in the program, not the system's |
-
-Emulating 80-bit numbers is not needed for the first two, apart from rare cases as said above.

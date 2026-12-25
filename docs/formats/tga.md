@@ -40,7 +40,6 @@ Then: the id text, the palette (types 1 and 9 only), the pixels. The game stops 
 
 - Another `type` (3 and 11, grey): `LoadTga` returns 0 with size and memory set but no pixels in it. No caller looks at the result; the picture shows rubbish.
 - `bits` over 40 in type 10, more than 256 palette entries, and a last packet that runs past the picture overwrite memory. A palette of another depth is not skipped.
-  A port should refuse all of them.
 - A missing file throws "Bitmap not loaded"; a file that is too short hangs ([bzf.md](bzf.md)).
 
 ## What the files contain

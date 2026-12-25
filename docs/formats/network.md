@@ -36,4 +36,4 @@ each has a fixed length. Type 0 goes to `NetRace::OnMessage` 0x482ce0, type 1 to
 ## Dangers
 
 The receiver trusts everything: the rally index, the split number (index into `splitTimes`), the text without NUL (`strcpy`), and message lengths are not
-checked. A message with an unknown sub ends the packet. A port must check all of these.
+checked. A message with an unknown sub ends the packet.
