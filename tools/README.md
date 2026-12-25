@@ -71,6 +71,7 @@ They expect locally supplied game files and toolchain components; see
   finds wrong field offsets, struct sizes and constants in the source (many hits are only a different pointer anchor).
 - [`formats/check.py`](formats/check.py): readers for every file format, checked against all real game files; see
   [`docs/formats`](../docs/formats/README.md).
+- [`formats/keys_doc.py`](formats/keys_doc.py): compares the key tables of `docs/formats/config-keys.md` with the `ConfigKey` arrays in `src/`.
 - [`playtest.py`](playtest.py): starts a game executable on an invisible display with a time limit, takes screenshots and
   compares the files it opens with those of the original. Never types a product key.
 - [`zlibcheck.py`](zlibcheck.py): compiles `third_party/zlib-1.1.3` (`/Od`) into `build/zlib/zlib.lib` and compares its

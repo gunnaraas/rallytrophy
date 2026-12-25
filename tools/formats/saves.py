@@ -18,7 +18,7 @@ def need(value, expected, what):
 # ---- savegame/replay<n>.dat, savegame/champ<rally>_<stage>.dat: ReplayFiles 0x403ca0, 0x404590 (docs/formats/replay.md) ----
 REPLAY_HEAD = struct.Struct("<32s6i" + DATE + "32si4B")       # ReplayRecord
 REPLAY_PLAYER = struct.Struct("<i32s3if90i10i4i")
-ANIMAL_LOG = struct.Struct("<ii128i")                         # Stage::Save 0x416e70: byte size 0x204, count, checkpoints
+ANIMAL_LOG = struct.Struct("<ii128i")                         # Stage::Save 0x416e70: byte size 0x204, count, 64 x {animal path, time}
 assert (REPLAY_HEAD.size, REPLAY_PLAYER.size, ANIMAL_LOG.size) == (0x70, 0x1D4, 0x208)
 
 ReplayHead = collections.namedtuple("ReplayHead", "label carModel rally stage difficulty gameMode lapCount date driver "
@@ -45,7 +45,9 @@ def parse_replay(data):
         players.append(ReplayPlayer(fixed_string(p[1]), *p[2:6], p[6:96], p[96:106], *p[106:], snapshot, last, samples))
     size, count, *log = ANIMAL_LOG.unpack(c.take(ANIMAL_LOG.size))
     need(size, 0x204, "size of the animal log")
-    return Replay(head, players, log[:count]), c.left
+    if not 0 <= count <= 64:
+        raise FormatError("%d entries in the animal log" % count)
+    return Replay(head, players, list(zip(log[0:2 * count:2], log[1:2 * count:2]))), c.left
 
 
 def rules_replay(r, report):
@@ -55,6 +57,7 @@ def rules_replay(r, report):
     for p in r.players:
         cs.check_snapshot(p.snapshot, report, p.name)
         cs.check_recorder(p.lastTime, p.samples, report, p.name)
+    report.expect(all(path >= 0 and time >= 0 for path, time in r.animalLog), "animal log")
 
 
 def example_replay():
@@ -65,7 +68,7 @@ def example_replay():
                 cs.write_snapshot(cs.example_snapshot())]
         last, samples = cs.example_recorder()
         out += [struct.pack("<i", len(samples)), cs.write_recorder(last, samples)]
-    return b"".join(out) + ANIMAL_LOG.pack(0x204, 2, 5, 9, *[0] * 126)
+    return b"".join(out) + ANIMAL_LOG.pack(0x204, 2, 5, 30000, 9, 61000, *[0] * 124)
 
 
 # ---- savegame/arcade<n>.SAV, savegame/rally<n>.SAV: SaveGame::SaveSlot 0x44d260, LoadSlot 0x44d6a0 (docs/formats/savegame.md) ----
@@ -191,6 +194,11 @@ def _score(raw):
     return Score(fixed_string(v[0]), v[1], v[2], v[3:11], v[11:21], *v[21:])
 
 
+def _old_score(raw):
+    v = OLD_SCORE.unpack(raw)               # the last i32 is not used
+    return Score(fixed_string(v[0]), v[1], v[2], v[3:11], v[11:21], v[21], 0.0)
+
+
 def parse_scores(data, key):
     c = Cursor(data)
     version = c.u32()
@@ -200,7 +208,7 @@ def parse_scores(data, key):
     if version == 0x20011129:               # 5 groups x 13 lists x 23 cars x 10, not ciphered
         return (version, [_score(c.take(0x60)) for _ in range(5 * 13 * CARS * RANKS)]), c.left
     if version == 0x20010823:               # 5 groups x 10 stages x 10
-        return (version, [OLD_SCORE.unpack(c.take(0x68)) for _ in range(5 * 10 * RANKS)]), c.left
+        return (version, [_old_score(c.take(0x68)) for _ in range(5 * 10 * RANKS)]), c.left
     if version == 0x20020111:               # the game starts new lists and reads nothing
         return (version, []), 0
     raise FormatError("unknown version %#x" % version)
