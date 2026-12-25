@@ -9,7 +9,7 @@
 #include <windows.h>
 #include "race.h"
 #include "stage_base.h"           // 2026-12-15 (iteration 240): StageBase (was GridRef)
-#include "stage_cell.h"           // StageLoader
+#include "stage_cell.h"           // StageCell
 struct ColHolder;                  // include/col_model.h
 
 #if 0 // 2026-12-23 (iteration 318): views and phantom vectors retired (StageBase, std::vector). Previous lines: commit 66df2da8.

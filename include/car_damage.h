@@ -32,7 +32,7 @@ public:
     BYTE name[1];                      // 0x14
 };
 #endif
-// One lamp record (Car+0x1bcf0, stride 0x10).
+// One window record (Car+0x1bcf0, stride 0x10).
 // 2026-12-24 (iteration 343): DmgLamp is retired (nothing uses it; it was a partial copy of the Car). Previous lines: commit 8124cf5a.
 // 2026-12-15 (iteration 213): the Car's LightRec (unk_45e480.h) has the types: `float* mesh` at +0x08 (this view: int; MeshModel::Find 0x4b9790
 // returns float*), `Texture** target` at +0x0c, `Texture* off` at +0x10, `Texture* on` at +0x18; `marker` (+0x1bd30) is the "windows"

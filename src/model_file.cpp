@@ -129,15 +129,15 @@ ModelPartRecord* __cdecl ReadModelPart(File* file)
 {
     static ModelPartRecord result;
     result.name = *ReadModelString(file);
-    result.value = ReadModelInt(file);
+    result.parent = ReadModelInt(file);
     result.transform = *ReadModelMatrix(file);
-    result.first = *ReadModelVector(file);
-    result.second = *ReadModelVector(file);
+    result.position = *ReadModelVector(file);
+    result.meshOffset = *ReadModelVector(file);
     result.flags = ReadModelInt(file);
-    result.third = *ReadModelVector(file);
-    result.scalar = ReadModelFloat(file);
-    result.fourth = *ReadModelVector(file);
-    result.fifth = *ReadModelVector(file);
+    result.center = *ReadModelVector(file);
+    result.radius = ReadModelFloat(file);
+    result.min = *ReadModelVector(file);
+    result.max = *ReadModelVector(file);
     return &result;
 }
 
@@ -177,9 +177,9 @@ unsigned int __cdecl ModelPartFlagsFromName(const std::string& name)
 ModelFile::ModelFile(const char* filename, const char* dir, TextureCacheState* cache, List<Sprite*>* mats, int flags)
 {
     g_modelLoadFlags = flags;
-    Zero3(trackA);
-    Zero3(trackB);
-    Zero3(trackC);
+    Zero3(trackMin);
+    Zero3(trackMax);
+    Zero3(trackCellSize);
     enabled = true;
     path = dir;
     textures = cache;
@@ -328,9 +328,9 @@ Sprite* ModelFile::ReadMaterial(File* file)
 // FUNCTION: RALLYTROPHY 0x4b0920
 void ModelFile::ReadTrack(File* file)
 {
-    trackA = *ReadModelVector(file);
-    trackB = *ReadModelVector(file);
-    trackC = *ReadModelVector(file);
+    trackMin = *ReadModelVector(file);
+    trackMax = *ReadModelVector(file);
+    trackCellSize = *ReadModelVector(file);
     int count = ReadModelInt(file);
     while (count-- > 0) {
         int start = file->Tell();
@@ -352,7 +352,7 @@ void ModelFile::ReadBlock(File* file, unsigned int* size)
     ModelObject* object = new ModelObject;
     object->name = "block";
     object->meshes.Insert(entry, 0.0f);
-    object->boundsA = *(SceneBounds*)entry;
+    object->ownBounds = *(SceneBounds*)entry;
     delete entry;
     std::vector<ModelObject*>& list = blocks;
     list.insert(list.end(), 1, object);
@@ -391,7 +391,7 @@ void ModelFile::ReadMesh(File* file)
     ModelObject* object = new ModelObject;
     ((std::string&)object->name) = record->name;
     object->flags |= (unsigned char)ModelPartFlagsFromName(record->name);
-    object->position = record->first;
+    object->position = record->position;
     memcpy(&object->local, &record->transform, sizeof(object->local));
     // As in ModelLoader::ReadLight: the translation clear through a reference is issued ahead of the copy.
 #if 0 // 2026-12-20 (iteration 282): the translation row through SceneTransform::Row (bytes identical). Old line (f3876b9):
@@ -399,15 +399,15 @@ void ModelFile::ReadMesh(File* file)
 #endif
     Vec3& translation = object->local.Row(3);
     translation.x = translation.y = translation.z = 0;
-    object->position.x = record->first.x;
-    object->position.y = record->first.y;
-    object->position.z = record->first.z;
-    object->boundsA.a = record->fourth;
-    object->boundsA.b = record->fifth;
-    object->boundsA.c = record->third;
-    object->boundsA.d = record->scalar;
-    if (record->flags & 1) object->boundsA.flags |= 1;
-    if (record->flags & 2) object->boundsA.flags |= 2;
+    object->position.x = record->position.x;
+    object->position.y = record->position.y;
+    object->position.z = record->position.z;
+    object->ownBounds.min = record->min;
+    object->ownBounds.max = record->max;
+    object->ownBounds.center = record->center;
+    object->ownBounds.radius = record->radius;
+    if (record->flags & 1) object->ownBounds.flags |= 1;
+    if (record->flags & 2) object->ownBounds.flags |= 2;
     Vec3 scale;
     scale.x = object->local.Row(0).Length();
     scale.y = object->local.Row(1).Length();
@@ -418,7 +418,7 @@ void ModelFile::ReadMesh(File* file)
     object->local.Row(1) *= k;
     k = 1.0f / object->local.Row(2).Length();
     object->local.Row(2) *= k;
-    Attach(object, record->value);
+    Attach(object, record->parent);
     int start = file->Tell();
     // 2026-12-17 (iteration 262): tag as a real ModelNamedValue copy tested through tag.name (was BmfTag through a cast): bytes
     // unchanged. Measured, not kept: the message as a real `std::string message(...)` 1282 B / 395 differing (orig 1328): _Tidy()
@@ -437,9 +437,9 @@ void ModelFile::ReadMesh(File* file)
     }
     tag.value += start - file->Tell();
     MeshModel* entry = ReadMeshChunk(file, tag.GetValue());
-    entry->Translate(&record->second.x);
+    entry->Translate(&record->meshOffset.x);
     entry->Scale(&scale.x);
-    if (!(object->boundsA.flags & 3)) entry->ComputeBoundsAndSphere();
+    if (!(object->ownBounds.flags & 3)) entry->ComputeBoundsAndSphere();
     object->meshes.Insert(entry, 0.0f);
     delete entry;
 
@@ -463,10 +463,10 @@ MeshModel* ModelFile::ReadMeshChunk(File* file, unsigned int size)
     min = *(Vector3*)ReadModelVector(file);
     max = *(Vec3*)ReadModelVector(file);
     SceneBounds* bounds = (SceneBounds*)e; // EntryBase: the entry starts with its bounds
-    bounds->c = *(Vec3*)&center;
-    bounds->d = bounds->e = radius;
-    bounds->a = *(Vec3*)&min;
-    bounds->b = max;
+    bounds->center = *(Vec3*)&center;
+    bounds->radius = bounds->originRadius = radius;
+    bounds->min = *(Vec3*)&min;
+    bounds->max = max;
     if (flags & 1)
         bounds->flags |= 1;
     if (flags & 2)
@@ -532,7 +532,7 @@ void ModelFile::ReadLight(File* file)
     else
         o->range = 10000.0f;
     o->name = rec->name;
-    o->position = rec->first;
+    o->position = rec->position;
     memcpy(&o->local, &rec->transform, sizeof(SceneTransform));
     // The translation row is cleared through a reference: under /Oa VC6 does not see it overlap the copy and
     // issues the clear first, as the 1.01 code does, so the copied translation survives (1.00 cleared it after).
@@ -541,15 +541,15 @@ void ModelFile::ReadLight(File* file)
 #endif
     Vec3& translation = o->local.Row(3);
     translation.x = translation.y = translation.z = 0;
-    o->boundsA.c = rec->first;
-    o->position.x = rec->first.x;
-    o->position.y = rec->first.y;
-    o->position.z = rec->first.z;
-    o->boundsA.a = rec->fourth;
-    o->boundsA.b = rec->fifth;
-    o->boundsA.d = rec->scalar;
-    o->boundsA.flags &= ~3;
-    Attach(o, rec->value);
+    o->ownBounds.center = rec->position;
+    o->position.x = rec->position.x;
+    o->position.y = rec->position.y;
+    o->position.z = rec->position.z;
+    o->ownBounds.min = rec->min;
+    o->ownBounds.max = rec->max;
+    o->ownBounds.radius = rec->radius;
+    o->ownBounds.flags &= ~3;
+    Attach(o, rec->parent);
 }
 
 // FUNCTION: RALLYTROPHY 0x4b18b0
@@ -569,17 +569,17 @@ void ModelFile::ReadCamera(File* file)
     float fov = ReadModelFloat(file);
     view->fov = fov;
     view->name = rec->name;
-    view->position = rec->first;
+    view->position = rec->position;
     memcpy(&view->local, &rec->transform, sizeof(view->local));
     // As in ReadLight: the translation clear goes through a reference so VC6 issues it ahead of the copy.
 #if 0 // 2026-12-20 (iteration 282): the translation row through SceneTransform::Row (bytes identical). Old line (f3876b9):
     ScenePoint& translation = *(ScenePoint*)&view->local.m[12];
 #endif
     ClearRow(view->local.Row(3)); // the site keeps the string assignment below its budget share (2026-12-24, iteration 343)
-    view->position.x = rec->first.x;
-    view->position.y = rec->first.y;
-    view->position.z = rec->first.z;
-    Attach(view, rec->value);
+    view->position.x = rec->position.x;
+    view->position.y = rec->position.y;
+    view->position.z = rec->position.z;
+    Attach(view, rec->parent);
 }
 
 // FUNCTION: RALLYTROPHY 0x4b19b0
@@ -592,7 +592,7 @@ void ModelFile::ReadCamera2(File* file)
     view->fov = ReadModelFloat(file);
     view->flag = ReadModelInt(file) != 0;
     view->name = rec->name;
-    view->position = rec->first;
+    view->position = rec->position;
 #if 0 // 2026-12-20 (iteration 282): the camera's rows through SceneTransform::Row (bytes identical; the record's rows stay casts:
 // ModelPartRecord::transform is the 2-D Matrix of include/sound.h, which has no row accessor). Old lines (f3876b9):
     *(ScenePoint*)&view->local.m[0] = rec->transform.Row(0);
@@ -603,8 +603,8 @@ void ModelFile::ReadCamera2(File* file)
     view->local.Row(1) = rec->transform.Row(2);
     view->local.Row(2) = -rec->transform.Row(1);
     view->local.m[12] = view->local.m[13] = view->local.m[14] = 0;
-    view->position = rec->first;
-    Attach(view, rec->value);
+    view->position = rec->position;
+    Attach(view, rec->parent);
 }
 
 
@@ -729,8 +729,8 @@ void ModelFile::ReadVertices(File* file, MeshModel* out)
 {
     int n = ReadModelInt(file);
     Vec3* a = new Vec3[n];
-    out->extra = a;
-    out->extraCount = n;
+    out->vertices = a;
+    out->vertexCount = n;
     file->Read(a, n * 12);
 }
 
@@ -738,11 +738,11 @@ void ModelFile::ReadVertices(File* file, MeshModel* out)
 void ModelFile::ReadPolylist(File* file, MeshModel* out)
 {
     int n = ReadModelInt(file);
-    out->polyCount = n;
+    out->triangleCount = n;
     // 2026-12-25 (iteration 350): the records are ColSrcTri (include/mesh_model.h). The file holds the number of the material where the
     // record gets its pointer. Previous lines: commit 136fa465.
     ColSrcTri* p = new ColSrcTri[n];
-    out->polys = p;
+    out->triangles = p;
     file->Read(p, n * sizeof(ColSrcTri));
     for (int i = 0; i < n; i++) {
         unsigned int k = (unsigned int)p[i].obj;

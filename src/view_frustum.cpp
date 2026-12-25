@@ -52,19 +52,19 @@ void ViewFrustum::Init(RenderDevice* device)
 {
     ViewFrustum* self = this;
     device->SetupFrustum(this);
-    camera = device->GetMatrixB();
+    camera = device->GetCameraToWorldMatrix();
     for (int i = 0; i < 6; i++) {
         Vec3 t = planes[i].normal * planes[i].d;
         XformSelf(&t.x, &t.x, self->camera);
-        FrustumPlane* P = &planes[i]; FrustumPlane* T = &tplanes[i];
-        Rot(&tplanes[i].normal.x, &planes[i].normal.x, self->camera);
+        FrustumPlane* P = &planes[i]; FrustumPlane* T = &worldPlanes[i];
+        Rot(&worldPlanes[i].normal.x, &planes[i].normal.x, self->camera);
         float q = t.y * T->normal.y;
         q = t.z * T->normal.z + q;
         q = t.x * T->normal.x + q;
         T->d = q;
-        if (T->normal.x < 0.0f) idx[i] = 0; else idx[i] = 3;
-        if (T->normal.y < 0.0f) idx[i+6] = 1; else idx[i+6] = 4;
-        if (T->normal.z < 0.0f) idx[i+12] = 2; else idx[i+12] = 5;
+        if (T->normal.x < 0.0f) cornerIndex[i] = 0; else cornerIndex[i] = 3;
+        if (T->normal.y < 0.0f) cornerIndex[i+6] = 1; else cornerIndex[i+6] = 4;
+        if (T->normal.z < 0.0f) cornerIndex[i+12] = 2; else cornerIndex[i+12] = 5;
     }
     farD = -planes[1].d;
     nearD = planes[0].d;
@@ -87,26 +87,26 @@ int ViewFrustum::TestSphere(const SceneBounds* b, const float* m)
 {
     if (b->flags & 1) {
         FrVec pt;
-        Xform(&pt.x, &b->c.x, m);
+        Xform(&pt.x, &b->center.x, m);
         const float* cam = camera;
         FrVec dv = {pt.x - cam[12], pt.y - cam[13], pt.z - cam[14]};
         float d2 = dv.z * dv.z + dv.y * dv.y + dv.x * dv.x;
-        if (d2 < b->d * b->d)
+        if (d2 < b->radius * b->radius)
             return 1;
-        float r = radius + b->d;
+        float r = radius + b->radius;
         if (d2 > r * r)
             return 0;
         float f = dv.z * cam[10] + dv.y * cam[9] + dv.x * cam[8];
-        if (f < nearD - b->d)
+        if (f < nearD - b->radius)
             return 0;
-        float fs = farD + b->d;
+        float fs = farD + b->radius;
         if (*(int*)&f > *(int*)&fs)
             return 0;
         int i = 0;
         // 2026-12-20 (iteration 283): typed planes (previous line `const float* p = &tplanes[8] + 1;`: commit 6fad110).
-        const float* p = &tplanes[2].normal.y;
+        const float* p = &worldPlanes[2].normal.y;
         for (; i < 4; i++, p += 4) {
-            if (pt.z * p[1] + pt.x * p[-1] + pt.y * p[0] + b->d < p[2])
+            if (pt.z * p[1] + pt.x * p[-1] + pt.y * p[0] + b->radius < p[2])
                 return 0;
         }
     }
@@ -125,33 +125,33 @@ int ViewFrustum::TestBounds(const SceneBounds* b)
 {
     const float* bf = (const float*)b;
     if (b->flags & 1) {
-        FrVec dv = {b->c.x, b->c.y, b->c.z};
+        FrVec dv = {b->center.x, b->center.y, b->center.z};
         const float* cam = camera;
         dv.x = dv.x - cam[12];
         dv.y = dv.y - cam[13];
         dv.z = dv.z - cam[14];
         float d2 = dv.z * dv.z + dv.y * dv.y + dv.x * dv.x;
-        float d2b = b->d * b->d;
+        float d2b = b->radius * b->radius;
         if (*(int*)&d2 < *(int*)&d2b)
             return 1;
-        float r = radius + b->d;
+        float r = radius + b->radius;
         r = r * r;
         if (*(int*)&d2 > *(int*)&r)
             return 0;
         float f = dv.z * cam[10] + dv.y * cam[9] + dv.x * cam[8];
-        if (f < nearD - b->d)
+        if (f < nearD - b->radius)
             return 0;
-        float fs = farD + b->d;
+        float fs = farD + b->radius;
         if (*(int*)&f > *(int*)&fs)
             return 0;
         int i = 0;
         // 2026-12-20 (iteration 283): typed planes (previous line `const float* p = &tplanes[8] + 1;`: commit 6fad110).
-        const float* p = &tplanes[2].normal.y;
+        const float* p = &worldPlanes[2].normal.y;
         for (; i < 4; i++, p += 4) {
-            float t = p[-1] * b->c.x;
-            t = p[1] * b->c.z + t;
-            float y = b->c.y;
-            if (t + y * p[0] + b->d < p[2])
+            float t = p[-1] * b->center.x;
+            t = p[1] * b->center.z + t;
+            float y = b->center.y;
+            if (t + y * p[0] + b->radius < p[2])
                 return 0;
         }
         return 1;
@@ -159,9 +159,9 @@ int ViewFrustum::TestBounds(const SceneBounds* b)
     if (b->flags & 2) {
         int i = 0;
         // 2026-12-20 (iteration 283): typed planes (previous line `const int* e = (const int*)((const char*)this + 0xe8);`: commit 6fad110).
-        const int* e = &idx[6];
+        const int* e = &cornerIndex[6];
         // 2026-12-20 (iteration 283): typed planes (previous line `const float* p = (const float*)((const char*)this + 100);`: commit 6fad110).
-        const float* p = &tplanes[0].normal.y;
+        const float* p = &worldPlanes[0].normal.y;
         for (; i < 6; i++, e++, p += 4) {
             // 2026-12-24 (iteration 341): the box corner farthest along the plane's normal (was three volatile reads). Previous lines: commit a8c87605.
             Vec3 corner;
@@ -182,15 +182,15 @@ static inline float PlaneDot(float a, float b, float c, const float* p)
 }
 
 // FUNCTION: RALLYTROPHY 0x4bab80
-int ViewFrustum::TestBoundsB(const SceneBounds* b)
+int ViewFrustum::TestTreeBounds(const SceneBounds* b)
 {
     const float* bf = (const float*)b;
     if (b->flags & 2) {
         int i = 0;
         // 2026-12-20 (iteration 283): typed planes (previous line `const int* e = (const int*)((const char*)this + 0xe8);`: commit 6fad110).
-        const int* e = &idx[6];
+        const int* e = &cornerIndex[6];
         // 2026-12-20 (iteration 283): typed planes (previous line `const float* p = (const float*)((const char*)this + 100);`: commit 6fad110).
-        const float* p = &tplanes[0].normal.y;
+        const float* p = &worldPlanes[0].normal.y;
         for (; i < 6; i++, e++, p += 4) {
             // 2026-12-24 (iteration 341): the box corner farthest along the plane's normal (was three volatile reads). Previous lines: commit a8c87605.
             Vec3 corner;
@@ -204,30 +204,30 @@ int ViewFrustum::TestBoundsB(const SceneBounds* b)
         return 1;
     }
     if (b->flags & 1) {
-        FrVec dv = {b->c.x, b->c.y, b->c.z};
+        FrVec dv = {b->center.x, b->center.y, b->center.z};
         const float* cam = camera;
         dv.x = dv.x - cam[12];
         dv.y = dv.y - cam[13];
         dv.z = dv.z - cam[14];
         float d2 = dv.x * dv.x + dv.y * dv.y + dv.z * dv.z;
-        float d2b = b->d * b->d;
+        float d2b = b->radius * b->radius;
         if (*(int*)&d2 < *(int*)&d2b)
             return 1;
-        float r = radius + b->d;
+        float r = radius + b->radius;
         r = r * r;
         if (*(int*)&d2 > *(int*)&r)
             return 0;
         float f = dv.z * cam[10] + dv.y * cam[9] + dv.x * cam[8];
-        if (f < nearD - b->d)
+        if (f < nearD - b->radius)
             return 0;
-        float fs = farD + b->d;
+        float fs = farD + b->radius;
         if (*(int*)&f > *(int*)&fs)
             return 0;
         int i = 0;
         // 2026-12-20 (iteration 283): typed planes (previous line `const float* p = &tplanes[8] + 1;`: commit 6fad110).
-        const float* p = &tplanes[2].normal.y;
+        const float* p = &worldPlanes[2].normal.y;
         for (; i < 4; i++, p += 4) {
-            { float t = b->c.z * p[1]; t = b->c.x * p[-1] + t; if (t + b->c.y * p[0] + b->d < p[2]) return 0; }
+            { float t = b->center.z * p[1]; t = b->center.x * p[-1] + t; if (t + b->center.y * p[0] + b->radius < p[2]) return 0; }
         }
     }
     return 1;
@@ -241,8 +241,8 @@ int ViewFrustum::TestBoundsB(const SceneBounds* b)
 int ViewFrustum::TestSphereMargin(const SceneBounds* b, const float* m, float margin)
 {
     if (b->flags & 1) {
-        float rr = margin + b->d;
-        Vec3 pt(b->c);
+        float rr = margin + b->radius;
+        Vec3 pt(b->center);
         XformSelf(&pt.x, &pt.x, m);
         const float* cam = camera;
         Vec3 dv = pt - *(const Vec3*)(cam + 12);
@@ -259,7 +259,7 @@ int ViewFrustum::TestSphereMargin(const SceneBounds* b, const float* m, float ma
                 return 0;
             int i = 0;
             // 2026-12-20 (iteration 283): typed planes (previous line `const float* p = &tplanes[8] + 1;`: commit 6fad110).
-            const float* p = &tplanes[2].normal.y;
+            const float* p = &worldPlanes[2].normal.y;
             for (; i < 4; i++, p += 4) {
                 if (pt.y * p[0] + pt.x * p[-1] + pt.z * p[1] + rr < p[2])
                     return 0;

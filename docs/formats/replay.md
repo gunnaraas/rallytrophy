@@ -48,7 +48,7 @@ Player block: the record below, a car state (as it was at the start of the stage
 | 0x030 | float | maxSpeed | m/s |
 | 0x034 | i32[90] | splitTimes | ms since the start, 10 splits for each of up to 9 laps |
 | 0x19c | i32[10] | results | ms per stage |
-| 0x1c4 | i32 x 4 | resultCount, stagePlace, bestLapTime, startSlot | used entries of `results`; 1 = first; ms; number of the start place |
+| 0x1c4 | i32 x 4 | resultCount, stagePlace, timeDifference, startSlot | used entries of `results`; 1 = first; ms; number of the start place |
 
 Quirks:
 

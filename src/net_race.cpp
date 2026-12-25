@@ -182,7 +182,7 @@ void NetRace::Reset(int mode)
         Car* car = m_players[i]->car;
         m_players[i]->ClearGhosted();
         car->SetReplayMode(state);
-        car->ClearPartPositions();
+        car->ClearDirt();
     }
     frameDeltaCount = 0;
     frameDeltaPos = 0;
@@ -265,13 +265,13 @@ void NetRace::Update(int dt)
                         if (m_host && g_options.kickoutTime && age > g_kickoutLimits[g_options.kickoutTime]) {
                             QueueRemoval((int)m_players[i]);
                         }
-                        int ping = 0;
+                        int ageLevel = 0;
                         if (age > 450) {
-                            ping = 2;
+                            ageLevel = 2;
                         } else if (age > 250) {
-                            ping = 1;
+                            ageLevel = 1;
                         }
-                        m_players[i]->ping = ping;
+                        m_players[i]->sampleAgeLevel = ageLevel;
                         int lag = 0;
                         if (age > 500) {
                             lag = 2;
@@ -371,7 +371,7 @@ void NetRace::UpdateGhostedPlayers()
                         if (j != i && !m_players[j]->ghosted) {
                             CarBody* own = car->body;
                             CarBody* other = m_players[j]->car->body;
-                            if (BoxesOverlap(&own->boundsA.a.x, &other->boundsA.a.x, own->local.m, other->local.m, &own->position.x, &other->position.x)) {
+                            if (BoxesOverlap(&own->ownBounds.min.x, &other->ownBounds.min.x, own->local.m, other->local.m, &own->position.x, &other->position.x)) {
                                 goto next;
                             }
                         }
@@ -392,16 +392,16 @@ int NetRace::RespawnPlayer(Player* player)  // 0x34
     if (player->finished) {
         return 0;
     }
-    int lap = car->checkpoint - 3;
-    if (lap < 0) {
+    int index = car->resetPoint - 3;
+    if (index < 0) {
         if (g_race.arcadeMode) {
-            lap += m_stage->checkpointCount;
+            index += m_stage->resetPointCount;
         } else {
-            lap = 0;
+            index = 0;
         }
     }
     player->SetGhosted(1, m_time);
-    car->RespawnAtIndex(lap);
+    car->RespawnAtIndex(index);
     return 1;
 }
 
@@ -426,7 +426,7 @@ void NetRace::Draw()
 }
 
 // FUNCTION: RALLYTROPHY 0x482010
-// Rebuilds the standings for the local player's stage: players who reached
+// Rebuilds the standings for the local player's split: players who reached
 // it sorted by their time there, then the rest by progress.
 void NetRace::BuildStandings()
 {
@@ -563,10 +563,10 @@ int ComparePlayersStanding(const void* a, const void* b)
     Car* rightCar = right->car;
     Car* leftCar = left->car;
     if (leftCar && rightCar) {
-        if (rightCar->checkpoint < leftCar->checkpoint) {
+        if (rightCar->resetPoint < leftCar->resetPoint) {
             return -1;
         }
-        if (leftCar->checkpoint < rightCar->checkpoint) {
+        if (leftCar->resetPoint < rightCar->resetPoint) {
             return 1;
         }
     }
@@ -1056,8 +1056,8 @@ int NetRace::GetHostState()
 }
 
 // FUNCTION: RALLYTROPHY 0x4831c0
-// Per-frame network service: removes dropped players, sends the chat line,
-// the host's player list, state, clock corrections and name handshakes.
+// Per-frame network service: removes dropped players, sends the answer of the player check,
+// the host's player list, state, clock corrections and player check challenges.
 // 2026-12-09 iteration 122 (rung 3b): EXACT. Why it matches: the name is copied with memcpy into message.name and then
 // memcpy'd from message.name into player->unk1830 (the original's order: load name[0], store it into the message, load name[1];
 // the stack copy is then forwarded to the player stores), the host loop index is loop-local, plus the iteration-121 steering
@@ -1099,7 +1099,7 @@ void NetRace::ServiceNetwork()
             Unlock();
         }
     }
-    // fakematch: do/while(0) wrapper starts the original's cached zero register (xor ebp,ebp) at the chat guard
+    // fakematch: do/while(0) wrapper starts the original's cached zero register (xor ebp,ebp) at the player check guard
     do { if (challengeReceived && m_hostPlayer && m_localPlayer) {
         MsgKeyResponse message;
         BufferDesc buffer;
@@ -1243,7 +1243,7 @@ void NetRace::ServiceNetwork()
             for (i = 0; (int)i < count; i++) {
                 Player* player = m_players[i];
                 if (!player->IsHost()) {
-                    int offset = player->GetHostClockOffset();
+                    int offset = player->GetAverageClockOffset();
                     int other = player->GetReportedClockOffset();
                     int delta = abs(offset) - sum;
                     if (delta > 0) {
@@ -1345,7 +1345,7 @@ void NetRace::SendUpdate()
                 for (int j = 0; j < 8; j++) {
                     sum += frameDeltas[j];
                 }
-                int offset = m_hostPlayer->hostClockOffset;
+                int offset = m_hostPlayer->averageClockOffset;
                 int delta = abs(offset) - (sum >> 3);
                 if (delta < 0) {
                     delta = 0;
@@ -1546,7 +1546,7 @@ void NetRace::DrawPingIcons()
     float y = g_screenScale.y * 12.0f;
     float step = g_screenScale.y * 20.0f;
     for (int i = 0; i < entryCount; i++) {
-        DrawEntry(g_screenScale.x * 5.0f, y, 2 - m_entries[i].player->ping);
+        DrawEntry(g_screenScale.x * 5.0f, y, 2 - m_entries[i].player->sampleAgeLevel);
         y += step;
     }
 }

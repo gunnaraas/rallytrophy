@@ -128,20 +128,20 @@ Wheel::Wheel()
     // 2026-12-15 (iteration 237): SceneNode::AttachTo / id (were the TireObject view's SetParent / flags), name and id of the base
     // (were Name() and unk8)
     tire.AttachTo(this);
-    tire.id = 0x7f;
+    tire.lightMask = 0x7f;
 // 2026-12-15 (iteration 222): plain std::string assignment (was a WheelNameString view: strlen, out-of-line Grow, memcpy,
 // terminator); VC6 keeps _Grow out of line and expands the rest exactly as the original.
     name = "tire null obj";
-    id = 0;
+    lightMask = 0;
     invFfCenteringLoad = invFfFrictionLoad = 0.0004f;
     ffFrictionOffset = 1.5f;
     ffCenteringOffset = 2.0f;
     roughness = 0;
     Reset();
     SetVector(normal, 0, 1.0f, 0);
-    touching = 0;
+    driven = 0;
     active = 0;
-    ClearVector(forceA);
+    ClearVector(tireForce);
     surface = 0;
     brakeDamage = 0;
     steerDamage = 0;
@@ -193,10 +193,10 @@ void Wheel::UpdateSpinMatrix(float dt)
 void Wheel::Reset()
 {
     // 2026-12-24 (iteration 340): only the x store needs the volatile cast. Previous lines: commit 2e8ec187.
-    SetZero(forceA);
-    SetZero(torqueB);
+    SetZero(tireForce);
+    SetZero(dragForce);
     unk27c = 0;
-    extraTorque = 0;
+    brakingTorque = 0;
     spin = 0;
     lonSlipVelocity = 0;
     latSlipVelocity = 0;
@@ -407,7 +407,7 @@ void Wheel::UpdateForces()
         }
 
         float fy = Pacejka(latSlipN * S->pneumaticOffset, 0.852f, 2.3f, 0.51f, -2.75f);
-        if (side >= 2) {
+        if (index >= 2) {
             fy = -fy;
         }
         fy = Load() * S->pneumaticTrail * fy * frictionLat;
@@ -450,7 +450,7 @@ void Wheel::UpdateForces()
         lonForce = Load() * lonForce * frictionLon;
         latForce = Load() * latForce * frictionLat + InvRadius() * fy;
 
-        // Weakens the rolling resistance terms for large slip angles.
+        // Computes ffCentering (force feedback only): weakened for large slip angles.
         float limit = params.x * 1.5707964f;
         if ((float)fabs(alpha) < limit) {
             ffCentering = 1.0f;
@@ -462,15 +462,15 @@ void Wheel::UpdateForces()
         }
         ffCentering = (Load() * invFfCenteringLoad) * ffCentering * frictionLat;
         ffFriction = roughness * invFfFrictionLoad * Load() * frictionLon;
-        torqueB.z = (float)fabs(sin(alpha) * latForce) * S->inducedDrag;
+        dragForce.z = (float)fabs(sin(alpha) * latForce) * S->inducedDrag;
 #if 0 // 2026-12-17 (iteration 257): sign test through FloatBits like the load test (the original's [ebp-0x44] home and `mov eax,edx` copy, now exact). Old line:
         if ((*(int*)&spin & 0x80000000) != 0) {
 #endif
         if ((FloatBits(spin) & 0x80000000) != 0) {
-            torqueB.z = -torqueB.z;
+            dragForce.z = -dragForce.z;
         }
-        torqueB.x = 0.0f;
-        torqueB.y = 0.0f;
+        dragForce.x = 0.0f;
+        dragForce.y = 0.0f;
 
         // Static friction at very low speed: pull the sliding velocity to zero, limited by the car's inertia.
         if (blendSpeed < 1.0f) {
@@ -516,9 +516,9 @@ void Wheel::UpdateForces()
         }
 
         // Output force in wheel axes and its reaction on the car body.
-        forceA.x = latForce;
-        forceA.y = 0.0f;
-        forceA.z = lonForce;
+        tireForce.x = latForce;
+        tireForce.y = 0.0f;
+        tireForce.z = lonForce;
         Vec3 F;
         Combine(F, lat, latForce, lon, lonForce);
 #if 0 // 2026-12-17 (iteration 257): the body force/torque update is WheelAddForceAt (arm is the helper's local, so it shares the original's
@@ -535,12 +535,12 @@ void Wheel::UpdateForces()
         WheelAddForceAt(body, F, contact);
         rollingResistance = Load() * S->rollingResistance;
     } else {
-        latSlipState = lonSlipState = ffFriction = ffCentering = unk30c = params.z = torqueB.x = torqueB.y = torqueB.z = rollingResistance = forceA.x = forceA.y = forceA.z = 0.0f;
+        latSlipState = lonSlipState = ffFriction = ffCentering = unk30c = params.z = dragForce.x = dragForce.y = dragForce.z = rollingResistance = tireForce.x = tireForce.y = tireForce.z = 0.0f;
     }
     // 2026-12-23 (iteration 318): the original's constants (1 ulp above 0.981f / 0.00981f) are 0.1f * 9.81f and 0.001f * 9.81f = 0.1 g and 0.001 g; was one sum with long literals.
     float momentum = spin * tireMass * tireRadius;
-    torqueB.z += steerDamage * (0.1f * 9.81f) * momentum;
-    torqueB.z += 0.001f * 9.81f * momentum;
+    dragForce.z += steerDamage * (0.1f * 9.81f) * momentum;
+    dragForce.z += 0.001f * 9.81f * momentum;
 }
 
 // FUNCTION: RALLYTROPHY 0x46d590
@@ -562,12 +562,12 @@ static float Pacejka(float x, float B, float C, float D, float E)
 // History: analysis/history/wheel.md
 void Wheel::IntegrateSpin(float dt)
 {
-    float brakeTorque = extraTorque;
+    float brakeTorque = brakingTorque;
     float I = inertia;
-    float wheelTorque = (torqueB.z + forceA.z) * -rollRadius;
+    float wheelTorque = (dragForce.z + tireForce.z) * -rollRadius;
     float driveTorque = 0.0f;
-    if (touching) {
-        I += car->drivetrain.GetReactionTorque() * driveShare * 0.5f; // drivetrain load adds to the inertia
+    if (driven) {
+        I += car->drivetrain.GetInertiaAtWheels() * driveShare * 0.5f; // drivetrain load adds to the inertia
         driveTorque = car->drivetrain.GetDriveTorque() * driveShare * 0.5f;
     }
     I = 1.0f / I;

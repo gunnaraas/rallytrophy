@@ -18,13 +18,13 @@ struct ModelNamedValue {
 struct ModelPartRecord {
     ModelPartRecord();
     std::string name;
-    int value;
+    int parent;
     SceneTransform transform;
-    Vec3 first, second;
+    Vec3 position, meshOffset;
     int flags;
-    Vec3 third;
-    float scalar;
-    Vec3 fourth, fifth;
+    Vec3 center;
+    float radius;
+    Vec3 min, max;
 };
 int __cdecl ReadModelInt(File* file);
 char __cdecl ReadModelByte(File* file);

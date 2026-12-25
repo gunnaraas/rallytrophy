@@ -184,7 +184,7 @@ void BinkVideo::Render(RenderDevice* device)
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
         g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
     } else if (width == 0x200) {
-        if (slots[0]->texture->unk50 == 0) {
+        if (slots[0]->texture->contentsValid == 0) {
             FillVideoTextures();
         }
         pos[0].x = pos[3].x = 0;
@@ -258,16 +258,16 @@ void BinkVideo::FillVideoTextures()
     Texture* first = slots[0]->texture;
     Texture* src = surface;
     first->CopyFrom(src, 0, 0);
-    first->unk50 = 1;
+    first->contentsValid = 1;
     BinkService(h);
     slots[1]->texture->CopyFrom(src, 0x100, 0);
-    first->unk50 = 1;
+    first->contentsValid = 1;
     BinkService(h);
     slots[2]->texture->CopyFrom(src, 0, 0x100);
-    first->unk50 = 1;
+    first->contentsValid = 1;
     BinkService(h);
     slots[3]->texture->CopyFrom(src, 0x100, 0x100);
-    first->unk50 = 1;
+    first->contentsValid = 1;
 }
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).

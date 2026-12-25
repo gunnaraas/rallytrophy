@@ -61,7 +61,7 @@ void Car::BuildVisibleParts(int a)
 void Car::BuildVisibleParts(DrawContext* context)
 {
     if (transparent) {
-        if (player->roundState == 2 && driveLight)
+        if (player->kind == 2 && driveLight)
             driveLight->flags |= 1;
         if (driverBody) driverBody->flags |= 1;
         if (coDriverBody) coDriverBody->flags |= 1;
@@ -221,9 +221,9 @@ void Car::SetCockpitView(int cockpit)
         interior->AttachTo(body);
     this->cockpit = cockpit;
     SceneNode* fx0 = &spray;
-    SceneNode* fx1 = &smokeB;
+    SceneNode* fx1 = &tyreSmoke;
     SceneNode* fx2 = &dust;
-    SceneNode* fx3 = &debris;
+    SceneNode* fx3 = &sparks;
     SceneNode* fx4 = &exhaust;
     if (cockpit) {
         fx0->flags |= 1;
@@ -263,14 +263,14 @@ void Car::SetCockpitView(int cockpit)
 // register order.
 // Loop is `while(live){if(!saved)break;}` with the else branch loading saved then live.
 // History: analysis/history/car_model_parts.md
-void Car::SetMaterialMode(int mode)
+void Car::SetTransparent(int mode)
 {
     if (mode == transparent)
         return;
     transparent = mode;
     if (mode) {
         List<Sprite*>::Node* live = materials.m_head;
-        List<Sprite*>::Node* saved = materials3.m_head;
+        List<Sprite*>::Node* saved = savedMaterials.m_head;
         while (live) {
             if (!saved) break;
             Sprite* mat = live->data;
@@ -300,7 +300,7 @@ void Car::SetMaterialMode(int mode)
             mat->materialSources = 0xf;
         }
     } else {
-        List<Sprite*>::Node* saved = materials3.m_head;
+        List<Sprite*>::Node* saved = savedMaterials.m_head;
         List<Sprite*>::Node* live = materials.m_head;
         while (live && saved) {
             Sprite* mat = live->data;
@@ -324,7 +324,7 @@ void Car::SetMaterialMode(int mode)
             saved = saved->next;
         }
         if (windowsMaterial) {
-            if (lamp0.state)
+            if (windowFront.broken)
                 windowsMaterial->effect = 0x11;
             else
                 windowsMaterial->effect = 0;

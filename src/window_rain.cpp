@@ -81,7 +81,7 @@ WindowRain::WindowRain(int count)
     sprite.destBlend = 6;
     Sprite::SetColor(sprite.ambient, 0.0f, 0.0f, 0.0f, 0.0f);
     sprite.alphaOp = 4;
-    id = 0;
+    lightMask = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x476a70
@@ -148,11 +148,11 @@ void WindowRain::Init(RainScene* scene)
     if (md == 0) {
         return;
     }
-    int n = md->extraCount;
+    int n = md->vertexCount;
     if (n <= 0 || viewCount == 0) {
         return;
     }
-    boundsA = md->bounds;
+    ownBounds = md->bounds;
     spotCount = n;
     spots = new RainSpot[n];
     float r1 = viewSize.x * viewSize.x;
@@ -164,7 +164,7 @@ void WindowRain::Init(RainScene* scene)
     int j;
     for (j = 0; j < n; j++) {
         RainSpot* s = &spots[j];
-        const Vec3& v = md->extra[j];
+        const Vec3& v = md->vertices[j];
         Vec3* w = &s->world;
         w->x = v.x;
         w->y = v.y;

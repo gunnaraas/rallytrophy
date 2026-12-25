@@ -68,7 +68,7 @@ HudPoint* __stdcall GetMousePosition()
 #endif
 
 // FUNCTION: RALLYTROPHY 0x424410
-MenuScreen8DC::MenuScreen8DC()
+ControlMenu::ControlMenu()
 {
     m_state = 0;
     m_game = 0;
@@ -76,26 +76,26 @@ MenuScreen8DC::MenuScreen8DC()
 }
 
 // FUNCTION: RALLYTROPHY 0x4244b0
-// SYMBOL: ??_GMenuScreen8DC@@UAEPAXI@Z
+// SYMBOL: ??_GControlMenu@@UAEPAXI@Z
 
 // FUNCTION: RALLYTROPHY 0x4244d0
-MenuScreen8DC::~MenuScreen8DC()
+ControlMenu::~ControlMenu()
 {
     Release();
 }
 
 // 2026-12-24 (iteration 345): the constants of this file in the order the original has them in .rdata (0x4e14f4..0x4e1514). Previous lines: commit e4b59d99.
-static const float M8_firstY = 262.0f;         // 0x4e14f4
-static const float M8_step = 42.0f;            // 0x4e14f8
-static const float M8_textX = 54.0f;           // 0x4e14fc
+static const float kFirstRowY = 262.0f;         // 0x4e14f4
+static const float kRowStep = 42.0f;            // 0x4e14f8
+static const float kTextX = 54.0f;           // 0x4e14fc
 static const float kSelectorX = 520.0f;   // 0x004e1500
 static const float kTitleX = 54.0f;   // 0x004e1504
 static const float kTitleY = 142.0f;   // 0x004e1508
 static const float kSelectorWidth = 400.0f;   // 0x004e150c
-static const float M8_backY = 610.0f;          // 0x4e1510
+static const float kBackY = 610.0f;          // 0x4e1510
 
 // FUNCTION: RALLYTROPHY 0x424590
-void MenuScreen8DC::Setup(Game* game)
+void ControlMenu::Setup(Game* game)
 {
     if (m_state) {
         return;
@@ -103,31 +103,31 @@ void MenuScreen8DC::Setup(Game* game)
     float xs = g_renderDevice->GetWidth() * 0.0009765625f;
     float ys = g_renderDevice->GetHeight() * 0.0013020834f;
     title = GetText(0x40);
-    textScaleX = xs * 32.0f;
+    titleX = xs * 32.0f;
     unk40 = -1;
-    textScaleY = ys * 16.0f;
-    six[0].text = GetText(0x41);
-    six[1].text = GetText(0x42);
-    six[2].text = GetText(0x43);
-    six[3].text = GetText(0x44);
-    six[4].text = GetText(0x45);
-    six[5].text = GetText(0x18);
-    two[0].text = GetText(2);
-    two[1].text = GetText(1);
-    float y = M8_firstY * ys;
+    titleY = ys * 16.0f;
+    items[0].text = GetText(0x41);
+    items[1].text = GetText(0x42);
+    items[2].text = GetText(0x43);
+    items[3].text = GetText(0x44);
+    items[4].text = GetText(0x45);
+    items[5].text = GetText(0x18);
+    onOff[0].text = GetText(2);
+    onOff[1].text = GetText(1);
+    float y = kFirstRowY * ys;
     for (int i = 0; i < 6; i++) {
-        six[i].unk20 = -1;
-        six[i].SetX(M8_textX * xs);      // the accessor, as MenuManager::Setup
-        six[i].y = y;
-        y += M8_step * ys;
+        items[i].unk20 = -1;
+        items[i].SetX(kTextX * xs);      // the accessor, as MenuManager::Setup
+        items[i].y = y;
+        y += kRowStep * ys;
     }
     Begin(game);
-    six[5].y = M8_backY * ys;
+    items[5].y = kBackY * ys;
     LoadLayout();
 }
 
 // FUNCTION: RALLYTROPHY 0x424920
-int MenuScreen8DC::Reset(Game* game, NetRace* net)
+int ControlMenu::Run(Game* game, NetRace* net)
 {
     this->net = net;
     Setup(game);
@@ -212,7 +212,7 @@ struct LoopSclQ { float x, y; LoopSclQ() {} ~LoopSclQ() {} };
 // Title colour through the inline SetColorObj(Color(...)) setter; the (1, 1) scale object is assigned in both arms of
 // the selected test. Scale constants are named statics so the constant loads first (reloc order).
 // History: analysis/history/control_menu.md
-int MenuScreen8DC::Frame()
+int ControlMenu::Frame()
 {
     int done = 0;
     g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 0);
@@ -358,12 +358,12 @@ int MenuScreen8DC::Frame()
                 if (selected) { col.v = TextColors::selected.value; sc.x = 1.0f; sc.y = 1.0f; }
                 else { col.v = TextColors::item.value; sc.x = 1.0f; sc.y = 1.0f; }
                 text->color.value = col.v;
-                text->Print(g_renderDevice, six[i].x, six[i].y, six[i].text.c_str(), 0, sc.x, sc.y);
+                text->Print(g_renderDevice, items[i].x, items[i].y, items[i].text.c_str(), 0, sc.x, sc.y);
                 float x = kSelectorX * g_screenScale.x;
-                float y = six[i].y;
+                float y = items[i].y;
                 switch (i) {
                 case 1:
-                    DrawSelector(text, &two[g_forceOptions.enabled].text, x, y, kSelectorWidth * sx, selected, g_forceOptions.enabled, 0, 1);
+                    DrawSelector(text, &onOff[g_forceOptions.enabled].text, x, y, kSelectorWidth * sx, selected, g_forceOptions.enabled, 0, 1);
                     break;
                 case 2:
                     DrawSlider(x, y, g_forceOptions.level, selected);
@@ -400,7 +400,7 @@ int MenuScreen8DC::Frame()
 // push_backs inline. Loads the 14 hit-test rectangles from data/menu/controlmenu.ini.
 // History: analysis/history/control_menu.md
 // 2026-12-24 (iteration 336): real std::string, std::vector push_back and UIRect (include/hit_rects.h). Previous lines: commit f36ec135.
-void MenuScreen8DC::LoadLayout()
+void ControlMenu::LoadLayout()
 {
     Config config;
     UIRect* rect;
@@ -436,7 +436,7 @@ void MenuScreen8DC::LoadLayout()
 // 2026-12-24 (iteration 343): the DWORD overload of WrappedGlyphFont::SetColor takes a Color and is defined in the class (include/glyph_font.h).
 
 // The linker folded this copy with RaceOptionsMenu::Release 0x43ff80 (2026-12-24, iteration 340).
-void MenuScreen8DC::Release()
+void ControlMenu::Release()
 {
     if (m_state) {
         m_state = 0;

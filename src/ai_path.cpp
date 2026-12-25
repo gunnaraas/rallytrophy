@@ -36,8 +36,8 @@ void AiPath::Load(const char* path)
         // `file->Read(node, 12);`.
         file->Read(&node->position, 12);
         node->index = i;
-        file->Read(&node->width, 4);
-        file->Read(&node->unk28, 4);
+        file->Read(&node->halfWidth, 4);
+        file->Read(&node->heading, 4);
         file->Read(&node->offset, 4);
         m_nodes.push_back(node);
     }
@@ -63,11 +63,11 @@ void AiPath::Load(const char* path)
 void AiPath::LinkSegments()
 {
     for (unsigned int i = 0; i < m_segments.size() - 1; i++) {
-        m_segments[i]->a = m_nodes[i];
-        m_segments[i]->b = m_nodes[i + 1];
+        m_segments[i]->startNode = m_nodes[i];
+        m_segments[i]->endNode = m_nodes[i + 1];
     }
-    m_segments[m_segments.size() - 1]->a = m_nodes[m_segments.size() - 1];
-    m_segments[m_segments.size() - 1]->b = m_nodes[0];
+    m_segments[m_segments.size() - 1]->startNode = m_nodes[m_segments.size() - 1];
+    m_segments[m_segments.size() - 1]->endNode = m_nodes[0];
 }
 
 // FUNCTION: RALLYTROPHY 0x49fdf0

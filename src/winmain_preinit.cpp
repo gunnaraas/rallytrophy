@@ -27,10 +27,10 @@ HWND g_gameWindow;  // 0x56b0cc
 Game* g_game;  // 0x56b0c8
 CommandLine* g_commandLine;  // 0x56b0c4
 MouseInput* g_mouseInput;  // 0x56b0c0
-T_56b0bc* g_keyboardInput;  // 0x56b0bc
+KeyboardInput* g_keyboardInput;  // 0x56b0bc
 NetSession* g_netSession;  // 0x56b0b8
 ControllerInput* g_controllerInput;  // 0x56b0b4
-T_56b0b0* g_soundSystem;  // 0x56b0b0
+SoundSystem* g_soundSystem;  // 0x56b0b0
 RenderDevice* g_renderDevice;  // 0x56b0ac
 HKEY g_registryKey;  // 0x56b0a8
 DebugOverlay g_debugOverlay;  // 0x56aeb0

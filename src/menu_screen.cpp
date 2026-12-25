@@ -52,7 +52,7 @@ Color TextColors::title(0x35ffffff);
 Color TextColors::splitAhead(0xff90c04b);
 Color TextColors::splitBehind(0xffd14a4f);
 Color TextColors::localPlayer(0xffffa62a);
-Color TextColors::notStarted(0xffffd79b);
+Color TextColors::otherHuman(0xffffd79b);
 Color TextColors::leader(0xffd14a4f);
 
 // Generated code of the ten colour members: per object the initialiser (10 bytes), the constructor (11), the atexit
@@ -64,7 +64,7 @@ Color TextColors::leader(0xffd14a4f);
 // ---- from group draft Q3 ----
 
 // ---- from group draft O4 ----
-static float D_SLIDERW = 400.0f;       // 0x4f8ce0: slider width (plain static: the original multiplies const * scale)
+static float g_sliderWidth = 400.0f;       // 0x4f8ce0: slider width (plain static: the original multiplies const * scale)
 
 
 // ---- from group draft Q5 ----
@@ -308,8 +308,8 @@ void MenuScreen::DrawSlider(float x, float y, int value, int selected)
     float w = g_screenScale.x * 32.0f;
     float h = g_screenScale.y * 32.0f;
     DrawCellA(x, y, w, h, white, selected && value > 0);
-    DrawBar(x + w, y, D_SLIDERW * g_screenScale.x - w, g_screenScale.y * 32.0f, value);
-    DrawCellB(D_SLIDERW * g_screenScale.x + x, y, w, h, white, selected && value < 100);
+    DrawBar(x + w, y, g_sliderWidth * g_screenScale.x - w, g_screenScale.y * 32.0f, value);
+    DrawCellB(g_sliderWidth * g_screenScale.x + x, y, w, h, white, selected && value < 100);
 }
 
 // FUNCTION: RALLYTROPHY 0x438810

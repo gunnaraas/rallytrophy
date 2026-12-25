@@ -26,10 +26,11 @@ public:
 };
 #endif
 
-class CarEmitterC : public Effect {
+// 2026-12-24 (iteration 348): was CarEmitterC; it emits only where the surface has the key Sparks.
+class CarSparks : public Effect {
 public:
-    CarEmitterC();                     // 0x47b4c0
-    ~CarEmitterC();                    // 0x47b550 (scalar deleting dtor 0x47b530)
+    CarSparks();                     // 0x47b4c0
+    ~CarSparks();                    // 0x47b550 (scalar deleting dtor 0x47b530)
     void Update(float dt);             // 0x47b560
     virtual void Render(RenderDevice* device, Camera* camera); // 0x47b730
     virtual void Draw(RenderDevice* device, Camera* camera, class DrawQueue* queue) { Render(device, camera); } // slot 6 (0x477080, folded)

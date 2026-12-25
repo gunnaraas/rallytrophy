@@ -105,7 +105,7 @@ class Formats(Folder):
         def problems(*nodes):
             report = Report("bmf")
             part = bmf.Part("p", 0, (0.0,) * 16, (0.0,) * 3, (0.0,) * 3, 0, (0.0,) * 3, 0.0, (0.0,) * 3, (0.0,) * 3)
-            bmf.check_parents([bmf.Node(kind, part._replace(value=value), None, None) for kind, value in nodes], report)
+            bmf.check_parents([bmf.Node(kind, part._replace(parent=value), None, None) for kind, value in nodes], report)
             return not report.clean
         self.assertFalse(problems(("SCENE", 0), ("MESH", 0), ("MESH", 1), ("LIGHT", 2)))    # the SCENE is not counted
         self.assertTrue(problems(("SCENE", 0), ("MESH", 1)))        # its own parent
@@ -162,7 +162,7 @@ class Formats(Folder):
         self.assertEqual(spf.parse(points), ([((1, 2, 3), 7)], 0))
         line = struct.pack("<i6f", 1, 1, 2, 3, 4, 0, 0) + struct.pack("<iif3f3f2f", 1, 1, 0.5, *range(8))
         nodes, segments, left = aipath.parse(line)
-        self.assertEqual((nodes[0].width, segments[0].curve, left), (4.0, 0.5, 0))
+        self.assertEqual((nodes[0].halfWidth, segments[0].curve, left), (4.0, 0.5, 0))
         record = struct.pack("<i16ffi", 1, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 5, 6, 7, 1, 0.0, 0)
         records, left = reset.parse(record)
         self.assertEqual((records[0].position, left), ((5, 6, 7), 0))

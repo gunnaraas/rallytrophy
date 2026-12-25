@@ -61,18 +61,18 @@ void Car::UpdateLights()
     CarBody* body = this->body;
     front.x = front.y = front.z = 0.0f;
     rear.x = rear.y = rear.z = 0.0f;
-    front.z = body->boundsA.b.z;
-    rear.z = body->boundsA.a.z;
+    front.z = body->ownBounds.max.z;
+    rear.z = body->ownBounds.min.z;
     float level;
     intact = 0;
     i = 0;
-    level = (body->boundsA.b.y + body->boundsA.a.y) * 0.5f;
+    level = (body->ownBounds.max.y + body->ownBounds.min.y) * 0.5f;
     rear.y = level;
     front.y = level;
     for (; i < 3; i++) {
         LightRec* rec = &lightFrontLeft[i];
         if (rec->light && !rec->broken) {
-            if (!rec->mesh || !(*rec->mesh > 0.3f)) {
+            if (!rec->damage || !(*rec->damage > 0.3f)) {
                 intact++;
             } else {
                 lightBreaks++;
@@ -91,13 +91,13 @@ void Car::UpdateLights()
                     glow[2 + i]->Detach();
                 }
                 if (i == 0 && rec->target) {
-                    *rec->target = rec->on;
+                    *rec->target = rec->damaged;
                 }
             }
         }
         rec = &lightFrontRight[i];
         if (rec->light && !rec->broken) {
-            if (!rec->mesh || !(*rec->mesh > 0.3f)) {
+            if (!rec->damage || !(*rec->damage > 0.3f)) {
                 intact++;
             } else {
                 lightBreaks++;
@@ -116,7 +116,7 @@ void Car::UpdateLights()
                     glow[5 + i]->Detach();
                 }
                 if (i == 0 && rec->target) {
-                    *rec->target = rec->on;
+                    *rec->target = rec->damaged;
                 }
             }
         }
@@ -128,7 +128,7 @@ void Car::UpdateLights()
     }
     for (i = 0; i < 2; i++) {
         LightRec* rec = &lightBrake[i];
-        if (rec->light && !rec->broken && rec->mesh && *rec->mesh > 0.3f) {
+        if (rec->light && !rec->broken && rec->damage && *rec->damage > 0.3f) {
             rec->broken = 1;
             rec->light->Detach();
             lightBreaks++;
@@ -150,11 +150,11 @@ void Car::UpdateLights()
                 lightRear[i].broken = 1;
             }
             if (rec->target) {
-                *rec->target = rec->on;
+                *rec->target = rec->damaged;
             }
         }
         rec = &lightReverse[i];
-        if (rec->light && !rec->broken && rec->mesh && *rec->mesh > 0.3f) {
+        if (rec->light && !rec->broken && rec->damage && *rec->damage > 0.3f) {
             lightBreaks++;
             const float* in;
             const float* mat;
@@ -171,11 +171,11 @@ void Car::UpdateLights()
     }
     bool braking = brake > 0.0f;
     bool reversing = drivetrain.gear == -1;
-    if (sprite1be90) {
+    if (glowMaterial) {
         if (braking) {
-            sprite1be90->texture = lightTex[1];
+            glowMaterial->texture = lightTex[1];
         } else {
-            sprite1be90->texture = lightTex[0];
+            glowMaterial->texture = lightTex[0];
         }
     }
     for (i = 0; i < 2; i++) {

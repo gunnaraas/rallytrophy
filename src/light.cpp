@@ -20,7 +20,7 @@ Light::Light()
 // FUNCTION: RALLYTROPHY 0x4ba4a0
 void Light::Reset()
 {
-    id = 1;
+    lightMask = 1;
     color.x = 1.0f;
     color.y = 1.0f;
     color.z = 1.0f;

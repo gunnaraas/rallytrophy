@@ -26,14 +26,14 @@ extern DWORD g_menuTitleColor, g_menuItemColor, g_menuSelectedColor;  // 0x508bf
 
 // The layout of this menu, as in src/game_settings_menu.cpp; nothing reads the sum, in the original either.
 // 2026-12-24 (iteration 345): the constants of this file in the order the original has them in .rdata (0x4e1740..0x4e1764). Previous lines: commit e4b59d99.
-static const float LL_TitleX = 54.0f;  // 0x4e1740
-static const float LL_TitleY = 142.0f;  // 0x4e1744
-static const float LL_Y = 262.0f;  // 0x4e1748
-static const float LL_Step = 42.0f;  // 0x4e174c
-static const float LL_BackY = 610.0f;  // 0x4e1750
+static const float kTitleX = 54.0f;  // 0x4e1740
+static const float kTitleY = 142.0f;  // 0x4e1744
+static const float kFirstRowY = 262.0f;  // 0x4e1748
+static const float kRowStep = 42.0f;  // 0x4e174c
+static const float kBackY = 610.0f;  // 0x4e1750
 static const float kToggleWidth = 64.0f;  // 0x4e1754
 static const float kListWidth = 200.0f;   // 0x4e1758
-static const float LL_X = 54.0f;  // 0x4e175c
+static const float kTextX = 54.0f;  // 0x4e175c
 static const float kListX = 200.0f;       // 0x4e1760
 static float s_toggleX = kListWidth - kToggleWidth + kListX; // 0x508c10
 
@@ -185,7 +185,7 @@ LobbyScreen::~LobbyScreen()
 }
 
 // Fills a four-float colour of a sprite (as RM_Quad in race_mode.cpp).
-static inline void L_Quad(float* v, float f)
+static inline void SetFour(float* v, float f)
 {
     v[0] = f;
     v[1] = f;
@@ -210,15 +210,15 @@ void LobbyScreen::Setup(Game* game)
     networkBox2->texture = new Texture("data/menu/network_box2.tga", 0x841, 1);
     networkBox1->flags = 0xe;
     networkBox1->materialSources = 0xf;
-    L_Quad(networkBox1->emissive, 1.0f);
+    SetFour(networkBox1->emissive, 1.0f);
     networkBox1->srcBlend = 5;
-    L_Quad(networkBox1->diffuse, 1.0f);
+    SetFour(networkBox1->diffuse, 1.0f);
     networkBox1->destBlend = 6;
     networkBox1->alphaOp = 2;
     networkBox2->flags = 0xe;
     networkBox2->materialSources = 0xf;
-    L_Quad(networkBox2->emissive, 1.0f);
-    L_Quad(networkBox2->diffuse, 1.0f);
+    SetFour(networkBox2->emissive, 1.0f);
+    SetFour(networkBox2->diffuse, 1.0f);
     networkBox2->srcBlend = 5;
     networkBox2->destBlend = 6;
     networkBox2->alphaOp = 2;
@@ -289,8 +289,8 @@ int LobbyScreen::Frame()
             Player* player = n->m_localPlayer;
             entered = 1;
             player->Lock();
-            int cls = g_game->screen59e4.list[g_game->screen59e4.carSel[0]].car;
-            int gears = g_game->screen59e4.automaticGears;
+            int cls = g_game->carSelect.cars[g_game->carSelect.carSel[0]].car;
+            int gears = g_game->carSelect.automaticGears;
             player->carModel = cls + 1;
             player->automaticGears = gears;
             player->SetName(g_options.playerNames[0]);
@@ -304,7 +304,7 @@ int LobbyScreen::Frame()
             }
         }
         if (g_netSession->GetStatus() == 1) {
-            int cls = g_game->screen59e4.list[g_game->screen59e4.carSel[0]].car;
+            int cls = g_game->carSelect.cars[g_game->carSelect.carSel[0]].car;
             int bit = 1 << cls;
             int cars = g_netSession->m_cars;
             if (!(g_unlocks.availableCars[cars] & bit)) {
@@ -525,23 +525,23 @@ public:
 void LobbyScreen::Layout()
 {
     Vec2 top, bottom;
-    float y = LL_Y - LL_Margin;
-    top.x = LL_X;
+    float y = kFirstRowY - LL_Margin;
+    top.x = kTextX;
     top.y = y;
-    bottom.x = LL_X + 420.0f;
-    bottom.y = LL_Step + y;
+    bottom.x = kTextX + 420.0f;
+    bottom.y = kRowStep + y;
     UIRect* r = new UIRect(top, bottom);
     m_items.push_back(r);
-    top.x = LL_X;
-    bottom.x = LL_X + 420.0f;
-    top.y = LL_Step + y;
-    bottom.y = (LL_Step + LL_Step) + y;
+    top.x = kTextX;
+    bottom.x = kTextX + 420.0f;
+    top.y = kRowStep + y;
+    bottom.y = (kRowStep + kRowStep) + y;
     r = new UIRect(top, bottom);
     m_items.push_back(r);
-    top.x = LL_X;
-    bottom.x = LL_X + 200.0f;
-    top.y = LL_BackY - LL_BackMargin;
-    bottom.y = LL_BackY + LL_Step;
+    top.x = kTextX;
+    bottom.x = kTextX + 200.0f;
+    top.y = kBackY - LL_BackMargin;
+    bottom.y = kBackY + kRowStep;
     r = new UIRect(top, bottom);
     m_items.push_back(r);
 }
@@ -597,7 +597,7 @@ void LobbyScreen::Draw(int noPresent)
         text->SetColorObj(Color(g_menuTitleColor));
         text->scaleX = g_screenScale.x * 2.0f;
         text->scaleY = g_screenScale.y * 2.0f;
-        text->Print(g_renderDevice, LL_TitleX * g_screenScale.x, LL_TitleY * g_screenScale.y, GetText(0x12d), 0, 1.0f, 1.0f);
+        text->Print(g_renderDevice, kTitleX * g_screenScale.x, kTitleY * g_screenScale.y, GetText(0x12d), 0, 1.0f, 1.0f);
         text->SetScaleX(g_screenScale.x);
         text->SetScaleY(g_screenScale.y);
         BuildRects();
@@ -775,7 +775,7 @@ void LobbyScreen::Draw(int noPresent)
                 }
                 break;
             case 2:
-                by = LL_BackY * g_screenScale.y;
+                by = kBackY * g_screenScale.y;
                 text->Print(g_renderDevice, bx, by, GetText(0x30), 0, 1.0f, 1.0f);
                 break;
             }

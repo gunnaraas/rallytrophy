@@ -49,16 +49,16 @@ public:
 
 // Layout constants of the 1024x768 design space (kept as named constants: the original does not fold them).
 // 2026-12-24 (iteration 345): the constants of this file in the order the original has them in .rdata (0x4e19d4..0x4e19f8). Previous lines: commit e4b59d99.
-static const float A_TOP = 262.0f;       // first row (0x4e19d4)
-static const float A_PITCH = 42.0f;      // row pitch (0x4e19d8)
-static const float A_TITLEX = 54.0f;     // Slot3 header text x (its own constant at 0x4e19dc)
-static const float A_TITLEY = 142.0f;    // Slot3 header text y (0x4e19e0)
-static const float A_BACKY = 610.0f;     // back text y (0x4e19e4)
-static const float A_LEFT = 54.0f;       // title and back text x (0x4e19e8)
-static const float A_COLX = 485.0f;      // slot column x (0x4e19ec)
-static const float DF_COLX = 485.0f;    // the record text's column x, a constant of its own beside the slots' (iteration 345) (0x4e19f0)
-static const float DF_RIGHT = 908.0f;    // right-aligned record text x (0x4e19f4)
-static const float A_ROWY = 260.0f;      // slot rows y
+static const float kFirstRowY = 262.0f;       // first row (0x4e19d4)
+static const float kRowStep = 42.0f;      // row pitch (0x4e19d8)
+static const float kTitleX = 54.0f;     // Slot3 header text x (its own constant at 0x4e19dc)
+static const float kTitleY = 142.0f;    // Slot3 header text y (0x4e19e0)
+static const float kBackY = 610.0f;     // back text y (0x4e19e4)
+static const float kTextX = 54.0f;       // title and back text x (0x4e19e8)
+static const float kSlotX = 485.0f;      // slot column x (0x4e19ec)
+static const float kRecordX = 485.0f;    // the record text's column x, a constant of its own beside the slots' (iteration 345) (0x4e19f0)
+static const float kRecordRight = 908.0f;    // right-aligned record text x (0x4e19f4)
+static const float kSlotY = 260.0f;      // slot rows y
 // A_MARGIN (20.0f) is the pooled literal 0x4e1654 in the original: written as the literal (iteration 188).
 // A_TITLEW (420.0f) is the pooled literal 0x4e16a0 in the original: written as the literal (iteration 188).
 // A_BACKW (200.0f) is the pooled literal 0x4e1648 in the original: written as the literal (iteration 187).
@@ -91,18 +91,18 @@ void SlotMenu::Setup(Game* game)
     }
     m_game = game;
     m_state = 1;
-    float x = A_LEFT * g_screenScale.x;
-    float y = A_TOP * g_screenScale.y;
+    float x = kTextX * g_screenScale.x;
+    float y = kFirstRowY * g_screenScale.y;
     labels[0].text = GetText(0x170);
     labels[0].x = x;
     labels[0].y = y;
-    y = A_BACKY * g_screenScale.y;
+    y = kBackY * g_screenScale.y;
     labels[1].text = GetText(0x18);
     labels[1].x = x;
     labels[1].y = y;
-    float sx = A_COLX * g_screenScale.x;
+    float sx = kSlotX * g_screenScale.x;
     float sy = g_screenScale.y * 260.0f; // literal preserves target global/constant operand order
-    float step = A_PITCH * g_screenScale.y;
+    float step = kRowStep * g_screenScale.y;
     for (int i = 2; i < 10; i++) {
         labels[i].x = sx;
         labels[i].y = sy;
@@ -367,24 +367,24 @@ void SlotMenu::BuildRects()
     UIRect* rect;
     Vec2 a;
     Vec2 b;
-    top = A_TOP - 20.0f;
-    b.x = 420.0f + A_LEFT;
-    a.x = A_LEFT;
+    top = kFirstRowY - 20.0f;
+    b.x = 420.0f + kTextX;
+    a.x = kTextX;
     a.y = top;
-    b.y = A_PITCH + top;
+    b.y = kRowStep + top;
     rect = new UIRect(a, b);
     m_items.push_back(rect);
-    b.x = A_LEFT + 200.0f;
-    a.x = A_LEFT;
-    a.y = A_BACKY - 10.0f;
-    b.y = A_BACKY + A_PITCH;
+    b.x = kTextX + 200.0f;
+    a.x = kTextX;
+    a.y = kBackY - 10.0f;
+    b.y = kBackY + kRowStep;
     rect = new UIRect(a, b);
     m_items.push_back(rect);
     for (int i = 0; i < 8; i++) {
-        b.x = 430.0f + A_COLX;
-        a.x = A_COLX;
-        a.y = i * A_PITCH + top;
-        b.y = (i + 1) * A_PITCH + top;
+        b.x = 430.0f + kSlotX;
+        a.x = kSlotX;
+        a.y = i * kRowStep + top;
+        b.y = (i + 1) * kRowStep + top;
         rect = new UIRect(a, b);
         m_items.push_back(rect);
     }
@@ -401,7 +401,7 @@ void SlotMenu::DrawField(int k)
     std::string left;
     std::string right;
     Color color(TextColors::item.value);
-    float x = DF_COLX * g_screenScale.x;
+    float x = kRecordX * g_screenScale.x;
     float y = g_screenScale.y * 598.0f;
     char buf[0x20];
     char dateBuf[0x20];
@@ -410,7 +410,7 @@ void SlotMenu::DrawField(int k)
         left += ": ";
         text->SetColorObj(color);
         text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
-        x = DF_RIGHT * g_screenScale.x - text->GetWidth(records[k].text, 0);
+        x = kRecordRight * g_screenScale.x - text->GetWidth(records[k].text, 0);
         text->Print(g_renderDevice, x, y, records[k].text, 0, 1.0f, 1.0f);
     } else if (records[k].kind == 0) {
         return;
@@ -421,11 +421,11 @@ void SlotMenu::DrawField(int k)
         text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
         itoa(records[k].kind, buf, 10);
         left = buf;
-        x = DF_RIGHT * g_screenScale.x - text->GetWidth(left.c_str(), 0);
+        x = kRecordRight * g_screenScale.x - text->GetWidth(left.c_str(), 0);
         text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
     }
     y = g_screenScale.y * 18.0f + y;
-    x = DF_COLX * g_screenScale.x;
+    x = kRecordX * g_screenScale.x;
     left = GetText(0x9f);
     left += ": ";
     text->SetColorObj(color);
@@ -440,11 +440,11 @@ void SlotMenu::DrawField(int k)
     }
     itoa(v, buf, 10);
     left += buf;
-    x = DF_RIGHT * g_screenScale.x - text->GetWidth(left.c_str(), 0);
+    x = kRecordRight * g_screenScale.x - text->GetWidth(left.c_str(), 0);
     text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
     if (records[k].kind == 1) {
         y = g_screenScale.y * 18.0f + y;
-        x = DF_COLX * g_screenScale.x;
+        x = kRecordX * g_screenScale.x;
         left = GetText(0xa0);
         left += ": ";
         text->SetColorObj(color);
@@ -455,10 +455,10 @@ void SlotMenu::DrawField(int k)
         } else {
             left = "-";
         }
-        x = DF_RIGHT * g_screenScale.x - text->GetWidth(left.c_str(), 0);
+        x = kRecordRight * g_screenScale.x - text->GetWidth(left.c_str(), 0);
         text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
         y = g_screenScale.y * 18.0f + y;
-        x = DF_COLX * g_screenScale.x;
+        x = kRecordX * g_screenScale.x;
         left = GetText(0xa1);
         left += ": ";
         text->SetColorObj(color);
@@ -469,11 +469,11 @@ void SlotMenu::DrawField(int k)
         } else {
             left = "-";
         }
-        x = DF_RIGHT * g_screenScale.x - text->GetWidth(left.c_str(), 0);
+        x = kRecordRight * g_screenScale.x - text->GetWidth(left.c_str(), 0);
         text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
     }
     y = g_screenScale.y * 18.0f + y;
-    x = DF_COLX * g_screenScale.x;
+    x = kRecordX * g_screenScale.x;
     left = GetText(0x171);
     left += ": ";
     text->SetColorObj(color);
@@ -483,7 +483,7 @@ void SlotMenu::DrawField(int k)
     GetTimeFormatA(0x400, 0, &records[k].when, NULL, dateBuf, 0x20);
     right += " / ";
     right += dateBuf;
-    x = DF_RIGHT * g_screenScale.x - text->GetWidth(right.c_str(), 0);
+    x = kRecordRight * g_screenScale.x - text->GetWidth(right.c_str(), 0);
     text->Print(g_renderDevice, x, y, right.c_str(), 0, 1.0f, 1.0f);
 }
 
@@ -540,7 +540,7 @@ void SlotMenu::Draw(int skipPresent)
         text->SetColorObj(Color(TextColors::title.value));
         text->scaleX = g_screenScale.x * 2.0f;
         text->scaleY = g_screenScale.y * 2.0f;
-        text->Print(g_renderDevice, A_TITLEX * g_screenScale.x, A_TITLEY * g_screenScale.y, GetText(0x16f), 0, 1.0f, 1.0f);
+        text->Print(g_renderDevice, kTitleX * g_screenScale.x, kTitleY * g_screenScale.y, GetText(0x16f), 0, 1.0f, 1.0f);
         text->SetScale(g_screenScale.x, g_screenScale.y);
         game->DrawLineBox(480.0f, 240.0f);
         game->DrawLineLoadSave(480.0f, 590.0f);

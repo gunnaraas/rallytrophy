@@ -133,7 +133,7 @@ CarRain::CarRain(int count)
         SetDropVertex(v->color, v->normal, v->u, v->v, v->u2, v->v2, .25f, 1.0f);
         v++;
     }
-    id = 0; // 2026-12-15 (iteration 237): SceneNode::id (was unk8)
+    lightMask = 0; // 2026-12-15 (iteration 237): SceneNode::id (was unk8)
 }
 
 // FUNCTION: RALLYTROPHY 0x46dc50
@@ -205,21 +205,21 @@ void CarRain::Init(RainScene* scene)
         }
         i++;
     }
-    int n = body->extraCount;
+    int n = body->vertexCount;
     bodyCount = n;
     bodyVerts = new Vec3[n];
-    memcpy(bodyVerts, body->extra, body->extraCount * sizeof(Vec3));
+    memcpy(bodyVerts, body->vertices, body->vertexCount * sizeof(Vec3));
     if (trunk != 0) {
-        n = trunk->extraCount;
+        n = trunk->vertexCount;
         trunkCount = n;
         trunkVerts = new Vec3[n];
-        memcpy(trunkVerts, trunk->extra, trunk->extraCount * sizeof(Vec3));
+        memcpy(trunkVerts, trunk->vertices, trunk->vertexCount * sizeof(Vec3));
     }
     if (hood != 0) {
-        n = hood->extraCount;
+        n = hood->vertexCount;
         hoodCount = n;
         hoodVerts = new Vec3[n];
-        memcpy(hoodVerts, hood->extra, hood->extraCount * sizeof(Vec3));
+        memcpy(hoodVerts, hood->vertices, hood->vertexCount * sizeof(Vec3));
     }
     totalCount = bodyCount;
     totalCount += trunkCount;
@@ -249,14 +249,14 @@ void CarRain::Init(RainScene* scene)
 // History: analysis/history/car_rain.md
 void CarRain::SetBounds(CarBodyObject* body, CarBodyObject* trunk, CarBodyObject* hood)
 {
-    boundsA = body->bounds;
-    boundsA.d *= 1.1f;
+    ownBounds = body->bounds;
+    ownBounds.radius *= 1.1f;
     bodyObject = body;
     trunkObject = trunk;
     hoodObject = hood;
     // 2026-12-24 (iteration 337): Vec3::operator*= (ScaleBox is gone). Previous lines: commit f36ec135.
-    boundsA.a *= 1.1f;
-    boundsA.b *= 1.1f;
+    ownBounds.min *= 1.1f;
+    ownBounds.max *= 1.1f;
 }
 
 

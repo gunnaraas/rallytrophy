@@ -152,7 +152,7 @@ void GhostRace::Reset(int mode)
     intro = 1;
     player->ClearGhosted();
     car->SetReplayMode(state);
-    car->ClearPartPositions();
+    car->ClearDirt();
     m_stage->SyncElements();
     m_stage->SetReplayMode(state);
     tickCount = 0;
@@ -165,7 +165,7 @@ void GhostRace::Reset(int mode)
 void GhostRace::SimulateStageTimes()  // 0x20
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
-        if (m_players[i]->roundState == 3) {
+        if (m_players[i]->kind == 3) {
             m_players[i]->SimulateStageTimes(m_stage);
         }
     }
@@ -282,7 +282,7 @@ void GhostRace::SaveSnapshots(int a, int b)  // 0x28
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Player* player = m_players[i];
         Car* car = player->car;
-        if (car && player->roundState != 3 && (b || player->active)) {
+        if (car && player->kind != 3 && (b || player->active)) {
             car->SaveSnapshot(a);
         }
     }
@@ -294,7 +294,7 @@ void GhostRace::RestoreSnapshots(int a, int b)  // 0x2c
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Player* player = m_players[i];
         Car* car = player->car;
-        if (car && player->roundState != 3 && (b || player->active)) {
+        if (car && player->kind != 3 && (b || player->active)) {
             car->RestoreSnapshot(a);
         }
     }

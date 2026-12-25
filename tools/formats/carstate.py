@@ -9,10 +9,10 @@ SNAPSHOT = struct.Struct("<5s3x3f4f4f4ff28x4sBB3s3s2s2s3i12x")
 SAMPLE = struct.Struct("<i6BHh4f3f3f3f4B4h4hBBi")
 assert SNAPSHOT.size == SNAPSHOT_SIZE and SAMPLE.size == SAMPLE_SIZE
 
-Snapshot = collections.namedtuple("Snapshot", "setup damage wheelDamage steerDamage brakeDamage gearboxDamage lamps "
-                                  "trunkLoose hoodLoose lightsA lightsB lights2A lights2B buffers")
+Snapshot = collections.namedtuple("Snapshot", "setup damage wheelDamage steerDamage brakeDamage gearboxDamage windowBroken "
+                                  "trunkLoose hoodLoose frontLeftBroken frontRightBroken brakeBroken reverseBroken buffers")
 Sample = collections.namedtuple("Sample", "time throttle brake handbrake clutch steer gear rpm steerRate rotation position "
-                                "linMom angMom compression spin load shiftProgress remoteMask ghostTime")
+                                "linMom angMom compression spin springVelocity shiftProgress remoteMask ghostTime")
 
 
 def read_snapshot(c):
@@ -43,7 +43,7 @@ def read_recorder(c):
 def write_recorder(last, samples):
     out = [struct.pack("<3i", RECORDER_MAGIC, len(samples), last)]
     for s in samples:
-        out.append(SAMPLE.pack(*s[:9], *s.rotation, *s.position, *s.linMom, *s.angMom, *s.compression, *s.spin, *s.load, *s[16:]))
+        out.append(SAMPLE.pack(*s[:9], *s.rotation, *s.position, *s.linMom, *s.angMom, *s.compression, *s.spin, *s.springVelocity, *s[16:]))
     return b"".join(out)
 
 

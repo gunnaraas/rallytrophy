@@ -30,8 +30,8 @@ public:
     std::string title;                 // 0x20: text 0x46 "RACE OPTIONS"
     int unk30;                         // 0x30
     int unk34;                         // 0x34
-    float textScaleX;                  // 0x38: screen width / 1024 * 32
-    float textScaleY;                  // 0x3c: screen height / 768 * 16
+    float titleX;                      // 0x38: screen width / 1024 * 32
+    float titleY;                      // 0x3c: screen height / 768 * 16
     int unk40;                         // 0x40: -1 after Setup
     MenuLabel items[5];                // 0x44: texts 0x48 "Units", 0x49 "Ghost Car", 0x4c "Wildlife", 0x19a, 0x18 "Back"
     MenuLabel units[2];                // 0xf8: texts 0x1f "Metric", 0x20 "Imperial"

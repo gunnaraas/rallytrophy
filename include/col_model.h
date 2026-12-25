@@ -34,7 +34,7 @@ struct ColModel {
 #endif
     Vec3* centers;               // 0x1c local tri centres
     BoundsTree* root;            // 0x20
-    int pad24;
+    int valid;
     // 2026-12-25 (iteration 350): the source is the MeshModel (was void*).
     ColModel(MeshModel* mesh, int x);                    // 0x419f30
     ColModel(MeshModel* mesh, int a, int b);              // 0x41a890
@@ -89,7 +89,7 @@ struct ColPtr {
 struct ColHolder : ColPtr {      // 0x34 bytes
 #endif
 struct ColHolder {      // 0x34 bytes
-    ColModel* p;
+    ColModel* model;
 #if 0 // 2026-12-19 (iteration 274): the SceneBounds (see above). Old line:
     ColBox box;                  // 0x04
 #endif

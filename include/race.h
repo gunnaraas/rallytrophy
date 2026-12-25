@@ -70,7 +70,7 @@ public:
     void Reset();            // Reset
     void SetSkill(int rally);   // SetSkill
     ~AIDriver();                    // 0x49ba00
-    void AddListener(Player* player) { listeners.push_back(player); }
+    void AddOpponent(Player* player) { opponents.push_back(player); }
     void Init();                    // 0x49bb80: defaults, then data/extras/ai_<car>.ini
     void ClearTick();            // per-tick clear
     void UpdateForward();            // heading from the car body
@@ -84,7 +84,7 @@ public:
     float ProportionalSteer(float unused);
     void UpdateStuck();
     // 2026-12-18 (iteration 268): FUN_0049f1f0 is CanOvertake (previous line `int FUN_0049f1f0(Player* other);`: commit fcea41e).
-    int CanOvertake(Player* other);  // 0x49f1f0: 1 when our squared speed beats the other car's by 2.5x (1.5x: local player within 12 m); sets the overtake push unk9c
+    int CanOvertake(Player* other);  // 0x49f1f0: 1 if own v^2*2.5 > other v^2 (1.5: local, <12 m); sets overtakeFactor
     void UpdateTractionLimits();
     void UpdateStuckState(float dt);
     void UpdateWander();
@@ -93,17 +93,17 @@ public:
     void UpdatePedals();
     // 2026-12-18 (iteration 271): FUN_0049d970 is UpdateLookAheadTarget and FUN_0049e3d0 UpdatePredictedTarget (previous lines
     // `float FUN_0049d970();` / `float FUN_0049e3d0();`: commit da8e196). Evidence at the definitions (src/unk_49b8e0.cpp).
-    float UpdateLookAheadTarget();     // 0x49d970: steering target a speed-dependent distance (5..36) along the racing line; sets steerOffset
-    float UpdatePredictedTarget();     // 0x49e3d0: racing-line target at the car's position 1.43 s ahead (speed capped at 15); sets unkd4 / unk24 for FUN_0049d060
+    float UpdateLookAheadTarget();     // 0x49d970: target (5..36 by speed) + one spline piece ahead on the line; sets steerOffset
+    float UpdatePredictedTarget();     // 0x49e3d0: line target 1.43 s ahead (speed <= 15); sets toPathPoint, predictedHalfWidth
     void CheckObstacles();
     // Opponent scan (0x49fee0-0x4a14af).
     void ScanObstacles();
     void AvoidObstacles();
     float ObstacleDistance(Obstacle* ob, Vec3* unused);
-    float ObstacleSideDistance(Obstacle* ob, Vec3* dir, int side);
+    float ObstacleSideDeviation(Obstacle* ob, Vec3* dir, int side); // 1 - cos of the angle between dir and a corner
     void BuildObstacleCorners(Obstacle* ob, class CarBody* src);
     int unk0;
-    std::vector<Player*> listeners;    // 0x04
+    std::vector<Player*> opponents;    // 0x04
     Player* player;                    // 0x14
     float leftEdgeDist;                // 0x18: signed distance to the left edge (FUN_0049c130)
     float rightEdgeDist;               // 0x1c: signed distance to the right edge
@@ -120,7 +120,7 @@ public:
     Vec3 racingLinePoint, steerTarget, pathDirection, targetDirection, unk6c; // 0x3c..0x78 [0x48, 0x54, 0x60]
     float racingLineOffset;            // 0x78
     float pathOffset;                  // 0x7c: interpolated offset (FUN_0049c130)
-    float pathWidth;                   // 0x80: interpolated path width
+    float targetLineOffset;            // 0x80: sideways offset of the racing line at the look-ahead / predicted point
     int unk84;                         // 0x84
     float startOffset;                 // 0x88: -1000.0 after a reset
     BYTE unk8c[0x90 - 0x8c];
@@ -288,7 +288,7 @@ public:
     float steerAnalog;                   // 0x134c
     BYTE analog;                       // 0x1350
     BYTE unk1351[0x142c - 0x1351];
-    int airborne;                      // 0x142c
+    int airborne;                      // 0x142c: nonzero = the body touches something (CarBody::Collide)
     BYTE unk1430[0x14f8 - 0x1430];
     int contact;                       // 0x14f8: touching another car (gates the body overlap check)
     class Stage* stage;                // 0x14fc (2026-12-24, iteration 347: was the undefined tag CarSub)
@@ -468,10 +468,11 @@ struct ViewPoint {
 
 // The stage being raced (another module).
 // 2026-12-24 (iteration 340): StartPosition was the Vec3. Previous lines: commit a8c87605.
-// A checkpoint of the stage (0x48 bytes, data/reset<N>.bin): the place a car is reset to.
-struct Checkpoint {
-    Checkpoint() {}
-    ~Checkpoint() {}
+// A reset point of the stage (0x48 bytes, data/reset<N>.bin): the place a car is put back to.
+// 2026-12-24 (iteration 348): was Checkpoint; the timed gates are Stage::splits.
+struct ResetPoint {
+    ResetPoint() {}
+    ~ResetPoint() {}
     float rows[12];                    // 0x00: rows of the rotation (stride 0x10)
     Vec3 position;                     // 0x30
     // 2026-12-24 (iteration 342): a float (was int unk3c): the last element of the matrix that begins at rows.
@@ -814,7 +815,7 @@ public:
     PlayerSample() {}
     ~PlayerSample() {}
     int time;                          // 0x00
-    BYTE value[5];                     // 0x04: u8 car state fields (the last one is biased by 128)
+    BYTE controls[5];                  // 0x04: u8 car state fields (the last one is biased by 128)
     BYTE unk9[3];
     short steerRate;                   // 0x0c
     BYTE unke[0x57 - 0xe];
@@ -853,7 +854,7 @@ public:
     Player(const WCHAR* name, DWORD id, int host, int local); // 0x490ae0
     Player(int id, int remote);        // 0x4909b0
     Player(int unused);                // 0x490b90: state 1
-    Player(PlayerKind kind, int index); // 0x490c30: AI player from data/settings/cpuNN.ini
+    Player(PlayerKind tag, int index); // 0x490c30: AI player from data/settings/cpuNN.ini
     ~Player();                         // 0x490ee0
     void Init();                       // 0x490fe0
     void ResetRallyProgress();
@@ -905,7 +906,7 @@ public:
     const char* GetName() const { return name; }
     int GetResult(int i) const { return results[i]; }
     void SetResult(int i, int time) { results[i] = time; }
-    int GetRoundState() const { return roundState; }
+    int GetKind() const { return kind; }
     int GetStartSlotAssigned() const { return startSlotAssigned; }
     void SetSplitTime(int i, int time) { splitTimes[i] = time; }
     void SetActive(int value) { active = value; }
@@ -915,7 +916,7 @@ public:
     int IsHost() const { return isHost; }
     int IsLocal() const { return local; }
     int GetState() const { return state; }
-    int GetHostClockOffset() const { return hostClockOffset; }
+    int GetAverageClockOffset() const { return averageClockOffset; }
     int GetReportedClockOffset() const { return reportedClockOffset; }
     int GetAuthFlags() const { return authFlags; }
     void SetAuthFlags(int value) { authFlags = value; }
@@ -931,13 +932,14 @@ public:
     int isHost;                        // 0x34: is the session host
     int local;                         // 0x38
     DWORD id;                          // 0x3c: DPNID
-    int roundState;                    // 0x40: round state: 3 = not racing, 2 = finished
+    // 2026-12-24 (iteration 348): was roundState; it says what the player is, not how far.
+    int kind;                          // 0x40: kind of player: 0 human, 1 driver on the track, 2 ghost, 3 computer, times only
     // 2026-12-24 (iteration 342): the race time when the car became a ghost.
     int ghostTime;                     // 0x44: m_time when flagged
     int ghosted;                       // 0x48
     int lagLevel;                      // 0x4c
     int remoteMask;                    // 0x50: start slots this player cannot see
-    int ping;                          // 0x54: ping class shown in the standings (0..2)
+    int sampleAgeLevel;                // 0x54: class of the age of the last sample (0..2: > 250, > 450 ms), shown in the standings
     int state;                         // 0x58
     SampleBuffer samples;              // 0x5c (.time = 0x60: time of the last state received)
     CRITICAL_SECTION section;          // 0x17c8: guards the sample buffers
@@ -956,21 +958,21 @@ public:
     int ringPos;                       // 0x1810
     int maxClockOffset;                // 0x1814
     int minClockOffset;                // 0x1818
-    int hostClockOffset;               // 0x181c: clock offset to the host
+    int averageClockOffset;            // 0x181c: average delay of this player's last 8 samples
     int reportedClockOffset;           // 0x1820: clock offset reported by the player
     int active;                        // 0x1824
     int leaveAnnounced;                // 0x1828
     // 2026-12-24 (iteration 342): 3 = a key response is waiting for the test (no chat line).
-    int authFlags;                     // 0x182c: 3 = chat line pending, 15 = kicked?
+    int authFlags;                     // 0x182c: state of the network library's player check (3 = response waiting, 15 = kicked?)
     int challenge;                     // 0x1830
     int challengeHigh;                 // 0x1834
     BYTE challengeEnd;  // 0x1838
     // 2026-12-24 (iteration 342): was chatText; the text of MsgKeyResponse.
-    char keyResponse[0x4f - 6];        // 0x1839: chat text
+    char keyResponse[0x4f - 6];        // 0x1839: answer of the player check
     BYTE unk1882[0x1884 - 0x1882];
     int splitTimes[91];                // 0x1884: pass time per split gate ([0] = 0)
     int lapTimes[9];                   // 0x19f0: time per lap (2026-12-24, iteration 341: were splitTimes[91..99])
-    int bestLapTime;                   // 0x1a14: best lap time (0 = none)
+    int timeDifference;                // 0x1a14: signed difference to the winner or the record (= splitTimes[100]; 0 = none)
     int splitsPassed;                  // 0x1a18: splits passed
     int laps;                          // 0x1a1c
     float maxSpeed;                    // 0x1a20
@@ -1039,8 +1041,8 @@ public:
 // A HUD rectangle of the race-mode base (0x14 bytes; ctor 0x4390a0).
 class UIRect;
 
-// One name slot of the base's name menu (0x70 bytes; filled by the profile list at game+0x2dd0).
-struct NameSlot {
+// One replay save slot of the base's name menu (0x70 bytes; filled by the list of saved replays at game+0x2dd0).
+struct ReplaySlot {
     const char* GetName() const { return name; }
     int IsEmpty() const { return empty; }
     char name[0x6f];                   // +0x00
@@ -1086,11 +1088,12 @@ public:
 #if 0 // 2026-12-18 (iteration 266): the context is the DrawContext (the race's m_unk0c, the mirror's s_context). Old line:
     virtual void DrawShadows(int a, class Camera* view); // slot 20
 #endif
-    virtual void DrawShadows(class DrawContext* context, class Camera* view); // slot 20
+    // 2026-12-24 (iteration 348): slots 20 and 23 were DrawShadows, DrawShadowsExcept; slots 21 and 24 were DrawLights, DrawLightsExcept.
+    virtual void UpdateCarLighting(class DrawContext* context, class Camera* view); // slot 20
 #if 0 // 2026-12-18 (iteration 267): the context is the DrawContext, the view the Camera. Old line:
     virtual void DrawLights(int a, int b);     // slot 21
 #endif
-    virtual void DrawLights(class DrawContext* context, class Camera* view); // slot 21
+    virtual void DrawCarShadows(class DrawContext* context, class Camera* view); // slot 21
 #if 0 // 2026-12-15 (iteration 236): the view is the Camera
     virtual void DrawSetupExcept(int a, struct ViewPoint* view, Car* skip); // slot 22
 #endif
@@ -1104,11 +1107,11 @@ public:
 #if 0 // 2026-12-18 (iteration 266): the context is the DrawContext. Old line:
     virtual void DrawShadowsExcept(int a, class Camera* view, Car* skip); // slot 23
 #endif
-    virtual void DrawShadowsExcept(class DrawContext* context, class Camera* view, Car* skip); // slot 23
+    virtual void UpdateCarLightingExcept(class DrawContext* context, class Camera* view, Car* skip); // slot 23
 #if 0 // 2026-12-18 (iteration 267): the context is the DrawContext, the view the Camera. Old line:
     virtual void DrawLightsExcept(int a, int b, Car* skip); // slot 24
 #endif
-    virtual void DrawLightsExcept(class DrawContext* context, class Camera* view, Car* skip); // slot 24
+    virtual void DrawCarShadowsExcept(class DrawContext* context, class Camera* view, Car* skip); // slot 24
     virtual int IsJoined();            // slot 25
     virtual int AllFinished();         // slot 26
     virtual void SendStartTimes();     // slot 27
@@ -1168,9 +1171,9 @@ public:
     int m_finalStage;                  // 0x248
     int m_selectedItem;                // 0x24c
     Sprite* m_cursor;                  // 0x250: MouseCursor.tga
-    Sprite m_sprite254;                // 0x254
+    Sprite m_replayBarMaterial;        // 0x254
     Sprite m_replaySprite;             // 0x328: replaybuttons.tga
-    NameSlot m_slots[8];               // 0x3fc: name menu entries
+    ReplaySlot m_slots[8];               // 0x3fc: the saved replays in the name menu
     std::string m_text;                // 0x77c
     char m_editing;                    // 0x78c: name menu: typing into m_text
     char m_caret;                      // 0x78d: caret visible
@@ -1533,29 +1536,29 @@ public:
     void SelectView(int view);       // 0x456780: select the camera view (-1 = automatic)
     void SetTarget(Car* car, Stage* stage); // 0x456660: SetTarget
     void PlaceCamera();               // 0x4566e0: PlaceCamera
-    void SetInCarCamera(void* viewport); // 0x458150: thiscall that ignores this; sets the fixed camera preset
+    void SetInCarCamera(void* hoodPosition); // 0x458150: ignores this; argument = car's hood position (Vec3): sets presets[6]
 #if 0 // 2026-12-15 (iteration 236): Camera::UpdateBasis
     void FUN_004b78f0();               // 0x4b78f0 (called through the view's base class)
 #endif
     // The other M1 members (src/view_manager.cpp)
-    void UpdateFollowCamera(float dt);       // 0x456820: cheap per-frame follow (Car::Update)
+    void UpdateFollowCamera(float dt);       // 0x456820: follow step, every 4 ms car step (Car::Update)
     void UpdateZone();               // 0x4569e0: zone scan
     // 2026-12-18 (iteration 270): FUN_00456b10 is UpdatePose (evidence at the definition, src/unk_4563e0.cpp). Old line:
 #if 0
     void FUN_00456b10(float dt);       // 0x456b10: full camera step (Car::Update passes the frame time; 0x4566e0 passes 0)
 #endif
     void UpdatePose(float dt);         // 0x456b10: full camera step (Car::EndFrame passes the frame time; PlaceCamera 0x4566e0 passes 0)
-    void GetPresetPosition(float* eye, float* look); // 0x4578c0: preset offsets for the current view
+    void GetPresetPosition(float* look, float* eye); // 0x4578c0: preset offsets of the view; look = point looked at, eye = camera position
     Car* target;                       // 0x1cc: the followed Car
     Stage* stage;                      // 0x1d0
-    int view;                          // 0x1d4: camera preset 0..8 (6 = mounted, 7 = fallback, 8 = automatic)
-    int zoneCount;                     // 0x1d8: frames the zone has been confirmed
+    int view;                          // 0x1d4: camera preset 0..8 (6 = hood, 7 = bumper, 8 = cockpit; automatic selection is autoZone)
+    int candidateFrames;               // 0x1d8: frames the zone has been confirmed
 #if 0 // 2026-12-15 (iteration 236): renamed: `local` would hide SceneNode::local of the Camera base
     BYTE local;                        // 0x1dc: the followed player is local
 #endif
     BYTE localPlayer;                  // 0x1dc: the followed player is local
     BYTE unk1dd[3];
-    int reset;                         // 0x1e0: restart the smoothing (ctor 1)
+    int reset;                         // 0x1e0: UpdatePose then clears hasPrevious (ctor 1)
     int autoZone;                      // 0x1e4: automatic zone-driven camera selection
     // 2026-12-15 (iteration 234): the camera zones are ZoneInfo (include/unk_414750.h; Stage::FindCameraZone 0x414870 returns them). Old lines:
 #if 0
@@ -1569,14 +1572,14 @@ public:
 #if 0 // 2026-12-15 (iteration 236): ZoneInfo is the Camera
     struct ZoneInfo* prevZone;         // 0x1ec: candidate zone
 #endif
-    Camera* prevZone;                  // 0x1ec: candidate zone
-    // Note (G2, FUN_00456b10): the camera step uses +0x1f0 as the look-at target and +0x1fc as the camera position, the
-    // reverse of the names below; the names are kept because the other functions only copy the pair around.
+    Camera* candidateZone;             // 0x1ec: candidate zone
+    // Note (G2, FUN_00456b10): the camera step uses +0x1f0 as the look-at target and +0x1fc as the camera position.
     // (2026-12-18, iteration 270: FUN_00456b10 is now UpdatePose.)
-    Vec3 eye;                          // 0x1f0: eye output (empty destructors: EH states 1-4 of the constructor)
-    Vec3 look;                         // 0x1fc: look-at output
-    Vec3 smoothEye;                    // 0x208: eye relative to the car, smoothed
-    Vec3 smoothLook;                   // 0x214
+    // 2026-12-24 (iteration 348): eye and look (and smoothEye, smoothLook) have exchanged their names; before, eye was the point looked at.
+    Vec3 look;                         // 0x1f0: the point looked at (empty destructors: EH states 1-4 of the constructor)
+    Vec3 eye;                          // 0x1fc: the camera position
+    Vec3 smoothLook;                   // 0x208: point looked at relative to the car, smoothed
+    Vec3 smoothEye;                    // 0x214: camera position relative to the car, smoothed
 #if 0 // 2026-12-15 (iteration 233): TriCollector
     ViewTrace buffer;                  // 0x220: reserve(0x400) by the ctor; the limit 0x11 is at 0x250
 #endif
@@ -1712,17 +1715,17 @@ public:
     BYTE unkc[0x1c - 0xc];
     int unk1c;                         // 0x1c: 200
     int index;                         // 0x20
-    float width;                       // 0x24: 4.25
+    float halfWidth;                   // 0x24: half width, 4.25
     // 2026-12-24 (iteration 342): an angle 0 .. 2 pi in the files; loaded and never read.
-    float unk28;                       // 0x28
+    float heading;                     // 0x28
     float offset;                      // 0x2c
 };
 class AiSegment {                      // 0x98 bytes
 public:
     AiSegment(int unused);             // 0x4a1530
     ~AiSegment();                      // 0x4a15e0
-    AiNode* a;                         // 0x00: start node
-    AiNode* b;                         // 0x04: end node
+    AiNode* startNode;                 // 0x00: start node
+    AiNode* endNode;                   // 0x04: end node
     // 2026-12-24 (iteration 342): was unk8; test for not 0 only, some files hold other values than 1.
     int brakingAllowed;                // 0x08
     int unkc;                          // 0x0c: 2

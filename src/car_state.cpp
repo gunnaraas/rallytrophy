@@ -93,17 +93,17 @@ void Car::GetState(CarState* packet)
     state->rpm = FloatToInt(drivetrain.engineSpeed);
     CarBody* b = body;
     // 2026-12-24 (iteration 341): the packet holds a quaternion and three vectors (were int body[13]). Previous lines: commit a8c87605.
-    state->rotation.x = b->src14c.x;
-    state->rotation.y = b->src14c.y;
-    state->rotation.z = b->src14c.z;
-    state->rotation.w = b->src14c.w;
+    state->rotation.x = b->orientation.x;
+    state->rotation.y = b->orientation.y;
+    state->rotation.z = b->orientation.z;
+    state->rotation.w = b->orientation.w;
     state->position = b->position;
     state->linMom = b->linMom;
     state->angMom = b->angMom;
     for (i = 0; i < 4; i++) {
-        state->compression[i] = ClampByte((wheel[i].vec124.y - wheel[i].position.y) / spring[i].suspMax);
+        state->compression[i] = ClampByte((wheel[i].suspensionTop.y - wheel[i].position.y) / spring[i].suspMax);
         state->spin[i] = ClampShort(wheel[i].spin);
-        state->load[i] = ClampShort(spring[i].vel);
+        state->springVelocity[i] = ClampShort(spring[i].vel);
     }
     if (shifting)
         state->shiftProgress = ClampByte(armLevel);
@@ -199,10 +199,10 @@ void Car::SetState(PlayerSample* packet)
     Drive(this)->gear = gear;
     Drive(this)->engineSpeed = (float)rpm;
     CarBody* b = body;
-    b->src14c.x = state->rotation.x;
-    b->src14c.y = state->rotation.y;
-    b->src14c.z = state->rotation.z;
-    b->src14c.w = state->rotation.w;
+    b->orientation.x = state->rotation.x;
+    b->orientation.y = state->rotation.y;
+    b->orientation.z = state->rotation.z;
+    b->orientation.w = state->rotation.w;
     b->position = state->position;
     b->linMom = state->linMom;
     b->angMom = state->angMom;
@@ -210,10 +210,10 @@ void Car::SetState(PlayerSample* packet)
     int i;
     for (i = 0; i < 4; i++) {
         float d = spring[i].suspMax;
-        wheel[i].position.y = wheel[i].vec124.y - d * ((float)state->compression[i] * kByteUnit);
+        wheel[i].position.y = wheel[i].suspensionTop.y - d * ((float)state->compression[i] * kByteUnit);
         wheel[i].spin = (float)state->spin[i] * kByteUnit;
-        spring[i].vel = (float)state->load[i] * kByteUnit;
-        spring[i].compress = wheel[i].vec124.y - wheel[i].position.y;
+        spring[i].vel = (float)state->springVelocity[i] * kByteUnit;
+        spring[i].length = wheel[i].suspensionTop.y - wheel[i].position.y;
     }
     CollectNearbyGeometry();
     float t = tireWidth * 0.45f;
@@ -229,7 +229,7 @@ void Car::SetState(PlayerSample* packet)
             float* result = (float*)&world;
             TRANSFORM_ADD();
         }
-        if (!vec1464.Contact(t + 0.01f, &world, &hitNormal[i].x, &hitDepth[i].x, &hitPoint[i].x, &wheelSurface[i])) {
+        if (!nearbyQuery.Contact(t + 0.01f, &world, &hitNormal[i].x, &hitDepth[i].x, &hitPoint[i].x, &wheelSurface[i])) {
             w->active = 0;
         } else {
             int tyre = stageRef.stage->scene.dynamics[wheelSurface[i]];

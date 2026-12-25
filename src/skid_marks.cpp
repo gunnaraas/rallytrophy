@@ -31,8 +31,8 @@ SkidMarks::SkidMarks()
     fullWidth = 0.4f;
     width = 0.2f;
     lastLength = 0;
-    id = 0;
-    SceneNode::id = 0; // 2026-12-15 (iteration 237): was unk8 (SkidMarks::id at 0x140 hides the base's)
+    markKind = 0;
+    SceneNode::lightMask = 0; // 2026-12-15 (iteration 237): was unk8 (SkidMarks::id at 0x140 hides the base's)
 // 2026-12-24 (iteration 340): typed members, and the name is assigned as a string (the raw walk and the stand-in SkStr: commit 14e29c31).
 // 2026-12-15 (iteration 197): the per-vertex stores through `mark` as typed seg[i].v[j] members (position/normal/color/u/v/u2/v2)
 // built 660 bytes against 696 (original) with the same store order, so the raw walk stays; cur = seg - 1 replaced this+0x90 (exact).
@@ -59,7 +59,7 @@ SkidMarks::SkidMarks()
         seg[i].v[3].u = seg[i].v[3].v = 1.0f;
         seg[i].v[3].u2 = seg[i].v[3].v2 = 0;
     }
-    boundsA.flags &= 0xfc; // 2026-12-15 (iteration 237): was flags (0xcc)
+    ownBounds.flags &= 0xfc; // 2026-12-15 (iteration 237): was flags (0xcc)
     SetBaked(1);
     name = "SkidMark"; // 2026-12-24 (iteration 341): std::string (its stand-in SkStr: commit a8c87605)
 }
@@ -81,10 +81,10 @@ void SkidMarks::SetQuality(int q)
 // SkidMarks scalar deleting destructor
 
 // FUNCTION: RALLYTROPHY 0x474480
-// SYMBOL: ??0SkidSeg@@QAE@XZ
+// SYMBOL: ??0SkidSegment@@QAE@XZ
 
 // FUNCTION: RALLYTROPHY 0x4744d0
-// SYMBOL: ??1SkidSeg@@QAE@XZ
+// SYMBOL: ??1SkidSegment@@QAE@XZ
 
 // FUNCTION: RALLYTROPHY 0x4745c0
 void SkidMarks::Reset()
@@ -96,7 +96,7 @@ void SkidMarks::Reset()
     cur = seg - 1;                 // one before seg[0]: the ring advances before it writes
     prev = 0;
     lastLength = 0;
-    id = 0;
+    markKind = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x474600
@@ -159,17 +159,17 @@ __forceinline void SkCopy(Vec3& d, const Vec3& r)
 
 // Vertex k of a mark: tyre alpha byte and the v texture coordinate. The int index makes VC6 interleave the stores
 // the way the original does (NOTES iteration 77).
-__forceinline void SkVertA(SkidSeg* s, int k, BYTE a)
+__forceinline void SkVertA(SkidSegment* s, int k, BYTE a)
 {
     ((BYTE*)&s->v[k].color)[3] = a;
 }
 
 // Start of a continued mark: copy the previous segment's far edge, alpha and v.
-__forceinline void SkLink(SkidSeg* s, SkidSeg* p)
+__forceinline void SkLink(SkidSegment* s, SkidSegment* p)
 {
-    s->a.x = p->b.x;
-    int y = *(int*)&p->b.y; // fakematch: int copy loaded early, stored last (original sinks the a.y store)
-    s->a.z = p->b.z;
+    s->start.x = p->end.x;
+    int y = *(int*)&p->end.y; // fakematch: int copy loaded early, stored last (original sinks the a.y store)
+    s->start.z = p->end.z;
     BYTE pa = ((BYTE*)&p->v[3].color)[3];
     float v = p->v[3].v;
     SkVertA(s, 0, pa);
@@ -177,7 +177,7 @@ __forceinline void SkLink(SkidSeg* s, SkidSeg* p)
     // 2026-12-24 (iteration 337): two plain stores (the chained form was tagged fakematch; same bytes). Previous lines: commit f36ec135.
     s->v[1].v = v;
     s->v[0].v = v;
-    *(int*)&s->a.y = y;
+    *(int*)&s->start.y = y;
 }
 
 // FUNCTION: RALLYTROPHY 0x4746b0
@@ -193,9 +193,9 @@ void SkidMarks::AddSegment(Vec3* pos, Vec3* axis, Vec3* fallback, float alpha, i
     }
     int isNew = 0;
     int moved = 1;
-    if (active != 0 && id == newId) {
-        Vec3 t(cur->b);
-        t -= cur->a;
+    if (active != 0 && markKind == newId) {
+        Vec3 t(cur->end);
+        t -= cur->start;
         moved = t.x * t.x + t.y * t.y + t.z * t.z > 0.25f;
     }
     if (moved) {
@@ -212,8 +212,8 @@ void SkidMarks::AddSegment(Vec3* pos, Vec3* axis, Vec3* fallback, float alpha, i
     BYTE a = FloatToInt(alpha * 255.0f);
     ((BYTE*)&cur->v[2].color)[3] = a;
     ((BYTE*)&cur->v[3].color)[3] = a;
-    SkCopy(cur->b, *pos);
-    SkidSeg* s = cur;
+    SkCopy(cur->end, *pos);
+    SkidSegment* s = cur;
     if (isNew) {
         if (active != 0) {
             SkLink(s, prev);
@@ -223,13 +223,13 @@ void SkidMarks::AddSegment(Vec3* pos, Vec3* axis, Vec3* fallback, float alpha, i
             // fakematch: int copies load y/z before the alpha store and store them after v[0].v; the extra x
             // local keeps the later scratch-register rotation (newId - 1 in edx) in step with the original.
             int x = *(int*)&pos->x;
-            *(int*)&s->a.x = x;
+            *(int*)&s->start.x = x;
             int y = *(int*)&pos->y;
             int z = *(int*)&pos->z;
             SkVertA(s, 1, a);
             s->v[0].v = 0;
-            *(int*)&s->a.y = y;
-            *(int*)&s->a.z = z;
+            *(int*)&s->start.y = y;
+            *(int*)&s->start.z = z;
             s->v[1].v = 0;
             linked = 0;
         }
@@ -239,8 +239,8 @@ void SkidMarks::AddSegment(Vec3* pos, Vec3* axis, Vec3* fallback, float alpha, i
     }
     Vec3 delta;
     Vec3 side;
-    SkCopy(delta, s->b);
-    delta -= s->a;
+    SkCopy(delta, s->end);
+    delta -= s->start;
     float q = delta.y * delta.y;
     q = delta.x * delta.x + q;
     q = delta.z * delta.z + q;
@@ -264,13 +264,13 @@ void SkidMarks::AddSegment(Vec3* pos, Vec3* axis, Vec3* fallback, float alpha, i
     side.x *= wx;
     side.y *= w;
     side.z *= w;
-    SkCopy(s->v[0].position, s->a + side);
-    SkCopy(s->v[1].position, s->a - side);
-    SkCopy(s->v[2].position, s->b - side);
-    SkCopy(s->v[3].position, s->b + side);
+    SkCopy(s->v[0].position, s->start + side);
+    SkCopy(s->v[1].position, s->start - side);
+    SkCopy(s->v[2].position, s->end - side);
+    SkCopy(s->v[3].position, s->end + side);
     s->v[2].v = s->v[3].v = s->v[0].v + len + len;
     if (linked) {
-        SkidSeg* p = prev;
+        SkidSegment* p = prev;
         p->v[2].position.x = s->v[1].position.x;
         p->v[2].position.y = s->v[1].position.y;
         p->v[2].position.z = s->v[1].position.z;
@@ -279,7 +279,7 @@ void SkidMarks::AddSegment(Vec3* pos, Vec3* axis, Vec3* fallback, float alpha, i
         p->v[3].position.z = s->v[0].position.z;
     }
     active = 1;
-    id = newId;
+    markKind = newId;
 }
 
 // FUNCTION: RALLYTROPHY 0x474c20
@@ -314,9 +314,9 @@ void SkidMarks::Render(RenderDevice* device, Camera* camera)
     // src/car_light.cpp, `boundsA.flags |= 1` after the SceneBounds constructor): `= 1` re-associates
     // the depth sum below to (z + y) + x (13 bytes).
     sphere.flags |= 1;
-    sphere.d = 0.75f;
+    sphere.radius = 0.75f;
     frustum.Init(device);
-    SkidSeg* s = seg;
+    SkidSegment* s = seg;
     for (int i = 0; i < n; i++, s++) {
         SceneVertex* quad = s->v;
         const Vec3& q = quad->position;
@@ -326,9 +326,9 @@ void SkidMarks::Render(RenderDevice* device, Camera* camera)
         sphere.center[2] = q.z;
         if (frustum.Test(&sphere)) {
 #endif
-        sphere.c.x = q.x;
-        sphere.c.y = q.y;
-        sphere.c.z = q.z;
+        sphere.center.x = q.x;
+        sphere.center.y = q.y;
+        sphere.center.z = q.z;
         if (frustum.TestBounds(&sphere)) {
             float depth = view[6] * quad->position.y + view[2] * quad->position.x + view[10] * quad->position.z;
             depth += view[14];

@@ -129,8 +129,8 @@ public:
 
 struct SegmentInfo {
     float diff[3];                     // 0x00
-    float a[3];                        // 0x0c
-    float b[3];                        // 0x18
+    float start[3];                    // 0x0c
+    float end[3];                      // 0x18
     float dir[3];                      // 0x24 (normalized b-a)
     float dist;                        // 0x30
     float len;                         // 0x34

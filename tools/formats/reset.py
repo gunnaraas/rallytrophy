@@ -4,7 +4,7 @@ import math
 
 from common import Cursor, Report, run
 
-Checkpoint = collections.namedtuple("Checkpoint", "rows position w distance index")
+ResetPoint = collections.namedtuple("ResetPoint", "rows position w distance index")
 
 
 def parse(data):
@@ -12,7 +12,7 @@ def parse(data):
     out = []
     for _ in range(c.i32()):
         m = c.unpack("16f")
-        out.append(Checkpoint((m[0:4], m[4:8], m[8:12]), m[12:15], m[15], c.f32(), c.i32()))
+        out.append(ResetPoint((m[0:4], m[4:8], m[8:12]), m[12:15], m[15], c.f32(), c.i32()))
     return out, c.left
 
 

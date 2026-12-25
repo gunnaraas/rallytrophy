@@ -15,7 +15,7 @@ class Texture;
 class VidDevice {
 public:
     virtual void s0();
-    virtual void s1();
+    virtual void PickImageFormat();
     virtual int PickFormat(int a, int b);                                        // 0x08
     virtual void FitSize(int* width, int* height, int powerOfTwo);               // 0x0c: round up to a size the device supports
     virtual Texture* MakeTextureFromImage(Texture* t, VidImage* img, int fmt, int z); // 0x10
@@ -26,10 +26,10 @@ public:
     virtual void CopyFrom(Texture* t, Texture* source, int x, int y);           // 0x24
     virtual void MakeTextureFromImageDirect(Texture* t, VidImage* img, int flags); // 0x28
     virtual void Release(Texture* t);                                            // 0x2c
-    virtual void s12();
+    virtual void ReleaseAll();
     virtual void s13();
-    virtual void s14();
-    virtual void s15();
+    virtual void PreloadAll();
+    virtual void Preload();
     virtual void* GetSurface(Texture* t);                                        // 0x40: the Direct3D surface
     virtual void Lock(Texture* t, VidImage* surface);                            // 0x44
     virtual void Unlock(Texture* t);                                             // 0x48
@@ -62,7 +62,7 @@ public:
     VidImage* image;                   // 0x28: decoded file, freed after the upload
     VidImage surface;                  // 0x2c: locked surface (data/palette at 0x44/0x48)
     int locked;                        // 0x4c
-    int unk50;                         // 0x50
+    int contentsValid;                 // 0x50
     int unk54;                         // 0x54
     VidImage* alphaImage;              // 0x58
     int wantAlpha;                     // 0x5c

@@ -211,7 +211,7 @@ static inline void SetStart(Vec3& s, float x, float y, float z)
 
 // fakematch: 2026-12-23 (iteration 325): one use. The store has to go through the cache's own pointer: its alias edges put the stores before it ahead of
 // `push a` of the first _itoa in Stage::Stage, as in the original. Belongs into TextureCacheState (include/texture_cache.h) beside SetDetail.
-static inline void SetDeferred(TextureCacheState& cache, int on) { cache.deferred = on; }
+static inline void SetEnableAlpha(TextureCacheState& cache, int on) { cache.enableAlpha = on; }
 
 static inline float SpanAt(const LoadSpan& phase, float t) { return t * phase.span + phase.start; }
 // Loading-bar update of one phase: `done / total` of the phase's span.
@@ -434,11 +434,11 @@ Stage::Stage(int a, int b, int c, int d)
     texCache.SetDetail(g_detail.track > 2 ? 2 : g_detail.track);
 
     loadingLabel = (LoadScreen*)c;
-    sounds24d4 = 0; pointCount = 0;
+    positionalSounds = 0; positionalSoundCount = 0;
     waterfallLoaded = 0; waterfallTex[0] = 0; waterfallTex[1] = 0; river1Loaded = 0; river1Tex[0] = 0;
     river1Tex[1] = 0; river2Loaded = 0; river2Tex[0] = 0; river2Tex[1] = 0; lakeLoaded = 0;
     animalMesh = 0; replayMode = 0; animalLogCount = 0; trackLength = 0;   // 2026-12-15 (iteration 221): were query13c8.unk24 / unk28
-    SetDeferred(texCache, 1);                                // StTexCache + 0x14 (0xe8)
+    SetEnableAlpha(texCache, 1);                                // StTexCache + 0x14 (0xe8)
     trackNumber = a;
     stageNumber = b;
 
@@ -467,9 +467,9 @@ Stage::Stage(int a, int b, int c, int d)
     SetStart(starts[4], -1.5f, 5.0f, -3.0f);
     SetStart(starts[5], 1.5f, 5.0f, -5.0f);
     SetStart(starts[6], -1.5f, 5.0f, -7.0f);
-    trackRecording = 0; checkpointCount = 0; checkpoints = 0; splitsPerLap = 0;
+    trackRecording = 0; resetPointCount = 0; resetPoints = 0; splitsPerLap = 0;
     sky = 0; weatherEffect = 0; particleSprites[0] = 0; particleSprites[1] = 0;
-    obj18 = 0; carEnvTex = 0; SetStart(vec1c, 0.0f, 1000.0f, 0.0f); cells19c = 0;
+    skyObject = 0; carEnvTex = 0; SetStart(sunPosition, 0.0f, 1000.0f, 0.0f); gridCells = 0;
 
     // loading screen caption: "<name> - <text> <n>\n<text137>"
     std::string line;                                     // function-scope strings: destroyed at the end
@@ -518,13 +518,13 @@ Stage::Stage(int a, int b, int c, int d)
     for (int obj = 0; obj < (int)mf2.objects.size(); obj++) {
         SceneNode* p = mf2.objects[obj];
         if (stricmp(p->name.c_str(), "sky") == 0) {
-            obj18 = p;
-            (p)->id = 0;
+            skyObject = p;
+            (p)->lightMask = 0;
         } else {
             if (stricmp(p->name.c_str(), "sun") == 0) {
-                Bits(vec1c.x) = Bits(p->position.x);
-                Bits(vec1c.y) = Bits(p->position.y);
-                Bits(vec1c.z) = Bits(p->position.z);
+                Bits(sunPosition.x) = Bits(p->position.x);
+                Bits(sunPosition.y) = Bits(p->position.y);
+                Bits(sunPosition.z) = Bits(p->position.z);
             }
             if (p)
                 delete p;
@@ -543,14 +543,14 @@ Stage::Stage(int a, int b, int c, int d)
         SceneNode* p = node;                       // the untyped handle the lists take by reference (lives in memory)
         if (node->type == 2) {
             if (((Light*)node)->kind == 1) {
-                node->id = 126;
+                node->lightMask = 126;
                 Light* light = (Light*)p;
                 light->color.x = scene.lightColor.x;
                 light->color.y = scene.lightColor.y;
                 light->color.z = scene.lightColor.z;
-                if (SquaredLength3(vec1c) > 0.1f) {
-                    float nx = -vec1c.x;
-                    float nz = -vec1c.z;
+                if (SquaredLength3(sunPosition) > 0.1f) {
+                    float nx = -sunPosition.x;
+                    float nz = -sunPosition.z;
                     float len = (float)sqrt(nx * nx + nz * nz);
                     if (len > 1e-5f) {
                         float dx = nx / len;
@@ -579,13 +579,13 @@ Stage::Stage(int a, int b, int c, int d)
                     }
                 }
             } else if (((Light*)node)->kind == 2 && node->parent != 0) {
-                CityLight* light = new CityLight(node, &texCache, &sprite6b4, &sprite788);
+                CityLight* light = new CityLight(node, &texCache, &cityGlowSprite, &cityFlareSprite);
                 node->Detach(); // 2026-12-15 (iteration 237): SceneNode::Detach (was `((StShow*)node)->Show();`)
                 preloadObjs.push_back(light);
                 sceneObjs.push_back(light);
             }
         } else {
-            node->id = 1;
+            node->lightMask = 1;
             if (p->type == 1) {
                 ((ModelObject*)p)->TintVertices(&scene.meshTint.x); // 2026-12-15 (iteration 239): ModelObject::TintVertices 0x4a7b80 (was ((StSceneObj*)p)->Place)
                 if ((p->flags & 0x80) != 0) {
@@ -610,7 +610,7 @@ Stage::Stage(int a, int b, int c, int d)
         blockObjs[i]->TintVertices(&scene.meshTint.x);
         blockObjs[i]->SetBaked(1);
         blockObjs[i]->RebuildTriangleCache();
-        blockObjs[i]->id = 1;
+        blockObjs[i]->lightMask = 1;
         loadingLabel->Draw(SpanAt(g_loadSpanBlocks, (float)(i + 1) / (float)(int)mf1.blocks.size()));
     }
 
@@ -630,7 +630,7 @@ Stage::Stage(int a, int b, int c, int d)
             if (((Light*)node)->kind == 1) {
                 preloadObjs.push_back(p);
             } else if (((Light*)node)->kind == 2) {
-                CityLight* light = new CityLight(node, &texCache, &sprite6b4, &sprite788);
+                CityLight* light = new CityLight(node, &texCache, &cityGlowSprite, &cityFlareSprite);
                 preloadObjs.push_back(light);
                 sceneObjs.push_back(light);
                 i++;
@@ -653,9 +653,9 @@ Stage::Stage(int a, int b, int c, int d)
                 s->pos = p->position;
                 memcpy(&s->mat, &p->local, 0x40);
                 Vec3 ext; ext.x = 250.0f; ext.y = 200.0f; ext.z = 250.0f;
-                Vec3 c(p->boundsA.c);
-                c.y = p->boundsA.a.y * 0.2f + p->boundsA.b.y * 0.8f;
-                s->body = new CarBody((const ModelObject*)p, 150.0f, (const RawVec3*)&ext, (const RawVec3*)&p->boundsA.c);
+                Vec3 c(p->ownBounds.center);
+                c.y = p->ownBounds.min.y * 0.2f + p->ownBounds.max.y * 0.8f;
+                s->body = new CarBody((const ModelObject*)p, 150.0f, (const RawVec3*)&ext, (const RawVec3*)&p->ownBounds.center);
                 s->body->SetCollision2((ModelObject*)p);
                 s->body->position = p->position;
                 s->drag = 1.45f;
@@ -669,7 +669,7 @@ Stage::Stage(int a, int b, int c, int d)
                 s->pos = p->position;
                 memcpy(&s->mat, &p->local, 0x40);
                 Vec3 ext; ext.x = 100.0f; ext.y = 100.0f; ext.z = 100.0f;
-                s->body = new CarBody((const ModelObject*)p, 25.0f, (const RawVec3*)&ext, (const RawVec3*)&p->boundsA.c);
+                s->body = new CarBody((const ModelObject*)p, 25.0f, (const RawVec3*)&ext, (const RawVec3*)&p->ownBounds.center);
                 s->body->SetCollision3((ModelObject*)p);
                 s->body->position = p->position;
                 s->drag = 1.45f;
@@ -684,30 +684,30 @@ Stage::Stage(int a, int b, int c, int d)
     }
 
     // grid from the model bounds
-    vec164 = mf1.trackA;
-    vec170 = mf1.trackB;
-    vec188 = mf1.trackC;
-    gridCols = RoundF((vec170.x - vec164.x) / vec188.x + 0.5f);
-    gridRows = RoundF((vec170.z - vec164.z) / vec188.z + 0.5f);
-    vec170.x = (float)gridCols * vec188.x + vec164.x;
-    vec170.z = (float)gridRows * vec188.z + vec164.z;
-    vec17c = vec170 - vec164;
+    gridMin = mf1.trackMin;
+    gridMax = mf1.trackMax;
+    cellSize = mf1.trackCellSize;
+    gridCols = RoundF((gridMax.x - gridMin.x) / cellSize.x + 0.5f);
+    gridRows = RoundF((gridMax.z - gridMin.z) / cellSize.z + 0.5f);
+    gridMax.x = (float)gridCols * cellSize.x + gridMin.x;
+    gridMax.z = (float)gridRows * cellSize.z + gridMin.z;
+    gridSize = gridMax - gridMin;
     int cells = gridRows * gridCols;
-    cells19c = new StageLoader[cells];
+    gridCells = new StageCell[cells];
     {
-        Vec3 c(vec164);
-        c.x = vec188.x * 0.5f + c.x;
-        float z = vec188.z * 0.5f + c.z;
+        Vec3 c(gridMin);
+        c.x = cellSize.x * 0.5f + c.x;
+        float z = cellSize.z * 0.5f + c.z;
         for (int r = 0; r < gridRows; r++) {
             float x = c.x;
             for (int cc = 0; cc < gridCols; cc++) {
-                StageLoader* cell = &cells19c[r * gridCols + cc];
+                StageCell* cell = &gridCells[r * gridCols + cc];
                 cell->x = x;
                 cell->y = 0.0f;
                 cell->z = z;
-                x += vec188.x;
+                x += cellSize.x;
             }
-            z += vec188.z;
+            z += cellSize.z;
         }
     }
     for (n = 0; n < blockObjs.size(); n++) {
@@ -716,7 +716,7 @@ Stage::Stage(int a, int b, int c, int d)
         gridEntries.push_back(e);
         // fakematch: 2026-12-23 (iteration 325): a local used once. The original's scratch registers from here on need e->node as a value of its own.
         SceneNode* node = e->node;
-        StageLoader* cell = Cell(&node->boundsA.c.x);
+        StageCell* cell = Cell(&node->ownBounds.center.x);
         cell->nodes.push_back(e);
     }
 
@@ -725,11 +725,11 @@ Stage::Stage(int a, int b, int c, int d)
     colModel += "models/stage";
     colModel += _itoa(stageNumber, g_stageNumberText, 10);
     colModel += "c.bmf";
-    ModelFile mf3(colModel.c_str(), texDir.c_str(), 0, &listac, 0);
+    ModelFile mf3(colModel.c_str(), texDir.c_str(), 0, &colMaterials, 0);
 
     for (i = 0; i < (int)mf3.objects.size(); i++) {
         SceneNode* node = mf3.objects[i];
-        colObjs48.push_back(node);
+        colObjects.push_back(node);
     }
     for (i = 0; i < (int)mf3.blocks.size(); i++) {
         ModelObject* block = mf3.blocks[i];
@@ -746,9 +746,9 @@ Stage::Stage(int a, int b, int c, int d)
 #endif
         ColHolder* m = new ColHolder(o, 0); // the cell/collision lists hold the model pointer itself
         m->Update();
-        m->p->BuildTree(kTreeMinTriangles);
+        m->model->BuildTree(kTreeMinTriangles);
         colModels.push_back(m);
-        StageLoader* cell = Cell(&o->boundsA.c.x);
+        StageCell* cell = Cell(&o->ownBounds.center.x);
         cell->colModels.push_back(m);
         if (o)
             delete o;
@@ -761,22 +761,22 @@ Stage::Stage(int a, int b, int c, int d)
         ModelObject* p = mf3.parts[i];
         if (p->type == 1) {
             MeshNode* mesh = ((ModelObject*)p)->meshes.At(0); // 2026-12-15 (iteration 237): was StModelNode
-            if (mesh->extraCount == 0) {
+            if (mesh->vertexCount == 0) {
                 DebugLogStub("FATAL ERROR: collision mesh %s has no vertices.", p->name.c_str());
                 // 2026-12-24 (tools/linkcheck.py): the ThrowInfo behind every throw here names .?AVruntime_error@std@@; was std::logic_error. Previous lines: commit acb60c81.
                 throw std::runtime_error(std::string("collision mesh %s has no vertices", p->name.c_str()));
             }
-            if (mesh->polyCount == 0) {
+            if (mesh->triangleCount == 0) {
                 DebugLogStub("FATAL ERROR: collision mesh %s has no triangles.", p->name.c_str());
                 throw std::runtime_error(std::string("collision mesh %s has no triangles", p->name.c_str()));
             }
             (p)->SetBaked(1);
             ColHolder* m = new ColHolder((ModelObject*)p, 0); // 2026-12-15 (iteration 239): was StColModel (m->tree was the StColTree view)
             m->Update();
-            m->p->BuildTree(kTreeMinTriangles);
-            if (m->p->pad24 == 0)            // 2026-12-15 (iteration 239): was ((StColTreeStats*)m->tree)->unk24
+            m->model->BuildTree(kTreeMinTriangles);
+            if (m->model->valid == 0)            // 2026-12-15 (iteration 239): was ((StColTreeStats*)m->tree)->unk24
                 DebugLogStub("ERROR: collision mesh %s has degenerate triangles.", p->name.c_str());
-            StageLoader* cell = Cell(&p->boundsA.c.x);
+            StageCell* cell = Cell(&p->ownBounds.center.x);
             cell->colModels.push_back(m);
             colModels.push_back(m);
         }
@@ -798,7 +798,7 @@ Stage::Stage(int a, int b, int c, int d)
     modelCache.Preload(*(std::vector<ModelObject*>*)&preloadObjs);
     for (n = 0; n < blockObjs.size(); n++)
         modelCache.Release(blockObjs[n]);
-    modelCache.Release((ModelObject*)obj18);
+    modelCache.Release((ModelObject*)skyObject);
     SetFpuControlWord(fpcw);
     // 2026-12-15 (iteration 234): Stage::InitEnvironment (texDir's StPath and FlareString are both std::string stand-ins); old line:
     // RAW->SetTextures((const std::string*)&texDir);
@@ -838,7 +838,7 @@ Stage::Stage(int a, int b, int c, int d)
 // SYMBOL: ??1?$vector@UAnimalPath@@V?$allocator@UAnimalPath@@@std@@@std@@QAE@XZ
 
 // FUNCTION: RALLYTROPHY 0x414460
-// SYMBOL: ?size@?$vector@PAUCheckpoint@@V?$allocator@PAUCheckpoint@@@std@@@std@@QBEIXZ
+// SYMBOL: ?size@?$vector@PAUResetPoint@@V?$allocator@PAUResetPoint@@@std@@@std@@QBEIXZ
 
 static inline void ReleaseSample(const SoundSource* source)
 {
@@ -853,7 +853,7 @@ static inline void ReleaseEvent(const AmbientSound& event) { g_soundSystem->Rele
 // from the layout in stage.h (states 41..0, StageScene's destructor inlined with states 42-51).
 Stage::~Stage()
 {
-    delete[] cells19c;
+    delete[] gridCells;
     unsigned int i;
     for (i = 0; i < sceneObjs.size(); i++) {
         delete sceneObjs[i];
@@ -864,8 +864,8 @@ Stage::~Stage()
     for (i = 0; i < gridEntries.size(); i++) {
         delete gridEntries[i];
     }
-    for (i = 0; i < objs144.size(); i++) {
-        delete objs144[i];
+    for (i = 0; i < objectEntries.size(); i++) {
+        delete objectEntries[i];
     }
     for (i = 0; i < colModels.size(); i++) {
         delete colModels[i];
@@ -874,12 +874,12 @@ Stage::~Stage()
         delete signs[i];
     }
     delete animalMesh;
-    delete obj18;
+    delete skyObject;
     delete sky;
     delete weatherEffect;
     // 2026-12-15 (iteration 229): list98 stays StList<StNodeD> (probes in analysis/NOTES.md iteration 229: List<Sprite*> gives 1974 bytes; ObjectList<Sprite*> makes ~Stage exact but breaks ModelFile::ReadMaterial).
     stageMaterials.DeleteAll();
-    listac.DeleteAll();
+    colMaterials.DeleteAll();
     skyMaterials.DeleteAll();
     // fakematch: 2026-12-24 (iteration 343): the two tests supply inline-budget nodes (List::DeleteAll costs 14 nodes more than the old view); any 2 to 4 of the deletes do.
     if (particleSprites[1]) {
@@ -888,7 +888,7 @@ Stage::~Stage()
     if (particleSprites[0]) {
         delete particleSprites[0];
     }
-    delete[] checkpoints;
+    delete[] resetPoints;
     delete aiPath;
     // 2026-12-15 (iteration 237): ambientTrack / ambient / ambientCount / eventSample were sound15f8 / sounds15fc / soundCount1600 / sample
     ReleaseSample(ambientTrack);
@@ -898,35 +898,35 @@ Stage::~Stage()
     }
     delete[] ambient;
     delete[] paceNotes;   // 2026-12-15 (iteration 234): was signs24c8
-    delete[] sounds24d4;
+    delete[] positionalSounds;
 }
 
 
 // FUNCTION: RALLYTROPHY 0x40f390
 // 2026-12-23 (iteration 318): EXACT (2349 / 1693 -> 2340 / 0). Real types throughout: GridCell is the whole 0xb0-byte cell with typed vectors, loop 2 declares its bounds like the
 // other loops, i steps in the for header, no alias of `this`. Previous lines: commit 66df2da8.
-// Enters every object, collision model, checkpoint and speech record of each cell into the timed lists of all cells within its radius.
+// Enters every object, collision model, reset point and speech record of each cell into the timed lists of all cells within its radius.
 // History: analysis/history/stage.md
 void Stage::FillCells()
 {
-    float invW = 1.0f / vec188.x;
+    float invW = 1.0f / cellSize.x;
     // fakematch: 2026-12-23 (iteration 318): the original copies the margin as a word; a plain float copy (`float margin = DAT_004e13b4;`) means the same and differs in 1 byte.
     int mbits = *(int*)&kCellMargin;
     float margin = *(float*)&mbits;
     int gy = 0, gx;
-    float invH = 1.0f / vec188.z;
-    float ch = vec188.z;
-    float cw = vec188.x;
+    float invH = 1.0f / cellSize.z;
+    float ch = cellSize.z;
+    float cw = cellSize.x;
     float s = ch * ch;
     s += cw * cw;
     float diag = (float)sqrt(s);
     for (; gy < gridRows; gy++) {
         for (gx = 0; gx < gridCols; gx++) {
-            StageLoader* cell = &cells19c[gridCols * gy + gx];
+            StageCell* cell = &gridCells[gridCols * gy + gx];
             unsigned int i;
             for (i = 0; i < cell->nodes.size(); i++) {
                 SceneNode* obj = cell->nodes[i]->node;
-                float r = viewRadius + obj->boundsA.d;
+                float r = viewRadius + obj->ownBounds.radius;
                 int nx = RoundF((r + diag) * invW) + 1;
                 int ny = RoundF((r + diag) * invH) + 1;
                 int x0 = gx - nx, x1 = nx + gx;
@@ -940,19 +940,19 @@ void Stage::FillCells()
                 int y, x;
                 for (y = y0; y < y1; y++) {
                     for (x = x0; x < x1; x++) {
-                        StageLoader* c = &cells19c[gridCols * y + x];
-                        float dx = c->x; dx -= obj->boundsA.c.x;
-                        float dy = c->z; dy -= obj->boundsA.c.z;
+                        StageCell* c = &gridCells[gridCols * y + x];
+                        float dx = c->x; dx -= obj->ownBounds.center.x;
+                        float dy = c->z; dy -= obj->ownBounds.center.z;
                         float d2 = dx * dx + dy * dy;
                         if (d2 < lim)
-                            c->lists.InsertB((int)cell->nodes[i], (float)sqrt(d2) - obj->boundsA.d);
+                            c->lists.InsertBlock((int)cell->nodes[i], (float)sqrt(d2) - obj->ownBounds.radius);
                     }
                 }
             }
             for (i = 0; i < cell->refs.size(); i++) {
                 SceneNode* obj = cell->refs[i]->node;
                 if (obj->type != 2) {
-                    float r = viewRadius + obj->boundsA.d;
+                    float r = viewRadius + obj->ownBounds.radius;
                     int nx = RoundF((r + diag) * invW) + 1;
                     int ny = RoundF((r + diag) * invH) + 1;
                     int x0 = gx - nx, x1 = nx + gx;
@@ -965,26 +965,26 @@ void Stage::FillCells()
                     lim = lim * lim;
                     // 2026-12-22 (iteration 288): p is Vec3 (Vec3Slot is the spline parameter block). Previous line (commit 616d4ef): `Vec3Slot p;`.
                     Vec3 p;
-                    X87XformT(&p.x, &obj->boundsA.c.x, obj->local.m, &obj->position.x);
+                    X87XformT(&p.x, &obj->ownBounds.center.x, obj->local.m, &obj->position.x);
                     int y, x;
                     for (y = y0; y < y1; y++) {
                         for (x = x0; x < x1; x++) {
-                            StageLoader* c = &cells19c[gridCols * y + x];
+                            StageCell* c = &gridCells[gridCols * y + x];
                             float dx = c->x - p.x;
                             float dy = c->z - p.z;
                             float d2 = dx * dx + dy * dy;
                             if (d2 < lim)
-                                c->lists.InsertA((int)cell->refs[i], (float)sqrt(d2) - obj->boundsA.d);
+                                c->lists.InsertObject((int)cell->refs[i], (float)sqrt(d2) - obj->ownBounds.radius);
                         }
                     }
                 } else {
                     for (int k = 0; k < gridRows * gridCols; k++)
-                        cells19c[k].lists.InsertA((int)cell->refs[i], 0.0f);
+                        gridCells[k].lists.InsertObject((int)cell->refs[i], 0.0f);
                 }
             }
             for (i = 0; i < cell->colModels.size(); i++) {
                 ColHolder* obj = cell->colModels[i];
-                float r = margin + obj->box.d;
+                float r = margin + obj->box.radius;
                 int nx = RoundF((r + diag) * invW) + 1;
                 int ny = RoundF((r + diag) * invH) + 1;
                 int x0 = gx - nx, x1 = nx + gx;
@@ -998,16 +998,16 @@ void Stage::FillCells()
                 int y, x;
                 for (y = y0; y < y1; y++)
                     for (x = x0; x < x1; x++) {
-                        StageLoader* c = &cells19c[gridCols * y + x];
-                        float dx = c->x; dx -= obj->box.c.x;
-                        float dy = c->z; dy -= obj->box.c.z;
+                        StageCell* c = &gridCells[gridCols * y + x];
+                        float dx = c->x; dx -= obj->box.center.x;
+                        float dy = c->z; dy -= obj->box.center.z;
                         if (dx * dx + dy * dy < lim)
-                            c->lists.PushC((int)obj);
+                            c->lists.AddColModel((int)obj);
                     }
             }
-            for (i = 0; i < cell->checkpoints.size(); i++) {
+            for (i = 0; i < cell->resetPoints.size(); i++) {
                 float rd = diag;
-                Checkpoint* obj = cell->checkpoints[i];
+                ResetPoint* obj = cell->resetPoints[i];
                 rd += 100.0f;
                 int nx = RoundF(rd * invW) + 1;
                 int ny = RoundF(rd * invH) + 1;
@@ -1022,11 +1022,11 @@ void Stage::FillCells()
                 int y, x;
                 for (y = y0; y < y1; y++)
                     for (x = x0; x < x1; x++) {
-                        StageLoader* c = &cells19c[gridCols * y + x];
+                        StageCell* c = &gridCells[gridCols * y + x];
                         float dx = c->x; dx -= obj->position.x;
                         float dy = c->z; dy -= obj->position.z;
                         if (dx * dx + dy * dy < lim)
-                            c->lists.PushD((int)obj);
+                            c->lists.AddResetPoint((int)obj);
                     }
             }
             for (i = 0; i < cell->paceNotes.size(); i++) {
@@ -1046,11 +1046,11 @@ void Stage::FillCells()
                 int y, x;
                 for (y = y0; y < y1; y++)
                     for (x = x0; x < x1; x++) {
-                        StageLoader* c = &cells19c[gridCols * y + x];
+                        StageCell* c = &gridCells[gridCols * y + x];
                         float dx = c->x; dx -= obj->position.x;
                         float dy = c->z; dy -= obj->position.z;
                         if (dx * dx + dy * dy < lim)
-                            c->lists.PushE((int)obj);
+                            c->lists.AddPaceNote((int)obj);
                     }
             }
         }
@@ -1167,18 +1167,18 @@ void Stage::Build()
                 ((ModelObject*)o)->RebuildTriangleCache();
         }
         Vec3 p;
-        XformT(&p.x, &o->boundsA.c.x, o->local.m, &o->position.x);
-        StageLoader* cell = Cell(&p.x);
+        XformT(&p.x, &o->ownBounds.center.x, o->local.m, &o->position.x);
+        StageCell* cell = Cell(&p.x);
         int attached = 0;
         if ((fl & 0x20) == 0 && o->type != 2 && !cell->nodes.empty()) {
             SceneNode* f = cell->nodes.front()->node;
             Vec3 d;
-            XformT(&d.x, &f->boundsA.c.x, f->local.m, &f->position.x);
+            XformT(&d.x, &f->ownBounds.center.x, f->local.m, &f->position.x);
             d.x -= p.x;
             d.y -= p.y;
             d.z -= p.z;
             float len = d.z * d.z + d.y * d.y + d.x * d.x;
-            float rr = f->boundsA.d + o->boundsA.d;
+            float rr = f->ownBounds.radius + o->ownBounds.radius;
             float r2 = rr * rr;
             if (len < r2) {
                 o->AttachTo(f);
@@ -1190,7 +1190,7 @@ void Stage::Build()
         if (!attached) {
             StageBase* made = new StageBase(o);   // 2026-12-15 (iteration 240): was `GridRef* made = new GridRef(o);`
             cell->refs.push_back(made);
-            objs144.push_back(made);
+            objectEntries.push_back(made);
         }
         loadingLabel->Draw(SpanAt(g_loadSpanGridObjects, (float)(i + 1) / (float)preloadObjs.size()));
     }
@@ -1199,9 +1199,9 @@ void Stage::Build()
         gridEntries[i]->node->UpdateBounds();
         loadingLabel->Draw(SpanAt(g_loadSpanNodes, (float)(i + 1) / (float)gridEntries.size()));
     }
-    for (i = 0; i < checkpointCount; i++) {
-        Checkpoint* rec = &checkpoints[i];
-        Cell(&rec->position.x)->checkpoints.push_back(rec);
+    for (i = 0; i < resetPointCount; i++) {
+        ResetPoint* rec = &resetPoints[i];
+        Cell(&rec->position.x)->resetPoints.push_back(rec);
     }
     for (i = 0; i < paceNoteCount; i++) {
         PaceNote* rec = &paceNotes[i];
@@ -1546,7 +1546,7 @@ void Stage::LoadEffect(MeshChunk* mesh)
 // Appends the handle of every owner (plus the stage's timed lists) to `out`.
 // Index through a reference to the member (`first[i]`) to keep the per-iteration re-read of `first`.
 // History: analysis/history/unk_40c830.md
-void Stage::CollectHandles(StageLoader* cell, DrawContext* out)
+void Stage::CollectHandles(StageCell* cell, DrawContext* out)
 {
     cell->lists.Collect(out);
     // 2026-12-15 (iteration 234): signs holds U40A7B0Owner* (was SOwner40A7B0*, its `handle` is m_target).
@@ -1562,11 +1562,11 @@ void Stage::CollectHandles(StageLoader* cell, DrawContext* out)
 }
 
 // FUNCTION: RALLYTROPHY 0x411080
-StageLoader* Stage::Cell(float* pos)
+StageCell* Stage::Cell(float* pos)
 {
     int x, z;
     CellCoords(pos, &x, &z);
-    return cells19c + z * gridCols + x;
+    return gridCells + z * gridCols + x;
 }
 
 
@@ -1574,8 +1574,8 @@ StageLoader* Stage::Cell(float* pos)
 // FUNCTION: RALLYTROPHY 0x4110c0
 void Stage::CellCoords(float* pos, int* x, int* z)
 {
-    int cx = RoundF((pos[0] - vec164.x) / vec188.x - 0.5f);
-    int cz = RoundF((pos[2] - vec164.z) / vec188.z - 0.5f);
+    int cx = RoundF((pos[0] - gridMin.x) / cellSize.x - 0.5f);
+    int cz = RoundF((pos[2] - gridMin.z) / cellSize.z - 0.5f);
     if (cx < 0)
         cx = 0;
     else if (cx >= gridCols)
@@ -1701,13 +1701,13 @@ static inline float Fov(MirrorView* v) { return v->fov; }
 // Slot32 = vf32 (0x80); the `device` casts are gone. The three old definitions follow, disabled (previous commit bed2c18).
 void Stage::RenderSky(RenderDevice* device, Camera* view)
 {
-    obj18->position.x = view->position.x;
-    obj18->position.y = view->position.y;
-    obj18->position.z = view->position.z;
+    skyObject->position.x = view->position.x;
+    skyObject->position.y = view->position.y;
+    skyObject->position.z = view->position.z;
     float saved = view->farPlane;
     view->farPlane = 3000.0f;
     device->SetPerspective(view->Fov(), 1.0f, view->NearPlane(), view->FarPlane(), 1);
-    SceneNode* obj = obj18;
+    SceneNode* obj = skyObject;
     device->SetRenderState(RS_DEPTH_WRITE, 0);
     device->SetDepthFunc(DEPTH_ALWAYS);
     obj->UpdateWorldTransforms(0);
@@ -1781,11 +1781,11 @@ void Stage::UpdateSky(RaceDeviceSlots* device, Camera* view, DrawContext* contex
 // `S6Inner* in = (S6Inner*)&Cell((float*)pos)->lists;`: commit 893319e).
 void Stage::CollectNearPoint(TriCollector* out, SceneSphere* pos)
 {
-    TimedLists& lists = Cell(&pos->center.x)->lists;
-    for (int i = 0; i < (int)lists.c.size(); i++) {
-        ColHolder* holder = (ColHolder*)lists.c[i];
-        if (pos->Contains(&holder->box.c.x, holder->box.d)) {
-            ColModel* mesh = holder->p;
+    NearbyLists& lists = Cell(&pos->center.x)->lists;
+    for (int i = 0; i < (int)lists.colModels.size(); i++) {
+        ColHolder* holder = (ColHolder*)lists.colModels[i];
+        if (pos->Contains(&holder->box.center.x, holder->box.radius)) {
+            ColModel* mesh = holder->model;
             out->Gather(mesh);
         }
     }
@@ -1799,19 +1799,19 @@ void Stage::CollectNearPoint(TriCollector* out, SceneSphere* pos)
 // (include/model_object.h and scene_object.h gained declarations). Previous lines: commit 0d22901a
 void Stage::CollectInSphere(TriCollector* out, SceneSphere* sph)
 {
-    TimedLists& lists = Cell(&sph->center.x)->lists;
-    for (int i = 0; i < (int)lists.c.size(); i++) {
-        ColHolder* holder = (ColHolder*)lists.c[i];
+    NearbyLists& lists = Cell(&sph->center.x)->lists;
+    for (int i = 0; i < (int)lists.colModels.size(); i++) {
+        ColHolder* holder = (ColHolder*)lists.colModels[i];
         Vec3 d;
         d = sph->center;
-        d.x -= holder->box.c.x;
-        d.y -= holder->box.c.y;
-        d.z -= holder->box.c.z;
+        d.x -= holder->box.center.x;
+        d.y -= holder->box.center.y;
+        d.z -= holder->box.center.z;
         float dist2 = d.z * d.z + d.x * d.x;
         float r = sph->radius;
-        r += holder->box.d;
+        r += holder->box.radius;
         if (dist2 <= r * r) {
-            ColModel* mesh = holder->p;
+            ColModel* mesh = holder->model;
             out->Gather(mesh);
         }
     }
@@ -2452,7 +2452,7 @@ void Stage::InitEnvironment(const std::string& dir)
         }
         // 2026-12-24 (iteration 336): the Sky through the member, without a local. Previous lines: commit 8f43c1f6.
         this->sky = new Sky;
-        this->sky->direction = vec1c;
+        this->sky->direction = sunPosition;
         int rings = config.GetInt("NumberOfRings");
         path = "data/global/flares/";
         // 2026-12-17 (iteration 252): was `FlareString layer(*(TmpString*)&path);` (default allocator temp at [esp+0x13]); the original
@@ -2496,17 +2496,17 @@ void Stage::InitEnvironment(const std::string& dir)
     // texture, int fields, then each colour through SetColor4; they were per-field SetI / SetF / SetV3 / Bits stores in a
     // search-derived order (see src/unk_40c790.cpp at commit 0795377, lines 1905-2005 of that version): 183 -> 63 differing.
     // 2026-12-24 (iteration 336): without the locals sk. Previous lines: commit 8f43c1f6.
-    sprites908[0].texture = texCache.Load(skid.c_str(), 0x40);
-    sprites908[0].alphaOp = 4;
-    sprites908[0].materialSources = 0xd;
-    sprites908[0].flags = 2;
-    sprites908[0].srcBlend = 5;
-    sprites908[0].destBlend = 6;
-    SetTint(sprites908[0].emissive, scene.skidMarkColor.x, scene.skidMarkColor.y, scene.skidMarkColor.z, 0);
-    Sprite::SetColor(sprites908[0].ambient, 0, 0, 0, 0);
-    Sprite::SetColor(sprites908[0].specular, 0, 0, 0, 0);
-    Sprite::SetColor(sprites908[0].diffuse, 0, 0, 0, 1.0f);
-    sprites908[0].zBias = 0xf;
+    skidSprites[0].texture = texCache.Load(skid.c_str(), 0x40);
+    skidSprites[0].alphaOp = 4;
+    skidSprites[0].materialSources = 0xd;
+    skidSprites[0].flags = 2;
+    skidSprites[0].srcBlend = 5;
+    skidSprites[0].destBlend = 6;
+    SetTint(skidSprites[0].emissive, scene.skidMarkColor.x, scene.skidMarkColor.y, scene.skidMarkColor.z, 0);
+    Sprite::SetColor(skidSprites[0].ambient, 0, 0, 0, 0);
+    Sprite::SetColor(skidSprites[0].specular, 0, 0, 0, 0);
+    Sprite::SetColor(skidSprites[0].diffuse, 0, 0, 0, 1.0f);
+    skidSprites[0].zBias = 0xf;
 
     std::string env;
     env = dir + "CarBodyEnv";
@@ -2550,22 +2550,22 @@ void Stage::InitEnvironment(const std::string& dir)
     Sprite::SetColor(particleSprites[1]->emissive, rc.v[0], rc.v[1], rc.v[2], 0);
     Sprite::SetColor(particleSprites[1]->ambient, 0, 0, 0, 0);
     particleSprites[1]->alphaOp = 4;
-    Sprite::SetColor(sprite6b4.emissive, 0, 0, 0, 0);
-    sprite6b4.surfaceId = -1;
-    sprite6b4.srcBlend = 2;
-    sprite6b4.destBlend = 2;
-    sprite6b4.materialSources = 0xb;
-    Sprite::SetColor(sprite6b4.ambient, 0, 0, 0, 0);
-    sprite6b4.flags = 2;
-    sprite6b4.fogColorMode = 1;
-    Sprite::SetColor(sprite788.emissive, 0, 0, 0, 0);
-    sprite788.surfaceId = -1;
-    sprite788.srcBlend = 2;
-    sprite788.destBlend = 2;
-    sprite788.materialSources = 0xb;
-    Sprite::SetColor(sprite788.ambient, 0, 0, 0, 0);
-    sprite788.flags = 2;
-    sprite788.fogColorMode = 1;
+    Sprite::SetColor(cityGlowSprite.emissive, 0, 0, 0, 0);
+    cityGlowSprite.surfaceId = -1;
+    cityGlowSprite.srcBlend = 2;
+    cityGlowSprite.destBlend = 2;
+    cityGlowSprite.materialSources = 0xb;
+    Sprite::SetColor(cityGlowSprite.ambient, 0, 0, 0, 0);
+    cityGlowSprite.flags = 2;
+    cityGlowSprite.fogColorMode = 1;
+    Sprite::SetColor(cityFlareSprite.emissive, 0, 0, 0, 0);
+    cityFlareSprite.surfaceId = -1;
+    cityFlareSprite.srcBlend = 2;
+    cityFlareSprite.destBlend = 2;
+    cityFlareSprite.materialSources = 0xb;
+    Sprite::SetColor(cityFlareSprite.ambient, 0, 0, 0, 0);
+    cityFlareSprite.flags = 2;
+    cityFlareSprite.fogColorMode = 1;
 }
 
 // The key tables of LoadConfig (0x4f3198, 0x4f3a80).

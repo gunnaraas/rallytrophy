@@ -48,7 +48,7 @@ static float s_fadeOut = 1.0f / (1.0f - kFadeAt); // 0x561b58
 WheelSpray::WheelSpray()
 {
     SetBaked(1);
-    boundsA.flags |= 2; // 2026-12-15 (iteration 237): SceneNode::boundsA.flags (Effect::flags 0xcc)
+    ownBounds.flags |= 2; // 2026-12-15 (iteration 237): SceneNode::boundsA.flags (Effect::flags 0xcc)
 }
 
 // FUNCTION: RALLYTROPHY 0x477430
@@ -68,35 +68,35 @@ void WheelSpray::Update(float dt)
     particles = 0;
     if (p != 0) {
         // 2026-12-15 (iteration 237): boundsA.a / .b are the particle box (Effect::boxMin / boxMax with the SceneNode base)
-        boundsA.a.x = p->position.x;
-        boundsA.a.y = p->position.y;
-        boundsA.a.z = p->position.z;
-        boundsA.b.x = p->position.x;
-        boundsA.b.y = p->position.y;
-        boundsA.b.z = p->position.z;
+        ownBounds.min.x = p->position.x;
+        ownBounds.min.y = p->position.y;
+        ownBounds.min.z = p->position.z;
+        ownBounds.max.x = p->position.x;
+        ownBounds.max.y = p->position.y;
+        ownBounds.max.z = p->position.z;
     } else {
-        boundsA.a.x = boundsA.a.y = boundsA.a.z = 0;
-        boundsA.b.x = boundsA.b.y = boundsA.b.z = 0;
+        ownBounds.min.x = ownBounds.min.y = ownBounds.min.z = 0;
+        ownBounds.max.x = ownBounds.max.y = ownBounds.max.z = 0;
     }
     while (p != 0) {
         Particle* next = p->next;
         if (*(int*)&p->age < *(int*)&p->lifetime) {
             Vec3* vel = &p->velocity;
             p->position += *vel * dt;
-            if (p->position.x > boundsA.b.x) {
-                boundsA.b.x = p->position.x;
-            } else if (p->position.x < boundsA.a.x) {
-                boundsA.a.x = p->position.x;
+            if (p->position.x > ownBounds.max.x) {
+                ownBounds.max.x = p->position.x;
+            } else if (p->position.x < ownBounds.min.x) {
+                ownBounds.min.x = p->position.x;
             }
-            if (p->position.y > boundsA.b.y) {
-                boundsA.b.y = p->position.y;
-            } else if (p->position.y < boundsA.a.y) {
-                boundsA.a.y = p->position.y;
+            if (p->position.y > ownBounds.max.y) {
+                ownBounds.max.y = p->position.y;
+            } else if (p->position.y < ownBounds.min.y) {
+                ownBounds.min.y = p->position.y;
             }
-            if (p->position.z > boundsA.b.z) {
-                boundsA.b.z = p->position.z;
-            } else if (p->position.z < boundsA.a.z) {
-                boundsA.a.z = p->position.z;
+            if (p->position.z > ownBounds.max.z) {
+                ownBounds.max.z = p->position.z;
+            } else if (p->position.z < ownBounds.min.z) {
+                ownBounds.min.z = p->position.z;
             }
             vel->x = damp * vel->x;
             vel->y = damp * vel->y;

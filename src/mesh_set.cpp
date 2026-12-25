@@ -46,10 +46,10 @@ MeshSet::~MeshSet()
 {
     if (elems != 0) {
         for (int i = 0; i < count; i++) {
-            if (elems[i].a != 0)
-                delete[] elems[i].a;
-            if (elems[i].b != 0)
-                delete[] elems[i].b;
+            if (elems[i].positions != 0)
+                delete[] elems[i].positions;
+            if (elems[i].normals != 0)
+                delete[] elems[i].normals;
         }
         delete[] elems;
     }
@@ -102,8 +102,8 @@ void MeshSet::Load(ModelFile* file)
                 q->a = (MeshPoint*)new MV[frames];
                 q->b = (MeshPoint*)new MV[frames];
 #endif
-                q->a = new Vec3[frames];
-                q->b = new Vec3[frames];
+                q->positions = new Vec3[frames];
+                q->normals = new Vec3[frames];
                 q++;
             }
         }
@@ -142,8 +142,8 @@ void MeshSet::Load(ModelFile* file)
                         CopyPoint(d->a[idx], vp->position);
                         CopyPoint(d->b[idx], vp->normal);
 #endif
-                        d->a[idx] = vp->position;
-                        d->b[idx] = vp->normal;
+                        d->positions[idx] = vp->position;
+                        d->normals[idx] = vp->normal;
                         d++;
                         vp++;
                     }
@@ -257,19 +257,19 @@ void MeshSet::Interp(float t)
         d[4] = sp.Spline(q0.f[1], q1.f[1], q2.f[1], q3.f[1]);
         d[5] = sp.Spline(q0.f[2], q1.f[2], q2.f[2], q3.f[2]);
 #endif
-        const Vec3& p0 = e->a[prev];
-        const Vec3& p2 = e->a[nxt];
-        const Vec3& p3 = e->a[nxt2];
-        const Vec3& p1 = e->a[idx];
+        const Vec3& p0 = e->positions[prev];
+        const Vec3& p2 = e->positions[nxt];
+        const Vec3& p3 = e->positions[nxt2];
+        const Vec3& p1 = e->positions[idx];
         float* d = e->dst;
         d[0] = sp.Spline(p0.x, p1.x, p2.x, p3.x);
         d[1] = sp.Spline(p0.y, p1.y, p2.y, p3.y);
         d[2] = sp.Spline(p0.z, p1.z, p2.z, p3.z);
-        const Vec3& q0 = e->b[prev];
-        Vec3* nb = e->b; // fakematch: a pointer local read twice is not copy-propagated, so the idx term addresses [idx*12 + b]
+        const Vec3& q0 = e->normals[prev];
+        Vec3* nb = e->normals; // fakematch: a pointer local read twice is not copy-propagated, so the idx term addresses [idx*12 + b]
         const Vec3& q1 = nb[nb ? idx : idx]; // fakematch: second (folded) read of nb, see above
-        const Vec3& q2 = e->b[nxt];
-        const Vec3& q3 = e->b[nxt2];
+        const Vec3& q2 = e->normals[nxt];
+        const Vec3& q3 = e->normals[nxt2];
         d[3] = sp.Spline(q0.x, q1.x, q2.x, q3.x);
         d[4] = sp.Spline(q0.y, q1.y, q2.y, q3.y);
         d[5] = sp.Spline(q0.z, q1.z, q2.z, q3.z);

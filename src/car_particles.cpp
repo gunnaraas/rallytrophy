@@ -81,7 +81,7 @@ static const float E_hi2 = 4.0f;  // 0x4e2378
 CarParticles::CarParticles()
 {
     SetBaked(1);
-    boundsA.flags |= 2; // 2026-12-15 (iteration 237): SceneNode::boundsA.flags (Effect::flags 0xcc)
+    ownBounds.flags |= 2; // 2026-12-15 (iteration 237): SceneNode::boundsA.flags (Effect::flags 0xcc)
 }
 
 // FUNCTION: RALLYTROPHY 0x47c4c0
@@ -274,35 +274,35 @@ void CarParticles::Update(float dt)
     particles = 0;
     if (p != 0) {
         // 2026-12-15 (iteration 237): boundsA.a / .b are the particle box (Effect::boxMin / boxMax with the SceneNode base)
-        boundsA.a.x = p->position.x;
-        boundsA.a.y = p->position.y;
-        boundsA.a.z = p->position.z;
-        boundsA.b.x = p->position.x;
-        boundsA.b.y = p->position.y;
-        boundsA.b.z = p->position.z;
+        ownBounds.min.x = p->position.x;
+        ownBounds.min.y = p->position.y;
+        ownBounds.min.z = p->position.z;
+        ownBounds.max.x = p->position.x;
+        ownBounds.max.y = p->position.y;
+        ownBounds.max.z = p->position.z;
     } else {
-        boundsA.a.x = boundsA.a.y = boundsA.a.z = 0;
-        boundsA.b.x = boundsA.b.y = boundsA.b.z = 0;
+        ownBounds.min.x = ownBounds.min.y = ownBounds.min.z = 0;
+        ownBounds.max.x = ownBounds.max.y = ownBounds.max.z = 0;
     }
     while (p != 0) {
         Particle* next = p->next;
         if (FloatBelow(p->age, p->lifetime)) {
             p->age = dt + p->age;
             AddTo(p->position, p->velocity * dt);
-            if (p->position.x > boundsA.b.x) {
-                boundsA.b.x = p->position.x;
-            } else if (p->position.x < boundsA.a.x) {
-                boundsA.a.x = p->position.x;
+            if (p->position.x > ownBounds.max.x) {
+                ownBounds.max.x = p->position.x;
+            } else if (p->position.x < ownBounds.min.x) {
+                ownBounds.min.x = p->position.x;
             }
-            if (p->position.y > boundsA.b.y) {
-                boundsA.b.y = p->position.y;
-            } else if (p->position.y < boundsA.a.y) {
-                boundsA.a.y = p->position.y;
+            if (p->position.y > ownBounds.max.y) {
+                ownBounds.max.y = p->position.y;
+            } else if (p->position.y < ownBounds.min.y) {
+                ownBounds.min.y = p->position.y;
             }
-            if (p->position.z > boundsA.b.z) {
-                boundsA.b.z = p->position.z;
-            } else if (p->position.z < boundsA.a.z) {
-                boundsA.a.z = p->position.z;
+            if (p->position.z > ownBounds.max.z) {
+                ownBounds.max.z = p->position.z;
+            } else if (p->position.z < ownBounds.min.z) {
+                ownBounds.min.z = p->position.z;
             }
             p->next = particles;
             particles = p;
@@ -830,7 +830,7 @@ Particle* CarParticles::SpawnCoreC(float rate)
     float lon = s_wheel->lonSlipVelocity;
     p->velocity -= BODY_FORWARD * lon * 0.15f * r1;
     float side = 0.0f;
-    int kind = s_wheel->side;
+    int kind = s_wheel->index;
     if (!(kind == 1 || kind == 2)) {
         if (s_wheel->latSlipVelocity < 0.0f) { side = s_wheel->latSlipVelocity; side *= r2; side *= 0.15f; }
     } else if (s_wheel->latSlipVelocity > 0.0f) {
@@ -946,7 +946,7 @@ Particle* CarParticles::SpawnCoreD(float rate)
     p->velocity -= s_body->Forward() * s_wheel->LonSlipVelocity() * 0.1f;
     p->velocity -= s_body->Forward() * s_wheel->LonSlipVelocity() * 0.15f * r2;
     float lat = 0;
-    if (!(s_wheel->side == 1 || s_wheel->side == 2)) {
+    if (!(s_wheel->index == 1 || s_wheel->index == 2)) {
         if (s_wheel->latSlipVelocity < 0) {
             lat = s_wheel->LatSlipVelocity() * r3 * 0.15f;
         }
@@ -1059,7 +1059,7 @@ Particle* CarParticles::SpawnCoreE(float rate)
     }
     p->velocity -= s_body->Forward() * s_wheel->LonSlipVelocity() * 0.15f * r2;
     float lat = 0;
-    if (!(s_wheel->side == 1 || s_wheel->side == 2)) {
+    if (!(s_wheel->index == 1 || s_wheel->index == 2)) {
         if (s_wheel->latSlipVelocity < 0) {
             lat = s_wheel->LatSlipVelocity() * r3 * 0.2f;
         }

@@ -128,7 +128,7 @@ struct ResetRec { char b[0x48]; ResetRec() {} ~ResetRec() {} };   // ctor/dtor a
 
 // FUNCTION: RALLYTROPHY 0x414b20
 // 2026-12-15 (iteration 234): Stage member (was StageResetLoader::LoadReset on raw offsets: 8 = name, 4 = stageCount, 0xa08 = arra08,
-// 0xa04 = checkpointCount, 0xa00 = unka00, the last record's word at 0x40). The track directory is the StString stand-in of a std::string.
+// 0xa04 = resetPointCount, 0xa00 = unka00, the last record's word at 0x40). The track directory is the StString stand-in of a std::string.
 // 2026-12-17 (iteration 262): the `*(std::string*)&name` view stays: Stage::name as a real std::string (include/stage.h) breaks
 // Stage::~Stage 0x40ebc0 (2001 B / 237 differing, orig 1975: the member's destructor expands differently) in src/unk_40c790.cpp.
 void Stage::LoadReset()
@@ -143,11 +143,11 @@ void Stage::LoadReset()
     f.Open(path.c_str(), 0x81);
     int count;
     f.Read(&count, 4);
-    Checkpoint* recs = new Checkpoint[count];
-    checkpoints = recs;
+    ResetPoint* recs = new ResetPoint[count];
+    resetPoints = recs;
     for (int i = 0; i < count; i++) f.Read(&recs[i], 0x48);
     f.Close();
-    checkpointCount = count;
+    resetPointCount = count;
     if (0 < count) trackLength = recs[count - 1].distance;
 }
 
@@ -155,44 +155,44 @@ void Stage::LoadReset()
 
 // The checkpoint handed out when there is none: the layout of Checkpoint (include/race.h) in plain floats. 2026-12-24 (iteration 343): was TrackPoint, whose matrix has a
 // constructor and a destructor; a Checkpoint itself (its position is a Vec3) or a TrackPoint gives a constructor call that the original does not have.
-struct DefaultCheckpoint {
+struct DefaultResetPoint {
     float m[12];                          // 0x00 matrix rows
     float pos[3];                         // 0x30
     float m3c;                            // 0x3c
     float distance;                       // 0x40
     int index;                            // 0x44
-    DefaultCheckpoint() {}
-    ~DefaultCheckpoint() {}
+    DefaultResetPoint() {}
+    ~DefaultResetPoint() {}
 };
 
-// Nearest checkpoint to position among those of its cell, then moved back by flag steps (clamped to the stage).
+// Nearest reset point to position among those of its cell, then moved back by flag steps (clamped to the stage).
 // FUNCTION: RALLYTROPHY 0x414dc0
 // 2026-12-22 (iteration 303): exact, no steering. The count is one local used by the guard and by the clamp: a global register web that is split
 // around the loop (first part edi, the clamp reads it from memory again). `best` belongs inside the guard: declared before it, its
 // colouring priority is -18 against the count's -16 and the count takes ebp. CpTable::Clamp is gone. Previous lines: commit 416f2662
 // History: analysis/history/unk_414870.md
-Checkpoint* Stage::NearestCheckpoint(Vec3* position, int flag)
+ResetPoint* Stage::NearestResetPoint(Vec3* position, int flag)
 {
-    static DefaultCheckpoint def;
-    TimedLists* lists = &Cell(&position->x)->lists;   // d holds the checkpoints that pass through the cell
-    int count = checkpointCount;
-    if (count != 0 && lists->d.size() != 0) {
-        Checkpoint* best = 0;
+    static DefaultResetPoint def;
+    NearbyLists* lists = &Cell(&position->x)->lists;   // resetPoints: those that were put into the cell
+    int count = resetPointCount;
+    if (count != 0 && lists->resetPoints.size() != 0) {
+        ResetPoint* best = 0;
         float bestD2 = 1000000000.0f;
-        for (int i = 0; i < (int)lists->d.size(); i++) {
+        for (int i = 0; i < (int)lists->resetPoints.size(); i++) {
             float q[3] = {position->x, position->y, position->z};
-            const float* c = (const float*)&((Checkpoint*)lists->d[i])->position;
+            const float* c = (const float*)&((ResetPoint*)lists->resetPoints[i])->position;
             F3 d = {q[0] - c[0], q[1] - c[1], q[2] - c[2]};
             float d2 = d.y * d.y + d.z * d.z + d.x * d.x;
             if (d2 < bestD2) {
                 bestD2 = d2;
-                best = (Checkpoint*)lists->d[i];
+                best = (ResetPoint*)lists->resetPoints[i];
             }
         }
         int idx = best->index - flag;
         if (idx < 0) idx = 0;
         else if (idx >= count) idx = count - 1;
-        return &checkpoints[idx];
+        return &resetPoints[idx];
     }
     def.index = 0; def.distance = 0;
     def.m[3] = 0; def.m[2] = 0; def.m[1] = 0;
@@ -201,14 +201,14 @@ Checkpoint* Stage::NearestCheckpoint(Vec3* position, int flag)
     def.m3c = 1; def.m[10] = 1; def.m[5] = 1; def.m[0] = 1;
     def.pos[0] = 0; def.pos[1] = 5; def.pos[2] = 3;
 
-    return (Checkpoint*)&def;
+    return (ResetPoint*)&def;
 }
 
 // FUNCTION: RALLYTROPHY 0x414fb0
-Checkpoint* Stage::GetCheckpoint(int index)
+ResetPoint* Stage::GetResetPoint(int index)
 {
-    Checkpoint* r = 0;
-    if (index >= 0 && index < checkpointCount) r = &checkpoints[index];
+    ResetPoint* r = 0;
+    if (index >= 0 && index < resetPointCount) r = &resetPoints[index];
     return r;
 }
 
@@ -553,9 +553,9 @@ void Stage::PlayAll()
     int c;
     if (ambientTrack != 0)
         g_soundSystem->Play(ambientTrack);
-    c = pointCount;
+    c = positionalSoundCount;
     if (0 < c) {
-        p = sounds24d4;
+        p = positionalSounds;
         n = c;
         do {
             p->Play();
@@ -581,9 +581,9 @@ void Stage::StopAll()
             i--;
         } while (i != 0);
     }
-    int n2 = pointCount;
+    int n2 = positionalSoundCount;
     if (0 < n2) {
-        SoundSource* q = sounds24d4;
+        SoundSource* q = positionalSounds;
         int j = n2;
         do {
             q->Stop();
@@ -701,7 +701,7 @@ extern char g_stageNumberText[];   // _itoa scratch buffer [0x508440]
 // 2026-12-17 (iteration 261): the allocator/ptr/len/res members, Refcnt and TidyIn are the shared XStringRep (include/xstring_rep.h).
 
 // 2026-12-23 (iteration 323): SndPath retired: the path is a std::string and SfxRec::name is one too. Previous lines: commit 1a3dffb7.
-static inline T_56b0b0* Snd() { return g_soundSystem; }   // the sound system, at every use in LoadSoundFiles
+static inline SoundSystem* Snd() { return g_soundSystem; }   // the sound system, at every use in LoadSoundFiles
 // fakematch: 2026-12-23 (iteration 323): one use. The original's calls of _Grow / _Eos / append need this many inline sites behind the .spf path (inlsim.py).
 static inline SfxRec* Sfx(int i) { return &((SfxRec*)((char*)g_game + 0x139490))[i]; }
 
@@ -786,10 +786,10 @@ void Stage::LoadSoundFiles()
         f2.Read(&ver, 4);
         if (magic == 0x3100 && ver == 100) {
             f2.Read(&count2, 4);
-            pointCount = count2;
-            SoundSource* src = new SoundSource[pointCount];
-            sounds24d4 = src;
-            for (int i = 0; i < pointCount; i++) {
+            positionalSoundCount = count2;
+            SoundSource* src = new SoundSource[positionalSoundCount];
+            positionalSounds = src;
+            for (int i = 0; i < positionalSoundCount; i++) {
                 Vector3 pos;
                 f2.Read(&pos, 0xc);
                 f2.Read(&idx, 4);
@@ -820,17 +820,17 @@ void Stage::LoadSoundFiles()
 PaceNote* Stage::FindPaceNote(float* p)
 {
     PaceNote* found = 0;
-    TimedLists* lists = &Cell(p)->lists;
-    if (paceNoteCount != 0 && lists->e.size() != 0) {   // 2026-12-15 (iteration 234): signCount renamed npfCount
+    NearbyLists* lists = &Cell(p)->lists;
+    if (paceNoteCount != 0 && lists->paceNotes.size() != 0) {   // 2026-12-15 (iteration 234): signCount renamed npfCount
         float best = 1000000.0f;
-        for (int i = 0; i < (int)lists->e.size(); i++) {
+        for (int i = 0; i < (int)lists->paceNotes.size(); i++) {
             float q[3] = {p[0], p[1], p[2]};
-            const float* c = &((PaceNote*)lists->e[i])->position.x;
+            const float* c = &((PaceNote*)lists->paceNotes[i])->position.x;
             float dx = q[0] - c[0];
             float dz = q[2] - c[2];
             float d2 = dx * dx + dz * dz;
             if (d2 < best) {
-                found = (PaceNote*)lists->e[i];
+                found = (PaceNote*)lists->paceNotes[i];
                 best = d2;
             }
         }

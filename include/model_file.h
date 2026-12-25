@@ -61,7 +61,7 @@ public:
     std::vector<ModelObject*> parts;   // 0x28: the root nodes (Attach with no parent), read as model parts by the car, MeshSet::Load and the stage
     std::vector<ModelObject*> blocks; // 0x38
     std::vector<SceneNode*> objects; // 0x48: every node of the file (Attach; the users delete them through the virtual destructor)
-    Vec3 trackA, trackB, trackC; // 0x58, 0x64, 0x70
+    Vec3 trackMin, trackMax, trackCellSize; // 0x58, 0x64, 0x70
     bool enabled;                  // 0x7c
 };
 #endif

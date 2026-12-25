@@ -40,7 +40,8 @@ struct BodyElem {                       // 0x50-byte element of the array at bod
     ~BodyElem() {}
 };
 #endif
-struct BodyElem {                       // 0x50-byte contact record of the array at body+0x238 (ctor 0x490ad0, empty)
+// 2026-12-24 (iteration 348): was BodyElem (one recorded contact of a CarBody). Previous lines: commit 136fa465.
+struct BodyContact {                       // 0x50-byte contact record of the array at body+0x238 (ctor 0x490ad0, empty)
     int active;                         // 0x00: set by Respond when the contact closes
     int u4;                             // 0x04
     struct Tri* tri;                    // 0x08: the world triangle (its surface id selects the stage's grip / bounce)
@@ -51,8 +52,8 @@ struct BodyElem {                       // 0x50-byte contact record of the array
     float f;                            // 0x3c: friction force
     Vec3 dir;                           // 0x40: sliding direction
     float len;                          // 0x4c: sliding speed
-    BodyElem() {}
-    ~BodyElem() {}
+    BodyContact() {}
+    ~BodyContact() {}
 };
 
 // 2026-12-15 (iteration 217): ModelBase was ModelObject (include/model_object.h, ctor 0x4a6890, dtor 0x4a6cb0, UpdateBoundsFromMesh 0x4a6dc0); CarBody derives from it. Old text:
@@ -195,6 +196,7 @@ public:
     MeshList& Meshes() { return *(MeshList*)&meshHead; }
 #endif
 #if 0 // 2026-12-19 (iteration 275): defined as this member (was BodyAxis::PointVel); it is angVel x (point - centre). Old line:
+// 2026-12-25 (iteration 350): it is (point - centre) x angVel (CrossAsm(r, rel, angVel)).
     class Vec3 FUN_004204f0(const class Vec3& point); // 0x4204f0: world point -> body frame (out of line, hidden return pointer)
 #endif
     class Vec3 PointVel(const class Vec3& point); // 0x4204f0: velocity of a world point (out of line, hidden return pointer)
@@ -242,7 +244,7 @@ public:
 #if 0 // 2026-12-15 (iteration 218): Quat
     Mat4Src src14c;                     // 0x14c
 #endif
-    Quat src14c;                        // 0x14c
+    Quat orientation;                   // 0x14c
 #if 0 // 2026-12-15 (iteration 217): SceneTransform (was Mat4)
     Mat4 inertia;                       // 0x15c
 #endif
@@ -261,7 +263,7 @@ public:
 #if 0
     PtRot up;                           // 0x218
 #endif
-    Vec3 up;                            // 0x218
+    Vec3 centerOfMass;                  // 0x218: offset of the centre of mass in car axes
     Vec3 centre;                  // 0x224
 #if 0 // 2026-12-15 (iteration 216): float depth (UpdateWheelContact's compress term, PlaceAt's base height)
     DWORD d230;
@@ -271,7 +273,7 @@ public:
     BodyAttach* attach;                 // 0x234
 #endif
     ColHolder* attach;                  // 0x234
-    BodyElem* elems;                    // 0x238
+    BodyContact* contacts;                 // 0x238
 #if 0 // 2026-12-15 (iteration 218): named by the prop collision code (src/unk_40a640.cpp, FUN_0041fc60 0x41fc60): the contact count of the records at elems
     DWORD d23c;
 #endif

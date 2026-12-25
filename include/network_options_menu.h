@@ -5,10 +5,11 @@
 
 #include "menu_screen.h"
 
-class MenuScreenA48 : public MenuScreen {
+// 2026-12-24 (iteration 348): was MenuScreenA48 (available cars, kickout time, ghost mode, damage of a network race; sent with HostSendSettings). Previous lines: commit 136fa465.
+class NetworkOptionsMenu : public MenuScreen {
 public:
-    MenuScreenA48();
-    virtual ~MenuScreenA48();
+    NetworkOptionsMenu();
+    virtual ~NetworkOptionsMenu();
     virtual void Setup(Game* game);
     virtual void Release();
 #if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:
@@ -27,8 +28,8 @@ public:
 
     MenuLabel items[5];        // +0x20
     MenuLabel onOff[2];        // +0xd4
-    MenuLabel four[4];        // +0x11c
-    MenuLabel seven[7];        // +0x1ac
+    MenuLabel availableCarsTexts[4]; // +0x11c
+    MenuLabel kickoutTimeTexts[7]; // +0x1ac
     NetRace* net;                 // +0x2a8: network session serviced every frame (may be null)
 };
 

@@ -268,7 +268,7 @@ public:
     BYTE unkcd[0x124 - 0xcd];
 #endif
     ModelObject* casters[4];           // 0x124
-    Sprite spriteA;                    // 0x134: the shadow texture ("ParallelShadow") as a material
+    Sprite shadowMaterial;             // 0x134: the shadow texture ("ParallelShadow") as a material
     VidImage* surface;            // 0x208: locked system texture (software back end)
     Texture* sysTexture;               // 0x20c: system-memory texture ("sys")
 #if 0 // 2026-12-15 (iteration 233): ViewMat is SceneTransform
@@ -277,7 +277,7 @@ public:
     SceneTransform lightMatrix;               // 0x210: SetLightMatrix copy (rows right/up/forward)
     MeshChunk* mesh;                        // 0x250
     int format;                        // 0x254: texture format 1..6, 7
-    Sprite spriteB;                    // 0x258: material of the hardware pass; its unk60[0..2] (0x2b8) is the shadow colour, 0..1
+    Sprite casterMaterial;             // 0x258: material of the hardware pass; its unk60[0..2] (0x2b8) is the shadow colour, 0..1
     BYTE is32bit;                      // 0x32c: the software path writes 32-bit pixels (formats 4 and 7)
     BYTE ready;                        // 0x32d: Create succeeded
     BYTE unk32e[2];

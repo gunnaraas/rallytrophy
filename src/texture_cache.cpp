@@ -12,7 +12,7 @@ typedef List<Texture*> TextureList;
 // FUNCTION: RALLYTROPHY 0x4aee00
 TextureCacheState::TextureCacheState()
 {
-    deferred = 0;
+    enableAlpha = 0;
     flags = 0;
     detail = 2;
 }
@@ -78,7 +78,7 @@ Texture* TextureCacheState::Load(const char* name, int loadFlags)
         return texture;
     }
     Texture* texture = new Texture(name, flags | loadFlags, 1);
-    if (deferred) texture->EnableAlpha();
+    if (enableAlpha) texture->EnableAlpha();
     AppendTexture(&textures, texture);
     return texture;
 }

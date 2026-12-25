@@ -3,7 +3,7 @@
 // macro of mss.h writes it (its name there should be MSS_auto_cleanup: from memory, not checked). The Rich header counts 4 C objects:
 // gcdkeyc, md5c, nonport and this one.
 // 2026-12-24 (iteration 345): gcdkeyc is two objects (src/gcdkeyc.c, src/gcdkeys.c), so the 4 may be these two, md5c and nonport, without this one.
-// Registers an exit handler for the sound subsystem start-up (called from T_56b0b0::Startup before AIL_startup).
+// Registers an exit handler for the sound subsystem start-up (called from SoundSystem::Startup before AIL_startup).
 #include <stdlib.h>
 
 // Import thunk at 0x4a4b00 (jmp through IAT slot 0x4e12ec, `_AIL_shutdown@0` of mss32.dll in the original's import table).

@@ -145,7 +145,7 @@ void Car::DrawCar(Camera* view, DrawContext* context, int dt, Car* viewer)
         ((ParallelShadow*)parallelShadow)->Prepare(g_renderDevice, view, context, target, 1);
     }
     if (cubeMap && visible) {
-        Draw459270(view, context);
+        DrawEnvironmentMap(view, context);
     }
 }
 
@@ -242,7 +242,7 @@ void Car::UpdateShadowTarget(Camera* view, DrawContext* context)
     if (reflectionDetail == 1) {
         // 2026-12-15 (iteration 237): the CarBody's boundsA centre and radius (were RenderBody::Centre() / Radius() on raw offsets)
         CarBody* body = this->body;
-        ((ShadowUpdater&)meshes).Update(body, view, &body->boundsA.c.x, body->boundsA.d);
+        ((ShadowUpdater&)meshes).Update(body, view, &body->ownBounds.center.x, body->ownBounds.radius);
     }
 }
 
@@ -270,7 +270,7 @@ void Car::RenderShadow(Camera* view, DrawContext* context)
 void Car::EmitEffects(float a, float b, float c)
 {
     if (effectDetail) {
-        if (exhaustFlag) {
+        if (hasExhaust) {
             float level = drivetrain.GetRpmFraction() * throttle;
             float r = (float)rand() * kInv32767;
             float thr = 0.5f - level * 0.25f;
@@ -309,10 +309,10 @@ void Car::EmitEffects(float a, float b, float c)
                 origin.x = body->workPos.x;
                 origin.y = body->workPos.y;
                 origin.z = body->workPos.z;
-                debris.Emit(&origin, &dir, b, c);
+                sparks.Emit(&origin, &dir, b, c);
             } else {
-                debris.SpawnOne(a, b, c);
-                debris.SpawnOne(0.0f, b, c);
+                sparks.SpawnOne(a, b, c);
+                sparks.SpawnOne(0.0f, b, c);
             }
         }
         Wheel* w = wheel; int* sp = wheelSurface;
@@ -322,7 +322,7 @@ void Car::EmitEffects(float a, float b, float c)
                 int effect = stageRef.stage->effect2[*sp];
                 if (type) { dust.Spawn(type - 1, b, c, w, body); }
                 if (effect) {
-                    smokeB.Spawn(effect - 1, b, c, w, body);
+                    tyreSmoke.Spawn(effect - 1, b, c, w, body);
                     if (effectDetail == 2) { spray.Spawn(effect - 1, b, c, w, body); }
                 }
             }
@@ -333,20 +333,20 @@ void Car::EmitEffects(float a, float b, float c)
 
 // FUNCTION: RALLYTROPHY 0x469e20
 // 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
-void Car::ClearPartPositions()
+void Car::ClearDirt()
 {
     for (int j = 0; j < 4; j++) {
-        mix[j] = 0;
+        dirt[j] = 0;
     }
     RawVec4 zero(0, 0, 0, 0);
-    for (unsigned int i = 0; i < vec1bcc4.size(); i++) {
-        (RawVec4&)vec1bcc4[i]->factorColor = zero;
+    for (unsigned int i = 0; i < dirtMaterials.size(); i++) {
+        (RawVec4&)dirtMaterials[i]->factorColor = zero;
     }
 }
 
 // FUNCTION: RALLYTROPHY 0x469ea0
 // 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
-void Car::UpdateSurfaceMix(float k)
+void Car::UpdateDirt(float k)
 {
     for (int i = 0; i < 4; i++) {
         if (wheel[i].active) {
@@ -364,10 +364,10 @@ void Car::UpdateSurfaceMix(float k)
                     w = 1.0f;
                 }
                 w = w * stage->splashRate[idx] * k;
-                mix[idx] += w;
+                dirt[idx] += w;
                 for (int j = 0; j < 4; j++) {
                     if (j != idx) {
-                        mix[j] -= w;
+                        dirt[j] -= w;
                     }
                 }
             }
@@ -375,16 +375,16 @@ void Car::UpdateSurfaceMix(float k)
     }
     float sum = 0.0f;
     for (int n = 0; n < 4; n++) {
-        if (mix[n] <= 0.0f) {
-            mix[n] = 0.0f;
+        if (dirt[n] <= 0.0f) {
+            dirt[n] = 0.0f;
         } else {
-            sum += mix[n];
+            sum += dirt[n];
         }
     }
     if (sum > 1.0f) {
         float inv = 1.0f / sum;
         for (int n = 0; n < 4; n++) {
-            mix[n] *= inv;
+            dirt[n] *= inv;
         }
     }
 }

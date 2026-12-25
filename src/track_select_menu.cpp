@@ -135,7 +135,7 @@ inline RecordTable* TD_Records(Game* game) { return &game->records; }
 // 2026-12-24 (iteration 345): TD_MsPerHour is the literal of a division: it stands behind the vtable (0x4e18c4). Previous line: commit e4b59d99.
 
 // The record entry fields LoadRallyData reads beyond RecordEntry (same object, 0x60 bytes).
-struct TD_Record {
+struct TrackRecordView {
     char name[0x1e];
     BYTE unk1e;
     char car;                          // 0x1f
@@ -156,32 +156,32 @@ struct TD_Record {
 // Layout values of the 1024x768 design space. The original keeps them in .rdata as data objects (0x4e184c..0x4e18a4),
 // so they stay loads (`fld [const]; fmul [scale]`) instead of folding into the multiply.
 // 2026-12-24 (iteration 345): the constants of this file in the order the original has them in .rdata (0x4e184c..0x4e18b4). Previous lines: commit e4b59d99.
-static const float TSE_LISTY = 262.0f;  // 0x4e184c: first row
-static const float TSE_STEP = 42.0f;    // 0x4e1850: row pitch
-static const float TSE_LISTX = 54.0f;   // 0x4e1854: row label x
-static const float TSE_COUNTX = 350.0f; // 0x4e1858: "n/m" counter x
-static const float TSE_TITLEX = 54.0f;  // 0x4e185c
-static const float TSE_TITLEY = 142.0f; // 0x4e1860
-static const float TSE_NAMEX = 576.0f;  // 0x4e1864
-static const float TSE_NAMEY = 424.0f;  // 0x4e1868
-static const float TF_X1 = 575.0f;     // 0x4e186c
-static const float TF_X2 = 755.0f;     // 0x4e1870
-static const float TF_Y0 = 460.0f;     // 0x4e1874
-static const float TSG_DESC_Y = 450.0f;  // 0x4e1878
-static const float TSG_DESC_X = 575.0f;  // 0x4e187c
-static const float TF_ROW = 48.0f;     // 0x4e1880
-static const float TF_INDENT = 25.0f;  // 0x4e1884
-static const float TF_LINE = 15.0f;    // 0x4e1888
-static const float TSG_DESC_W = 365.0f;  // 0x4e188c
-static const float TF_PHOTOX = 552.0f; // 0x4e1890
-static const float TF_PHOTOY = 146.0f; // 0x4e1894
-static const float TSB_BookX = 541.0f;  // 0x4e1898
-static const float TSB_BookY = 413.0f;  // 0x4e189c
-static const float TSE_BACKY = 610.0f;  // 0x4e18a0
-static const float TSE_COUNTW = 130.0f; // 0x4e18a4
-static const float TF_FADE = 600.0f;   // 0x4e18a8: fade-in duration of the photo (ms)
-static const float TF_FADEWAIT = 400.0f; // 0x4e18ac: delay before the fade-in starts (ms)
-static const float TSE_SLIDE_MS = 400.0f;  // 0x4e18b0
+static const float kFirstRowY = 262.0f;  // 0x4e184c: first row
+static const float kRowStep = 42.0f;    // 0x4e1850: row pitch
+static const float kTextX = 54.0f;   // 0x4e1854: row label x
+static const float kCounterX = 350.0f; // 0x4e1858: "n/m" counter x
+static const float kTitleX = 54.0f;  // 0x4e185c
+static const float kTitleY = 142.0f; // 0x4e1860
+static const float kRallyNameX = 576.0f;  // 0x4e1864
+static const float kRallyNameY = 424.0f;  // 0x4e1868
+static const float kDetailsLeftX = 575.0f;     // 0x4e186c
+static const float kDetailsRightX = 755.0f;     // 0x4e1870
+static const float kDetailsY = 460.0f;     // 0x4e1874
+static const float kDescriptionY = 450.0f;  // 0x4e1878
+static const float kDescriptionX = 575.0f;  // 0x4e187c
+static const float kDetailsRowStep = 48.0f;     // 0x4e1880
+static const float kDetailsIndent = 25.0f;  // 0x4e1884
+static const float kDetailsLineStep = 15.0f;    // 0x4e1888
+static const float kDescriptionWidth = 365.0f;  // 0x4e188c
+static const float kPhotoX = 552.0f; // 0x4e1890
+static const float kPhotoY = 146.0f; // 0x4e1894
+static const float kBookX = 541.0f;  // 0x4e1898
+static const float kBookY = 413.0f;  // 0x4e189c
+static const float kBackY = 610.0f;  // 0x4e18a0
+static const float kCounterWidth = 130.0f; // 0x4e18a4
+static const float kPhotoFadeTime = 600.0f;   // 0x4e18a8: fade-in duration of the photo (ms)
+static const float kPhotoFadeDelay = 400.0f; // 0x4e18ac: delay before the fade-in starts (ms)
+static const float kSlideTime = 400.0f;  // 0x4e18b0
 
 // The slide animation length in milliseconds; a data object in the original (the division is not folded).
 
@@ -566,7 +566,7 @@ void TrackSelectMenu::LoadRallyData()
             } else {
                 lengthText += GetText(0xe);
             }
-            TD_Record* record = (TD_Record*)m_game->records.GetRecordSkip3(r, k, 0, 0);
+            TrackRecordView* record = (TrackRecordView*)m_game->records.GetRecordSkip3(r, k, 0, 0);
             int time = g_race.arcadeMode ? record->arcadeTime : record->time;
             FormatTime(time, text);
             info->recordTime[k] = text;
@@ -748,16 +748,16 @@ int TrackSelectMenu::Open(Game* game, int mode)
 // The track-book quad origin (a memory constant in the original: the sums below are not folded).
 
 // A colour built from four float channels (0..255), as the track-book quad passes it.
-class TSB_Color {
+class TrackBookColor {
 public:
-    TSB_Color()
+    TrackBookColor()
     {
         b = (BYTE)TSB_FloatToInt(255.0f);
         g = (BYTE)TSB_FloatToInt(255.0f);
         r = (BYTE)TSB_FloatToInt(255.0f);
         a = (BYTE)TSB_FloatToInt(255.0f);
     }
-    ~TSB_Color() {}
+    ~TrackBookColor() {}
     union {
         DWORD value;
         struct {
@@ -810,7 +810,7 @@ int TrackSelectMenu::Run()
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             if (m_items[1]->Contains(*g_mouseInput->GetPosition()) && g_race.gameMode >= MODE_SINGLE_STAGE) {
                 if ((m_selected == 0 || m_selected == 2) && slideDir != 1) {
-                    slideTick = (int)((float)timeGetTime() - (float)(timeGetTime() - slideTick) / TSE_SLIDE_MS);
+                    slideTick = (int)((float)timeGetTime() - (float)(timeGetTime() - slideTick) / kSlideTime);
                     slideDir = 1;
                 }
                 m_selected = 1;
@@ -869,7 +869,7 @@ int TrackSelectMenu::Run()
             int sel = m_selected;
             if (sel == 1 || (vert < 0 && sel == 0) || sel == 2) {
                 if (g_race.gameMode >= MODE_SINGLE_STAGE) {
-                    slideTick = (int)((float)timeGetTime() - (float)(timeGetTime() - slideTick) / TSE_SLIDE_MS);
+                    slideTick = (int)((float)timeGetTime() - (float)(timeGetTime() - slideTick) / kSlideTime);
                     slideDir = -1;
                 }
             }
@@ -883,7 +883,7 @@ int TrackSelectMenu::Run()
             int sel = m_selected;
             if (sel == 0 || sel == 2 || (vert > 0 && sel == 1) || (vert < 0 && sel == 1)) {
                 if (slideDir != 1) {
-                    slideTick = (int)((float)timeGetTime() - (float)(timeGetTime() - slideTick) / TSE_SLIDE_MS);
+                    slideTick = (int)((float)timeGetTime() - (float)(timeGetTime() - slideTick) / kSlideTime);
                     slideDir = 1;
                 }
             }
@@ -969,19 +969,19 @@ int TrackSelectMenu::Run()
             text->SetColorObj(Color(TextColors::title.value));
             text->SetScaleX(g_screenScale.x * 2.0f);
             text->SetScaleY(g_screenScale.y * 2.0f);
-            text->Print(g_renderDevice, TSE_TITLEX * g_screenScale.x, TSE_TITLEY * g_screenScale.y, GetText(0x101), 0, 1.0f,
+            text->Print(g_renderDevice, kTitleX * g_screenScale.x, kTitleY * g_screenScale.y, GetText(0x101), 0, 1.0f,
                         1.0f);
             text->SetScale(g_screenScale.x, g_screenScale.y);
             DrawTrackBook();
             DrawRally(rally[curRally]);
-            double yd = TSE_LISTY * sy;
+            double yd = kFirstRowY * sy;
             float y = (float)yd;
             for (int i = 0; i < 4; i++) {
                 if (g_race.gameMode < MODE_SINGLE_STAGE && i == 1) {
-                    y = TSE_STEP * sy + y;
+                    y = kRowStep * sy + y;
                     continue;
                 }
-                float x = TSE_LISTX * sx;
+                float x = kTextX * sx;
                 bool selected = (m_selected == i);
                 Color col;
                 Vec2 one;
@@ -993,35 +993,35 @@ int TrackSelectMenu::Run()
                 switch (i) {
                 case 0:
                     text->Print(g_renderDevice, x, y, countryText.c_str(), 0, 1.0f, 1.0f);
-                    x = TSE_COUNTX * sx;
+                    x = kCounterX * sx;
                     itoa(curRally + 1, number, 10);
                     buf = number;
                     buf += "/";
                     itoa(availableRallies, number, 10);
                     buf += number;
-                    DrawSelector(text, &buf, x, y, TSE_COUNTW * sx, selected, curRally, 0, availableRallies - 1);
+                    DrawSelector(text, &buf, x, y, kCounterWidth * sx, selected, curRally, 0, availableRallies - 1);
                     break;
                 case 1:
                     text->Print(g_renderDevice, x, y, specialStageText.c_str(), 0, 1.0f, 1.0f);
-                    x = TSE_COUNTX * sx;
+                    x = kCounterX * sx;
                     itoa(curStage - lo + 1, number, 10);
                     buf = number;
                     buf += "/";
                     itoa(hi - lo + 1, number, 10);
                     buf += number;
-                    DrawSelector(text, &buf, x, y, TSE_COUNTW * sx, selected, curStage, lo, hi);
+                    DrawSelector(text, &buf, x, y, kCounterWidth * sx, selected, curStage, lo, hi);
                     break;
                 case 2:
-                    y = TSE_STEP * sy + y;
+                    y = kRowStep * sy + y;
                     text->Print(g_renderDevice, x, y, continueText.c_str(), 0, 1.0f, 1.0f);
                     break;
                 case 3:
-                    y = TSE_BACKY * sy;
-                    x = TSE_LISTX * sx;
+                    y = kBackY * sy;
+                    x = kTextX * sx;
                     text->Print(g_renderDevice, x, y, backText.c_str(), 0, 1.0f, 1.0f);
                     break;
                 }
-                y = TSE_STEP * sy + y;
+                y = kRowStep * sy + y;
             }
             // fakematch (resolved 2026-12-24, iteration 340): scaleX/scaleY are adjacent floats; reading and writing them through a pointer pair gives the
             // original's scaleY-then-scaleX load order and slot layout (member reads in either order do not).
@@ -1031,7 +1031,7 @@ int TrackSelectMenu::Run()
             float oldX = text->GetScaleX();
             float oldY = text->GetScaleY();
             text->SetScale(oldX * 0.85f, oldY * 0.85f);
-            text->Print(g_renderDevice, TSE_NAMEX * sx, TSE_NAMEY * sy, rally[curRally].name.c_str(), 0, 1.0f, 1.0f);
+            text->Print(g_renderDevice, kRallyNameX * sx, kRallyNameY * sy, rally[curRally].name.c_str(), 0, 1.0f, 1.0f);
             text->SetScaleX(oldX);
             text->SetScaleY(oldY);
             if (m_selected != 0 && g_race.gameMode >= MODE_SINGLE_STAGE) {
@@ -1085,19 +1085,19 @@ void TrackSelectMenu::DrawDetails()
     sy = g_renderDevice->GetHeight() * (1.0f / 768.0f);
     WrappedGlyphFont* text = m_game->rankText;
     text->SetColor(g_infoTextColor);
-    y = TF_Y0 * sy;
+    y = kDetailsY * sy;
     for (i = 0, r = &rally[curRally]; i < 4; i++) {
-        x = TF_X1 * sx;
+        x = kDetailsLeftX * sx;
         text->Print(g_renderDevice, x, y, labels[i].c_str(), 0, 1.0f, 1.0f);
-        x = TF_X2 * sx;
+        x = kDetailsRightX * sx;
         text->Print(g_renderDevice, x, y, labels[i + 4].c_str(), 0, 1.0f, 1.0f);
         p1 = 0;
         p2 = 0;
         switch (i) {
         case 0: {
             p1 = 0;
-            y2 = TF_LINE * sy + y;
-            x = (TF_INDENT + TF_X2) * sx;
+            y2 = kDetailsLineStep * sy + y;
+            x = (kDetailsIndent + kDetailsRightX) * sx;
             p2 = &r->stageName[curStage];
             text->Print(g_renderDevice, x, y2, r->recordTime[curStage].c_str(), 0, 1.0f, 1.0f);
             std::string& ts = r->recordTopSpeed[curStage];
@@ -1108,18 +1108,18 @@ void TrackSelectMenu::DrawDetails()
             if (s > 1.0f)
                 s = 1.0f;
             text->SetScaleX(g_screenScale.x * s);
-            x = (TF_INDENT + TF_X2) * sx;
+            x = (kDetailsIndent + kDetailsRightX) * sx;
             text->Print(g_renderDevice, x, y2, ts.c_str(), 0, 1.0f, 1.0f);
             text->SetScaleX(g_screenScale.x);
             y2 = dy + y2;
             const char* ct = GetText(0x138 + r->recordCarModel[curStage]);
-            text->Print(g_renderDevice, (TF_INDENT + TF_X2) * sx, y2, ct, 0, 1.0f, 1.0f);
+            text->Print(g_renderDevice, (kDetailsIndent + kDetailsRightX) * sx, y2, ct, 0, 1.0f, 1.0f);
             if (r->recordSpeed[curStage].size() > 0) {
                 y2 = 30.0f * sy + y2;
-                x = TF_X2 * sx;
+                x = kDetailsRightX * sx;
                 text->Print(g_renderDevice, x, y2, GetText(0x100), 0, 1.0f, 1.0f);
                 y2 = dy + y2;
-                x = (TF_INDENT + TF_X2) * sx;
+                x = (kDetailsIndent + kDetailsRightX) * sx;
                 text->Print(g_renderDevice, x, y2, r->recordSpeed[curStage].c_str(), 0, 1.0f, 1.0f);
             }
             break;
@@ -1137,16 +1137,16 @@ void TrackSelectMenu::DrawDetails()
             p1 = 0;
             break;
         }
-        yt = TF_LINE * sy + y;
+        yt = kDetailsLineStep * sy + y;
         if (p1) {
-            x = (TF_INDENT + TF_X1) * sx;
+            x = (kDetailsIndent + kDetailsLeftX) * sx;
             text->Print(g_renderDevice, x, yt, p1->c_str(), 0, 1.0f, 1.0f);
         }
         if (p2) {
-            x = (TF_INDENT + TF_X1) * sx;
+            x = (kDetailsIndent + kDetailsLeftX) * sx;
             text->Print(g_renderDevice, x, yt, p2->c_str(), 0, 1.0f, 1.0f);
         }
-        y = TF_ROW * sy + y;
+        y = kDetailsRowStep * sy + y;
     }
 }
 
@@ -1154,16 +1154,16 @@ void TrackSelectMenu::DrawDetails()
 // TF_SLIDE (400.0f, 0x4e18b0, stage picture slide duration in ms) is TSE_SLIDE_MS: one static serves both (iteration 188).
 
 // A colour built from float channels (1.0 = 255); the original's inline constructor.
-class TF_Color {
+class PhotoColor {
 public:
-    TF_Color(float r, float g, float b, float a)
+    PhotoColor(float r, float g, float b, float a)
     {
         this->b = TF_FloatToInt(b * 255.0f);
         this->g = TF_FloatToInt(g * 255.0f);
         this->r = TF_FloatToInt(r * 255.0f);
         this->a = TF_FloatToInt(a * 255.0f);
     }
-    ~TF_Color() {}
+    ~PhotoColor() {}
     union {
         DWORD value;
         struct {
@@ -1179,11 +1179,11 @@ void TrackSelectMenu::DrawDescription()
     float sy = g_renderDevice->GetHeight() * 0.0013020834f;
     WrappedGlyphFont* font = m_game->rankText;
     font->SetColor(g_infoTextColor);
-    float y = TSG_DESC_Y * sy;
-    float x = TSG_DESC_X * sx;
+    float y = kDescriptionY * sy;
+    float x = kDescriptionX * sx;
     font->wrapping = 1;
     font->wrapLineHeight = font->lineHeight * sy;
-    font->wrapWidth = TSG_DESC_W * sx;
+    font->wrapWidth = kDescriptionWidth * sx;
     const char* s = rally[curRally].description.c_str();
     font->Print(g_renderDevice, x, y, s, 0, 1.0f, 1.0f);
     font->wrapping = 0;
@@ -1218,14 +1218,14 @@ void TrackSelectMenu::DrawRally(RallyInfo info)
 {
     Vec2 pos[4];
     Vec2 uv[4];
-    float a = ((float)timeGetTime() - ((float)animStartTick + TF_FADEWAIT)) / TF_FADE;
+    float a = ((float)timeGetTime() - ((float)animStartTick + kPhotoFadeDelay)) / kPhotoFadeTime;
     if (a > 1.0f)
         a = 1.0f;
     else if (a < 0.0f)
         a = 0.0f;
-    TF_Color color(1.0f, 1.0f, 1.0f, a);
+    PhotoColor color(1.0f, 1.0f, 1.0f, a);
     g_renderDevice->SetMaterial(info.photo);
-    pos[0].x = TF_PHOTOX * g_screenScale.x;
+    pos[0].x = kPhotoX * g_screenScale.x;
     uv[3].x = 0.0f;
     uv[1].y = 0.0f;
     uv[0].y = 0.0f;
@@ -1234,17 +1234,17 @@ void TrackSelectMenu::DrawRally(RallyInfo info)
     uv[3].y = 1.0f;
     uv[2].y = 1.0f;
     uv[2].x = 1.0f;
-    pos[0].y = TF_PHOTOY * g_screenScale.y;
-    pos[1].x = (TF_PHOTOX + 512.0f) * g_screenScale.x;
-    pos[1].y = g_screenScale.y * TF_PHOTOY;
-    pos[2].x = (TF_PHOTOX + 512.0f) * g_screenScale.x;
-    pos[2].y = (TF_PHOTOY + 256.0f) * g_screenScale.y;
-    pos[3].x = g_screenScale.x * TF_PHOTOX;
-    pos[3].y = (TF_PHOTOY + 256.0f) * g_screenScale.y;
+    pos[0].y = kPhotoY * g_screenScale.y;
+    pos[1].x = (kPhotoX + 512.0f) * g_screenScale.x;
+    pos[1].y = g_screenScale.y * kPhotoY;
+    pos[2].x = (kPhotoX + 512.0f) * g_screenScale.x;
+    pos[2].y = (kPhotoY + 256.0f) * g_screenScale.y;
+    pos[3].x = g_screenScale.x * kPhotoX;
+    pos[3].y = (kPhotoY + 256.0f) * g_screenScale.y;
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, *(Color*)&color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, *(Color*)&color, 1.0f, 1.0f);
     g_renderDevice->SetMaterial(info.stageInfo[curStage]);
-    a = (float)(timeGetTime() - slideTick) / TSE_SLIDE_MS;
+    a = (float)(timeGetTime() - slideTick) / kSlideTime;
     if (a > 1.0f)
         a = 1.0f;
     else if (a < 0.0f)
@@ -1253,7 +1253,7 @@ void TrackSelectMenu::DrawRally(RallyInfo info)
         a = 1.0f - a;
     if (slideDir == 0)
         a = 0.0f;
-    color = TF_Color(1.0f, 1.0f, 1.0f, a);
+    color = PhotoColor(1.0f, 1.0f, 1.0f, a);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, *(Color*)&color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, *(Color*)&color, 1.0f, 1.0f);
 }
@@ -1269,26 +1269,26 @@ void TrackSelectMenu::DrawTrackBook()
 {
     Vec2 pos[4];
     Vec2 uv[4];
-    TSB_Color color;
+    TrackBookColor color;
     g_renderDevice->SetMaterial(trackBook);
-    pos[0].x = TSB_BookX * g_screenScale.x;
+    pos[0].x = kBookX * g_screenScale.x;
     uv[3].x = 0.0f;
     uv[1].y = 0.0f;
-    pos[0].y = TSB_BookY * g_screenScale.y;
+    pos[0].y = kBookY * g_screenScale.y;
     uv[0].y = 0.0f;
     uv[0].x = 0.0f;
     uv[1].x = 1.0f;
     uv[3].y = 1.0f;
     uv[2].y = 1.0f;
     uv[2].x = 1.0f;
-    float right = (TSB_BookX + 512.0f) * g_screenScale.x;
+    float right = (kBookX + 512.0f) * g_screenScale.x;
     pos[1].x = right;
     *(DWORD*)&pos[2].x = *(DWORD*)&right;
-    pos[1].y = g_screenScale.y * TSB_BookY;
-    float bottom = (TSB_BookY + 256.0f) * g_screenScale.y;
+    pos[1].y = g_screenScale.y * kBookY;
+    float bottom = (kBookY + 256.0f) * g_screenScale.y;
     pos[2].y = bottom;
     *(DWORD*)&pos[3].y = *(DWORD*)&bottom;
-    pos[3].x = g_screenScale.x * TSB_BookX;
+    pos[3].x = g_screenScale.x * kBookX;
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, *(Color*)&color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, *(Color*)&color, 1.0f, 1.0f);
 }

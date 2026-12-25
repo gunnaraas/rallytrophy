@@ -44,15 +44,15 @@ struct CarSnapshot {
     float brakeDamage[4];              // 0x34: Wheel::brakeDamage
     float gearboxDamage;               // 0x44: Car+0x1c758
     BYTE unk48[0x64 - 0x48];
-    BYTE lamps[4];                     // 0x64: state of the four lamp entries
+    BYTE windowBroken[4];              // 0x64: CarWindow::broken of the front, back, left and right window
     BYTE trunkLoose;                   // 0x68
     BYTE hoodLoose;                    // 0x69
-    BYTE lightsA[3];                   // 0x6a
-    BYTE lightsB[3];                   // 0x6d
-    BYTE lights2A[2];                  // 0x70
-    BYTE lights2B[2];                  // 0x72
+    BYTE frontLeftBroken[3];           // 0x6a
+    BYTE frontRightBroken[3];          // 0x6d
+    BYTE brakeBroken[2];               // 0x70
+    BYTE reverseBroken[2];             // 0x72
     // 2026-12-24 (iteration 342): was size; the numbers count floats, not bytes.
-    int floatCount[3];                 // 0x74: byte sizes of the three deformation buffers
+    int floatCount[3];                 // 0x74: number of floats in each of the three deformation buffers
 #if 0 // 2026-12-15 (iteration 237): the buffers are MeshModel::Save's float arrays (the deformation weights; size[] counts floats)
     BYTE* buffer[3];                   // 0x80
 #endif

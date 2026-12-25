@@ -1,5 +1,5 @@
 // 2026-12-14 (iteration 173): Sample::~Sample 0x49b5f0 is an implicit COMDAT placed after the pair 0x49b5c0; not split.
-// Sound system T_56b0b0 (0x4982c0-0x49b630): Miles Sound System wrapper.
+// SoundSystem (0x4982c0-0x49b630): Miles Sound System wrapper.
 // 2026-12-14: one TU with the former sound_ctor/_generated/_load_sample/_play/_play3d/_queue_speech/_release_sample/_update
 // files: their functions interleave with this file's in the original's address order (0x498360..0x49b5f0, all of
 // them). sound_dtor.cpp (0x4985b0, 0x49ada0, 0x49b000) stays apart: it needs the SOUND_DEVICELIST_TWIN layout of sound.h.
@@ -9,8 +9,8 @@
 #include <math.h>
 #include "sound_transform.h"
 #include "raw_vec3.h"
-// T_56b0b0::T_56b0b0 (0x4983a0): Miles Sound System wrapper constructor.
-// T_56b0b0::LoadSample (0x498ec0): Miles Sound System wrapper.
+// SoundSystem::SoundSystem (0x4983a0): Miles Sound System wrapper constructor.
+// SoundSystem::LoadSample (0x498ec0): Miles Sound System wrapper.
 #include "debug_log.h"
 
 // 2026-12-25 (iteration 350): private to this file; were in include/sound.h. Previous lines: commit 136fa465.
@@ -103,12 +103,12 @@ int g_speakerTypes[4] = {   // 0x500478: Miles speaker type per Settings::speake
 // from the last to the first. Previous lines: commit e4b59d99.
 SoundSource* g_audibleSources[1024];  // 0x569e74: audible 3D sources sorted by priority
 int g_audibleSourceCount;  // 0x569e70
-// T_56b0b0::~T_56b0b0 (0x498650): Miles Sound System wrapper destructor.
-// T_56b0b0::ReleaseSample (0x499340): Miles Sound System wrapper.
-// T_56b0b0::Play (0x4995d0): Miles Sound System wrapper.
-// T_56b0b0::Play3D (0x499770): Miles Sound System wrapper.
-// T_56b0b0::Update (0x499f80): Miles Sound System wrapper.
-// T_56b0b0::QueueSpeech (0x49a680): Miles Sound System wrapper.
+// SoundSystem::~SoundSystem (0x498650): Miles Sound System wrapper destructor.
+// SoundSystem::ReleaseSample (0x499340): Miles Sound System wrapper.
+// SoundSystem::Play (0x4995d0): Miles Sound System wrapper.
+// SoundSystem::Play3D (0x499770): Miles Sound System wrapper.
+// SoundSystem::Update (0x499f80): Miles Sound System wrapper.
+// SoundSystem::QueueSpeech (0x49a680): Miles Sound System wrapper.
 // Compiler-generated helper entries identified in the Sound module.
 
 // Element access of the listener matrix (row, column) and of a vector (0 = x, 1 = y, 2 = z).
@@ -213,7 +213,7 @@ int ComparePriority(const void* a, const void* b)
 // the inline budget that makes VC6 call the deque's const_iterator() (0x49b540) out of line, as the original does.
 // History: analysis/history/sound_ctor.md
 // original: T_56b0b0::T_56b0b0
-T_56b0b0::T_56b0b0()
+SoundSystem::SoundSystem()
 {
     m_provider = 0;
     m_driver = 0;
@@ -249,7 +249,7 @@ T_56b0b0::T_56b0b0()
 // original: T_56b0b0::~T_56b0b0
 // m_devices is a DeviceList twin (sound.h) whose destructor keeps Destroy() out of line.
 // History: analysis/history/sound_dtor.md
-T_56b0b0::~T_56b0b0()
+SoundSystem::~SoundSystem()
 {
     Shutdown();
     DeleteCriticalSection(&m_lock);
@@ -258,7 +258,7 @@ T_56b0b0::~T_56b0b0()
 
 // FUNCTION: RALLYTROPHY 0x498860
 // Starts Miles and lists the 3D providers after a leading "No Sound" entry.
-void T_56b0b0::Startup()
+void SoundSystem::Startup()
 {
     AIL_set_redist_directory("SndDrivers");
     SoundStaticInitializer();
@@ -281,7 +281,7 @@ void T_56b0b0::Startup()
 }
 
 // FUNCTION: RALLYTROPHY 0x498950
-void T_56b0b0::Shutdown()
+void SoundSystem::Shutdown()
 {
     CloseStream();
     ReleaseVoices();
@@ -302,7 +302,7 @@ void T_56b0b0::Shutdown()
 // FUNCTION: RALLYTROPHY 0x4989c0
 // Opens the digital driver and the wanted 3D provider (falling back to the
 // default one). Returns the provider used, or 0 if there is no sound output.
-DeviceInfo* T_56b0b0::OpenOutput(int rate, int bits, int channels, int voices, int voices3D, DeviceInfo* wanted, int speakers)
+DeviceInfo* SoundSystem::OpenOutput(int rate, int bits, int channels, int voices, int voices3D, DeviceInfo* wanted, int speakers)
 {
     m_rate = rate;
     m_bits = bits;
@@ -356,7 +356,7 @@ static void __stdcall On3DSampleEndCallback(H3DSAMPLE handle);
 // The template's volatile unk4/active (include/sound.h) keep the clears in this order.
 // Allocates up to the requested number of 2D and 3D sample handles and keeps
 // the counts actually obtained.
-void T_56b0b0::AllocateVoices()
+void SoundSystem::AllocateVoices()
 {
     int i;
     if (m_driver) {
@@ -397,7 +397,7 @@ void T_56b0b0::AllocateVoices()
 }
 
 // FUNCTION: RALLYTROPHY 0x498e10
-void T_56b0b0::ReleaseVoices()
+void SoundSystem::ReleaseVoices()
 {
     unsigned i;
     for (i = 0; i < m_voices.size(); i++) {
@@ -421,7 +421,7 @@ void T_56b0b0::ReleaseVoices()
 // Needs the compiled-out log statements restored, and `sample->name = name; sample->refs = 1;` before `message`;
 // VC6's _Eos inlining depends on the non-inline code following a site.
 // History: analysis/history/sound_load_sample.md
-Sample* T_56b0b0::LoadSample(const char* name)
+Sample* SoundSystem::LoadSample(const char* name)
 {
     DEBUG_LOG("load sample: %s", name);
     for (List<Sample*>::Node* node = m_samples.m_head; node; node = node->next) {
@@ -490,7 +490,7 @@ Sample* T_56b0b0::LoadSample(const char* name)
 // Drops one reference; frees the sample when none remain. Returns the sample
 // if it is still referenced, otherwise 0.
 // original: T_56b0b0::ReleaseSample
-Sample* T_56b0b0::ReleaseSample(Sample* sample)
+Sample* SoundSystem::ReleaseSample(Sample* sample)
 {
     if (!sample) {
         return 0;
@@ -548,7 +548,7 @@ static void __stdcall On3DSampleEndCallback(H3DSAMPLE handle)
 
 // FUNCTION: RALLYTROPHY 0x499520
 // Voice 0 plays queued speech: when it ends, the next item starts.
-void T_56b0b0::OnSampleEnd(HSAMPLE handle)
+void SoundSystem::OnSampleEnd(HSAMPLE handle)
 {
     int i = 0;
     for (std::vector<Voice>::iterator voice = m_voices.begin(); voice != m_voices.end(); voice++, i++) {
@@ -566,7 +566,7 @@ void T_56b0b0::OnSampleEnd(HSAMPLE handle)
 }
 
 // FUNCTION: RALLYTROPHY 0x499570
-void T_56b0b0::On3DSampleEnd(H3DSAMPLE handle)
+void SoundSystem::On3DSampleEnd(H3DSAMPLE handle)
 {
     for (std::vector<Voice>::iterator voice = m_voices3D.begin(); voice != m_voices3D.end(); voice++) {
         if (voice->handle == (HSAMPLE)handle) {
@@ -580,7 +580,7 @@ void T_56b0b0::On3DSampleEnd(H3DSAMPLE handle)
 }
 
 // FUNCTION: RALLYTROPHY 0x4995b0
-void T_56b0b0::SetVolume(int volume)
+void SoundSystem::SetVolume(int volume)
 {
     m_volume = volume;
     m_volumeDirty = 1;
@@ -593,7 +593,7 @@ void T_56b0b0::SetVolume(int volume)
 // original: T_56b0b0::Play
 // Plays a 2D source on its voice, or on a free voice other than the speech
 // voice 0 (preferring one that already holds the source's sample).
-void T_56b0b0::Play(SoundSource* source)
+void SoundSystem::Play(SoundSource* source)
 {
     if (m_paused || m_disabled) {
         return;
@@ -647,7 +647,7 @@ void T_56b0b0::Play(SoundSource* source)
 
 
 // FUNCTION: RALLYTROPHY 0x499720
-void T_56b0b0::Stop(SoundSource* source)
+void SoundSystem::Stop(SoundSource* source)
 {
     if (!source || m_disabled) {
         return;
@@ -669,7 +669,7 @@ void T_56b0b0::Stop(SoundSource* source)
 // Plays a 3D source on its voice or on a free 3D voice, positioned in
 // listener space (m_view) by an inline x87 transform.
 // original: T_56b0b0::Play3D
-void T_56b0b0::Play3D(SoundSource* source)
+void SoundSystem::Play3D(SoundSource* source)
 {
     if (m_paused || m_disabled) {
         return;
@@ -735,7 +735,7 @@ void T_56b0b0::Play3D(SoundSource* source)
 
 
 // FUNCTION: RALLYTROPHY 0x4999c0
-void T_56b0b0::Stop3D(SoundSource* source)
+void SoundSystem::Stop3D(SoundSource* source)
 {
     if (m_disabled) {
         return;
@@ -755,7 +755,7 @@ void T_56b0b0::Stop3D(SoundSource* source)
 // original: FUN_00499a10
 // Pushes changed parameters of a playing 3D source to its voice.
 // History: analysis/history/sound.md
-void T_56b0b0::Update3D(SoundSource* source)
+void SoundSystem::Update3D(SoundSource* source)
 {
     if (m_disabled) {
         return;
@@ -825,7 +825,7 @@ void T_56b0b0::Update3D(SoundSource* source)
 
 // FUNCTION: RALLYTROPHY 0x499ce0
 // Registers a source for updates; a 3D source may only be added once.
-void T_56b0b0::AddSource(SoundSource* source)
+void SoundSystem::AddSource(SoundSource* source)
 {
     if (source->registered) {
         return;
@@ -842,7 +842,7 @@ void T_56b0b0::AddSource(SoundSource* source)
 }
 
 // FUNCTION: RALLYTROPHY 0x499ec0
-void T_56b0b0::RemoveSource(SoundSource* source)
+void SoundSystem::RemoveSource(SoundSource* source)
 {
     if (!source) {
         return;
@@ -873,7 +873,7 @@ void T_56b0b0::RemoveSource(SoundSource* source)
 // 2026-12-22 (iteration 307): exact. The two changes are described above InvertRigid.
 // Previous lines: commit 75f23497.
 // History: analysis/history/sound.md
-void T_56b0b0::Update()
+void SoundSystem::Update()
 {
     if (m_disabled) {
         return;
@@ -993,13 +993,13 @@ void T_56b0b0::Update()
 }
 
 // FUNCTION: RALLYTROPHY 0x49a4a0
-void T_56b0b0::SetListener(const Matrix& matrix)
+void SoundSystem::SetListener(const Matrix& matrix)
 {
     m_listener = matrix;
 }
 
 // FUNCTION: RALLYTROPHY 0x49a4c0
-void T_56b0b0::SetListenerPosition(const Vector3& position)
+void SoundSystem::SetListenerPosition(const Vector3& position)
 {
     m_position.x = position.x;
     m_position.y = position.y;
@@ -1008,7 +1008,7 @@ void T_56b0b0::SetListenerPosition(const Vector3& position)
 
 // FUNCTION: RALLYTROPHY 0x49a4f0
 // Opens a looping music stream.
-void T_56b0b0::OpenStream(const char* name)
+void SoundSystem::OpenStream(const char* name)
 {
     if (m_disabled) {
         return;
@@ -1024,7 +1024,7 @@ void T_56b0b0::OpenStream(const char* name)
 }
 
 // FUNCTION: RALLYTROPHY 0x49a550
-void T_56b0b0::CloseStream()
+void SoundSystem::CloseStream()
 {
     if (!m_disabled && m_stream) {
         AIL_close_stream(m_stream);
@@ -1033,7 +1033,7 @@ void T_56b0b0::CloseStream()
 }
 
 // FUNCTION: RALLYTROPHY 0x49a580
-void T_56b0b0::StartStream()
+void SoundSystem::StartStream()
 {
     if (!m_disabled && m_stream) {
         AIL_start_stream(m_stream);
@@ -1041,7 +1041,7 @@ void T_56b0b0::StartStream()
 }
 
 // FUNCTION: RALLYTROPHY 0x49a5a0
-void T_56b0b0::SetStreamVolume(int volume)
+void SoundSystem::SetStreamVolume(int volume)
 {
     if (!m_disabled && volume != m_streamVolume) {
         m_streamVolume = volume;
@@ -1054,7 +1054,7 @@ void T_56b0b0::SetStreamVolume(int volume)
 // FUNCTION: RALLYTROPHY 0x49a5e0
 // Loads speech sample `index`, patching the current language's three-letter
 // code into the file name ("..._eng.wav") in place.
-void T_56b0b0::LoadSpeech(int index)
+void SoundSystem::LoadSpeech(int index)
 {
     if (!m_disabled) {
         char* name = g_speechFiles[index];
@@ -1068,7 +1068,7 @@ void T_56b0b0::LoadSpeech(int index)
 }
 
 // FUNCTION: RALLYTROPHY 0x49a650
-void T_56b0b0::ReleaseSpeech(int index)
+void SoundSystem::ReleaseSpeech(int index)
 {
     if (!m_disabled) {
         m_speech[index] = ReleaseSample(m_speech[index]);
@@ -1084,7 +1084,7 @@ void T_56b0b0::ReleaseSpeech(int index)
 // Queues speech sample `index`. A lower priority than the queued speech is
 // dropped; a higher one flushes the queue and stops the speech voice. *done
 // is set once the sample starts (immediately when sound is disabled).
-void T_56b0b0::QueueSpeech(int index, int priority, int* done)
+void SoundSystem::QueueSpeech(int index, int priority, int* done)
 {
     if (m_disabled) {
         if (done) {
@@ -1120,7 +1120,7 @@ void T_56b0b0::QueueSpeech(int index, int priority, int* done)
 // FUNCTION: RALLYTROPHY 0x49aa00
 // original: FUN_0049aa00
 // Stops the speech voice and empties the speech queue.
-void T_56b0b0::StopSpeech()
+void SoundSystem::StopSpeech()
 {
     if (m_disabled) {
         return;
@@ -1139,7 +1139,7 @@ void T_56b0b0::StopSpeech()
 // FUNCTION: RALLYTROPHY 0x49ab20
 // original: FUN_0049ab20
 // Starts the next queued speech sample on voice 0 unless it is still playing.
-void T_56b0b0::PlayNextSpeech(int lock)
+void SoundSystem::PlayNextSpeech(int lock)
 {
     if (m_disabled || m_speechQueue.empty() || m_voices.empty()) {
         return;
@@ -1230,7 +1230,7 @@ struct DequeIterator {
 // FUNCTION: RALLYTROPHY 0x49b540
 // original: FUN_0049b540
 // Default constructor of the deque iterator (VC6 std::deque<SpeechItem>::const_iterator) that the
-// T_56b0b0 constructor calls for m_speechQueue's first iterator.
+// SoundSystem constructor calls for m_speechQueue's first iterator.
 DequeIterator::DequeIterator()
 {
     first = 0;

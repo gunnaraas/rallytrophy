@@ -336,11 +336,11 @@ CarBody::CarBody(const ModelObject* proto, float m, const RawVec3* s, const RawV
     Z3(angMom);
     invMass = inv;
     SetScale(*(const Vec3*)s);
-    Vec3* pu = &up;
+    Vec3* pu = &centerOfMass;
     pu->x = u->x;
     pu->y = u->y;
     pu->z = u->z;
-    centre = position + up * local;
+    centre = position + centerOfMass * local;
     Z3(force);
     Z3(torque);
     Z3(force2);
@@ -354,14 +354,14 @@ CarBody::CarBody(const ModelObject* proto, float m, const RawVec3* s, const RawV
 #endif
     meshes.Insert((const MeshModel*)((ModelObject*)proto)->meshes.At(0), 0.0f); // MeshNode derives MeshModel at offset 0 (defined in model_triangle_cache.h)
     UpdateBoundsFromMesh();
-    src14c.Init(&local);
+    orientation.Init(&local);
     inertia.m[3] = 0; inertia.m[2] = 0; inertia.m[1] = 0;
     inertia.m[7] = 0; inertia.m[6] = 0; inertia.m[4] = 0;
     inertia.m[11] = 0; inertia.m[9] = 0; inertia.m[8] = 0;
     inertia.m[14] = 0; inertia.m[13] = 0; inertia.m[12] = 0;
     inertia.m[0] = inertia.m[5] = inertia.m[10] = inertia.m[15] = 1.0f;
     UpdateInertia();
-    elems = new BodyElem[0x100];
+    contacts = new BodyContact[0x100];
     hitPos.z = 0;
     maxImpact = 0;
     hitPos.y = 0;
@@ -369,7 +369,7 @@ CarBody::CarBody(const ModelObject* proto, float m, const RawVec3* s, const RawV
     // 2026-12-19 (iteration 276): d268 is bestWork (previous line `d268 = 0;`: commit bed2c18).
     bestWork = 0;
     contactCount = 0;
-    id = -1;
+    lightMask = -1;
 }
 
 // FUNCTION: RALLYTROPHY 0x41bd50
@@ -381,7 +381,7 @@ CarBody::CarBody(const ModelObject* proto, float m, const RawVec3* s, const RawV
 CarBody::~CarBody()
 {
     delete attach;
-    delete[] elems;
+    delete[] contacts;
 }
 
 // FUNCTION: RALLYTROPHY 0x41be00
@@ -399,7 +399,7 @@ void CarBody::Reset()
     maxImpact = 0;
     Z3(torque2);
     dt = 0;
-    src14c.Init(&local);
+    orientation.Init(&local);
     IntegrateRotation();
     contactCount = 0;
 }
@@ -509,8 +509,8 @@ void CarBody::Damp(float a, float b)
 void CarBody::UpdateDerived()
 {
     Vec3 off;
-    src14c.ToMatrix(local.m);
-    Xform(&off.x, &up.x, local.m);
+    orientation.ToMatrix(local.m);
+    Xform(&off.x, &centerOfMass.x, local.m);
     centre = position;
     centre.x = off.x + centre.x;
     centre.y = off.y + centre.y;
@@ -528,14 +528,14 @@ void CarBody::IntegrateRotation()
 {
     Vec3 w = angVel;
     Vec3 off;
-    Xform(&off.x, &up.x, local.m);
+    Xform(&off.x, &centerOfMass.x, local.m);
     centre = position;
     centre += vel * dt;
     centre.x = off.x + centre.x;
     centre.y = off.y + centre.y;
     centre.z = off.z + centre.z;
     Quat dq;
-    Quat* qp = &src14c;
+    Quat* qp = &orientation;
     float py, pz, pw, px;
     // fakematch: the original has a block boundary between the four products and their scaling (dq is constructed
     // first, yet the products are evaluated in place); a branch that only constant propagation removes gives it.
@@ -555,18 +555,18 @@ void CarBody::IntegrateRotation()
     qp->y = dq.y + qp->y;
     qp->z = dq.z + qp->z;
     qp->w = dq.w + qp->w;
-    float n3 = src14c.w, n2 = src14c.z, n1 = src14c.y, n0 = src14c.x;
+    float n3 = orientation.w, n2 = orientation.z, n1 = orientation.y, n0 = orientation.x;
     float n = n3 * n3 + n2 * n2 + n1 * n1 + n0 * n0;
     if (n < 0.9999 || n > 1.0001) {
         float s = 1.0f / (float)sqrt(n);
-        float* f = &src14c.x;
-        f[0] = s * src14c.x;
+        float* f = &orientation.x;
+        f[0] = s * orientation.x;
         f[1] = s * f[1];
         f[2] = s * f[2];
         f[3] = s * f[3];
     }
-    src14c.ToMatrix(local.m);
-    Xform(&off.x, &up.x, local.m);
+    orientation.ToMatrix(local.m);
+    Xform(&off.x, &centerOfMass.x, local.m);
     position = centre;
     // 2026-12-24 (iteration 337): whole-vector subtract; with it pz needs no cast (fakematch resolved). Previous lines: commit f36ec135.
     position -= off;
@@ -578,21 +578,21 @@ void CarBody::IntegrateRotation()
 // FUNCTION: RALLYTROPHY 0x41c920
 void CarBody::SetCollision(ModelObject* part)
 {
-    depth = part->boundsA.a.y;
+    depth = part->ownBounds.min.y;
     attach = new ColHolder(part, 0);
 }
 
 // FUNCTION: RALLYTROPHY 0x41c990
 void CarBody::SetCollision2(ModelObject* part)
 {
-    depth = part->boundsA.a.y;
+    depth = part->ownBounds.min.y;
     attach = new ColHolder(part, 0, 0);
 }
 
 // FUNCTION: RALLYTROPHY 0x41ca00
 void CarBody::SetCollision3(ModelObject* part)
 {
-    depth = part->boundsA.a.y;
+    depth = part->ownBounds.min.y;
     attach = new ColHolder(part, 0, 1);
 }
 
@@ -808,7 +808,7 @@ inline Vec3& Axis(SceneTransform& m, int i) { return *(Vec3*)&m.m[i * 4]; }
 #define NEG(f) (*(unsigned int*)&(f) & 0x80000000)
 
 // 2026-12-19 (iteration 276): the records are BodyElem (was `CHit*& hit`, previous commit bed2c18).
-static __forceinline void Record(BodyElem*& hit, Tri* t, const Vec3& cp, const Vec3& n)
+static __forceinline void Record(BodyContact*& hit, Tri* t, const Vec3& cp, const Vec3& n)
 {
     hit->tri = t;
     // 2026-12-22 (iteration 312): whole-vector copies, same bytes. Previous lines: commit 8b843699.
@@ -848,10 +848,10 @@ int CarBody::Collide(TriCollector* q, int unused)
     Vec3 mn, mx;
     // 2026-12-23 (iteration 327): through ScaleEdge. Previous lines: commit f7c445ca.
     // fakematch: 2026-12-24 (iteration 338): the parentheses leave the x87 copy the note above describes (without them 6 bytes). Previous lines: commit 4b5812f9.
-    ex *= (box.b.x - box.a.x);
-    ey *= (box.b.y - box.a.y);
-    ez *= (box.b.z - box.a.z);
-    Xform(&mn.x, &box.a.x, &local.Row(0).x, &position.x);
+    ex *= (box.max.x - box.min.x);
+    ey *= (box.max.y - box.min.y);
+    ez *= (box.max.z - box.min.z);
+    Xform(&mn.x, &box.min.x, &local.Row(0).x, &position.x);
     mx = mn;
     // 2026-12-23 (iteration 327): one form for the nine edge components. Previous lines: commit f7c445ca.
     EXTEND(ex.x, mn.x, mx.x);
@@ -921,26 +921,26 @@ int CarBody::Collide(TriCollector* q, int unused)
             // 2026-12-23 (iteration 315): an unused Vec3 here gives the original's state 8 and its parents, but its slot is ebp-0x14c, not
             // ebp-0x80: by the slot rule the original has only 0x64 bytes of locals before it, so it was not a plain local after pl and pt.
             // LEAD, not merged: with `Vec3 dead;` here 403 differing bytes and 390 raw lines, without it 451 and 805 (same size, 3423). Left out: the slot does not fit and the function is not exact.
-            Xform(&cc.n.x, &box.c.x, &local.Row(0).x, &position.x);
-            cc.d = box.d;
-            p = box.a.z * local.Row(2) + position;
+            Xform(&cc.n.x, &box.center.x, &local.Row(0).x, &position.x);
+            cc.d = box.radius;
+            p = box.min.z * local.Row(2) + position;
             planes[0].n = local.Row(2);
             planes[0].d = DotXYZ(p, planes[0].n);
-            p = box.b.z * local.Row(2) + position;
+            p = box.max.z * local.Row(2) + position;
             planes[1].n = -local.Row(2);
             planes[1].d = DotXYZ(p, planes[1].n);
-            p = box.a.x * local.Row(0) + position;
+            p = box.min.x * local.Row(0) + position;
             planes[2].n = local.Row(0);
             planes[2].d = DotXYZ(p, planes[2].n);
-            p = box.b.x * local.Row(0) + position;
+            p = box.max.x * local.Row(0) + position;
             // 2026-12-22 (iteration 303): the original calls Vec3's unary minus here as for pl[1] and pl[5] (its call at +0x62d); calls now
             // 39 = 39, 2393 -> 2390 differing, 3416 -> 3430 bytes (original 3423). Previous lines: commit 416f2662.
             planes[3].n = -local.Row(0);
             planes[3].d = DotXYZ(p, planes[3].n);
-            p = box.a.y * local.Row(1) + position;
+            p = box.min.y * local.Row(1) + position;
             planes[4].n = local.Row(1);
             planes[4].d = DotXYZ(p, planes[4].n);
-            p = box.b.y * local.Row(1) + position;
+            p = box.max.y * local.Row(1) + position;
             planes[5].n = -local.Row(1);
             planes[5].d = DotXYZ(p, planes[5].n);
 
@@ -967,14 +967,14 @@ int CarBody::Collide(TriCollector* q, int unused)
             if (head == 0) {
                 return 0;
             }
-            ColModel* model = attach->p;
+            ColModel* model = attach->model;
             model->Transform(&local.Row(0).x, &position.x);
             model->ClearInts();
             g_edgePairs.Init();
             int result = 0;
             Tri* A = head;
             Tri3 ta, tb;
-            BodyElem* hit = elems;
+            BodyContact* hit = contacts;
             int cnt = 0;
             int gen = 1;
             for (; A != 0; A = A->next, gen++) {
@@ -1247,47 +1247,47 @@ int CarBody::CollideWith(CarBody* other, int flag)
     CPlane planes[6];
     Vec3 p;
     Vec3 v;
-    XformT(&cc.x, &col->box.c.x, local.m, &position.x);
-        cc.r = col->box.d;
+    XformT(&cc.x, &col->box.center.x, local.m, &position.x);
+        cc.r = col->box.radius;
     {
         const Vec3& m = local.Row(2);
-        p = col->box.a.z * m + position;
+        p = col->box.min.z * m + position;
         planes[0].n = m;
         planes[0].d = DotXYZ(p, planes[0].n);
     }
     {
         const Vec3& m = local.Row(2);
-        p = col->box.b.z * m + position;
+        p = col->box.max.z * m + position;
         planes[1].n = -m;
         planes[1].d = DotXYZ(p, planes[1].n);
     }
     {
         const Vec3& m = local.Row(0);
-        p = col->box.a.x * m + position;
+        p = col->box.min.x * m + position;
         planes[2].n = m;
         planes[2].d = DotXYZ(p, planes[2].n);
     }
     {
         const Vec3& m = local.Row(0);
-        p = col->box.b.x * m + position;
+        p = col->box.max.x * m + position;
         planes[3].n = -m;
         planes[3].d = DotXYZ(p, planes[3].n);
     }
     {
         const Vec3& m = local.Row(1);
-        p = col->box.a.y * m + position;
+        p = col->box.min.y * m + position;
         planes[4].n = m;
         planes[4].d = DotXYZ(p, planes[4].n);
     }
     {
         const Vec3& m = local.Row(1);
-        p = col->box.b.y * m + position;
+        p = col->box.max.y * m + position;
         planes[5].n = -m;
         planes[5].d = DotXYZ(p, planes[5].n);
     }
 
     // cull the other body's triangles against this body's box
-    ColModel* om = other->attach->p;
+    ColModel* om = other->attach->model;
     om->Transform(other->local.m, &other->position.x);
     // 2026-12-23 (iteration 313): each loop starts its own pointer from om->tris and steps it with the counter (the original's second
     // pointer is the plain element pointer, no offset). Previous lines: commit ecb20a48.
@@ -1332,7 +1332,7 @@ int CarBody::CollideWith(CarBody* other, int flag)
     }
 
     // this body's triangles against the surviving ones
-    ColModel* tm = attach->p;
+    ColModel* tm = attach->model;
     tm->Transform(local.m, &position.x);
     tm->ClearInts();
     g_edgePairs.Init();
@@ -1343,8 +1343,8 @@ int CarBody::CollideWith(CarBody* other, int flag)
     // B1(this)->contacts + B1(this)->cnt;`, previous commit f85f30c).
     // 2026-12-20 (iteration 281): A, c1, c2 in the original's store order (A = head right after Init, c1 from `this` before c2; previous
     // order c2, c1, v1, A: commit 6c4453f).
-    BodyElem* hit1 = elems + contactCount;
-    BodyElem* hit2 = other->elems + other->contactCount;
+    BodyContact* hit1 = contacts + contactCount;
+    BodyContact* hit2 = other->contacts + other->contactCount;
     int hits = 0;
     int gen = 1;
     Vec3 v1 = vel;
@@ -1468,7 +1468,7 @@ inline void CrossAsm(float* o, const float* a, const float* b)
 // 2026-12-22 (iteration 312): small vector helpers shared by Respond and ResolveContacts.
 static inline void Zero(Vec3& v) { v.x = v.y = v.z = 0.0f; }
 // 2026-12-23 (iteration 314): one reader for the stage's per-surface tables (friction twice, elasticity). Previous lines: commit e92556f4.
-static inline float SurfaceValue(const float* table, const BodyElem* c) { return table[c->tri->surfaceId]; }
+static inline float SurfaceValue(const float* table, const BodyContact* c) { return table[c->tri->surfaceId]; }
 // 2026-12-23 (iteration 315): component-wise scale, used by ResolveContacts (see the fakematch line there).
 static inline void Scale(Vec3& v, const Vec3& s) { v.x *= s.x; v.y *= s.y; v.z *= s.z; }
 // Force at a point: accumulates force and torque (Vec3 members at +0x1e4 / +0x1f0).
@@ -1543,7 +1543,7 @@ void CarBody::Respond(Car* car, Stage* stage, int flag)
     float limit = car != 0 ? car->damageSpeedMin : 1000.0f;
     Vec3 c = vel;
     unsigned int i;
-    BodyElem* ct = elems;
+    BodyContact* ct = contacts;
     for (i = 0; i < contactCount; i++, ct++) {
         Vec3 v;
         Vec3 av;
@@ -1581,7 +1581,7 @@ void CarBody::Respond(Car* car, Stage* stage, int flag)
 
     Vec3 fp, fn;                    // accumulated impulse per axis (positive / negative parts)
     Zero(fp); Zero(fn);
-    for (i = 0, ct = elems; i < contactCount; i++, ct++) {
+    for (i = 0, ct = contacts; i < contactCount; i++, ct++) {
         if (ct->active != 0) {
 #if 0 // 2026-12-17 (iteration 256): copy-constructed a (its reference argument made imp.z the loop's induction base, ours +0x38)
             Vec3 a = ct->imp;
@@ -1604,7 +1604,7 @@ void CarBody::Respond(Car* car, Stage* stage, int flag)
                 float k = 1.0f / (DotXYZ(rn, ct->n) + invMass);
                 float imp = k * pen;
 
-                // tangential (friction) direction: velocity minus its normal component
+                // friction direction: v - v * (v.n), parallel to v (so not tangential)
 #if 0 // 2026-12-17 (iteration 256): v read through ct (now through the reference cv; same values)
                 Vec3 vel = ct->v;
                 vel -= ct->v.operator*(ct->v.x * ct->n.x + ct->v.y * ct->n.y + ct->v.z * ct->n.z);
@@ -1681,7 +1681,7 @@ void CarBody::Respond(Car* car, Stage* stage, int flag)
     if (*(int*)&fn.y > *(int*)&cap) fn.y = cap / fn.y; else fn.y = 1.0f;
     if (*(int*)&fn.z > *(int*)&cap) fn.z = cap / fn.z; else fn.z = 1.0f;
 
-    ct = elems;
+    ct = contacts;
     for (i = 0; i < contactCount; i++, ct++) {
         if (ct->active != 0) {
             // (tag removed 2026-12-24, iteration 344: the original's unwind table shows this object, so it is evidence and not steering) 2026-12-23 (iteration 314): nothing reads or writes unused3; the original's unwind states count an object here.
@@ -1812,7 +1812,7 @@ void RespBody::Respond(void* car, void* stage, int flag)
                 k = DAT_004e1348 / k;
                 float imp = k * pen;
 
-                // tangential (friction) direction: velocity minus its normal component
+                // friction direction: v - v * (v.n), parallel to v (so not tangential)
 #if 0 // 2026-12-17 (iteration 256): v read through ct (now through the reference cv; same values)
                 Vec3 vel = ct->v;
                 vel -= ct->v.operator*(ct->v.x * ct->n.x + ct->v.y * ct->n.y + ct->v.z * ct->n.z);
@@ -1998,7 +1998,7 @@ void CarBody::ResolveContacts(Car* car, void* unused)
     Zero(pos); Zero(neg);
     float thresh;
     if (car != 0) thresh = car->damageSpeedMin; else thresh = 1000.0f;
-    BodyElem* c = elems;
+    BodyContact* c = contacts;
     unsigned i;
     for (i = 0; i < contactCount; i++, c++) {
         Vec3 vv(c->v);
@@ -2026,7 +2026,7 @@ void CarBody::ResolveContacts(Car* car, void* unused)
     Invert(neg);
     Invert(pos);
 
-    for (i = 0, c = elems; i < contactCount; i++, c++) {
+    for (i = 0, c = contacts; i < contactCount; i++, c++) {
         if (c->active != 0) {
         Vec3 w(c->imp);
         if (BITS(w.x) & 0x80000000) w.x = w.x * neg.x; else w.x = w.x * pos.x;

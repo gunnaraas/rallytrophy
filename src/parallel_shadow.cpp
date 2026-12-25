@@ -271,12 +271,12 @@ ParallelShadow::ParallelShadow()
 {
     sysTexture = 0;
     SetBaked(1);
-    boundsA.flags &= 0xfc; // 2026-12-15 (iteration 237): SceneNode::boundsA.flags (was flagsCC)
+    ownBounds.flags &= 0xfc; // 2026-12-15 (iteration 237): SceneNode::boundsA.flags (was flagsCC)
     flags |= 1;
     ready = 0;
     MeshChunk* m = new MeshChunk;
     mesh = m;
-    m->material = &spriteA;
+    m->material = &shadowMaterial;
     mesh->vertices = new SceneVertex[0x400];
     mesh->indices = new WORD[0xc00];
     SceneVertex* v = mesh->vertices;
@@ -291,7 +291,7 @@ ParallelShadow::ParallelShadow()
     }
     for (int i = 0; i < 4; ++i)
         casters[i] = 0;
-    id = 1; // 2026-12-15 (iteration 237): SceneNode::id (was unk8)
+    lightMask = 1; // 2026-12-15 (iteration 237): SceneNode::id (was unk8)
 }
 
 // original: FUN_00470540
@@ -304,7 +304,7 @@ ParallelShadow::~ParallelShadow()
 {
     delete mesh;
     delete sysTexture;
-    delete spriteA.texture;
+    delete shadowMaterial.texture;
 }
 
 // 2026-12-18 (iteration 264): the colour setter is the shared Sprite::SetColor (include/sprite.h). Old text:
@@ -330,40 +330,40 @@ void ParallelShadow::Create(RenderDevice* device, int size)
 {
     VidDevice* textures = device->textures;
     Texture* tex = new Texture("ParallelShadow");
-    spriteA.texture = tex;
+    shadowMaterial.texture = tex;
     int w = size;
     int h = size;
     if (g_renderOptions.renderToTexture) {
-        spriteA.srcBlend = 1;
-        spriteA.alphaOp = 1;
-        Sprite::SetColor(spriteA.diffuse, 0, 0, 0, 1.0f);
-        Sprite::SetColor(spriteA.emissive, 0, 0, 0, 0);
-        Sprite::SetColor(spriteA.ambient, 0, 0, 0, 0);
-        spriteA.destBlend = 3;
-        spriteA.colorOp = 7;
-        spriteA.flags = 0xe;
-        spriteA.zBias = 8;
-        spriteA.materialSources = 0xb;
-        Sprite::SetColor(spriteA.specular, 0, 0, 0, 0);
-        spriteA.fogColorMode = 2;
-        spriteA.effect = 0;
+        shadowMaterial.srcBlend = 1;
+        shadowMaterial.alphaOp = 1;
+        Sprite::SetColor(shadowMaterial.diffuse, 0, 0, 0, 1.0f);
+        Sprite::SetColor(shadowMaterial.emissive, 0, 0, 0, 0);
+        Sprite::SetColor(shadowMaterial.ambient, 0, 0, 0, 0);
+        shadowMaterial.destBlend = 3;
+        shadowMaterial.colorOp = 7;
+        shadowMaterial.flags = 0xe;
+        shadowMaterial.zBias = 8;
+        shadowMaterial.materialSources = 0xb;
+        Sprite::SetColor(shadowMaterial.specular, 0, 0, 0, 0);
+        shadowMaterial.fogColorMode = 2;
+        shadowMaterial.effect = 0;
         if (textures->MakeRenderTarget(tex, w, h, 0)) {
             ready = 1;
         }
     } else {
-        spriteA.srcBlend = 1;
-        spriteA.alphaOp = 1;
-        Sprite::SetColor(spriteA.diffuse, 0, 0, 0, 1.0f);
-        Sprite::SetColor(spriteA.emissive, 0, 0, 0, 0);
-        Sprite::SetColor(spriteA.ambient, 0, 0, 0, 0);
-        spriteA.destBlend = 3;
-        spriteA.colorOp = 7;
-        spriteA.flags = 0xe;
-        spriteA.zBias = 8;
-        spriteA.materialSources = 0xb;
-        Sprite::SetColor(spriteA.specular, 0, 0, 0, 0);
-        spriteA.fogColorMode = 2;
-        spriteA.effect = 0;
+        shadowMaterial.srcBlend = 1;
+        shadowMaterial.alphaOp = 1;
+        Sprite::SetColor(shadowMaterial.diffuse, 0, 0, 0, 1.0f);
+        Sprite::SetColor(shadowMaterial.emissive, 0, 0, 0, 0);
+        Sprite::SetColor(shadowMaterial.ambient, 0, 0, 0, 0);
+        shadowMaterial.destBlend = 3;
+        shadowMaterial.colorOp = 7;
+        shadowMaterial.flags = 0xe;
+        shadowMaterial.zBias = 8;
+        shadowMaterial.materialSources = 0xb;
+        Sprite::SetColor(shadowMaterial.specular, 0, 0, 0, 0);
+        shadowMaterial.fogColorMode = 2;
+        shadowMaterial.effect = 0;
         int fmt = textures->PickFormat(2, 2);
         textures->FitSize(&w, &h, 0);
         format = fmt;
@@ -499,11 +499,11 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         if (DotFromZ(lead->world.Row(2), LightRow(2)) <= 0.0f) {
             g_shadowPlanes[0].normal = lead->world.Row(2);
             c = lead->position;
-            c += lead->world.Row(2) * (lead->boundsA.b.z + 0.01f);
+            c += lead->world.Row(2) * (lead->ownBounds.max.z + 0.01f);
         } else {
             g_shadowPlanes[0].normal = -lead->world.Row(2);
             c = lead->position;
-            c += lead->world.Row(2) * (lead->boundsA.a.z - 0.01f);
+            c += lead->world.Row(2) * (lead->ownBounds.min.z - 0.01f);
         }
         // 2026-12-20 (iteration 278): explicit parentheses keep the original's association (c.x * n.x + c.z * n.z) + c.y * n.y; written
         // without them VC6 re-associates the chain to (z + y) + x (a different rounding; match.py and insdiff mask the global operands, so
@@ -517,11 +517,11 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         if (DotFromZ(lead->world.Row(1), LightRow(2)) <= 0.0f) {
             g_shadowPlanes[1].normal = lead->world.Row(1);
             c = lead->position;
-            c += lead->world.Row(1) * (lead->boundsA.b.y + 0.01f);
+            c += lead->world.Row(1) * (lead->ownBounds.max.y + 0.01f);
         } else {
             g_shadowPlanes[1].normal = -lead->world.Row(1);
             c = lead->position;
-            c += lead->world.Row(1) * (lead->boundsA.a.y - 0.01f);
+            c += lead->world.Row(1) * (lead->ownBounds.min.y - 0.01f);
         }
         g_shadowPlanes[1].dist = DotFromZ(g_shadowPlanes[1].normal, c);
 
@@ -530,15 +530,15 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         if (DotFromZ(right, LightRow(2)) <= 0.0f) {
             g_shadowPlanes[2].normal = right;
             c = lead->position;
-            c += right * (lead->boundsA.b.x + 0.01f);
+            c += right * (lead->ownBounds.max.x + 0.01f);
         } else {
             g_shadowPlanes[2].normal = -right;
             c = lead->position;
-            c += right * (lead->boundsA.a.x - 0.01f);
+            c += right * (lead->ownBounds.min.x - 0.01f);
         }
         g_shadowPlanes[2].dist = DotFromZ(g_shadowPlanes[2].normal, c);
-        Vec3 lo = lead->boundsA.a;
-        Vec3 hi = lead->boundsA.b;
+        Vec3 lo = lead->ownBounds.min;
+        Vec3 hi = lead->ownBounds.max;
 
         float low = 1000.0f;
         for (int i = 0; i < 4; i++) {
@@ -595,7 +595,7 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
                 maxY = (float)fabs(t.y);
         }
         g_shadowHalfWidth = maxX * 1.01f;
-        g_shadowRadius = lead->boundsA.d;
+        g_shadowRadius = lead->ownBounds.radius;
         g_shadowAxisX = LightRow(0);
         g_shadowHalfHeight = maxY * 1.01f;
         g_shadowScaleX = 0.5f / g_shadowHalfWidth;
@@ -615,8 +615,8 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
             ModelObject* o = (ModelObject*)context->roots.m_data[v];
             if (o->IsCurrent() && o->type == 1 && (o->flags & 4) && o->triangleCache != 0) {
                 const Vec3& centre = g_shadowCentre;
-                Vec3 d; d.x = centre.x - o->boundsA.c.x; d.y = centre.y - o->boundsA.c.y; d.z = centre.z - o->boundsA.c.z;
-                float r = g_shadowRadius + o->boundsA.d;
+                Vec3 d; d.x = centre.x - o->ownBounds.center.x; d.y = centre.y - o->ownBounds.center.y; d.z = centre.z - o->ownBounds.center.z;
+                float r = g_shadowRadius + o->ownBounds.radius;
                 // 2026-12-23 (iteration 320): the same z, y, x dot helper as the other six (identical bytes; previous lines, chained: commit
                 // ec81b350).
                 float dist = DotFromZ(d, LightRow(2));
@@ -694,23 +694,23 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         SetAffineColumn(g_shadowView);
         g_shadowView.position = g_shadowCentre;
         SetInverse(g_shadowViewInverse, g_shadowView);
-        *(Quad4*)spriteB.emissive = *(Quad4*)&g_shadowLight;
-        spriteB.emissive[0] *= 0.9f;
-        spriteB.diffuse[0] = 0.0f;
-        spriteB.diffuse[1] = 0.0f;
-        spriteB.diffuse[2] = 0.0f;
-        spriteB.diffuse[3] = 0.0f;
-        spriteB.emissive[1] *= 0.9f;
-        spriteB.materialSources = 0xf;
-        spriteB.flags = 2;
-        spriteB.ambient[0] = 0.0f;
-        spriteB.ambient[1] = 0.0f;
-        spriteB.ambient[2] = 0.0f;
-        spriteB.ambient[3] = 0.0f;
-        spriteB.colorOp = 3;
-        spriteB.emissive[2] *= 0.9f;
-        spriteB.alphaOp = 1;
-        spriteB.emissive[3] *= 0.9f;
+        *(Quad4*)casterMaterial.emissive = *(Quad4*)&g_shadowLight;
+        casterMaterial.emissive[0] *= 0.9f;
+        casterMaterial.diffuse[0] = 0.0f;
+        casterMaterial.diffuse[1] = 0.0f;
+        casterMaterial.diffuse[2] = 0.0f;
+        casterMaterial.diffuse[3] = 0.0f;
+        casterMaterial.emissive[1] *= 0.9f;
+        casterMaterial.materialSources = 0xf;
+        casterMaterial.flags = 2;
+        casterMaterial.ambient[0] = 0.0f;
+        casterMaterial.ambient[1] = 0.0f;
+        casterMaterial.ambient[2] = 0.0f;
+        casterMaterial.ambient[3] = 0.0f;
+        casterMaterial.colorOp = 3;
+        casterMaterial.emissive[2] *= 0.9f;
+        casterMaterial.alphaOp = 1;
+        casterMaterial.emissive[3] *= 0.9f;
         if (g_renderOptions.renderToTexture)
             RenderToTexture(lead);
         else
@@ -732,9 +732,9 @@ void ParallelShadow::RasteriseSoftware(ModelObject* lead)
         return;
     }
     memset(s->data, 0xff, s->pitch * s->height);
-    unsigned r = FloatToInt(spriteB.emissive[0] * 255.0f);
-    unsigned g = FloatToInt(spriteB.emissive[1] * 255.0f);
-    unsigned b = FloatToInt(spriteB.emissive[2] * 255.0f);
+    unsigned r = FloatToInt(casterMaterial.emissive[0] * 255.0f);
+    unsigned g = FloatToInt(casterMaterial.emissive[1] * 255.0f);
+    unsigned b = FloatToInt(casterMaterial.emissive[2] * 255.0f);
     if (is32bit) {
         g_fillColor32 = ((r << 8) | g) << 8 | b;
     } else {
@@ -776,7 +776,7 @@ void ParallelShadow::RasteriseSoftware(ModelObject* lead)
         }
     }
     sysTexture->Unlock();
-    spriteA.texture->CopyFrom(sysTexture, 0, 0);
+    shadowMaterial.texture->CopyFrom(sysTexture, 0, 0);
 }
 
 // original: FUN_004717e0
@@ -784,7 +784,7 @@ void ParallelShadow::RasteriseSoftware(ModelObject* lead)
 // Hardware back end: renders the casters orthographically into the render-target texture.
 void ParallelShadow::RenderToTexture(ModelObject* lead)
 {
-    ShadowTarget* target = (ShadowTarget*)spriteA.texture;
+    ShadowTarget* target = (ShadowTarget*)shadowMaterial.texture;
     void* handle = target->unk18;
     void* view = target->unk1c;
     if (!handle || !view) {
@@ -804,7 +804,7 @@ void ParallelShadow::RenderToTexture(ModelObject* lead)
     g_renderDevice->DisableLights();
     g_renderDevice->EnableLights(0);
     g_renderDevice->PushRenderTarget();
-    g_renderDevice->SetRenderTarget(spriteA.texture, 0, 0, 0);
+    g_renderDevice->SetRenderTarget(shadowMaterial.texture, 0, 0, 0);
     ColorF white(1.0f, 1.0f, 1.0f, 1.0f);
     g_renderDevice->SetClearColor(white);
     if (g_renderDevice->BeginScene()) {
@@ -814,7 +814,7 @@ void ParallelShadow::RenderToTexture(ModelObject* lead)
         g_renderDevice->SetWorldMatrix(g_shadowCarWorld.m, 0);
         g_renderDevice->SetCameraMatrix(g_shadowView.m, 0);
         g_renderDevice->SetOrtho(proj.m, 1.0f, 1.0f, 100.0f, 1);
-        g_renderDevice->SetMaterial(&spriteB);
+        g_renderDevice->SetMaterial(&casterMaterial);
         DrawCaster(lead);
         for (int i = 0; i < 4; i++) {
             if (casters[i]) {

@@ -15,7 +15,7 @@ How a race starts, runs and ends, and how the numbers on the screen are made. Th
 | Damage | on | off | host's option | from the file |
 | Several local players | up to 6, one after the other | no | no | no |
 
-`Player::roundState` says what a player is: 0 human, 1 computer driver on the track, 2 ghost, 3 computer driver with computed times only.
+`Player::kind` says what a player is: 0 human, 1 computer driver on the track, 2 ghost, 3 computer driver with computed times only.
 
 ## Start
 
@@ -49,7 +49,7 @@ Network start: every client sends state 5 after 10 frames. When all active playe
 
 ## Splits, laps and the finish
 
-`Car::UpdateCheckpoints` in [car_checkpoints.cpp](../../src/car_checkpoints.cpp), every 4 ms step for local and computer cars. The gates are the split objects of the
+`Car::UpdateSplits` in [car_checkpoints.cpp](../../src/car_checkpoints.cpp), every 4 ms step for local and computer cars. The gates are the split objects of the
 stage; `splitsPerLap` is their number (10 in the shipped stages (inferred): the HUD and the computed times assume 10).
 
     gate = passed % splitsPerLap ; total = laps * splitsPerLap
@@ -72,7 +72,7 @@ faster than x one of 0x2c-0x2e, faster than y one of 0x26-0x2b, else one of 0x22
 
 ## Reset to the track
 
-Reset points come from `data/reset<N>.bin` of the track ([stage-data.md](../formats/stage-data.md)); the source calls them `Checkpoint`. Once per frame `EndFrame` finds the nearest one;
+Reset points come from `data/reset<N>.bin` of the track ([stage-data.md](../formats/stage-data.md)); `ResetPoint` in the source. Once per frame `EndFrame` finds the nearest one;
 if it is closer than 10 m it becomes the car's current point, and `distance to finish = track length - point.distance`.
 
 **By button:** race running, `time >= 1000`, speed² <= 1.0, not in a replay.

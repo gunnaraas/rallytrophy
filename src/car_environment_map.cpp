@@ -74,12 +74,13 @@ static DrawContext s_context;       // 0x508dc8
 // SYMBOL: _$E19
 
 // FUNCTION: RALLYTROPHY 0x459270
+// SYMBOL: ?DrawEnvironmentMap@Car@@QAEXPAVCamera@@PAVDrawContext@@@Z
 // 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 // 2026-12-18 (iteration 267): the view is the Camera Car::DrawCar passes (was ViewManager*; only local / world are read). Old line:
 #if 0
 void Car::Draw459270(ViewManager* view, DrawContext* context)
 #endif
-void Car::Draw459270(Camera* view, DrawContext* context)
+void Car::DrawEnvironmentMap(Camera* view, DrawContext* context)
 {
     if (!cubeMap) {
         return;
@@ -99,8 +100,8 @@ void Car::Draw459270(Camera* view, DrawContext* context)
     lv.world = view->world;
     // 2026-12-24 (iteration 341): the point is the middle of the body's box, and the volatile read of the body is gone. Previous lines: commit 14e29c31.
     Vec3 p;
-    p = body->boundsA.a;
-    p += body->boundsA.b;
+    p = body->ownBounds.min;
+    p += body->ownBounds.max;
     const float* trans = &body->position.x;
     const float* mat = body->local.m;
     const float* in = (const float*)&p;
@@ -133,8 +134,8 @@ void Car::Draw459270(Camera* view, DrawContext* context)
     }
     cubeMapDraws = frame + 1;
     Texture* target = cubeMap;
-    if (target->unk50 == 0) {
-        target->unk50 = 1;
+    if (target->contentsValid == 0) {
+        target->contentsValid = 1;
         start = 0;
         count = 1;
     }

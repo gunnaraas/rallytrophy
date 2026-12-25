@@ -3,7 +3,7 @@ import collections
 
 from common import Cursor, Report, run
 
-Node = collections.namedtuple("Node", "position width unk28 offset")
+Node = collections.namedtuple("Node", "position halfWidth heading offset")
 Segment = collections.namedtuple("Segment", "brakingAllowed curve control0 control1 offsetControl0 offsetControl1")
 
 
@@ -20,7 +20,7 @@ def _check(asset, data, report):
     report.expect(len(nodes) == len(segments), "%d nodes, %d segments" % (len(nodes), len(segments)))
     for i, n in enumerate(nodes):
         report.finite(n.position + n[1:], "node %d" % i)
-        report.expect(2.0 <= n.width <= 7.1, "node %d: width %r" % (i, n.width))
+        report.expect(2.0 <= n.halfWidth <= 7.1, "node %d: halfWidth %r" % (i, n.halfWidth))
     for i, s in enumerate(segments):
         report.finite(s.control0 + s.control1 + (s.curve, s.offsetControl0, s.offsetControl1), "segment %d" % i)
         report.odd_flags += s.brakingAllowed not in (0, 1)

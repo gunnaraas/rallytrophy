@@ -44,7 +44,7 @@ public:
     void ToggleNameTags();               // 0x458a90: toggles DAT_0050130c
     void ToggleGauges();               // 0x458aa0: toggles DAT_00501310 (HUD gauges)
     void RequestReset();               // 0x458ab0: reset button
-    void StepFollowedPlayer(int step);       // 0x458ac0: +1 / -1
+    void RequestGearStep(int step);          // 0x458ac0: +1 / -1; in a replay the next / previous car
     void UpdateDemo();               // 0x458ad0 (replay)
     void Update(Car* car, int dt, int flag); // 0x458b30
     void ShiftGears(Car* car, float dt); // 0x4590d0: gear shifts of the human path
@@ -64,7 +64,7 @@ public:
     int resetButton;                   // 0x30
     int gearRequest;                   // 0x34: -10 = none
     // 2026-12-24 (iteration 342): the digital left / right step: it also goes to ShiftBy as the gear step.
-    int step;                          // 0x38: followed-player step requested this frame
+    int step;                          // 0x38: gear step requested this frame; in a replay the step of the followed car
     float unk3c;                       // 0x3c: 1.0
     float throttle;                    // 0x40
     float brake;                       // 0x44
@@ -81,10 +81,10 @@ public:
 #endif
     ControllerInput* device;                  // 0x64: deleted by the destructor (never assigned here)
     float feedback;                    // 0x68: force-feedback intensity 0..1
-    ForceEffect* effect6c;             // 0x6c
-    ForceEffect* effect70;             // 0x70
-    ForceEffect* effect74;             // 0x74
-    ForceEffect* effect78;             // 0x78
+    ForceEffect* springEffect;         // 0x6c
+    ForceEffect* frictionEffect;       // 0x70
+    ForceEffect* rumbleEffect;         // 0x74
+    ForceEffect* slowRumbleEffect;     // 0x78
 };
 
 #endif

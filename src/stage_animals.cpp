@@ -349,11 +349,11 @@ void Stage::Load()
                     Vec3 mid = prop.a;
                     mid += prop.b;
                     mid *= 0.5f;
-                    Checkpoint* cp = NearestCheckpoint(&mid, 0);
+                    ResetPoint* cp = NearestResetPoint(&mid, 0);
                     if (cp) {
                         float dx = prop.b.x - prop.a.x;
                         float dz = prop.b.z - prop.a.z;
-                        prop.checkpoint = cp->index;
+                        prop.resetPoint = cp->index;
                         prop.available = 1;
                         dx = (float)sqrt(dz * dz + dx * dx);
                         prop.length = dx;
@@ -380,7 +380,7 @@ void Stage::Load()
                 delete m.objects[k];
             }
             SetLoop(a, 1);
-            a->owner->id = 0x7f;
+            a->owner->lightMask = 0x7f;
             MeshNode* mesh = a->owner->meshes.At(0);
             for (unsigned i = 0; i < mesh->chunks.size(); i++)
                 mesh->chunks[i]->material->materialSources |= 4;
@@ -630,8 +630,8 @@ tail:
         b = animalPosition;
         a.y += kGroundProbe;
         b.y += kGroundProbe;
-        a += animalDir * obj->boundsA.b.z;
-        b += animalDir * obj->boundsA.a.z;
+        a += animalDir * obj->ownBounds.max.z;
+        b += animalDir * obj->ownBounds.min.z;
         Vec3 frontNormal;
         Vec3 backNormal;
         // 2026-12-14 (iteration 189): -2.0f as the pooled literal (was the static DAT_004e13fc) so DAT_004e13f8 loads first as the original; sizes unchanged.

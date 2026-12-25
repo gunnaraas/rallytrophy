@@ -27,25 +27,27 @@ public:
     int head;                          // 0xa4
 };
 
-struct TimedEntry {
-    int ptr;
-    float key;
+// 2026-12-24 (iteration 348): was TimedEntry (an entry of these lists with its distance). Previous lines: commit 136fa465.
+struct NearbyEntry {
+    int entry;
+    float distance;
 };
 
 // 2026-12-24 (iteration 341): GrowArray was the DrawContext (its `roots`, an Array<SceneNode*> at +0x124). Previous lines: commit 14e29c31.
 class DrawContext;
 
-class TimedLists {
+// 2026-12-24 (iteration 348): was TimedLists (the things near a grid cell (Stage::FillCells); nothing in it is a time). Previous lines: commit 136fa465.
+class NearbyLists {
 public:
-    TimedLists();                      // 0x40b8d0
-    ~TimedLists();                     // 0x40b930
+    NearbyLists();                      // 0x40b8d0
+    ~NearbyLists();                     // 0x40b930
     void Collect(DrawContext* out);    // 0x40b9b0
-    void InsertA(int ptr, float key);  // 0x40bb40
-    void InsertB(int ptr, float key);  // 0x40bd30
-    void PushC(int v);                 // 0x40bf20
-    void PushD(int v);                 // 0x40c0d0
-    void PushE(int v);                 // 0x40c280
-    std::vector<TimedEntry> a, b;      // 0x00, 0x10
-    std::vector<int> c, d, e;          // 0x20, 0x30, 0x40
+    void InsertObject(int ptr, float key); // 0x40bb40
+    void InsertBlock(int ptr, float key); // 0x40bd30
+    void AddColModel(int v);           // 0x40bf20
+    void AddResetPoint(int v);         // 0x40c0d0
+    void AddPaceNote(int v);           // 0x40c280
+    std::vector<NearbyEntry> objects, blocks; // 0x00, 0x10
+    std::vector<int> colModels, resetPoints, paceNotes; // 0x20, 0x30, 0x40
 };
 #endif

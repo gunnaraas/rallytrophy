@@ -643,6 +643,7 @@ inline void SetViewPerspective(RenderDevice* device, float z, float x, float y)
 // forward) of RaceMode::Update, the camera / draw passes, the per-state menus (7 waiting, 2 replay bar, 1 in-game menu,
 // 9 pause, 3-6 results, 8 awards, 10 too far behind, 11 name entry) and the F12 screenshot; it returns the menus' result (1 go on,
 // -1 / -2 restart / leave). demo = 1 plays the car's recorded replay instead of driving.
+// 2026-12-25 (iteration 350): state 10 is game over (not qualified, or the game over confirmed), 11 the slot for saving the replay.
 // 2026-12-23 (iteration 320): EXACT (3512 -> 0, 5668 -> 5672 bytes). Previous lines: commit ec81b350. What did it:
 // - Scratch rotor: the time test, the `frozen` argument, SetRetired's arguments, `local->car` and the `unk54 = 1` store used one rotor turn
 //   that the original does not; read through accessors they become webs (raw 156 -> 21 lines, jump targets masked). LocalPlayer() at
@@ -963,14 +964,14 @@ int RaceSession::RaceLoop(int demo)
 #if 0
                 mode->DrawShadows((int)ctx, v);
 #endif
-                mode->DrawShadows(ctx, v);
+                mode->UpdateCarLighting(ctx, v);
                 // 2026-12-19 (iteration 276): the RenderDevice (previous line `ctx->FUN_004b8160(DEVICE, v);`: commit bed2c18).
                 ctx->DrawViews(g_renderDevice, v);
                 // 2026-12-18 (iteration 267): the context and the camera are passed typed. Old line:
 #if 0
                 mode->DrawLights((int)ctx, (int)v);
 #endif
-                mode->DrawLights(ctx, v);
+                mode->DrawCarShadows(ctx, v);
                 mode->DrawNameTags(v);   // 2026-12-15 (iteration 236): was `(Camera*)v`
                 // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Slot44(1);`: commit 495f1c4).
                 g_renderDevice->ResetWorldMatrix(1);
@@ -983,7 +984,7 @@ int RaceSession::RaceLoop(int demo)
                 // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Slot42(4);`: commit 495f1c4).
                 g_renderDevice->SetDepthFunc(DEPTH_LESS_EQUAL);
                 // 2026-12-19 (iteration 276): the RenderDevice (previous line `ctx->FUN_004b82f0(DEVICE, v);`: commit bed2c18).
-                ctx->BeginQueue(g_renderDevice, v);
+                ctx->FlushDrawLast(g_renderDevice, v);
                 // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Slot32(3);`: commit 495f1c4).
                 g_renderDevice->Flush(3);
                 // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->SetRenderState(5, 0);`: commit 495f1c4).
@@ -1029,7 +1030,7 @@ int RaceSession::RaceLoop(int demo)
                 g_debugOverlay.DrawDebugText(text, 0, 0);
                 g_debugOverlay.EmptyStub();
                 // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Slot4();`: commit 495f1c4).
-                g_renderDevice->vf04();
+                g_renderDevice->GetStatistics();
                 if (state) {
                     switch (state) {
                     case 7:

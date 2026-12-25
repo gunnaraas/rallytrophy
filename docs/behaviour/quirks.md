@@ -27,14 +27,14 @@ What the program does that its authors hardly meant, or that a reader does not e
 |---|---|
 | When the brake of a wheel is fully damaged, its steering is not damaged any more: both are inside `if (brakeDamage < 1)` | [car_damage.cpp](../../src/car_damage.cpp) `ProcessContacts` |
 | Bending the body compares the bits of a squared distance, as a whole number, with a `float`. The test "outside the inner radius" is so nearly always true, and the falloff formula runs inside it too, with `t` up to 1.07. The dent is at most 1.4 % weaker | [mesh_model.cpp](../../src/mesh_model.cpp) `MeshModel::Push`: `*(int*)&dist2 > innerSq` |
-| The right window counts as newly broken, with sound, at every hard contact on that side; the other three compare with the texture in use first | [car_damage.cpp](../../src/car_damage.cpp) `ProcessContacts`, `lamp3` |
+| The right window counts as newly broken, with sound, at every hard contact on that side; the other three compare with the texture in use first | [car_damage.cpp](../../src/car_damage.cpp) `ProcessContacts`, `windowRight` |
 
 ## Computer drivers
 
 | What | Where |
 |---|---|
 | Vector times matrix uses the address of the matrix instead of its contents, so the turned direction is meaningless | [scene_transform.cpp](../../src/scene_transform.cpp) `operator*(Vec3, SceneTransform)`, used by [ai_obstacles.cpp](../../src/ai_obstacles.cpp) |
-| `idx` is never set if no corner is better than the start value | [ai_obstacles.cpp](../../src/ai_obstacles.cpp) `ObstacleSideDistance` |
+| `idx` is never set if no corner is better than the start value | [ai_obstacles.cpp](../../src/ai_obstacles.cpp) `ObstacleSideDeviation` |
 | Four angles can stay unset | same file, `AvoidObstacles` |
 | Never reset for driving on an illegal surface: the test is `stuckState == 4000`, the state is 4 | [ai_driver.cpp](../../src/ai_driver.cpp) `UpdateStuckState`; the player's version in [car_checkpoints.cpp](../../src/car_checkpoints.cpp) is right |
 | Wander gets a new target only on exact equality | [ai_driver.cpp](../../src/ai_driver.cpp) `UpdateWander` |
@@ -114,23 +114,3 @@ What the program does that its authors hardly meant, or that a reader does not e
 | Lengths, player numbers and indexes in messages are not checked | [net_session.cpp](../../src/net_session.cpp) |
 | Clock correction gives steps shorter than 4 ms | [net_race.cpp](../../src/net_race.cpp) |
 | A negative clock correction smaller than `dt` is first applied with the wrong sign: `dt` grows and the remainder doubles each frame until it reaches `dt`, then it is taken off at once | [net_race.cpp](../../src/net_race.cpp) `NetRace::Update` |
-
-## Misleading names
-
-| Name | What it really is |
-|---|---|
-| `Force 64-bit precision` in [fpu_control.cpp](../../src/fpu_control.cpp) and [fpu_control.h](../../include/fpu_control.h) | sets 24-bit precision |
-| `Player::roundState` | the kind of player: 0 human, 1 computer driver on the track, 2 ghost, 3 computer driver who exists only in the results (from the constructors in [player.cpp](../../src/player.cpp)) |
-| `airborne` in `Car` | the body touches the stage |
-| `Wheel::touching` | the wheel is driven |
-| `CarInput::StepFollowedPlayer` | gear up or down: the value goes to `Drivetrain::ShiftBy` |
-| `reactionTorque` in `Drivetrain` | the inertia of the engine and gears seen by the wheels |
-| `compress` of a spring | distance from the top; large = extended |
-| `lamp0` to `lamp3` in `Car` | front, rear, left and right window; the texture changes when they break |
-| `up` in `CarBody` | the centre of mass in car axes |
-| `RaceMode::DrawShadows`, `DrawLights` | the first updates light and shadow targets, the second draws the simple shadows |
-| `EnableTyreTracks`, `Car::tracks` | switch tracks, effects and contacts off |
-| `BeginQueue` | draws the queue |
-| `Checkpoint` | a reset point; the timed gates are `Stage::splits` |
-| `speedSq` in `Car` | the highest squared speed so far |
-| `eye`, `look` in `ViewManager` | the point looked at, the position of the camera |

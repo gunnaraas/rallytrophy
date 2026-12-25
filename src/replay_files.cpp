@@ -95,7 +95,7 @@ struct CarRecord {
     float maxSpeed;
     int splitTimes[90];
     int results[10];
-    int resultCount, stagePlace, bestLapTime, startSlot;
+    int resultCount, stagePlace, timeDifference, startSlot;
 };
 // 2026-12-16 (iteration 247): ReplayCar is Player (include/unk_481390.h: ctors 0x4909b0 / 0x490b90, ReadSetup = SetName 0x490fb0, Finish = CreateCar 0x491130,
 // Body() = car; blk = splitTimes[1..90], id = bestLapTime 0x1a14, blk2 = results, unk1a6c = startSlot). Old text:
@@ -265,7 +265,7 @@ bool ReplayFiles::Load(int index)
                     car->results[j] = rec.r.results[j];
                 car->resultCount = rec.r.resultCount;
                 car->stagePlace = rec.r.stagePlace;
-                car->bestLapTime = rec.r.bestLapTime;
+                car->timeDifference = rec.r.timeDifference;
                 car->startSlot = rec.r.startSlot;
                 car->CreateCar();
                 race->AddPlayer(car);
@@ -410,7 +410,7 @@ void ReplayFiles::WriteState(Player* p, File* f)
     // 2026-12-24 (iteration 344): Player's accessor: its result is copied as a float, as in SaveGame::SaveStats (was the member in parentheses). Previous lines: commit fe3d8011.
     rec.d = p->GetMaxSpeed();
     rec.g = p->stagePlace;
-    rec.h = p->bestLapTime;
+    rec.h = p->timeDifference;
     rec.i = p->startSlot;
     rec.size = 0x1d4;
     f->Write(&rec, 0x1d4);

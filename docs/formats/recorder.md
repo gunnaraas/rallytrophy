@@ -28,7 +28,7 @@ Purpose: the drive of one car as samples. `Push` 0x4013c0, `Save` 0x401920, `Wri
 | 0x36 | float[3] | angMom | angular momentum, kg m²/s |
 | 0x42 | u8[4] | compression | way of the spring from its rest place, 0..1 of the longest way, times 255. Wheels: front left, front right, rear right, rear left (so in all tables of 4) |
 | 0x46 | s16[4] | spin | turning speed of the wheel, rad/s times 255, -32767..32767 |
-| 0x4e | s16[4] | load | speed of the spring, m/s times 255, -32767..32767 (the name in the source is misleading: it is `spring[i].vel`) |
+| 0x4e | s16[4] | springVelocity | speed of the spring (`spring[i].vel`), m/s times 255, -32767..32767 |
 | 0x56 | u8 | shiftProgress | movement of the driver's arm while shifting, 0..1 times 255; otherwise 0 |
 | 0x57 | u8 | remoteMask | network play: bit (startSlot - 1) for each other player whose data came too late at this moment; else 0 |
 | 0x58 | i32 | ghostTime | ms, when the car became see-through; it stays so for 5000 ms |
@@ -54,10 +54,10 @@ Purpose: setup and damage of a car between stages. 0x8c bytes, then three buffer
 | 0x34 | float[4] | brakeDamage | |
 | 0x44 | float | gearboxDamage | |
 | 0x48 | u8[0x1c] | unk48 | not used |
-| 0x64 | u8[4] | lamps | **windows**, 1 = broken: front, back, left, right (the name in the source is misleading) |
+| 0x64 | u8[4] | windowBroken | windows, 1 = broken: front, back, left, right |
 | 0x68 | u8, u8 | trunkLoose, hoodLoose | 0 or 1 |
-| 0x6a | u8[3], u8[3] | lightsA, lightsB | 1 = broken: headlights left, right |
-| 0x70 | u8[2], u8[2] | lights2A, lights2B | 1 = broken: brake lights, reversing lights |
+| 0x6a | u8[3], u8[3] | frontLeftBroken, frontRightBroken | 1 = broken: headlights left, right |
+| 0x70 | u8[2], u8[2] | brakeBroken, reverseBroken | 1 = broken: brake lights, reversing lights |
 | 0x74 | i32[3] | floatCount | number of floats in each buffer: body, trunk, hood; 0 = not dented |
 | 0x80 | u32[3] | buffer | pointers of the running program; ignore them, write 0 |
 | 0x8c | float[floatCount[0] + [1] + [2]] | | the dents of the body, trunk and hood meshes, in this order |

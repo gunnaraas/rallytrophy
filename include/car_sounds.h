@@ -80,7 +80,7 @@ struct SoundVelocity : Vec3 {
 // 2026-12-24 (iteration 343): CarSoundView was the Car. Previous lines: commit 8124cf5a.
 
 float SoundRangeFade(float x, const SoundRange* r, float fade, int lowSide, int highSide); // 0x468410
-float SoundCurveA(float x, const SampleHolder* c);   // 0x4684b0
-float SoundCurveB(float x, const SampleHolder* c);   // 0x468500
+float SoundVolumeCurve(float x, const SampleHolder* c);   // 0x4684b0
+float SoundPitchCurve(float x, const SampleHolder* c);   // 0x468500
 
 #endif

@@ -341,7 +341,7 @@ void Car::LoadTyreDynamics(int value)
     char cStiffness[] = "Dyn00CStiffness";
     char zFriction[] = "Dyn00ZFriction";
     char xFriction[] = "Dyn00XFriction";
-    const TyreSurface* scale = (TyreSurface*)&mat1500[value];
+    const TyreSurface* scale = (TyreSurface*)&tireSets[value];
     for (int i = 0; i < 30; i++) {
         int tens = i / 10;
         int ones = i % 10;
@@ -408,10 +408,10 @@ void Car::SetSuspensionPreset(int value)
     SetRestLength(spring[1], frontRest[setup[2]]);
     SetRestLength(spring[2], rearRest[setup[2]]);
     SetRestLength(spring[3], rearRest[setup[2]]);
-    ApplyWheel(0);
-    ApplyWheel(1);
-    ApplyWheel(2);
-    ApplyWheel(3);
+    ApplyWheelDamage(0);
+    ApplyWheelDamage(1);
+    ApplyWheelDamage(2);
+    ApplyWheelDamage(3);
 }
 
 // original: FUN_00466590
@@ -444,8 +444,8 @@ void Car::SetSteeringPreset(int value)
 {
     float scale[5] = { 0.75f, 0.875f, 1.0f, 1.125f, 1.25f };
     setup[4] = value;
-    lockLeft = tireTurnAngleIn * scale[value];
-    lockRight = tireTurnAngleOut * scale[value];
+    lockIn = tireTurnAngleIn * scale[value];
+    lockOut = tireTurnAngleOut * scale[value];
 }
 
 // Module end: guard-bit initialiser of the STL header statics and its atexit registration.

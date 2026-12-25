@@ -18,7 +18,7 @@ public:
 #endif
     void CullViews(class RenderDevice* device, class Camera* view); // 0x4b7c80 (ret 8; never reads the view)
     void DrawViews(class RenderDevice* device, class Camera* view); // 0x4b8160
-    void BeginQueue(class RenderDevice* device, class Camera* view); // 0x4b82f0 (never reads the view)
+    void FlushDrawLast(class RenderDevice* device, class Camera* view); // 0x4b82f0 (never reads the view)
     void StampVisible();                                // 0x4b8340
     void ClearViews() { roots.Clear(); }
     Array<SceneNode*> roots;                        // 0x124

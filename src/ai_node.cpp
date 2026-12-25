@@ -8,8 +8,8 @@
 AiNode::AiNode()
 {
     unk1c = 200;
-    width = 4.25f;
-    unk28 = 0;
+    halfWidth = 4.25f;
+    heading = 0;
     offset = 0;
 }
 

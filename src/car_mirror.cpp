@@ -116,9 +116,9 @@ void Car::SetupMirrorCamera(ViewManager* view)
     s_view.nearPlane = 1.0f;
     s_view.farPlane = 100.0f;
     CarBody* body = this->body;
-    Vec3 eye = body->boundsA.c;
-    eye.z = body->boundsA.b.z;
-    eye.y = body->boundsA.b.y * 0.85f + body->world.m[17] * 0.15f;
+    Vec3 eye = body->ownBounds.center;
+    eye.z = body->ownBounds.max.z;
+    eye.y = body->ownBounds.max.y * 0.85f + body->world.m[17] * 0.15f;
     const float* matrix = body->world.m;
     const float* point = (const float*)&eye;
     MIRROR_TRANSFORM();
@@ -183,7 +183,7 @@ int Car::CanSee(CarBody* body)
     if (g_options.mirrorEnabled && g_race.replaySpeed && !(body->flags & 3)) {
         // 2026-12-20 (iteration 283): ViewFrustum::TestSphere (previous line
         // `if (((MirrorFrustum*)&s_frustum)->TestSphere(&body->boundsA, body->world.m)) {`: commit 6fad110).
-        if (s_frustum.TestSphere(&body->boundsA, body->world.m)) {
+        if (s_frustum.TestSphere(&body->ownBounds, body->world.m)) {
             visible = 1;
         }
     }
@@ -205,9 +205,9 @@ void Car::DrawMirror(float dt)
     s_view.fov = 1.5707964f;
     s_view.nearPlane = 1.0f;
     s_view.farPlane = 100.0f;
-    Vec3 eye = body->boundsA.c;
-    eye.z = body->boundsA.b.z;
-    eye.y = body->boundsA.b.y * 0.85f + body->world.m[17] * 0.15f;
+    Vec3 eye = body->ownBounds.center;
+    eye.z = body->ownBounds.max.z;
+    eye.y = body->ownBounds.max.y * 0.85f + body->world.m[17] * 0.15f;
     const float* matrix = body->world.m;
     const float* point = (const float*)&eye;
     float* result = &s_view.position.x;
@@ -291,7 +291,7 @@ void Car::DrawMirror(float dt)
 #if 0
     DAT_00501450->DrawShadowsExcept((int)&s_context, &s_view, this);
 #endif
-    g_race.netRace->DrawShadowsExcept(&s_context, &s_view, (Car*)this);
+    g_race.netRace->UpdateCarLightingExcept(&s_context, &s_view, (Car*)this);
     // 2026-12-19 (iteration 276): the RenderDevice (previous line `stageRef.stage->RenderSky((RaceDeviceSlots*)DAT_0056b0ac, &s_view);`: commit bed2c18).
     stageRef.stage->RenderSky(g_renderDevice, &s_view);
     // 2026-12-19 (iteration 276): the RenderDevice (previous line `s_context.FUN_004b8160((RaceDeviceSlots*)DAT_0056b0ac, &s_view);`: commit bed2c18).
@@ -300,7 +300,7 @@ void Car::DrawMirror(float dt)
 #if 0
     DAT_00501450->DrawLightsExcept((int)&s_context, (int)&s_view, this);
 #endif
-    g_race.netRace->DrawLightsExcept(&s_context, &s_view, this);
+    g_race.netRace->DrawCarShadowsExcept(&s_context, &s_view, this);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `device = (RaceDeviceSlots*)DAT_0056b0ac;`: commit f85f30c).
     device = g_renderDevice;
     device->SetRenderState(RS_CULL_MODE, CULL_CLOCKWISE);

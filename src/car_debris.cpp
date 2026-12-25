@@ -20,18 +20,18 @@ static const float kSpriteCell = 0.03125f;   // 0x004e225c
 #include "float_to_int.h"
 
 // FUNCTION: RALLYTROPHY 0x47b4c0
-CarEmitterC::CarEmitterC()
+CarSparks::CarSparks()
 {
     budget = 0.0f;
     SetBaked(1);
-    boundsA.flags |= 2; // 2026-12-15 (iteration 237): SceneNode::boundsA.flags (Effect::flags 0xcc)
+    ownBounds.flags |= 2; // 2026-12-15 (iteration 237): SceneNode::boundsA.flags (Effect::flags 0xcc)
 }
 
 // FUNCTION: RALLYTROPHY 0x47b530
-// SYMBOL: ??_GCarEmitterC@@UAEPAXI@Z
+// SYMBOL: ??_GCarSparks@@UAEPAXI@Z
 
 // FUNCTION: RALLYTROPHY 0x47b550
-CarEmitterC::~CarEmitterC()
+CarSparks::~CarSparks()
 {
 }
 
@@ -48,22 +48,22 @@ static __forceinline void AddTo(Vec3& a, const Vec3& b)
 // original: FUN_0047b560
 // Evidence: ev_27a2d8ad32636283d00b95ea2b308f322150e36a81c01426369e98981315993d
 // Ages, moves and recycles the particles under gravity; keeps their bounding box.
-void CarEmitterC::Update(float dt)
+void CarSparks::Update(float dt)
 {
     float g = dt * -6.81f;
     Particle* p = particles;
     particles = 0;
     if (p != 0) {
         // 2026-12-15 (iteration 237): boundsA.a / .b are the particle box (Effect::boxMin / boxMax with the SceneNode base)
-        boundsA.a.x = p->position.x;
-        boundsA.a.y = p->position.y;
-        boundsA.a.z = p->position.z;
-        boundsA.b.x = p->position.x;
-        boundsA.b.y = p->position.y;
-        boundsA.b.z = p->position.z;
+        ownBounds.min.x = p->position.x;
+        ownBounds.min.y = p->position.y;
+        ownBounds.min.z = p->position.z;
+        ownBounds.max.x = p->position.x;
+        ownBounds.max.y = p->position.y;
+        ownBounds.max.z = p->position.z;
     } else {
-        boundsA.a.x = boundsA.a.y = boundsA.a.z = 0;
-        boundsA.b.x = boundsA.b.y = boundsA.b.z = 0;
+        ownBounds.min.x = ownBounds.min.y = ownBounds.min.z = 0;
+        ownBounds.max.x = ownBounds.max.y = ownBounds.max.z = 0;
     }
     while (p != 0) {
         Particle* next = p->next;
@@ -71,20 +71,20 @@ void CarEmitterC::Update(float dt)
             ((BYTE*)&p->color)[3] = (BYTE)FloatToInt((1.0f - p->age / p->lifetime) * p->alphaScale * 255.0f);
             p->age = dt + p->age;
             AddTo(p->position, p->velocity * dt);
-            if (p->position.x > boundsA.b.x) {
-                boundsA.b.x = p->position.x;
-            } else if (p->position.x < boundsA.a.x) {
-                boundsA.a.x = p->position.x;
+            if (p->position.x > ownBounds.max.x) {
+                ownBounds.max.x = p->position.x;
+            } else if (p->position.x < ownBounds.min.x) {
+                ownBounds.min.x = p->position.x;
             }
-            if (p->position.y > boundsA.b.y) {
-                boundsA.b.y = p->position.y;
-            } else if (p->position.y < boundsA.a.y) {
-                boundsA.a.y = p->position.y;
+            if (p->position.y > ownBounds.max.y) {
+                ownBounds.max.y = p->position.y;
+            } else if (p->position.y < ownBounds.min.y) {
+                ownBounds.min.y = p->position.y;
             }
-            if (p->position.z > boundsA.b.z) {
-                boundsA.b.z = p->position.z;
-            } else if (p->position.z < boundsA.a.z) {
-                boundsA.a.z = p->position.z;
+            if (p->position.z > ownBounds.max.z) {
+                ownBounds.max.z = p->position.z;
+            } else if (p->position.z < ownBounds.min.z) {
+                ownBounds.min.z = p->position.z;
             }
             p->next = particles;
             particles = p;
@@ -139,8 +139,8 @@ inline void Set(Vec3& a, const Vec3& b)
 
 // The camera lens as a matrix: the constructor copies the rotation rows and w, SetPos the position
 // (built by a constructor, so the EH state store follows the copy as in the original).
-struct LensMat : SceneTransform {
-    __forceinline LensMat(const Camera* camera)
+struct PreviousCameraMatrix : SceneTransform {
+    __forceinline PreviousCameraMatrix(const Camera* camera)
     {
         m[0] = camera->previous.m[0];
         m[1] = camera->previous.m[1];
@@ -159,9 +159,9 @@ struct LensMat : SceneTransform {
 };
 
 // fakematch: helper so the lens scale stays on the x87 stack across the ?: arms
-static __forceinline float LensView(const Camera* camera, SceneTransform& cam)
+static __forceinline float PreviousCameraView(const Camera* camera, SceneTransform& cam)
 {
-    LensMat lens(camera);
+    PreviousCameraMatrix lens(camera);
     lens.position = camera->previousPosition;
     cam.SetInverseOf(lens);
     // chained x, z, y like the original (VC6 re-associates the one-line form)
@@ -186,7 +186,7 @@ static __forceinline float LensView(const Camera* camera, SceneTransform& cam)
 // Why it matches: the lens is constructor-built (EH state after the copy); the rest is fakematch steering of VC6 operand ranks.
 // Draws every live particle as a streak (a quad stretched along its screen-space velocity).
 // History: analysis/history/car_debris.md
-void CarEmitterC::Render(RenderDevice* device, Camera* camera)
+void CarSparks::Render(RenderDevice* device, Camera* camera)
 {
     if (texture == 0 || particles == 0) {
         return;
@@ -212,7 +212,7 @@ void CarEmitterC::Render(RenderDevice* device, Camera* camera)
     v[1].u = v[2].u = v[3].u + kSpriteCell;
     v[2].v = v[3].v = v[1].v + kSpriteCell;
     const float* view = (const float*)device->GetViewMatrix();
-    const float* viewB = device->GetMatrixB();
+    const float* viewB = device->GetCameraToWorldMatrix();
     SceneTransform cam;
     float scale;
 #if 0 // 2026-12-15 (iteration 233): ViewMat is SceneTransform
@@ -221,7 +221,7 @@ void CarEmitterC::Render(RenderDevice* device, Camera* camera)
 #if 0 // 2026-12-15 (iteration 236): the camera class names hasLens hasPrevious (include/view_object.h)
     float k = 0.03f / (camera->hasLens ? (scale = LensView(camera, cam)) : (cam = *(const SceneTransform*)view, scale = 1.0f)); // fakematch: scale assigned inside ?: arms
 #endif
-    float k = 0.03f / (camera->hasPrevious ? (scale = LensView(camera, cam)) : (cam = *(const SceneTransform*)view, scale = 1.0f)); // fakematch: scale assigned inside ?: arms
+    float k = 0.03f / (camera->hasPrevious ? (scale = PreviousCameraView(camera, cam)) : (cam = *(const SceneTransform*)view, scale = 1.0f)); // fakematch: scale assigned inside ?: arms
     int nearZ = *(int*)&camera->nearPlane;
     int farZ = *(int*)&camera->farPlane;
     for (; p; p = p->next) {
@@ -289,7 +289,7 @@ void CarEmitterC::Render(RenderDevice* device, Camera* camera)
 // original: FUN_0047bf80
 // Evidence: ev_6cd376f8f02dfcb4c7be8fbd57457638b3627275747285be1ae683443bd1619c
 // Sets up the emission frame (two axes perpendicular to dir) and emits the first two particles.
-void CarEmitterC::Emit(const Vec3* pos, const Vec3* d, float scale, float age)
+void CarSparks::Emit(const Vec3* pos, const Vec3* d, float scale, float age)
 {
     // The integer is dead before the cross products reuse this destination slot.
     union { float* pointer; int integer; } scratch;
@@ -358,7 +358,7 @@ static __forceinline void AddToViaLocals(Vec3& a, const Vec3& b)
 // Lifetime store before Set(p->position, origin); the first sideways add goes through AddToViaLocals, the second
 // is plain Vec3::operator+=.
 // History: analysis/history/car_debris.md
-void CarEmitterC::SpawnOne(float cost, float scale, float age)
+void CarSparks::SpawnOne(float cost, float scale, float age)
 {
     if (!(budget > 0.0f)) {
         return;

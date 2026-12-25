@@ -98,7 +98,7 @@ float Car::SunFactor(DrawContext* context)
         const float* matrix;
         float* result;
         matrix = body->world.m;
-        point = &body->boundsA.c.x;
+        point = &body->ownBounds.center.x;
         result = (float*)&p;
         SUN_TRANSFORM();
     }
@@ -111,7 +111,7 @@ float Car::SunFactor(DrawContext* context)
     const SceneVertex* hitC;
     for (int m = 0; m < context->roots.m_count; m++) {
         ModelObject* model = (ModelObject*)context->roots.m_data[m];
-        if (model->type != 1 || !(model->flags & 4) || !(model->boundsA.flags & 1)) {
+        if (model->type != 1 || !(model->flags & 4) || !(model->ownBounds.flags & 1)) {
             continue;
         }
         MeshTriangleCache* cache = model->triangleCache;
@@ -119,11 +119,11 @@ float Car::SunFactor(DrawContext* context)
         if (!cache) {
             continue;
         }
-        const Vec3& center = model->boundsA.c;
+        const Vec3& center = model->ownBounds.center;
         float dx = p.x - center.x;
         float dz = p.z - center.z;
         float dist = dx * dx + dz * dz;
-        float r = model->boundsA.d;
+        float r = model->ownBounds.radius;
         float r2 = r * r;
         if (*(int*)&dist > *(int*)&r2) {
             continue;

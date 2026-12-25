@@ -32,15 +32,15 @@
 // ---- Group A1 ----
 // Layout constants of the constructor (the original reads each from .rdata; sums are not folded).
 // 2026-12-24 (iteration 345): the constants of this file in the order the original has them in .rdata (0x4e17d8..0x4e17fc). Previous lines: commit e4b59d99.
-static const float A3_TOP = 262.0f;          // 0x4e17d8: first row y
-static const float A3_PITCH = 42.0f;         // 0x4e17dc: row pitch
-static const float A4_TITLE_X = 54.0f;   // 0x4e17e0
-static const float A4_TITLE_Y = 142.0f;  // 0x4e17e4
-static const float A3_BACKY = 610.0f;        // 0x4e17e8: Back row y
-static const float A3_X = 54.0f;             // 0x4e17ec: name column x
+static const float kFirstRowY = 262.0f;          // 0x4e17d8: first row y
+static const float kRowStep = 42.0f;         // 0x4e17dc: row pitch
+static const float kTitleX = 54.0f;   // 0x4e17e0
+static const float kTitleY = 142.0f;  // 0x4e17e4
+static const float kBackY = 610.0f;        // 0x4e17e8: Back row y
+static const float kTextX = 54.0f;             // 0x4e17ec: name column x
 static const float A1_NameX = 381.0f;      // 0x4e17f0
-static const float A3_ARROWX = 762.0f;       // 0x4e17f4: arrow column x
-static const float A4_ICONS = 64.0f;   // icon cells (the grid is 4 x 16) (0x4e17f8)
+static const float kArrowX = 762.0f;       // 0x4e17f4: arrow column x
+static const float kFlagCount = 64.0f;   // icon cells (the grid is 4 x 16) (0x4e17f8)
 #define A1_NameXAdd 58.0f    // 0x4e14c4
 // A1_RowY is A3_TOP: one static serves both groups (iteration 188).
 // A1_RowStep is A3_PITCH: one static serves both groups (iteration 188).
@@ -83,15 +83,15 @@ PlayerNameMenu::PlayerNameMenu()
         name[i] = g_options.playerNames[i];
         // 2026-12-24 (tools/linkcheck.py): operands in the original's order (its first load is the constant named second before). Previous lines: commit acb60c81.
         positions[i].x = (A1_NameXAdd + A1_NameX) * g_screenScale.x;
-        positions[i].y = ((float)i * A3_PITCH + A3_TOP - 8.0f) * g_screenScale.y;
+        positions[i].y = ((float)i * kRowStep + kFirstRowY - 8.0f) * g_screenScale.y;
         labels[i].text = GetText(0x94);
         char number[8];
         _itoa(i + 1, number, 10);
         labels[i].text += " ";
         labels[i].text += number;
         labels[i].text += ":";
-        labels[i].x = A3_X * g_screenScale.x;
-        labels[i].y = ((float)i * A3_PITCH + A3_TOP) * g_screenScale.y;
+        labels[i].x = kTextX * g_screenScale.x;
+        labels[i].y = ((float)i * kRowStep + kFirstRowY) * g_screenScale.y;
         nationality[i] = g_options.playerNationalities[i];
     }
 }
@@ -357,7 +357,7 @@ int PlayerNameMenu::Run()
             }
             if (horiz == 0 && !typing) {
                 hit = HitTest(mouse, 0, rowCount - 1);
-                if (hit != -1 && A3_ARROWX * g_screenScale.x > mouse.x) {
+                if (hit != -1 && kArrowX * g_screenScale.x > mouse.x) {
                     typing = 1;
                     if (clearOnEdit[m_selected]) {
                         clearOnEdit[m_selected] = 0;
@@ -369,22 +369,22 @@ int PlayerNameMenu::Run()
         if (horiz != 0) {
             switch (m_selected) {
             case 0:
-                AdjustValue(&nationality[0], horiz, 0, (int)(A4_ICONS - A4_ONE));
+                AdjustValue(&nationality[0], horiz, 0, (int)(kFlagCount - A4_ONE));
                 break;
             case 1:
-                AdjustValue(&nationality[1], horiz, 0, (int)(A4_ICONS - A4_ONE));
+                AdjustValue(&nationality[1], horiz, 0, (int)(kFlagCount - A4_ONE));
                 break;
             case 2:
-                AdjustValue(&nationality[2], horiz, 0, (int)(A4_ICONS - A4_ONE));
+                AdjustValue(&nationality[2], horiz, 0, (int)(kFlagCount - A4_ONE));
                 break;
             case 3:
-                AdjustValue(&nationality[3], horiz, 0, (int)(A4_ICONS - A4_ONE));
+                AdjustValue(&nationality[3], horiz, 0, (int)(kFlagCount - A4_ONE));
                 break;
             case 4:
-                AdjustValue(&nationality[4], horiz, 0, (int)(A4_ICONS - A4_ONE));
+                AdjustValue(&nationality[4], horiz, 0, (int)(kFlagCount - A4_ONE));
                 break;
             case 5:
-                AdjustValue(&nationality[5], horiz, 0, (int)(A4_ICONS - A4_ONE));
+                AdjustValue(&nationality[5], horiz, 0, (int)(kFlagCount - A4_ONE));
                 break;
             }
         }
@@ -396,7 +396,7 @@ int PlayerNameMenu::Run()
             text->SetColorObj(Color(TextColors::title.value));
             text->scaleX = g_screenScale.x * 2.0f;
             text->scaleY = g_screenScale.y * 2.0f;
-            text->Print(g_renderDevice, A4_TITLE_X * g_screenScale.x, A4_TITLE_Y * g_screenScale.y, GetText(0x39), 0, 1.0f, 1.0f);
+            text->Print(g_renderDevice, kTitleX * g_screenScale.x, kTitleY * g_screenScale.y, GetText(0x39), 0, 1.0f, 1.0f);
             text->SetScale(g_screenScale.x, g_screenScale.y);
             DrawPlate(433.0f, 242.0f);
             int rows = rowCount + 1;
@@ -451,12 +451,12 @@ int PlayerNameMenu::Run()
                     }
                 }
                 Vec2 cell;
-                cell.x = A3_ARROWX * g_screenScale.x;
+                cell.x = kArrowX * g_screenScale.x;
                 cell.y = ly - g_screenScale.y * 4.0f;
                 if (i < rowCount) {
                     col.value = selected ? TextColors::selected.value : TextColors::item.value;
                     text->SetColorObj(col);
-                    DrawIconCell(text, &cells[GetNationality(i)], cell.x, cell.y, selected, GetNationality(i), 0, (int)A4_ICONS);
+                    DrawIconCell(text, &cells[GetNationality(i)], cell.x, cell.y, selected, GetNationality(i), 0, (int)kFlagCount);
                 }
             }
             DrawCursor(mouse);
@@ -496,42 +496,42 @@ void PlayerNameMenu::BuildRects()
     UIRect* rect;
     Vec2 a;
     Vec2 b;
-    top = A3_TOP - 10.0f;
+    top = kFirstRowY - 10.0f;
     for (i = 0; i < 6; i++) {
-        b.x = A3_X + 915.0f;
-        a.x = A3_X;
-        a.y = i * A3_PITCH + top;
-        b.y = (i + 1) * A3_PITCH + top;
+        b.x = kTextX + 915.0f;
+        a.x = kTextX;
+        a.y = i * kRowStep + top;
+        b.y = (i + 1) * kRowStep + top;
         rect = new UIRect(a, b);
         if (i >= rowCount)
             rect->enabled = 0;
         m_items.push_back(rect);
     }
-    a.x = A3_X;
-    b.x = A3_X + 420.0f;
-    a.y = rowCount * A3_PITCH + top;
-    b.y = (rowCount + 1) * A3_PITCH + top;
+    a.x = kTextX;
+    b.x = kTextX + 420.0f;
+    a.y = rowCount * kRowStep + top;
+    b.y = (rowCount + 1) * kRowStep + top;
     rect = new UIRect(a, b);
     m_items.push_back(rect);
-    b.x = A3_X + 200.0f;
-    a.x = A3_X;
-    a.y = A3_BACKY - 10.0f;
-    b.y = A3_BACKY + A3_PITCH;
+    b.x = kTextX + 200.0f;
+    a.x = kTextX;
+    a.y = kBackY - 10.0f;
+    b.y = kBackY + kRowStep;
     rect = new UIRect(a, b);
     m_items.push_back(rect);
     for (i = 0; i < rowCount; i++) {
-        b.x = A3_ARROWX + 32.0f;
-        a.x = A3_ARROWX;
-        a.y = i * A3_PITCH + top;
-        b.y = (i + 1) * A3_PITCH + top;
+        b.x = kArrowX + 32.0f;
+        a.x = kArrowX;
+        a.y = i * kRowStep + top;
+        b.y = (i + 1) * kRowStep + top;
         rect = new UIRect(a, b);
         if (i >= rowCount)
             rect->enabled = 0;
         m_items.push_back(rect);
-        a.x = A3_ARROWX + 96.0f;
-        b.x = A3_ARROWX + 128.0f;
-        a.y = i * A3_PITCH + top;
-        b.y = (i + 1) * A3_PITCH + top;
+        a.x = kArrowX + 96.0f;
+        b.x = kArrowX + 128.0f;
+        a.y = i * kRowStep + top;
+        b.y = (i + 1) * kRowStep + top;
         rect = new UIRect(a, b);
         if (i >= rowCount)
             rect->enabled = 0;
@@ -573,11 +573,11 @@ void PlayerNameMenu::SetupLabels()
 {
     rowCount = g_options.playerCount;
     labels[6].text = GetText(g_continueBackTextIds[1]);
-    labels[6].x = A3_X * g_screenScale.x;
-    labels[6].y = (rowCount * A3_PITCH + A3_TOP) * g_screenScale.y;
+    labels[6].x = kTextX * g_screenScale.x;
+    labels[6].y = (rowCount * kRowStep + kFirstRowY) * g_screenScale.y;
     labels[7].text = GetText(g_continueBackTextIds[2]);
-    labels[7].x = A3_X * g_screenScale.x;
-    labels[7].y = A3_BACKY * g_screenScale.y;
+    labels[7].x = kTextX * g_screenScale.x;
+    labels[7].y = kBackY * g_screenScale.y;
     blinkTick = timeGetTime();
 }
 

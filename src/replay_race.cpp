@@ -67,7 +67,7 @@ void ReplayRace::Reset(int)
         Car* car = m_players[i]->car;
         m_players[i]->ClearGhosted();
         car->SetReplayMode(2);
-        car->ClearPartPositions();
+        car->ClearDirt();
     }
     m_stage->SyncElements();
     m_stage->SetReplayMode(2);
@@ -154,7 +154,7 @@ void RaceMode::ClearGhostedPlayers()
                     if (j != i && !m_players[j]->ghosted) {
                         CarBody* own = car->body;
                         CarBody* other = m_players[j]->car->body;
-                        if (BoxesOverlap(&own->boundsA.a.x, &other->boundsA.a.x, own->local.m, other->local.m, &own->position.x, &other->position.x)) {
+                        if (BoxesOverlap(&own->ownBounds.min.x, &other->ownBounds.min.x, own->local.m, other->local.m, &own->position.x, &other->position.x)) {
                             goto next;
                         }
                     }

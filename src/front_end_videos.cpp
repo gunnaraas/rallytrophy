@@ -109,7 +109,7 @@ void Game::ShowCountryVideo(int n)
     LoadingScreen* image = new LoadingScreen(g_renderDevice, "data/menu/ImageCountryVideo.tga", 1, 1); // 2026-12-16 (iteration 246): was OverlayImage / SetGrid
     image->SetBlend(5, 6);
     WrappedGlyphFont* smallFont = smallText;
-    WrappedGlyphFont* bigFont = text1390c0;
+    WrappedGlyphFont* bigFont = text20;
     smallFont->SetScale(g_screenScale.x, g_screenScale.y);
     bigFont->SetScale(g_screenScale.x, g_screenScale.y);
     smallFont->color.value = 0xffffffff;

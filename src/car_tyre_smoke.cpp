@@ -33,10 +33,10 @@ static float s_fadeIn[5];  // 0x563f28: 1 / FADE_AT
 static float s_fadeOut[5]; // 0x563f14: 1 / (1 - FADE_AT)
 
 // FUNCTION: RALLYTROPHY 0x479170
-CarEmitterB::CarEmitterB()
+TyreSmoke::TyreSmoke()
 {
     SetBaked(1);
-    boundsA.flags |= 2; // 2026-12-15 (iteration 237): SceneNode::boundsA.flags (Effect::flags 0xcc)
+    ownBounds.flags |= 2; // 2026-12-15 (iteration 237): SceneNode::boundsA.flags (Effect::flags 0xcc)
     if (!s_tablesReady) {
         s_tablesReady = 1;
         for (int i = 0; i < 5; i++) {
@@ -47,18 +47,18 @@ CarEmitterB::CarEmitterB()
 }
 
 // FUNCTION: RALLYTROPHY 0x479220
-// SYMBOL: ??_GCarEmitterB@@UAEPAXI@Z
+// SYMBOL: ??_GTyreSmoke@@UAEPAXI@Z
 // CarEmitterB scalar deleting destructor
 
 // FUNCTION: RALLYTROPHY 0x479240
-CarEmitterB::~CarEmitterB()
+TyreSmoke::~TyreSmoke()
 {
 }
 
 // FUNCTION: RALLYTROPHY 0x479250
 // Exact 564-byte match; target evidence: ev_800fbf6b258e5b69ddabeac3f9e79bd350789cf724f68c1239eec27da32c2333.
 // Ages, moves, damps and fades the particles; keeps their bounding box.
-void CarEmitterB::Update(float dt)
+void TyreSmoke::Update(float dt)
 {
     float damp[5];
     for (int i = 0; i < 5; i++) {
@@ -68,35 +68,35 @@ void CarEmitterB::Update(float dt)
     particles = 0;
     if (p != 0) {
         // 2026-12-15 (iteration 237): boundsA.a / .b are the particle box (Effect::boxMin / boxMax with the SceneNode base)
-        boundsA.a.x = p->position.x;
-        boundsA.a.y = p->position.y;
-        boundsA.a.z = p->position.z;
-        boundsA.b.x = p->position.x;
-        boundsA.b.y = p->position.y;
-        boundsA.b.z = p->position.z;
+        ownBounds.min.x = p->position.x;
+        ownBounds.min.y = p->position.y;
+        ownBounds.min.z = p->position.z;
+        ownBounds.max.x = p->position.x;
+        ownBounds.max.y = p->position.y;
+        ownBounds.max.z = p->position.z;
     } else {
-        boundsA.a.x = boundsA.a.y = boundsA.a.z = 0;
-        boundsA.b.x = boundsA.b.y = boundsA.b.z = 0;
+        ownBounds.min.x = ownBounds.min.y = ownBounds.min.z = 0;
+        ownBounds.max.x = ownBounds.max.y = ownBounds.max.z = 0;
     }
     while (p != 0) {
         Particle* next = p->next;
         if (FloatBelow(p->age, p->lifetime)) {
             Vec3* vel = &p->velocity;
             p->position += *vel * dt;
-            if (p->position.x > boundsA.b.x) {
-                boundsA.b.x = p->position.x;
-            } else if (p->position.x < boundsA.a.x) {
-                boundsA.a.x = p->position.x;
+            if (p->position.x > ownBounds.max.x) {
+                ownBounds.max.x = p->position.x;
+            } else if (p->position.x < ownBounds.min.x) {
+                ownBounds.min.x = p->position.x;
             }
-            if (p->position.y > boundsA.b.y) {
-                boundsA.b.y = p->position.y;
-            } else if (p->position.y < boundsA.a.y) {
-                boundsA.a.y = p->position.y;
+            if (p->position.y > ownBounds.max.y) {
+                ownBounds.max.y = p->position.y;
+            } else if (p->position.y < ownBounds.min.y) {
+                ownBounds.min.y = p->position.y;
             }
-            if (p->position.z > boundsA.b.z) {
-                boundsA.b.z = p->position.z;
-            } else if (p->position.z < boundsA.a.z) {
-                boundsA.a.z = p->position.z;
+            if (p->position.z > ownBounds.max.z) {
+                ownBounds.max.z = p->position.z;
+            } else if (p->position.z < ownBounds.min.z) {
+                ownBounds.min.z = p->position.z;
             }
             int row = (p->frame >> 4) - 0x11;
             float d = damp[row];
@@ -132,7 +132,7 @@ float CarEmitterB::Spawn(int type, float scale, float age, Car* car, CarBody* bo
 #endif
 // FUNCTION: RALLYTROPHY 0x479490
 // Emits particles of the given kind (0..4); returns the emission ratio of the core.
-float CarEmitterB::Spawn(int type, float scale, float age, Wheel* wheel, CarBody* body)
+float TyreSmoke::Spawn(int type, float scale, float age, Wheel* wheel, CarBody* body)
 {
     s_wheel = wheel;
     s_body = body;
@@ -155,7 +155,7 @@ float CarEmitterB::Spawn(int type, float scale, float age, Wheel* wheel, CarBody
 // Evidence: ev_5b4d48f9ab52efad57ec064c262bdb82f9becfd1de97d3481bb7a5c1be9901b1
 // Separate size locals for the sine products preserve the original x87 operand order.
 // Draws every visible live particle as a rotated camera-facing quad.
-void CarEmitterB::Render(RenderDevice* device, Camera* camera)
+void TyreSmoke::Render(RenderDevice* device, Camera* camera)
 {
     if (particles == 0 || texture == 0) {
         return;
@@ -322,7 +322,7 @@ static const float F5_hi2 = 4.0f;  // 0x4e2200
 // slip/speed/lat are ONE float scratch `v` (as in SpawnCore2); separate floats change the slot order.
 // History: analysis/history/car_tyre_smoke.md
 // 2026-12-20 (iteration 280): s_wheel / s_body are the Wheel / CarBody (the ParticleWheel / ParticleCar / ParticleBody views retired); previous lines: commit 9fed5b1.
-float CarEmitterB::SpawnCore1(float scale, float age)
+float TyreSmoke::SpawnCore1(float scale, float age)
 {
     static float kSlip = 1.0f / (C1_SLIP_HI - C1_SLIP_LO);
     static float kSpeed = 1.0f / (C1_SPEED_HI - C1_SPEED_LO);
@@ -452,7 +452,7 @@ static const float kInv32767 = 1.0f / 32767.0f;
 // Plain float j1, double j2, and the velocity.y store written twice so j1/j2 are evaluated at their definitions.
 // History: analysis/history/car_tyre_smoke.md
 // 2026-12-20 (iteration 280): s_wheel / s_body are the Wheel / CarBody (the ParticleWheel / ParticleCar / ParticleBody views retired); previous lines: commit 9fed5b1.
-float CarEmitterB::SpawnCore2(float a, float b)
+float TyreSmoke::SpawnCore2(float a, float b)
 {
     static float inv0 = 1.0f / (C2_hi0 - C2_lo0);
     static float inv1 = 1.0f / (C2_hi1 - C2_lo1);
@@ -559,7 +559,7 @@ float CarEmitterB::SpawnCore2(float a, float b)
 // FUNCTION: RALLYTROPHY 0x47a4c0
 // Spawn core 3: like core 2 with longer slow particles (size 0.5, no y jitter).
 // 2026-12-20 (iteration 280): s_wheel / s_body are the Wheel / CarBody (the ParticleWheel / ParticleCar / ParticleBody views retired); previous lines: commit 9fed5b1.
-float CarEmitterB::SpawnCore3(float a, float b)
+float TyreSmoke::SpawnCore3(float a, float b)
 {
     static float inv0 = 1.0f / (C3_hi0 - C3_lo0);
     static float inv1 = 1.0f / (C3_hi1 - C3_lo1);
@@ -668,7 +668,7 @@ float CarEmitterB::SpawnCore3(float a, float b)
 // FUNCTION: RALLYTROPHY 0x47aa00
 // Spawn core 4: decides from wheel slip and body speed whether to emit; fills a particle.
 // 2026-12-20 (iteration 280): s_wheel / s_body are the Wheel / CarBody (the ParticleWheel / ParticleCar / ParticleBody views retired); previous lines: commit 9fed5b1.
-float CarEmitterB::SpawnCore4(float a, float b)
+float TyreSmoke::SpawnCore4(float a, float b)
 {
     static float inv0 = 1.0f / (F4_hi0 - F4_lo0);
     static float inv1 = 1.0f / (F4_hi1 - F4_lo1);
@@ -769,7 +769,7 @@ float CarEmitterB::SpawnCore4(float a, float b)
 // FUNCTION: RALLYTROPHY 0x47af50
 // Spawn core 5: decides from wheel slip and body speed whether to emit; fills a particle.
 // 2026-12-20 (iteration 280): s_wheel / s_body are the Wheel / CarBody (the ParticleWheel / ParticleCar / ParticleBody views retired); previous lines: commit 9fed5b1.
-float CarEmitterB::SpawnCore5(float a, float b)
+float TyreSmoke::SpawnCore5(float a, float b)
 {
     static float inv0 = 1.0f / (F5_hi0 - F5_lo0);
     static float inv1 = 1.0f / (F5_hi1 - F5_lo1);

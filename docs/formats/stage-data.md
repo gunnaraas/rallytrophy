@@ -15,8 +15,8 @@ Our reader: `reset.py`, 42 files.
 
 | Offset | Type | Name | Meaning |
 |---|---|---|---|
-| 0 | i32 | checkpointCount | 150 .. 666; there is no magic number |
-| 4 | `Checkpoint[count]` | | 0x48 bytes each |
+| 0 | i32 | resetPointCount | 150 .. 666; there is no magic number |
+| 4 | `ResetPoint[count]` | | 0x48 bytes each |
 
 | Offset | Type | Name | Meaning |
 |---|---|---|---|
@@ -27,7 +27,7 @@ Our reader: `reset.py`, 42 files.
 | 0x40 | float | distance | m from the start: sum of the straight steps; 0 in the first record |
 | 0x44 | i32 | index | its own number, from 0 |
 
-Derived: `Stage::trackLength` = distance of the last record (1542 .. 7009 m). `NearestCheckpoint` 0x414dc0 finds the record for a position (nearest in space, among those
+Derived: `Stage::trackLength` = distance of the last record (1542 .. 7009 m). `NearestResetPoint` 0x414dc0 finds the record for a position (nearest in space, among those
 that were put into the grid cell of the position); without records it gives one at (0, 5, 3).
 
 ## stage<N>.npf: pace notes
@@ -80,7 +80,7 @@ Reader: `AiPath::Load` 0x49faf0. Our reader: `aipath.py`, 10 files (the arcade c
 | Type | Name | Meaning |
 |---|---|---|
 | i32 | nodeCount | |
-| 24 bytes each | nodes | vec3 position, float width (half road, 2.03 .. 7.06, mostly 4.25), float unk28 (an angle 0 .. 2 pi, not used), float offset |
+| 24 bytes each | nodes | vec3 position, float halfWidth (of the road, 2.03 .. 7.06, mostly 4.25), float heading (0 .. 2 pi, about atan2(-x, z) of the way to control[0]; not used), float offset |
 | i32 | segmentCount | equal to nodeCount; the game does not check this, and it needs at least 1 |
 | 40 bytes each | segments | i32 brakingAllowed, float curve, vec3 control[2], float offsetControl0, offsetControl1 |
 

@@ -40,13 +40,13 @@ CarLight::CarLight()
     scale = 1.0f;
     texture = 0;
     mirror = 0;
-    boundsA.SetOriginSphere(1.0f);
+    ownBounds.SetOriginSphere(1.0f);
     s_quad[0].color = 0xffffffff;
-    boundsA.flags |= 1;
+    ownBounds.flags |= 1;
     s_quad[1].color = 0xffffffff;
     s_quad[2].color = 0xffffffff;
     s_quad[3].color = 0xffffffff;
-    id = 0;
+    lightMask = 0;
     s_quad[0].normal.x = 0.0f;
     s_quad[0].normal.y = 0.0f;
     s_quad[0].normal.z = 0.0f;
@@ -81,7 +81,7 @@ CarLight::~CarLight()
 // FUNCTION: RALLYTROPHY 0x46ea00
 void CarLight::SetSize(float s)
 {
-    boundsA.e = boundsA.d = size = s;
+    ownBounds.originRadius = ownBounds.radius = size = s;
 }
 
 // 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h; the old comment line follows.

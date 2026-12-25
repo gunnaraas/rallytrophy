@@ -20,7 +20,7 @@ public:
     int Step(class RenderDevice* device);
     List<Texture*> textures;
     // 2026-12-15 (iteration 228): Stage::Stage (src/unk_40c790.cpp, not renamed this round) sets it as `texCache.unk14 = 1`.
-    union { int deferred; int unk14; };
+    union { int enableAlpha; int unk14; };
     int flags;
     int detail;
 };

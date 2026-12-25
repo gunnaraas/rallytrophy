@@ -59,7 +59,7 @@ void SingleRace::PlaceAtStart(int mode)  // 0x10
         if (!m_players[i]->local) {
             for (j = 0; j < m_players.size(); j++) {
                 if (i != j) {
-                    m_players[i]->ai->AddListener(m_players[j]);
+                    m_players[i]->ai->AddOpponent(m_players[j]);
                 }
             }
         }
@@ -87,7 +87,7 @@ void SingleRace::Reset(int mode)
         Car* car = m_players[i]->car;
         m_players[i]->ClearGhosted();
         car->SetReplayMode(state);
-        car->ClearPartPositions();
+        car->ClearDirt();
     }
     m_stage->SyncElements();
 }
@@ -95,7 +95,7 @@ void SingleRace::Reset(int mode)
 // FUNCTION: RALLYTROPHY 0x480a50
 // One race tick: advances the clock (the race starts once running is set, after 10 ticks), then runs the cars in
 // steps of at most 4 ms (player input, collisions between unflagged cars, stage update) and finally lets finished
-// non-local players do their end handling.
+// non-local players become ghosts.
 void SingleRace::Update(int dt)
 {
     unsigned int i, j;
@@ -186,7 +186,7 @@ void SingleRace::Update(int dt)
 
 // FUNCTION: RALLYTROPHY 0x480ce0
 // Estimates the stage time of every player still driving: distance along the stage interpolated between the
-// nearest checkpoints.
+// nearest reset points.
 // Has an __asm block (ebp frame); `before += progress` at the end of each of the three branches; restored 1.00
 // debug-log calls are byte-neutral.
 // History: analysis/history/single_race.md
@@ -195,20 +195,20 @@ void SingleRace::FinishRace()  // 0x18
     unsigned int i;
     DEBUG_LOG("finish race");
     Stage* stage = m_stage;
-    int count = stage->checkpointCount;
+    int count = stage->resetPointCount;
     if (count < 1) {
         return;
     }
     int last = count - 1;
-    float closing = (stage->GetCheckpoint(last)->position - stage->GetCheckpoint(0)->position).Length();
+    float closing = (stage->GetResetPoint(last)->position - stage->GetResetPoint(0)->position).Length();
     int rally = g_race.lapCount;
-    float total = closing + stage->GetCheckpoint(last)->distance;
+    float total = closing + stage->GetResetPoint(last)->distance;
     float scaled = rally * total;
     DEBUG_LOG("laplen/totlen: %f/%f", total, scaled);
     for (i = 0; i < m_players.size(); i++) {
         Player* player = m_players[i];
         int finished = player->finished;
-        if (finished || player->roundState != 1) {
+        if (finished || player->kind != 1) {
             continue;
         }
         CarBody* body = player->car->body;
@@ -219,7 +219,7 @@ void SingleRace::FinishRace()  // 0x18
         int laps = player->laps;
         float before = laps * total;
         DEBUG_LOG("lapped dist: %f", before);
-        int index = stage->NearestCheckpoint(&position, 0)->index;
+        int index = stage->NearestResetPoint(&position, 0)->index;
         int next = index + 1;
         int prev = index - 1;
         Vec3 a = position;
@@ -227,36 +227,36 @@ void SingleRace::FinishRace()  // 0x18
         float progress;
         float span;
         if (index != 0 && index != last) {
-            a -= stage->GetCheckpoint(prev)->position;
-            b -= stage->GetCheckpoint(next)->position;
+            a -= stage->GetResetPoint(prev)->position;
+            b -= stage->GetResetPoint(next)->position;
             float d1 = a.Length();
             float d2 = b.Length();
-            progress = stage->GetCheckpoint(next)->distance;
-            progress -= stage->GetCheckpoint(prev)->distance;
+            progress = stage->GetResetPoint(next)->distance;
+            progress -= stage->GetResetPoint(prev)->distance;
             DEBUG_LOG("rp distance: %f", progress);
             progress *= d1 / (d2 + d1);
             DEBUG_LOG("modulated: %f", progress);
-            progress += stage->GetCheckpoint(prev)->distance;
+            progress += stage->GetResetPoint(prev)->distance;
             DEBUG_LOG("this lap len: %f", progress);
             before += progress;
         } else if (player->splitsPassed % 10 < 2) {
-            span = closing + stage->GetCheckpoint(1)->distance;
-            a -= stage->GetCheckpoint(last)->position;
-            b -= stage->GetCheckpoint(1)->position;
+            span = closing + stage->GetResetPoint(1)->distance;
+            a -= stage->GetResetPoint(last)->position;
+            b -= stage->GetResetPoint(1)->position;
             float d1 = a.Length();
             float d2 = b.Length();
             span *= d2 / (d1 + d2);
-            progress = stage->GetCheckpoint(1)->distance - span;
+            progress = stage->GetResetPoint(1)->distance - span;
             if (progress < 0.0f) {
                 progress = 0.0f;
             }
             before += progress;
         } else {
             prev = last - 1;
-            float base = stage->GetCheckpoint(prev)->distance;
-            span = closing + stage->GetCheckpoint(last)->distance - stage->GetCheckpoint(prev)->distance;
-            a -= stage->GetCheckpoint(prev)->position;
-            b -= stage->GetCheckpoint(0)->position;
+            float base = stage->GetResetPoint(prev)->distance;
+            span = closing + stage->GetResetPoint(last)->distance - stage->GetResetPoint(prev)->distance;
+            a -= stage->GetResetPoint(prev)->position;
+            b -= stage->GetResetPoint(0)->position;
             float d1 = a.Length();
             progress = d1 / (b.Length() + d1) * span + base;
             if (progress > total) {
@@ -289,19 +289,19 @@ void SingleRace::Draw()
 }
 
 // FUNCTION: RALLYTROPHY 0x481160
-// Finishes a player who has not finished yet: marks the finish time and sends the car back to the checkpoint
-// three before its current one (wrapping). Returns 1 when the player was handled.
+// Makes a player who has not finished a ghost from the present time and puts the car back to the reset point
+// three before its current one (wrapping); it goes on racing. Returns 1 when the player was handled.
 int SingleRace::RespawnPlayer(Player* player)  // 0x34
 {
     int result = 0;
     if (!player->finished) {
         Car* car = player->car;
-        int lap = car->checkpoint - 3;
-        if (lap < 0) {
-            lap += m_stage->checkpointCount;
+        int index = car->resetPoint - 3;
+        if (index < 0) {
+            index += m_stage->resetPointCount;
         }
         player->SetGhosted(1, m_time);
-        car->RespawnAtIndex(lap);
+        car->RespawnAtIndex(index);
         result = 1;
     }
     return result;

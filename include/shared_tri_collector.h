@@ -103,7 +103,8 @@ struct U40A850List {
 #if 0
 struct U40A850Pool { static U40A850Query Shared; };
 #endif
-struct U40A850Pool { static TriCollector Shared; };
+// 2026-12-24 (iteration 348): was U40A850Pool (holder of the static TriCollector that StageSign::Step and the car bodies share (shared_tri_collector.h)). Previous lines: commit 136fa465.
+struct SharedTriCollector { static TriCollector Shared; };
 // 2026-12-19 (iteration 273): still a view: 0x4114c0 is Stage::CollectNearPoint(TriCollector*, S414Sphere*); the shared query is the
 // U40A850Query stand-in of TriCollector (same layout, its out-of-line ctor 0x40b0f0 sets limit = 0x11) and the sphere StageSign::Step's USph.
 // 2026-12-19 (iteration 274): retired: StageSign::Step calls Stage::CollectNearPoint(TriCollector*, SceneSphere*) on its stage (the query is

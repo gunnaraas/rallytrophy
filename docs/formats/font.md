@@ -30,9 +30,9 @@ There is no version number in the file: only the size tells the two apart. Progr
 
 | Offset | Type | Name | Meaning |
 |---|---|---|---|
-| 0x00 | i32 | a | pixels before the letter; may be negative |
-| 0x04 | i32 | w | width of the letter, pixels; 0 = the letter is skipped, with its a, b and spacing |
-| 0x08 | i32 | b | pixels after the letter; may be negative |
+| 0x00 | i32 | spaceBefore | pixels before the letter; may be negative |
+| 0x04 | i32 | width | width of the letter, pixels; 0 = the letter is skipped, with its spaceBefore, spaceAfter and spacing |
+| 0x08 | i32 | spaceAfter | pixels after the letter; may be negative |
 | 0x0c | float x 4 | u0, v0, u1, v1 | corners in the picture, 0..1, v = 0 at the top |
 
 `ids` and `map` say the same in both directions: `map[ids[i] - firstChar] == i`. Characters without a glyph are mapped to a glyph of the font as well.

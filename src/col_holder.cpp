@@ -23,7 +23,7 @@ struct ColSrc { int f[11]; char flag; };
 ColHolder::ColHolder(ModelObject* o, int x)
 {
     MeshNode* s = o->meshes.At(0);
-    p = new ColModel(s, x);
+    model = new ColModel(s, x);
     box = s->bounds;
 }
 
@@ -36,7 +36,7 @@ ColHolder::ColHolder(ModelObject* o, int x)
 ColHolder::ColHolder(ModelObject* o, int a, int b)
 {
     MeshNode* s = o->meshes.At(0);
-    p = new ColModel(s, a, b);
+    model = new ColModel(s, a, b);
     box = s->bounds;
 }
 
@@ -44,7 +44,7 @@ ColHolder::ColHolder(ModelObject* o, int a, int b)
 // 2026-12-15 (iteration 219): was ColPtr::~ColPtr() (ColPtr, a base of ColHolder, is merged into it; see include/unk_419f00.h).
 ColHolder::~ColHolder()
 {
-    delete p;
+    delete model;
 }
 
 
@@ -61,8 +61,8 @@ void BodyAttachRef::Update()   // (its FUNCTION marker line is the one above Col
 // FUNCTION: RALLYTROPHY 0x41b9e0
 void ColHolder::Update()
 {
-    if (p != 0) {
-        p->FreeVerts();
+    if (model != 0) {
+        model->FreeVerts();
     }
 }
 

@@ -59,13 +59,13 @@ public:
     virtual const char* GetName(); // 0x4
     virtual GUID* GetGuid();                       // 0x8
     virtual std::vector<DisplayMode*>* GetModes(); // 0xc
-    virtual void vf04();
+    virtual void GetStatistics();
     virtual DWORD* GetCaps(); // 0x14: [0] bits 1/2 = detail features, [1] bit 3
     virtual void vf06();
     virtual void vf07();
     virtual char ReadChar(); // 0x20: next typed character
     virtual void FlushChars(); // 0x24: forget the typed characters
-    virtual void vf10();
+    virtual void QueueChar();
     virtual HWND OpenWindow(HINSTANCE instance, const char* title, HICON icon, HCURSOR cursor,
                             DisplayMode* mode, int refresh, int antialias, int flags); // 0x2c
     virtual void Release(); // 0x30: also undoes a failed CreateWindow
@@ -81,7 +81,7 @@ public:
 #endif
     virtual void SetViewport(int x, int y, int w, int h);       // 0x38
     virtual void GetViewport(int* x, int* y, int* w, int* h);   // 0x3c
-    virtual void vf16();
+    virtual void GetInverseAspect();
     virtual float GetAspect(); // 0x44: pixel aspect of the display mode
     // 2026-12-19 (iteration 275): slots 18 / 19 named from RaceSession::RaceLoop 0x493650's F12 screenshot (`call [eax+0x48]`, the
     // result wrapped in a new VidImage and saved as ScreenShots/rally_%i.tga, then `call [eax+0x4c]`), as the RaceDeviceSlots view
@@ -96,7 +96,7 @@ public:
     virtual void vf20();
 #endif
     virtual void SetPaused(int paused); // 0x50
-    virtual void vf21();
+    virtual void ShowCursor();
 #if 0 // 2026-12-19 (iteration 275): see SetViewport above. Old line:
     virtual void vf22();
 #endif
@@ -110,8 +110,8 @@ public:
 #endif
     virtual void SetClearDepth(float value); // 0x5c
     virtual void Clear(int flags);  // 0x60: ClearFlags
-    virtual void vf25();
-    virtual void vf26();
+    virtual void Activate();
+    virtual void Deactivate();
     virtual int BeginScene(); // 0x6c
     virtual void EndScene(); // 0x70
     virtual void PushRenderTarget();  // 0x74
@@ -176,14 +176,14 @@ public:
 #endif
     virtual void SetupFrustum(class ViewFrustum* frustum); // 0xd0
     // 2026-12-20 (iteration 283): ViewFrustum::Init (src/unk_4ba5f0.cpp) calls it and GetMatrixB on the RenderDevice (the FrustumDevice view is retired).
-    virtual void vf53();
+    virtual void GetObjectToWorldMatrix();
     virtual void GetWorldViewMatrix();  // 0xd8
     virtual void GetWorldViewProjectionMatrix();  // 0xdc
     virtual void GetInverseWorldMatrix();  // 0xe0
     virtual const float* GetViewMatrix(); // 0xe4: current view matrix (4x4, row vectors)
-    virtual const float* GetMatrixB(); // 0xe8: second matrix (4x4, row vectors; the view matrix's counterpart)
-    virtual void vf59();
-    virtual void vf60();
+    virtual const float* GetCameraToWorldMatrix(); // 0xe8: the matrix of SetCameraMatrix (4x4, row vectors)
+    virtual void GetTransposedWorldViewMatrix();
+    virtual void GetViewToClipMatrix();
     // 2026-12-20 (iteration 278): slots 61 / 62 (0xf4 / 0xf8) with their parameters: the sky's lens flare projects a world point to clip space and
     // then to the screen through the device (SkyDevice::Project / ToScreen, include/unk_4758b0.h, src/unk_4758b0.cpp).
     // fakematch: the parameter set declared this iteration (slots 0x90 / 0x9c / 0xf4 / 0xf8) is the one that keeps the header reactors
@@ -194,7 +194,7 @@ public:
 #endif
     virtual void ProjectPoint(class Vec4* out, const class Vec3& point); // 0xf4: world point to clip space (x, y, z, w)
     virtual void ClipToScreen(class Vec4* point); // 0xf8: clip space to screen, in place
-    virtual void vf63();
+    virtual void ScreenToWorld();
     virtual void DrawBufferedMesh(struct MeshChunk* mesh); // 0x100: draw a mesh
     virtual void DrawMesh(struct MeshChunk* mesh, int flags); // 0x104: draw a dynamic mesh
     // 2026-12-19 (iteration 275): HudPoint is Vec2 (previous line
@@ -389,7 +389,7 @@ public:
 
 // Subsystem objects owned by the WinMain module, named after their global
 // until their purpose is known. All have non-virtual destructors.
-#include "sound.h" // DeviceInfo, T_56b0b0 (sound system)
+#include "sound.h" // DeviceInfo, SoundSystem
 
 // Game controllers. src/controller_input.cpp includes include/controller_input.h first,
 // which defines the full class (same 0x188-byte layout); other files see this
@@ -433,10 +433,10 @@ private:
 #endif
 #endif
 class NetSession; // include/net_session.h
-class T_56b0bc { // input
+class KeyboardInput { // input
 public:
-    T_56b0bc();       // 0x4b6e10
-    ~T_56b0bc();      // 0x4b6f60
+    KeyboardInput();       // 0x4b6e10
+    ~KeyboardInput();      // 0x4b6f60
     void ClearKeys(); // 0x4b7390
 };
 // 2026-12-19 (iteration 275): T_56b0c0 is the MouseInput (below): the class of DAT_0056b0c0 (WinMain's `new`), whose
@@ -558,11 +558,11 @@ const char* GetLanguageName(int index);  /* language name */
 // WinMain-owned subsystem objects (roles observed from their constructors and
 // call sites in winmain.cpp and the subsystem headers): sound, DirectInput
 // controllers, DirectPlay networking, keyboard hook, mouse hook, renderer DLL.
-extern T_56b0b0* g_soundSystem;  // 0x56b0b0
+extern SoundSystem* g_soundSystem;  // 0x56b0b0
 // 2026-12-18 (iteration 269): renamed to ControllerInput (previous line `extern T_56b0b4* DAT_0056b0b4;`: commit 403cd46).
 extern ControllerInput* g_controllerInput;  // 0x56b0b4
 extern NetSession* g_netSession;  // 0x56b0b8
-extern T_56b0bc* g_keyboardInput;  // 0x56b0bc
+extern KeyboardInput* g_keyboardInput;  // 0x56b0bc
 // 2026-12-19 (iteration 275): the mouse input (previous line `extern T_56b0c0* DAT_0056b0c0;`: commit 495f1c4).
 extern MouseInput* g_mouseInput;  // 0x56b0c0
 extern RenderPluginLoader* g_renderPluginLoader;  // 0x56b980
