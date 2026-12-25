@@ -54,7 +54,8 @@ local read before a write is S<n> (first appearance), call results R<n> (call or
 event). Commutative operands are re-sorted after renaming; '&slot' events are keyed by the offset in their local
 only ('&slot+0x4'). It also lists, per function, every sum or product of three or more terms that both sides
 compute but group differently, anywhere in the function ('regrouped': orig address | built offset | orig grouping
-| built grouping, each term flattened; --quiet: the counts), which is the re-association check, and every a - b
+| built grouping, each term flattened; --quiet: the counts), which is the re-association check (it also reads every
+float store into the frame, so a sum put into a local matrix that only a call reads is compared, 2026-12-24), and every a - b
 or a / b that one side computes as b - a / b / a ('swapped'; (a - b)^2 vs (b - a)^2 is such a pair with the same
 value); a grouping one side has at several sites is paired with each of the other side's. Shortcuts: a struct
 larger than 12 bytes filled by a call reads back the value stored before the call (if any), and a scalar local
@@ -558,10 +559,17 @@ def stable_events(so, eo, sb, eb, base):
     by the order of the first lea of each lea'd slot in the code (calls pass them in program order, so it does not
     depend on the load order of a sum); any other local is S<n> by first appearance; call results are R<n> by
     call order among those that reach an event. '&slot' events (stores into a lea'd local) are keyed by the offset
-    in that local only ('&slot+0x4')."""
+    in that local only ('&slot+0x4').
+
+    The third and fourth items are every float store into the frame, named the same way, for regrouped() only: a sum
+    stored into a local struct beyond its first 12 bytes (a matrix's position row) is no '&slot' event, and if only
+    a call reads it, no other event holds it. They are not aligned as events, since spills differ between builds."""
     def side(sym, ev):
         rets = sorted({int(n[3:]) for _, k, v, o in ev for p in parts(k, v, o) for n in LOCAL.findall(p)
                        if n[0] == "r"})
+        stores = [(a, "&frame", v, None) for a, _, v in sym.fstores]
+        rets += sorted({int(n[3:]) for _, _, v, _ in stores for n in LOCAL.findall(text(v)) if n[0] == "r"}
+                       - set(rets))  # after the events' own, whose names stay as they are
         singles, memo = [], {}
 
         def lea_base(o, size=12):
@@ -591,7 +599,7 @@ def stable_events(so, eo, sb, eb, base):
                 a, b = sorted((a, b), key=repr)
             return (t[0], a, b)
         out = []
-        for a, k, v, o in ev:
+        for a, k, v, o in ev + stores:
             if k == "cmp":
                 xs = sorted((canon(x) for x in v), key=repr)
                 e = Event("cmp " + " ? ".join(text(x) for x in xs))
@@ -602,8 +610,9 @@ def stable_events(so, eo, sb, eb, base):
                 e = Event(f"{text(key)} = {text(xs[0])}")
             e.chains = [c for x in xs for c in chains(x)]
             out.append((a, e))
-        return out
-    return [(a + base, e) for a, e in side(so, eo)], side(sb, eb)
+        return out[:len(ev)], out[len(ev):]
+    (o, ho), (b, hb) = side(so, eo), side(sb, eb)
+    return [(a + base, e) for a, e in o], b, [(a + base, e) for a, e in ho], hb
 
 
 class Event(str):
@@ -666,7 +675,7 @@ def regrouped(o, b):
     """--locals: [(kind, orig address, built offset, orig grouping, built grouping)] for each sum / product of three
     or more terms that both sides compute but group differently ('regrouped') and each difference or quotient of
     the same two operands taken in the other order ('swapped'), anywhere in the function, not only in differing
-    events; the first address of each grouping is given."""
+    events (check_sym adds every float store into the frame); the first address of each grouping is given."""
     def table(ev):
         t = {}
         for a, e in ev:
@@ -707,7 +716,7 @@ def check_sym(exe, off, source, address, size, survey=None, stable=False):
     if stable:
         so, eo = walk(image, exe_c, survey is not None, True)
         sb, eb = walk(blob, obj_c, survey is not None, True)
-        o, b = stable_events(so, eo, sb, eb, address)
+        o, b, stores_o, stores_b = stable_events(so, eo, sb, eb, address)
         bad_o, bad_b = so.bad, sb.bad
     else:
         o, bad_o = events(image, exe_c, address, survey is not None)
@@ -715,7 +724,7 @@ def check_sym(exe, off, source, address, size, survey=None, stable=False):
     sm = difflib.SequenceMatcher(a=[e for _, e in o], b=[e for _, e in b], autojunk=False)
     diffs = [(o[i1:i2], b[j1:j2]) for tag, i1, i2, j1, j2 in sm.get_opcodes() if tag != "equal"]
     if stable:
-        return len(o), len(b), diffs, bad_o + bad_b, regrouped(o, b)
+        return len(o), len(b), diffs, bad_o + bad_b, regrouped(o + stores_o, b + stores_b)
     return len(o), len(b), diffs, bad_o + bad_b
 
 
