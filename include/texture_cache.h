@@ -11,6 +11,7 @@ public:
     TextureCacheState();
     ~TextureCacheState();
     void SetDetail(int level);
+    void SetEnableAlpha(int on) { enableAlpha = on; }
     List<Texture*>::Node* Find(const char* name);
     Texture* Load(const char* name, int flags);
     Texture* LoadSpecial(const char* name, int flags);

@@ -141,3 +141,16 @@ Moved unchanged from the comment above the function.
 // No effect: case 1 stage stored before rally (loads unk2c first as the original: 1093, registers unchanged); `count -= rally - 1;` and
 // `count = count - rally + 1;` (identical). Worse: `return -1;` for the state-99 exit (1828 / 1348).
 ```
+
+## Retired fakematch tags (2026-12-25 (iteration 357); previous code: commit c18448e0)
+
+include/race.h, GameView (in `#if 0`):
+
+```
+    // 2026-12-15 (iteration 199): fakematch: this member set is exact for LoadConfig 0x411600, whose register tie follows the symbol count
+    // before it modulo 64 (analysis/NOTES.md, iteration 199): a header edit before it has about a 1 in 4 chance to keep it.
+    // 2026-12-15 (iteration 200): fakematch: rallytrophy.h lost the opaque Game (one Game definition, include/unk_4303e0.h), 15 symbols
+    // before LoadConfig 0x411600, SnowFall 0x474c50 and SaveGame::LoadSlot 0x44d6a0 (all three flipped). The two member blocks added here
+    // (menuItems..sureBox 0x1390d4, read by GetMenuItems; fadeState..defaultMusicVolume 0x13920c, used by SwitchMusic) are 15 real Game
+    // members chosen for their count: net residue 0 of the iteration-199 table, all three exact.
+```

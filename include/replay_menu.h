@@ -59,7 +59,7 @@ public:
     void BuildRects();                 // 0x44c320
     void DrawField(int k);             // 0x44c580
     void RefreshRecords();             // 0x44cf80
-// fakematch: 2026-12-15 (iteration 227): phantom (MenuScreen::HitTest 0x438f90) kept (to be replaced by a real residue): removing it flips FUN_004a2440 (declaration-count effect, winmain.cpp includes this header); SlotMenu\'s is gone.
+// 2026-12-25 (iteration 357): the declaration below is out; its tag line is in analysis/history/replay_menu.md.
 #if 0
     int HitTest(HitPoint position, int first, int last); // 0x438f90 (MenuScreen method)
 #endif

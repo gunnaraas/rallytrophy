@@ -88,8 +88,7 @@ public:
 #endif
 // 2026-12-24 (iteration 336): H2c_UIRect was the UIRect, H2c_Corner the HudPoint. Previous lines: commit f36ec135.
 // A std::string (same layout) whose assign(const char*, n) (0x404ba0) stays out of line, as in the original.
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
+// 2026-12-25 (iteration 357): the tag lines of the retired std::string stand-ins are in analysis/history/game_settings_menu.md.
 // 2026-12-24 (iteration 343): H2c_String was the std::string. Previous lines: commit 8124cf5a.
 // 2026-12-24 (iteration 346): H2c_Vector (a view of std::vector<UIRect*> whose insert stayed out of line), H2c_NEW, H2c_ADD, H2c_PUSH, H2c_ITEM
 // and H2c_RAISE are gone: LoadLayout is twelve plain push_backs on the real vector. push_back expands insert (64 nodes) only from the eleventh

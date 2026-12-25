@@ -136,27 +136,20 @@ struct StEntryVec : std::vector<StGridEntry*> {
 // Path strings of this constructor. Early sites keep assign/append out of line and the destructor is the
 // out-of-line string destructor (0x430720); the collision-model path (a later site) has its constructor's _Tidy
 // and its appends expanded, with _Xlen (0x4bd00b) and _Grow (0x402980) as calls.
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
+// 2026-12-25 (iteration 357): the tag lines of the retired std::string stand-ins are in analysis/history/stage.md.
 // 2026-12-23 (iteration 323): StPath retired: Stage::InitEnvironment takes the std::string. Previous lines: commit 1a3dffb7.
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 // 2026-12-23 (iteration 319): StPathLate retired: the path strings are std::string (the inline budget gives the expanded sites). Previous lines: commit 73a3db46.
 
 // Error-message string: inline _Tidy stores, begin()/end() through the out-of-line _Freeze (0x414750), the stage
 // module's range-replace helper (0x414550) and the out-of-line string destructor (0x430720). Caller arguments still
 // need semantic confirmation: the PE pushes a format literal and object field where the helper expects a source range.
 // std::logic_error as VC6 lays it out: exception("") out of line, the message copied with assign(x, 0, npos).
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 // 2026-12-23 (iteration 319): StErrStr retired: the messages are std::string. Previous lines: commit 73a3db46.
 // 2026-12-23 (iteration 319): StLogicError retired: the throws are std::logic_error. Previous lines: commit 73a3db46.
 
 // The AI-path string is the fully expanded flavour: the copy constructor's assign(x, 0, npos) and the appends'
 // _Grow are inline, with erase (0x408de0), _Tidy (0x402700), _Grow (0x402980), _Xlen (0x4bd00b), _Eos (0x402960)
 // and _Copy (0x402ab0) as calls, like VC6's <xstring> bodies.
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 // 2026-12-23 (iteration 319): StPathFull retired: the AI path is a std::string. Previous lines: commit 73a3db46.
 
 // 2026-12-23 (iteration 319): StMeshMats retired: MeshNode, its chunks and their material. Previous lines: commit 73a3db46.
@@ -183,11 +176,6 @@ typedef char StCellOffsetCheck[(offsetof(StCell, entries) == 0x60 && offsetof(St
 // 2026-12-24 (iteration 343): StF3 is retired (nothing uses it; it was a partial copy of Vec3). Previous lines: commit 8124cf5a.
 // 2026-12-24 (iteration 343): StMix is retired (nothing uses it). Previous lines: commit 8124cf5a.
 
-static inline float SquaredLength3(const Vec3& v)
-{
-    float c = v.z, b = v.y, a = v.x;
-    return a * a + b * b + c * c;
-}
 // 2026-12-23 (iteration 325): __forceinline as the identical helper of the exact Stage::UpdateAnimal (src/unk_416f30.cpp): its two uses then take
 // nothing from the inliner's budget in Stage::Stage (inlsim.py). Previous line: `static inline float Length3(const Vec3& v)`.
 static __forceinline float Length3(const Vec3& v)
@@ -195,13 +183,8 @@ static __forceinline float Length3(const Vec3& v)
     float c = v.z, b = v.y, a = v.x;
     return (float)sqrt(a * a + b * b + c * c);
 }
-static inline void Scale(Vec3& v, float k)
-{
-    v.x = k * v.x;
-    v.y = k * v.y;
-    v.z = k * v.z;
-}
 
+// 2026-12-25 (iteration 357): SquaredLength3 and Scale were Vec3::SquaredLength and Vec3::operator*= (include/vec3.h). Previous lines: analysis/history/stage.md.
 static inline void SetStart(Vec3& s, float x, float y, float z)
 {
     s.x = x;
@@ -209,9 +192,7 @@ static inline void SetStart(Vec3& s, float x, float y, float z)
     s.z = z;
 }
 
-// fakematch: 2026-12-23 (iteration 325): one use. The store has to go through the cache's own pointer: its alias edges put the stores before it ahead of
-// `push a` of the first _itoa in Stage::Stage, as in the original. Belongs into TextureCacheState (include/texture_cache.h) beside SetDetail.
-static inline void SetEnableAlpha(TextureCacheState& cache, int on) { cache.enableAlpha = on; }
+// 2026-12-25 (iteration 357): SetEnableAlpha is a member of TextureCacheState (include/texture_cache.h). Previous lines: analysis/history/stage.md.
 
 static inline float SpanAt(const LoadSpan& phase, float t) { return t * phase.span + phase.start; }
 // Loading-bar update of one phase: `done / total` of the phase's span.
@@ -438,7 +419,7 @@ Stage::Stage(int a, int b, int c, int d)
     waterfallLoaded = 0; waterfallTex[0] = 0; waterfallTex[1] = 0; river1Loaded = 0; river1Tex[0] = 0;
     river1Tex[1] = 0; river2Loaded = 0; river2Tex[0] = 0; river2Tex[1] = 0; lakeLoaded = 0;
     animalMesh = 0; replayMode = 0; animalLogCount = 0; trackLength = 0;   // 2026-12-15 (iteration 221): were query13c8.unk24 / unk28
-    SetEnableAlpha(texCache, 1);                                // StTexCache + 0x14 (0xe8)
+    texCache.SetEnableAlpha(1);                                 // StTexCache + 0x14 (0xe8)
     trackNumber = a;
     stageNumber = b;
 
@@ -548,7 +529,7 @@ Stage::Stage(int a, int b, int c, int d)
                 light->color.x = scene.lightColor.x;
                 light->color.y = scene.lightColor.y;
                 light->color.z = scene.lightColor.z;
-                if (SquaredLength3(sunPosition) > 0.1f) {
+                if (sunPosition.SquaredLength() > 0.1f) {
                     float nx = -sunPosition.x;
                     float nz = -sunPosition.z;
                     float len = (float)sqrt(nx * nx + nz * nz);
@@ -572,10 +553,10 @@ Stage::Stage(int a, int b, int c, int d)
                         X87Cross(&light->local.Row(0).x, &light->local.Row(1).x, &light->local.Row(2).x);
                         // 2026-12-24 (iteration 344): the row named once: with Vec2 for StageScene::shadowRange / shadowScale the inline total was 35043. Previous lines: commit dcdc8784.
                         Vec3& right = light->local.Row(0);
-                        Scale(right, 1.0f / Length3(right));
+                        right *= 1.0f / Length3(right);
                         X87Cross(&light->local.Row(1).x, &light->local.Row(2).x, &light->local.Row(0).x);
                         Vec3& up = light->local.Row(1);
-                        Scale(up, 1.0f / Length3(up));
+                        up *= 1.0f / Length3(up);
                     }
                 }
             } else if (((Light*)node)->kind == 2 && node->parent != 0) {
@@ -714,9 +695,9 @@ Stage::Stage(int a, int b, int c, int d)
         // 2026-12-15 (iteration 240): StageDerived (was `StGridEntry* e = new StGridEntry(VEC(blockObjs)[n]);`, node read as `(SceneNode*)e->d[1]`).
         StageDerived* e = new StageDerived(blockObjs[n]);
         gridEntries.push_back(e);
-        // fakematch: 2026-12-23 (iteration 325): a local used once. The original's scratch registers from here on need e->node as a value of its own.
-        SceneNode* node = e->node;
-        StageCell* cell = Cell(&node->ownBounds.center.x);
+        // 2026-12-25 (iteration 357): through the accessor (name ours): an inlined accessor leaves the value of its own that a one-use local stood in for.
+        // Previous lines: analysis/history/stage.md.
+        StageCell* cell = Cell(&e->GetNode()->ownBounds.center.x);
         cell->nodes.push_back(e);
     }
 
@@ -752,8 +733,7 @@ Stage::Stage(int a, int b, int c, int d)
         cell->colModels.push_back(m);
         if (o)
             delete o;
-        // fakematch: 2026-12-24 (iteration 343): without SpanAt here the constructor's inline total is 34986 before the last c_str() (the limit is
-        // 35000; name.length() above, now of a real std::string, brought it to 35015).
+        // 2026-12-25 (iteration 357): the note on SpanAt (iteration 343) is in analysis/history/stage.md.
         // 2026-12-24 (iteration 344): SpanAt() again, as the other bars (see `float k` at the light's row); the fakematch above is settled. Previous line: commit dcdc8784.
         loadingLabel->Draw(SpanAt(g_loadSpanColModels, (float)((int)(n + 1)) / (float)colBlocks.size()));
     }
@@ -840,13 +820,6 @@ Stage::Stage(int a, int b, int c, int d)
 // FUNCTION: RALLYTROPHY 0x414460
 // SYMBOL: ?size@?$vector@PAUResetPoint@@V?$allocator@PAUResetPoint@@@std@@@std@@QBEIXZ
 
-static inline void ReleaseSample(const SoundSource* source)
-{
-    if (source) {
-        Sample* sample = source->sample;
-        g_soundSystem->ReleaseSample(sample);
-    }
-}
 static inline void ReleaseEvent(const AmbientSound& event) { g_soundSystem->ReleaseSample(event.eventSample); }
 // FUNCTION: RALLYTROPHY 0x40ebc0
 // The body deletes the owned objects in the original's order; the member destruction that follows is generated
@@ -881,17 +854,18 @@ Stage::~Stage()
     stageMaterials.DeleteAll();
     colMaterials.DeleteAll();
     skyMaterials.DeleteAll();
-    // fakematch: 2026-12-24 (iteration 343): the two tests supply inline-budget nodes (List::DeleteAll costs 14 nodes more than the old view); any 2 to 4 of the deletes do.
-    if (particleSprites[1]) {
-        delete particleSprites[1];
-    }
-    if (particleSprites[0]) {
-        delete particleSprites[0];
-    }
+    // 2026-12-25 (iteration 357): plain deletes, see the note at ambientTrack. Previous lines: analysis/history/stage.md.
+    delete particleSprites[1];
+    delete particleSprites[0];
     delete[] resetPoints;
     delete aiPath;
     // 2026-12-15 (iteration 237): ambientTrack / ambient / ambientCount / eventSample were sound15f8 / sounds15fc / soundCount1600 / sample
-    ReleaseSample(ambientTrack);
+    if (ambientTrack) {
+        // fakematch: 2026-12-25 (iteration 357): a local used once (`ambientTrack->sample` in the call is 4 bytes off). The helper ReleaseSample that held it
+        // is written out: without its call the function has the inline budget that two extra tests of particleSprites had to supply.
+        Sample* sample = ambientTrack->sample;
+        g_soundSystem->ReleaseSample(sample);
+    }
     delete ambientTrack;
     for (int k = 0; k < ambientCount; k++) {
         ReleaseEvent(ambient[k]);
@@ -910,15 +884,11 @@ Stage::~Stage()
 void Stage::FillCells()
 {
     float invW = 1.0f / cellSize.x;
-    // fakematch: 2026-12-23 (iteration 318): the original copies the margin as a word; a plain float copy (`float margin = DAT_004e13b4;`) means the same and differs in 1 byte.
-    int mbits = *(int*)&kCellMargin;
-    float margin = *(float*)&mbits;
+    // 2026-12-25 (iteration 357): a plain float. The word copy was only needed beside our own locals for the cell size and the sum. Previous lines: analysis/history/stage.md.
+    float margin = kCellMargin;
     int gy = 0, gx;
     float invH = 1.0f / cellSize.z;
-    float ch = cellSize.z;
-    float cw = cellSize.x;
-    float s = ch * ch;
-    s += cw * cw;
+    float s = cellSize.z * cellSize.z + cellSize.x * cellSize.x;
     float diag = (float)sqrt(s);
     for (; gy < gridRows; gy++) {
         for (gx = 0; gx < gridCols; gx++) {
@@ -1685,9 +1655,7 @@ void Stage::ReloadModels(int a)
     texCache.Upload((RenderDevice*)a);
 }
 
-// fakematch: 2026-12-15 (iteration 234): the original reads the projection through float-returning accessors (the retired S6View's
-// Get124 / Get128 / Get12c: fld/fstp onto the argument slots); MirrorView (unk_481390.h) declares none, a header change there moves
-// the symbol-count reactors. Delete these when MirrorView gets its accessors.
+// 2026-12-25 (iteration 357): the tag lines of the retired projection helpers are in analysis/history/stage.md.
 // 2026-12-15 (iteration 236): resolved: MirrorView is the Camera (include/view_object.h), whose NearPlane / FarPlane / Fov getters
 // RenderSky now calls; the file-static helpers are retired:
 #if 0
@@ -1865,8 +1833,11 @@ enum StageSurface {
 // ForceRange pairs typed and SetColor for the two window / particle colours all calls are right and 3 bytes differ, the tie above (".ini").
 // History: analysis/history/unk_411170.md
 // 2026-12-24 (iteration 341): a Stage method (was StageConfigLoader::LoadConfig, a copy of the Stage with 40 typed words for the symbol count).
-// fakematch: 2026-12-24 (iteration 341): where the gap factor is applied with `time *= gap` the compiler loads the time first, as the original does;
-// in the first two cases of the FTC loop it loads the gap first, which is the plain product. The original's own spelling is not known.
+// 2026-12-25 (iteration 357): all six gap products are the plain `v.x * gap * 1000.0f`. Which operand is loaded first followed from the inline budget: the function had 7437
+// nodes with the plain products and needs 7455 to 7582.
+// fakematch: 2026-12-25 (iteration 357): the braced case and if blocks and the loop variable per loop were chosen because they supply those nodes
+// (`time *= gap` did before); the trace shows that nodes are missing, not that they come from here.
+// Previous lines: analysis/history/unk_411170.md.
 // 2026-12-24 (iteration 343): the strings are std::string; 6 bytes differ, only the tie above: exact with 5, 45, 46 or 57 more symbols before the function.
 // 2026-12-24 (iteration 344): EXACT with Vec2 / Vec3 for the config vectors. Two conditions, both traced:
 // - inline budget: 7473 nodes, and 7456 to 7582 give the original's calls. Vec3's constructor and operator= cost more than the stand-in's; the colours are written
@@ -1874,6 +1845,7 @@ enum StageSurface {
 // - the symbol-count tie: exact when the symbol number of the first string literal mod 64 is 15, 16, 30 or 35. Settled by real cleanup: SceneDt4, SceneDt8, S6Item,
 //   S6Inner and the declarations that only carry a marker or repeat a header. Taking one of the 42 marker declarations out of its `#if 0` adds one symbol.
 // 2026-12-24 (iteration 345): the water tables lie behind this function now, as in the original; exact with 7, 12, 56 or 57 more symbols in front (scan of 0..63).
+// 2026-12-25 (iteration 357): this body is exact at first-literal residues 8, 31 and 36.
 void Stage::LoadConfig(const char* path)
 {
     Vec3 fog;
@@ -2174,9 +2146,9 @@ void Stage::LoadConfig(const char* path)
     cfg.Define(g_stageTimesKeys, STAGE_TIMES_KEY_COUNT);
     cfg.Load(timesPath.c_str(), true, false, 0);
     int level = g_options.difficulty;
-    if (g_race.gameMode == MODE_TIME_TRIAL || g_race.networkGame != 0)
+    if (g_race.gameMode == MODE_TIME_TRIAL || g_race.networkGame != 0) {
         level = DIFFICULTY_INTERMEDIATE;
-    int i;
+    }
     if (g_race.ftcRace) {
         switch (level) {
         case DIFFICULTY_NOVICE: commentTimes = cfg.GetVector3("CommentTimesFTCNovice"); break;
@@ -2184,24 +2156,27 @@ void Stage::LoadConfig(const char* path)
         default: commentTimes = cfg.GetVector3("CommentTimesFTCIntermediate"); break;
         }
         Vec3 v;
-        for (i = 0; i < 10; i++) {
+        for (int i = 0; i < 10; i++) {
             g_cpuFtcSplitKey[FTC_SPLIT_KEY_DIGIT] = (char)(i + '0');
             // 2026-12-24 (iteration 348): bug fix, the patched name itself (0x4f3bc8, below 0x4f3bd8). A literal "CPUFTCSplit0" / "CPUSplit0" stood here, so the
             // linked program would have read split 0 ten times; match.py and reloccheck.py cannot see it, the text is the same.
             v = cfg.GetVector3(g_cpuFtcSplitKey);
             switch (level) {
-            case DIFFICULTY_NOVICE:
+            case DIFFICULTY_NOVICE: {
                 aiBaseTimes[i] = RoundF(v.x * 1000.0f);
                 aiTimeSpread[i] = RoundF(v.x * g_cpuGapsNovice * 1000.0f);
                 break;
-            case DIFFICULTY_EXPERT:
+            }
+            case DIFFICULTY_EXPERT: {
                 aiBaseTimes[i] = RoundF(v.z * 1000.0f);
                 aiTimeSpread[i] = RoundF(v.z * g_cpuGapsExpert * 1000.0f);
                 break;
-            default:
+            }
+            default: {
                 aiBaseTimes[i] = RoundF(v.y * 1000.0f);
-                { float time = v.y; time *= g_cpuGapsIntermediate; aiTimeSpread[i] = RoundF(time * 1000.0f); }
+                aiTimeSpread[i] = RoundF(v.y * g_cpuGapsIntermediate * 1000.0f);
                 break;
+            }
             }
         }
     } else {
@@ -2211,22 +2186,25 @@ void Stage::LoadConfig(const char* path)
         default: commentTimes = cfg.GetVector3("CommentTimesIntermediate"); break;
         }
         Vec3 v;
-        for (i = 0; i < 10; i++) {
+        for (int i = 0; i < 10; i++) {
             g_cpuSplitKey[SPLIT_KEY_DIGIT] = (char)(i + '0');
             v = cfg.GetVector3(g_cpuSplitKey);
             switch (level) {
-            case DIFFICULTY_NOVICE:
+            case DIFFICULTY_NOVICE: {
                 aiBaseTimes[i] = RoundF(v.x * 1000.0f);
-                { float time = v.x; time *= g_cpuGapsNovice; aiTimeSpread[i] = RoundF(time * 1000.0f); }
+                aiTimeSpread[i] = RoundF(v.x * g_cpuGapsNovice * 1000.0f);
                 break;
-            case DIFFICULTY_EXPERT:
+            }
+            case DIFFICULTY_EXPERT: {
                 aiBaseTimes[i] = RoundF(v.z * 1000.0f);
-                { float time = v.z; time *= g_cpuGapsExpert; aiTimeSpread[i] = RoundF(time * 1000.0f); }
+                aiTimeSpread[i] = RoundF(v.z * g_cpuGapsExpert * 1000.0f);
                 break;
-            default:
+            }
+            default: {
                 aiBaseTimes[i] = RoundF(v.y * 1000.0f);
-                { float time = v.y; time *= g_cpuGapsIntermediate; aiTimeSpread[i] = RoundF(time * 1000.0f); }
+                aiTimeSpread[i] = RoundF(v.y * g_cpuGapsIntermediate * 1000.0f);
                 break;
+            }
             }
         }
     }

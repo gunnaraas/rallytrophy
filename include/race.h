@@ -438,9 +438,7 @@ public:
 class AiNode;
 class AiSegment;
 
-// 2026-12-15 (iteration 243): fakematch: unused (the AI driver reads the real CarBody: position, vel at 0x1cc, local.m, boundsA.a / .b at
-// 0xa0 / 0xac; BuildObstacleCorners takes a CarBody*). Kept only for the declaration count: without it (-21/-22 symbols) LoadConfig
-// 0x411600 and FUN_004a2440 flip (analysis/NOTES.md iteration 243); retire it in a round that plans that residue.
+// 2026-12-25 (iteration 357): the notes on the unused AiBody are in analysis/history/ai_driver.md.
 // A car body (Car+0x24) as the AI driver's opponent scan reads it.
 // 2026-12-15 (iteration 245): AiBody retired (the AI reads the real CarBody), together with the LoadTask (TextureCacheState) and SessionObject
 // (VidImage) views below. Old text:
@@ -754,12 +752,7 @@ public:
     int UnlockCarsForRankEach(int rank, Player* player); // 0x452470
     void ShowCountryVideo(int n);      // 0x4526e0: plays data/video/country<n>.bik with captions
     // 2026-12-15 (iteration 198): one layout for the Game object's views; Game in include/unk_4303e0.h is the full one.
-    // 2026-12-15 (iteration 199): fakematch: this member set is exact for LoadConfig 0x411600, whose register tie follows the symbol count
-    // before it modulo 64 (analysis/NOTES.md, iteration 199): a header edit before it has about a 1 in 4 chance to keep it.
-    // 2026-12-15 (iteration 200): fakematch: rallytrophy.h lost the opaque Game (one Game definition, include/unk_4303e0.h), 15 symbols
-    // before LoadConfig 0x411600, SnowFall 0x474c50 and SaveGame::LoadSlot 0x44d6a0 (all three flipped). The two member blocks added here
-    // (menuItems..sureBox 0x1390d4, read by GetMenuItems; fadeState..defaultMusicVolume 0x13920c, used by SwitchMusic) are 15 real Game
-    // members chosen for their count: net residue 0 of the iteration-199 table, all three exact.
+    // 2026-12-25 (iteration 357): two notes on the choice of the members are in analysis/history/game.md.
     SlotMenu* GetSlotMenu() { return (SlotMenu*)slotMenu; }
     StageTable* GetStageTable() { return (StageTable*)stageTable; }
     BYTE unk0[0x2008];
@@ -1138,6 +1131,7 @@ public:
     void SetLocalPlayer(Player* player) { m_localPlayer = player; }
     int GetTime() const { return m_time; }
     int IsFrozen() const { return frozen; }
+    int IsFinalStage() const { return m_finalStage; }
     Player* GetLocalPlayer() const { return m_localPlayer; }
     int IsRunEnded() const { return m_runEnded; }
     void EndRun() { m_runEnded = 1; }
@@ -1463,8 +1457,7 @@ extern int g_raceLoopTime;               // accumulated race-loop time (ms) [0x5
 // slots 1-6 are SceneNode's. Old text:
 #if 0
 // A std::string (VC6 layout) of the camera whose _Grow and _Eos the original calls out of line.
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
+// 2026-12-25 (iteration 357): the tag lines of the retired std::string stand-ins are in analysis/history/race_mode.md.
 class CameraName {
 public:
     void Assign(const char* text);     // inline: _Grow(n, true), copy, _Eos(n)

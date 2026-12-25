@@ -105,8 +105,7 @@ RaceOptionsMenu::~RaceOptionsMenu()
 
 // FUNCTION: RALLYTROPHY 0x43fba0
 // Evidence: ev_661facc1a875ec8b1093b9b1f68ce6eea90333c45f5b7b898d8fc7b7becb3766.
-// A volatile sentinel store preserves the target order before the x-coordinate load.
-// 2026-12-24 (iteration 341): MenuLabel::SetPos (was a file-local copy with that volatile store). Previous lines: commit a8c87605.
+// 2026-12-25 (iteration 357): the row loop of MenuManager::Setup. Previous lines: analysis/history/race_options_menu.md.
 void RaceOptionsMenu::Setup(Game* game)
 {
     if (m_state) {
@@ -128,11 +127,11 @@ void RaceOptionsMenu::Setup(Game* game)
     units[0].text = GetText(0x1f);
     units[1].text = GetText(0x20);
     float y = kFirstRowY * ys;
-    float x = kTextX * xs;
-    float step = kRowStep * ys;
     for (int i = 0; i < 5; i++) {
-        items[i].SetPos(x, y);
-        y += step;
+        items[i].unk20 = -1;
+        items[i].SetX(kTextX * xs);
+        items[i].y = y;
+        y += kRowStep * ys;
     }
     Begin(game);
     items[4].y = kBackY * ys;

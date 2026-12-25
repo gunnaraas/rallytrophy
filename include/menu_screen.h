@@ -29,21 +29,11 @@ class MenuLabel {
 public:
     MenuLabel() {}
     ~MenuLabel() {}
-    void SetY(float py) { y = py; }
     void SetX(float px) { x = px; }
     // 2026-12-24 (iteration 348): name ours; inferred from GameScreen1E9C::Setup, whose five label rows need one inline call each. It replaces GetText
     // (iteration 340; nothing needs it with the inline getters of UIRect). Previous lines: commit 136fa465.
     void SetText(const char* label) { text = label; }
-    // fakematch: 2026-12-24 (iteration 341): the two references keep the -1 store ahead of x's load, as in RaceOptionsMenu::Setup and
-    // SoundMenu::Setup (0x451040); plain `unk20 = -1; SetX(px); SetY(py);` swaps these two instructions (7 bytes).
-    void SetPos(float px, float py)
-    {
-        int& state = unk20;
-        float& left = x;
-        state = -1;
-        left = px;
-        SetY(py);
-    }
+    // 2026-12-25 (iteration 357): SetPos and SetY are gone: the two Setup loops are MenuManager::Setup's. Previous lines: analysis/history/race_options_menu.md.
     std::string text;                  // 0x00
     float width;                       // 0x10: text width in pixels (set by the menu manager's Setup)
     float height;                      // 0x14: text line height

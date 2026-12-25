@@ -104,10 +104,7 @@ public:
 
 // 2026-12-16 (iteration 246): CarList (and its comment) moved to include/car_list.h (the model loader's material list is the same template).
 #include "list.h"
-// fakematch: 2026-12-16 (iteration 246): the material node typedef of src/unk_45e480.cpp (its out-of-line Next 0x464990 / Data 0x4649a0 are defined through it;
-// named CarMaterialNode because src/car_render.cpp has its own MaterialNode view of the same node)
-// lives here, next to the Car's material lists: the lists' element type change (CarList<Sprite*>, std::vector<Sprite*>) flipped winmain's
-// FUN_004a2440 (1973 bytes, the declaration-count reactor); typedef k-probes at this point: exact at +1, +2, +3.
+// 2026-12-25 (iteration 357): the notes on CarMaterialNode are in analysis/history/car.md.
 // 2026-12-25 (iteration 350): the typedef CarMaterialNode, which nothing used, is gone.
 
 // A 0xd4-byte sprite/material held by the three model lists. It is destroyed through the
@@ -376,8 +373,7 @@ struct DamageContact {
 
 // The 8-byte dashboard origin at Car+0x1ed0 (the EmptyBlock<8> instantiation, as for CarSpring: a separate struct would
 // give the constructor/destructor other symbols). Every gauge quad is scaled from it.
-// 2026-12-15 (iteration 212 merge): fakematch: the x/y + xy[2] union is the declaration shape, not evidence: plain `float x, y;` flips FUN_004a2440
-// (winmain.cpp, the declaration-count reactor); `float xy[2]` alone and this union are exact. The gauges read x and y.
+// 2026-12-25 (iteration 357): the tag lines of the former union are in analysis/history/car.md.
 // 2026-12-24 (iteration 341): that fakematch is gone: dashPos is a Vec2, the EmptyBlock<8> specialization is retired. driverType is an int
 // (LoadCarIni stores all four bytes). Previous lines: commit a8c87605.
 
@@ -431,8 +427,7 @@ public:
     void EmptyStub();                                         // 0x48e660 (empty, folded)
     void RepairAll();                                         // 0x45a850
     // Methods of the update/physics module (src/car_physics.cpp, defined there as the Car methods of race.h).
-    // fakematch: 2026-12-15 (iteration 205): these four real declarations are the residue that keeps FUN_004a2440 0x4a2440 (winmain.cpp)
-    // exact after the iteration-205 members above (it needs +6..+12 symbols after them, see analysis/NOTES.md); a probe of unused typedefs found the residue.
+    // 2026-12-25 (iteration 357): the tag lines of four declarations withdrawn since are in analysis/history/car.md.
     // 2026-12-15 (iteration 205 residue fix): the four car-method declarations that stood here (UpdateSteering 0x45ad40,
     // ApplySuspensionForces 0x45c400, SetupBrakes 0x45cb80, SetBrake 0x45da60) are withdrawn: they are defined as Car:: methods
     // (src/unk_45ad10.cpp), not CarObject methods, so the declarations were phantoms.

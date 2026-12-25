@@ -8,3 +8,16 @@ Moved verbatim from the source comments of functions that are now exact (2026-12
 Matched 2026-11-11: title colour through the inline SetColorObj(Color(...)) setter; the item (1, 1) scale object is
 assigned in both arms of the selected test (reference-count slot rule, see NOTES).
 400.0f is the plain float DAT_004e1a74; `selected` is declared before the colour and scale objects.
+
+## Retired fakematch tags (2026-12-25 (iteration 357); previous code: commit c18448e0)
+
+Setup, the row loop:
+
+```
+    float x = SMA_SetupListX * xs;
+    float step = SMA_SetupStep * ys;
+    for (int i = 0; i < 7; i++) {
+        items[i].SetPos(x, y);
+        y += step;
+    }
+```

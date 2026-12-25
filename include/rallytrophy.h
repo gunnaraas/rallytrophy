@@ -560,7 +560,6 @@ extern MouseInput* g_mouseInput;  // 0x56b0c0
 // 2026-12-25 (iteration 355): g_renderPluginLoader too.
 void FreeLanguageTexts(void);
 void FreeArchiveCaches(void);
-unsigned short GetFpuControlWord(void);
 extern RenderDevice* g_renderDevice; /* active renderer device */  // 0x56b0ac
 #define SETTINGS_MAGIC 0x20011015
 int GetLanguageCount(void);              /* language count */
@@ -750,7 +749,8 @@ public:
 const char* GetLanguageInitials(int index);
 const char* GetText(int index); /* text by index */
 int GetLanguage(void);
-unsigned short __stdcall SaveFpuControlWord(void);
+// 2026-12-25 (iteration 357): the x87 control word functions are declared once, in include/fpu_control.h; g_installPath and g_renderPluginLoader
+// are private to src/winmain.cpp. Previous lines: commit c18448e0.
 void LoadLanguageList(void);
 extern unsigned char g_productKeyBlob[20]; /* stored product key blob (4 x {xor byte, 4 data bytes}) */  // 0x56b0d8
 const char* GetProductKey(void);

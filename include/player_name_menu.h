@@ -51,7 +51,7 @@ public:
     void BuildRects();                 // 0x43ee70
     void DrawTextCursor(RenderDevice* device, float x, float y, Color color); // 0x43f400 (ret 0x10; Color by value)
     // MenuScreen methods, declared here like the sibling screens do
-// fakematch: 2026-12-15 (iteration 227): phantom (MenuScreen::HitTest 0x438f90) kept (to be replaced by a real residue): removing it flips FUN_004a2440 (declaration-count effect, winmain.cpp includes this header); SlotMenu\'s is gone.
+// 2026-12-25 (iteration 357): the declaration below is out; its tag line is in analysis/history/player_name_menu.md.
 #if 0
     int HitTest(HitPoint position, int first, int last); // 0x438f90
 #endif

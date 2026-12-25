@@ -79,3 +79,20 @@ Moved unchanged from the comment above the function.
 // Previous lines of the replaced code: commit 66df2da8.
 // x87check --sym: 13 events differ, all from the tool's esp tracking; the float operations are the original's.
 ```
+
+## Retired fakematch tags (2026-12-25 (iteration 357); previous code: commit c18448e0)
+
+std::string stand-ins (all retired since):
+
+```
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
+```
+
+include/lobby_screen.h, MenuScreen::HitTest (in `#if 0` since):
+
+```
+// fakematch: 2026-12-15 (iteration 227): phantom (MenuScreen::HitTest 0x438f90) kept (to be replaced by a real residue): removing it flips FUN_004a2440 (declaration-count effect, winmain.cpp includes this header); SlotMenu\'s is gone.
+```

@@ -241,7 +241,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
     label->SetMode(50);
     label->SetText(text.c_str());
 #if 0 // 2026-12-15 (iteration 238): LoadingLabel is LoadScreen (include/load_screen.h; y / x are scale / offset)
-    label->y = label->x = 0.5f; // fakematch: this chain order is part of the frame recipe (slot weights)
+    label->y = label->x = 0.5f;
 #endif
     // fakematch (resolved 2026-12-24, iteration 340): two plain stores, as at the first screen. Previous lines: commit 2e8ec187.
     label->SetOffset(0.5f);
@@ -364,8 +364,8 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
             }
             for (int idx = 0; idx < (int)mode->m_localPlayers.size();) {
                 if (idx + 1 == (int)mode->m_localPlayers.size()) {
-                    int value = mode->m_finalStage; // fakematch: named local shifts VC6's scratch-register rotation so the later Slot10 vtable load lands in eax
-                    g_finalStageOfRally = value;
+                    // 2026-12-25 (iteration 357): through the accessor (name ours), which keeps the value in a register of its own. Previous lines: analysis/history/race_session.md.
+                    g_finalStageOfRally = mode->IsFinalStage();
                     g_lastLocalPlayer = 1;
                 } else {
                     g_finalStageOfRally = 0;
@@ -631,8 +631,7 @@ inline void SetViewPerspective(RenderDevice* device, float z, float x, float y)
 // 2026-12-23 (iteration 320): accessors of RaceMode and Player as RaceLoop reads them. In the original each of these values has a register
 // web of its own (it does not take a turn of the eax / ecx / edx rotor), which is what an inlined accessor leaves behind and a plain
 // member read does not. Used for every read of the member through m_mode / local in RaceLoop. Header wish: members of RaceMode / Player.
-// fakematch: 2026-12-23 (iteration 320) IsFrozen, CarOf, GearMode and HasFinished have one use each; free functions only until the classes have them.
-// 2026-12-24 (iteration 347): CarOf and GearMode are the Player's own GetCar() and GetAutomaticGears(): exact with the real precompiled header. The rest of the tag stays. Previous form: commit eb74bfbf.
+// 2026-12-25 (iteration 357): all four are members now: RaceMode::IsFrozen, Player::GetCar, GetAutomaticGears and HasFinished. Previous lines: analysis/history/race_session.md.
 
 // 2026-12-24 (iteration 341): AsVec3 and SetFogColor (both fakematch) are retired: DrawContext and StageScene hold Color and Vec3 members. Previous lines: commit 14e29c31.
 

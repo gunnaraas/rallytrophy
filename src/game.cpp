@@ -2671,6 +2671,7 @@ int Game::RunConfirmDialog(MenuScreen* screen)
         // the two extra inline constructor calls set the inline budget that decides how the string members expand.
         // 2026-12-24 (iteration 341): only the last one now (it copies through Color::operator=(const Color&), one site more); the other four are plain
         // `color = argb`. Previous lines: commit 14e29c31.
+        // 2026-12-25 (iteration 357): which of the five assignments copies a Color makes no difference (32 combinations of `TextColors::x` and `.value`: 6 bytes each).
         if (choice == 1) {
             color = TextColors::selected.value;
         }

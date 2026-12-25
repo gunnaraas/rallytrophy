@@ -117,9 +117,7 @@ struct PlaceRec {
 };
 // 2026-12-23 (iteration 322): StStart retired: the start positions are Vec3. Previous line: commit 0ef44b3d.
 // Records with a virtual destructor: the inlined vector destructor calls their scalar deleting dtor (0x4147a0) directly.
-// fakematch: 2026-12-19 (iteration 277): StRecord24 is unused (its only user, recs13a8, is std::vector<StageProp> since iteration 272;
-// the 0x4147a0 records are TrackPoint): retired; with StageScene::elasticity and Stage::bodyFriction / roughness / sparks typed it settles
-// the LoadConfig 0x411600 symbol-count tie (see NOTES iteration 277). Old line:
+// 2026-12-25 (iteration 357): the notes on the unused StRecord24 are in analysis/history/stage.md.
 #if 0
 struct StRecord24 { void Destroy(int flag); BYTE b[0x24]; };
 #endif
@@ -142,7 +140,7 @@ struct StSample { StSample() : sample(0) {} ~StSample(); void* sample; BYTE pad[
 
 // 2026-12-23 (iteration 323): StVecBase, StPtrVecOut, StPtrVec, StHitVec, StVecD, StRecVec and TrackPointVec retired: the Stage members are std::vector. Previous lines: commit 1a3dffb7.
 // 2026-12-23 (iteration 319): the collector at Stage + 0x13b8 is one object (was StPtrVec<void> ptrs13b8 + StQuery query13c8): the layout of TriCollector
-// (include/unk_40b560.h), whose own type as the member makes ~Stage inexact (74 insdiff lines). fakematch: StHitVec, which keeps ~Stage 0x40ebc0 exact.
+// (include/unk_40b560.h). 2026-12-25 (iteration 357): the tag line of StHitVec is in analysis/history/stage.md.
 
 // 2026-12-15 (iteration 234): the track point records (0x48 bytes, TrackPoint of include/unk_414750.h): the vector's destructor destroys them through
 // their scalar deleting destructor 0x4147a0 (as StRecord48 did); the insert is the out-of-line 0x416a40 (TrackVec::Insert, retired with TrackOwner).

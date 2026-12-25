@@ -28,6 +28,7 @@ class StageBase {
 public:
     StageBase(SceneNode* node);           // 0x416df0
     virtual ~StageBase();                 // 0x416e30
+    SceneNode* GetNode() const { return node; }
     SceneNode* node;                      // 0x04
 };
 class StageDerived : public StageBase {   // vtable 0x4e13d8

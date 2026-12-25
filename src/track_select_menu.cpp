@@ -276,8 +276,7 @@ public:
     float f[5];
 };
 #endif
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
+// 2026-12-25 (iteration 357): the tag lines of the retired std::string stand-ins are in analysis/history/track_select_menu.md.
 // 2026-12-24 (iteration 336): TSG_String is retired: the real std::string (include/hit_rects.h). Previous lines: commit f36ec135.
 // VC6 vector layout with each call/inline boundary pinned to the target loader.
 // 2026-12-24 (iteration 336): TSG_RectVector is retired: the real std::vector (include/hit_rects.h). Previous lines: commit f36ec135.
@@ -1260,11 +1259,8 @@ void TrackSelectMenu::DrawRally(RallyInfo info)
 
 // FUNCTION: RALLYTROPHY 0x445c90
 // original: FUN_00445c90 (the track-book background quad)
-// The separate right/bottom temporaries and GPR bit copies preserve the target's shared-coordinate stores; the UV
-// assignments follow the target's store sequence.
 // History: analysis/history/track_select_menu.md
-// fakematch: 2026-12-24 (iteration 341): pos[2].x and pos[3].y are stored as the dword of a float variable. Best natural form: plain floats,
-// `pos[2].x = pos[1].x = right;` (422 of 434 bytes, 140 differ); reference parameters, Vec2 corners and a corner helper are no closer.
+// 2026-12-25 (iteration 357): every corner has its own products, as in DrawRally above. Previous lines: analysis/history/track_select_menu.md.
 void TrackSelectMenu::DrawTrackBook()
 {
     Vec2 pos[4];
@@ -1281,14 +1277,12 @@ void TrackSelectMenu::DrawTrackBook()
     uv[3].y = 1.0f;
     uv[2].y = 1.0f;
     uv[2].x = 1.0f;
-    float right = (kBookX + 512.0f) * g_screenScale.x;
-    pos[1].x = right;
-    *(DWORD*)&pos[2].x = *(DWORD*)&right;
+    pos[1].x = (kBookX + 512.0f) * g_screenScale.x;
     pos[1].y = g_screenScale.y * kBookY;
-    float bottom = (kBookY + 256.0f) * g_screenScale.y;
-    pos[2].y = bottom;
-    *(DWORD*)&pos[3].y = *(DWORD*)&bottom;
+    pos[2].x = (kBookX + 512.0f) * g_screenScale.x;
+    pos[2].y = (kBookY + 256.0f) * g_screenScale.y;
     pos[3].x = g_screenScale.x * kBookX;
+    pos[3].y = (kBookY + 256.0f) * g_screenScale.y;
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, *(Color*)&color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, *(Color*)&color, 1.0f, 1.0f);
 }

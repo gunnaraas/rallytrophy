@@ -15,6 +15,7 @@ public:
     void Reset();                      // original: FUN_004ba4a0
     // 2026-12-24 (iteration 348): inline: 0x4ba5f0 stands behind the guard of light.cpp, and the three vtables share one deleting destructor (0x4ba600).
     virtual ~Light() {}                // 0x4ba5f0
+    void SetColor(float r, float g, float b) { color.x = r; color.y = g; color.z = b; }
     int kind;                          // 0x124
     // 2026-12-23 (iteration 323): was `ShadowVec4 q128;` (commit 1a3dffb7); the Stage copies its light colour here as one Vec3.
     Vec3 color;                        // 0x128
@@ -127,18 +128,3 @@ public:
 // 2026-12-14 (iteration 189): this was StageAnimatorBase (ctor FUN_004bb130, id = -1 at +4); it is StageAnimator, see stage_animator.h.
 #include "stage_animator.h"
 
-struct SegmentInfo {
-    float diff[3];                     // 0x00
-    float start[3];                    // 0x0c
-    float end[3];                      // 0x18
-    float dir[3];                      // 0x24 (normalized b-a)
-    float dist;                        // 0x30
-    float len;                         // 0x34
-    void Update();                                  // original: FUN_004bb170
-};
-// The global at 0x581de8: its constructor (0x490ad0) and destructor (0x402c90) are empty and out of line. Locals of
-// SegmentInfo stay plain, so the constructor and destructor live on this derived type.
-struct SegmentInfoGlobal : SegmentInfo {
-    SegmentInfoGlobal();
-    ~SegmentInfoGlobal();
-};

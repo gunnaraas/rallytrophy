@@ -210,8 +210,7 @@ void HighScoreMenu::Run(Game* game)
 // original: Frame (thiscall; GameScreen1E9C::Frame)
 // Title colour goes through the inline SetColorObj(Color(...)) setter (see NOTES).
 // History: analysis/history/high_score_menu.md
-// 2026-12-24 (iteration 345): the first of the three clamps stays written out: with LimitTo there as well 17 lines differ. fakematch: 2026-12-24 (that choice).
-// 2026-12-24 (iteration 348): superseded: all three clamps are written out.
+// 2026-12-25 (iteration 357): all three clamps are written out; the note on the first (iterations 345, 348) is in analysis/history/high_score_menu.md.
 int HighScoreMenu::Frame()
 {
     Vec2 mouse;

@@ -653,13 +653,14 @@ int CarSelectMenu::Frame()
             DrawBook(entry, avail);
             float y = kFirstRowY * sy;
             // fakematch: one counter shared by both row loops (the second loop reuses r4 only for its frame slot)
+            // 2026-12-25 (iteration 357): `for (int r4 = 0; ...)` here, used on by the second loop as VC6 allows, is exact too, and likely the original's; tools/ci.py (clang) rejects it.
             int r4;
             for (r4 = 0; r4 < 4; r4++) {
                 x = kTextX * sx;
                 bool selected = (m_selected == r4);
                 Color rc;
                 Vec2 one;
-                // fakematch: the (1, 1) stores are written in both arms so VC6 does not hoist them out of the loop
+                // 2026-12-25 (iteration 357): the scale of the row, passed to its Print calls below, as in the sibling menus. Previous lines: analysis/history/car_select_menu.md.
                 if (selected) {
                     rc = Color(TextColors::selected.value);
                     one.x = 1.0f;
@@ -673,7 +674,7 @@ int CarSelectMenu::Frame()
                 std::string s;
                 switch (r4) {
                 case 0: {
-                    text->Print(g_renderDevice, x, y, carSelectionText.c_str(), 0, 1.0f, 1.0f);
+                    text->Print(g_renderDevice, x, y, carSelectionText.c_str(), 0, one.x, one.y);
                     x = kCounterX * sx;
                     char buf[32];
                     _itoa(carSel[0] + 1, buf, 10);
@@ -689,7 +690,7 @@ int CarSelectMenu::Frame()
                     if (!avail) {
                         text->SetColorObj(Color(TextColors::unavailable.value));
                     }
-                    text->Print(g_renderDevice, x, y, transmissionText.c_str(), 0, 1.0f, 1.0f);
+                    text->Print(g_renderDevice, x, y, transmissionText.c_str(), 0, one.x, one.y);
                     float xa = kTransmissionX * sx;
                     if (!avail) {
                         DrawSpinner(text, &gearboxTexts[automaticGears], xa, y, kTransmissionWidth * sx, 1, TextColors::unavailable, 0, 0, 0);
@@ -703,13 +704,13 @@ int CarSelectMenu::Frame()
                         text->SetColorObj(Color(TextColors::unavailable.value));
                     }
                     y = kRowStep * sy + y;
-                    text->Print(g_renderDevice, x, y, continueText.c_str(), 0, 1.0f, 1.0f);
+                    text->Print(g_renderDevice, x, y, continueText.c_str(), 0, one.x, one.y);
                     if (!selected) text->SetColorObj(Color(TextColors::item.value)); else text->SetColorObj(Color(TextColors::selected.value));
                     break;
                 case 3:
                     y = kBackY * sy;
                     x = kTextX * sx;
-                    text->Print(g_renderDevice, x, y, backText.c_str(), 0, 1.0f, 1.0f);
+                    text->Print(g_renderDevice, x, y, backText.c_str(), 0, one.x, one.y);
                     break;
                 }
                 y = kRowStep * sy + y;
@@ -852,8 +853,7 @@ public:
     float f[5];
 };
 #endif
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
+// 2026-12-25 (iteration 357): the tag lines of the retired std::string stand-ins are in analysis/history/car_select_menu.md.
 // 2026-12-24 (iteration 336): C_String is retired: the real std::string (include/hit_rects.h). Previous lines: commit f36ec135.
 // 2026-12-24 (iteration 336): StageInsert / LLVec (unused) are retired. Previous lines: commit f36ec135.
 
@@ -913,13 +913,12 @@ struct FColor {
 // Each branch has its own FColor and quad; the time call must be the real timeGetTime import (nothrow, no EH state).
 // Widths/heights are pooled float literals shared with game; a literal is loaded second (`left + 417.0f`).
 // History: analysis/history/car_select_menu.md
-// fakematch: 2026-12-24 (iteration 341): pos[2].x and pos[3].y are stored as the dword of a float variable. Best natural form: plain floats,
-// `pos[2].x = pos[1].x = right;` (812 of 836 bytes, 323 differ); reference parameters, Vec2 corners and a corner helper are no closer.
+// 2026-12-25 (iteration 357): every corner has its own products, as in TrackSelectMenu::DrawTrackBook and DrawRally. The compiler shares them itself; our named copies were what
+// made it need the word stores. Previous lines: analysis/history/car_select_menu.md.
 void CarSelectMenu::DrawPhoto(CarMenuEntry* e, int flag)
 {
     Vec2 pos[4];
     Vec2 uv[4];
-    int ic, id; float x, y, c, d;
     if (flag) {
         float fade = ((float)timeGetTime() - ((float)photoFadeStart + kPhotoFadeDelay)) / kPhotoFadeTime;
         if (fade > 1.0f) {
@@ -930,16 +929,14 @@ void CarSelectMenu::DrawPhoto(CarMenuEntry* e, int flag)
         FColor color(fade);
         // 2026-12-20 (iteration 278): h0 is a Sprite (previous line `DAT_0056b0ac->vf35((Sprite*)e->h0);`: commit d3332be).
         g_renderDevice->SetMaterial(e->photo);
-        pos[0].x = x = kPhotoX * g_screenScale.x;
-        pos[0].y = y = kPhotoY * g_screenScale.y;
-        c = (kPhotoX + 417.0f) * g_screenScale.x;
-        ic = *(int*)&c;
-        pos[1].x = c; *(int*)&pos[2].x = ic;
-        pos[1].y = y;
-        d = (kPhotoY + 256.0f) * g_screenScale.y;
-        id = *(int*)&d;
-        pos[2].y = d; *(int*)&pos[3].y = id;
-        pos[3].x = x;
+        pos[0].x = kPhotoX * g_screenScale.x;
+        pos[0].y = kPhotoY * g_screenScale.y;
+        pos[1].x = (kPhotoX + 417.0f) * g_screenScale.x;
+        pos[1].y = kPhotoY * g_screenScale.y;
+        pos[2].x = (kPhotoX + 417.0f) * g_screenScale.x;
+        pos[2].y = (kPhotoY + 256.0f) * g_screenScale.y;
+        pos[3].x = kPhotoX * g_screenScale.x;
+        pos[3].y = (kPhotoY + 256.0f) * g_screenScale.y;
         uv[3].x = 0.0f; uv[1].y = 0.0f; uv[0].y = 0.0f; uv[0].x = 0.0f;
         uv[1].x = 1.0f; uv[3].y = 1.0f; uv[2].y = 1.0f; uv[2].x = 1.0f;
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(pos, uv, *(Color*)&color, 1.0f, 1.0f);`: commit f85f30c).
@@ -948,16 +945,14 @@ void CarSelectMenu::DrawPhoto(CarMenuEntry* e, int flag)
         FColor color;
         // 2026-12-20 (iteration 278): carNo is a Sprite (previous line `DAT_0056b0ac->vf35((Sprite*)carNo);`: commit d3332be).
         g_renderDevice->SetMaterial(carNo);
-        pos[0].x = x = kPhotoX * g_screenScale.x;
-        pos[0].y = y = kPhotoY * g_screenScale.y;
-        c = (kPhotoX + 417.0f) * g_screenScale.x;
-        ic = *(int*)&c;
-        pos[1].x = c; *(int*)&pos[2].x = ic;
-        pos[1].y = y;
-        d = (kPhotoY + 256.0f) * g_screenScale.y;
-        id = *(int*)&d;
-        pos[2].y = d; *(int*)&pos[3].y = id;
-        pos[3].x = x;
+        pos[0].x = kPhotoX * g_screenScale.x;
+        pos[0].y = kPhotoY * g_screenScale.y;
+        pos[1].x = (kPhotoX + 417.0f) * g_screenScale.x;
+        pos[1].y = kPhotoY * g_screenScale.y;
+        pos[2].x = (kPhotoX + 417.0f) * g_screenScale.x;
+        pos[2].y = (kPhotoY + 256.0f) * g_screenScale.y;
+        pos[3].x = kPhotoX * g_screenScale.x;
+        pos[3].y = (kPhotoY + 256.0f) * g_screenScale.y;
         uv[3].x = 0.0f; uv[1].y = 0.0f; uv[0].y = 0.0f; uv[0].x = 0.0f;
         uv[1].x = 1.0f; uv[3].y = 1.0f; uv[2].y = 1.0f; uv[2].x = 1.0f;
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(pos, uv, *(Color*)&color, 1.0f, 1.0f);`: commit f85f30c).
@@ -970,8 +965,8 @@ void CarSelectMenu::DrawPhoto(CarMenuEntry* e, int flag)
 // The widths/heights are float literals (pooled constants shared with game); a literal loads second, so
 // `left + 417.0f`.
 // History: analysis/history/car_select_menu.md
-// fakematch: 2026-12-24 (iteration 341): pos[2].x and pos[3].y are stored as the dword of a float variable. Best natural form: plain floats,
-// `pos[2].x = pos[1].x = right;` (442 of 454 bytes, 137 differ); reference parameters, Vec2 corners and a corner helper are no closer.
+// 2026-12-25 (iteration 357): every corner has its own products, as in TrackSelectMenu::DrawTrackBook and DrawRally. The compiler shares them itself; our named copies were what
+// made it need the word stores. Previous lines: analysis/history/car_select_menu.md.
 void CarSelectMenu::DrawBook(CarMenuEntry* e, int flag)
 {
     Vec2 pos[4];
@@ -981,17 +976,14 @@ void CarSelectMenu::DrawBook(CarMenuEntry* e, int flag)
     RenderDevice* dev = g_renderDevice;
     // 2026-12-20 (iteration 278): RenderDevice::vf35 takes the Sprite (previous line `if (flag) dev->SetTexture(e->h1); else dev->SetTexture(carBookNo);`: commit d3332be).
     if (flag) dev->SetMaterial(e->book); else dev->SetMaterial(carBookNo);
-    float x, y;
-    pos[0].x = x = kBookX * g_screenScale.x;
-    pos[0].y = y = kBookY * g_screenScale.y;
-    float c = (kBookX + 512.0f) * g_screenScale.x;
-    int ic = *(int*)&c;
-    pos[1].x = c; *(int*)&pos[2].x = ic;
-    pos[1].y = y;
-    float d = (kBookY + 256.0f) * g_screenScale.y;
-    int id = *(int*)&d;
-    pos[2].y = d; *(int*)&pos[3].y = id;
-    pos[3].x = x;
+    pos[0].x = kBookX * g_screenScale.x;
+    pos[0].y = kBookY * g_screenScale.y;
+    pos[1].x = (kBookX + 512.0f) * g_screenScale.x;
+    pos[1].y = kBookY * g_screenScale.y;
+    pos[2].x = (kBookX + 512.0f) * g_screenScale.x;
+    pos[2].y = (kBookY + 256.0f) * g_screenScale.y;
+    pos[3].x = kBookX * g_screenScale.x;
+    pos[3].y = (kBookY + 256.0f) * g_screenScale.y;
     uv[3].x = 0.0f; uv[1].y = 0.0f; uv[0].y = 0.0f; uv[0].x = 0.0f;
     uv[1].x = 1.0f; uv[3].y = 1.0f; uv[2].y = 1.0f; uv[2].x = 1.0f;
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(pos, uv, *(Color*)&color, 1.0f, 1.0f);`: commit f85f30c).

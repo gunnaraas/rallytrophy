@@ -38,12 +38,9 @@ struct Pair {                          // 0x424300: copy two dwords
 // 2026-12-17 (iteration 262): OutStr and FullStr are no longer used (StageEntry's strings are std::string); retiring them flips
 // the reactor FUN_004a2440 (src/winmain.cpp, 0 -> 1973 differing: the symbol count before it), so they stay declared.
 // Inline constructor, out-of-line destructor (_Tidy(true), 0x402700).
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
+// 2026-12-25 (iteration 357): the tag lines of the retired std::string stand-ins are in analysis/history/car_select_menu.md.
 // 2026-12-24 (iteration 336): OutStr (unused) is retired. Previous lines: commit f36ec135.
 // Out-of-line constructor and destructor (the plain std::string layout).
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 // 2026-12-24 (iteration 336): FullStr (unused) is retired. Previous lines: commit f36ec135.
 
 // Polymorphic parts owned by a stage entry. The holders are the 0xd4-byte sprite (ctor 0x4a8580): Free deletes their

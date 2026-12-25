@@ -91,14 +91,11 @@ const char* g_kickoutTexts[7] = {   // 0x4f8d44
 // 2026-12-23 (iteration 321): the std::string stand-ins below are gone: LobbyScreen::Draw uses std::string itself, and VC6 then makes the
 // original's inline / call choice at every row. Old text:
 #if 0
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
+// 2026-12-25 (iteration 357): the tag lines of the retired std::string stand-ins are in analysis/history/lobby_screen.md.
 class C4_LineCall {
 public:
     void Append(const char* text, unsigned int length); // std::string::append(const char*, size_t), target call 0x403ba0
 };
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 class C4_LineLayout {
 public:
     bool Grow(unsigned int length, bool trim); // std::string::_Grow, target call 0x402980
