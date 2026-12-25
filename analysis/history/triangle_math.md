@@ -86,3 +86,47 @@ Marker until 2026-12-22 (iteration 295), now `// FUNCTION: RALLYTROPHY 0x4b3470`
 // "Iteration 295 (operand-order rule: offset-0 / x terms)". Not working: &ab.x / &ac.x / &u.x into float* Length / Dot helpers (an
 // address is not a naming: 9), per-field subtracts of ab or ac (they name y / z too: 252-606), u.x as a member store (names u.x before
 // ac.x: dot2 stays ac-first, 7), a ScaleTo(u, ab, k) helper (dot1 y / z flip: 6-13 with the reads).
+
+## 0x4b3470 `BarycentricWeights`: two of three discarded reads retired
+
+Moved from the source on 2026-12-25 (iteration 358).
+
+```
+// Exact 2026-12-22 (iteration 295, NOTES "Iteration 295 (operand-order rule: offset-0 / x terms)"): the three x terms the
+// original orders opposite to its y / z terms are decided by which x fields the body NAMES directly. A field named directly
+// (a read or write of v.x in the function body, even a discarded one) ranks below every field reached only through inline
+// helpers (operator=, -=, Dot, Length), and directly named leaves rank by the order of their first naming (newer first). The
+// original needs ab.x named before inv (u.x = inv * ab.x) and ac.x named before u.x (dot2 loads u.x first), u.x itself named
+// (dot1 loads ap.x, an inline-only leaf, first), and no direct naming of any y / z field. The u stores stay indexed (u[0]: a
+// store through operator[] does not name u.x, so u.x is first named after ac.x).
+    Vec3 u;
+    // fakematch (2026-12-22, iteration 295): discarded read; it names ab.x before inv, so inv ranks above it in u.x = inv * ab.x
+    // (the original's `fld st(0); fmul ab.x`). No code is emitted for it.
+    (void)ab.x;
+    float inv = 1.0f / Length(ab);
+    // 2026-12-22 (iteration 294): u scaled through Vec3::operator[] (the class's axis accessor): u's and ab's fields are then reached
+    // only through an inline helper, so they rank after the directly named leaves and u.y / u.z load first in the first dot, as
+    // in the original (11 -> 9 differing; NOTES iteration 294). Same values. Old lines (commit c36370d):
+#if 0
+    u.x = ab.x * inv;
+    u.y = ab.y * inv;
+    u.z = ab.z * inv;
+#endif
+    u[0] = ab[0] * inv;
+    u[1] = ab[1] * inv;
+    u[2] = ab[2] * inv;
+    Vec3 ap;
+    ap = vp;
+    ap -= va;
+    Vec3 f;
+    f = ap;
+    f -= u * Dot(u, ap);
+    Vec3 ac;
+    ac = vc;
+    ac -= va;
+    ac -= u * Dot(ac, u);
+    // fakematch (2026-12-22, iteration 295): discarded reads; they name ac.x and then u.x, so u.x ranks above ac.x in the dot above
+    // and below the inline-only ap.x in the first one (the original's x terms). No code is emitted for them.
+    (void)ac.x;
+    (void)u.x;
+```

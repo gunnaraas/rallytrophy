@@ -173,3 +173,81 @@ first product of look[2] in a named temporary, which makes it the first term loa
 // probe build (larger key is loaded first): y / z temps have key 64 * number (1852, 1856 in view 6; 1909, 1913 in the tail), inv has
 // 0x10000 + 32 * number (808 / 814), so with these keys inv comes first only if the y / z temps are numbered below 1428 / 1431.
 ```
+
+## 0x4578c0 `ViewManager::GetPresetPosition`: retired fakematch tag (alias of this) and the volatile reads
+
+Moved from the source on 2026-12-25 (iteration 358).
+
+```
+// forward/right are two float[3] locals, presets[v->view] is indexed directly, fwd[2] is read through volatile.
+// Each G3_TRANSFORM sits in its own inner block with its own locals; keep the permute-found statement orders
+// and the first product of eye[2] in a named temporary.
+// History: analysis/history/view_manager.md
+void ViewManager::GetPresetPosition(float* look, float* eye)
+{
+    // 2026-12-15 (iteration 236): was `G3CameraView* v = (G3CameraView*)this;` (the view is ViewManager itself; the car goes through G3CameraCar)
+    Car* car;
+    // fakematch: 2026-12-15 (iteration 236): a local alias of `this` (the shape the view cast had); with `target` / `view` read
+    // through `this` directly one fmul operand order differs (5 bytes; not count-driven: k = 1..6 typedefs before it unchanged).
+    ViewManager* v = this;
+    car = v->target;
+    if (0 == car) {
+        look[0] = 0;
+        look[1] = 0;
+        look[2] = 100.0f;
+        eye[0] = 0;
+        eye[1] = 0;
+        eye[2] = 0;
+        return;
+    }
+    CarBody* body;
+    body = car->body;
+    if (6 == v->view) {
+        {
+            const float* trans = &body->position.x;
+            const float* matrix = body->local.m;
+            const float* point = &CameraTable::presets[6].lookAt.x;
+            G3_TRANSFORM(point, matrix, look, trans);
+        }
+        look = &body->position.x;
+        {
+            const float* matrix = body->local.m;
+            const float* point = &CameraTable::presets[v->view].position.x;
+            G3_TRANSFORM(point, matrix, eye, look);
+        }
+        return;
+    }
+    float fwd[3];
+    float right[3];
+    fwd[2] = body->local.m[10];
+    float z;
+    fwd[0] = body->local.m[8];
+    z = *(volatile float*)&fwd[2];
+    if (z * z + fwd[0] * fwd[0] <= 0.001f) {
+        if (*(unsigned int*)&body->local.m[9] & 0x80000000) {
+            fwd[0] = body->local.m[4];
+            fwd[2] = body->local.m[6];
+        } else {
+            fwd[0] = -body->local.m[4];
+            fwd[2] = -body->local.m[6];
+        }
+    }
+    float z2;
+    z2 = *(volatile float*)&fwd[2];
+    float inv;
+    inv = 1.0f / (float)sqrt(z2 * z2 + fwd[0] * fwd[0]);
+    fwd[0] = fwd[0] * (inv);
+    fwd[2] = fwd[2] * (inv);
+    right[2] = -fwd[0];
+    right[0] = fwd[2];
+#define P CameraTable::presets[v->view]
+    look[0] = right[0] * P.lookAt.x + fwd[0] * P.lookAt.z + body->position.x;
+    look[1] = P.lookAt.y + body->position.y;
+    look[2] = right[2] * P.lookAt.x + P.lookAt.z * fwd[2] + body->position.z;
+    eye[0] = fwd[0] * P.position.z + right[0] * P.position.x + body->position.x;
+    eye[1] = P.position.y + body->position.y;
+    float fz = fwd[2] * P.position.z;
+    eye[2] = fz + right[2] * P.position.x + body->position.z;
+#undef P
+}
+```

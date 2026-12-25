@@ -89,21 +89,12 @@ struct SphY { Vec3 c; float d; ~SphY() {} };
 struct EmptyD { ~EmptyD() {} };
 #endif
 // 2026-12-24 (iteration 343): SphX is retired (nothing uses it). Previous lines: commit 8124cf5a.
-// 1 / length of (x, y, z).
-// fakematch: 2026-12-22 (iteration 307) one-site helper called at each of the three uses in TriCollector::Cast; a named reciprocal sorts before vx / vy / vz.
-// The compiler shares the value, one sqrt is computed.
-static __forceinline float RecipLength(float x, float y, float z)
-{
-    return 1.0f / (float)sqrt(z * z + y * y + x * x);
-}
-
 // FUNCTION: RALLYTROPHY 0x418b90
 // 2026-12-22 (iteration 307): EXACT (922 -> 0). Read from traces (reference weights of hook 10725b42), each step tested:
 // - `continue` after the face hit instead of an else around the edge sweeps (922 -> 33, size 2054): the zero constant's web weighed 2 and had
 //   only edi left, so outPt avoided edi (cost 100 * 2) and edge took it. With the continue its weight no longer counts against edi.
 // - sph declared with e / dv, sm declared then assigned (33 -> 24, then the last 9 bytes): schedule of the sum.
 // - `ScenePoint& n` in loop 1 as in loop 2: one more named local moves loop 2's n to a number whose sort key is above org's (n.x first).
-// - RecipLength written at each use instead of a named inv: the shared value sorts after vx / vy / vz, which also gives the vz / inv slots.
 // Previous lines: commit 75f23497.
 // History: analysis/history/tri_collector.md
 float TriCollector::Cast(float r, Vec3* org, Vec3* dir, Vec3* outPt, Vec3* outN)
@@ -221,11 +212,10 @@ float TriCollector::Cast(float r, Vec3* org, Vec3* dir, Vec3* outPt, Vec3* outN)
                 outN->x = bestTri->n.x; outN->y = bestTri->n.y; outN->z = bestTri->n.z;
             } else {
                 Vec3 e = *org + *dir * bestT;
-                float vx = e.x - outPt->x, vy = e.y - outPt->y, vz = e.z - outPt->z;
-                // 2026-12-22 (iteration 307): the reciprocal is no named local (was `float inv = ...`: commit 75f23497), so it sorts after vx / vy / vz.
-                outN->x = vx * RecipLength(vx, vy, vz);
-                outN->y = vy * RecipLength(vx, vy, vz);
-                outN->z = vz * RecipLength(vx, vy, vz);
+                // 2026-12-25 (iteration 358): copy, -=, *= on the result itself (was three component locals and the helper RecipLength). Previous lines: commit 0f928b69.
+                *outN = e;
+                *outN -= *outPt;
+                *outN *= 1.0f / outN->Length();
             }
         }
     }
@@ -402,9 +392,6 @@ float TriCollector::Closest(float r, Vec3* pos, Vec3* out, Vec3* nrm)
     int hit = -1;
     Tri* found = 0;
     Vec3 res;
-#if 0 // 2026-12-15 (iteration 231): renamed, see the next line
-    ScenePoint unused; // fakematch: the original unwind map has a storage-less destructible local here (EH state 4)
-#endif
     Vec3 p; // (tag removed 2026-12-24, iteration 344: the original's unwind table shows this object, so it is evidence and not steering) 2026-12-15 (iteration 231) unreferenced local (EH state 4); its frame slot follows the name (symbol-table order): `p` gives ebp-0xc as the original
     for (; headT != 0; headT = headT->next) { // walks the list variable itself, as the original (one register)
         Vec3* pa = &headT->v[0]->position;

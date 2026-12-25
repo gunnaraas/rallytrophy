@@ -465,3 +465,55 @@ include/race.h, AiBody (retired in 245):
 // 0xa0 / 0xac; BuildObstacleCorners takes a CarBody*). Kept only for the declaration count: without it (-21/-22 symbols) LoadConfig
 // 0x411600 and FUN_004a2440 flip (analysis/NOTES.md iteration 243); retire it in a round that plans that residue.
 ```
+
+## Retired fakematch tags (2026-12-25, iteration 358)
+
+Moved from the source on 2026-12-25 (iteration 358).
+
+```
+UpdateLookAheadTarget 0x49d970:
+        // fakematch: 2026-12-24 (iteration 338, replaces an older steered form; the parentheses mean nothing to a reader): the member itself, in parentheses (redundant parentheses keep the value's own x87 copy, as the inline result did). Previous lines: commit 4b5812f9.
+        // Was: 2026-12-22 (iteration 305): PathWidth() here, while the blend above reads the member (through the accessor it differs by 9 lines).
+        // VC6 puts a named local before a memory operand whatever the sort key says and would load lateral.x first; an inline function's result is
+        // a value, so pathWidth stays first, as in the original. Previous lines: commit 43e1adac.
+                steerTarget.x = (targetLineOffset) * lateral.x + pathPoint.x;
+
+Prediction 0x49e3d0:
+    // 2026-12-23 (iteration 317): fakematch: the blend in statements through a local (operand order). Previous line: commit ee7ce195.
+    float w = 1.0f - predictedSegmentPos;
+    w *= cur->startNode->halfWidth;
+    w += cur->endNode->halfWidth * predictedSegmentPos;
+    predictedHalfWidth = w;
+```
+
+## Retired helper SetV (2026-12-25, iteration 358)
+
+Moved from the source on 2026-12-25 (iteration 358).
+
+```
+__forceinline static void SetV(Vec3& d, const Vec3& s) { d.x = s.x; d.y = s.y; d.z = s.z; }
+// 2026-12-15 (iteration 223): ScenePoint is a typedef of Vec3, so the ScenePoint overload below is the Vec3 one above.
+#if 0
+__forceinline static void SetV(Vec3& d, const ScenePoint& s) { d.x = s.x; d.y = s.y; d.z = s.z; }
+#endif
+```
+
+## AIDriver::Init 0x49bb80: helpers and pragmas retired
+
+Moved from the source on 2026-12-25 (iteration 358).
+
+```
+2026-12-25 (iteration 358): the source had two forceinline helpers and an auto_inline pragma pair around Init, untagged:
+
+```
+// Helper keeps these three stores at their source position (flat stores sink above the zero stores).
+static __forceinline void StoreTuning345(float* t) { t[3] = g_aiOversteeringStrength; t[4] = g_aiSlowDownHardness; t[5] = g_aiSlowDownStart; }
+#pragma auto_inline(off)
+static __forceinline void SetZero(float& f) { f = 0; }
+// 2026-12-24 (iteration 341): the path points are cleared through a float helper. Previous lines: commit a8c87605.
+// The tuning[3..5] stores are wrapped in forceinline StoreTuning345 placed after unk168 (the helper pins the store
+// group).
+```
+
+Both helpers replaced by plain stores in the same places is exact, with or without the pragmas. One at a time misleads: only SetZero replaced (StoreTuning345 kept) differs in 72 lines; the three tuning stores moved up behind tuning[2] differ in 4.
+```

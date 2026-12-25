@@ -637,13 +637,7 @@ void ModelFile::ReadBatch(File* file, MeshModel* out)
         file->Read(&rec, sizeof(rec));
         v[i].position = rec.position;
         v[i].normal = rec.normal;
-        // fakematch: 2026-12-17 (iteration 261): the named colour keeps the or-result out of the scratch rotation (the u load gets
-        // eax like the original's; without it 86 bytes differ), as in ReadBatchSmall; `v[i].color = rec.color | 0xff000000;` is the natural form.
-        DWORD c = rec.color | 0xff000000;
-        v[i].color = c;
-#if 0 // 2026-12-17 (iteration 261): replaced line
-        v[i].color = rec.color | 0xff000000;
-#endif
+        v[i].color = Color(rec.color | 0xff000000); // 2026-12-25 (iteration 358): a Color temporary (was a named DWORD). Previous lines: commit 0f928b69.
         v[i].u = rec.u;
         v[i].v = rec.v;
         v[i].u2 = rec.u;
@@ -695,10 +689,7 @@ void ModelFile::ReadBatchSmall(File* file, MeshModel* out)
         file->Read(&rec, sizeof(rec));
         v[i].position = rec.position;
         v[i].normal = rec.normal;
-        // fakematch: 2026-12-15 (iteration 242): the named colour keeps the or-result out of the scratch rotation (the u load gets
-        // eax like the original's; without it 86 bytes differ); the plain `v[i].color = rec.color | 0xff000000;` is the natural form.
-        DWORD c = rec.color | 0xff000000;
-        v[i].color = c;
+        v[i].color = Color(rec.color | 0xff000000); // 2026-12-25 (iteration 358): a Color temporary (was a named DWORD). Previous lines: commit 0f928b69.
         v[i].u = rec.u;
         v[i].v = rec.v;
         v[i].u2 = rec.u;

@@ -123,3 +123,14 @@ Tried 2026-12-04 (rung 7): typed ColTri/ColVert members (AXIS(x/y/z), t->v+1 ind
 // operand there is the CSE temp, not `a` (the rule excludes optimizer temps, NOTES iteration 293). Re-measured: the sibling's
 // operator= copy (`centers[i] = *(ScenePoint*)tris[i].c`, probe) 2383 / 604 (this to ecx at the join, add still offset-first).
 ```
+
+## 0x419f30 `ColModel::ColModel(MeshModel*, int)`: retired fakematch tag
+
+Moved from the source on 2026-12-25 (iteration 358).
+
+```
+// fakematch: 2026-12-22 (iteration 302): EdgeLengthSq is Vec3::SquaredLength with an explicit float conversion of the sum (as Vec3::Length
+// has). The original probably has it in the class; there it changes no other function except StageConfigLoader::LoadConfig 0x411600
+// (exact -> 3 bytes, a register tie), so it is a file-local helper here.
+static inline float EdgeLengthSq(const Vec3& v) { return (float)(v.x * v.x + v.y * v.y + v.z * v.z); }
+```

@@ -125,8 +125,7 @@ public:
     BYTE pad8c[0x1a0 - 0x8c];
 #endif
 #if 0 // 2026-12-19 (iteration 277): the stage ini's WeatherEffect / DriveLightIntensity (StageConfigLoader::weatherEffect / driveLightIntensity,
-      // include/unk_411600.h: Stage + 0x22c / 0x230). fakematch: typed with the surface tables below for the LoadConfig 0x411600 symbol-count
-      // tie (NOTES iteration 277). Old line:
+      // include/unk_411600.h: Stage + 0x22c / 0x230). Old line:
     BYTE pad8c[0x94 - 0x8c];
 #endif
     int weatherEffect;                     // 0x8c (Stage + 0x22c): WeatherEffect (0 none, rain / snow)

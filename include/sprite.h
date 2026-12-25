@@ -41,9 +41,7 @@ public:
     Sprite(const char* name);          // 0x4a85e0
     ~Sprite();                         // 0x4a86d0
     // 2026-12-18 (iteration 264): InitDefaults is declared for every user, like Assign (it was under SPRITE_EH_LAYOUT; the one real
-    // Sprite member left out of the shared declaration). fakematch: 2026-12-18 (iteration 264): residue choice (symbol count, NOTES
-    // iteration 199): with SetColor added and SetRect retired, StageConfigLoader::LoadConfig 0x411600 needs +1 symbol (typedef probe:
-    // exact at +1, +4, +6; the other five reactors exact at +1 and +4); this real declaration is that +1. Old text:
+    // Sprite member left out of the shared declaration). Old text:
 #if 0
 #ifdef SPRITE_EH_LAYOUT
     void InitDefaults();               // 0x4a8710

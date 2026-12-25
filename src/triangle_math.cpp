@@ -15,7 +15,6 @@ static inline void AddOut(float& x, float& y, float& z, float px, float py, floa
 // 2026-12-25 (iteration 355): P3 was the Vec3. Previous lines: commit de751bd2.
 
 static inline float Dot(const Vec3& a, const Vec3& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
-static inline float Length(const Vec3& v) { return (float)sqrt(v.x * v.x + v.y * v.y + v.z * v.z); }
 
 // 2026-12-18 (iteration 267): the previous name and the named q of 0x4b3470 (notes at the function). Old lines:
 #if 0
@@ -28,13 +27,9 @@ void __cdecl FUN_004b3470(float* a, float* b, float* c, float* p, Vec3Slot* out)
 #endif
 // FUNCTION: RALLYTROPHY 0x4b3470
 // Barycentric weights (out->x, y, z for a, b, c) of the point p inside triangle (a, b, c).
-// Exact 2026-12-22 (iteration 295, NOTES "Iteration 295 (operand-order rule: offset-0 / x terms)"): the three x terms the
-// original orders opposite to its y / z terms are decided by which x fields the body NAMES directly. A field named directly
-// (a read or write of v.x in the function body, even a discarded one) ranks below every field reached only through inline
-// helpers (operator=, -=, Dot, Length), and directly named leaves rank by the order of their first naming (newer first). The
-// original needs ab.x named before inv (u.x = inv * ab.x) and ac.x named before u.x (dot2 loads u.x first), u.x itself named
-// (dot1 loads ap.x, an inline-only leaf, first), and no direct naming of any y / z field. The u stores stay indexed (u[0]: a
-// store through operator[] does not name u.x, so u.x is first named after ac.x).
+// Exact 2026-12-22 (iteration 295, NOTES "Iteration 295 (operand-order rule: offset-0 / x terms)"): a field named directly in the body (even a
+// discarded read) ranks below every field reached only through inline helpers. 2026-12-25 (iteration 358): u is normalised by the member
+// operator, which leaves one such read. Previous lines: commit 0f928b69.
 // 2026-12-18 (iteration 267): named BarycentricWeights (was FUN_004b3470; Car::SunFactor's declaration already used the name;
 // SkySampleBit / SkySampleBilinear (src/trace_ray.cpp) interpolate the triangle's texture coordinates with the weights). Old lines: the `#if 0` block above the marker.
 // 2026-12-22 (iteration 288): out is a Vec3* (Car::SunFactor passes a Vec3). Previous line (commit 616d4ef):
@@ -49,22 +44,8 @@ void BarycentricWeights(const Vec3* a, const Vec3* b, const Vec3* c, const Vec3*
     Vec3 ab;
     ab = vb;
     ab -= va;
-    Vec3 u;
-    // fakematch (2026-12-22, iteration 295): discarded read; it names ab.x before inv, so inv ranks above it in u.x = inv * ab.x
-    // (the original's `fld st(0); fmul ab.x`). No code is emitted for it.
-    (void)ab.x;
-    float inv = 1.0f / Length(ab);
-    // 2026-12-22 (iteration 294): u scaled through Vec3::operator[] (the class's axis accessor): u's and ab's fields are then reached
-    // only through an inline helper, so they rank after the directly named leaves and u.y / u.z load first in the first dot, as
-    // in the original (11 -> 9 differing; NOTES iteration 294). Same values. Old lines (commit c36370d):
-#if 0
-    u.x = ab.x * inv;
-    u.y = ab.y * inv;
-    u.z = ab.z * inv;
-#endif
-    u[0] = ab[0] * inv;
-    u[1] = ab[1] * inv;
-    u[2] = ab[2] * inv;
+    Vec3 u = ab;
+    u *= 1.0f / ab.Length();
     Vec3 ap;
     ap = vp;
     ap -= va;
@@ -75,15 +56,14 @@ void BarycentricWeights(const Vec3* a, const Vec3* b, const Vec3* c, const Vec3*
     ac = vc;
     ac -= va;
     ac -= u * Dot(ac, u);
-    // fakematch (2026-12-22, iteration 295): discarded reads; they name ac.x and then u.x, so u.x ranks above ac.x in the dot above
-    // and below the inline-only ap.x in the first one (the original's x terms). No code is emitted for them.
+    // fakematch (2026-12-22, iteration 295): discarded read; it names ac.x behind the other leaves, so u.x ranks above ac.x in the dot above. No code is emitted for it.
+    // 2026-12-25 (iteration 358): with u normalised by the member operator the other two discarded reads and u's indexed stores are gone. Previous lines: commit 0f928b69.
     (void)ac.x;
-    (void)u.x;
-    float r = Length(f) / Length(ac);
+    float r = f.Length() / ac.Length();
     Vec3 onBC = r * vc + (1.0f - r) * vb;
     Vec3 onAC = r * vc + (1.0f - r) * va;
-    float den = Length(onAC - onBC);
-    float ratio = Length(vp - onBC) / den;
+    float den = (onAC - onBC).Length();
+    float ratio = (vp - onBC).Length() / den;
     out->x = (1.0f - r) * ratio;
     out->y = (1.0f - ratio) * (1.0f - r);
     out->z = r;

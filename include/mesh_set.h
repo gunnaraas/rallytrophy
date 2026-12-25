@@ -16,7 +16,7 @@ struct MeshElem { float* dst; MeshVec* a; MeshVec* b; }; // dst: 6 floats (posit
 struct MeshPoint { float f[3]; ~MeshPoint() {} };  // empty dtor 0x402c90
 struct MeshElem { float* dst; MeshPoint* a; MeshPoint* b; }; // dst: 6 floats (position, normal) written by the spline
 #endif
-struct MeshElem { float* dst; Vec3* positions; Vec3* normals; }; // dst: 6 floats (position, normal) written by the spline; a / b: per-frame keys
+struct MeshElem; // 2026-12-25 (iteration 358): defined in its only user, src/mesh_set.cpp. Previous line: commit 0f928b69.
 class MeshSet {
 public:
     MeshSet();                         // 0x401c10

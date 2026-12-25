@@ -191,3 +191,14 @@ Moved unchanged from the comment above the function.
 // Leads, not kept: ForwardSpeed taking the CarBody and one `body` local in the success arm: 167; the same with `obstacles[i].unk0.y = 0`: 1147 B / 173,
 // the first form that has the dead y copy and still two separate exits (its cursor is based at +4). Both need v4 to mix oc->body and ocb.
 ```
+
+## ScaleVec (0x4a0420): retired fakematch tag (its two locals are gone since iteration 338)
+
+Moved from the source on 2026-12-25 (iteration 358).
+
+```
+// v *= k on all three components, including a zeroed y (the original's normalise-all-components form, NOTES.md
+// iteration 105: VC6 then keeps the y terms of later dot products). The plain `v.y *= k` spellings (all 27 operand
+// forms x 6 orders tried) swap the fld/fmul operand order of three products; reading y and z into locals first
+// reproduces it. fakematch: those two locals.
+```

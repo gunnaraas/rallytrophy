@@ -82,3 +82,32 @@ Moved unchanged from the comment above the function.
 // 2026-12-23 (iteration 323): 7 -> EXACT. The reloads at the subs-loop latch go out by web number, and a split makes its new webs in symbol order from
 // numbers popped in descending order: the node had to be numbered before idx and the loop counter after it (`sl` for both, `j`). Previous lines: commit 1a3dffb7.
 ```
+
+## 0x4021b0 `MeshSet::Interp`: retired text (MeshPoint is Vec3 since iteration 254)
+
+Moved from the source on 2026-12-25 (iteration 358).
+
+```
+#if 0 // 2026-12-17 (iteration 254): MeshPoint is Vec3 (f[0..2] = x / y / z). Old text:
+        const MeshPoint& p0 = e->a[prev];
+        const MeshPoint& p2 = e->a[nxt];
+        const MeshPoint& p3 = e->a[nxt2];
+        const MeshPoint& p1 = e->a[idx];
+        float* d = e->dst;
+        d[0] = sp.Spline(p0.f[0], p1.f[0], p2.f[0], p3.f[0]);
+        d[1] = sp.Spline(p0.f[1], p1.f[1], p2.f[1], p3.f[1]);
+        d[2] = sp.Spline(p0.f[2], p1.f[2], p2.f[2], p3.f[2]);
+        const MeshPoint& q0 = e->b[prev];
+#if 0 // 2026-12-15 (iteration 228): MeshVec renamed MeshPoint (unk_4b83a0.h has a MeshVec)
+        MeshVec* nb = e->b; // fakematch: a pointer local read twice is not copy-propagated, so the idx term addresses [idx*12 + b]
+        const MeshVec& q1 = nb[nb ? idx : idx]; // fakematch: second (folded) read of nb, see above
+#endif
+        MeshPoint* nb = e->b; // fakematch: a pointer local read twice is not copy-propagated, so the idx term addresses [idx*12 + b]
+        const MeshPoint& q1 = nb[nb ? idx : idx]; // fakematch: second (folded) read of nb, see above
+        const MeshPoint& q2 = e->b[nxt];
+        const MeshPoint& q3 = e->b[nxt2];
+        d[3] = sp.Spline(q0.f[0], q1.f[0], q2.f[0], q3.f[0]);
+        d[4] = sp.Spline(q0.f[1], q1.f[1], q2.f[1], q3.f[1]);
+        d[5] = sp.Spline(q0.f[2], q1.f[2], q2.f[2], q3.f[2]);
+#endif
+```

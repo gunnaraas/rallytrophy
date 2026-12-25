@@ -77,7 +77,7 @@ public:
     float attenuation[2];              // 0x18: "SfxNNAttenuation" (near, far)
 };
 
-// 2026-12-24 (iteration 343): g_musicSets is declared in its only user, src/unk_4303e0.cpp.
+// 2026-12-24 (iteration 343): g_musicSets is declared in its only user, src/unk_4303e0.cpp. 2026-12-25 (iteration 358): and so is its type MusicSet.
 
 class Game {
 public:
@@ -226,6 +226,7 @@ public:
     int dialogChoice;                  // 0x139484: highlighted answer of the confirmation dialogs (0/1, starts at 1)
     Sprite* paceNotes;                 // 0x139488: data/global/overlay/pacenotes.tga
     float torqueMultiplier;           // 0x13948c: game.ini TorqueMultiplier
+    SfxRecord* GetSfx(int i) { return &sfx[i]; }
     SfxRecord sfx[32];                 // 0x139490 (0x18)
     int videoFinished;                 // 0x139890
 };

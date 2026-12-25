@@ -30,3 +30,23 @@ helpers, return) changed neither; the pop_front loop in src is the plain `for` f
 2026-12-09 (iteration 113, rung 7, ~10 compiles): volatile m_speechPriority (494 -> 488) plus the L0 helper (now PopFront) gave
 887/47 (frame only: item.sample in its own slot); `Sample* sample = m_speech[index];` with the SpeechItem built just
 before push_back is EXACT. Plain while/for/size() flush loops and a whole-flush ClearQueue helper stay at 855-875.
+
+## 0x49a680 `void SoundSystem::QueueSpeech(int, int, int*)`: retired fakematch tag
+
+Moved from the source on 2026-12-25 (iteration 358).
+
+```
+// fakematch: a one-use wrapper; its inline expansion spends VC6's inline budget so the deque iterator ctors 0x49b540
+// and 0x49b550 stay out of line as in the original (every plain flush loop inlines them: 855-875 bytes).
+static inline void PopFront(std::deque<SpeechItem>& q) { q.pop_front(); }
+
+// PopFront fakematch above keeps the two deque iterator ctors out of line.
+        for (; !m_speechQueue.empty(); PopFront(m_speechQueue)) {
+        }
+        Voice* voice = &m_voices[0];
+        AIL_stop_sample(voice->handle);
+        voice->active = 0;
+
+2026-12-25 (iteration 358): gone. The loop in a member (ClearSpeechQueue) with Voice::Stop() is exact, in StopSpeech as well. The member alone is not
+(188 lines off), Voice::Stop alone neither (221); the member with a constructor SpeechItem(sample, done) is exact too, all three together are not.
+```

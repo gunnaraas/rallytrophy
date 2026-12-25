@@ -207,13 +207,13 @@ void AIDriver::ScanObstacles()
     }
 }
 
-// v *= k on all three components, including a zeroed y (the original's normalise-all-components form, NOTES.md
-// iteration 105: VC6 then keeps the y terms of later dot products). The plain `v.y *= k` spellings (all 27 operand
-// forms x 6 orders tried) swap the fld/fmul operand order of three products; reading y and z into locals first
-// reproduces it. fakematch: those two locals.
+// v *= k on all three components, including a zeroed y (the original's normalise-all-components form, NOTES.md iteration 105: VC6 then keeps the y
+// terms of later dot products).
 static inline void ScaleVec(Vec3& v, float k)
 {
     // fakematch: 2026-12-24 (iteration 338, replaces an older steered form; the parentheses mean nothing to a reader): the y and z locals are gone; the parentheses keep each component's own x87 copy. Previous lines: commit 4b5812f9.
+    // 2026-12-25 (iteration 358): lead: `vel *= 1.0f / vel.Length()`, the same for axis, and in both loops `n = dir; n *= 1.0f / n.Length()` with n.Dot(vel), n.Dot(axis) has the
+    // right size and registers; 44 lines are left, all of them the order of the terms y and z in dir's length and in dotV, and vel.z * k.
     v.x = (v.x) * k;
     v.y = (v.y) * k;
     v.z = (v.z) * k;
@@ -289,8 +289,7 @@ void AIDriver::AvoidObstacles()
         }
     }
 
-    dir.x = toPathPoint.x;
-    dir.z = toPathPoint.z;
+    dir = toPathPoint;
     dir.y = 0.0f;
     do {
         float f;
@@ -299,9 +298,7 @@ void AIDriver::AvoidObstacles()
         leftSum += ObstacleSideDeviation(&obstacles[idx], &dir, 1);
         obstacles[scanIndex].leftDone = 1;
         if (leftSum == 0.0f) {
-            dir.x = 0.0f;
-            dir.y = 1.0f;
-            dir.z = 0.0f;
+            dir = Vec3(0.0f, 1.0f, 0.0f);
         } else {
             {
                 Vec3 up(0.0f, 1.0f, 0.0f);
@@ -358,8 +355,7 @@ void AIDriver::AvoidObstacles()
         }
     } while (again);
 
-    dir.x = toPathPoint.x;
-    dir.z = toPathPoint.z;
+    dir = toPathPoint;
     dir.y = 0.0f;
     do {
         float f;
@@ -367,9 +363,7 @@ void AIDriver::AvoidObstacles()
         rightSum += ObstacleSideDeviation(&obstacles[scanIndex], &dir, 0);
         obstacles[scanIndex].rightDone = 1;
         if (rightSum == 0.0f) {
-            dir.x = 0.0f;
-            dir.y = 1.0f;
-            dir.z = 0.0f;
+            dir = Vec3(0.0f, 1.0f, 0.0f);
         } else {
             {
                 Vec3 up(0.0f, 1.0f, 0.0f);

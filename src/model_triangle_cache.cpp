@@ -177,8 +177,8 @@ void ModelObject::AppendToSphere(SceneSphere* sphere)  // 0x10
 // FUNCTION: RALLYTROPHY 0x4a7170
 // 2026-12-24 (iteration 339): slot 6: queues the chunks of the mesh whose radius band contains the camera distance, each with its depth
 // along the camera axis (DrawContext::DrawViews 0x4b8160 calls it with the global queue; Render 0x4a73d0 is the direct counterpart).
-// fakematch: 2026-12-24 two things follow the original's code, not a visible reason: the depth is summed x, z, y (it numbers offset.z before
-// offset.y and so gives the operand order of both sums), and the second loop copies *it for the queue after the light store (scheduler tie).
+// fakematch: 2026-12-24 the second loop copies *it for the queue after the light store (scheduler tie).
+// 2026-12-25 (iteration 358): the depth is Vec3::Dot; its terms had to stand as x, z, y only when written out. Previous lines: commit 0f928b69.
 void ModelObject::Draw(RenderDevice* device, Camera* camera, DrawQueue* queue)
 {
     if (queue) {
@@ -187,7 +187,7 @@ void ModelObject::Draw(RenderDevice* device, Camera* camera, DrawQueue* queue)
             Vec3 offset = ownBounds.center - (const Vec3&)camera->world.translation();
             MeshNode* mesh = meshes.FindByRadiusSquared(offset.SquaredLength());
             if (mesh) {
-                float depth = offset.x * camera->world.forward.x + offset.z * camera->world.forward.z + offset.y * camera->world.forward.y;
+                float depth = offset.Dot((const Vec3&)camera->world.forward);
                 std::vector<MeshChunk*>::iterator it = mesh->chunks.begin();
                 std::vector<MeshChunk*>::iterator end = mesh->chunks.end();
                 for (; it != end; ++it) {
@@ -202,7 +202,7 @@ void ModelObject::Draw(RenderDevice* device, Camera* camera, DrawQueue* queue)
             Vec3 offset = world.translation() - (const Vec3&)camera->world.translation();
             MeshNode* mesh = meshes.FindByRadiusSquared(offset.SquaredLength());
             if (mesh) {
-                float depth = offset.x * camera->world.forward.x + offset.z * camera->world.forward.z + offset.y * camera->world.forward.y;
+                float depth = offset.Dot((const Vec3&)camera->world.forward);
                 std::vector<MeshChunk*>::iterator it = mesh->chunks.begin();
                 std::vector<MeshChunk*>::iterator end = mesh->chunks.end();
                 for (; it != end; ++it) {
@@ -333,12 +333,7 @@ int ModelObject::CheckTriangles()
     int count = meshes.Count();
     for (int i = 0; i < count; i++) {
         // 2026-12-15 (iteration 224): with Vec3 = ScenePoint the plain mesh fetch is exact (the reload order is a symbol-count
-        // tie: the initialiser form below now gives the other order); the fakematch is retired. Old text:
-#if 0
-        MeshNode* mesh;
-        // fakematch: fetching the mesh inside j's initialiser gives the original's reload order after the triangle loop
-        for (unsigned j = (mesh = meshes.At(i), 0); j < mesh->chunks.size(); j++) {
-#endif
+        // tie: the initialiser form `for (unsigned j = (mesh = meshes.At(i), 0); ...)` gives the other order).
         MeshNode* mesh = meshes.At(i);
         for (unsigned j = 0; j < mesh->chunks.size(); j++) {
             const SceneVertex* vertices = mesh->chunks[j]->vertices;

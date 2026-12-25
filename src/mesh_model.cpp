@@ -317,47 +317,6 @@ void MeshModel::LinkDeformVertices()
 
 // 2026-12-24 (iteration 346): with MeshModel::chunks a real std::vector SetDeformSource needs no BudgetId call. Previous lines: commit 0a468f49.
 
-// 2026-12-17 (iteration 262): DefStr retired: SetDeformSource's two messages are real std::string temporaries (the first one's
-// assign stays out of line and the second expands _Grow / _Eos by the inline budget, as DefStr's two constructors modelled by hand).
-// Old text:
-#if 0
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-// 2026-12-17 (iteration 261): the allocator/ptr/len/res members and the destructor's TidyIn are the shared XStringRep
-// (include/xstring_rep.h); the destructor is <xstring>'s `~basic_string() {_Tidy(true); }` shape instead of the real
-// destructor called through a cast.
-#if 0 // 2026-12-17 (iteration 261): XStringRep base. Old lines:
-struct DefStr {                            // std::string(const char*) as the original expands it: Tidy(false); assign(s, strlen(s))
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int res;
-#endif
-struct DefStr : XStringRep {               // std::string(const char*) as the original expands it: Tidy(false); assign(s, strlen(s))
-    void Tidy(bool built);                              // 0x402700
-    void AssignCall(const char* s, unsigned int n);     // 0x404ba0
-    bool Grow(unsigned int n, bool trim);               // 0x402980
-    void Eos(unsigned int n);                           // 0x402960
-#if 0 // 2026-12-17 (iteration 261): XStringRep base. Old line:
-    DefStr(const char* s, char, const std::allocator<char>& al = std::allocator<char>()) : alloc(al)
-#endif
-    DefStr(const char* s, char, const std::allocator<char>& al = std::allocator<char>()) : XStringRep(al)
-    {
-        Tidy(false);
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) {
-            std::char_traits<char>::copy(ptr, s, n);
-            Eos(n);
-        }
-    }
-#if 0 // 2026-12-17 (iteration 261): XStringRep base, xstring's destructor shape. Old lines:
-    DefStr(const char* s, const std::allocator<char>& al = std::allocator<char>()) : alloc(al) { Tidy(false); AssignCall(s, strlen(s)); }
-    ~DefStr() { std::string* p = (std::string*)this; p->~basic_string(); }
-#endif
-    DefStr(const char* s, const std::allocator<char>& al = std::allocator<char>()) : XStringRep(al) { Tidy(false); AssignCall(s, strlen(s)); }
-    ~DefStr() { TidyIn(true); }
-};
-#endif
 
 // FUNCTION: RALLYTROPHY 0x4b91c0
 // original: FUN_004b91c0

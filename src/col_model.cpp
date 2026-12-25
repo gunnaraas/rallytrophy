@@ -83,13 +83,10 @@ Vec3 Vec3::operator+(const Vec3& other) const
 // The centre is copied whole, as in the sibling 0x41a890.
 // 2026-12-22 (iteration 302): ehcheck, open: the state 0 funclet calls ~CStr, the original std::string's destructor 0x430720 (seen now that
 // the function is exact; an out-of-line ~CStr aliased to it breaks the match, 4 bytes).
-// fakematch: 2026-12-22 (iteration 302): EdgeLengthSq is Vec3::SquaredLength with an explicit float conversion of the sum (as Vec3::Length
-// has). The original probably has it in the class; there it changes no other function except StageConfigLoader::LoadConfig 0x411600
-// (exact -> 3 bytes, a register tie), so it is a file-local helper here.
+// 2026-12-25 (iteration 358): EdgeLengthSq is Vec3::Dot of the edge with itself (its explicit float conversion is the one the helper had; SquaredLength has none). Previous lines: commit 0f928b69.
 // History: analysis/history/col_model.md
 // 2026-12-23 (iteration 332): ehcheck finding gone. The local std::string stand-in CStr is renamed ColString: under the name CStr its destructor
 // resolved to the real char* wrapper's (0x4bc8b0); it is std::string's (0x430720), as in iteration 231 (VidString). Previous lines: commit b86f1ed4.
-static inline float EdgeLengthSq(const Vec3& v) { return (float)(v.x * v.x + v.y * v.y + v.z * v.z); }
 
 ColModel::ColModel(MeshModel* mesh, int)
 {
@@ -122,14 +119,14 @@ ColModel::ColModel(MeshModel* mesh, int)
             Vec3 d = *p2;
             Vec3* p1 = &vb[ia];
             d -= *p1;
-            if (EdgeLengthSq(d) > 0.0f) {
+            if (d.Dot(d) > 0.0f) {
                 Vec3* p3 = &vb[ic];
                 d = *p3;
                 d -= *p2;
-                if (EdgeLengthSq(d) > 0.0f) {
+                if (d.Dot(d) > 0.0f) {
                     d = *p1;
                     d -= *p3;
-                    if (EdgeLengthSq(d) > 0.0f) {
+                    if (d.Dot(d) > 0.0f) {
                         nTris++;
                         triOk[i] = 1;
                         remap[tp->a] = 1;
