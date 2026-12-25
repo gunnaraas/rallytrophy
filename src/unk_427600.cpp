@@ -95,6 +95,9 @@ public:
 // the last two rectangles.
 // 2026-12-24 (iteration 344): measured: with push_back everywhere and the IsArcadeMode / GetGameMode accessors all calls are right with 16 more inline
 // sites after the last push_back; accessors for the corner's x or y (12 or 24 sites) change the code.
+// 2026-12-24 (iteration 345): fewer nodes work as well as more sites: with push_back(rect = new ...) everywhere, IsArcadeMode / GetGameMode and inline
+// helpers for items[n] and SetEnabled(0) (56 to 86 nodes less) only pushes 7 to 10 still expand insert (98 differing lines, 149 without all that). A helper
+// for the raised corners in place of H2c_RAISE takes too many sites away.
 class H2c_Vector {
 public:
     UIRect** insert(UIRect** pos, UIRect* const& x); // 0x4293c0

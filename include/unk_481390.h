@@ -1661,6 +1661,7 @@ public:
     RaceSession();                     // 0x491fb0
     ~RaceSession();                    // 0x48e660 (empty, folded; called out of line)
     void Shutdown();                   // 0x492060
+    void EmptyStub();                  // 0x48e660 (empty, folded)
     void CreateCountdown();            // 0x492090: lazily builds the CountDown sprite
     void DestroyCountdown();           // 0x492190
     void RecordStageProgress();        // 0x494c80

@@ -142,50 +142,7 @@ struct TD_Record {
     float topSpeed;                    // 0x5c
 };
 
-// fakematch: 2026-12-24 (iteration 340): std::string stand-in for the last three string operations of LoadRallyData only; the rest of it is
-// std::string (previous lines, and TD_Loc: commit 1a8123d8). With std::string there too the function differs in 2 bytes: the operand order
-// of two terminator stores ([ptr+n] for the original's [n+ptr]). Cause not found.
-// 2026-12-24 (iteration 343): with std::string at all three uses LoadRallyData 0x442b20 has the right size and calls and 2 bytes differ: the
-// base/index order of the terminator store in the last two assignments (recordSpeed = g_emptyString, recordTopSpeed = record->name).
-// 2026-12-24 (iteration 344): cause traced: the operand order goes by the number of the _Ptr temporary modulo 1024 (NOTES 300). Here the two temporaries get
-// 1013 and 1019, the original needs the first one at 1024 or more, so 11 to 19 more distinct expressions earlier in the function (about 400
-// forms and the symbol counts 1 to 63 tried, none exact).
-struct TD_Str {
-    int alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int res;
-    bool Grow(unsigned int n, bool trim);              // 0x402980
-    void Eos(unsigned int n);                         // 0x402960
-    void AssignC(const char* s)
-    {
-        // fakematch: the destination pointer is initialised before the length is taken. VC6 makes the later-defined
-        // of two registers the base of `[a+b]` (analysis/NOTES.md, "Base/index order"), and the original's terminator
-        // store is `[n+dst]`, so its pointer variable has a definition older than n (a dead `= 0` emits no code).
-        char* dst = 0;
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) {
-            dst = ptr;
-            std::char_traits<char>::copy(dst, s, n);
-            dst[len = n] = 0;
-        }
-    }
-    void AppendD(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (std::string::npos - len <= n) {
-            std::_Xlen();
-        }
-        if (n > 0) {
-            unsigned int total = len + n;
-            if (Grow(total, false)) {
-                std::char_traits<char>::copy(ptr + len, s, n);
-                Eos(total);
-            }
-        }
-    }
-};
-#define TD_S(x) (*(TD_Str*)&(x))
+// 2026-12-24 (iteration 345): TD_Str (std::string stand-in) is gone. Previous lines: commit 0193fe7c.
 
 
 // ---- from group draft W5 ----
@@ -327,6 +284,7 @@ public:
 #include "hit_rects.h"
 #include "game_options.h"
 #include "unk_401000.h"
+#include "game_state.h"
 ConfigKey g_rallyMenuKeys[16] = {   // 0x4f94d8
     { "CountryText_UpperLeft", CONFIG_VECTOR2 },
     { "CountryText_LowerRight", CONFIG_VECTOR2 },
@@ -560,8 +518,9 @@ void TrackSelectMenu::Setup(MenuGame* game)
 }
 
 // FUNCTION: RALLYTROPHY 0x442b20
-// `char* dst = 0;` declared ahead of `n`, then `dst = ptr` after Grow, gives the original's [n+ptr] base/index order
-// (TD_Str::AssignC). `float speed = info->length[k]; speed /= time * TD_MsPerHour;` Per rally: re-reads
+// 2026-12-24 (iteration 345): EXACT with std::string: the unit option is read through UseImperialUnits (as in ServiceMenu::Init), whose three inline
+// results give the symbols that the operand order of the last two terminator stores needs. Previous lines: commit 0193fe7c.
+// `float speed = info->length[k]; speed /= time * TD_MsPerHour;` Per rally: re-reads
 // data/tracks/track<n>/data/info.ini and fills the per-stage texts (length, record time, speeds, car class).
 // History: analysis/history/unk_441370.md
 void TrackSelectMenu::LoadRallyData()
@@ -587,7 +546,7 @@ void TrackSelectMenu::LoadRallyData()
             if (r == 0 && k == 5) {
                 km = 4.8f;
             }
-            if (g_options.imperialUnits) {
+            if (UseImperialUnits()) {
                 km *= 0.6213712f;
             }
             double d = km;
@@ -602,7 +561,7 @@ void TrackSelectMenu::LoadRallyData()
             digits[2] = s_digits[tenth];
             std::string& lengthText = info->lengthText[k];
             lengthText = digits;
-            if (g_options.imperialUnits) {
+            if (UseImperialUnits()) {
                 lengthText += " ";
                 lengthText += GetText(0xf);
             } else {
@@ -616,7 +575,7 @@ void TrackSelectMenu::LoadRallyData()
             speed /= time * TD_MsPerHour;
             float topSpeed = record->topSpeed;
             int unitText;
-            if (g_options.imperialUnits) {
+            if (UseImperialUnits()) {
                 unitText = 0xd;
                 speed *= 0.6213712f;
                 topSpeed *= 0.6213712f;
@@ -633,11 +592,11 @@ void TrackSelectMenu::LoadRallyData()
                 FormatOneDecimal(text, topSpeed);
                 info->recordSpeed[k] = text;
                 info->recordSpeed[k] += " ";
-                TD_S(info->recordSpeed[k]).AppendD(GetText(unitText));
+                info->recordSpeed[k] += GetText(unitText);
             } else {
-                TD_S(info->recordSpeed[k]).AssignC("");
+                info->recordSpeed[k] = "";
             }
-            TD_S(info->recordTopSpeed[k]).AssignC(record->name);
+            info->recordTopSpeed[k] = record->name;
             info->recordCarModel[k] = record->car;
         }
     }

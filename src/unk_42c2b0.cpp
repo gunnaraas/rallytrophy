@@ -56,97 +56,21 @@ static const float H4a_backY = 684.0f;       // 0x4e15d4
 
 
 // ---- from group draft H4b ----
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
-// 2026-12-24 (iteration 344): with std::string the calls of Frame are all right (first assign and both appends call _Grow, the last five assigns expand it)
-// when the input is cleared by an inline function and Frame's own size is 15 to 60 nodes smaller than now; the forms tried for that (400) change the
-// code (best 219 differing lines).
-class H4b_String {
-public:
-    H4b_String(const std::allocator<char>& al = std::allocator<char>()) : alloc(al) { Tidy(false); }
-    ~H4b_String() { Free(true); }
-    static unsigned char& Refcnt(const char* u) { return ((unsigned char*)u)[-1]; }
-    void Free(bool built)
-    {
-        if (!built || ptr == 0) {
-        } else if (Refcnt(ptr) == 0 || Refcnt(ptr) == 255) {
-            alloc.deallocate(ptr - 1, reserve + 2);
-        } else {
-            --Refcnt(ptr);
-        }
-        ptr = 0, len = 0, reserve = 0;
+// 2026-12-24 (iteration 345): H4b_String was a stand-in of std::string for Frame. Previous lines: commit 0193fe7c.
+// The three input lines and the limit of a value as functions are inferred (the names are ours): with them the inline choice of the original comes out of
+// the plain string code (first assign and both appends call _Grow, the other five assigns expand it and _Eos).
+static inline void ClearInput()
+{
+    g_keyboardInput->ClearKeys();
+    g_leftButtonPressed = 0;
+    g_rightButtonPressed = 0;
+}
+static inline void LimitTo(int& value, int max)
+{
+    if (max < value) {
+        value = max;
     }
-    void Tidy(bool built);             // 0x402700
-    bool Grow(unsigned int n, bool trim = false); // 0x402980
-    unsigned int max_size() const;     // 0x402aa0
-    void Copy(unsigned int n);         // 0x402ab0
-    void Eos(unsigned int n) { ptr[len = n] = 0; }
-    bool GrowInline(unsigned int n, bool trim)
-    {
-        if (max_size() < n) {
-            std::_Xlen();
-        }
-        if (ptr != 0 && Refcnt(ptr) != 0 && Refcnt(ptr) != 255) {
-            if (n == 0) {
-                --Refcnt(ptr), Tidy(false);
-                return false;
-            } else {
-                Copy(n);
-                return true;
-            }
-        }
-        if (n == 0) {
-            if (trim) {
-                Tidy(true);
-            } else if (ptr != 0) {
-                Eos(0);
-            }
-            return false;
-        } else {
-            if (trim && (31 < reserve || reserve < n)) {
-                Tidy(true);
-                Copy(n);
-            } else if (!trim && reserve < n) {
-                Copy(n);
-            }
-            return true;
-        }
-    }
-    // assign(const char*) with _Grow out of line
-    void AssignCall(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (Grow(n, true)) {
-            std::char_traits<char>::copy(ptr, s, n);
-            Eos(n);
-        }
-    }
-    // assign(const char*) with _Grow expanded
-    void Assign(const char* s)
-    {
-        unsigned int n = strlen(s);
-        if (GrowInline(n, true)) {
-            std::char_traits<char>::copy(ptr, s, n);
-            Eos(n);
-        }
-    }
-    void Append(const char* s) { Append(s, strlen(s)); }
-    void Append(const char* s, unsigned int m)
-    {
-        if (std::string::npos - len <= m) {
-            std::_Xlen();
-        }
-        unsigned int n;
-        if (0 < m && Grow(n = len + m)) {
-            std::char_traits<char>::copy(ptr + len, s, m);
-            Eos(n);
-        }
-    }
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int reserve;
-};
+}
 
 // 2026-12-15 (iteration 203): H4b_Game is gone: Game::DrawMenuFrameLong (include/unk_4303e0.h).
 // class H4b_Game {
@@ -170,9 +94,8 @@ static const float H4b_valueW = 270.0f;      // 0x4e1628
 // Car index per car class filter 1..22 (the values of g_carOrder).
 int g_carByRankingFilter[22] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 13, 14, 15, 16, 17, 10, 11, 18, 19, 20, 21};  // 0x4f7554
 
-// 2026-12-24 (iteration 340): DrawRanking uses std::string (its stand-in H4D_Str: commit 14e29c31). Setup and Frame below keep theirs:
-// with MenuLabel::SetX/SetY, Sprite::SetColor and one more site after the labels Setup has the original's calls, 43 bytes of store order
-// differ; Frame needs the input accessors of input_state.h and one inline site between the selectors of cases 1 and 2 (not known).
+// 2026-12-24 (iteration 340): DrawRanking uses std::string (its stand-in H4D_Str: commit 14e29c31). 2026-12-24 (iteration 345): Setup and Frame
+// use std::string too, no stand-in is left in this file. Previous lines: commit 0193fe7c.
 
 // The layout constants stay variables (the original does not fold sums like 212 + 1024).
 // Screen-layout constants the original reads from .rdata (not literals), scaled by the screen size.
@@ -289,11 +212,12 @@ void GameScreen1E9C::Run(MenuGame* game)
 // original: Frame (thiscall; GameScreen1E9C::Frame)
 // Title colour goes through the inline SetColorObj(Color(...)) setter (see NOTES).
 // History: analysis/history/unk_42c2b0.md
+// 2026-12-24 (iteration 345): the first of the three clamps stays written out: with LimitTo there as well 17 lines differ. fakematch: 2026-12-24 (that choice).
 int GameScreen1E9C::Frame()
 {
     Vec2 mouse;
     int done = 0;
-    H4b_String str;
+    std::string str;
     char buf[32];
     g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 0);
     g_renderDevice->SetDepthFunc(DEPTH_ALWAYS);
@@ -307,9 +231,7 @@ int GameScreen1E9C::Frame()
         mouse = MouseState::cursor;
         if (first) {
             first = 0;
-            g_keyboardInput->ClearKeys();
-            g_leftButtonPressed = 0;
-            g_rightButtonPressed = 0;
+            ClearInput();
             int hit = HitTest(mouse, 0, 3);
             if (hit != -1) {
                 m_selected = hit;
@@ -407,13 +329,9 @@ int GameScreen1E9C::Frame()
             case 1:
                 AdjustValue(&rally, dx, 1, 5);
                 if (!mode) {
-                    if (numExpert[rally - 1] + 3 < stage) {
-                        stage = numExpert[rally - 1] + 3;
-                    }
+                    LimitTo(stage, numExpert[rally - 1] + 3);
                 } else {
-                    if (numArcade[rally - 1] < stage) {
-                        stage = numArcade[rally - 1];
-                    }
+                    LimitTo(stage, numArcade[rally - 1]);
                 }
                 break;
             case 2:
@@ -456,37 +374,37 @@ int GameScreen1E9C::Frame()
                 case 1:
                     x = H4b_valueX * s;
                     _itoa(rally, buf, 10);
-                    str.AssignCall(buf);
-                    str.Append("/");
+                    str = buf;
+                    str += "/";
                     _itoa(5, buf, 10);
-                    str.Append(buf);
-                    DrawSelector(text, (std::string*)&str, x, y, H4b_valueW * g_screenScaleX, selected, rally, 1, 5);
+                    str += buf;
+                    DrawSelector(text, &str, x, y, H4b_valueW * g_screenScaleX, selected, rally, 1, 5);
                     break;
                 case 2:
                     x = H4b_valueX * s;
                     if (!mode) {
                         if (stage <= 3) {
-                            str.Assign(GetText(g_rowValueTextIds[stage - 1]));
+                            str = GetText(g_rowValueTextIds[stage - 1]);
                         } else {
                             _itoa(stage - 3, buf, 10);
-                            str.Assign(buf);
+                            str = buf;
                         }
                     } else {
                         _itoa(stage, buf, 10);
-                        str.Assign(buf);
+                        str = buf;
                     }
-                    DrawSelector(text, (std::string*)&str, x, y, H4b_valueW * g_screenScaleX, selected, stage, 1,
+                    DrawSelector(text, &str, x, y, H4b_valueW * g_screenScaleX, selected, stage, 1,
                                  !mode ? numExpert[rally - 1] + 3 : numArcade[rally - 1]);
                     break;
                 case 3:
                     x = H4b_valueX * s;
                     if (!carFilter) {
-                        str.Assign(GetText(0x26));
+                        str = GetText(0x26);
                     } else {
                         _itoa(carFilter, buf, 10);
-                        str.Assign(buf);
+                        str = buf;
                     }
-                    DrawSelector(text, (std::string*)&str, x, y, H4b_valueW * g_screenScaleX, selected, carFilter, 0, 22);
+                    DrawSelector(text, &str, x, y, H4b_valueW * g_screenScaleX, selected, carFilter, 0, 22);
                     break;
                 }
             }
@@ -496,9 +414,7 @@ int GameScreen1E9C::Frame()
             g_renderDevice->EndScene();
             g_renderDevice->Present();
         }
-        g_keyboardInput->ClearKeys();
-        g_leftButtonPressed = 0;
-        g_rightButtonPressed = 0;
+        ClearInput();
     }
     int r = m_selected;
     if (mode) {

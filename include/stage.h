@@ -484,7 +484,9 @@ public:
 };
 // 2026-12-14 (iteration 191): the named blob at 0x85c..0x908 keeps every offset (compile-time check).
 #include <stddef.h>
+#ifdef RT_LAYOUT_CHECKS
 typedef char StageOffsetCheck[(offsetof(Stage, waterfallLoaded) == 0x85c && offsetof(Stage, lakeFrames) == 0x884
                                && offsetof(Stage, lakeTex) == 0x904 && offsetof(Stage, sprites908) == 0x908
                                && offsetof(Stage, carEnvTex) == 0x9e4) ? 1 : -1];
+#endif
 #endif

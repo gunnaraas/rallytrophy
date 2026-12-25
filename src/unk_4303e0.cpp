@@ -1282,10 +1282,7 @@ public:
     void PlayVictoryVideo();           // 0x452530
 };
 #endif
-class G7_Session : public RaceSession {   // also the G8/G9 views (iteration 204)
-public:
-    void EmptyStub();               // 0x48e660 (empty, folded)
-};
+// 2026-12-24 (iteration 345): G7_Session is gone: EmptyStub is a RaceSession member (defined at the end of this file). Previous lines: commit 0193fe7c.
 
 // 2026-12-23 (iteration 321): the menu's choice read through accessors (header wish: TrackSelectMenu members). A value from an accessor is a register
 // web of its own: StartRace needs it for the stage (its one-use local `picked` is retired), RunArcade for the rally.
@@ -1539,7 +1536,7 @@ int Game::StartRace()
                 race.m_stageNumber = first;
                 ReleaseFrontEnd();
                 RaceSession* s = &session;
-                ((G7_Session*)s)->EmptyStub();
+                s->EmptyStub();
                 int result = s->Run(&race, 0, a, b);
                 race.RestoreSnapshots(1, 1);
                 s->Shutdown();
@@ -1873,7 +1870,7 @@ int Game::RunArcade()
                 mode.m_rally = rally;
                 mode.m_stageNumber = s;
                 ReleaseFrontEnd();
-                ((G7_Session*)&session)->EmptyStub();
+                session.EmptyStub();
                 // The original holds each of these three values in a register of its own.
                 int first = trackSelect.rally[rally - 1].firstArcade + 1;
                 int leg = s - first;
@@ -2155,15 +2152,15 @@ void Game::RunNetworkGame()
                             net.m_stageNumber = stageNo + offset;
                             net.m_rally = rally;
                             ReleaseFrontEnd();
-                            ((G7_Session*)&session)->EmptyStub();
+                            session.EmptyStub();
                             net.ServiceNetwork();
                             net.SetRemovalAllowed(0);
                             net.ServiceNetwork();
-                            int ran = ((G7_Session*)&session)->Run(&net, 0, 0, 0);
+                            int ran = session.Run(&net, 0, 0, 0);
                             net.SetRemovalAllowed(1);
                             net.RestoreSnapshots(1, 1);
                             net.ServiceNetwork();
-                            ((G7_Session*)&session)->Shutdown();
+                            session.Shutdown();
                             BuildFrontEnd();
                             if (ran != 1) {
                                 goto done;
@@ -2210,7 +2207,7 @@ int Game::RunReplays()
     trackSelect.LoadRallyData();
     race.SaveSnapshots(2, 1);
     ReleaseFrontEnd();
-    ((G7_Session*)&session)->EmptyStub();
+    session.EmptyStub();
     session.RunAttract(&race);
     session.Shutdown();
     BuildFrontEnd();
@@ -2220,25 +2217,9 @@ int Game::RunReplays()
 }
 
 // The two stores sit in an inline member in the original (writing them in the body schedules differently).
-class G9_PlayerSet : public Player {
-public:
-    void Set(int car)
-    {
-        carModel = car;
-        automaticGears = 1;
-    }
-};
 
 // Same: an inline helper reproduces the original's store/argument scheduling.
-class G9_RaceSet : public GhostRace {
-public:
-    void Set(int track, int stage, Player* player)
-    {
-        m_stageNumber = stage;
-        m_rally = track;
-        AddPlayer(player);
-    }
-};
+// 2026-12-24 (iteration 345): G9_PlayerSet and G9_RaceSet are gone: RunDemo uses the setters of Player and RaceMode. Previous lines: commit 0193fe7c.
 
 // original: FUN_00434ba0 (thiscall)
 // FUNCTION: RALLYTROPHY 0x434ba0
@@ -2265,10 +2246,12 @@ int Game::RunDemo()
     ReleaseFrontEnd();
     g_controllerInput->Refresh();
     Player player(1, 0);
-    ((G9_PlayerSet&)player).Set(c[g_demoIndex]);
+    player.SetCarModel(c[g_demoIndex]);
+    player.SetAutomaticGears(1);
     GhostRace race;
-    ((G9_RaceSet&)race).Set(a[g_demoIndex], b[g_demoIndex], &player);
-    ((G7_Session*)&session)->EmptyStub();
+    race.SetStage(a[g_demoIndex], b[g_demoIndex]);
+    race.AddPlayer(&player);
+    session.EmptyStub();
     session.Run(&race, g_demoIndex + 1, 0, 0);
     session.Shutdown();
     g_controllerInput->Unacquire();
@@ -3144,7 +3127,7 @@ void Game::DrawBarSteps(float x, float y, float size, float step, int count)
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
 RaceSession::~RaceSession() {}
-void G7_Session::EmptyStub() {}
+void RaceSession::EmptyStub() {}
 ReplayFiles::ReplayFiles() {}
 ReplayFiles::~ReplayFiles() {}
 SaveGame::SaveGame() {}
