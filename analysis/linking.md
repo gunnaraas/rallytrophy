@@ -1,7 +1,7 @@
 # Linking the whole program
 
 **2026-12-24, iteration 346:** 157 C++ and 4 C units as in the original (`analysis/units.csv`), 2109 of 2111 functions exact, 18 stand-ins (16 alias, 2 folded).
-.rdata 65705 of 65854 bytes, .data 86167 of 86191, .data with .bss 596456 (original 596584 without page rounding); with the function order forced, 4 distance
+.rdata 65721 of 65854 bytes, .data 86167 of 86191, .data with .bss 596264 (original 596584 without page rounding); with the function order forced, 4 distance
 differences (+16 and -32 bytes). Start and `setup` of this link: same screenshots and same files opened as the original. Numbers further down are older where they differ.
 
 State of 2026-12-24 (iteration 341, part 2: 2108 of 2110 functions exact). Repeat with `python3 -I tools/link.py` (25 s, after
