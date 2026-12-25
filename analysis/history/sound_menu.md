@@ -9,7 +9,7 @@ Matched 2026-11-11: title colour through the inline SetColorObj(Color(...)) sett
 assigned in both arms of the selected test (reference-count slot rule, see NOTES).
 400.0f is the plain float DAT_004e1a74; `selected` is declared before the colour and scale objects.
 
-## Retired fakematch tags (2026-12-25 (iteration 357); previous code: commit c18448e0)
+## Retired fakematch tags (2026-12-25 (iteration 357); previous code: commit 6ddca828)
 
 Setup, the row loop:
 

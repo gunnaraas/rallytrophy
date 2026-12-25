@@ -2948,9 +2948,8 @@ int SceneSphere::Contains(const Vec3& p, float extra) const
 // 2026-12-14 (iteration 173): segment 0x40c771..0x4147e0 only (Freeze 0x414750, CpRecord 0x4147a0); the rest moved to unk_4147f0.cpp / unk_414870.cpp.
 
 // FUNCTION: RALLYTROPHY 0x4147a0
-// SYMBOL: ??_GCpRecord@@UAEPAXI@Z
-CpRecord::CpRecord() {}  // forces vtable + scalar deleting dtor emission
-CpRecord::~CpRecord() {}  // original: folded into 0x402c90
+// SYMBOL: ??_GTrackPoint@@QAEPAXI@Z
+// 2026-12-25 (iteration 356): TrackPoint's (and AnimalPath's) deleting destructor, which this file emits; the stand-in class CpRecord is gone. Previous lines: commit 6ddca828.
 
 // FUNCTION: RALLYTROPHY 0x414750
 // SYMBOL: ?_Freeze@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXXZ

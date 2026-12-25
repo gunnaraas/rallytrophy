@@ -112,7 +112,6 @@ struct WheelTyreSurface {
 // 2026-12-24 (iteration 343): WheelBody is retired (nothing uses it; it was a partial copy of the CarBody). Previous lines: commit 8124cf5a.
 
 // 2026-12-15 (iteration 207): CrossProduct is the one in include/cross_product.h (cross product a x b, cdecl, hidden return pointer).
-#include "cross_product.h"
 #if 0 // 2026-12-15 (iteration 207): superseded, kept for its comment
 Vec3 CrossProduct(const Vec3& a, const Vec3& b); // cross product a x b (cdecl, hidden return pointer)
 #endif

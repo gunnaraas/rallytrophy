@@ -451,7 +451,7 @@ void ModelFile::ReadMesh(File* file)
 
 // FUNCTION: RALLYTROPHY 0x4b13c0
 // 2026-12-25 (iteration 355): all three are Vec3 (centre and min were sound.h's Vector3). min is copied field by field: with a third operator= the inline budget
-// no longer expands the name comparisons of the loop as in the original (579 of 626 bytes); chosen by the bytes. Previous lines: commit 97095b5e.
+// no longer expands the name comparisons of the loop as in the original (579 of 626 bytes); chosen by the bytes. Previous lines: commit de751bd2.
 // The entry's first 0x30 bytes are a SceneBounds (same fields ModelFile::ReadMesh fills); the third vector is stored
 // through its typed ScenePoint members (a plain field-wise copy that VC6 forwards).
 // History: analysis/history/unk_4b13c0.md
@@ -614,7 +614,7 @@ void ModelFile::ReadCamera2(File* file)
 
 // The BATCH2 chunk's vertex record (0x24 bytes): an EffectVertex without the second texture pair. A class with an empty
 // ctor/dtor (the original's unwind map has a state for the record temp).
-// 2026-12-25 (iteration 355): Batch2Vertex was the ModelUploadVertex. Previous lines: commit 97095b5e.
+// 2026-12-25 (iteration 355): Batch2Vertex was the ModelUploadVertex. Previous lines: commit de751bd2.
 
 // FUNCTION: RALLYTROPHY 0x4b1af0
 // History: analysis/history/unk_4b1af0.md

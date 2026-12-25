@@ -22,4 +22,7 @@ BIN=${RT_VC_BIN:-bin}  # RT_VC_BIN=bin_rtm selects the VC6 RTM compiler (cl 12.0
 export WINEPATH="$(win "$TOOLCHAIN/vc98/$BIN");$(win "$TOOLCHAIN/msdev98/bin")"
 export INCLUDE="$(win "$TOOLCHAIN/vc98/include")"
 export LIB="$(win "$TOOLCHAIN/vc98/lib")"
+case $tool in
+*/*) exec wine "$tool" "$@" ;;  # a program of our own beside the tools, like build/linker/link.exe
+esac
 exec wine "$TOOLCHAIN/vc98/$BIN/$tool.exe" "$@"

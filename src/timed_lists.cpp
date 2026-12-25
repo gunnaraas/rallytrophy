@@ -13,7 +13,6 @@
 #include "draw_context.h"
 #include "stage_base.h"
 
-struct StagePair { int a, b; };            // 8-byte element copied by 0x40c430 / 0x40c470 / 0x40c4a0  // 2026-12-24 (iteration 342): from include/unk_40c280.h, only this file uses it
 
 // 2026-12-24 (iteration 336): StageInsert was the std::vector<int>::push_back. Previous lines: commit f36ec135.
 
@@ -83,23 +82,12 @@ void NearbyLists::AddPaceNote(int v)
 }
 
 // FUNCTION: RALLYTROPHY 0x40c430
-StagePair* __stdcall StageUcopy(StagePair* f, StagePair* l, StagePair* d)
-{
-    for (; f != l; ++f, ++d)
-        new (d) StagePair(*f);
-    return d;
-}
+// SYMBOL: ?_Ucopy@?$vector@UNearbyEntry@@V?$allocator@UNearbyEntry@@@std@@@std@@IAEPAUNearbyEntry@@PBU3@0PAU3@@Z
+// 2026-12-25 (iteration 356): the instances for NearbyEntry this file emits anyway; the stand-ins StageUcopy, StageUfill and StageConstructPair are gone. Previous lines: commit 6ddca828.
 
 // FUNCTION: RALLYTROPHY 0x40c470
-void __stdcall StageUfill(StagePair* d, unsigned int n, StagePair* x)
-{
-    for (; n > 0; --n, ++d)
-        new (d) StagePair(*x);
-}
+// SYMBOL: ?_Ufill@?$vector@UNearbyEntry@@V?$allocator@UNearbyEntry@@@std@@@std@@IAEXPAUNearbyEntry@@IABU3@@Z
 
 // FUNCTION: RALLYTROPHY 0x40c4a0
-void __cdecl StageConstructPair(StagePair* p, const StagePair& v)
-{
-    new (p) StagePair(v);
-}
+// SYMBOL: ?_Construct@std@@YAXPAUNearbyEntry@@ABU2@@Z
 

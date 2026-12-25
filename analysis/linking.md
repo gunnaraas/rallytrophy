@@ -1,6 +1,78 @@
 # Linking the whole program
 
-## Where it stands (2026-12-25, iteration 355)
+## Where it stands (2026-12-25, iteration 358)
+
+**98.18 % of the readable bytes are right wherever the linker put them, 17.59 % stand at the original's address as well; with the function order forced 70.46 %.** (Iteration 357: 98.53 %, 24.85 %, 67.34 %.)
+Functions in the original's order: 2061 of 2111 (iteration 357: 2045); out of order: 36 inline or template and 12 out of line (44 and 12); places where the distance changes: 120 (128).
+
+The numbers of iteration 356 below were measured before this work met the type cleanup of iterations 356 and 357; these are the merged state's.
+
+**The runtime part is 16 bytes short again, and why is known.** .rdata and .data therefore start one page early (0x4e0000, 0x4f1000), so none of their bytes can stand at its address. The type cleanup removed many
+empty constructors, so the list that `/OPT:ICF` sorts is shorter and other survivors fall out of it (cause 3 below). Compared with the link of iteration 356, which had the right size: the same 814 library functions, but five
+pairs of equal ones stay in the other library object: `setbuf`, `_Init` and `flush` of the narrow and wide stream classes (iostream.obj, wiostrea.obj), ArrayUnwindFilter / FrameUnwindFilter (ehvecdtr.obj, frame.obj) and
+`_strncnt` (a_map.obj, a_cmp.obj). The padding behind them makes the 16 bytes. Nothing in our sources is wrong or missing for it, and nothing was changed to steer it. The strict number will jump like this with every change of the list.
+
+## Where it stood (2026-12-25, iteration 356)
+
+**98.44 % of the readable bytes are right wherever the linker put them, 24.07 % stand at the original's address as well; with the function order forced 67.33 %.** (Iteration 355: 98.46 %, 24.15 %, 67.33 %.)
+
+**The strict number does not show the progress, because cause 3 below hides it. With the original's survivors forced (a diagnostic) 79.17 % (843560 bytes) stand at the original's address and 99.10 % are right anywhere; with the sources of iteration 355 it was 41.57 % and 99.06 %.**
+Functions in the original's order: 2065 of 2111 (iteration 355: 2043); functions out of order: 38 inline or template and 6 out of line (48 and 9); places where the distance changes: 110 (130). Without the forcing the strict number jumps with every change of the list: 25.26 % one step earlier,
+with 2058 functions in order.
+
+The order of the functions was the subject. Four causes are known now; two are repaired, one in part, and one cannot be repaired without the original's dropped functions.
+
+**1. LINK's qsort is not in LINK (repaired).** LINK.EXE imports `qsort` from MSVCRT.dll. `/OPT:ICF` and the import tables sort lists with many equal elements, so the C runtime of the machine decides the result. Wine's qsort is another algorithm than that of 2001.
+`tools/mklinker.py` makes a copy of link.exe that uses the `qsort.obj` of the toolchain's LIBC.LIB. Evidence that this is the original's: the import tables are sorted by DLL name only, so the order inside a DLL is nothing but qsort's permutation. With VC6's qsort the longest run of
+mss32's names in the original's order is 41 of 49 (Wine: 36), and ole32 is equal.
+
+**2. mss32.lib and binkw32.lib were libraries of the old form (repaired).** The Rich header counts 67 objects of tool (4, 8447): the 49 functions of mss32, the 13 of binkw32 and 5 library objects. So these two were long-form (VC5) import libraries, in which each call thunk is a function of its own
+that takes part in `/OPT:ICF`. `tools/mkimplib.py` makes them so, with the hints of the original's table. That gives the runtime part its size back and puts the survivors 0x48e660, 0x4890b0 and 0x4890c0 right.
+
+**3. Which of several equal functions stays (rule known, not repairable in general).** Read from link.exe (0x433690, comparator 0x4337f0, group loop 0x433fd0). The list holds every executable COMDAT that is not empty, in the order the objects are read: also funclets, library members, the thunks of
+old-form import libraries, *and the functions that `/OPT:REF` drops later*. It is sorted by (size, number of relocations) with that unstable qsort, and in a group of equal functions the first *living* one stays. The survivor therefore depends on the number and the sizes of all functions the
+original's objects held, dropped ones included. Those left no trace but a count: the Rich header has 157 short imports, ours 142, so 15 more imported functions were called from dropped code alone. The first address that differs, 0x401bb0, is such a survivor; it says nothing about our units.
+The diagnostic above permutes the sorted list in an instrumented copy of the linker so that each group keeps the original's survivor; it is not part of link.py, and the normal link stays natural.
+
+**4. What decides the order behind the last function (new rule, applied in part).** The compiler merges two streams of late functions *by position*: those of the precompiled header and those of the file itself (template instances, the ctype guard). An inline member of a precompiled class comes behind the
+guard only if enough inline code stands in front of it in the precompiled header. Measured with sound.cpp and a header of N dummy inline functions (ten statements each) in front of the includes:
+
+| N | place of `~Vector3 ~Matrix Transpose3x3 ~Sample` |
+|---:|---|
+| 0 | in front of 0x49adc0 |
+| 34 | behind 0x49b380 |
+| 46 | behind 0x49b550 |
+| 50 | Transpose3x3 in front of 0x49b5a0, ~Sample behind it: the original but for the guard |
+| 54 | ~Sample directly in front of the guard |
+| 60 | all behind the guard |
+
+- The dummies are a probe only, none is in the sources. Every function stays exact with them, so the bytes of a function cannot show this.
+- The windows of the units agree: mesh_set.cpp has exactly the original's order with N = 25 to 40 (`<stdexcept>`'s members between `_Tidy` and `_Eos`), config.cpp up to about 38, sound.cpp needs about 50 to 54 for sound.h; car.cpp's tail is right with 100 and not with 30.
+  So the original's precompiled header had much inline code in front of `<stdexcept>`, and more between it and the game's classes.
+- Which header that was is **not known**. All of our own headers together (162) are not enough, nor are `<fstream>`, `<map>`, `<queue>` and `<algorithm>`; `<math.h>`, `<complex>` and d3d.h with `D3D_OVERLOADS` each move the functions in the right direction. The vector inlines of the DirectX 8 SDK
+  (d3dx8math) would fit in kind and size, but the toolchain does not have them and nothing in the image proves them.
+- config.cpp has a natural answer: with `<windows.h>` and `<math.h>` in front its late functions stand in the original's order, all but `compare` 0x409500 and the place of the two shared bodies 0x409690 and 0x409700 among the entry destructors.
+- An implicit member (`~queue`, a deleting destructor) stands directly behind the first function that needs it; but if an inline function *in the precompiled header* already needs it, it stands with the others of that header. This explains the exceptions of rule 5 below (config.cpp, sound.cpp, car.cpp).
+
+**Repaired in the sources with these rules** (all functions stay exact)
+
+- *`m_speechQueue` and the keyboard queue are `std::queue`, not `std::deque`.* 0x4985b0 stands directly behind the constructor of SoundSystem, the place of the implicit `~queue`. With it `QueueSpeech` needs no steering (the wrapper PopFront is gone), the constructor needs less, and
+  input.cpp no longer needs `#pragma inline_depth(0)`: 0x4b73c0 and 0x4b7490 are queue's constructor and destructor. Open: our `~queue` in input.cpp stands behind the first initialiser, the original's behind the guard.
+- *`LightRec()` 0x464a70 and `ConfigEntry()` 0x409670* are inline members (`Transpose3x3` 0x49b570 was one too while it belonged to the stand-in class Matrix; as a member of the real SceneTransform, SoundSystem::Update expands it, so it is out of line again since iteration 358); `SceneTransform::SetInverseOf` 0x472c90 is an inline function of a game header (the engine's TraceNodeSweep calls it, so the engine did not see the body).
+- *The config entries are ordinary classes*, no template: their destructors stand behind the guard. The pointer `g_tidy` that forced `_Tidy` is gone.
+- *0x403c90 is `ReplayFiles::ReplayFiles()`*, in front of the class's first function, and not a stand-in; the constructors of ReplayFiles and SaveGame moved from game.cpp to their own files.
+- *Nine dead stand-ins are gone* (StageUcopy, StageUfill, StageConstructPair, SoundHolder416000, CpRecord, PtrArray::At, MaterialSprite::ScalarDelete, LoadScreen::Self, DequeIterator): the objects emit the real function in each case, and the dead copies only disturbed the list of cause 3.
+
+**Leads that failed or are open**
+
+- `MouseInput::GetPosition` 0x4243c0 stands among the inline members behind the guard of car_select_menu.cpp. Written inline, LobbyScreen::Draw 0x43b1d0 and four functions of race_mode.cpp (0x489300, 0x48b620, 0x48bd10, 0x48cf80) change; it stays an ordinary function of control_menu.cpp.
+- `Vec3::operator*(float)` 0x40b0c0 stands behind the guard of stage_sign.cpp, in front of `TriCollector()`: an inline member. Written so, StageSign::Step 0x40a850, CarBody::Respond 0x41ef60 and Car::PhysicsStep 0x45bc20 change.
+- 0x4a8560, the deleting destructor of Texture, stands behind the guard: an inline function of the precompiled header needed it. Ours stands behind the first constructor.
+- `IntVec::Resize` 0x4b83a0 is a stand-in for `std::vector<int>::resize` in draw_context.cpp's part; no object of ours emits the real one.
+
+Where the older text below says otherwise, this holds; in particular the import libraries did not come "from a newer SDK" alone, and the order inside the import tables is qsort's.
+
+## Where it stood (2026-12-25, iteration 355)
 
 **98.46 % of the readable bytes (1029237 of 1045302) are right wherever the linker put them, 24.15 % stand at the original's address as well; with the function order forced 67.33 %.**
 
@@ -257,7 +329,7 @@ Measured with `link.py --list all` after a full match (2106 exact, 2 NONMATCHING
 2. Implicit members, and inline functions of classes the precompiled header does not hold, directly behind the first function that needs them.
 3. Template members, behind the last function.
 4. The `ctype<wchar_t>::id` guard pair.
-5. Inline members that are written out in a header of the precompiled part, in the order of declaration, BEHIND the guard.
+5. Inline members that are written out in a header of the precompiled part, in the order of declaration, BEHIND the guard. (Only if enough inline code stands in front of them in that header: iteration 356, cause 4.)
 
 So a small function between a guard and the first real function of the next unit belongs to the unit in front, and was written in a class. Exceptions seen: when the group of 5 needs a template
 nothing else needs, it comes before the guard (config.cpp); in unk_45e480.cpp and sound.cpp it does too, reason not known.

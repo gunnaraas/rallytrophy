@@ -18,7 +18,7 @@
 
 // A matrix with an empty constructor over a base that has one: VC6 leaves the constructor and the implicit destructor out of line in the static
 // initialisers of the instance at 0x561b08, which jump to them (0x490ad0 / 0x402c90, folded with the other empty functions).
-// 2026-12-25 (iteration 355): SkyMatrix was the SceneTransform. Previous lines: commit 97095b5e.
+// 2026-12-25 (iteration 355): SkyMatrix was the SceneTransform. Previous lines: commit de751bd2.
 
 #include "trace_ray.h"             // TraceRay
 

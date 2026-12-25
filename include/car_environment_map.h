@@ -20,7 +20,7 @@ struct EnvBuf {
 // 2026-12-24 (iteration 341): EnvCar, EnvBody and EnvTarget were the Car, its CarBody and the Texture Car::cubeMap. Previous lines: commit 14e29c31.
 
 // A 4x4 matrix local that starts as the identity (empty destructor: it owns an unwind entry).
-// 2026-12-25 (iteration 355): EnvMat was the SceneTransform. Previous lines: commit 97095b5e.
+// 2026-12-25 (iteration 355): EnvMat was the SceneTransform. Previous lines: commit de751bd2.
 
 // 2026-12-15 (iteration 236): EnvCamera is the Camera (SceneNode::local / world). Old text:
 #if 0

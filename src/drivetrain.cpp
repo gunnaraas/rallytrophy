@@ -226,7 +226,7 @@ void Drivetrain::ResetState()
 // Vec3Slot built from its three values. The original constructed the spline parameter in one step:
 // stores made during construction stay ahead of the Spline argument loads (plain member stores sink to the call).
 // File-local because a constructor added to Vec3Slot in race.h shifts SnowFall::SnowFall (snow_fall.cpp).
-// 2026-12-25 (iteration 355): SplineParam was the Vec3Slot. Previous lines: commit 97095b5e.
+// 2026-12-25 (iteration 355): SplineParam was the Vec3Slot. Previous lines: commit de751bd2.
 
 // FUNCTION: RALLYTROPHY 0x46ae70
 // Build u with a three-float constructor `SplineParam u(x, x * x, x * x * x)` (file-local; on Vec3Slot it breaks

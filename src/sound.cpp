@@ -114,22 +114,13 @@ int g_audibleSourceCount;  // 0x569e70
 // Element access of the listener matrix (row, column); the vector has its own operator[] (2026-12-25, iteration 355).
 static inline float& At(SceneTransform& m, int r, int c) { return m.m[r * 4 + c]; }
 
-// Rows 1-3 of the identity.
-static inline void SetIdentityRows(SceneTransform& m)
-{
-    m.m[4] = m.m[6] = m.m[7] = 0.0f;
-    m.m[8] = m.m[9] = m.m[11] = 0.0f;
-    m.m[12] = m.m[13] = m.m[14] = 0.0f;
-    m.m[5] = m.m[10] = m.m[15] = 1.0f;
-}
-
 int ComparePriority(const void* a, const void* b); // 0x498360 (sound.cpp), qsort comparator, descending priority
 
 // 2026-12-25 (iteration 350): the points in listener space of Update are RawVec3 (Point3 was a second declaration of it). Previous lines: commit 136fa465.
 // LEAD (2026-12-25, iteration 350): Vector3, as in Play3D and Update3D: no EH frame either, but its destructor is one more inline site per loop: the last NegatedDot
 // of InvertRigid is a call then (4 bytes short); with two sites less in the loops the function is 92 bytes too long.
 
-// 2026-12-25 (iteration 355): they are Vec3 now: with NegatedDot __forceinline their destructors cost it nothing. Previous lines: commit 97095b5e.
+// 2026-12-25 (iteration 355): they are Vec3 now: with NegatedDot __forceinline their destructors cost it nothing. Previous lines: commit de751bd2.
 
 // Negated dot product of a rotation row and the translation row (one translation term of the rigid inverse).
 static __forceinline float NegatedDot(const float* row, const float* translation)
@@ -182,9 +173,7 @@ static __forceinline void AddTailInline(List<SoundSource*>& list, SoundSource* i
     list.m_count++;
 }
 
-// fakematch: a one-use wrapper; its inline expansion spends VC6's inline budget so the deque iterator ctors 0x49b540
-// and 0x49b550 stay out of line as in the original (every plain flush loop inlines them: 855-875 bytes).
-static inline void PopFront(std::deque<SpeechItem>& q) { q.pop_front(); }
+// 2026-12-25 (iteration 356): the wrapper PopFront (a fakematch) is gone: with std::queue the plain loop gives the original's calls. Previous lines: commit 6ddca828.
 
 // FUNCTION: RALLYTROPHY 0x498360
 // qsort comparator: orders 3D sources by descending priority.
@@ -218,15 +207,16 @@ SoundSystem::SoundSystem()
         m_speech[i] = 0;
     }
     m_speechPriority = -1;
-    // fakematch: row 0 and the position go through the At() accessors, rows 1-3 through a plain-store helper. A store
-    // to an inline accessor's result is a point `mov ecx,esi` (Startup's this) is not hoisted above, and the
-    // accessors plus the helper spend the inline budget that keeps one deque iterator ctor out of line.
-    // LEAD (2026-12-25, iteration 355): m_listener.SetIdentity() with both vectors = Vec3(0, 0, 0) is 4 of 515 bytes off: only the order of the
-    // six vector stores (the original writes z, y, x, as x = y = z = 0 does; written so, two inline sites are missing: 521 bytes).
+    // fakematch: row 0 goes through the At() accessor, position.x through operator[]. A store to an inline accessor's result is a point `mov ecx,esi` (Startup's this) is not
+    // hoisted above, and the accessors spend the inline budget that keeps one deque iterator ctor out of line.
+    // 2026-12-25 (iteration 356): with std::queue rows 1-3 and the rest of the position are plain stores (was the helper SetIdentityRows). Previous lines: commit 6ddca828.
     At(m_listener, 0, 1) = At(m_listener, 0, 2) = At(m_listener, 0, 3) = 0.0f;
     At(m_listener, 0, 0) = 1.0f;
-    m_position[0] = m_position[1] = m_position[2] = 0.0f;
-    SetIdentityRows(m_listener);
+    m_position[0] = m_position.y = m_position.z = 0.0f;
+    m_listener.m[4] = m_listener.m[6] = m_listener.m[7] = 0.0f;
+    m_listener.m[8] = m_listener.m[9] = m_listener.m[11] = 0.0f;
+    m_listener.m[12] = m_listener.m[13] = m_listener.m[14] = 0.0f;
+    m_listener.m[5] = m_listener.m[10] = m_listener.m[15] = 1.0f;
     m_velocity.x = m_velocity.y = m_velocity.z = 0.0f;
     Startup();
     InitializeCriticalSection(&m_lock);
@@ -237,8 +227,8 @@ SoundSystem::SoundSystem()
 // Compiler-generated functions emitted by this function (STL / implicit members).
 
 // FUNCTION: RALLYTROPHY 0x4985b0
-// SYMBOL: ??1?$deque@USpeechItem@@V?$allocator@USpeechItem@@@std@@@std@@QAE@XZ
-// std::deque<SpeechItem>::~deque (constructor unwind)
+// SYMBOL: ??1?$queue@USpeechItem@@V?$deque@USpeechItem@@V?$allocator@USpeechItem@@@std@@@std@@@std@@QAE@XZ
+// std::queue<SpeechItem>::~queue (constructor unwind), implicit
 
 // FUNCTION: RALLYTROPHY 0x498650
 // original: T_56b0b0::~T_56b0b0
@@ -882,7 +872,7 @@ void SoundSystem::Update()
     // Was: 2026-12-22 (iteration 307) the row pointer (InvertRigid writes matrix.m[3][i] directly) gives the store of [2] the alias
     // edge that keeps the inlined read of m[1][2] below it, as in the original; m_view.m[3][i] here: 128 differing lines.
     m_view.position = m_position;
-    // 2026-12-25 (iteration 355): the copy is the row's operator=. Previous lines: commit 97095b5e.
+    // 2026-12-25 (iteration 355): the copy is the row's operator=. Previous lines: commit de751bd2.
     InvertRigid(m_view);
     // fakematch: 2026-12-24 (iteration 343): Remove stays a call here because its budget share is 151 (it needs 152): twelve accessor sites
     // (Head, Next, Data, Count) follow (one more or less and it is expanded, or NegatedDot is not) and the two unbraced statements below take 2 nodes each. Was a RemoveNode view: commit 8124cf5a.
@@ -1073,8 +1063,8 @@ void SoundSystem::ReleaseSpeech(int index)
 
 // FUNCTION: RALLYTROPHY 0x49a680
 // Exact: m_speechPriority is volatile (include/sound.h), so its final store stays after push_back; the queued sample
-// is a scalar local (the original keeps it in the dead `index` argument slot, no SpeechItem until push_back); the
-// PopFront fakematch above keeps the two deque iterator ctors out of line.
+// is a scalar local (the original keeps it in the dead `index` argument slot, no SpeechItem until the push).
+// 2026-12-25 (iteration 356): std::queue and a SpeechItem with a constructor, no steering left. Previous lines: commit 6ddca828.
 // History: analysis/history/sound_queue_speech.md
 // original: T_56b0b0::QueueSpeech
 // Queues speech sample `index`. A lower priority than the queued speech is
@@ -1098,16 +1088,14 @@ void SoundSystem::QueueSpeech(int index, int priority, int* done)
         return;
     }
     if (priority > m_speechPriority) {
-        for (; !m_speechQueue.empty(); PopFront(m_speechQueue)) {
+        while (!m_speechQueue.empty()) {
+            m_speechQueue.pop();
         }
         Voice* voice = &m_voices[0];
         AIL_stop_sample(voice->handle);
         voice->active = 0;
     }
-    SpeechItem item;
-    item.sample = sample;
-    item.done = done;
-    m_speechQueue.push_back(item);
+    m_speechQueue.push(SpeechItem(sample, done));
     m_speechPriority = priority;
     PlayNextSpeech(0);
     LeaveCriticalSection(&m_lock);
@@ -1126,7 +1114,7 @@ void SoundSystem::StopSpeech()
     AIL_stop_sample(voice->handle);
     voice->active = 0;
     while (m_speechQueue.size()) {
-        m_speechQueue.pop_front();
+        m_speechQueue.pop();
     }
     m_speechPriority = 0;
     LeaveCriticalSection(&m_lock);
@@ -1148,7 +1136,7 @@ void SoundSystem::PlayNextSpeech(int lock)
         Voice* voice = &m_voices[0];
         if (AIL_sample_status(statusHandle) != 4) {
             SpeechItem item = m_speechQueue.front();
-            m_speechQueue.pop_front();
+            m_speechQueue.pop();
             if (item.done) {
                 *item.done = 1;
             }
@@ -1214,26 +1202,10 @@ void SoundSystem::PlayNextSpeech(int lock)
 // the exact COFF symbol, and the typedef under it only gives match.py a
 // definition line to anchor on.
 
-// Layout of the VC6 std::deque iterator (0x10 bytes); m_speechQueue starts with one.
-struct DequeIterator {
-    DequeIterator();
-    SpeechItem* first;  // 0x0
-    SpeechItem* last;   // 0x4
-    SpeechItem* next;   // 0x8
-    SpeechItem** map;   // 0xc
-};
-
 // FUNCTION: RALLYTROPHY 0x49b540
-// original: FUN_0049b540
-// Default constructor of the deque iterator (VC6 std::deque<SpeechItem>::const_iterator) that the
-// SoundSystem constructor calls for m_speechQueue's first iterator.
-DequeIterator::DequeIterator()
-{
-    first = 0;
-    last = 0;
-    next = 0;
-    map = 0;
-}
+// SYMBOL: ??0const_iterator@?$deque@USpeechItem@@V?$allocator@USpeechItem@@@std@@@std@@QAE@XZ
+// std::deque<SpeechItem>::const_iterator(), which the SoundSystem constructor calls for m_speechQueue's first iterator.
+// 2026-12-25 (iteration 356): was a stand-in class DequeIterator. Previous lines: commit 6ddca828.
 
 // FUNCTION: RALLYTROPHY 0x49b550
 // SYMBOL: ??0const_iterator@?$deque@USpeechItem@@V?$allocator@USpeechItem@@@std@@@std@@QAE@PAUSpeechItem@@PAPAU3@@Z
@@ -1241,6 +1213,8 @@ DequeIterator::DequeIterator()
 
 
 // FUNCTION: RALLYTROPHY 0x49b570
+// LEAD (2026-12-25, iteration 358): inline in the class it would stand where the original has it, among the template members, but SoundSystem::Update
+// then expands it (1323 of 1298 bytes); as a member of the former stand-in class with float m[4][4] it stayed a call.
 // original: FUN_0049b570
 // 2026-12-24 (iteration 348): was the free __fastcall Transpose3x3(Matrix&). Previous form: commit 2a3bc3cb.
 void SceneTransform::Transpose3x3()
@@ -1255,7 +1229,6 @@ void SceneTransform::Transpose3x3()
     m[6] = m[9];
     m[9] = t;
 }
-
 
 // FUNCTION: RALLYTROPHY 0x49b5a0
 // SYMBOL: ?_Construct@std@@YAXPAUVoice@@ABU2@@Z

@@ -39,7 +39,7 @@ class StageBase; class StageDerived; class SceneNode;   // include/stage_base.h
 struct ColHolder;                      // include/col_model.h
 struct ResetPoint; struct PaceNote;
 // 2026-12-24 (iteration 348): was StageHead (x, y, z of the cell centre). Previous lines: commit 136fa465.
-// 2026-12-25 (iteration 355): CellOrigin, its base, was the Vec3. As a member `Vec3 origin` Stage::Stage has too large an inline budget (8683 of 8656 bytes). Previous lines: commit 97095b5e.
+// 2026-12-25 (iteration 355): CellOrigin, its base, was the Vec3. As a member `Vec3 origin` Stage::Stage has too large an inline budget (8683 of 8656 bytes). Previous lines: commit de751bd2.
 // 2026-12-24 (iteration 348): was StageLoader (one cell of the stage grid (0xb0 bytes); it loads nothing). Previous lines: commit 136fa465.
 class StageCell : public Vec3 {             // the cell centre
 public:
@@ -61,7 +61,7 @@ struct SampleDt { ~SampleDt() {} };   // empty-destructor members only reproduce
 #endif
 // 2026-12-24 (iteration 336): the five members are the pairs of the surface sound (SurfaceSound of include/unk_4666a0.h, SurfSlot of
 // src/unk_414fe0.cpp). Previous lines: commit f36ec135.
-// 2026-12-25 (iteration 355): SoundPair was the Vec2. Previous lines: commit 97095b5e.
+// 2026-12-25 (iteration 355): SoundPair was the Vec2. Previous lines: commit de751bd2.
 class SampleHolder {
 public:
     Sample* sample;                // 0x00

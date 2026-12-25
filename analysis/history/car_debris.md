@@ -36,7 +36,7 @@ Emits one particle: a random direction in a cone around dir, widened sideways al
 // Merge review 2026-12-08: the ternary form above was NOT merged (assignments inside ?: with a comma operator and a raw view cast; plain if/else with the same LensView helper stays at 150 lines, so the gain is steering for a partial match). Lead: the original keeps the lens scale on the x87 stack across the hasLens join (fld/fst, fdiv st,st(1), fstp st(0)); find a natural form that does that.
 // 2026-12-13 (iteration 127, rung 3b, ~150 compiles): EXACT from the iteration-125 lead (2113 bytes, 96 differing). The lens copy rotation was the EH state: the original builds the lens with a constructor (LensMat(camera) copies rot rows + w, state 2 is stored after it) and sets the position afterwards (SetPos); that alone matches the copy schedule (96 -> 30). `ScenePoint pc, q; pc = *pos;` (operator= from a ScenePoint view of p->position) fixes the pc/f slot swap and the pc.z store after state 9 (-> 12; a copy-ctor fixes the slots but not the store). Lever (k) volatile stores pinned the first triple only and moved the state store (not kept). Steering left (fakematch): LensView + ?: scale, the `L` alias, split `t = L[4]; t *= L[12]` products for the m4/m8 x terms, and accumulated v[2]/v[3].x sums (e.x/f.x loaded first). Every remaining x-term order (lens rows, depth x, v[2]/v[3].x) was one coupled tie-break: mixed L/R/direct spellings also reach 4 bytes; plain if/else still loses the x87 scale (1362).
 
-## Retired fakematch tags (2026-12-25 (iteration 357); previous code: commit c18448e0)
+## Retired fakematch tags (2026-12-25 (iteration 357); previous code: commit 6ddca828)
 
 The two old lines of `float k` in `#if 0` blocks (the live line keeps its tag):
 

@@ -12804,7 +12804,7 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 
 ## Iteration 357 (2026-12-25)
 
-- Hand-tuned spellings replaced by plain ones. All functions stay exact. Previous lines: commit c18448e0; the attempts are in analysis/history/.
+- Hand-tuned spellings replaced by plain ones. All functions stay exact. Previous lines: commit 6ddca828; the attempts are in analysis/history/.
 - Our own locals were the cause: DrawPhoto 0x423670, DrawBook 0x4239c0 and DrawTrackBook 0x445c90 write the products of every corner, as DrawRally does (the word copies of floats are gone); FillCells 0x40f390 has a plain float margin once the locals for the cell size are gone; RaceOptionsMenu::Setup and SoundMenu::Setup have the loop of MenuManager::Setup (MenuLabel::SetPos is gone); CarSelectMenu::Frame 0x421fa0 passes the row's scale to Print, as its siblings.
 - Accessors instead of a one-use local or helper (names ours): StageBase::GetNode, TextureCacheState::SetEnableAlpha, RaceMode::IsFinalStage, Light::SetColor. An inlined accessor leaves a value with a register web of its own, as a named local does.
 - Stage::Stage has room for both accessors under the inline total of 35000 only with the real Vec3::operator*= and Vec3::SquaredLength in place of two helpers.
@@ -12814,3 +12814,9 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - Tried without success: Game::BuildFrontEnd (about 75 forms), LoadTextures (13), ServiceMenu::Init (13), RunConfirmDialog (36), LoadMainMenuLayout, `dir += "/"` and SoundSlot members in Car::Car.
 - After the merge with 356 LoadConfig had to lose 39 or 44 symbols, SnowFall 0 or 5 to 12 of its headers, SetupDlgProc not 39. Settled: SegmentInfo and SegmentInfoGlobal are private to trace_ray.cpp (27), SoundVelocity to car_sounds.cpp (16), the second declaration of g_rallyInfoKeys is gone (1). Rule learned: SnowFall is exact with any number of MORE symbols, but with fewer only at 8 of 64 positions, so rallytrophy.h and race.h should not get shorter without a plan. Other worths: MusicSet 11, trace_ray.h in sky.h 15, CommandLine 28, RenderPluginLoader with Plugin 88, FormatOneDecimal 3.
 - 157 `fakematch:` lines are left (197 before): 10 replaced by plain code, 30 described code that is gone and are in analysis/history/.
+
+## Iteration 358 (2026-12-25, night)
+
+- **Function order of the normal link** (details in linking.md, iteration 356): the linker's own qsort, the old-form import libraries, std::queue for the speech and keyboard queues, the config entries as ordinary classes, `ReplayFiles::ReplayFiles()` named, nine dead stand-ins gone.
+- After the merge with 357 the counts were off again. Settled by cleanup: the second declaration of AnsiToWide (race.h) is gone; light.h no longer includes view_frustum.h (62 symbols), sky.h trace_ray.h (15), wheel.h cross_product.h (4), city_light.h effect_base.h (1): none of them used it; MusicSet is private to game.cpp (11); FormatOneDecimal has a header (3).
+- Worths for later: the language functions with the string conversions 32, but SnowFall is only exact with 0 to 4 symbols less in its headers now. LoadConfig is exact at residues 31 and 36.

@@ -38,7 +38,7 @@ struct ColSrcTri {                     // a collision triangle: its material and
     Sprite* obj;
     int a, b, c;
 };
-// 2026-12-25 (iteration 355): points and matrices are Vec3 / SceneTransform references (were pointers to float). Previous lines: commit 97095b5e.
+// 2026-12-25 (iteration 355): points and matrices are Vec3 / SceneTransform references (were pointers to float). Previous lines: commit de751bd2.
 struct MeshModel {
     SceneBounds bounds;                // 0x00 (min, max, center, radius, radius2, flags)
     std::vector<MeshChunk*> chunks;        // 0x30 (first at 0x34)

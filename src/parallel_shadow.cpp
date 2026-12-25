@@ -416,25 +416,8 @@ static inline Vec3& WorldRow(ModelObject* node, int row) { return *(Vec3*)&node-
 // the tail of Prepare and calls it at the other two places, and its copy at 0x472c90 stands after this file's initialiser pair
 // (0x472c60 / 0x472c80), where the linker puts the inline functions of a file.
 // FUNCTION: RALLYTROPHY 0x472c90
-inline void SceneTransform::SetInverseOf(const SceneTransform& src)
-{
-    m[0] = src.m[0];
-    m[1] = src.m[4];
-    m[2] = src.m[8];
-    m[3] = src.m[3];
-    m[4] = src.m[1];
-    m[5] = src.m[5];
-    m[6] = src.m[9];
-    m[7] = src.m[7];
-    m[8] = src.m[2];
-    m[9] = src.m[6];
-    m[10] = src.m[10];
-    m[11] = src.m[11];
-    m[12] = src.m[12];
-    m[13] = src.m[13];
-    m[14] = src.m[14];
-    m[15] = src.m[15];
-}
+// SYMBOL: ?SetInverseOf@SceneTransform@@QAEXABU1@@Z
+// 2026-12-25 (iteration 356): the inline definition is in include/parallel_shadow.h: it stands behind the guard, so a header of the precompiled part held it. Previous lines: commit 6ddca828.
 
 // 2026-12-23 (iteration 317): dot product summed (x + z) + y, the original's association in the plane-0 distance and the light
 // matrix's two sets of translation sums (its other sums are z, y, x: DotFromZ).

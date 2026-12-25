@@ -75,7 +75,7 @@ Iteration 80 (2026-12-08): size gap closed, 4672 -> 4683: the counter step is `r
 Iteration 99 rung 2 (2026-12-09): size gap closed 4672 -> 4683 and insdiff --norm 72 -> 0 (differing bytes 2932 -> 48, all [esp+X] slot numbers): the time text digits as named locals `int d = t / 10 % 10; int cs = t & 1;` (t then lands in ebp and the string pointer in ebx like the original, which also frees the `r == 0` test: the k==5 check is back to `r == 0`). Left: the original keeps t/d digit temps in slots 0x20/0x24 (below k), mine puts d and cs in the shared slot area; ~100 compiles + 2026-12-09 /FAs pass (~25 more: own `{}` block around the appends, cs in its own block, cs/d order and declaration before t, unsigned types, t = cs): /FAs shows cs shares slot -308 with the inline string-length temp n$62957 and amount1 while the original has two separate slots at -332/-328 above k (k at -324, ours -328); d is register-only. No variant moves cs; scopes of d/cs (function, r loop, k loop), order, char/const types, t &= 1, r1 forms, reference to the time string (worse).
 Iteration 100 (2026-12-09): EXACT (48 -> 0 differing bytes, 1 compile). A per-slot access list (original vs ours, by esp depth) showed the cs slot also holds type1/type2 in the original but amount1 in ours; one type/amount pair for both surfaces swaps them and the whole frame falls into place.
 
-## Retired fakematch tags (2026-12-25 (iteration 357); previous code: commit c18448e0)
+## Retired fakematch tags (2026-12-25 (iteration 357); previous code: commit 6ddca828)
 
 std::string stand-ins (all retired since):
 

@@ -37,8 +37,7 @@ public:
     ~StageDerived();                      // 0x414830, scalar deleting 0x414810
 };
 
-// Virtual-destructor record whose scalar deleting dtor is 0x4147a0.
-class CpRecord { public: CpRecord(); virtual ~CpRecord(); };
+// 2026-12-25 (iteration 356): the class CpRecord, a stand-in for the deleting destructor 0x4147a0, is gone. Previous lines: commit 6ddca828.
 
 // 2026-12-15 (iteration 236): ZoneInfo is the Camera (include/view_object.h): the stage's camera zones are the type-3 (camera) parts
 // of model 1. pos = SceneNode::position, axisA / B / C = SceneNode::local rows, radius = farPlane (0x128), value = autoFov (0x130),

@@ -33,7 +33,8 @@ They expect locally supplied game files and toolchain components; see
   At the end it counts the bytes of the linked image that equal the original's, per section: at the same address, moved, encrypted, and what the rest is (`--list bytes` prints the places).
   Run `match.py` first; about 50 s; `--list PART|all` prints the members. Results and the to-do list: [`analysis/linking.md`](../analysis/linking.md).
 - [`mkdata.py`](mkdata.py): writes `build/gamedata.obj`, a COFF object with every global our objects use and no source defines: the original's bytes (from your own `orig/RallyTrophy.exe`; never commit it), pointers as relocations to our symbols. Reports variables that exist twice in our objects (`split`) and pointers without a symbol. `--list` prints every item with address, size and users.
-- [`mkimplib.py`](mkimplib.py): writes `build/implib/*.def` and `*.lib` for the DLLs the toolchain has no import library for (mss32, binkw32, dinput8), from the import names in the original.
+- [`mkimplib.py`](mkimplib.py): writes `build/implib/*.def` and `*.lib` for the DLLs the toolchain has no import library for (mss32, binkw32, dinput8), from the import names in the original. mss32 and binkw32 become libraries of the old form (VC5, `LIB /LINK50COMPAT`), as the Rich header of the original shows: each call thunk is a COMDAT that takes part in `/OPT:ICF`.
+- [`mklinker.py`](mklinker.py): writes `build/linker/link.exe`, a copy of LINK 6 that uses the `qsort` of the toolchain's `LIBC.LIB` instead of the one of the MSVCRT.dll at hand (Wine's orders equal elements differently). `link.py` calls it when the file is missing; keep it untracked.
 - [`relocset.py`](relocset.py): the order-insensitive companion for NONMATCHING code, where `reloccheck.py`
   skips unpaired fields. Compares the multiset of resolved relocation targets of a function with the
   original's (strings and floats by content, calls and globals by address, imports by API) and prints what

@@ -76,7 +76,7 @@ Moved unchanged from the comment above the function.
 // time test, chunk / total / dt and the loop-head tests.
 ```
 
-## Retired fakematch tags (2026-12-25 (iteration 357); previous code: commit c18448e0)
+## Retired fakematch tags (2026-12-25 (iteration 357); previous code: commit 6ddca828)
 
 RaceSession::Run 0x4921d0:
 

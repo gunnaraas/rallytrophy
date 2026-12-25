@@ -80,7 +80,7 @@ Moved unchanged from the comment above the function.
 // x87check --sym: 13 events differ, all from the tool's esp tracking; the float operations are the original's.
 ```
 
-## Retired fakematch tags (2026-12-25 (iteration 357); previous code: commit c18448e0)
+## Retired fakematch tags (2026-12-25 (iteration 357); previous code: commit 6ddca828)
 
 std::string stand-ins (all retired since):
 

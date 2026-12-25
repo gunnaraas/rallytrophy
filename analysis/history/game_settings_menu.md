@@ -11,7 +11,7 @@ The mouse test is two ifs, each with its own `clicked = 1` (VC6 merges them); th
 clicked/sy slots.
 original: FUN_00427c10 (thiscall; one frame loop of the screen)
 
-## Retired fakematch tags (2026-12-25 (iteration 357); previous code: commit c18448e0)
+## Retired fakematch tags (2026-12-25 (iteration 357); previous code: commit 6ddca828)
 
 std::string stand-ins (all retired since):
 

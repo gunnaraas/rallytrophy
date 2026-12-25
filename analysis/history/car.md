@@ -166,7 +166,7 @@ Moved unchanged from the comment above the function.
 //     float& parameters for 1.0f, four spellings of the flags test (a fifth, `int bare = v->flags & 2;`, gives 2 edx but 0xf ecx: 180 lines). A pending 1.0f store cannot be delayed past a0 / 9c by any edge set (computed).
 ```
 
-## Retired fakematch tags (2026-12-25 (iteration 357); previous code: commit c18448e0)
+## Retired fakematch tags (2026-12-25 (iteration 357); previous code: commit 6ddca828)
 
 Car::Car 0x45e480, the drive light:
 

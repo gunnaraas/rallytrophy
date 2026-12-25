@@ -20,6 +20,8 @@ Everything is written under build/link/ (untracked, and it must stay so: the ima
                          apart; nothing else is changed
   ordered/               the same for the ordered link, where these functions are public, because /ORDER finds public names only
 
+The linker is build/linker/link.exe, made by mklinker.py: LINK 6 with the qsort of its own C runtime, because the order of equal
+elements decides which of several equal functions stays and how the import tables are sorted.
 The settings come from the original's PE header and its first import table (the linker's own, at the start of .rdata; the live one
 is SecuROM's). Library order: binkw32, mss32 and dinput8 (their call thunks are at 0x4a4b00), then engine.lib with the units behind
 0x4a4c00, then the system libraries in the order of the import descriptors, the C++ and C runtime, wsock32 and zlib, which is the
@@ -36,12 +38,14 @@ from collections import Counter, defaultdict
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import linkcheck  # noqa: E402
+import mklinker  # noqa: E402
 from linkcheck import (BASE, BSS, DATA, DIR32, END, GAMEDATA, LIBRARY, RDATA, REL32, Program,  # noqa: E402
                        classify_undefined, coff_object, generated)
 from match import ROOT, TARGET_EXE  # noqa: E402
 
 OUT = os.path.join(ROOT, "build", "link")
 TOOLS = os.path.join(ROOT, "tools")
+LINKER = os.path.relpath(mklinker.OUT, OUT)  # link.exe with the qsort of VC6: see mklinker.py
 SYSTEM = ["dxguid", "winmm", "kernel32", "user32", "gdi32", "advapi32", "shell32", "ole32", "uuid"]
 RUNTIME = ["libcpmt", "libcimt", "libcmt", "oldnames"]
 # Library functions the original's objects referred to only in functions the linker then dropped. clock.obj is in the original for its
@@ -285,12 +289,14 @@ def prepare(P, groups):
 
 def run(tag, output, lines):
     """Run LINK; returns the counts of its messages. Stops the script if there is no image."""
+    if not os.path.exists(mklinker.OUT):
+        mklinker.main()
     path = os.path.join(OUT, output)
     if os.path.exists(path):
         os.remove(path)
     with open(os.path.join(OUT, tag + ".rsp"), "w") as f:
         f.write("\n".join([f"/OUT:{output}", f"/MAP:{tag}.map"] + lines))
-    r = subprocess.run([os.path.join(TOOLS, "vc6.sh"), "link", f"@{tag}.rsp"], cwd=OUT, capture_output=True, text=True)
+    r = subprocess.run([os.path.join(TOOLS, "vc6.sh"), LINKER, f"@{tag}.rsp"], cwd=OUT, capture_output=True, text=True)
     log = (r.stdout + r.stderr).replace("\r", "")
     with open(os.path.join(OUT, "link.log"), "a") as f:
         f.write(f"== {tag}\n{log}")

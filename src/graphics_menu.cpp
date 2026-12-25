@@ -261,7 +261,7 @@ int GraphicsMenu::Run(Game* game, NetRace* net_)
 
 struct LoopCol0 { int v; LoopCol0() {} ~LoopCol0() {} };
 
-// 2026-12-25 (iteration 355): LoopSclQ was the Vec2. Previous lines: commit 97095b5e.
+// 2026-12-25 (iteration 355): LoopSclQ was the Vec2. Previous lines: commit de751bd2.
 // FUNCTION: RALLYTROPHY 0x42a330
 // Title colour through inline SetColorObj(Color(...)); the (1, 1) scale object is assigned in both arms of the
 // selected test. Frame of the 9-row options screen (rows 0-7 sliders/selectors, row 8 Back; 16 arrow rects at

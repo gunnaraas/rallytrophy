@@ -18,7 +18,7 @@ original: FUN_0043df70
 
 2026-12-04 rung 0: fixed relocation targets (1 site: A3_BACKY * scale)
 
-## Retired fakematch tags (2026-12-25 (iteration 357); previous code: commit c18448e0)
+## Retired fakematch tags (2026-12-25 (iteration 357); previous code: commit 6ddca828)
 
 include/player_name_menu.h, MenuScreen::HitTest (in `#if 0` since):
 

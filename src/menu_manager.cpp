@@ -172,7 +172,7 @@ int MenuManager::Run(Game* game, NetRace* session)
 }
 
 // Item scale of MenuManager::Frame: assigned in both arms of the selected test (see the function's notes).
-// 2026-12-25 (iteration 355): LabelScale was the Vec2. Previous lines: commit 97095b5e.
+// 2026-12-25 (iteration 355): LabelScale was the Vec2. Previous lines: commit de751bd2.
 // FUNCTION: RALLYTROPHY 0x43cc50
 // original: FUN_0043cc50 (thiscall; MenuManager::Frame)
 // Item scale is an empty-ctor object assigned (1, 1) in BOTH arms of the selected test (refcount slot rule, NOTES).

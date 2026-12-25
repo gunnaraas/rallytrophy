@@ -38,7 +38,7 @@ Matches (2026-11-15): two Print calls (if/else on the record name, not a ternary
 `int sel = (i == m_selected)` computed before `Color col` is constructed.
 original: FUN_0044cfb0 (vtable slot 3, Draw)
 
-## Retired fakematch tags (2026-12-25 (iteration 357); previous code: commit c18448e0)
+## Retired fakematch tags (2026-12-25 (iteration 357); previous code: commit 6ddca828)
 
 include/replay_menu.h, MenuScreen::HitTest (in `#if 0` since):
 

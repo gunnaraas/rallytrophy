@@ -53,7 +53,11 @@ class PE:
 
     def iat(self):
         """Map IAT slot VA -> 'DLL!Name' from the import directory."""
-        slots = {}
+        return {slot: f"{dll}!{sym}" for slot, dll, sym, _ in self.imports()}
+
+    def imports(self):
+        """[(IAT slot VA, DLL, name or #ordinal, hint)] from the import directory."""
+        slots = []
         d = self.rva_to_off(self.import_rva)
         while True:
             ilt, _, _, name_rva, iat_rva = struct.unpack_from("<IIIII", self.b, d)
@@ -66,10 +70,10 @@ class PE:
                 if not entry:
                     break
                 if entry & 0x80000000:
-                    sym = "#%d" % (entry & 0xFFFF)
+                    sym, hint = "#%d" % (entry & 0xFFFF), 0
                 else:
-                    sym = self.cstr(entry + 2)
-                slots[IMAGE_BASE + iat_rva + 4 * k] = f"{dll}!{sym}"
+                    sym, hint = self.cstr(entry + 2), struct.unpack_from("<H", self.b, self.rva_to_off(entry))[0]
+                slots.append((IMAGE_BASE + iat_rva + 4 * k, dll, sym, hint))
             d += 20
 
 

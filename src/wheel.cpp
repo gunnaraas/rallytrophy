@@ -9,6 +9,7 @@
 #include "car_particles.h"
 #include "drivetrain.h"
 #include "wheel.h"
+#include "cross_product.h"
 #include "car_body.h"
 #include <math.h>
 #include <string.h>

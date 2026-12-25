@@ -258,7 +258,7 @@ scaleX/scaleY stores (EH state 1 before the value store, as in 0x48a070): 25 -> 
 // original), the ebp zero for the header flags, sy in the dead `award` slot.
 ```
 
-## Retired fakematch tags (2026-12-25 (iteration 357); previous code: commit c18448e0)
+## Retired fakematch tags (2026-12-25 (iteration 357); previous code: commit 6ddca828)
 
 std::string stand-ins (all retired since):
 

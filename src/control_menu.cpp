@@ -206,7 +206,7 @@ class MouseInput;
 // 2026-12-24 (iteration 340): plain stores, the volatile casts had no effect. Previous line: commit 2e8ec187.
 // 2026-12-24 (iteration 343): LoopSclV is retired (nothing uses it). Previous lines: commit 8124cf5a.
 struct LoopCol0 { int v; LoopCol0() {} ~LoopCol0() {} };
-// 2026-12-25 (iteration 355): LoopSclQ was the Vec2. Previous lines: commit 97095b5e.
+// 2026-12-25 (iteration 355): LoopSclQ was the Vec2. Previous lines: commit de751bd2.
 // FUNCTION: RALLYTROPHY 0x424960
 // original: FUN_00424960 (fastcall, SEH).
 // Title colour through the inline SetColorObj(Color(...)) setter; the (1, 1) scale object is assigned in both arms of
