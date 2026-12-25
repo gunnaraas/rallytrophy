@@ -70,7 +70,7 @@ int BoxesOverlap(float* boxA, float* boxB, float* matrixA, float* matrixB,
 {
     Vec3 worldA;
     Vec3 worldB;
-    struct F3 { float x, y, z; } extentA, extentB;
+    RawVec3 extentA, extentB;
     BoxWorldPoint(&worldA, boxA + 6, matrixA, positionA);
     BoxWorldPoint(&worldB, boxB + 6, matrixB, positionB);
     Vec3 delta;
@@ -129,7 +129,7 @@ int BoxesOverlap(float* boxA, float* boxB, float* matrixA, float* matrixB,
         extentB.x = boxB[3] - boxB[0];
         extentB.y = boxB[4] - boxB[1];
         extentB.z = boxB[5] - boxB[2];
-        struct F3 projected;
+        RawVec3 projected;
         float r[9];
         float a[9];
         { float ax = axisA[0].x, ay = axisA[0].y, az = axisA[0].z, bx = axisB[0].x; r[0] = ay * axisB[0].y + (az * axisB[0].z + ax * bx); }

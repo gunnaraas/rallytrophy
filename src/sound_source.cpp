@@ -13,7 +13,7 @@ SoundSource::SoundSource()
 
 // Zeroes a vector.
 // 2026-12-24 (iteration 338): with both vectors cleared here the 0.1f pair needs no int-indexed store helper (fakematch resolved). Previous lines: commit 4b5812f9.
-static inline void Clear(Vector3& v)
+static inline void Clear(Vec3& v)
 {
     v.x = v.y = v.z = 0.0f;
 }
@@ -134,7 +134,7 @@ void SoundSource::SetRange(float nearDist, float farDist)
 }
 
 // FUNCTION: RALLYTROPHY 0x49b880
-void SoundSource::SetPosition(const Vector3* p)
+void SoundSource::SetPosition(const Vec3* p)
 {
     position.x = p->x;
     position.y = p->y;

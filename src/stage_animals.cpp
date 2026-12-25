@@ -640,8 +640,8 @@ tail:
 #endif
         Vec3 ray(0.0f, kGroundProbe * -2.0f, 0.0f); // -2.0f is the pooled literal DAT_004e13fc
         // 2026-12-19 (iteration 277): the TriCollector (previous lines `float h1 = ((AnimalTrace*)trace)->Cast(0.1f, &a.x, &ray.x, &frontNormal.x, 0); float h2 = ((AnimalTrace*)trace)->Cast(0.1f, &b.x, &ray.x, &backNormal.x, 0);`: commit f85f30c).
-        float h1 = trace->Cast(0.1f, &a.x, &ray.x, &frontNormal.x, 0);
-        float h2 = trace->Cast(0.1f, &b.x, &ray.x, &backNormal.x, 0);
+        float h1 = trace->Cast(0.1f, &a, &ray, &frontNormal, 0);
+        float h2 = trace->Cast(0.1f, &b, &ray, &backNormal, 0);
 #if 0 // 2026-12-15 (iteration 244): float word. Old line:
         (SV->animal)->Interp(SV->w13a0.f);
 #endif

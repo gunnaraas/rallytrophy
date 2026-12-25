@@ -245,7 +245,7 @@ void Car::ProcessContacts()
         float fx = r->amount;
         float fy = r->innerRadius;
         float fz = r->outerRadius;
-        mesh->Push(&r->pos.x, fx, fy, fz);
+        mesh->Push(r->pos, fx, fy, fz);
         damageBody += fx * 0.005f;
         if ((rand() & 0xff) < 0x40) {
             damageGearbox += fx * 0.01f;
@@ -284,7 +284,7 @@ void Car::ProcessContacts()
             float fx = r->amount;
             float fy = r->innerRadius;
             float fz = r->outerRadius;
-            mesh->Push(&point.x, fx, fy, fz);
+            mesh->Push(point, fx, fy, fz);
         }
     }
 #if 0 // 2026-12-19 (iteration 273): as the trunk block above. Old lines:
@@ -314,7 +314,7 @@ void Car::ProcessContacts()
             float fx = r->amount;
             float fy = r->innerRadius;
             float fz = r->outerRadius;
-            mesh->Push(&point.x, fx, fy, fz);
+            mesh->Push(point, fx, fy, fz);
         }
     }
 
@@ -633,7 +633,7 @@ void Car::RebuildLights()
     for (i = 0; i < 3; i++) {
         if (l->light) {
             l->light->AttachTo(attachBody);
-            l->damage = mesh->Find(&l->light->position.x);
+            l->damage = mesh->Find(l->light->position);
             *(volatile BYTE*)&l->broken = 0;
             Texture** t = l->target;
             if (t) {
@@ -642,7 +642,7 @@ void Car::RebuildLights()
         }
         if (l[3].light) {
             l[3].light->AttachTo(attachBody);
-            l[3].damage = mesh->Find(&l[3].light->position.x);
+            l[3].damage = mesh->Find(l[3].light->position);
             *(volatile BYTE*)&l[3].broken = 0;
             Texture** t3 = l[3].target;
             if (t3) {
@@ -662,7 +662,7 @@ void Car::RebuildLights()
     for (i = 0; i < 2; i++) {
         if (l->light) {
             l->light->AttachTo(attachBody);
-            l->damage = mesh->Find(&l->light->position.x);
+            l->damage = mesh->Find(l->light->position);
             *(volatile BYTE*)&l->broken = 0;
             Texture** t = l->target;
             if (t) {
@@ -671,12 +671,12 @@ void Car::RebuildLights()
         }
         if (l[-2].light) {
             l[-2].light->AttachTo(attachBody);
-            l[-2].damage = mesh->Find(&l[-2].light->position.x);
+            l[-2].damage = mesh->Find(l[-2].light->position);
             l[-2].broken = 0;
         }
         if (l[2].light) {
             l[2].light->AttachTo(attachBody);
-            l[2].damage = mesh->Find(&l[2].light->position.x);
+            l[2].damage = mesh->Find(l[2].light->position);
             l[2].broken = 0;
         }
         l++;

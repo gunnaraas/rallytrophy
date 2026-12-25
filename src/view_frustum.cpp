@@ -11,6 +11,7 @@
 
 // 2026-12-24 (iteration 348): 0x4ba5f0 and 0x4ba600, the destructors of the lights, belong to light.cpp. Previous lines: commit 136fa465.
 
+// LEAD (2026-12-25, iteration 355): as a Vec3 with its own Length() ViewFrustum::Init is 15 of 523 bytes off (the order of the sum).
 struct FrW { float x, y, z; FrW(float a, float b, float c) { x = a; y = b; z = c; }
     void operator*=(float s) { x *= s; y *= s; z *= s; }
     float Len() { float l = y * y + z * z; return l + x * x; } };
@@ -76,7 +77,7 @@ void ViewFrustum::Init(RenderDevice* device)
 }
 
 // A vector with an empty destructor and the out-of-line operator- (0x414330): the live copy gives the original its EH frame.
-struct FrVec { float x, y, z; ~FrVec() {} };
+// 2026-12-25 (iteration 355): FrVec was the Vec3. Previous lines: commit 97095b5e.
 // 2026-12-15 (iteration 230): FrVec::operator- retired (it was 0x414330, Vec3::operator-); TestSphereMargin uses `Vec3 pt(b->c); ... Vec3 dv = pt - *(const Vec3*)(cam + 12);`, exact (a three-float Vec3 constructor for pt is 19 bytes off). Old line:
 #if 0
 struct FrVec { float x, y, z; ~FrVec() {} FrVec operator-(const FrVec& o) const; };
@@ -86,10 +87,10 @@ struct FrVec { float x, y, z; ~FrVec() {} FrVec operator-(const FrVec& o) const;
 int ViewFrustum::TestSphere(const SceneBounds* b, const float* m)
 {
     if (b->flags & 1) {
-        FrVec pt;
+        Vec3 pt;
         Xform(&pt.x, &b->center.x, m);
         const float* cam = camera;
-        FrVec dv = {pt.x - cam[12], pt.y - cam[13], pt.z - cam[14]};
+        Vec3 dv; dv.x = pt.x - cam[12]; dv.y = pt.y - cam[13]; dv.z = pt.z - cam[14];
         float d2 = dv.z * dv.z + dv.y * dv.y + dv.x * dv.x;
         if (d2 < b->radius * b->radius)
             return 1;
@@ -125,7 +126,7 @@ int ViewFrustum::TestBounds(const SceneBounds* b)
 {
     const float* bf = (const float*)b;
     if (b->flags & 1) {
-        FrVec dv = {b->center.x, b->center.y, b->center.z};
+        Vec3 dv(b->center);
         const float* cam = camera;
         dv.x = dv.x - cam[12];
         dv.y = dv.y - cam[13];
@@ -204,7 +205,7 @@ int ViewFrustum::TestTreeBounds(const SceneBounds* b)
         return 1;
     }
     if (b->flags & 1) {
-        FrVec dv = {b->center.x, b->center.y, b->center.z};
+        Vec3 dv(b->center);
         const float* cam = camera;
         dv.x = dv.x - cam[12];
         dv.y = dv.y - cam[13];

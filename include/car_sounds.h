@@ -69,6 +69,7 @@ struct SoundSlot {
 // 2026-12-24 (iteration 343): SoundWheel was the Wheel. Previous lines: commit 8124cf5a.
 
 // The body velocity with the second speed sound's length: (y*y + z*z) + x*x.
+// LEAD (2026-12-25, iteration 355): Vec3::Length() here is 6 of 4039 bytes off in Car::UpdateSounds (the order of the sum).
 struct SoundVelocity : Vec3 {
     float LengthYZX() const { return (float)sqrt((y * y + z * z) + x * x); }
 };
@@ -79,8 +80,6 @@ struct SoundVelocity : Vec3 {
 // The Car as the sound code sees it (view; the real class is Car in race.h).
 // 2026-12-24 (iteration 343): CarSoundView was the Car. Previous lines: commit 8124cf5a.
 
-float SoundRangeFade(float x, const SoundRange* r, float fade, int lowSide, int highSide); // 0x468410
-float SoundVolumeCurve(float x, const SampleHolder* c);   // 0x4684b0
-float SoundPitchCurve(float x, const SampleHolder* c);   // 0x468500
+// 2026-12-25 (iteration 355): SoundRangeFade, SoundVolumeCurve and SoundPitchCurve are declared in their only user, src/car_sounds.cpp.
 
 #endif

@@ -365,7 +365,7 @@ void NetRace::UpdateGhostedPlayers()
                 player->SetGhosted(1, m_time);
             } else if (player->ghosted && (float)(m_time - player->ghostTime) >= 5000.0f) {
                 Car* car = player->car;
-                if (!car->stageRef.applied) {
+                if (!car->hitsApplied) {
                     unsigned int j;
                     for (j = 0; j < m_players.size(); j++) {
                         if (j != i && !m_players[j]->ghosted) {

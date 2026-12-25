@@ -282,9 +282,9 @@ void ModelObject::SetBaked(int baked)
         int count = meshes.Count();
         for (i = 0; i < count; i++) {
             MeshNode* mesh = meshes.At(i);
-            mesh->Transform(local.m);
-            mesh->Translate(&position.x);
-            mesh->TransformNormals(local.m);
+            mesh->Transform(local);
+            mesh->Translate(position);
+            mesh->TransformNormals(local);
         }
         if (!(ownBounds.flags & 3)) {
             UpdateBoundsFromMesh();

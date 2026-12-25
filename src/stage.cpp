@@ -655,7 +655,7 @@ Stage::Stage(int a, int b, int c, int d)
                 Vec3 ext; ext.x = 250.0f; ext.y = 200.0f; ext.z = 250.0f;
                 Vec3 c(p->ownBounds.center);
                 c.y = p->ownBounds.min.y * 0.2f + p->ownBounds.max.y * 0.8f;
-                s->body = new CarBody((const ModelObject*)p, 150.0f, (const RawVec3*)&ext, (const RawVec3*)&p->ownBounds.center);
+                s->body = new CarBody((const ModelObject*)p, 150.0f, &ext, &p->ownBounds.center);
                 s->body->SetCollision2((ModelObject*)p);
                 s->body->position = p->position;
                 s->drag = 1.45f;
@@ -669,7 +669,7 @@ Stage::Stage(int a, int b, int c, int d)
                 s->pos = p->position;
                 memcpy(&s->mat, &p->local, 0x40);
                 Vec3 ext; ext.x = 100.0f; ext.y = 100.0f; ext.z = 100.0f;
-                s->body = new CarBody((const ModelObject*)p, 25.0f, (const RawVec3*)&ext, (const RawVec3*)&p->ownBounds.center);
+                s->body = new CarBody((const ModelObject*)p, 25.0f, &ext, &p->ownBounds.center);
                 s->body->SetCollision3((ModelObject*)p);
                 s->body->position = p->position;
                 s->drag = 1.45f;
@@ -1338,17 +1338,17 @@ void Stage::ScanEffects()
 // 2026-12-24 (iteration 345): these eleven own the eleven empty initialisers (g_unusedPoint0..10 are gone: the original has no room for them, and
 // 0x5083e8..0x50843f holds exactly eleven objects). Order: with a precompiled header the compiler lays .bss out from the last to the first.
 // Previous lines: commit e4b59d99.
-EffectUV g_waterfallScale1;  // 0x508438
-EffectUV g_waterfallScale2;  // 0x508430
-EffectUV g_waterfallSpeed1;  // 0x508428
-EffectUV g_waterfallSpeed2;  // 0x508420
-EffectUV g_river1Scale;  // 0x508418
-EffectUV g_river1Speed;  // 0x508410
-EffectUV g_river2Scale;  // 0x508408
-EffectUV g_river2Speed;  // 0x508400
-EffectUV g_waterScale;  // 0x5083f8
-EffectUV g_waterSpeed1;  // 0x5083f0
-EffectUV g_waterSpeed2;  // 0x5083e8
+Vec2 g_waterfallScale1;  // 0x508438
+Vec2 g_waterfallScale2;  // 0x508430
+Vec2 g_waterfallSpeed1;  // 0x508428
+Vec2 g_waterfallSpeed2;  // 0x508420
+Vec2 g_river1Scale;  // 0x508418
+Vec2 g_river1Speed;  // 0x508410
+Vec2 g_river2Scale;  // 0x508408
+Vec2 g_river2Speed;  // 0x508400
+Vec2 g_waterScale;  // 0x5083f8
+Vec2 g_waterSpeed1;  // 0x5083f0
+Vec2 g_waterSpeed2;  // 0x5083e8
 float g_waterAnimationRate;  // 0x5083e0
 
 // FUNCTION: RALLYTROPHY 0x410470
@@ -1784,7 +1784,7 @@ void Stage::CollectNearPoint(TriCollector* out, SceneSphere* pos)
     NearbyLists& lists = Cell(&pos->center.x)->lists;
     for (int i = 0; i < (int)lists.colModels.size(); i++) {
         ColHolder* holder = (ColHolder*)lists.colModels[i];
-        if (pos->Contains(&holder->box.center.x, holder->box.radius)) {
+        if (pos->Contains(holder->box.center, holder->box.radius)) {
             ColModel* mesh = holder->model;
             out->Gather(mesh);
         }
@@ -2428,6 +2428,11 @@ void Stage::LoadConfig(const char* path)
 // is 74 and -1 / 1 / 0xb take eax / ecx / edx as in the original; but the pointer is then loaded from memory (306 lines), which the original does not do. The same code with other priorities came only from
 // carEnvTex through an inline setter or a named texture (2 = 68, two short). All else with equal code keeps 69 / 66: one shared texture cache reference or pointer at all uses, inline members of Sky
 // (reference, chained, accessor), five forms of Vec3::operator=, the folder as array or local, path.assign, long rings, `i` declared outside, wrappers of GetInt, Load and `new`, one-trip loops.
+// 2026-12-25 (iteration 355, code unchanged: 6): class changes on the lead of iteration 348, about 75 forms and some 440 pairs of them, inline budget forced: colour members with constructor / destructor,
+// member or reference setters, setters and getters of Stage, StageScene, Sky, Sprite and Vec3, inline Load and SetBase wrappers. None reaches Sky >= 2 (a tie is enough: Sky wins it); with equal code
+// the best is 68 / 66, from a Stage setter for carEnvTex alone. As far as traced, a setter's parameter adds a web only where it takes the result of Load, and only the Load of carEnvTex lies in the blocks that count for 2.
+// Why Sky is 66 and not 70: in a function of fewer than 100 blocks c2 (0x107223d5) walks each web from its first definition; the null path of `new Sky` is a second definition that joins a region
+// already walked, so its piece is always split off and does not count. With the rule for 100 blocks or more it counts (70), but the code of this source is then 2087 bytes off (patched compiler), so the original very likely had fewer than 100 blocks too.
 // The ring keys' digits. 2026-12-24 (iteration 340): a const table: 0x4e13b8 lies in .rdata among this file's float constants, while the string literals (also the other files'
 // "0123456789") lie in .data.
 static const char kDigits[] = "0123456789";
@@ -2937,12 +2942,12 @@ Sprite* Stage::WeatherMaterial()
 // 2026-12-24 (iteration 341): the centre is copied as a Vec3 (was two dword copies into a local struct). Previous lines: commit a8c87605.
 // 2026-12-19 (iteration 274): S414Sphere is the SceneSphere (previous lines `int S414Sphere::Contains(const float* p, float extra) const`,
 // `float rr = extra + r;`, `*(int*)&c.y = *(int*)&y;`, `float dx = x - p[0];`, `*(int*)&c.z = *(int*)&z;`: commit 893319e).
-int SceneSphere::Contains(const float* p, float extra) const
+int SceneSphere::Contains(const Vec3& p, float extra) const
 {
     float rr = extra + radius;
     float rr2 = rr * rr;
     Vec3 d(center);
-    d -= *(const Vec3*)p;
+    d -= p;
     float d2 = d.x * d.x + d.y * d.y + d.z * d.z;
     return *(int*)&d2 <= *(int*)&rr2;
 }

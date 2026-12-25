@@ -288,7 +288,7 @@ void Car::CollectNearbyGeometry()
 #if 0 // 2026-12-19 (iteration 274): CollectNearPoint takes the SceneSphere (S414Sphere retired). Old line:
     stageRef.stage->CollectNearPoint(q, (S414Sphere*)&sphere);
 #endif
-    stageRef.stage->CollectNearPoint(q, &sphere);
+    stage->CollectNearPoint(q, &sphere);
 }
 
 // Tests this car against another: when the bodies are close enough and their boxes overlap, both count a hit.
@@ -315,8 +315,8 @@ int Car::CollideWithCar(Car* other)
         if (BoxesOverlap(&boxA->box.min.x, &boxB->box.min.x, a->local.m, b->local.m, &a->position.x, &b->position.x)) {
             // 2026-12-19 (iteration 272): CollideWith (previous line `if (a->FUN_0041d7d0(b, 1)) {`: commit 3ac94a9).
             if (a->CollideWith(b, 1)) {
-                stageRef.hits++;
-                other->stageRef.hits++;
+                bodyHits++;
+                other->bodyHits++;
             }
         }
     }
@@ -330,13 +330,13 @@ int Car::CollideWithCar(Car* other)
 // `v->applied = 1;`, `body->ResolveContacts(this, v->stage);`, `v->hits = 0;`: commit 893319e).
 void Car::ApplyCarCollisions()
 {
-    if (stageRef.hits > 0) {
-        stageRef.applied = 1;
+    if (bodyHits > 0) {
+        hitsApplied = 1;
         CarBody* body = this->body;
         // 2026-12-19 (iteration 272): ResolveContacts (previous line `body->FUN_0041fc60(this, v->stage);`: commit 3ac94a9).
-        body->ResolveContacts(this, stageRef.stage);
+        body->ResolveContacts(this, stage);
         body->Integrate();
-        stageRef.hits = 0;
+        bodyHits = 0;
     }
 }
 

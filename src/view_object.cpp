@@ -31,11 +31,7 @@ Camera::~Camera()
 // 2026-12-15 (iteration 236): was `// SYMBOL: ??_GViewObject@@UAEPAXI@Z` (ViewObject is Camera).
 
 // LEAD (2026-12-25, iteration 350): basis.Row(1) / Row(2) as Vec3 instead of this view: UpdateBasis is 12 of 223 bytes off.
-struct ViewVector {
-    void Set(float x_, float y_, float z_) { x = x_; y = y_; z = z_; }
-    float SquaredLength() const { return x * x + y * y + z * z; }
-    float x, y, z;
-};
+// 2026-12-25 (iteration 355): ViewVector was the MatrixRow of the SceneTransform. Previous lines: commit 97095b5e.
 
 // asm-kept: the cross product is the original's hand-written x87 block (fsubp st(5) schedule; same as W7_CROSS).
 // FUNCTION: RALLYTROPHY 0x4b78f0
@@ -43,13 +39,15 @@ struct ViewVector {
 // original: FUN_004b78f0
 void Camera::UpdateBasis()
 {
-    ViewVector& forward = *(ViewVector*)&basis.m[8];
-    ViewVector& up = *(ViewVector*)&basis.m[4];
+    MatrixRow& forward = basis.forward;
+    MatrixRow& up = basis.up;
     basis.m[8] = -world.m[8];
     basis.m[10] = -world.m[10];
-    up.Set(0, 1, 0);
+    up.x = 0;
+    up.y = 1;
+    up.z = 0;
     basis.m[9] = 0;
-    if (forward.SquaredLength() < 0.001f) {
+    if (forward.x * forward.x + forward.y * forward.y + forward.z * forward.z < 0.001f) {
         basis.m[8] = -world.m[4];
         basis.m[9] = 0;
         basis.m[10] = -world.m[6];

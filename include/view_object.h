@@ -23,7 +23,7 @@ public:
     float fov;                      // 0x12c
     int zone;                       // 0x130
     int resetSmoothing;             // 0x134
-    float savedPosition[3];         // 0x138
+    Vec3 savedPosition;             // 0x138
     ViewMatrix previous;            // 0x144
     ViewMatrix basis;               // 0x184
     int stepArg;                    // 0x1c4

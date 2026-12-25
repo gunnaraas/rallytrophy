@@ -12,6 +12,10 @@
 #include <stdlib.h>
 #include <stddef.h>
 
+float SoundRangeFade(float x, const SoundRange* r, float fade, int lowSide, int highSide); // 0x468410
+float SoundVolumeCurve(float x, const SampleHolder* c);   // 0x4684b0
+float SoundPitchCurve(float x, const SampleHolder* c);   // 0x468500
+
 // 2026-12-24 (iteration 345): a constant of this file (the literal 1 / 256 is at 0x4e16f8). Previous lines: commit e4b59d99.
 static const float kFadeStep = 1.0f / 256.0f;  // 0x4e1e98
 
@@ -330,7 +334,7 @@ void Car::StopSounds()
 // One looped surface source: fades the stage's surface sound for `x` in or out and applies the curves.
 #define SURFACE_BLOCK(SRC, GETTER, XEXPR, GUARD) \
     { \
-        entry = stageRef.stage->GETTER(bestId); \
+        entry = stage->GETTER(bestId); \
         sample = entry->sample; \
         if (sample && GUARD) { \
             int level = slotSound##SRC.fadeLevel; \
@@ -418,7 +422,7 @@ void Car::UpdateSounds(int dt)
             }
             int t = raceTime;
             if (t - placeSpeechTime > 10000) {
-                if (stageRef.stage->NearSphere(&body->position.x, 80.0f)) {
+                if (stage->NearSphere(&body->position.x, 80.0f)) {
                     if ((rand() & 0xff) < 0x80) {
                         int r = rand() % 2;
                         g_soundSystem->QueueSpeech(r + 0x40, 2, 0);
@@ -431,27 +435,27 @@ void Car::UpdateSounds(int dt)
             SoundSource* src = &lightSmashSound;
             src->SetSample(crashSample[2]);
             src->SetVolume(g_volumes.effects * 127 / 100);
-            src->SetPosition((const Vector3*)&lightPos);
+            src->SetPosition(&lightPos);
             src->Play();
         }
         if (windowBreaks) {
             SoundSource* src = &windowSmashSound;
             src->SetSample(crashSample[rand() & 1]);
             src->SetVolume(g_volumes.effects * 127 / 100);
-            src->SetPosition((const Vector3*)&windowPos);
+            src->SetPosition(&windowPos);
             src->Play();
         }
         if (hardCount) {
             SoundSource* src = &impactSound;
             src->SetSample(crashSample[3 + (rand() & 1)]);
             src->SetVolume(hardVolume * g_volumes.effects / 100);
-            src->SetPosition((const Vector3*)&hardPos);
+            src->SetPosition(&hardPos);
             src->Play();
         } else if (softCount) {
             SoundSource* src = &impactSound;
             src->SetSample(crashSample[5 + (rand() & 1)]);
             src->SetVolume(softVolume * g_volumes.effects / 100);
-            src->SetPosition((const Vector3*)&softPos);
+            src->SetPosition(&softPos);
             src->Play();
         }
     }
@@ -520,8 +524,8 @@ void Car::UpdateSounds(int dt)
         TRANSFORM_ADD();
     }
     for (i = 0; i < 4; i++) {
-        engineLayer[i].source.SetPosition((const Vector3*)&engine);
-        exhaustLayer[i].source.SetPosition((const Vector3*)&exhaust);
+        engineLayer[i].source.SetPosition(&engine);
+        exhaustLayer[i].source.SetPosition(&exhaust);
     }
 
     if (player->local) {
@@ -567,11 +571,11 @@ void Car::UpdateSounds(int dt)
         slotSound2.SetVolume(0);
         slotSound3.SetVolume(0);
         slotSound4.SetVolume(0);
-        slotSound0.SetPosition((const Vector3*)&body->position);
-        slotSound1.SetPosition((const Vector3*)&body->position);
-        slotSound2.SetPosition((const Vector3*)&body->position);
-        slotSound3.SetPosition((const Vector3*)&body->position);
-        slotSound4.SetPosition((const Vector3*)&body->position);
+        slotSound0.SetPosition(&body->position);
+        slotSound1.SetPosition(&body->position);
+        slotSound2.SetPosition(&body->position);
+        slotSound3.SetPosition(&body->position);
+        slotSound4.SetPosition(&body->position);
 
         float sum68 = 0, sum64 = 0, sum6c = 0, sum70 = 0;
         int n = 0;
@@ -659,7 +663,7 @@ void Car::UpdateSurfaceSound()
 {
     int i;
     const Vec3* pos = &body->position;
-    PaceNote* z = stageRef.stage->FindPaceNote(&body->position.x);
+    PaceNote* z = stage->FindPaceNote(&body->position.x);
     if (z && z != lastPaceNote) {
         Vec3 d(*pos);
         d -= z->position;

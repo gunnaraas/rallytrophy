@@ -242,32 +242,31 @@ inline void XformT(float* o, const float* p, const float* m, const float* t)
     }
 }
 
-struct Sph {
-    float x, y, z, r;
+// 2026-12-25 (iteration 355): one type on the SceneSphere for Sph and SphC (four floats each). Previous lines: commit 97095b5e.
+// LEAD (2026-12-25, iteration 355): one test for both, or SceneSphere::Contains 0x414370 expanded: with that function's body the second test has its sum in the
+// other operand order (6 of 6021 bytes), the first one needs three floats (a Vec3: 1698 bytes); as free functions both fail.
+struct CollideSphere : SceneSphere {
+    // The first test, of the body's box sphere: |centre - p| <= radius + extra.
     int Contains(const float* p, float extra) const
     {
-        float rr = extra + r;
+        float rr = extra + radius;
         float rr2 = rr * rr;
-        Vec3 d(*(const Vec3*)&x);
+        float dx = center.x - p[0];
+        float dy = center.y - p[1];
+        float dz = center.z - p[2];
+        float d2 = dx * dx; d2 = dz * dz + d2; d2 = dy * dy + d2;
+        return *(int*)&d2 <= *(int*)&rr2;
+    }
+    // The same test between two triangles.
+    int ContainsPoint(const float* p, float extra) const
+    {
+        float rr = extra + radius;
+        float rr2 = rr * rr;
+        Vec3 d(center);
         d.x -= p[0];
         d.y -= p[1];
         d.z -= p[2];
         float d2 = d.x * d.x; d2 = d.z * d.z + d2; d2 = d.y * d.y + d2;
-        return *(int*)&d2 <= *(int*)&rr2;
-    }
-};
-
-struct SphC {
-    float x, y, z, r;
-    ~SphC() {}
-    int Contains(const float* p, float extra) const
-    {
-        float rr = extra + r;
-        float rr2 = rr * rr;
-        float dx = x - p[0];
-        float dy = y - p[1];
-        float dz = z - p[2];
-        float d2 = dx * dx; d2 = dz * dz + d2; d2 = dy * dy + d2;
         return *(int*)&d2 <= *(int*)&rr2;
     }
 };
@@ -324,7 +323,7 @@ unsigned int CarBody::PlaneMask(const float* planes, const float* p)
 
 
 // 2026-12-15 (iteration 218): proto is the model part (ModelObject), scale / up are RawVec3 (were `const CarBody* proto, const DWORD* s, const DWORD* u`).
-CarBody::CarBody(const ModelObject* proto, float m, const RawVec3* s, const RawVec3* u)
+CarBody::CarBody(const ModelObject* proto, float m, const Vec3* s, const Vec3* u)
 {
     float inv = 1.0f / m;
     mass = m;
@@ -488,7 +487,7 @@ void CarBody::Integrate()
     angMom += torque2;
     Z3(force); Z3(torque); Z3(force2); Z3(torque2);
     vel = linMom;
-    ScaleBy(*(IV*)&vel, invMass);
+    vel *= invMass;
     Rot3(&angVel.x, &angMom.x, inertia.m);
 }
 
@@ -498,7 +497,7 @@ void CarBody::Damp(float a, float b)
     linMom -= (linMom * a) * dt;
     angMom -= (angMom * b) * dt;
     vel = linMom;
-    ScaleBy(*(IV*)&vel, invMass);
+    vel *= invMass;
     Rot3(&angVel.x, &angMom.x, inertia.m);
 }
 
@@ -772,7 +771,7 @@ inline void Extend(const Vec3& e, Vec3& mn, Vec3& mx)
 // 2026-12-23 (iteration 313): moved up from the Respond helpers; CollideWith's planes use it too.
 static __forceinline float DotXYZ(const Vec3& a, const Vec3& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
 // 2026-12-23 (iteration 326): __forceinline, so that it still expands inside TriMask below. Previous line: commit 287a887f.
-static __forceinline unsigned int VertMask(TVert* v, const CPlane* pl)
+static __forceinline unsigned int VertMask(TVert* v, const FrustumPlane* pl)
 {
     // 2026-12-23 (iteration 313): one exit, as in CollideWith's three joins (the result is in eax on both arms). Previous lines: commit ecb20a48.
     unsigned int mask;
@@ -780,7 +779,7 @@ static __forceinline unsigned int VertMask(TVert* v, const CPlane* pl)
     if (c == 0) {
         // 2026-12-22 (iteration 288): the real CarBody::PlaneMask 0x41ba60 (was the CPMask view, `c = CPMask::Mask(&pl[0].n.x, &v->x);`,
         // previous commit 616d4ef); Collide's bytes identical, its call now resolves to 0x41ba60.
-        mask = CarBody::PlaneMask(&pl[0].n.x, &v->position.x);
+        mask = CarBody::PlaneMask(&pl[0].normal.x, &v->position.x);
         v->pad = mask | 0x100;
     } else {
         mask = c & 0x3f;
@@ -790,7 +789,7 @@ static __forceinline unsigned int VertMask(TVert* v, const CPlane* pl)
 // The outcode bits shared by a triangle's three vertices (0 = not completely outside one plane).
 // 2026-12-23 (iteration 326): one helper for both triangle loops. The vertices are its arguments: 1.00's Collide (0x41b5e8) loads all three
 // before the first mask.
-static inline unsigned int TriMask(TVert* v0, TVert* v1, TVert* v2, const CPlane* pl)
+static inline unsigned int TriMask(TVert* v0, TVert* v1, TVert* v2, const FrustumPlane* pl)
 {
     unsigned int c = ~0u;
     c &= VertMask(v0, pl);
@@ -910,8 +909,8 @@ int CarBody::Collide(TriCollector* q, int unused)
     if (head == 0) {
         return 0;
     }
-            CPlane cc;
-            CPlane planes[6];
+            FrustumPlane cc;
+            FrustumPlane planes[6];
             Vec3 p;
             // (tag removed 2026-12-24, iteration 344: the original's unwind table shows this object, so it is evidence and not steering) 2026-12-23 (iteration 327): unused, as in CollideWith. The original has this object too (EH state 8, empty destructor, no other
             // instruction); 1.00 has it at the same place (0x41b170: state 3 at ebp-0x5c, after pt; also unused).
@@ -921,28 +920,28 @@ int CarBody::Collide(TriCollector* q, int unused)
             // 2026-12-23 (iteration 315): an unused Vec3 here gives the original's state 8 and its parents, but its slot is ebp-0x14c, not
             // ebp-0x80: by the slot rule the original has only 0x64 bytes of locals before it, so it was not a plain local after pl and pt.
             // LEAD, not merged: with `Vec3 dead;` here 403 differing bytes and 390 raw lines, without it 451 and 805 (same size, 3423). Left out: the slot does not fit and the function is not exact.
-            Xform(&cc.n.x, &box.center.x, &local.Row(0).x, &position.x);
+            Xform(&cc.normal.x, &box.center.x, &local.Row(0).x, &position.x);
             cc.d = box.radius;
             p = box.min.z * local.Row(2) + position;
-            planes[0].n = local.Row(2);
-            planes[0].d = DotXYZ(p, planes[0].n);
+            planes[0].normal = local.Row(2);
+            planes[0].d = DotXYZ(p, planes[0].normal);
             p = box.max.z * local.Row(2) + position;
-            planes[1].n = -local.Row(2);
-            planes[1].d = DotXYZ(p, planes[1].n);
+            planes[1].normal = -local.Row(2);
+            planes[1].d = DotXYZ(p, planes[1].normal);
             p = box.min.x * local.Row(0) + position;
-            planes[2].n = local.Row(0);
-            planes[2].d = DotXYZ(p, planes[2].n);
+            planes[2].normal = local.Row(0);
+            planes[2].d = DotXYZ(p, planes[2].normal);
             p = box.max.x * local.Row(0) + position;
             // 2026-12-22 (iteration 303): the original calls Vec3's unary minus here as for pl[1] and pl[5] (its call at +0x62d); calls now
             // 39 = 39, 2393 -> 2390 differing, 3416 -> 3430 bytes (original 3423). Previous lines: commit 416f2662.
-            planes[3].n = -local.Row(0);
-            planes[3].d = DotXYZ(p, planes[3].n);
+            planes[3].normal = -local.Row(0);
+            planes[3].d = DotXYZ(p, planes[3].normal);
             p = box.min.y * local.Row(1) + position;
-            planes[4].n = local.Row(1);
-            planes[4].d = DotXYZ(p, planes[4].n);
+            planes[4].normal = local.Row(1);
+            planes[4].d = DotXYZ(p, planes[4].normal);
             p = box.max.y * local.Row(1) + position;
-            planes[5].n = -local.Row(1);
-            planes[5].d = DotXYZ(p, planes[5].n);
+            planes[5].normal = -local.Row(1);
+            planes[5].d = DotXYZ(p, planes[5].normal);
 
             // keep the triangles not entirely outside one of the planes
             Tri* scan = head;
@@ -968,7 +967,7 @@ int CarBody::Collide(TriCollector* q, int unused)
                 return 0;
             }
             ColModel* model = attach->model;
-            model->Transform(&local.Row(0).x, &position.x);
+            model->Transform(local, position);
             model->ClearInts();
             g_edgePairs.Init();
             int result = 0;
@@ -985,16 +984,17 @@ int CarBody::Collide(TriCollector* q, int unused)
                 const Vec3* tn = &A->n;
                 ta.Init(v0, v1, v2, &tn->x, A->d);
                 for (int n = model->nTris; n != 0; n--, m++) {
-                        float r = m->r + A->r;
+                        float r = m->circle.radius + A->circle.radius;
                         float rr = r * r;
                         // 2026-12-22 (iteration 312): the original copies the centre (y and z through the stack), 12 bytes of its frame.
+                        // LEAD (2026-12-25, iteration 355): as a Vec3 the triangle pair loop differs (3448 of 3423 bytes; `Vec3 tc = a - b`: 3415).
                         RawVec3 tc;
-                        tc.x = A->c[0];
-                        tc.y = A->c[1];
-                        tc.z = A->c[2];
-                        tc.x -= m->c[0];
-                        tc.y -= m->c[1];
-                        tc.z -= m->c[2];
+                        tc.x = A->circle.center.x;
+                        tc.y = A->circle.center.y;
+                        tc.z = A->circle.center.z;
+                        tc.x -= m->circle.center.x;
+                        tc.y -= m->circle.center.y;
+                        tc.z -= m->circle.center.z;
                         float dd = tc.z * tc.z + tc.y * tc.y + tc.x * tc.x; // original sums z,y then x
                         int touch = *(int*)&dd <= *(int*)&rr;
                         if (touch) {
@@ -1243,52 +1243,52 @@ int CarBody::CollideWith(CarBody* other, int flag)
     if (col == 0) {
         return 0;
     }
-    SphC cc;
-    CPlane planes[6];
+    CollideSphere cc;
+    FrustumPlane planes[6];
     Vec3 p;
     Vec3 v;
-    XformT(&cc.x, &col->box.center.x, local.m, &position.x);
-        cc.r = col->box.radius;
+    XformT(&cc.center.x, &col->box.center.x, local.m, &position.x);
+    cc.radius = col->box.radius;
     {
         const Vec3& m = local.Row(2);
         p = col->box.min.z * m + position;
-        planes[0].n = m;
-        planes[0].d = DotXYZ(p, planes[0].n);
+        planes[0].normal = m;
+        planes[0].d = DotXYZ(p, planes[0].normal);
     }
     {
         const Vec3& m = local.Row(2);
         p = col->box.max.z * m + position;
-        planes[1].n = -m;
-        planes[1].d = DotXYZ(p, planes[1].n);
+        planes[1].normal = -m;
+        planes[1].d = DotXYZ(p, planes[1].normal);
     }
     {
         const Vec3& m = local.Row(0);
         p = col->box.min.x * m + position;
-        planes[2].n = m;
-        planes[2].d = DotXYZ(p, planes[2].n);
+        planes[2].normal = m;
+        planes[2].d = DotXYZ(p, planes[2].normal);
     }
     {
         const Vec3& m = local.Row(0);
         p = col->box.max.x * m + position;
-        planes[3].n = -m;
-        planes[3].d = DotXYZ(p, planes[3].n);
+        planes[3].normal = -m;
+        planes[3].d = DotXYZ(p, planes[3].normal);
     }
     {
         const Vec3& m = local.Row(1);
         p = col->box.min.y * m + position;
-        planes[4].n = m;
-        planes[4].d = DotXYZ(p, planes[4].n);
+        planes[4].normal = m;
+        planes[4].d = DotXYZ(p, planes[4].normal);
     }
     {
         const Vec3& m = local.Row(1);
         p = col->box.max.y * m + position;
-        planes[5].n = -m;
-        planes[5].d = DotXYZ(p, planes[5].n);
+        planes[5].normal = -m;
+        planes[5].d = DotXYZ(p, planes[5].normal);
     }
 
     // cull the other body's triangles against this body's box
     ColModel* om = other->attach->model;
-    om->Transform(other->local.m, &other->position.x);
+    om->Transform(other->local, other->position);
     // 2026-12-23 (iteration 313): each loop starts its own pointer from om->tris and steps it with the counter (the original's second
     // pointer is the plain element pointer, no offset). Previous lines: commit ecb20a48.
     int i;
@@ -1309,7 +1309,7 @@ int CarBody::CollideWith(CarBody* other, int flag)
     i = 0;
     if (ntris > 0) {
         do {
-            int near1 = cc.Contains(t->c, t->r);
+            int near1 = cc.Contains(&t->circle.center.x, t->circle.radius);
             if (near1) {
                 // 2026-12-22 (iteration 288): Collide's VertMask (was `c &= Mask(&t->v[k]->pad, planes);`, previous commit 616d4ef).
                 // 2026-12-23 (iteration 326): through TriMask. Previous lines: commit 287a887f.
@@ -1333,7 +1333,7 @@ int CarBody::CollideWith(CarBody* other, int flag)
 
     // this body's triangles against the surviving ones
     ColModel* tm = attach->model;
-    tm->Transform(local.m, &position.x);
+    tm->Transform(local, position);
     tm->ClearInts();
     g_edgePairs.Init();
     // 2026-12-23 (iteration 326): A before the two shapes. Previous lines: commit 287a887f.
@@ -1367,7 +1367,7 @@ int CarBody::CollideWith(CarBody* other, int flag)
         ta.Init(a0, a1, a2, An, A->d);
         for (int k = tm->nTris; k != 0; k--, bt++) {
             Tri* B = bt;
-            int near2 = ((Sph*)A)->Contains(B->c, B->r);
+            int near2 = ((const CollideSphere&)A->circle).ContainsPoint(&B->circle.center.x, B->circle.radius);
             if (near2) {
                 float* b0 = &B->v[0]->position.x;
                 float* b1 = &B->v[1]->position.x;

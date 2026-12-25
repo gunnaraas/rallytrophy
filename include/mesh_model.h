@@ -38,6 +38,7 @@ struct ColSrcTri {                     // a collision triangle: its material and
     Sprite* obj;
     int a, b, c;
 };
+// 2026-12-25 (iteration 355): points and matrices are Vec3 / SceneTransform references (were pointers to float). Previous lines: commit 97095b5e.
 struct MeshModel {
     SceneBounds bounds;                // 0x00 (min, max, center, radius, radius2, flags)
     std::vector<MeshChunk*> chunks;        // 0x30 (first at 0x34)
@@ -53,16 +54,16 @@ struct MeshModel {
     ~MeshModel();                      // 0x4b89f0
     void ComputeBounds();              // 0x4b8b10
     void ComputeBoundsAndSphere();     // 0x4b8c30
-    void Translate(const float* d);    // 0x4b8e50
-    void Scale(const float* s);        // 0x4b8ee0
-    void Transform(const float* m);    // 0x4b8f70
-    void TransformNormals(const float* m); // 0x4b90b0
+    void Translate(const Vec3& d);     // 0x4b8e50
+    void Scale(const Vec3& s);         // 0x4b8ee0
+    void Transform(const SceneTransform& m); // 0x4b8f70
+    void TransformNormals(const SceneTransform& m); // 0x4b90b0
     void LinkDeformVertices();         // 0x4b9170
     void SetDeformSource(MeshModel* other); // 0x4b91c0
     void Repair();                     // 0x4b9530
     void Refresh();                    // 0x4b95b0
-    float* Find(const float* p);       // 0x4b9790
-    void Push(const float* p, float a, float b, float c); // 0x4b9830
+    float* Find(const Vec3& p);        // 0x4b9790
+    void Push(const Vec3& p, float a, float b, float c); // 0x4b9830
     void Save(float** out, int* count);// 0x4b99c0
     void Load(const float* src, int count); // 0x4b9a60
 };

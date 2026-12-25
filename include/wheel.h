@@ -172,6 +172,7 @@ public:
     float inertia;                     // 0x270: wheel inertia (divisor in IntegrateSpin)
     float invInertia;                  // 0x274
     float tireMass;                    // 0x278
+    // 2026-12-25 (iteration 355): only cleared, never read.
     float unk27c;                      // 0x27c
     float brakingTorque;               // 0x280: brake torque
     float spin;                        // 0x284: angular velocity
@@ -220,6 +221,7 @@ public:
     float lonSlipRatio;                // 0x300: CarWheel.value
     float lonSlipSpeed;                // 0x304
     float latSlipSpeed;                // 0x308
+    // 2026-12-25 (iteration 355): only cleared, never read.
     float unk30c;                      // 0x30c
     float ffCentering;                 // 0x310
     float ffFriction;                  // 0x314

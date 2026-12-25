@@ -90,6 +90,7 @@ struct SceneTransform {
     // 2026-12-17 (iteration 260): Mat4Local (include/unk_4b9d30.h) is retired; 0x4b5540 is defined as this member (src/unk_4b5360.cpp).
     // 2026-12-15 (iteration 233): ViewMat (include/unk_47b4c0.h) is this class; its SetInverseOf (src/unk_472c90.cpp):
     void SetInverseOf(const SceneTransform& src); // 0x472c90: transposes the 3x3 part, copies the rest
+    void Transpose3x3(); // 0x49b570 (src/sound.cpp): transposes the rotation part in place
     void Identity()
     {
         m[0] = m[5] = m[10] = m[15] = 1;
@@ -182,7 +183,7 @@ struct SceneSphere {
     // 2026-12-19 (iteration 274): 0x414370 (was S414Sphere::Contains, include/unk_414330.h): every caller of Stage::CollectNearPoint /
     // CollectInSphere passes the SceneSphere it also stores as the query's TriCollector::sphere (Car 0x4581f0, ViewManager 0x456b10,
     // StageSign::Step 0x40a850), and 0x414370 reads it as centre (+0 / +4 / +8) and radius (+0xc).
-    int Contains(const float* p, float extra) const; // original: FUN_00414370: |centre - p| <= radius + extra
+    int Contains(const Vec3& p, float extra) const; // original: FUN_00414370: |centre - p| <= radius + extra
     Vec3 center;
     float radius;
 };

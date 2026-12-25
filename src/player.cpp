@@ -785,7 +785,7 @@ void Player::UpdateAI(float dt, int local)
 // FUNCTION: RALLYTROPHY 0x491e10
 AiPath* Player::GetAiPath()
 {
-    return car->stageRef.stage->aiPath;
+    return car->stage->aiPath;
 }
 
 // Computes the stage times of a simulated opponent from its skill table: each of the ten

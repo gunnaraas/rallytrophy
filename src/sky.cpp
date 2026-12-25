@@ -18,15 +18,12 @@
 
 // A matrix with an empty constructor over a base that has one: VC6 leaves the constructor and the implicit destructor out of line in the static
 // initialisers of the instance at 0x561b08, which jump to them (0x490ad0 / 0x402c90, folded with the other empty functions).
-class SkyMatrix : public SceneTransform {
-public:
-    SkyMatrix() {}
-};
+// 2026-12-25 (iteration 355): SkyMatrix was the SceneTransform. Previous lines: commit 97095b5e.
 
 #include "trace_ray.h"             // TraceRay
 
 // A file-static 4x4 matrix (0x561b08) the constructor resets to identity.
-static SkyMatrix s_skyMatrix;
+static SceneTransform s_skyMatrix;
 
 // Static initialisers of the file-static matrix s_skyMatrix (0x561b08): wrapper, constructor thunk,
 // atexit registration and destructor thunk.

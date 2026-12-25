@@ -65,11 +65,13 @@ public:
     int gearRequest;                   // 0x34: -10 = none
     // 2026-12-24 (iteration 342): the digital left / right step: it also goes to ShiftBy as the gear step.
     int step;                          // 0x38: gear step requested this frame; in a replay the step of the followed car
+    // 2026-12-25 (iteration 355): set to 1 by the constructor, never read.
     float unk3c;                       // 0x3c: 1.0
     float throttle;                    // 0x40
     float brake;                       // 0x44
     float handbrake;                   // 0x48
     float steering;                    // 0x4c
+    // 2026-12-25 (iteration 355): only cleared, never read.
     int unk50;                         // 0x50
     float shiftTimerUp;                // 0x54
     float shiftTimerDown;              // 0x58

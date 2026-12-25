@@ -2,6 +2,7 @@
 // Formerly src/unk_4af230.cpp.
 // 2026-12-14 (iteration 175): the model-file reader TU 0x4af230..0x4b2360: unk_4af950, unk_4b13c0 and unk_4b1af0 merged in (this file keeps the lowest-address name). Evidence: the non-COMDAT reader helpers 0x4af230..0x4af890 are called only from inside this range (byte scan of .text, iteration 174), one pair segment. Types unified first: ModelFile (unk_4af950.h, was ModelFile x2 + BmfReader + ModelLoader), DynamicMesh (dynamic_mesh.h), ModelOut -> SceneEntry; one Name()/CopyVec(); the dead Ins0/V11 helpers dropped. All functions identical to before except none changed bytes.
 #include "model_file_records.h"
+#include "model_upload.h"
 #include <string.h>
 // 2026-12-14 (TU merge): unk_4af960.cpp merged in (this file keeps the lowest-address name). Evidence: unk_4af960 holds 0x4af950, 0x4afec0, 0x4b0180, 0x4b0a30, 0x4b0e90 and this file's 0x4afe20, 0x4b0920, 0x4b0cd0 sit between them (interleave); 0x50233c is read from both halves (a constant, not mutable). RT_FILE_CHUNK_HELPERS is defined once at the very top (the old unk_4af960 half compiles identically with it). All 8 functions exact, no byte changes.
 #include "model_file.h"
@@ -92,6 +93,7 @@ Vec3* __cdecl ReadModelVector(File* file)
     return &result;
 }
 
+// 2026-12-25 (iteration 355): the SceneTransform itself has its empty constructor inline here; the original calls one (0x490ad0) for this static.
 struct ModelReadMatrix : SceneTransform { ModelReadMatrix(); }; // empty ctor 0x490ad0
 
 // FUNCTION: RALLYTROPHY 0x4af500
@@ -437,8 +439,8 @@ void ModelFile::ReadMesh(File* file)
     }
     tag.value += start - file->Tell();
     MeshModel* entry = ReadMeshChunk(file, tag.GetValue());
-    entry->Translate(&record->meshOffset.x);
-    entry->Scale(&scale.x);
+    entry->Translate(record->meshOffset);
+    entry->Scale(scale);
     if (!(object->ownBounds.flags & 3)) entry->ComputeBoundsAndSphere();
     object->meshes.Insert(entry, 0.0f);
     delete entry;
@@ -448,6 +450,8 @@ void ModelFile::ReadMesh(File* file)
 
 
 // FUNCTION: RALLYTROPHY 0x4b13c0
+// 2026-12-25 (iteration 355): all three are Vec3 (centre and min were sound.h's Vector3). min is copied field by field: with a third operator= the inline budget
+// no longer expands the name comparisons of the loop as in the original (579 of 626 bytes); chosen by the bytes. Previous lines: commit 97095b5e.
 // The entry's first 0x30 bytes are a SceneBounds (same fields ModelFile::ReadMesh fills); the third vector is stored
 // through its typed ScenePoint members (a plain field-wise copy that VC6 forwards).
 // History: analysis/history/unk_4b13c0.md
@@ -455,22 +459,22 @@ MeshModel* ModelFile::ReadMeshChunk(File* file, unsigned int size)
 {
     MeshModel* e = new MeshModel;
     int start = file->Tell();
-    Vector3 center, min;
-    Vec3 max;
+    Vec3 center, min, max;
     int flags = ReadModelInt(file);
-    center = *(Vector3*)ReadModelVector(file);
+    center = *ReadModelVector(file);
     float radius = ReadModelFloat(file);
-    min = *(Vector3*)ReadModelVector(file);
-    max = *(Vec3*)ReadModelVector(file);
-    SceneBounds* bounds = (SceneBounds*)e; // EntryBase: the entry starts with its bounds
-    bounds->center = *(Vec3*)&center;
-    bounds->radius = bounds->originRadius = radius;
-    bounds->min = *(Vec3*)&min;
-    bounds->max = max;
+    min = *ReadModelVector(file);
+    max = *ReadModelVector(file);
+    e->bounds.center = center;
+    e->bounds.radius = e->bounds.originRadius = radius;
+    e->bounds.min.x = min.x;
+    e->bounds.min.y = min.y;
+    e->bounds.min.z = min.z;
+    e->bounds.max = max;
     if (flags & 1)
-        bounds->flags |= 1;
+        e->bounds.flags |= 1;
     if (flags & 2)
-        bounds->flags |= 2;
+        e->bounds.flags |= 2;
     while ((unsigned)(file->Tell() - start) < size) {
         ModelNamedValue* n = ReadModelNamedValue(file);
         if (n->name.compare("VERTEXLIST") == 0)
@@ -610,14 +614,7 @@ void ModelFile::ReadCamera2(File* file)
 
 // The BATCH2 chunk's vertex record (0x24 bytes): an EffectVertex without the second texture pair. A class with an empty
 // ctor/dtor (the original's unwind map has a state for the record temp).
-struct Batch2Vertex {
-    Batch2Vertex() {}
-    ~Batch2Vertex() {}
-    Vec3 position;
-    Vec3 normal;
-    DWORD color;
-    float u, v;
-};
+// 2026-12-25 (iteration 355): Batch2Vertex was the ModelUploadVertex. Previous lines: commit 97095b5e.
 
 // FUNCTION: RALLYTROPHY 0x4b1af0
 // History: analysis/history/unk_4b1af0.md
@@ -691,7 +688,7 @@ void ModelFile::ReadBatchSmall(File* file, MeshModel* out)
     MeshChunk* mesh = new MeshChunk;
     SceneVertex* v = new SceneVertex[nverts];
     unsigned short* idx = (unsigned short*)operator new(ntris * 6);
-    Batch2Vertex rec;
+    ModelUploadVertex rec;
     unsigned short tri[4];
     int i;
     for (i = 0; i < nverts; i++) {

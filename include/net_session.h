@@ -12,7 +12,6 @@
 
 struct IDirectPlay8Peer;
 struct IDirectPlay8LobbiedApplication;
-struct IDirectPlay8Address;
 
 class NetRace; // the network race mode (include/race.h)
 
@@ -54,6 +53,7 @@ public:
     DWORD m_asyncOperation;                    // 0x00c
     LONG settingsChanged;                      // 0x010: set when the session settings must be resent
     int m_lobbied;                             // 0x014
+    // 2026-12-25 (iteration 355): set to 1 with m_lobbied when the lobby gives an address; nothing reads it.
     int unk18;                                 // 0x018
     int m_providerFound;                       // 0x01c
     int m_connected;                           // 0x020

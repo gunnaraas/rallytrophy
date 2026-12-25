@@ -2,6 +2,9 @@
 // Formerly src/unk_4bbdf0.cpp.
 #include "rallytrophy.h"
 
+// 2026-12-25 (iteration 355): was in include/rallytrophy.h.
+typedef List<RenderDevice*>* (*BeGetDevicesFunc)();
+
 
 // FUNCTION: RALLYTROPHY 0x4aecf0
 // SYMBOL: ?AddTail@?$List@PAVRenderDevice@@@@QAEXPAVRenderDevice@@@Z

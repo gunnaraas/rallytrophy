@@ -28,7 +28,7 @@ void Car::DetectStuck(float dt)
                 lt5++;
             if (s < 15)
                 lt15++;
-            int c = stageRef.stage->reset[s];
+            int c = stage->reset[s];
             if (c) {
                 ground++;
                 if (c > 1)
@@ -72,13 +72,13 @@ void Car::RespawnAtResetPoint(int mode)
         int index = resetPoint - mode;
         if (index < 0)
             index = 0;
-        cp = stageRef.stage->GetResetPoint(index);
+        cp = stage->GetResetPoint(index);
         if (!cp)
-            cp = stageRef.stage->NearestResetPoint(&body->position, mode);
+            cp = stage->NearestResetPoint(&body->position, mode);
     } else {
-        cp = stageRef.stage->GetResetPoint(resetPoint);
+        cp = stage->GetResetPoint(resetPoint);
         if (!cp)
-            cp = stageRef.stage->NearestResetPoint(&body->position, mode);
+            cp = stage->NearestResetPoint(&body->position, mode);
     }
     PlaceAt(cp->position, cp->Transform());
     if (camera)
@@ -89,7 +89,7 @@ void Car::RespawnAtResetPoint(int mode)
 // FUNCTION: RALLYTROPHY 0x468980
 void Car::RespawnAtIndex(int index)
 {
-    ResetPoint* cp = stageRef.stage->GetResetPoint(index);
+    ResetPoint* cp = stage->GetResetPoint(index);
     PlaceAt(cp->position, cp->Transform());
 }
 
@@ -97,11 +97,11 @@ void Car::RespawnAtIndex(int index)
 // 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 void Car::UpdateSplits(int ms)
 {
-    int sections = stageRef.stage->splitsPerLap;
+    int sections = stage->splitsPerLap;
     int total = g_race.lapCount * sections;
     int gate = passed;
     if (gate < total) {
-        PlaceRec* cp = &stageRef.stage->splits[gate % sections];
+        PlaceRec* cp = &stage->splits[gate % sections];
         Vec3 d = body->position;
         d -= cp->pos;
         if (d.X() * d.X() + d.Y() * d.Y() + d.Z() * d.Z() <= cp->radius2) {
@@ -132,7 +132,7 @@ void Car::UpdateSplits(int ms)
                             player->splitsPassed = passed;
                         }
                         if (passed >= total) {
-                            int n = stageRef.stage->stageNumber;
+                            int n = stage->stageNumber;
                             player->finished = 1;
                             player->results[n - 1] = t;
                             player->resultCount = n;

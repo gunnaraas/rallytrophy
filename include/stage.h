@@ -416,6 +416,7 @@ public:
     SoundSource* ambientTrack;              // 0x15f8: the stage's looping background sound
     AmbientSound* ambient;                  // 0x15fc: array of ambientCount events
     int ambientCount;                       // 0x1600
+    // 2026-12-25 (iteration 355): only cleared (Stage::LoadSounds), never read.
     int unk1604;                            // 0x1604
     SampleHolder rollSounds[16];                // 0x1608
     SampleHolder groundSounds[16];              // 0x18c8

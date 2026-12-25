@@ -255,9 +255,7 @@ void ViewManager::UpdateZone()
 // ---- G2: camera step ----
 
 // A plain float triple (no ctor/dtor, so it adds no unwind state).
-struct G2_P3 {
-    float x, y, z;
-};
+// 2026-12-25 (iteration 355): G2_P3 was the RawVec3. Previous lines: commit 97095b5e.
 
 // 2026-12-18 (iteration 270): G2_Body / G2_Car retired: UpdatePose reads the real Car (target, body, vec20b8) and CarBody (SceneNode
 // position / local, boundsA: unka4 / unka8 = boundsA.a.y / .z, unkb0 / unkb4 = boundsA.b.y / .z, unkb8 = boundsA.c, size = boundsA.d, as
@@ -313,10 +311,7 @@ struct G2_Sphere {
     float radius;
 };
 #endif
-struct G2_Sphere : SceneSphere {
-    G2_Sphere() {}
-    ~G2_Sphere() {}
-};
+// 2026-12-25 (iteration 355): G2_Sphere was the SceneSphere. Previous lines: commit 97095b5e.
 // A corner of the query box from a Vec3 (inline, the Vec3 copy's member order).
 #if 0 // 2026-12-22 (iteration 308): retired, the box is set with TriCollector::SetBox. Old text:
 inline void G2_CopyCorner(float* corner, const Vec3& v)
@@ -636,7 +631,7 @@ void ViewManager::UpdatePose(float dt)
     if (zone) {
         // A stage camera zone: follow the car with the zone's own camera.
         CarBody* body = car->body;
-        G2_P3 local;
+        RawVec3 local;
         local.x = body->ownBounds.center.x;
         local.y = body->ownBounds.center.y;
         local.z = body->ownBounds.center.z;
@@ -712,7 +707,7 @@ void ViewManager::UpdatePose(float dt)
             c.y = d.y * 0.5f;
             c.z = d.z * 0.5f;
             c += p0;
-            G2_Sphere sph;
+            SceneSphere sph;
             sph.center.x = c.x;
             sph.center.y = c.y;
             sph.center.z = c.z;
@@ -759,7 +754,7 @@ void ViewManager::UpdatePose(float dt)
             stage->CollectInSphere(trace, (S414Sphere*)&sph);
 #endif
             stage->CollectInSphere(trace, &sph);
-            float t = trace->Cast(0.1f, &p0.x, &d.x, 0, 0);
+            float t = trace->Cast(0.1f, &p0, &d, 0, 0);
             if (t < 0.999f) {
                 Vec3 hit;
                 Vec3 e;
@@ -769,7 +764,7 @@ void ViewManager::UpdatePose(float dt)
                 e.x = hit.x - p0.x;
                 e.y = hit.y - p0.y;
                 e.z = hit.z - p0.z;
-                if (trace->Cast(0.1f, &p0.x, &e.x, 0, 0) < 0.999f) {
+                if (trace->Cast(0.1f, &p0, &e, 0, 0) < 0.999f) {
                     eye = p0;
                     eye += d * t;
                 } else {

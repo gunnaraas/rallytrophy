@@ -2909,6 +2909,7 @@ void Game::DrawMainMenu(int noPresent)
 
 
 // The mouse-warp temporary: inline constructor and empty destructor.
+// LEAD (2026-12-25, iteration 355): as Vec2(x, y) ConfirmDialog has 1330 of 1346 bytes and FrameConfirmDialog 1336 of 1352: the original computes x first.
 struct GameWarpPoint {
     GameWarpPoint(float py, float px)
     {

@@ -1149,7 +1149,7 @@ void Car::BeginFrame(void* camera, int time, int dt)
         ((ViewManager*)camera)->UpdateZone();
     }
     maxStrength = 0;
-    stageRef.applied = 0;
+    hitsApplied = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x45b390
@@ -1192,7 +1192,7 @@ void Car::EndFrame()
     }
     UpdateLights();
     UpdateVisuals(dtSec);
-    Stage* stage = stageRef.stage;
+    Stage* stage = this->stage;
     Vec3* position = &body->position;
     ResetPoint* cp = stage->NearestResetPoint((Vec3*)position, 0);
     if (cp) {
@@ -1431,13 +1431,13 @@ void Car::PhysicsStep(float dt)
     // fakematch (resolved 2026-12-24, iteration 340): step, a copy of dt, is gone. Previous lines: commit 2e8ec187.
     g_physicsStep = this->dt;
     g_physicsRate = rate;
-    this->savedRotation.saved[0] = ((int*)&b->orientation)[0];
-    this->savedRotation.saved[1] = ((int*)&b->orientation)[1];
-    this->savedRotation.saved[2] = ((int*)&b->orientation)[2];
-    this->savedRotation.saved[3] = ((int*)&b->orientation)[3];
+    this->savedOrientation.v[0] = b->orientation.v[0];
+    this->savedOrientation.v[1] = b->orientation.v[1];
+    this->savedOrientation.v[2] = b->orientation.v[2];
+    this->savedOrientation.v[3] = b->orientation.v[3];
     // 2026-12-15 (iteration 232): was `this->mat14a8 = *(RawMatrix*)b->local.m;` (RawMatrix is SceneTransform now).
     this->savedMatrix = b->local;
-    W5_Copy(this->stageRef.savedPos, b->position);
+    W5_Copy(&this->savedPosition.x, b->position);
     b->dt = dt;
     Vec3& force = b->force;
     force += gravity;
@@ -1516,15 +1516,15 @@ void Car::PhysicsStep(float dt)
     // 2026-12-19 (iteration 275): CarBody::Collide (previous line `this->airborne = b->FUN_0041ca70(&this->vec1464, 0);`: commit 495f1c4).
     this->bodyContact = b->Collide(&this->nearbyQuery, 0);
     if (this->bodyContact) {
-        Vec3 delta(*(Vec3*)this->stageRef.savedPos);
+        Vec3 delta(this->savedPosition);
         delta -= b->position;
         // 2026-12-19 (iteration 275): CarBody::Respond (previous line `b->FUN_0041ef60(this, this->stageRef.stage, 1);`: commit 495f1c4).
-        b->Respond(this, this->stageRef.stage, 1);
-        ((int*)&b->orientation)[0] = this->savedRotation.saved[0];
-        ((int*)&b->orientation)[1] = this->savedRotation.saved[1];
-        ((int*)&b->orientation)[2] = this->savedRotation.saved[2];
-        ((int*)&b->orientation)[3] = this->savedRotation.saved[3];
-        W5_Set(b->position, this->stageRef.savedPos);
+        b->Respond(this, this->stage, 1);
+        b->orientation.v[0] = this->savedOrientation.v[0];
+        b->orientation.v[1] = this->savedOrientation.v[1];
+        b->orientation.v[2] = this->savedOrientation.v[2];
+        b->orientation.v[3] = this->savedOrientation.v[3];
+        b->position = this->savedPosition;
         // 2026-12-15 (iteration 232): was `*(RawMatrix*)b->local.m = this->mat14a8;` (RawMatrix is SceneTransform now).
         b->local = this->savedMatrix;
         b->UpdateDerived();
@@ -1552,7 +1552,7 @@ void Car::PhysicsStep(float dt)
     }
     this->drivetrain.Update(this->tractionMask, dt);
     // 2026-12-19 (iteration 274): stageRef.hits (previous line `this->stageRef.unk14f4 = 0;`: commit 893319e).
-    this->stageRef.hits = 0;
+    this->bodyHits = 0;
 }
 
 
@@ -1788,7 +1788,7 @@ void Car::UpdateWheelContact()
         world.x += body->position.x;
         world.y += body->position.y;
         world.z += body->position.z;
-        float hFrac = nearbyQuery.Cast(radius, &world.x, &dir.x, 0, 0);
+        float hFrac = nearbyQuery.Cast(radius, &world, &dir, 0, 0);
         float dist = hFrac * t;
         // comp and the rideTop test use the x87 product hFrac * t, not the stored dist (the original's operands)
         float comp = W6_Depth(body) + (hFrac * t + radius - local.y);
@@ -1859,10 +1859,10 @@ void Car::UpdateWheelContact()
             // `if (!ContactList(...)) contact = 0; else { ...; *(W6_Pair*)&wp[0x194 / 4] = st->pair[...]; }`): 1144 bytes (the original's size)
             // 2026-12-18 (iteration 266): failure first, `int tyre` before the normal copy and the range through a pointer, the shape of the
             // exact sibling Car::SetState 0x4658a0 (one-use `tyre` as spelled there); previous text at commit 0c1e0ff: 182 -> 103
-            if (!nearbyQuery.ContactList(radius + 0.01f, &world, &hitNormal[i].x, &hitDepth[i].x, &hitPoint[i].x, &wheelSurface[i])) {
+            if (!nearbyQuery.ContactList(radius + 0.01f, &world, &hitNormal[i], &contactPoint[i], &contactNormal[i], &wheelSurface[i])) {
                 active = 0;
             } else {
-                Stage* st = stageRef.stage;
+                Stage* st = this->stage;
                 int tyre = st->scene.dynamics[wheelSurface[i]];
                 w->normal = hitNormal[i]; // ScenePoint copy: the Vec3 assignment builds 1135 bytes / 277 differing
                 *(void**)&w->surface = &tyreSurface[tyre];
@@ -1943,7 +1943,7 @@ void Car::PlaceAt(const Vec3& start, const SceneTransform& world)
     W7_Zero(frameAcceleration);
     bodyContact = 0;
     // 2026-12-19 (iteration 274): stageRef.hits (previous line `stageRef.unk14f4 = 0;`: commit 893319e).
-    stageRef.hits = 0;
+    bodyHits = 0;
     skipInput = 0;
     throttle = 0;
     brake = 0;
@@ -1995,8 +1995,9 @@ void Car::PlaceAt(const Vec3& start, const SceneTransform& world)
     // 2026-12-23 (iteration 324): TriCollector::Reset (was hits.Erase(begin, end) and the limit store). Previous lines: commit 56a4a7e1.
     q->Reset();
     placementQuery.SetSphere(&sphere);
-    q->SetBox(mn, mx);
-    stageRef.stage->CollectNearPoint(q, &sphere);
+    q->mn = mn;   // 2026-12-25 (iteration 355): whole vectors here (SetBox stores the numbers: 23 bytes off).
+    q->mx = mx;
+    this->stage->CollectNearPoint(q, &sphere);
 
     if (body->local.m[10] >= 0.999f && body->local.m[5] >= 0.999f && body->local.m[0] >= 0.999f) {
         float best = W7_kRay + W7_kRay;
@@ -2016,7 +2017,7 @@ void Car::PlaceAt(const Vec3& start, const SceneTransform& world)
             wp.z += body->position.z;
             Vec3 dir(body->Up());
             W7_ScaleNegated(dir, W7_kRay);
-            float r = q->Cast(tireRadius, &wp.x, &dir.x, 0, 0);
+            float r = q->Cast(tireRadius, &wp, &dir, 0, 0);
             if (r < 1.0f) {
                 if (r < best) {
                     best = r;
@@ -2087,7 +2088,7 @@ void Car::PlaceAt(const Vec3& start, const SceneTransform& world)
         wp.z += body->position.z;
         Vec3 dir(body->Up());
         W7_ScaleNegated(dir, W7_kRay);
-        float r = q->Cast(tireRadius, &wp.x, &dir.x, 0, 0);
+        float r = q->Cast(tireRadius, &wp, &dir, 0, 0);
         if (r < best) {
             best = r;
             if (i < 2)
@@ -2119,7 +2120,7 @@ void Car::PlaceAt(const Vec3& start, const SceneTransform& world)
         wp.z += this->body->position.z;
         Vec3 dir(this->body->Up());
         W7_ScaleNegated(dir, len);
-        float r = q->Cast(rr, &wp.x, &dir.x, 0, 0);
+        float r = q->Cast(rr, &wp, &dir, 0, 0);
         float dist = r * len;
         float base = W6_Depth(this->body);
         float c = base + (dist + rr - qp.y);
@@ -2169,14 +2170,14 @@ void Car::PlaceAt(const Vec3& start, const SceneTransform& world)
                 float* result = (float*)&wp;
                 W7_TRANSFORM_ADD();
             }
-            if (!q->ContactList(rr + 0.01f, &wp, &hitNormal[i].x, &hitDepth[i].x, &hitPoint[i].x, &wheelSurface[i])) {
+            if (!q->ContactList(rr + 0.01f, &wp, &hitNormal[i], &contactPoint[i], &contactNormal[i], &wheelSurface[i])) {
                 w->active = 0;
             } else {
-                int s = stageRef.stage->scene.dynamics[wheelSurface[i]];
+                int s = this->stage->scene.dynamics[wheelSurface[i]];
                 w->normal = hitNormal[i];
                 w->surface = (WheelTyreSurface*)&tyreSurface[s];
-                w->roughness = W7_PassFloat(stageRef.stage->roughness[wheelSurface[i]]);
-                const Vec2* pr = &stageRef.stage->forceRange[wheelSurface[i]];
+                w->roughness = W7_PassFloat(this->stage->roughness[wheelSurface[i]]);
+                const Vec2* pr = &this->stage->forceRange[wheelSurface[i]];
                 w->params.x = pr->x;
                 w->params.y = pr->y;
             }

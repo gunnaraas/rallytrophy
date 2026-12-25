@@ -285,7 +285,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
     trunkMatrix.Identity();
     SetFollower(trunkSpring, 250.0f, 3.5f, 0.100000001f, 0, 0.5f);
     SetFollower(hoodSpring, 250.0f, 3.5f, 0.100000001f, 0, 0.5f);
-    stageRef.stage = 0;
+    stage = 0;
     wipers = 0;
     wiperAnim = 0;
     rainy = 0;
@@ -515,7 +515,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
         shadowBody = new ModelObject(bodyLod);
     // 2026-12-15 (iteration 218): the body is a CarBody (was `BodyObject* bo = new BodyObject(bodyPart, bodyParam, &bodyVecA, &bodyVecB); body = (CarBody*)bo;`
     // and `((SceneNode*)bo)->name`)
-    body = new CarBody(bodyPart, bodyMass, &momentOfInertia, &centerOfMass);
+    body = new CarBody(bodyPart, bodyMass, (const Vec3*)&momentOfInertia, (const Vec3*)&centerOfMass);
     body->name = "Rigidbody of the car";
     {
         for (i = 0; i < 4; i++) {
@@ -1766,7 +1766,7 @@ static __forceinline void SetEffectTexture(Effect* e, void* tex)
 // History: analysis/history/car.md
 void Car::AttachStage(Stage* stage, int)
 {
-    stageRef.stage = stage;
+    this->stage = stage;
     if (reflectionDetail != 0) {
         Texture* environment;
         if (reflectionDetail == 2) {
@@ -1792,7 +1792,7 @@ void Car::AttachStage(Stage* stage, int)
     SetEffectTexture(&exhaust, smoke);
     dust.SetColor((const Vec3*)stage->scene.particleColor.v);
     if (windowsMaterial) {
-        memcpy(windowsMaterial->factorColor, stageRef.stage->scene.interiorWindowColor.v, sizeof(windowsMaterial->factorColor));
+        memcpy(windowsMaterial->factorColor, this->stage->scene.interiorWindowColor.v, sizeof(windowsMaterial->factorColor));
     }
     if (windowRain) {
         windowRain->sprite.texture = stage->particleSprites[1]->texture;
@@ -1801,7 +1801,7 @@ void Car::AttachStage(Stage* stage, int)
         bodyRain->texture = stage->WeatherMaterial();
     }
     int wet = 0;
-    if (stageRef.stage && stageRef.stage->scene.weatherEffect == 1) {
+    if (this->stage && this->stage->scene.weatherEffect == 1) {
         wet = 1;
     }
     rainy = wet;
@@ -1846,7 +1846,7 @@ void Car::AttachLights()
     for (int i = 0; i < 3; i++) {
         if (lightFrontLeft[i].light) {
             lightFrontLeft[i].light->AttachTo(body);
-            lightFrontLeft[i].damage = owner->Find(&lightFrontLeft[i].light->position.x);
+            lightFrontLeft[i].damage = owner->Find(lightFrontLeft[i].light->position);
             lightFrontLeft[i].broken = 0;
             if (lightFrontLeft[i].target) {
                 *lightFrontLeft[i].target = lightFrontLeft[i].intact;
@@ -1854,7 +1854,7 @@ void Car::AttachLights()
         }
         if (lightFrontRight[i].light) {
             lightFrontRight[i].light->AttachTo(body);
-            lightFrontRight[i].damage = owner->Find(&lightFrontRight[i].light->position.x);
+            lightFrontRight[i].damage = owner->Find(lightFrontRight[i].light->position);
             lightFrontRight[i].broken = 0;
             if (lightFrontRight[i].target) {
                 *lightFrontRight[i].target = lightFrontRight[i].intact;
@@ -1864,7 +1864,7 @@ void Car::AttachLights()
     for (int j = 0; j < 2; j++) {
         if (lightBrake[j].light) {
             lightBrake[j].light->AttachTo(body);
-            lightBrake[j].damage = owner->Find(&lightBrake[j].light->position.x);
+            lightBrake[j].damage = owner->Find(lightBrake[j].light->position);
             lightBrake[j].broken = 0;
             if (lightBrake[j].target) {
                 *lightBrake[j].target = lightBrake[j].intact;
@@ -1872,12 +1872,12 @@ void Car::AttachLights()
         }
         if (lightRear[j].light) {
             lightRear[j].light->AttachTo(body);
-            lightRear[j].damage = owner->Find(&lightRear[j].light->position.x);
+            lightRear[j].damage = owner->Find(lightRear[j].light->position);
             lightRear[j].broken = 0;
         }
         if (lightReverse[j].light) {
             lightReverse[j].light->AttachTo(body);
-            lightReverse[j].damage = owner->Find(&lightReverse[j].light->position.x);
+            lightReverse[j].damage = owner->Find(lightReverse[j].light->position);
             lightReverse[j].broken = 0;
         }
     }
@@ -1891,8 +1891,8 @@ void Car::ResetState()
     for (int n = 0; n < 4; n++) {
         car->dirt[n] = 0;
     }
-    car->unk1bcbc.first = 0;
-    car->unk1bcbc.second = 0;
+    car->unk1bcbc.x = 0;
+    car->unk1bcbc.y = 0;
     for (int i = 0; i < 4; i++) {
         car->skid[i].Reset();
     }

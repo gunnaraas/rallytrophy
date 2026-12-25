@@ -67,11 +67,11 @@ int g_shadowVertexCount;              // 0x5096cc
 WORD* g_shadowIndexOut;               // 0x5096c8
 SceneVertex* g_shadowVertexOut;      // 0x5096c4
 int g_shadowVertexBase;               // 0x5096c0
-ShadowMat g_shadowView;               // 0x509680
-ShadowMat g_shadowViewInverse;        // 0x509640
-ShadowMat g_shadowObjectToLight;      // 0x509600
-ShadowMat g_shadowCarWorld;           // 0x5095c0
-ShadowMat g_shadowLightToObject;      // 0x509580
+SceneTransform g_shadowView;               // 0x509680
+SceneTransform g_shadowViewInverse;        // 0x509640
+SceneTransform g_shadowObjectToLight;      // 0x509600
+SceneTransform g_shadowCarWorld;           // 0x5095c0
+SceneTransform g_shadowLightToObject;      // 0x509580
 Vec3 g_shadowAxisX;                   // 0x509570
 Vec3 g_shadowAxisY;                   // 0x509560
 ShadowAxes g_shadowAxes;              // 0x509540
@@ -79,7 +79,7 @@ BYTE* g_scanline;                      // 0x50953c
 int g_pitch;                           // 0x509538
 WORD g_fillColor16;                    // 0x509534
 int g_fillColor32;                     // 0x509530
-ShadowPlane g_shadowPlanes[3];        // 0x509500
+FrustumPlane g_shadowPlanes[3];        // 0x509500
 
 // FUNCTION: RALLYTROPHY 0x46feb0
 // SYMBOL: _$E21
@@ -512,7 +512,7 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         DAT_0050950c = c.x * DAT_00509500.x + c.z * DAT_00509500.z + c.y * DAT_00509500.y;
 #endif
         // 2026-12-23 (iteration 317): plane 0 and the translation sums through DotXZY (199 -> 167 differing) (previous lines: commit ee7ce195).
-        g_shadowPlanes[0].dist = DotXZY(g_shadowPlanes[0].normal, c);
+        g_shadowPlanes[0].d = DotXZY(g_shadowPlanes[0].normal, c);
 
         if (DotFromZ(lead->world.Row(1), LightRow(2)) <= 0.0f) {
             g_shadowPlanes[1].normal = lead->world.Row(1);
@@ -523,7 +523,7 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
             c = lead->position;
             c += lead->world.Row(1) * (lead->ownBounds.min.y - 0.01f);
         }
-        g_shadowPlanes[1].dist = DotFromZ(g_shadowPlanes[1].normal, c);
+        g_shadowPlanes[1].d = DotFromZ(g_shadowPlanes[1].normal, c);
 
         // fakematch: 2026-12-24 (iteration 340): only this row has a name (the two above are read directly), for its symbol number (see the note above the function).
         const Vec3& right = lead->world.Row(0);
@@ -536,7 +536,7 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
             c = lead->position;
             c += right * (lead->ownBounds.min.x - 0.01f);
         }
-        g_shadowPlanes[2].dist = DotFromZ(g_shadowPlanes[2].normal, c);
+        g_shadowPlanes[2].d = DotFromZ(g_shadowPlanes[2].normal, c);
         Vec3 lo = lead->ownBounds.min;
         Vec3 hi = lead->ownBounds.max;
 
@@ -784,9 +784,9 @@ void ParallelShadow::RasteriseSoftware(ModelObject* lead)
 // Hardware back end: renders the casters orthographically into the render-target texture.
 void ParallelShadow::RenderToTexture(ModelObject* lead)
 {
-    ShadowTarget* target = (ShadowTarget*)shadowMaterial.texture;
-    void* handle = target->unk18;
-    void* view = target->unk1c;
+    Texture* target = shadowMaterial.texture;
+    int handle = target->unk18;
+    int view = target->unk1c;
     if (!handle || !view) {
         return;
     }
@@ -858,9 +858,9 @@ __forceinline WORD EmitVertex(WORD vi, SceneVertex* src)
 }
 
 // Signed distance of a point from one of the planes that bound the shadow.
-static __forceinline float PlaneDistance(const ShadowPlane& plane, const Vec3& p)
+static __forceinline float PlaneDistance(const FrustumPlane& plane, const Vec3& p)
 {
-    return p.x * plane.normal.x + p.y * plane.normal.y + p.z * plane.normal.z - plane.dist;
+    return p.x * plane.normal.x + p.y * plane.normal.y + p.z * plane.normal.z - plane.d;
 }
 
 // FUNCTION: RALLYTROPHY 0x471ab0
@@ -934,7 +934,7 @@ void ParallelShadow::ProjectMeshes(ModelObject* obj)
             SceneVertex* v1 = verts + idx[1];
             SceneVertex* v2 = verts + idx[2];
             for (int k = 0; k < 3; k++) {
-                if ((v0->position.x * g_shadowPlanes[k].normal.x + v0->position.y * g_shadowPlanes[k].normal.y) + v0->position.z * g_shadowPlanes[k].normal.z - g_shadowPlanes[k].dist > 0.0f
+                if ((v0->position.x * g_shadowPlanes[k].normal.x + v0->position.y * g_shadowPlanes[k].normal.y) + v0->position.z * g_shadowPlanes[k].normal.z - g_shadowPlanes[k].d > 0.0f
                     && PlaneDistance(g_shadowPlanes[k], v1->position) > 0.0f
                     && PlaneDistance(g_shadowPlanes[k], v2->position) > 0.0f) {
                     outside = true;
