@@ -632,14 +632,7 @@ inline void SetViewPerspective(RenderDevice* device, float z, float x, float y)
 // web of its own (it does not take a turn of the eax / ecx / edx rotor), which is what an inlined accessor leaves behind and a plain
 // member read does not. Used for every read of the member through m_mode / local in RaceLoop. Header wish: members of RaceMode / Player.
 // fakematch: 2026-12-23 (iteration 320) IsFrozen, CarOf, GearMode and HasFinished have one use each; free functions only until the classes have them.
-inline int RaceTime(RaceMode* mode) { return mode->m_time; }
-inline int IsFrozen(RaceMode* mode) { return mode->frozen; }
-inline Player* LocalPlayer(RaceMode* mode) { return mode->m_localPlayer; }
-inline int IsRunEnded(RaceMode* mode) { return mode->m_runEnded; }       // set when the car is out or the player was too far behind
-inline void EndRun(RaceMode* mode) { mode->m_runEnded = 1; }
-inline Car* CarOf(Player* player) { return player->car; }
-inline int GearMode(Player* player) { return player->automaticGears; }       // goes to CarInput::unk0, which gates the gear-shift path
-inline int HasFinished(Player* player) { return player->finished; }    // starts the stage's end (record, end speech, timer)
+// 2026-12-24 (iteration 347): CarOf and GearMode are the Player's own GetCar() and GetAutomaticGears(): exact with the real precompiled header. The rest of the tag stays. Previous form: commit eb74bfbf.
 
 // 2026-12-24 (iteration 341): AsVec3 and SetFogColor (both fakematch) are retired: DrawContext and StageScene hold Color and Vec3 members. Previous lines: commit 14e29c31.
 
@@ -710,8 +703,8 @@ int RaceSession::RaceLoop(int demo)
     float ring[8];
     memset(ring, 0, sizeof(ring));
     g_keyboardInput->ClearKeys();
-    Player* local = LocalPlayer(m_mode);
-    m_input->automaticGears = GearMode(local);
+    Player* local = m_mode->GetLocalPlayer();
+    m_input->automaticGears = local->GetAutomaticGears();
     int phase = 0;
     DWORD accum = 0;
     int timer = 0xdac;
@@ -855,7 +848,7 @@ int RaceSession::RaceLoop(int demo)
             float dtSec = (float)total / 1000.0f;
             m_stage->UpdateAmbient(dt);
             if (demo) {
-                if (RaceTime(m_mode) + dt >= m_car->recorder.lastTime) {
+                if (m_mode->GetTime() + dt >= m_car->recorder.lastTime) {
                     if (m_demo) {
                         phase = 2;
                     } else {
@@ -880,7 +873,7 @@ int RaceSession::RaceLoop(int demo)
                     }
                     m_view->SelectView(g_cameraViews[g_options.selectedCamera]);
                 }
-                if (input->resetButton && m_mode->running && RaceTime(m_mode) >= 1000) {
+                if (input->resetButton && m_mode->running && m_mode->GetTime() >= 1000) {
                     CarBody* body = car->body;
                     if (body->vel.x * body->vel.x + body->vel.y * body->vel.y + body->vel.z * body->vel.z <= 1.0f) {
                         m_mode->RespawnPlayer(local);
@@ -894,8 +887,8 @@ int RaceSession::RaceLoop(int demo)
                 input->ClearOneShots();
                 if (!demo) {
                     RaceMode* mode = m_mode;
-                    m_input->Update(car, dt, IsFrozen(mode));
-                    if (IsRunEnded(mode)) {
+                    m_input->Update(car, dt, mode->IsFrozen());
+                    if (mode->IsRunEnded()) {
                         car->throttle = 0;
                     }
                 } else {
@@ -1355,7 +1348,7 @@ int RaceSession::RaceLoop(int demo)
                         if (m->DrawGameOver(first, g_gameOverVariant) == 1) {
                             state = 9;
                             first = 1;
-                            EndRun(m);
+                            m->EndRun();
                         } else {
                             first = 0;
                         }
@@ -1399,7 +1392,7 @@ int RaceSession::RaceLoop(int demo)
             g_rightButtonPressed = 0;
             if (!demo) {
                 if (phase == 0) {
-                    if (HasFinished(local)) {
+                    if (local->HasFinished()) {
                         timer = 0xdac;
                         RecordStageProgress();
                         m_mode->FinishRace();
@@ -1427,10 +1420,10 @@ int RaceSession::RaceLoop(int demo)
                             g_soundSystem->QueueSpeech(speechId, 1, 0);
                         }
                     }
-                    if (CarOf(local)->wrecked) {
+                    if (local->GetCar()->wrecked) {
                         timer = 0x1388;
                         phase = 1;
-                        EndRun(m_mode);
+                        m_mode->EndRun();
                     }
                 } else if (phase == 1) {
                     timer -= dt;
@@ -1439,7 +1432,7 @@ int RaceSession::RaceLoop(int demo)
                             RaceMode* m = m_mode;
                             m->SendState(3);
                             m_raceOver = 1;
-                            if (IsRunEnded(m)) {
+                            if (m->IsRunEnded()) {
                                 state = 10;
                                 g_gameOverVariant = 0;
                             } else {
@@ -1453,11 +1446,11 @@ int RaceSession::RaceLoop(int demo)
                                 m_view->PlaceCamera();
                             }
                         } else if (g_race.networkGame) {
-                            LocalPlayer(m_mode)->SetGhosted(1, RaceTime(m_mode));
+                            m_mode->GetLocalPlayer()->SetGhosted(1, m_mode->GetTime());
                         }
                         RaceMode* m = m_mode;
                         timer = -1;
-                        if (m->HasAllResults() || IsRunEnded(m)) {
+                        if (m->HasAllResults() || m->IsRunEnded()) {
                             m->StopRecorders();
                         }
                     }

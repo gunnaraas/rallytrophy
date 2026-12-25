@@ -410,10 +410,11 @@ int File::Write(const void* data, int size)
 }
 
 // FUNCTION: RALLYTROPHY 0x4a5ec0
-char __fastcall FileReadByte(void* file)
+// 2026-12-24 (iteration 348): was the free __fastcall FileReadByte(void*). Previous form: commit 2a3bc3cb.
+char File::ReadByte()
 {
     char value;
-    ((File*)file)->Read(&value, 1);
+    Read(&value, 1);
     return value;
 }
 
@@ -425,7 +426,7 @@ int File::ReadLine(char* buffer, int size)
     char* out = buffer;
     bool started = false;
     for (unsigned int i = 0; i < (unsigned int)size; i++) {
-        char c = FileReadByte(this);
+        char c = ReadByte();
         bool lineEnd = false;
         if (c == '\r' || c == '\n') {
             lineEnd = true;
@@ -453,7 +454,7 @@ bool File::Skip(int count)
         return false;
     }
     for (; count > 0; count--) {
-        FileReadByte(this);
+        ReadByte();
     }
     return true;
 }

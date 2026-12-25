@@ -23,8 +23,6 @@
 #include <stdexcept>
 #include "rallytrophy.h"
 #include "vid_image.h"
-#include "vid_image_convert.h"
-#include "vid_image_decode.h"
 #include <math.h>
 #include "bitmap_ops.h"
 #include "race.h"
@@ -33,14 +31,7 @@
 // 2026-12-14 merge review: adopted. This resolves the open outOfMemory question (NOTES iteration 85 / 155): the earlier objection was that a second file-static in a separate file is a different object; in the merged TU there is one static, it resolves to 0x50216c (reloccheck 0 definite), and the original's references to it all come from this TU.
 // 2026-12-14 merge review (iteration 161): adopted Downsample 0x4acd60 (uses the pool string 0x5021b4) and Blit 0x4ad110 (image code, contiguous); FUN_004ad1d0 (an OBB overlap test called from game code, no data references: contiguity only) and its BoxWorldPoint helper stay in src/unk_4acd60.cpp with PrintWrapped. All bytes identical to before.
 static const char* outOfMemory = "Out of memory";
-// 2026-12-18 (iteration 269): fun_004ab910 was DecodeArgb32 under a second name (the VidImage* alias Copy / Resize / Downsample called);
-// every caller calls DecodeArgb32 (include/vid_image_decode.h) now. Old line:
-#if 0
-extern "C" unsigned int* __fastcall fun_004ab910(VidImage* p);
-#endif
-// 2026-12-18 (iteration 269): ConvertImageFormat takes the VidImage (the ImgW5 view is retired), so the twin aliases its new name. Old line:
-#if 0
-#endif
+// 2026-12-24 (iteration 348): the disabled prototypes of DecodeArgb32 and Convert as free functions are gone. Previous form: commit 2a3bc3cb.
 
 // FUNCTION: RALLYTROPHY 0x4aac50
 int __cdecl PixelFormatBytes(unsigned v)
@@ -120,7 +111,7 @@ VidImage::VidImage(VidImage* src, char convert)
     height = src->height;
     palette = 0;
     if (convert) {
-        data = (unsigned char*)DecodeArgb32(src);
+        data = (unsigned char*)src->DecodeArgb32();
         pitch = width * 4;
         bits = 32;
         bpp = 4;
@@ -176,12 +167,7 @@ void VidImage::Clear()
 
 // Image format conversion (0x4ab010): decodes to 32-bit via 0x4ab910, repacks to the requested format.
 
-// 2026-12-18 (iteration 269): DecodeArgb32 is declared once, in include/unk_4ab910.h, on VidImage (was this second extern on the ImgW5 view). Old line:
-#if 0
-extern unsigned int* __fastcall DecodeArgb32(ImgW5* img, int unused);
-#endif
-void* __cdecl operator new(unsigned int bytes);
-extern void __cdecl PoolFree(void* p);              // 0x4bd000 (operator delete)
+// 2026-12-24 (iteration 348): the prototypes of PoolFree (operator delete) and operator new, which nothing here needs, are gone. Previous lines: commit 2a3bc3cb.
 
 // 2026-12-24 (iteration 345): AStr and ImgString (std::string stand-ins), the ALLOC macros and the helpers SetFormat, SetGrey, Green, RowBytes and
 // NewPalette are gone: Convert throws a real std::string. Previous lines: commit 21096e23.
@@ -200,7 +186,7 @@ extern void __cdecl PoolFree(void* p);              // 0x4bd000 (operator delete
 void VidImage::Convert(int fmt)
 {
     if (fmt == (unsigned int)format) return;
-    unsigned int* src = DecodeArgb32(this);
+    unsigned int* src = DecodeArgb32();
     delete[] data; // guess: extraout_ECX args; likely the old pixel/palette buffers
     delete[] palette;
     palette = 0;
@@ -327,9 +313,6 @@ void VidImage::Convert(int fmt)
 }
 
 
-void* __cdecl operator new(unsigned int bytes);
-extern void __cdecl PoolFree(void*);
-extern char __fastcall FileReadByte(void* file); // 0x4a5ec0 (src/file.cpp)
 // 2026-12-14 (iteration 160, TU merge, ~8 compiles): merged TU + file-static outOfMemory (the earlier rejection is void: one TU, one static): 1556 bytes, 53 -> 51 differing, insdiff --norm 8 -> 4 lines; the edi/esi string-pointer swap is fixed, only the two epilogue reload orders are left.
 // FUNCTION: RALLYTROPHY 0x4ab910
 // 2026-12-22 (iteration 305): EXACT (1556) with natural code: the x loops read img->width (no `w` local) and case 0 reads img->palette in place (no `pal`).
@@ -337,27 +320,28 @@ extern char __fastcall FileReadByte(void* file); // 0x4a5ec0 (src/file.cpp)
 // r, a, g (computed from traces of the old text and of a variant with one name fewer). The two row-end reload orders are web-number order; this text was
 // found by a variant scan, not computed. Previous lines: commit 43e1adac.
 // History: analysis/history/vid_image.md
-unsigned int* __fastcall DecodeArgb32(VidImage* img)
+// 2026-12-24 (iteration 348): was the free __fastcall DecodeArgb32(VidImage*). Previous form: commit 2a3bc3cb.
+unsigned int* VidImage::DecodeArgb32()
 {
-    unsigned int* result = (unsigned int*)operator new(img->width*img->height*4);
-    int h = img->height;
+    unsigned int* result = (unsigned int*)operator new(width*height*4);
+    int h = height;
     if (!result) throw std::runtime_error(std::string(outOfMemory));
     unsigned int* d = result;
-    switch (img->format) {
+    switch (format) {
     case 0: {
-        unsigned char* row=img->data;
-        for (; h>0; --h, row+=img->pitch)
-            for (int x=0; x<img->width; ++x) {
+        unsigned char* row=data;
+        for (; h>0; --h, row+=pitch)
+            for (int x=0; x<width; ++x) {
                 int i=row[x]*3;
-                *d++=(((img->palette[i+2]|0xffffff00)<<8)|img->palette[i+1])<<8|img->palette[i];
+                *d++=(((palette[i+2]|0xffffff00)<<8)|palette[i+1])<<8|palette[i];
             }
         break;
     }
     case 1: {
-        unsigned char* row=img->data;
-        for (; h>0; --h, row+=img->pitch) {
+        unsigned char* row=data;
+        for (; h>0; --h, row+=pitch) {
             unsigned short* s=(unsigned short*)row;
-            for (int x=img->width; x>0; --x, ++s) {
+            for (int x=width; x>0; --x, ++s) {
                 unsigned int v=*s, b=(v&31)<<3, g=(v&0x3e0)<<6, r=(v&0x7c00)<<9;
                 *d++=((g&0x1fe000|r&0xffe0001f|b)>>5)|r|g|b|0xff000000;
             }
@@ -365,10 +349,10 @@ unsigned int* __fastcall DecodeArgb32(VidImage* img)
         break;
     }
     case 2: {
-        unsigned char* row=img->data;
-        for (; h>0; --h, row+=img->pitch) {
+        unsigned char* row=data;
+        for (; h>0; --h, row+=pitch) {
             unsigned short* s=(unsigned short*)row;
-            for (int x=0; x<img->width; ++x) {
+            for (int x=0; x<width; ++x) {
                 unsigned int v=s[x], b=(v&31)<<3, g=(v&0x7e0)<<5, r=(v&0xf800)<<8;
                 *d++=((((g>>1)&0x1fe000)|(r&0xffe0001f)|b)>>5)|r|g|b|0xff000000;
             }
@@ -376,26 +360,26 @@ unsigned int* __fastcall DecodeArgb32(VidImage* img)
         break;
     }
     case 3: {
-        unsigned char* row=img->data;
-        for (; h>0; --h, row+=img->pitch) {
+        unsigned char* row=data;
+        for (; h>0; --h, row+=pitch) {
             unsigned char* s=row;
-            for (int x=img->width; x>0; --x, s+=3) *d++=(((s[2]|0xffffff00)<<8)|s[1])<<8|s[0];
+            for (int x=width; x>0; --x, s+=3) *d++=(((s[2]|0xffffff00)<<8)|s[1])<<8|s[0];
         }
         break;
     }
     case 4: {
-        unsigned char* row=img->data;
-        for (; h>0; --h, row+=img->pitch) {
+        unsigned char* row=data;
+        for (; h>0; --h, row+=pitch) {
             unsigned int* s=(unsigned int*)row;
-            for (int x=0; x<img->width; ++x) *d++=s[x]|0xff000000;
+            for (int x=0; x<width; ++x) *d++=s[x]|0xff000000;
         }
         break;
     }
     case 5: {
-        unsigned char* row=img->data;
-        for (; h>0; --h, row+=img->pitch) {
+        unsigned char* row=data;
+        for (; h>0; --h, row+=pitch) {
             unsigned short* s=(unsigned short*)row;
-            for (int x=img->width; x>0; --x, ++s) {
+            for (int x=width; x>0; --x, ++s) {
                 unsigned int v=*s;
                 unsigned int b=(v&31)<<3;
                 unsigned int g=(v&0x3e0)<<6; b|=b>>5;
@@ -410,10 +394,10 @@ unsigned int* __fastcall DecodeArgb32(VidImage* img)
         break;
     }
     case 6: {
-        unsigned char* row=img->data;
-        for (; h>0; --h, row+=img->pitch) {
+        unsigned char* row=data;
+        for (; h>0; --h, row+=pitch) {
             unsigned short* s=(unsigned short*)row;
-            for (int x=0; x<img->width; ++x) {
+            for (int x=0; x<width; ++x) {
                 // 2026-12-22 (iteration 290): the alpha nibble as (v >> 12) << 28 and the nibble copies as (x >> 4) & byte mask; VC6 folds
                 // them into the asm's `and 0xfffff000; shl 16` and into one shr of the masked sum (rotl(0xff000000, 4) = 0xf000000f is the
                 // alpha mask there). Same bytes; the old spelling copied the folded masks. Previous text: commit a82c2e9.
@@ -424,10 +408,10 @@ unsigned int* __fastcall DecodeArgb32(VidImage* img)
         break;
     }
     case 7: {
-        unsigned char* row=img->data;
-        for (; h>0; --h, row+=img->pitch) {
+        unsigned char* row=data;
+        for (; h>0; --h, row+=pitch) {
             unsigned int* s=(unsigned int*)row;
-            for (int x=0; x<img->width; ++x) *d++=s[x];
+            for (int x=0; x<width; ++x) *d++=s[x];
         }
     }
     }
@@ -504,11 +488,11 @@ int VidImage::LoadTga(const char* name)
         unsigned char* row; int step;
         if (top!=0) { step=pitch; row=data; } else { int last=height-1; step=-pitch; row=data+last*pitch; }
         while (done<total) {
-            char packet=FileReadByte(&file);
+            char packet=file.ReadByte();
             if (packet&128) {
                 int n=(packet&127)+1;
                 done+=n;
-                unsigned char v=FileReadByte(&file);
+                unsigned char v=file.ReadByte();
                 for (int i=0; i<n; ++i) {
                     row[x++]=v;
                     if (x>=pitch) { x=0; row+=step; }
@@ -517,7 +501,7 @@ int VidImage::LoadTga(const char* name)
                 int n=(packet&127)+1;
                 done+=n;
                 for (int i=0; i<n; ++i) {
-                    row[x++]=FileReadByte(&file);
+                    row[x++]=file.ReadByte();
                     if (x>=pitch) { x=0; row+=step; }
                 }
             }
@@ -528,7 +512,7 @@ int VidImage::LoadTga(const char* name)
         unsigned char* row; int step;
         if (top!=0) { step=pitch; row=data; } else { int last=height-1; step=-pitch; row=data+last*pitch; }
         while (done<total) {
-            char packet=FileReadByte(&file);
+            char packet=file.ReadByte();
             if (packet&128) {
                 int n=(packet&127)+1;
                 done+=n;
@@ -544,7 +528,7 @@ int VidImage::LoadTga(const char* name)
                 done+=n;
                 n*=bpp;
                 for (int i=0; i<n; ++i) {
-                    row[x++]=FileReadByte(&file);
+                    row[x++]=file.ReadByte();
                     if (x>=pitch) { x=0; row+=step; }
                 }
             }
@@ -557,45 +541,8 @@ int VidImage::LoadTga(const char* name)
 // FUNCTION: RALLYTROPHY 0x4ac730
 // SYMBOL: ?Save@VidImage@@QAEHPBD@Z
 // 2026-12-15 (iteration 245): VidImage::Save (the fastcall SaveImageTga with its unused edx was this thiscall member; RaceSession saves the
-// F12 screenshot through it). Old text:
-#if 0
-int __fastcall SaveImageTga(ImgW5* img, int, const char* name)
-{
-    unsigned char h[18];
-    h[0]=28; h[1]=0; h[2]=2;
-    h[3]=0; h[4]=0; h[5]=0; h[6]=0; h[7]=0;
-    h[8]=0; h[9]=0; h[10]=0; h[11]=0;
-    h[12]=(unsigned char)img->width; h[13]=(unsigned char)(img->width>>8);
-    h[14]=(unsigned char)img->height; h[15]=(unsigned char)(img->height>>8);
-    h[17]=32;
-    if (img->format<5) {
-        const int& height = img->height;
-        ((ImageOps*)img)->Convert(3);
-        h[16]=24;
-        File f;
-        if ((char)f.Open(name,0x82)) {
-            f.Write(h,18);
-            f.Write("Bugbear Entertainment Ltd. \0",h[0]);
-            int n = height * img->width;
-            f.Write(img->pixels,n*3);
-            f.Close();
-        }
-    } else {
-        ((ImageOps*)img)->Convert(7);
-        h[16]=32;
-        File f;
-        if ((char)f.Open(name,0x82)) {
-            f.Write(h,18);
-            f.Write("Bugbear Entertainment Ltd. \0",h[0]);
-            const int& height = img->height;
-            int n = height * img->width;
-            f.Write(img->pixels,n*4);
-            f.Close();
-        }
-    }
-    return 1;
-}
-#endif
+// F12 screenshot through it).
+// Previous form: commit 2a3bc3cb.
 int VidImage::Save(const char* name)
 {
     unsigned char h[18];
@@ -660,7 +607,7 @@ void BitmapOps::Resize(unsigned int newWidth, unsigned int newHeight, unsigned i
     unsigned int oldFormat=format;
     unsigned int* src;
     if (bpp!=4) {
-        src=DecodeArgb32(this);
+        src=DecodeArgb32();
         delete[] data; delete[] palette;
     } else src=(unsigned int*)data;
     format=7;
@@ -718,7 +665,7 @@ void BitmapOps::Downsample(int xShift, int yShift, int outputFormat)
         int oldFormat = format;
         unsigned* src;
         if (bpp != 4) {
-            src = DecodeArgb32(this);
+            src = DecodeArgb32();
             operator delete(data);
         } else src = (unsigned*)data;
         operator delete(palette);

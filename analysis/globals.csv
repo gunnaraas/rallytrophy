@@ -11,9 +11,9 @@ address,name,type,evidence
 0x4204f0,G_Body::PointVel,function,name of the definition
 0x4204f0,RespBody::PointVel,function,name of the definition
 0x4204f0,WheelBody::PointVel,function,name of the definition
-0x425e50,RunCredits,function,main loop of the credits screen
+0x425e50,Game::RunCredits,function,main loop of the credits screen
 0x4327d0,G9_Game::ReleaseMenus,function,"frees the menu sprites, rectangles and sounds"
-0x4327d0,ReleaseMenus,function,"frees the menu sprites, rectangles and sounds"
+0x4327d0,Game::ReleaseMenus,function,"frees the menu sprites, rectangles and sounds"
 0x4360c0,Game::DrawFlag,function,draws one 64 x 16 cell of the flags atlas
 0x436250,Game::RunConfirmDialog,function,"question / Yes / No loop, returns 1 for Yes"
 0x437770,Game::FrameConfirmDialog,function,"one frame of the same dialog, -1 while open"

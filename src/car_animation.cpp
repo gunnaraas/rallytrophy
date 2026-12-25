@@ -378,11 +378,7 @@ struct H_Matrix : RawMatrix {
 };
 #endif
 
-// A plain vector (no destructor): the result of Vec3 operator- (0x414330).
-struct H_V3 {
-    float x, y, z;
-};
-
+// 2026-12-24 (iteration 347): H_V3, a plain vector without destructor (once the result type of Vec3 operator-, 0x414330), is gone: no user. Previous lines: commit eb74bfbf.
 // A vector with an (empty) destructor whose difference is the out-of-line 0x414330.
 struct H_Vec {
     H_Vec() {}
@@ -492,9 +488,9 @@ inline void H_Normalize(float* v)
 // The same scaling at the driver basis, where the original multiplies x as `fld x; fmul st,st(1)`.
 inline void H_NormalizeDriver(float* v)
 {
-    // fakematch: H_V3 view as in H_Normalize
-    H_V3* p = (H_V3*)v;
-    float len = (float)sqrt(p->x * p->x + p->y * p->y + p->z * p->z);
+    // 2026-12-24 (iteration 347): a Vec3 and its Length(), as in H_Normalize (was the H_V3 view): exact with the real precompiled header. Previous form: commit eb74bfbf.
+    Vec3* p = (Vec3*)v;
+    float len = p->Length();
     // fakematch: a double inv used for x and narrowed for y/z gives the original's x operand order
     double inv = 1.0f / len;
     p->x *= inv;

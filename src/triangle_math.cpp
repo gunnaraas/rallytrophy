@@ -1,11 +1,11 @@
 // Triangle/sphere sweep code (0x4b3470..0x4b4090). 2026-12-14 (iteration 173): split from unk_4b3050.cpp: own TU, segment 0x4b3461..0x4b44c0 (pair 0x4b44a0).
 // Formerly src/unk_4b3470.cpp.
-#include "light_mask.h"
+#include "race.h"
+#include "scene_object.h"
 #include "draw_globals.h"
 #include "light.h"
 #include <math.h>
 #include "sprite_list.h"
-#include "scene_object.h"
 
 static inline int FloatBits(const float& f) { return *(const int*)&f; }
 static inline float AbsF(float f) { return (float)fabs(f); }

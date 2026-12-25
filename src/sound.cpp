@@ -126,11 +126,6 @@ struct Point3 {
     float x, y, z;
 };
 
-// Transposes the 3x3 rotation part (defined after Update, not inlined).
-// (A function rather than a Matrix member: adding members to Matrix changes
-// the setup dialog's codegen in winmain.cpp.)
-void __fastcall Transpose3x3(Matrix& matrix);
-
 // Negated dot product of a rotation row and the translation row (one translation term of the rigid inverse).
 static inline float NegatedDot(const float* row, const float* translation)
 {
@@ -152,7 +147,7 @@ static inline void InvertRigid(Matrix& matrix)
     matrix.m[3][0] = x;
     matrix.m[3][1] = y;
     matrix.m[3][2] = z;
-    Transpose3x3(matrix);
+    matrix.Transpose3x3();
 }
 
 // ObjectList::AddTail expanded in place, as Update's original does. Update has no EH frame, and the real
@@ -1247,17 +1242,18 @@ DequeIterator::DequeIterator()
 
 // FUNCTION: RALLYTROPHY 0x49b570
 // original: FUN_0049b570
-void __fastcall Transpose3x3(Matrix& matrix)
+// 2026-12-24 (iteration 348): was the free __fastcall Transpose3x3(Matrix&). Previous form: commit 2a3bc3cb.
+void Matrix::Transpose3x3()
 {
-    float t = matrix.m[0][1];
-    matrix.m[0][1] = matrix.m[1][0];
-    matrix.m[1][0] = t;
-    t = matrix.m[0][2];
-    matrix.m[0][2] = matrix.m[2][0];
-    matrix.m[2][0] = t;
-    t = matrix.m[1][2];
-    matrix.m[1][2] = matrix.m[2][1];
-    matrix.m[2][1] = t;
+    float t = m[0][1];
+    m[0][1] = m[1][0];
+    m[1][0] = t;
+    t = m[0][2];
+    m[0][2] = m[2][0];
+    m[2][0] = t;
+    t = m[1][2];
+    m[1][2] = m[2][1];
+    m[2][1] = t;
 }
 
 

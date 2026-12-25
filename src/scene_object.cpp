@@ -1,7 +1,7 @@
 #include "rallytrophy.h"
 #include "scene_object.h"
 #include "fpu_control.h"
-#include "light_mask.h"
+#include "race.h"
 #include "draw_globals.h"
 #include "light.h"
 #include <math.h>
@@ -270,7 +270,8 @@ static __forceinline float Row(const Vec3& d, const float* m) { return d.x * m[0
 // goto hit; switch (k) { case 1: }`, which gives the original's dec/je/dec/jne (a switch on kind with `case 1: goto hit` instead makes VC6 merge the
 // inner-sphere and cone `or` blocks, one `or` short).
 // History: analysis/history/unk_4b3050.md
-unsigned int __fastcall LightMask(SceneNode* node)
+// 2026-12-24 (iteration 348): was the free __fastcall LightMask(SceneNode*). Previous form: commit 2a3bc3cb.
+unsigned int SceneNode::LightMask()
 {
     DrawContext* ctx = g_drawContext;
     if (ctx == 0)
@@ -278,10 +279,10 @@ unsigned int __fastcall LightMask(SceneNode* node)
     SceneNode** it = ctx->lights.m_data;
     unsigned int mask = 0;
     unsigned int bit = 1;    // fakematch: no `end` local; the loop conditions read ctx->specials.m_end
-    if (node->flags & 4) {
+    if (flags & 4) {
         for (; it != ctx->lights.m_end; ++it, bit <<= 1) {
             Light* s = (Light*)*it;
-            if (!(s->id & node->id))
+            if (!(s->id & id))
                 continue;
             Vec3 d;          // fakematch: declared above so `goto hit` skips no initialiser
             float distSq, reach;
@@ -290,18 +291,18 @@ unsigned int __fastcall LightMask(SceneNode* node)
             switch (k) {
             case 1: {
                 d = *(Vec3*)&s->world.m[12];
-                d -= node->boundsA.c;
+                d -= boundsA.c;
                 distSq = d.x * d.x + d.y * d.y + d.z * d.z;
-                reach = s->range + node->boundsA.d;
+                reach = s->range + boundsA.d;
                 if (distSq < reach * reach) {
-                    if (distSq < node->boundsA.d * node->boundsA.d) {
+                    if (distSq < boundsA.d * boundsA.d) {
                     hit:    // fakematch: shared by kind 1 (five mask |= statements instead of six)
                         mask |= bit;
                     } else {
                         if (FloatBits(Row(d, &s->world.m[8])) & 0x80000000) {
-                            float u = (float)fabs(Row(d, &s->world.m[0])) - node->boundsA.d;
-                            float v = (float)fabs(Row(d, &s->world.m[4])) - node->boundsA.d;
-                            float w = (float)fabs(Row(d, &s->world.m[8])) + node->boundsA.d;
+                            float u = (float)fabs(Row(d, &s->world.m[0])) - boundsA.d;
+                            float v = (float)fabs(Row(d, &s->world.m[4])) - boundsA.d;
+                            float w = (float)fabs(Row(d, &s->world.m[8])) + boundsA.d;
                             if (FloatBits(u) & 0x80000000)
                                 u = 0.0f;
                             if (FloatBits(v) & 0x80000000)
@@ -317,23 +318,23 @@ unsigned int __fastcall LightMask(SceneNode* node)
     } else {
         for (; it != ctx->lights.m_end; ++it, bit <<= 1) {
             Light* s = (Light*)*it;
-            if (!(s->id & node->id))
+            if (!(s->id & id))
                 continue;
             if (s->kind == 1) {
                 mask |= bit;
             } else {
                 Vec3 d = *(Vec3*)&s->world.m[12];
-                d -= *(Vec3*)&node->world.m[12];
+                d -= *(Vec3*)&world.m[12];
                 float distSq = d.x * d.x + d.y * d.y + d.z * d.z;
-                float reach = s->range + node->boundsA.e;
+                float reach = s->range + boundsA.e;
                 if (distSq < reach * reach) {
-                    if (distSq < node->boundsA.e * node->boundsA.e) {
+                    if (distSq < boundsA.e * boundsA.e) {
                         mask |= bit;
                     } else {
                         if (FloatBits(Row(d, &s->world.m[8])) & 0x80000000) {
-                            float u = (float)fabs(Row(d, &s->world.m[0])) - node->boundsA.e;
-                            float v = (float)fabs(Row(d, &s->world.m[4])) - node->boundsA.e;
-                            float w = (float)fabs(Row(d, &s->world.m[8])) + node->boundsA.e;
+                            float u = (float)fabs(Row(d, &s->world.m[0])) - boundsA.e;
+                            float v = (float)fabs(Row(d, &s->world.m[4])) - boundsA.e;
+                            float w = (float)fabs(Row(d, &s->world.m[8])) + boundsA.e;
                             if (FloatBits(u) & 0x80000000)
                                 u = 0.0f;
                             if (FloatBits(v) & 0x80000000)

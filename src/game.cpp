@@ -26,7 +26,6 @@
 #include "track_select_menu.h"
 #include "car.h"
 #include "sound.h"
-#include "credits.h"
 // 2026-12-24 (iteration 345): the classes from here on are outside the precompiled part: MenuLabel::MenuLabel 0x430700 stands behind the first
 // function that needs it, as in the original, not behind the ctype guard.
 #pragma hdrstop
@@ -114,20 +113,7 @@ void Game::SaveHighscores()
 // ---- Group G2 ----
 
 // Private layout view used only by this source group; rallytrophy.h owns Game's declaration.
-// 2026-12-15 (iteration 241): 0x432aa0 is Game::StartMusic (G5_beginFrame below). Old text:
-#if 0
-extern "C" void __fastcall FUN_00432aa0(Game*);
-#endif
-// 2026-12-15 (iteration 240): 0x432b00 is Game::StopMusic (G5_endFrame below; the callers pass the Game in ecx). Old text:
-#if 0
-extern "C" void __fastcall FUN_00432b00(Game*);
-#endif
-extern "C" void __fastcall ReleaseMenus(Game*);
-// 2026-12-15 (iteration 235): the font ctor / dtor stand-ins are WrappedGlyphFont::WrappedGlyphFont / ~WrappedGlyphFont (unused here now):
-#if 0
-extern "C" void __fastcall FUN_004a9520(void*, void*, const char*, float, float);
-extern "C" void __fastcall FUN_004a95d0(void*);
-#endif
+// 2026-12-24 (iteration 348): the prototypes of StartMusic, StopMusic, ReleaseMenus and the WrappedGlyphFont constructor and destructor as free functions are gone. Previous form: commit 2a3bc3cb.
 // 2026-12-24 (iteration 345): the definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
 // from the last to the first. Previous lines: commit e4b59d99.
 int g_demoIndex;  // 0x508be0
@@ -194,7 +180,7 @@ void Game::Run() {
                 models.Clear();
                 break;
             case 3: RunHighscores(); break;
-            case 5: StopMusic(); RunCredits(this); SwitchMusic(0, 0); break;
+            case 5: StopMusic(); RunCredits(); SwitchMusic(0, 0); break;
             case 6: if (g_startDemo) RunDemo(); else goto G2_cleanup; break;
             case 2: RunOptionsMenu(); break;
             }
@@ -203,7 +189,7 @@ void Game::Run() {
 G2_cleanup:
     StopMusic();
     records.Save(g_highscoresFile);
-    ReleaseMenus(this);
+    ReleaseMenus();
     ReleaseFrontEnd();
     DeleteTextRenderers();
 }
@@ -862,41 +848,39 @@ void Game::CreateUiResources()
 
 // 2026-12-24 (iteration 343): G5_Releaseable is retired (nothing uses it). Previous lines: commit 8124cf5a.
 
-extern "C" void __fastcall ReleaseMenus(Game*);
-
 // FUNCTION: RALLYTROPHY 0x4327d0
-// SYMBOL: @ReleaseMenus@4
 // Frees the menu sprites and hit rectangles, stops and releases the four menu sounds, then unloads the screens.
-void __fastcall ReleaseMenus(Game* self)
+// 2026-12-24 (iteration 348): was the free extern "C" __fastcall ReleaseMenus(Game*). Previous form: commit 2a3bc3cb.
+void Game::ReleaseMenus()
 {
-    if (self->menuItems) delete self->menuItems->texture;
-    delete self->menuItems;
-    self->menuItems = 0;
-    if (self->flags) delete self->flags->texture;
-    delete self->flags;
-    if (self->sureBox) delete self->sureBox->texture;
-    delete self->sureBox;
-    delete self->paceNotes->texture;
-    delete self->paceNotes;
-    delete self->yesRect;
-    delete self->noRect;
-    delete self->meters->texture;
-    delete self->meters;
-    delete self->indicators->texture;
-    delete self->indicators;
-    delete self->gearFonts->texture;
-    delete self->gearFonts;
-    g_soundSystem->Stop(&self->soundMove);
-    g_soundSystem->Stop(&self->soundSelect);
-    g_soundSystem->Stop(&self->soundBack);
-    g_soundSystem->Stop(&self->soundLimit);
-    g_soundSystem->ReleaseSample(self->soundMove.sample);
-    g_soundSystem->ReleaseSample(self->soundSelect.sample);
-    g_soundSystem->ReleaseSample(self->soundBack.sample);
-    g_soundSystem->ReleaseSample(self->soundLimit.sample);
-    self->trackSelect.Release();
-    self->screen59e4.Release();
-    self->service.UnloadTextures();
+    if (menuItems) delete menuItems->texture;
+    delete menuItems;
+    menuItems = 0;
+    if (flags) delete flags->texture;
+    delete flags;
+    if (sureBox) delete sureBox->texture;
+    delete sureBox;
+    delete paceNotes->texture;
+    delete paceNotes;
+    delete yesRect;
+    delete noRect;
+    delete meters->texture;
+    delete meters;
+    delete indicators->texture;
+    delete indicators;
+    delete gearFonts->texture;
+    delete gearFonts;
+    g_soundSystem->Stop(&soundMove);
+    g_soundSystem->Stop(&soundSelect);
+    g_soundSystem->Stop(&soundBack);
+    g_soundSystem->Stop(&soundLimit);
+    g_soundSystem->ReleaseSample(soundMove.sample);
+    g_soundSystem->ReleaseSample(soundSelect.sample);
+    g_soundSystem->ReleaseSample(soundBack.sample);
+    g_soundSystem->ReleaseSample(soundLimit.sample);
+    trackSelect.Release();
+    screen59e4.Release();
+    service.UnloadTextures();
 }
 
 // FUNCTION: RALLYTROPHY 0x4329e0
@@ -2183,7 +2167,7 @@ void Game::RunNetworkGame()
         net.CloseSession();
         StopMusic();
         records.Save(g_highscoresFile);
-        ReleaseMenus(this);
+        ReleaseMenus();
         ReleaseFrontEnd();
         DeleteTextRenderers();
         textures1.Clear();

@@ -199,6 +199,7 @@ public:
     void AttachTo(SceneNode* parent);
     void Detach();
     int IsCurrent();
+    unsigned int LightMask();         // 0x4b3050: one bit per light of the draw context that reaches the node
 
     int type;                         // 0x04
     int id;                           // 0x08

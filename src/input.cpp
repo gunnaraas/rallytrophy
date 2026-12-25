@@ -3,6 +3,9 @@
 // 2026-12-14: ClearKeys 0x4b7390 and FUN_004b73b0 (former unk_4b7390.cpp) moved in: they use the same key-state objects 0x57ba28/0x57bc58 and sit between the hook 0x4b6f90 and the deque COMDATs 0x4b73c0.. (interleave with input.cpp).
 #include "rallytrophy.h"
 #include <deque>
+
+// 2026-12-25 (iteration 349): private to this file; were in include/rallytrophy.h. Previous lines: commit 136fa465.
+extern int g_keyRepeatEnabled;  // 0x57bc58
 // VC6 STL instances used by the keyboard character queue.
 // 2026-12-14 (TU split, iteration 172): the mouse code 0x4b6ac0..0x4b6d60 went to input_mouse.cpp (pair 0x4b6d90 ends that TU); this file is
 // the TU 0x4b6dc0..0x4b7490 (pair 0x4b7460; the deque destructor 0x4b7490 is a COMDAT placed after it).

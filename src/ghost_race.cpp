@@ -23,6 +23,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+// 2026-12-25 (iteration 349): private to this file; were in include/race.h. Previous lines: commit 136fa465.
+int CompareSplits(const void* a, const void* b); // 0x48fcf0
+extern int g_ghostCompareSplitColumn;  // 0x5654e8
+
 // File-scope screen position (original: 0x48f670-0x48f6bf, the same four-function
 // pair per object as the base's statics).
 class ScreenPoint {

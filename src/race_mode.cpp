@@ -41,6 +41,15 @@
 #include <string.h>
 #include <stdlib.h>
 
+// 2026-12-25 (iteration 349): private to this file; were in include/race.h. Previous lines: commit 136fa465.
+int FormatHudText(const char* format, ...);
+void FormatSplitTime(int time, char* text);   // 0x4885a0
+void FormatSessionTime(int time, char* text); // 0x486be0
+int CompareByStageTime(const void* a, const void* b); // 0x485a50
+int CompareByTotal(const void* a, const void* b);     // 0x485ad0
+int CompareBy1a54(const void* a, const void* b);      // 0x485b50
+extern char g_hudText[];  // 0x56541c
+
 int g_championshipPoints[6] = {10, 6, 4, 3, 2, 1};  // 0x4ff054
 // Nothing reads these three.
 int g_unusedRace0 = 337;  // 0x4ff06c

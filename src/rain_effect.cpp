@@ -157,10 +157,7 @@ RainEffect::RainEffect(TextureCacheState* loader, int dropCount_, int splashCoun
 }
 
 // The abstract base's out-of-line destructor (no callers; derived constructors keep it inline).
-// fakematch: a call with inlining off keeps the destructor out of line.
-#pragma inline_depth(0)
-void ReleaseWeatherEffect(WeatherEffect* p) { p->WeatherEffect::~WeatherEffect(); }
-#pragma inline_depth()
+// 2026-12-24 (iteration 347): nothing forces it out of line (was a function of ours with inlining off): exact with the real precompiled header. Previous form: commit eb74bfbf.
 
 // FUNCTION: RALLYTROPHY 0x4732a0
 // SYMBOL: ??1WeatherEffect@@UAE@XZ

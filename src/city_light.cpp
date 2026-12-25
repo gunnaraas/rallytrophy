@@ -78,7 +78,7 @@ struct TmpLV : public SceneTransform {
 // on the SceneBounds alone move the y store of the position copy or the first flags store (2-38 B); the culling helper needs
 // the centre as its own reference (the old CullSphere sub-object began at the centre, 0xb8), the translation copy reads the
 // matrix (not translation()) and the clear goes through a float pointer; with all four the constructor is exact.
-inline void CopyTranslation(Vec3& d, const SceneTransform& t) { d.x = t.m[12]; d.y = t.m[13]; d.z = t.m[14]; }
+// 2026-12-24 (iteration 347): CopyTranslation is gone (no user). Previous line: commit eb74bfbf.
 inline void ClearTriple(float* p) { p[0] = p[1] = p[2] = 0; }
 inline void SetCullSphere(SceneBounds& b, Vec3& centre, float r)
 {

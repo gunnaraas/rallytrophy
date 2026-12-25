@@ -38,7 +38,6 @@ static std::vector<CreditLine*> g_creditLines;  // 0x5089b0
 int g_nextCredit;  // 0x5089a8
 CreditLine* g_visibleCredits[25];  // 0x508944
 float g_creditScroll;  // 0x508940
-extern char __fastcall FileReadByte(void* file);
 // 2026-12-24 (iteration 342): declarations nothing used removed here. Previous lines: commit 5498de5a.
 
 // FUNCTION: RALLYTROPHY 0x425d90
@@ -55,7 +54,7 @@ Color g_creditColors[4] = { Color(0xffffffff), Color(0xff00c0ff), Color(0xffff00
 
 // FUNCTION: RALLYTROPHY 0x425e20
 // SYMBOL: _$E25
-void __fastcall LoadCredits(int);
+void LoadCredits();
 // The credits font is a WrappedGlyphFont (ctor 0x4a9520, dtor 0x4a95d0; include/bitmap_ops.h).
 
 static inline void ClearInput()
@@ -71,9 +70,10 @@ static inline void ClearInput()
 // DAT_005089b0[DAT_005089a8++].
 // The font string at 0x4f6940 is a guess (not read from rdata).
 // History: analysis/history/credits.md
-void __fastcall RunCredits(Game* game)
+// 2026-12-24 (iteration 348): was the free __fastcall RunCredits(MenuGame*). Previous form: commit 2a3bc3cb.
+void Game::RunCredits()
 {
-    LoadCredits((int)game);
+    LoadCredits();
     BinkVideo* video = new BinkVideo("data/video/credits.bik", g_renderDevice, 0);
     video->EmptyStub();
     WrappedGlyphFont* text = new WrappedGlyphFont(g_renderDevice, "data/global/fonts/mpfont32ariel", g_screenScale.x, g_screenScale.y);
@@ -82,10 +82,7 @@ void __fastcall RunCredits(Game* game)
     g_keyboardInput->ClearKeys();
     g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 0);
     g_renderDevice->SetDepthFunc(DEPTH_ALWAYS);
-#if 0 // 2026-12-16 (iteration 248): MenuGame is Game: the interim view cast is gone
-    ((Game*)game)->SwitchMusic(2, 0);   // 2026-12-15 (iteration 241): interim view cast: MenuGame (game) is a view of the Game; was `(GameView*)`
-#endif
-    game->SwitchMusic(2, 0);
+    SwitchMusic(2, 0);
     Timer timer;
     timer.Reset();
     while (PumpMessages(0) && !done) {
@@ -93,7 +90,7 @@ void __fastcall RunCredits(Game* game)
             first = 0;
             ClearInput();
         }
-        game->Update();
+        Update();
         if (g_leftButtonPressed || g_keyPressed[VK_ESCAPE] || g_keyPressed[VK_RETURN] || g_keyPressed[VK_SPACE])
             done = 1;
         video->Update();
@@ -146,13 +143,15 @@ void __fastcall RunCredits(Game* game)
     g_creditLines.resize(0);
     ClearInput();
 }
-void __stdcall AddCreditLine();
+void AddCreditLine();
 
 // original: FUN_004262b0 (parse data\language\credits.txt)
 // FUNCTION: RALLYTROPHY 0x4262b0
 // Reads the credits file byte by byte: '\n' flushes the line, '\\' makes the next byte a colour digit
 // (collected in DAT_005089c8), '\r' is skipped, anything else is line text.
-void __fastcall LoadCredits(int)
+// 2026-12-24 (iteration 348): a free function without an argument (was __fastcall with an unused int): it never reads ecx, and it calls
+// AddCreditLine without loading ecx, so neither is a member of Game. Previous form: commit 2a3bc3cb.
+void LoadCredits()
 {
     g_creditLines.resize(0);
     memset(g_visibleCredits, 0, sizeof(g_visibleCredits));
@@ -165,7 +164,7 @@ void __fastcall LoadCredits(int)
     g_creditFlagCount = 0;
     int escaped = 0;
     while (!file.AtEnd()) {
-        char c = FileReadByte(&file);
+        char c = file.ReadByte();
         if (c == '\r')
             continue;
         if (c == '\n') {
@@ -187,7 +186,7 @@ void __fastcall LoadCredits(int)
 
 // original: FUN_004263f0 (flush the parsed line into the credit-line vector)
 // FUNCTION: RALLYTROPHY 0x4263f0
-void __stdcall AddCreditLine()
+void AddCreditLine()
 {
     CreditLine* line = new CreditLine;
     line->color = 0;

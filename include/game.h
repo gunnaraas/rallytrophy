@@ -98,6 +98,8 @@ public:
     void CreateTextRenderers();               // 0x430cf0: create the five TextRenderers
     void ReleaseFrontEnd();               // 0x431c50: release the UI/resource state
     void CreateUiResources();               // 0x431f40: create the sprites, hit rectangles and sounds
+    void ReleaseMenus();               // 0x4327d0: frees what CreateUiResources made and unloads the screens
+    void RunCredits();                 // 0x425e50: the credits screen (src/credits.cpp)
     void StopMusic();                  // 0x432b00: close the menu music stream (2026-12-15, iteration 240: was G5_endFrame)
     void DrawCursor(Vec2 p);     // 0x435430: draw the mouse cursor
     void DrawMainLine(float x, float y); // 0x4355a0

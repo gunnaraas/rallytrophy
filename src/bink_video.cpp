@@ -24,8 +24,6 @@
 #include <stdexcept>
 #include "bink_video_includes.h"
 
-void __fastcall FillVideoTextures(BinkVideo* v); // defined at 0x40a560, used by Render (0x40a0f0)
-
 extern "C" {
 __declspec(dllimport) int __stdcall BinkSetSoundTrack(int);
 __declspec(dllimport) int __stdcall BinkSetIOSize(int);
@@ -192,7 +190,7 @@ void BinkVideo::Render(RenderDevice* device)
         g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
     } else if (width == 0x200) {
         if (self->slots[0]->texture->unk50 == 0) {
-            FillVideoTextures(this);
+            FillVideoTextures();
         }
         pos[0].x = pos[3].x = 0;
         pos[0].y = pos[1].y = 0;
@@ -250,7 +248,7 @@ int BinkVideo::Update()
             if (self->width == 0x140)
                 EmptyStub();
             else
-                FillVideoTextures(this);
+                FillVideoTextures();
         } else if (result != -1)
             return 0;
     }
@@ -258,9 +256,10 @@ int BinkVideo::Update()
 }
 
 // FUNCTION: RALLYTROPHY 0x40a560
-void __fastcall FillVideoTextures(BinkVideo* v)
+// 2026-12-24 (iteration 348): was the free __fastcall FillVideoTextures(BinkVideo*). Previous form: commit 2a3bc3cb.
+void BinkVideo::FillVideoTextures()
 {
-    BinkVideoLayout* self = (BinkVideoLayout*)v;
+    BinkVideoLayout* self = (BinkVideoLayout*)this;
     void* h = self->bink;
     BinkService(h);
     Texture* first = self->slots[0]->texture;

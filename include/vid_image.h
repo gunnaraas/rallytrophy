@@ -18,6 +18,7 @@ public:
     VidImage(VidImage* source, char convert);  // 0x4aae80
     ~VidImage();                                  // 0x4aafa0
     void Convert(int format);                     // 0x4ab010
+    unsigned int* DecodeArgb32();                 // 0x4ab910: the pixels as new 32-bit ARGB
     int Save(const char* name);                   // 0x4ac730: writes a .tga, nonzero on success (2026-12-15, iteration 245: was SaveImageTga / SessionObject::Save)
 
     // 2026-12-18 (iteration 268): Sub4abf30 is the Targa loader 0x4abf30, a thiscall member: Init1 calls it with the image in ecx and

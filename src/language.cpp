@@ -17,6 +17,15 @@
 #include "rallytrophy.h"
 #include "config_type.h"
 
+// 2026-12-25 (iteration 349): private to this file; were in include/rallytrophy.h. Previous lines: commit 136fa465.
+extern char* g_texts[0x1a3]; /* texts of the current language */  // 0x5074e0
+extern int g_languageIds[20];      /* language ids (PRIMARYLANGID) */  // 0x507b70
+extern std::string g_languageInitials[20]; /* language initials */  // 0x507bc0
+extern std::string g_languageNames[20]; /* language names */  // 0x507d00
+extern ConfigKey g_languageKeys[];     /* keys of language.ini */  // 0x4f2598
+extern int g_textsLoaded;          /* texts loaded */  // 0x507e44
+extern char g_textLine[0x400];  /* line buffer for loading texts */  // 0x5070e0
+
 ConfigKey g_languageKeys[61] = {   // 0x4f2598
     { "NumLanguages", CONFIG_INT },
     { "LanguageName01", CONFIG_STRING },

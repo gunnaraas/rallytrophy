@@ -368,8 +368,7 @@ TrackSelectMenu::~TrackSelectMenu()
     Release();
 }
 
-// fakematch: 2026-12-24 (iteration 340): `g_networkGame == 0` for `!g_networkGame` three times: it adds the few inliner nodes the
-// function needs (window 2514..2544) for the original's calls in the string operations.
+// 2026-12-24 (iteration 347): `!g_race.networkGame` three times (was `== 0` for the inline budget): exact with the real precompiled header. Previous form: commit eb74bfbf.
 // FUNCTION: RALLYTROPHY 0x4418d0
 // Matches with one `type`/`amount` pair reused for both surfaces: VC6 packs frame slots per variable, and separate
 // type2/amount2 locals put type in the $T-temp slot and amount next to the time digit (original: the reverse).
@@ -460,7 +459,7 @@ void TrackSelectMenu::Setup(Game* game)
             }
             info->recordSpeed[k] = "";
             info->stageInfo[k] = 0;
-            if (g_race.networkGame == 0) {
+            if (!g_race.networkGame) {
                 info->stageInfo[k] = new Sprite;
                 full = path + "/textures/StageInfo";
                 _itoa(k + 1, number, 10);
@@ -485,7 +484,7 @@ void TrackSelectMenu::Setup(Game* game)
             }
         }
         info->photo = 0;
-        if (g_race.networkGame == 0) {
+        if (!g_race.networkGame) {
             info->photo = new Sprite;
             full = path + "/textures/InfoPhotoWire.tga";
             Sprite* sp = info->photo;
@@ -507,7 +506,7 @@ void TrackSelectMenu::Setup(Game* game)
             Sprite::SetColor(sp->specular, 0.0f, 0.0f, 0.0f, 0.0f);
         }
     }
-    if (g_race.networkGame == 0) {
+    if (!g_race.networkGame) {
         trackBook = new Sprite;
         Sprite* sp = trackBook;
         sp->texture = new Texture("data/menu/TrackBook.tga", 0x841, 0);
