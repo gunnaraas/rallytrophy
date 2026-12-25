@@ -3,7 +3,10 @@
 Grammar and checksum: [config-files.md](config-files.md). In all tables:
 
 - Every key must be in the file: there are no defaults in the program. The default is what the shipped file says.
-- `[1-6]` means one of these digits, `(A/B)` one of these words. "Field" is the name in our source.
+- `[1-6]` is one of these digits, `<00-31>` a counted number with leading zeros, `<1-10>` one without, `(A/B)` one of these words.
+  `<S>` is one of the 20 surfaces R0..R4, T0..T9, S0..S4 (numbers 0..19 in this order), `<S15>` one of the first 15.
+- `python3 -I tools/formats/keys_doc.py` compares every key and type below with the source. "Field" is the name in our source.
+- The parser checks no range. A number that the game uses as an index is then read past the end of the table; a port must check it.
 - Units come from the arithmetic of the source; where the source shows none, from the comments in the shipped files.
 - `PROD5`: three numbers {a, b, c} become the five setup steps {a b, (a + 1) b / 2, b, (c + 1) b / 2, c b}. The middle number has the unit.
 - `MID5`: {a, b, c} become {a, (a + b) / 2, b, (b + c) / 2, c}.
@@ -118,7 +121,7 @@ Reader: Drivetrain::LoadConfig 0x46a920, checksum required. Keys: `DrivetrainKey
 | `IdleRpm`, `ExhaustPeakRpm` | float | same names | rpm |
 | `TorqueMax` | float | torqueMax | N m, multiplied by TorqueMultiplier of game.ini |
 | `TorqueCurveParams` | int | curvePoints | number of used curve points, at most 20 |
-| `Torque[01][0-9]` | 2 floats | curve[20] | {rpm, factor of TorqueMax}; all 20 must be there |
+| `Torque<00-19>` | 2 floats | curve[20] | {rpm, factor of TorqueMax}; all 20 must be there |
 
 ## data/cars/car_<1-22>/tires.ini
 
@@ -141,12 +144,12 @@ stage<N>.txt. Goes to Car::tyreSurface[30], times the car's tires.ini block.
 
 | Key | Type | Field | Unit and meaning |
 |---|---|---|---|
-| `Dyn[0-2][0-9]RollingResistance` | float | rollingResistance | coefficient |
-| `Dyn[0-2][0-9]InducedDragCoeff` | float | inducedDrag | coefficient |
-| `Dyn[0-2][0-9]PneumaticTrail`, `Dyn[0-2][0-9]PneumaticOffset` | float | pneumaticTrail, pneumaticOffset | m |
-| `Dyn[0-2][0-9]ZStiffness`, `Dyn[0-2][0-9]XStiffness` | 3 floats | zStiffness, xStiffness | stiffness curve with the load |
-| `Dyn[0-2][0-9]CStiffness` | 2 floats | cStiffness | camber stiffness |
-| `Dyn[0-2][0-9]ZFriction`, `Dyn[0-2][0-9]XFriction` | 2 floats | zFriction, xFriction | friction curve with the load |
+| `Dyn<00-29>RollingResistance` | float | rollingResistance | coefficient |
+| `Dyn<00-29>InducedDragCoeff` | float | inducedDrag | coefficient |
+| `Dyn<00-29>PneumaticTrail`, `Dyn<00-29>PneumaticOffset` | float | pneumaticTrail, pneumaticOffset | m |
+| `Dyn<00-29>ZStiffness`, `Dyn<00-29>XStiffness` | 3 floats | zStiffness, xStiffness | stiffness curve with the load |
+| `Dyn<00-29>CStiffness` | 2 floats | cStiffness | camber stiffness |
+| `Dyn<00-29>ZFriction`, `Dyn<00-29>XFriction` | 2 floats | zFriction, xFriction | friction curve with the load |
 
 ## data/cars/car_<1-22>/Sounds.ini
 
@@ -186,7 +189,7 @@ the same keys but version 1.01 never opens it.
 
 | Key | Type | Field | Unit and meaning |
 |---|---|---|---|
-| `DriverName`, `DriverNationality` | int, string | not read | must exist |
+| `DriverName`, `DriverNationality` | string, int | not read | must exist |
 | `BrakingEnd`, `BrakingHardness`, `BrakingStart` | float | tuning[0], [1], [2] | added to the default |
 | `OversteeringStrength`, `SlowDownHardness`, `SlowDownStart` | float | tuning[3], [4], [5] | added to the default |
 
@@ -208,7 +211,7 @@ his times.
 ## data/tracks/track<1-5>/data/stage<N>.txt
 
 Reader: Stage::LoadConfig 0x411600. Keys: `g_stageIniKeys` (285). Fields of Stage and Stage::scene. Colours are 0..255 in the file and times
-0.003921569 (1/255) in memory, unless noted. <S> is one of 20 surfaces: R0..R4, T0..T9, S0..S4 = ids 0..19, the `surfaceId` of BMF materials.
+0.003921569 (1/255) in memory, unless noted. The number of <S> is the `surfaceId` of the BMF materials.
 
 | Key | Type | Field | Unit and meaning |
 |---|---|---|---|
@@ -233,18 +236,18 @@ Reader: Stage::LoadConfig 0x411600. Keys: `g_stageIniKeys` (285). Fields of Stag
 | `InteriorWindowColor` | 4 floats | scene.interiorWindowColor | RGBA of the car windows seen from inside |
 | `SplashRate[1-4]` | float | splashRate[0..3] | amount of dirt that a wheel throws, per second at full speed |
 | `SplashColor[1-4]` | 4 floats | splashColor[0..3] | RGBA 0..255, stored as they are (not divided by 255) |
-| `[RTS][0-9]Dynamics` | int | scene.dynamics[id] | 0..29: block Dyn<NN> of the tyre dynamics |
-| `[RTS][0-9]Elasticity` | float | scene.elasticity[id] | bounce of the car body |
-| `[RTS][0-9]BodyFriction` | float | bodyFriction[id] | friction of the car body |
-| `[RTS][0-9]Roughness` | float | roughness[id] | factor of the force feedback friction (0x46c2c0 file, ffFriction) |
-| `[RTS][0-9]Sparks` | int | sparks[id] | 0 or 1: sparks when the body scrapes |
-| `[RTS][0-9]Splash` | int | splash[id] | 0 none, 1..4 selects SplashRate and SplashColor |
-| `[RTS][0-9]Skidmark` | int | skidmark[id] | 0 none, else kind of tyre mark |
-| `[RTS][0-9]Effect1`, `[RTS][0-9]Effect2` | int | effect1[id], effect2[id] | kinds of particles at the wheels |
-| `[RTS][0-9]Damage` | float | not read | must exist, no function asks for it |
-| `[RTS][0-9]Reset` | int | reset[id] | 0 legal, 1 reset after ResetTimeIllegal1, 2 after ResetTimeIllegal2 (0x468720) |
-| `[RTS][0-9]ForceRange` | 2 floats | forceRange[id] | two numbers for Wheel::params (force feedback) |
-| `[RT][0-9]Sound` | string | surfaceSounds[id] | file name in data/global/surfacesounds/, shorter than 2 letters = none; only the first 15 surfaces |
+| `<S>Dynamics` | int | scene.dynamics[id] | 0..29: block Dyn<NN> of the tyre dynamics |
+| `<S>Elasticity` | float | scene.elasticity[id] | bounce of the car body |
+| `<S>BodyFriction` | float | bodyFriction[id] | friction of the car body |
+| `<S>Roughness` | float | roughness[id] | factor of the force feedback friction (0x46c2c0 file, ffFriction) |
+| `<S>Sparks` | int | sparks[id] | 0 or 1: sparks when the body scrapes |
+| `<S>Splash` | int | splash[id] | 0 none, 1..4 selects SplashRate and SplashColor |
+| `<S>Skidmark` | int | skidmark[id] | 0 none, else kind of tyre mark |
+| `<S>Effect1`, `<S>Effect2` | int | effect1[id], effect2[id] | kinds of particles at the wheels |
+| `<S>Damage` | float | not read | must exist, no function asks for it |
+| `<S>Reset` | int | reset[id] | 0 legal, 1 reset after ResetTimeIllegal1, 2 after ResetTimeIllegal2 (0x468720) |
+| `<S>ForceRange` | 2 floats | forceRange[id] | two numbers for Wheel::params (force feedback) |
+| `<S15>Sound` | string | surfaceSounds[id] | file name in data/global/surfacesounds/, shorter than 2 letters = none; only the first 15 surfaces |
 
 ## data/tracks/track<1-5>/data/stagetimes<N>.ini
 
@@ -289,10 +292,10 @@ Reader: Game set-up in src/game.cpp. Keys: `g_soundsKeys` (128). 32 positional s
 
 | Key | Type | Field | Unit and meaning |
 |---|---|---|---|
-| `Sfx[0-3][0-9]File` | string | sfx[i].file | WAV name |
-| `Sfx[0-3][0-9]Height` | float | sfx[i].height | m, added to the y of the point |
-| `Sfx[0-3][0-9]Volume` | int | sfx[i].volume | 0..127, times the effects volume setting |
-| `Sfx[0-3][0-9]Attenuation` | 2 floats | sfx[i].attenuation | m: full volume within, silent beyond |
+| `Sfx<00-31>File` | string | sfx[i].file | WAV name |
+| `Sfx<00-31>Height` | float | sfx[i].height | m, added to the y of the point |
+| `Sfx<00-31>Volume` | int | sfx[i].volume | 0..127, times the effects volume setting |
+| `Sfx<00-31>Attenuation` | 2 floats | sfx[i].attenuation | m: full volume within, silent beyond |
 
 ## data/global/flares/<name>.txt
 
@@ -303,9 +306,9 @@ Reader: Stage::InitEnvironment 0x4137c0. Keys: `FlareKeys` (51). The sun: a glow
 | `GlowMap` | string | Sky::SetBase | TGA in data/global/flares/ |
 | `GlowSize` | float | Sky::SetBase | size |
 | `NumberOfRings` | int | - | 0..16 |
-| `Ring[01][0-9]Map` | string | Sky::AddLayer | TGA name |
-| `Ring[01][0-9]SizeSharpness` | 2 floats | Sky::AddLayer | size, exponent of the falloff |
-| `Ring[01][0-9]ScaleLocRot` | 3 floats | Sky::AddLayer | scale, place on the line, turn |
+| `Ring<00-15>Map` | string | Sky::AddLayer | TGA name |
+| `Ring<00-15>SizeSharpness` | 2 floats | Sky::AddLayer | size, exponent of the falloff |
+| `Ring<00-15>ScaleLocRot` | 3 floats | Sky::AddLayer | scale, place on the line, turn |
 
 ## data/global/effects/waterfall.ini
 
@@ -347,10 +350,10 @@ RallyInfo.
 | `NumberOfExpertStages` | int | as above | as above |
 | `NumberOfArcadeStages` | int | numArcade | 2 |
 | `FirstArcadeStage` | int | firstArcade | 1-based in the file, minus 1 in memory |
-| `Stage([1-9]/10)Length` | float | length[i] | km (display; Russia stage 6 is overwritten with 4.8) |
-| `Stage([1-9]/10)Time` | int | timeText[i] | time of day as HHMM; shown wrongly unless it ends in 0 or 1 (see quirks) |
-| `Stage([1-9]/10)Surface1Type`, `Stage([1-9]/10)Surface2Type` | int | surfaceText[i] | text number 0xf1 + value |
-| `Stage([1-9]/10)Surface1Amount`, `Stage([1-9]/10)Surface2Amount` | int | surfaceText[i] | percent, 0 = not shown |
+| `Stage<1-10>Length` | float | length[i] | km (display; Russia stage 6 is overwritten with 4.8) |
+| `Stage<1-10>Time` | int | timeText[i] | time of day as HHMM; shown wrongly unless it ends in 0 or 1 (see quirks) |
+| `Stage<1-10>Surface1Type`, `Stage<1-10>Surface2Type` | int | surfaceText[i] | text number 0xf1 + value |
+| `Stage<1-10>Surface1Amount`, `Stage<1-10>Surface2Amount` | int | surfaceText[i] | percent, 0 = not shown |
 
 ## data/settings/game.ini
 
@@ -420,27 +423,101 @@ Reader: LoadLanguageList 0x404d50. Keys: `g_languageKeys` (61). At most 20 langu
 | Key | Type | Field | Unit and meaning |
 |---|---|---|---|
 | `NumLanguages` | int | g_languageCount | 1..20 |
-| `LanguageName[0-2][0-9]` | string | g_languageNames[i] | <name> of language_<name>.txt |
-| `LanguageInitials[0-2][0-9]` | string | g_languageInitials[i] | three letters of the speech files |
-| `LanguageId[0-2][0-9]` | int | g_languageIds[i] | Windows primary language id; picks the first language |
+| `LanguageName<01-20>` | string | g_languageNames[i] | <name> of language_<name>.txt |
+| `LanguageInitials<01-20>` | string | g_languageInitials[i] | three letters of the speech files |
+| `LanguageId<01-20>` | int | g_languageIds[i] | Windows primary language id; picks the first language |
 
 ## Menu layouts
 
-Rectangles of the menu lines, on a 1024 x 768 screen. All keys are pairs `<Item>Text_UpperLeft`, `<Item>Text_LowerRight`, each two floats (x, y) in
-pixels. The program scales them with `g_screenScaleX` and `g_screenScaleY`. The exact item names are in `tools/formats/ini_keys.py`.
+Rectangles on a 1024 x 768 screen: the text of each menu line, and the arrows left (`Arrow1`) and right (`Arrow2`) of its value. Every key holds two
+floats, x and y in pixels, one key for each of two opposite corners. The program scales them with `g_screenScaleX` and `g_screenScaleY`.
 
-| File | Key table | Keys |
-|---|---|---|
-| data/extras/mainmenu.ini | `g_mainMenuKeys`, src/game.cpp | 14 |
-| data/extras/racemenu.ini | `g_raceMenuKeys`, src/race_options_menu.cpp | 26 |
-| data/extras/soundmenu.ini | `g_soundMenuKeys`, src/sound_menu.cpp | 34 |
-| data/menu/gamemodemenu.ini | `g_gameMenuKeys`, src/game_mode_menu.cpp | 10 |
-| data/menu/gamesettingsmenu.ini | `g_gameSettingsMenuKeys`, src/game_settings_menu.cpp | 24 |
-| data/menu/graphicsmenu.ini | `g_graphicsMenuKeys`, src/graphics_menu.cpp | 50 |
-| data/menu/controlmenu.ini | `g_controlMenuKeys`, src/control_menu.cpp | 28 |
-| data/menu/optionsmenu.ini | `g_optionsMenuKeys`, src/menu_manager.cpp | 12 |
-| data/menu/carmenu.ini | `g_carMenuKeys`, src/car_select_menu.cpp | 16 |
-| data/menu/rallymenu.ini | `g_rallyMenuKeys`, src/track_select_menu.cpp | 16 |
+### data/extras/mainmenu.ini
+
+Reader: src/game.cpp. Keys: `g_mainMenuKeys` (14).
+
+| Key | Type | Field | Unit and meaning |
+|---|---|---|---|
+| `(Rally/Arcade/Network/Options/HighScore/Replay/Quit)Text_(UpperLeft/LowerRight)` | 2 floats | rectangles | text |
+
+### data/extras/racemenu.ini
+
+Reader: src/race_options_menu.cpp. Keys: `g_raceMenuKeys` (26).
+
+| Key | Type | Field | Unit and meaning |
+|---|---|---|---|
+| `(Units/GhostCar/Wildlife/PaceNotes/Back)Text_(UpperLeft/LowerRight)` | 2 floats | rectangles | text |
+| `(Units/GhostCar/Wildlife/PaceNotes)Arrow[12]_(UpperLeft/LowerRight)` | 2 floats | rectangles | arrows |
+
+### data/extras/soundmenu.ini
+
+Reader: src/sound_menu.cpp. Keys: `g_soundMenuKeys` (34).
+
+| Key | Type | Field | Unit and meaning |
+|---|---|---|---|
+| `(Engine/SoundEffects/Speech/Music/MenuMusic/Comments/Back)Text_(UpperLeft/LowerRight)` | 2 floats | rectangles | text |
+| `(Engine/SoundEffects/Speech/Music/MenuMusic)Arrow[12]_(UpperLeft/LowerRight)` | 2 floats | rectangles | arrows |
+
+### data/menu/gamemodemenu.ini
+
+Reader: src/game_mode_menu.cpp. Keys: `g_gameMenuKeys` (10).
+
+| Key | Type | Field | Unit and meaning |
+|---|---|---|---|
+| `(Championship/SingleRace/SingleStage/TimeTrial/Back)Text_(UpperLeft/LowerRight)` | 2 floats | rectangles | text |
+
+### data/menu/gamesettingsmenu.ini
+
+Reader: src/game_settings_menu.cpp. Keys: `g_gameSettingsMenuKeys` (24).
+
+| Key | Type | Field | Unit and meaning |
+|---|---|---|---|
+| `(Players/Difficulty/Laps/LoadGame/Continue/Back)Text_(UpperLeft/LowerRight)` | 2 floats | rectangles | text |
+| `(Players/Difficulty/Laps)Arrow[12]_(UpperLeft/LowerRight)` | 2 floats | rectangles | arrows |
+
+### data/menu/graphicsmenu.ini
+
+Reader: src/graphics_menu.cpp. Keys: `g_graphicsMenuKeys` (50).
+
+| Key | Type | Field | Unit and meaning |
+|---|---|---|---|
+| `(ViewDistance/TrackDetail/AlphaBlending/Fog/Reflections/EffectDetail/ShadowDetail/OpponentDetail/Back)Text_(UpperLeft/LowerRight)` | 2 floats | rectangles | text |
+| `(ViewDistance/TrackDetail/AlphaBlending/Fog/Reflections/EffectDetail/ShadowDetail/OpponentDetail)Arrow[12]_(UpperLeft/LowerRight)` | 2 floats | rectangles | arrows |
+
+### data/menu/controlmenu.ini
+
+Reader: src/control_menu.cpp. Keys: `g_controlMenuKeys` (28).
+
+| Key | Type | Field | Unit and meaning |
+|---|---|---|---|
+| `(ConfigureControllers/ForceFeedbackState/ForceFeedbackLevel/SaturationLevel/DeadzoneLevel/Back)Text_(UpperLeft/LowerRight)` | 2 floats | rectangles | text |
+| `(ForceFeedbackState/ForceFeedbackLevel/SaturationLevel/DeadzoneLevel)Arrow[12]_(UpperLeft/LowerRight)` | 2 floats | rectangles | arrows |
+
+### data/menu/optionsmenu.ini
+
+Reader: src/menu_manager.cpp. Keys: `g_optionsMenuKeys` (12).
+
+| Key | Type | Field | Unit and meaning |
+|---|---|---|---|
+| `(Race/Graphics/SoundAndMusic/Controls/Multiplayer/Back)Text_(UpperLeft/LowerRight)` | 2 floats | rectangles | text |
+
+### data/menu/carmenu.ini
+
+Reader: src/car_select_menu.cpp. Keys: `g_carMenuKeys` (16).
+
+| Key | Type | Field | Unit and meaning |
+|---|---|---|---|
+| `(CarSelection/TransmissionSelection/Continue/Back)Text_(UpperLeft/LowerRight)` | 2 floats | rectangles | text |
+| `(CarSelection/TransmissionSelection)Arrow[12]_(UpperLeft/LowerRight)` | 2 floats | rectangles | arrows |
+
+### data/menu/rallymenu.ini
+
+Reader: src/track_select_menu.cpp. Keys: `g_rallyMenuKeys` (16).
+
+| Key | Type | Field | Unit and meaning |
+|---|---|---|---|
+| `(Country/SpecialStage/Continue/Back)Text_(UpperLeft/LowerRight)` | 2 floats | rectangles | text |
+| `(Country/SpecialStage)Arrow[12]_(UpperLeft/LowerRight)` | 2 floats | rectangles | arrows |
 
 ## Shipped files that version 1.01 does not read
 

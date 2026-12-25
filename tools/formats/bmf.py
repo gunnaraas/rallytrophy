@@ -68,7 +68,7 @@ def read_mesh(c, material_count):
         if tag == "VERTEXLIST":
             vertices = words("f", body.take(body.i32() * 12))
         elif tag == "POLYLIST":
-            polys = words("H", body.take(body.i32() * 16))
+            polys = words("I", body.take(body.i32() * 16))          # material and three corners
         elif tag in VERTEX_WORDS:
             material, nv, nt = body.unpack("3i")
             batches.append(Batch(tag, material, nv, nt, words("f", body.take(nv * 4 * VERTEX_WORDS[tag])),
@@ -82,7 +82,7 @@ def read_mesh(c, material_count):
         else:
             raise FormatError("unknown chunk %r in a MODEL chunk" % tag)
         expect_empty(body, tag)
-    if polys and any(polys[1::8]) or polys and max(polys[0::8]) >= material_count:
+    if polys and max(polys[0::4]) >= material_count:
         raise FormatError("illegal material index in a POLYLIST")
     return Mesh(flags, center, radius, low, high, vertices, polys, batches)
 
@@ -154,6 +154,14 @@ def meshes(model):
     return out + model.track.blocks if model.track else out
 
 
+def check_parents(nodes, report):
+    """A parent is the N-th node that is not a SCENE, counted from 1; 0 = none."""
+    placed = 0
+    for node in nodes:
+        report.expect(0 <= node.part.value <= placed, "node %s: parent %d" % (node.part.name, node.part.value))
+        placed += node.kind != "SCENE"
+
+
 def _check(asset, data, report):
     model, left = parse(data)
     report.left_over(left, "after MAIN")
@@ -162,8 +170,8 @@ def _check(asset, data, report):
     for m in model.materials:
         report.expect(1 <= m.srcBlend <= 13 and 1 <= m.destBlend <= 13, "material %s: blend" % m.name)
         report.finite(m.ambient + m.diffuse + m.emissive + m.specular + (m.power, m.alpha), "material " + m.name)
-    for i, node in enumerate(model.nodes):
-        report.expect(-1 <= node.part.value < i or node.kind == "SCENE", "node %s: parent %d" % (node.part.name, node.part.value))
+    check_parents(model.nodes, report)
+    for node in model.nodes:
         report.finite(node.part.transform + node.part.first + node.part.second, "node " + node.part.name)
     for mesh in meshes(model):
         report.finite(mesh.center + mesh.min + mesh.max + (mesh.radius,), "mesh bounds")
@@ -175,7 +183,7 @@ def _check(asset, data, report):
                     report.expect(max(map(abs, axis)) < 1e6, "vertex coordinate")
         if mesh.vertices is not None and mesh.polys:
             count = len(mesh.vertices) // 3
-            report.expect(max(max(mesh.polys[k::8]) for k in (2, 3, 4)) < count, "POLYLIST vertex index")
+            report.expect(max(max(mesh.polys[k::4]) for k in (1, 2, 3)) < count, "POLYLIST vertex index")
 
 
 def check(files):

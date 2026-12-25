@@ -12,7 +12,9 @@ Examples of number ranges: 0xb5 + rally (names), 0xbf + 10 * rally + stage (stag
 
 - `File::ReadLine` skips empty lines: an empty text cannot be written, and an added blank line does no harm.
 - The files of the disc have 410 lines and do not work with 1.01. The patch brings 419.
-- `g_texts[i]` is left as it was when a line is missing; the game then uses a null pointer. A port should give an empty text.
+- With fewer than 419 lines, or a last line without a line end, the game hangs while reading ([bzf.md](bzf.md)); further lines are not read. A port should give an empty text.
+- A line may have 1023 characters at most; the game does not check this.
+- Program 1.00 reads 410 lines.
 
 ## data/language/credits.txt
 
@@ -21,4 +23,5 @@ the line. Flags `0` .. `3` choose one of four colours (`g_creditColors`, 0x50893
 ignored. Empty lines count.
 
 - A last line without LF is dropped.
+- The byte after a backslash is never shown, so a backslash cannot be written. Flags hold until the end of the line.
 - The line buffer has 256 bytes and the flag buffer 16. Neither is checked.

@@ -1,6 +1,6 @@
 # Text configuration files
 
-Purpose: all numbers and names of the game that are not models, sounds or tables. Extensions: `.ini`, `.txt`, `.snd`.
+Purpose: all numbers and names of the game that are not models, sounds or tables. Extensions: `.ini`, `.txt`, `.snd`; not the texts in `data/language/*.txt`.
 This page describes the grammar and the checksum. The keys of every file are in [config-keys.md](config-keys.md).
 Reader: `tools/formats/ini.py` (grammar, checksum) and `ini_keys.py` (the key tables, generated from the `ConfigKey` arrays in `src/`).
 
@@ -21,15 +21,21 @@ Reader: `tools/formats/ini.py` (grammar, checksum) and `ini_keys.py` (the key ta
     Vector = {1.0, 2.0, 3.0};
 
 - Separators are space, tab, CR, LF, comma and both braces. Braces and commas are decoration: `{1.0 2.0}` means the same.
-- `;` ends a statement. A `#` also ends the statement that was begun. A last statement without `;` or `#` is dropped without a message.
-- The `=` must stand alone, with a separator on both sides. `Key=1;` is an error.
+- `;` and `#` count **inside quotation marks too**: a text cannot contain them ("missing string"). A line end inside a text belongs to it.
+- `;` ends a statement. A `#` also ends the statement that was begun. A last statement without `;` or `#` is dropped without a message
+  (surfacesounds/snow.ini and snowbank.ini have one).
+- The `=` must stand alone, with a separator on both sides. `Key=1;` and `Key =1;` are errors.
 - Keys are compared with case. Text is the part between the first two quotation marks.
 - int is `atoi`, float is `atof`: reading stops at the first wrong character, so `1.0.` is 1.0 (this occurs in 18 shipped files).
 - Words after the needed ones are ignored.
+- The type comes from the key table, not from the file: `1` for a float key is 1.0. No range is checked.
 - Unknown keys, a missing value and, with `requireAll`, a missing key throw. Every caller passes `requireAll`, so **no key has a default**.
 - A key that occurs twice keeps the last value. This does not occur in the shipped files.
 
 Limits: the statement buffer has 1024 bytes and the word buffer 256. The program does not check either.
+
+Messages: "missing variable name", "missing '='", "missing integer value", "missing float value", "missing string", "unknown variable", "missing variable",
+"storage file not found". They end the program.
 
 ## Checksum
 
@@ -49,3 +55,8 @@ A wrong checksum in a network game throws. Otherwise the game goes on with `g_da
 
 - Keep the dropped last statement and the `atof` rule, or correct the few files. Stop on overlong statements.
 - A changed car file breaks the checksum. A port that lets people edit cars needs its own rule for records and network games.
+
+## Differences between the versions
+
+The grammar and the checksum are the same. Program 1.01 needs more keys in three menu files. The patch brings them under a new path, `data/extras/mainmenu.ini`,
+`racemenu.ini` and `soundmenu.ini` (in `Data/extras.bzf`); the old ones stay unused in `Data/menu.bzf`. It also adds `data/settings/input.ini`.
