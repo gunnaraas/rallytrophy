@@ -303,3 +303,32 @@ Moved unchanged from the comment above the function.
 // (1419), none before. Tried in grids: 280 forms of the three sections, 80 of one
 // helper for them (far worse), 72 without the locals: none meets both.
 ```
+
+## 0x4701b0 BuildColourLuts: BuildLut (resolved in iteration 358)
+
+Moved from src/parallel_shadow.cpp on 2026-12-25 (iteration 358); the three loops are written out now.
+
+```cpp
+// One colour table: the light-falloff curve of one channel (`dim` = 0.9 * channel) sampled at i / 255, zero beyond
+// 1 - channel; a black channel clears the table.
+// fakematch: `c` and `i` are the caller's locals passed by reference: the original keeps one channel
+// copy and one loop counter for all three tables (function-scope variables, most likely three written-out loops),
+// while `limit` is local to each loop.
+static __forceinline void BuildLut(BYTE* lut, const float& channel, float dim, float& c, int& i)
+{
+    float limit;
+    c = channel;
+    if (channel == 0.0f) {
+        memset(lut, 0, 256);
+        return;
+    }
+    limit = 1.0f - channel;
+    for (i = 0; i < 256; i++) {
+        float f = (float)i * (1.0f / 255.0f);
+        if (f > limit)
+            lut[i] = 0;
+        else
+            lut[i] = (BYTE)FloatToInt((dim / (f + c) - dim) * 255.0f);
+    }
+}
+```

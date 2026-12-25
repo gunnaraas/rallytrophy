@@ -12820,3 +12820,10 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - **Function order of the normal link** (details in linking.md, iteration 356): the linker's own qsort, the old-form import libraries, std::queue for the speech and keyboard queues, the config entries as ordinary classes, `ReplayFiles::ReplayFiles()` named, nine dead stand-ins gone.
 - After the merge with 357 the counts were off again. Settled by cleanup: the second declaration of AnsiToWide (race.h) is gone; light.h no longer includes view_frustum.h (62 symbols), sky.h trace_ray.h (15), wheel.h cross_product.h (4), city_light.h effect_base.h (1): none of them used it; MusicSet is private to game.cpp (11); FormatOneDecimal has a header (3).
 - Worths for later: the language functions with the string conversions 32, but SnowFall is only exact with 0 to 4 symbols less in its headers now. LoadConfig is exact at residues 31 and 36.
+
+## Iteration 359 (2026-12-25, night)
+
+- **Hand-tuned spots, second round, car and effects files.** Plain code replaced the tuned text in the five SpawnCore functions, TraceNodeSweep's vector helpers and BuildColourLuts; SegmentInfo is one class with Vec3 members. 16 tag lines described code that is gone (analysis/history/).
+- **An accessor's value is a web of its own**, like a named local: it is loaded by itself and takes no turn of the eax / ecx / edx rotation; a member read inside the expression does.
+- An accessor that is ours and serves one place only for its bytes stays tagged: SegmentInfo::Length and SpringLength. Tested: CarSpring::Length() as a member serves ApplySuspensionForces but not CarInput::Update (1387 of 1393 bytes), so nothing independent speaks for it.
+- **Four spots steered without a tag** and have one now: three comma expressions in CarInput::Update and the volatile stores in Car::RebuildLights. Found by a search for volatile casts, comma expressions, `+ 0`, one-pass loops, `(float)(double)` and inlining pragmas; view_manager.cpp and ai_driver.cpp have more, to be handled with their files.

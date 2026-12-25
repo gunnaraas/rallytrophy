@@ -131,6 +131,7 @@ void Sky::AddLayer(const char* path, TextureCacheState* loader, float p0, float 
     layer.materialSources = 0xf;
     layer.colorOp = 4;
     layer.alphaOp = 1;
+    // 2026-12-25 (iteration 358): the word at 0x18 is srcBlend. `layer.srcBlend = 2;` (also through a Sprite& or a setter) lets the first parameter store go ahead: 35 bytes.
     SpriteStates(&layer)[2] = 2; // unk18; fakematch: pins it ahead of the parameter stores (see above)
     layer.params[SkyParams::Scale] = p0;
     layer.params[SkyParams::AlphaExponent] = p1;

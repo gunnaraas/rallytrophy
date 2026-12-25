@@ -86,3 +86,12 @@ Moved unchanged from the comment above the function.
 // - Left then: the two x87 pops of the lon test come before the fcomp (the float conversion ends an expression; without it the
 //   compare is `fld k; fcompp`, or has a QWORD constant), and operand-order ties that move with the symbol numbers.
 ```
+
+## include/wheel.h: RawMatrix as a derived struct (unified in iteration 232)
+
+Moved from include/wheel.h on 2026-12-25 (iteration 358).
+
+// fakematch: 2026-12-15 (iteration 231 merge): RawMatrix and SceneTransform are one class in the original (0x4b5760 FromAxisAngle,
+// 0x4b55e0 Multiply act on the same 16 floats); the derived shape is chosen because the typedef (methods moved onto
+// SceneTransform) flips FUN_004a2440, LoadSlot, SnowFall and LoadConfig (declaration-count reactors). Unify when a real residue is found.
+// 2026-12-15 (iteration 232): unified: RawMatrix is SceneTransform, which declares the four methods below (include/scene_object.h). Old text:

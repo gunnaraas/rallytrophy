@@ -627,6 +627,7 @@ void Car::RebuildLights()
     // across the calls, so they read it through a volatile reference (the old CarDamageView's `bodyV` union member did the same).
     // fakematch (resolved 2026-12-24, iteration 340): a plain reference to Car::body is enough, the volatile is gone. Previous line: commit 2e8ec187.
     CarBody* const& attachBody = body;
+    // fakematch: 2026-12-25 (iteration 359, untagged until now): the volatile stores of `broken` below; with plain stores 24 of 421 bytes differ.
     noFrontLight = 0;
     ModelObject** g = &glow[5];
     LightRec* l = lightFrontLeft;

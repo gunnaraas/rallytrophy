@@ -1261,10 +1261,7 @@ void Car::LoadWipers(const std::string& dir)
 // An effect attached to the car body (non-virtual 0x4b2b30).
 // 2026-12-24 (iteration 336): J_Effect::SetParent was SceneNode::AttachTo. Previous lines: commit f36ec135.
 
-// Directory copy for the rain loader. Force the normal cleanup inline while retaining
-// a real destructor for exception unwinding (matches the folded string dtor at 0x430720).
-// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
+// 2026-12-25 (iteration 358): the tag lines of the stand-in are in analysis/history/car_animation.md.
 // 2026-12-24 (iteration 336): J_Path2 is a real std::string now. Previous lines: commit f36ec135.
 
 // original: FUN_004560a0 (thiscall, loads rain_drop.bmf: the windscreen rain and the body rain)

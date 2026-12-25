@@ -72,14 +72,7 @@ public:
 
 // 2026-12-25 (iteration 355): IV (with Scale and ScaleBy) and FV3 were the Vec3. Previous lines: commit de751bd2.
 
-// fakematch: 2026-12-15 (iteration 217): PlainMat4 is unused since CarBody::world became SceneNode::world; retiring it (-9 symbols in every TU)
-// flips LoadConfig 0x411600 (the symbol-count tie of iteration 199, 6 bytes), so the declaration stays.
-// 2026-12-15 (iteration 232): retired (unused); the reactors it held are settled with real declarations (NOTES iteration 232). Old text:
-#if 0
-struct PlainMat4 {                      // 4x4 float matrix without constructor or destructor
-    float m[16];
-};
-#endif
+// 2026-12-25 (iteration 358): the retired PlainMat4 and its tag line are in analysis/history/car_body.md.
 
 // 2026-12-15 (iteration 217): Mat4 is SceneTransform (include/scene_object.h): CarBody::rot (0x20) is SceneNode::local, and Mul 0x4b5490 sits
 // in the matrix TU (src/unk_4b5360.cpp) next to SceneTransform::Multiply 0x4b55e0. Old text:

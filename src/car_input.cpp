@@ -370,11 +370,13 @@ Car* car = carPtr;
             } else if (w < 0) {
                 w = 0;
             }
+            // fakematch: 2026-12-25 (iteration 359, untagged until now): the comma makes the value a copy of its own; without it 776 of 1393 bytes differ and 3 are missing.
             float x = (0, car->spring[1].length);
             float lateral = (car->spring[1].rest - x) * car->spring[1].springConst;
             if (BITS(x) < BITS(car->spring[1].limit)) {
                 lateral += (car->spring[1].limit - x) * car->spring[1].bumperConst;
             }
+            // fakematch: 2026-12-25 (iteration 359, untagged until now): the comma makes the value a copy of its own; without it 726 of 1393 bytes differ and 3 are missing.
             float y = (0, car->spring[0].length);
             float lateral2 = (car->spring[0].rest - y) * car->spring[0].springConst;
             if (BITS(y) < BITS(car->spring[0].limit)) {
@@ -494,6 +496,7 @@ Car* car = carPtr;
         handbrake = 1.0f;
     }
     if (steerAnalog) {
+        // fakematch: 2026-12-25 (iteration 359, untagged until now): the comma makes the value a copy of its own; without it 22 of 1393 bytes differ.
         car->steerAnalog = (0, steering);
         car->analog = 1;
     } else {

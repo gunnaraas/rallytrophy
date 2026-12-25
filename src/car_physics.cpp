@@ -699,10 +699,11 @@ inline float W6_Rd(const float* p) { return *p; }
 // (fld [eax]; fadd torque.x) as the original does; the plain form commutes that one add.
 // 2026-12-24 (iteration 337): W6_AddTorque is gone: `torque += CrossProduct(...)` with the force added the same way. Previous lines: commit f36ec135.
 
-// Anti-roll term of an axle: (length a - length b) * rate.
-// fakematch: the u/t copies give the original's fld a; fld b; fxch; fsub pair; the multiply inside the helper
-// fixes the preheader interleave (ApplySuspensionForces).
-static inline float W6_Roll(float a, float b, const float& rate) { float u = a; float t = b; return (u - t) * rate; }
+// 2026-12-25 (iteration 358): the anti-roll terms read the lengths through this accessor (was the helper W6_Roll with two copies, tagged; text in analysis/history/car_physics.md):
+// an accessor's value is a web of its own, so both lengths are loaded before the subtraction. ApplySuspensionForces.
+// fakematch: 2026-12-25 (iteration 359): the accessor is ours and used here only, for the two loads. As CarSpring::Length() it serves this function as well, but not
+// CarInput::Update, which reads the same member (1387 of 1393 bytes), so nothing else speaks for it.
+static inline float SpringLength(const CarSpring& s) { return s.length; }
 
 
 // ---- W7 helpers ----
@@ -1428,6 +1429,7 @@ void Car::PhysicsStep(float dt)
     float weight = b->mass * 9.81f;
     Vec3 gravity(0.0f, -weight, 0.0f);
     float rate = this->invDt; // fakematch: temp copies give the fld/fstp stores
+    // 2026-12-25 (iteration 358): without the copy one commuted add stays (gravity * 0.5f, 6 bytes): an inline setter with both values, `b->force += f` in W5_AddForceAt and `downForce = b->Up()`.
     // fakematch (resolved 2026-12-24, iteration 340): step, a copy of dt, is gone. Previous lines: commit 2e8ec187.
     g_physicsStep = this->dt;
     g_physicsRate = rate;
@@ -1561,15 +1563,15 @@ void Car::PhysicsStep(float dt)
 // Per wheel: spring force + anti-roll term, applied to the body force and (arm x force) torque.
 // Exact. The spring record is a compiler IV through W6_Spring* (the if/else damping products base it at vel), a
 // per-wheel `last` output pointer sits at the loop top (latch order), each asm transform has its own operand block,
-// and the anti-roll/torque helpers carry the tagged steering. The W6_XFORM macros are inline assembly (to convert).
+// and the anti-roll lengths come through an accessor. The W6_XFORM macros are inline assembly (to convert).
 // History: analysis/history/car_physics.md
 void Car::ApplySuspensionForces()
 {
     Car* c = this;
     // 2026-12-24 (iteration 337): on the real CarBody (was a WheelBody view), force and torque through Vec3's operators. Previous lines: commit f36ec135.
     CarBody* body = c->body;
-    float front = W6_Roll(c->spring[1].length, c->spring[0].length, c->frontRollBar[c->setup[2]]);
-    float rear = W6_Roll(c->spring[2].length, c->spring[3].length, c->rearRollBar[c->setup[2]]);
+    float front = (SpringLength(c->spring[1]) - SpringLength(c->spring[0])) * c->frontRollBar[c->setup[2]];
+    float rear = (SpringLength(c->spring[2]) - SpringLength(c->spring[3])) * c->rearRollBar[c->setup[2]];
     float arb[4];
     arb[0] = front;
     arb[1] = -front;

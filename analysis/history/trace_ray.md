@@ -115,3 +115,55 @@ Moved unchanged from the comment above the function.
 // is coloured after the chunk (156). With a separate loop counter the count is a short web (224 to 280) and gets ecx, the list's data eax. Still open: the records' begin
 // must find edx taken by the chunk. Best form, 27 bytes and all x87 events equal, not merged: analysis/leads/TraceNodeSweep-count-first.cpp.txt.
 ```
+
+## 0x4bb170 SegmentInfo::Update: the tagged form (resolved in iteration 358)
+
+Moved from src/trace_ray.cpp on 2026-12-25 (iteration 358). Resolved by Vec3 members, `dir *= 1.0f / Length();` with the length through an accessor, and one DotZYX.
+
+```cpp
+// Copies one 3-float vector through pointers; VC6 keeps the stores (a plain member copy gets folded into the subtract).
+static __forceinline void CopyVec3(float* d, const float* s)
+{
+    d[0] = s[0];
+    d[1] = s[1];
+    d[2] = s[2];
+}
+
+// Scale a vector in place / dot product with the operand order of the original (see Update).
+static __forceinline void Scale3(float* v, float s)
+{
+    v[0] *= s;
+    v[1] *= s;
+    v[2] *= s;
+}
+
+static __forceinline float Dot3(const float* p, const float* q)
+{
+    return p[2] * q[2] + p[1] * q[1] + p[0] * q[0];
+}
+
+// FUNCTION: RALLYTROPHY 0x4bb170
+// Segment b-a, its length and unit direction, and the plane distance of a along it.
+// Exact: dir[1]/dir[2] are stored after len and scaled through Scale3, so dir is re-read from memory; Dot3(a, dir)
+// gives the a*dir operand order.
+// fakematch: `*p + 0` is the only form that makes VC6 emit `fld len; fdivr 1.0f` instead of `fld 1.0f; fdiv len`.
+// 2026-12-09 iteration 114: tried plain 1.0f/len, const& Scale3, Len3 helper, Div3/Recip helpers, `this` alias (size ok,
+// but fdiv not fdivr), int/double literals: none give fdivr; `*(len*1.0f)` is equally steering.
+// History: analysis/history/light.md
+void SegmentInfo::Update()
+{
+    CopyVec3(diff, end);
+    float x = diff[0] - start[0];
+    diff[0] = x;
+    float y = diff[1] - start[1], z = diff[2] - start[2];
+    diff[1] = y;
+    diff[2] = z;
+    len = (float)sqrt(diff[2] * diff[2] + diff[1] * diff[1] + diff[0] * diff[0]);
+    dir[0] = x;
+    dir[1] = y;
+    dir[2] = z;
+    float* p = &len; // fakematch: len read through a pointer so VC6 reloads it for the reciprocal
+    Scale3(dir, 1.0f / (*p + 0)); // fakematch: see above
+    dist = Dot3(start, dir);
+}
+```

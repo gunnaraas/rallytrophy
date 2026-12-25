@@ -38,10 +38,8 @@ struct RawMatrix {
     float m[16];
 };
 #endif
-// fakematch: 2026-12-15 (iteration 231 merge): RawMatrix and SceneTransform are one class in the original (0x4b5760 FromAxisAngle,
-// 0x4b55e0 Multiply act on the same 16 floats); the derived shape is chosen because the typedef (methods moved onto
-// SceneTransform) flips FUN_004a2440, LoadSlot, SnowFall and LoadConfig (declaration-count reactors). Unify when a real residue is found.
-// 2026-12-15 (iteration 232): unified: RawMatrix is SceneTransform, which declares the four methods below (include/scene_object.h). Old text:
+// 2026-12-15 (iteration 232): RawMatrix is SceneTransform, which declares its four methods (include/scene_object.h). 2026-12-25 (iteration 358): the old struct and its tag
+// line are in analysis/history/wheel.md.
 typedef SceneTransform RawMatrix;
 #if 0
 struct RawMatrix : SceneTransform {

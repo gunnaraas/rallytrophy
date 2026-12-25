@@ -18,35 +18,7 @@
 
 // 2026-12-24 (iteration 341): the unused helper CopyV (a Vec3 through int registers) is gone. Previous lines: commit a8c87605.
 
-// 2026-12-19 (iteration 276): the source is the SceneNode (its local matrix 0x20, position 0x14); the struct below reads
-// c->local.m[] where it read c->matrix (LightSource view, include/unk_46eec0.h). Old struct (previous commit bed2c18):
-#if 0
-// fakematch: the volatile stores keep the three translation stores the original overwrites (16 sequential
-// load/store pairs, then position x/y on top); a plain copy lets VC6 drop them.
-struct TmpLV : public SceneTransform {
-    TmpLV(LightSource* c) {
-        m[0] = c->matrix.m[0];
-        m[1] = c->matrix.m[1];
-        m[2] = c->matrix.m[2];
-        m[3] = c->matrix.m[3];
-        m[4] = c->matrix.m[4];
-        m[5] = c->matrix.m[5];
-        m[6] = c->matrix.m[6];
-        m[7] = c->matrix.m[7];
-        m[8] = c->matrix.m[8];
-        m[9] = c->matrix.m[9];
-        m[10] = c->matrix.m[10];
-        m[11] = c->matrix.m[11];
-        *(volatile float*)&m[12] = c->matrix.translation.x;
-        *(volatile float*)&m[13] = c->matrix.translation.y;
-        *(volatile float*)&m[14] = c->matrix.translation.z;
-        *(volatile float*)&m[15] = c->matrix.w;
-        m[12] = c->position.x;
-        *(volatile float*)&m[13] = c->position.y;
-    }
-};
-
-#endif
+// 2026-12-25 (iteration 358): the old structs and the constructor on the LightSource view, with their tag lines, are in analysis/history/city_light.md.
 // fakematch: the volatile stores keep the three translation stores the original overwrites (16 sequential
 // load/store pairs, then position x/y on top); a plain copy lets VC6 drop them.
 struct ParentMatrix : public SceneTransform {
@@ -145,58 +117,6 @@ CityLight::CityLight(SceneNode* source, TextureCacheState* loader, Sprite* glowS
     corner[3] -= right * 1.5f;
 }
 
-// 2026-12-19 (iteration 276): the constructor on the SceneNode (kind / unk8 = type / id, matrix = local, position14 = position,
-// bounds = boundsA's c / d / e / flags, Name() = name, the source's child = its parent). Old definition (previous commit bed2c18):
-#if 0
-CityLight::CityLight(LightSource* source, TextureCacheState* loader, Sprite* glowSprite, Sprite* flareSprite)
-{
-    unk8 = 0;
-    Name() = source->Name();
-    const LightMatrix* sm = &source->matrix;
-    glow = glowSprite;
-    flare = flareSprite;
-    matrix = *sm;
-    matrix.translation.x = source->position.x;
-    // fakematch: the int copy of y and the volatile kind store pin `kind = 5` between the y load and store
-    // (plain forms or Point3::Set move it and flip a corner fld/fadd order, 6-38 B).
-    int ty = *(int*)&source->position.y;
-    *(volatile int*)&kind = 5;
-    *(int*)&matrix.translation.y = ty;
-    matrix.translation.z = source->position.z;
-    LightSource* child = source->child;
-    if (child) {
-        TmpLV tmp(child);
-        tmp.m[14] = child->position.z;
-        ((SceneTransform*)&matrix)->Multiply(&tmp);
-    }
-    position14.Set(matrix.translation);
-    matrix.translation.Clear();
-    bounds.SetSphere(3.0f);
-    bounds.Enable();
-    if (loader) {
-        if (glow && glow->texture == 0) {
-            glow->texture = loader->Load("data/global/flares/cityglow.tga", 0x40);
-        }
-        if (flare && flare->texture == 0) {
-            flare->texture = loader->Load("data/global/flares/cityflare.tga", 0x40);
-        }
-    }
-    exponent = 1.0f;
-    scale = 1.0f;
-    size = 1.5f;
-    bias = 0;
-    ScenePoint up = *(ScenePoint*)&matrix.m[4];
-    ScenePoint right = *(ScenePoint*)&matrix.m[0];
-    corner[0] = up * -0.75f;
-    corner[3] = up * -0.75f;
-    corner[1] = up * 0.75f;
-    corner[2] = up * 0.75f;
-    corner[0] += right * 1.5f;
-    corner[1] += right * 1.5f;
-    corner[2] -= right * 1.5f;
-    corner[3] -= right * 1.5f;
-}
-#endif
 
 // FUNCTION: RALLYTROPHY 0x46f2e0
 // SYMBOL: ??_GCityLight@@UAEPAXI@Z
