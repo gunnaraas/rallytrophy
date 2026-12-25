@@ -10,3 +10,12 @@ Matched 2026-11-11: title colour through the inline SetColorObj(Color(...)) sett
 The mouse test is two ifs, each with its own `clicked = 1` (VC6 merges them); that extra reference orders the
 clicked/sy slots.
 original: FUN_00427c10 (thiscall; one frame loop of the screen)
+
+## Retired fakematch tags (2026-12-25 (iteration 357); previous code: commit c18448e0)
+
+std::string stand-ins (all retired since):
+
+```
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
+```

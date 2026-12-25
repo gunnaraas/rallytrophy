@@ -144,11 +144,11 @@ void SoundMenu::Setup(Game* game)
     labels[0].text = GetText(2);
     labels[1].text = GetText(1);
     float y = SMA_SetupListY * ys;
-    float x = SMA_SetupListX * xs;
-    float step = SMA_SetupStep * ys;
     for (int i = 0; i < 7; i++) {
-        items[i].SetPos(x, y);
-        y += step;
+        items[i].unk20 = -1;
+        items[i].SetX(SMA_SetupListX * xs);
+        items[i].y = y;
+        y += SMA_SetupStep * ys;
     }
     Begin(game);
     items[6].y = SMA_SetupBackY * ys;

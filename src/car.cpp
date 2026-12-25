@@ -356,6 +356,7 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
     // in front would do the same.
     // 2026-12-24 (iteration 348): with the row constructors `dir += "/";` needs 154 nodes less elsewhere (at most 34355 before the path append). Tried with helpers simplified:
     // the calls and sizes are then right, but this operand order and two in the path append are not (4 bytes, all 139 combinations of the simpler helpers).
+    // 2026-12-25 (iteration 357): with Light::SetColor below, `dir += "/";` runs over the inline total instead (13626 bytes).
     int slash = strlen("/");
     AddText(dir, "/", slash);
     LoadCarIni((dir + "car.ini").c_str(), g_carIniChecksums[b - 1]);
@@ -634,15 +635,13 @@ Car::Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g)
         skid[i].SetQuality(effectDetail);
     }
     SpotLight* so = new SpotLight;
-    Set3f(&so->color.x, driveLightColor.x, driveLightColor.y, driveLightColor.z);
+    so->SetColor(driveLightColor.x, driveLightColor.y, driveLightColor.z);
     Set4f(&so->color.x, 1.0f, 1.0f, 0.85f, 0.0f);
     so->intensity = 1.0f;
     so->lightMask = ~(1 << g_carsCreated) & 0x7f;
     driveLight = so;
-    // fakematch: 2026-12-23 (iteration 325): color134 is the fourth float of the colour (as in Set4f). Written through a pointer to the colour, the store
-    // gets an alias edge from Set4f's fourth store, which the original's order needs. Previous line: `so->color134 = 0;` (commit f872774b).
-    float* tint = &so->color.x;
-    tint[3] = 0;
+    // 2026-12-25 (iteration 357): a plain member store, with the first colour set by Light::SetColor (name ours). Previous lines: analysis/history/car.md.
+    so->colorAlpha = 0;
     so->range = 150.0f;
     so->theta = 0.08726646751f;
     so->phi = 1.04719758034f;

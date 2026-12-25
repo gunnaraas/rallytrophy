@@ -102,3 +102,72 @@ Was: NONMATCHING: bytes match, but the quad right/bottom sums load the wrong glo
 // 2026-12-09 (rung 2, ~90 compiles): 4156 -> 4116 bytes (orig 4128), insdiff --norm 261 -> 115. Levers: `int ret = 1; if (...) { ret = -1; Play(2); } return ret;` (tail shape as original: eax=1 before the branch, esi=-1); `K15 * sy` / `K48 * sy` constants in the tail loop (the literals were hoisted out of the loop as 15*sy/48*sy, the original recomputes them per pass; this was the size gap); ia/ib block and the 0.75 scale block read the cached `text` (edi, as original) instead of m_game->text (the avail Print and 0x71 block stay on m_game->text: `text` there gives 422 lines). Tried, no gain: drop xs/xa named floats (+70/+28 lines), Vec2 one before/after rc/SetColorObj, if/else colour select in case 2 (457), literal K575/K798 Print args, float or DWORD ia/ib, ib read via other renderer. Open: case 1 spinner passes `Color c` (extra EH state 0xe, orig has none; `*(Color*)&DAT_00508c08` removes it: 103 lines but pun, size 4104), ib is read before the text2 colour store (orig after), row-loop head (rc/one stores, y/x slots 0x18/0x14 vs 0x14/0x10), frame 0xd4 vs 0xcc.
 // 2026-12-09 (rung 3b, iteration 119, ~80 compiles): insdiff --norm 115 -> 46, size 4116 -> 4128 (exact). Kept: row-string appends via AppendCopy (the char_traits::copy form: whole two-append hunk identical), `Color rc; Vec2 one; rc = Color(...)` (default-then-override: state 0xc and rc store as original), case 2 tail as if (!selected) / else with one SetColorObj per arm (the original's duplicated store+jmp tails), DAT_00508c08 declared as a Color object so the spinner argument is passed without a temporary (no extra EH state 0xe; Color(DAT_00508c08.value) for SetColorObj), SetScale for the 0.75 pair (tail block identical). Open: `one` stores are hoisted above the colour select (orig: after the rc store), ia/ib are loaded into esi/ebx early (orig: edx then eax after the colour stores; volatile ia/ib and reordering the reads do not move them), avail Print wants `text` (edi) but `text` there flips text/zero registers (ranking: every text reference added flips edi/ebx; removing one elsewhere costs a load), case 3 Print arg order. Tried, no gain: x/xs/xa reuse of the shared x, r4/y/x declaration scope and order, if/else with Color temporaries, ternary of Color temporaries (+72 bytes), zero-store padding (exitFlag = 0; done = 0), SetScale pairs elsewhere to cut `text` references.
 // 2026-12-13 (iteration 134, rung 3b, ~20 compiles): EXACT. Levers: duplicated `one.x/one.y` stores in both arms of an if/else colour select (with `Color rc; Vec2 one;` default-constructed: state 0xc before the branch; the single-tail form was loop-invariant and hoisted to the preheader), float ia/ib with the two colour stores before the reads (ia/ib block and avail Print identical), avail Print through `text` (edi), text2 = m_game->rankText (no raw offset), one `r4` counter for both row loops (lever o: slot order delta/r4, x, y, sx, sa as original; 60 -> 0 bytes). reloccheck: the title Print reads KTitleX/KTitleY static consts (literals swap the fld/fmul operands and the pool has a second 54.0f). Tried: `one = Vec2(1,1)` (541 lines), chained `one.x = one.y` (y stored first), volatile one stores (stores move above the s0 ctor), one.x/one.y as Print scales or through a reference (no change), ib read after the scaleX store / plain DWORD colour stores (ib still hoisted).
+
+## Retired fakematch tags (2026-12-25 (iteration 357); previous code: commit c18448e0)
+
+CarSelectMenu::DrawPhoto 0x423670:
+
+```
+// fakematch: 2026-12-24 (iteration 341): pos[2].x and pos[3].y are stored as the dword of a float variable. Best natural form: plain floats,
+// `pos[2].x = pos[1].x = right;` (812 of 836 bytes, 323 differ); reference parameters, Vec2 corners and a corner helper are no closer.
+```
+
+CarSelectMenu::DrawBook 0x4239c0:
+
+```
+// fakematch: 2026-12-24 (iteration 341): pos[2].x and pos[3].y are stored as the dword of a float variable. Best natural form: plain floats,
+// `pos[2].x = pos[1].x = right;` (442 of 454 bytes, 137 differ); reference parameters, Vec2 corners and a corner helper are no closer.
+```
+
+DrawPhoto, the corners:
+
+```
+        pos[0].x = x = kPhotoX * g_screenScale.x;
+        pos[0].y = y = kPhotoY * g_screenScale.y;
+        c = (kPhotoX + 417.0f) * g_screenScale.x;
+        ic = *(int*)&c;
+        pos[1].x = c; *(int*)&pos[2].x = ic;
+        pos[1].y = y;
+        d = (kPhotoY + 256.0f) * g_screenScale.y;
+        id = *(int*)&d;
+        pos[2].y = d; *(int*)&pos[3].y = id;
+        pos[3].x = x;
+```
+
+DrawBook, the corners:
+
+```
+    float x, y;
+    pos[0].x = x = kBookX * g_screenScale.x;
+    pos[0].y = y = kBookY * g_screenScale.y;
+    float c = (kBookX + 512.0f) * g_screenScale.x;
+    int ic = *(int*)&c;
+    pos[1].x = c; *(int*)&pos[2].x = ic;
+    pos[1].y = y;
+    float d = (kBookY + 256.0f) * g_screenScale.y;
+    int id = *(int*)&d;
+    pos[2].y = d; *(int*)&pos[3].y = id;
+    pos[3].x = x;
+```
+
+std::string stand-ins (all retired since):
+
+```
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
+```
+
+CarSelectMenu::Frame 0x421fa0, the text scale:
+
+```
+                // fakematch: the (1, 1) stores are written in both arms so VC6 does not hoist them out of the loop
+```
+
+std::string stand-ins (all retired since):
+
+```
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
+```

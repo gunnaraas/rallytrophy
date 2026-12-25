@@ -28,6 +28,7 @@
 #include "car.h"
 #include "game.h"
 #include "bink_video.h"
+#include "fpu_control.h"
 
 // 2026-12-25 (iteration 354): private to this file; were in include/rallytrophy.h. Previous lines: commit 136fa465.
 struct AdapterEntry { // 0x14 bytes; array at DAT_0056b968

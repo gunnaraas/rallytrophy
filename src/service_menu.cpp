@@ -43,7 +43,7 @@ int SMH_PartSprite[7] = {1, 2, 3, 4, 5, 6, 7};  // 0x4f9d0c
 int G_values[5] = { 135, 136, 137, 138, 139 };  // 0x4f9d28
 int G_left[5] = { 0, 140, 142, 144, 146 };  // 0x4f9d3c
 int G_right[5] = { 0, 141, 143, 145, 147 };  // 0x4f9d50
-ConfigKey g_rallyInfoKeys[66] = {   // 0x4f9d68
+ConfigKey g_rallyInfoKeys[66] = {   // 0x4f9d68: info.ini keys
     { "NumberOfStages", CONFIG_INT },
     { "NumberOfNoviceStages", CONFIG_INT },
     { "NumberOfIntermediateStages", CONFIG_INT },

@@ -74,3 +74,39 @@ Pass 1 2026-11-13: `r == 0` in the k loop became `info == rally` (r no longer ou
 Iteration 80 (2026-12-08): size gap closed, 4672 -> 4683: the counter step is `r1 = r + 1` (shared with the _itoa argument, kept in a slot) and `r = r1` at the end of the body instead of r++; 2932 -> 2468 differing bytes. Left: original has r in ebp (xor ebp,ebp before the loop, reloaded at the top) and info in esi, mine swaps them (r1 adds weight to r); frame 0x14c vs 0x150, ebp pushed lazily. ~58 variants: info/r/r1 declaration order and position, while/do-while, ri copy, r1 in name/desc/k-loop (all three flip r to ebp but r1 then takes esi), stageBase hoist, rally[r] forms, r=r1 placement: none better. NOT MERGED (merge review 2026-12-08): `r = r1` at the loop end is a duplicate-variable step, steering in a non-exact function; recorded as a lead for when the rest matches.
 Iteration 99 rung 2 (2026-12-09): size gap closed 4672 -> 4683 and insdiff --norm 72 -> 0 (differing bytes 2932 -> 48, all [esp+X] slot numbers): the time text digits as named locals `int d = t / 10 % 10; int cs = t & 1;` (t then lands in ebp and the string pointer in ebx like the original, which also frees the `r == 0` test: the k==5 check is back to `r == 0`). Left: the original keeps t/d digit temps in slots 0x20/0x24 (below k), mine puts d and cs in the shared slot area; ~100 compiles + 2026-12-09 /FAs pass (~25 more: own `{}` block around the appends, cs in its own block, cs/d order and declaration before t, unsigned types, t = cs): /FAs shows cs shares slot -308 with the inline string-length temp n$62957 and amount1 while the original has two separate slots at -332/-328 above k (k at -324, ours -328); d is register-only. No variant moves cs; scopes of d/cs (function, r loop, k loop), order, char/const types, t &= 1, r1 forms, reference to the time string (worse).
 Iteration 100 (2026-12-09): EXACT (48 -> 0 differing bytes, 1 compile). A per-slot access list (original vs ours, by esp depth) showed the cs slot also holds type1/type2 in the original but amount1 in ours; one type/amount pair for both surfaces swaps them and the whole frame falls into place.
+
+## Retired fakematch tags (2026-12-25 (iteration 357); previous code: commit c18448e0)
+
+std::string stand-ins (all retired since):
+
+```
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
+```
+
+TrackSelectMenu::DrawTrackBook 0x445c90:
+
+```
+// The separate right/bottom temporaries and GPR bit copies preserve the target's shared-coordinate stores; the UV
+// assignments follow the target's store sequence.
+```
+
+DrawTrackBook:
+
+```
+// fakematch: 2026-12-24 (iteration 341): pos[2].x and pos[3].y are stored as the dword of a float variable. Best natural form: plain floats,
+// `pos[2].x = pos[1].x = right;` (422 of 434 bytes, 140 differ); reference parameters, Vec2 corners and a corner helper are no closer.
+```
+
+DrawTrackBook, the corners:
+
+```
+    float right = (kBookX + 512.0f) * g_screenScale.x;
+    pos[1].x = right;
+    *(DWORD*)&pos[2].x = *(DWORD*)&right;
+    pos[1].y = g_screenScale.y * kBookY;
+    float bottom = (kBookY + 256.0f) * g_screenScale.y;
+    pos[2].y = bottom;
+    *(DWORD*)&pos[3].y = *(DWORD*)&bottom;
+    pos[3].x = g_screenScale.x * kBookX;
+```

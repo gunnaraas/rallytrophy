@@ -12,6 +12,13 @@
 #include <stdlib.h>
 #include <stddef.h>
 
+// 2026-12-25 (iteration 357): private to this file; was in include/car_sounds.h. Previous lines: commit 6ddca828.
+// The body velocity with the second speed sound's length: (y*y + z*z) + x*x.
+// LEAD (2026-12-25, iteration 355): Vec3::Length() here is 6 of 4039 bytes off in Car::UpdateSounds (the order of the sum).
+struct SoundVelocity : Vec3 {
+    float LengthYZX() const { return (float)sqrt((y * y + z * z) + x * x); }
+};
+
 float SoundRangeFade(float x, const SoundRange* r, float fade, int lowSide, int highSide); // 0x468410
 float SoundVolumeCurve(float x, const SampleHolder* c);   // 0x4684b0
 float SoundPitchCurve(float x, const SampleHolder* c);   // 0x468500

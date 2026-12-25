@@ -37,3 +37,11 @@ original: FUN_0044c580
 Matches (2026-11-15): two Print calls (if/else on the record name, not a ternary argument), y loaded before x,
 `int sel = (i == m_selected)` computed before `Color col` is constructed.
 original: FUN_0044cfb0 (vtable slot 3, Draw)
+
+## Retired fakematch tags (2026-12-25 (iteration 357); previous code: commit c18448e0)
+
+include/replay_menu.h, MenuScreen::HitTest (in `#if 0` since):
+
+```
+// fakematch: 2026-12-15 (iteration 227): phantom (MenuScreen::HitTest 0x438f90) kept (to be replaced by a real residue): removing it flips FUN_004a2440 (declaration-count effect, winmain.cpp includes this header); SlotMenu\'s is gone.
+```

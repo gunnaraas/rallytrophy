@@ -181,3 +181,123 @@ Moved unchanged from the comment above the function.
 // Lead, not merged (a local used once): `SceneNode* node = e->node;` before Cell() in the loop over blockObjs gives the original's registers from there on.
 // 8682 / 4702 differing -> 8668 / 839, raw insdiff 560 -> 202. Previous lines: commit 56a4a7e1.
 ```
+
+## Retired fakematch tags (2026-12-25 (iteration 357); previous code: commit c18448e0)
+
+std::string stand-ins (all retired since):
+
+```
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
+```
+
+SetEnableAlpha, a free helper used by Stage::Stage:
+
+```
+// fakematch: 2026-12-23 (iteration 325): one use. The store has to go through the cache's own pointer: its alias edges put the stores before it ahead of
+// `push a` of the first _itoa in Stage::Stage, as in the original. Belongs into TextureCacheState (include/texture_cache.h) beside SetDetail.
+static inline void SetEnableAlpha(TextureCacheState& cache, int on) { cache.enableAlpha = on; }
+```
+
+Stage::Stage, the node of a grid entry:
+
+```
+        // fakematch: 2026-12-23 (iteration 325): a local used once. The original's scratch registers from here on need e->node as a value of its own.
+        SceneNode* node = e->node;
+        StageCell* cell = Cell(&node->ownBounds.center.x);
+```
+
+Stage::Stage, the bar of the collision models:
+
+```
+        // fakematch: 2026-12-24 (iteration 343): without SpanAt here the constructor's inline total is 34986 before the last c_str() (the limit is
+        // 35000; name.length() above, now of a real std::string, brought it to 35015).
+```
+
+Stage::~Stage 0x40ebc0:
+
+```
+    // fakematch: 2026-12-24 (iteration 343): the two tests supply inline-budget nodes (List::DeleteAll costs 14 nodes more than the old view); any 2 to 4 of the deletes do.
+    if (particleSprites[1]) {
+        delete particleSprites[1];
+    }
+    if (particleSprites[0]) {
+        delete particleSprites[0];
+    }
+```
+
+Stage::FillCells 0x40f390:
+
+```
+    // fakematch: 2026-12-23 (iteration 318): the original copies the margin as a word; a plain float copy (`float margin = DAT_004e13b4;`) means the same and differs in 1 byte.
+    int mbits = *(int*)&kCellMargin;
+    float margin = *(float*)&mbits;
+```
+
+Stage::FillCells 0x40f390, the diagonal:
+
+```
+    float ch = cellSize.z;
+    float cw = cellSize.x;
+    float s = ch * ch;
+    s += cw * cw;
+```
+
+Stage::RenderSky, the projection getters:
+
+```
+// fakematch: 2026-12-15 (iteration 234): the original reads the projection through float-returning accessors (the retired S6View's
+// Get124 / Get128 / Get12c: fld/fstp onto the argument slots); MirrorView (unk_481390.h) declares none, a header change there moves
+// the symbol-count reactors. Delete these when MirrorView gets its accessors.
+```
+
+include/stage.h, StRecord24 (retired):
+
+```
+// fakematch: 2026-12-19 (iteration 277): StRecord24 is unused (its only user, recs13a8, is std::vector<StageProp> since iteration 272;
+// the 0x4147a0 records are TrackPoint): retired; with StageScene::elasticity and Stage::bodyFriction / roughness / sparks typed it settles
+// the LoadConfig 0x411600 symbol-count tie (see NOTES iteration 277). Old line:
+```
+
+include/stage.h, StHitVec (retired in 323):
+
+```
+// (include/unk_40b560.h), whose own type as the member makes ~Stage inexact (74 insdiff lines). fakematch: StHitVec, which keeps ~Stage 0x40ebc0 exact.
+```
+
+Stage::Stage 0x40c9b0, two helpers that had a member of Vec3 (needed for both accessors above to fit the inline total of 35000):
+
+```
+static inline float SquaredLength3(const Vec3& v)
+{
+    float c = v.z, b = v.y, a = v.x;
+    return a * a + b * b + c * c;
+}
+static inline void Scale(Vec3& v, float k)
+{
+    v.x = k * v.x;
+    v.y = k * v.y;
+    v.z = k * v.z;
+}
+SquaredLength3(sunPosition) > 0.1f
+Scale(right, 1.0f / Length3(right));
+Scale(up, 1.0f / Length3(up));
+```
+
+Stage::~Stage 0x40ebc0, the helper of the ambient track:
+
+```
+static inline void ReleaseSample(const SoundSource* source)
+{
+    if (source) {
+        Sample* sample = source->sample;
+        g_soundSystem->ReleaseSample(sample);
+    }
+}
+```

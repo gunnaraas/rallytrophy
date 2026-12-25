@@ -17,3 +17,11 @@ original: FUN_0043df70
 ## 0x43f570 `void PlayerNameMenu::SetupLabels()`
 
 2026-12-04 rung 0: fixed relocation targets (1 site: A3_BACKY * scale)
+
+## Retired fakematch tags (2026-12-25 (iteration 357); previous code: commit c18448e0)
+
+include/player_name_menu.h, MenuScreen::HitTest (in `#if 0` since):
+
+```
+// fakematch: 2026-12-15 (iteration 227): phantom (MenuScreen::HitTest 0x438f90) kept (to be replaced by a real residue): removing it flips FUN_004a2440 (declaration-count effect, winmain.cpp includes this header); SlotMenu\'s is gone.
+```

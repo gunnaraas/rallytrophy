@@ -11,6 +11,23 @@
 
 #include "frustum_x87.h"
 
+// 2026-12-25 (iteration 357): private to this file; were in include/light.h. Previous lines: commit 6ddca828.
+struct SegmentInfo {
+    float diff[3];                     // 0x00
+    float start[3];                    // 0x0c
+    float end[3];                      // 0x18
+    float dir[3];                      // 0x24 (normalized b-a)
+    float dist;                        // 0x30
+    float len;                         // 0x34
+    void Update();                                  // original: FUN_004bb170
+};
+// The global at 0x581de8: its constructor (0x490ad0) and destructor (0x402c90) are empty and out of line. Locals of
+// SegmentInfo stay plain, so the constructor and destructor live on this derived type.
+struct SegmentInfoGlobal : SegmentInfo {
+    SegmentInfoGlobal();
+    ~SegmentInfoGlobal();
+};
+
 
 // Copies one 3-float vector through pointers; VC6 keeps the stores (a plain member copy gets folded into the subtract).
 static __forceinline void CopyVec3(float* d, const float* s)

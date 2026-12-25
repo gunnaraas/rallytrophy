@@ -1,6 +1,7 @@
 // Renderer plugin loader T_56b980 (0x4bbdf0-0x4bc1db).
 // Formerly src/unk_4bbdf0.cpp.
 #include "rallytrophy.h"
+#include "fpu_control.h"
 
 // 2026-12-25 (iteration 355): was in include/rallytrophy.h.
 typedef List<RenderDevice*>* (*BeGetDevicesFunc)();

@@ -6,7 +6,6 @@
 #define SERVICE_MENU_H
 
 class Car;
-extern ConfigKey g_rallyInfoKeys[];      // info.ini keys (66 entries) [0x4f9d68]
 
 // 2026-12-15 (iteration 227): HitPoint is Pair (0x424300) of include/hud_pair.h.
 #include "hud_pair.h"

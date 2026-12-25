@@ -455,3 +455,13 @@ Moved unchanged from the comment above the function.
 // (op 15b) that this pass does not forward and the shared-expression pass does not see through: z is then an integer move and y, whose value is known
 // from va.y, the fst / fstp. Sq(float) by value, locals in Length(), SquaredLength() and a copy of a: folded into a.y / a.z, or the same op 162.
 ```
+
+## Retired fakematch tags (2026-12-25 (iteration 357); previous code: commit c18448e0)
+
+include/race.h, AiBody (retired in 245):
+
+```
+// 2026-12-15 (iteration 243): fakematch: unused (the AI driver reads the real CarBody: position, vel at 0x1cc, local.m, boundsA.a / .b at
+// 0xa0 / 0xac; BuildObstacleCorners takes a CarBody*). Kept only for the declaration count: without it (-21/-22 symbols) LoadConfig
+// 0x411600 and FUN_004a2440 flip (analysis/NOTES.md iteration 243); retire it in a round that plans that residue.
+```

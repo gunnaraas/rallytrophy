@@ -257,3 +257,12 @@ scaleX/scaleY stores (EH state 1 before the value store, as in 0x48a070): 25 -> 
 // registers p / old / sum are not an inline += member either). Left as before: `this` promotion, count / min (ebx / ebp in the
 // original), the ebp zero for the header flags, sy in the dead `award` slot.
 ```
+
+## Retired fakematch tags (2026-12-25 (iteration 357); previous code: commit c18448e0)
+
+std::string stand-ins (all retired since):
+
+```
+// 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
+// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
+```

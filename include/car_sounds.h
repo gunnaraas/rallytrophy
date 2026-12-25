@@ -68,11 +68,6 @@ struct SoundSlot {
 // A wheel as the sound code sees it (stride 0x330, at Car+0x28; the CarWheel of race.h starts at +0x298).
 // 2026-12-24 (iteration 343): SoundWheel was the Wheel. Previous lines: commit 8124cf5a.
 
-// The body velocity with the second speed sound's length: (y*y + z*z) + x*x.
-// LEAD (2026-12-25, iteration 355): Vec3::Length() here is 6 of 4039 bytes off in Car::UpdateSounds (the order of the sum).
-struct SoundVelocity : Vec3 {
-    float LengthYZX() const { return (float)sqrt((y * y + z * z) + x * x); }
-};
 
 // The rigid body as the sound code sees it (CarBody of race.h).
 // 2026-12-24 (iteration 343): SoundBody was the CarBody. Previous lines: commit 8124cf5a.

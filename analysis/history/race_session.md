@@ -75,3 +75,25 @@ Moved unchanged from the comment above the function.
 // No effect or worse (2026-12-22): all 24 orders of phase / accum / timer / the m_unk34 store, 15 spellings of the
 // time test, chunk / total / dt and the loop-head tests.
 ```
+
+## Retired fakematch tags (2026-12-25 (iteration 357); previous code: commit c18448e0)
+
+RaceSession::Run 0x4921d0:
+
+```
+                    int value = mode->m_finalStage; // fakematch: named local shifts VC6's scratch-register rotation so the later Slot10 vtable load lands in eax
+                    g_finalStageOfRally = value;
+```
+
+RaceSession::Run, the label (old line in `#if 0`):
+
+```
+    label->y = label->x = 0.5f; // fakematch: this chain order is part of the frame recipe (slot weights)
+```
+
+RaceLoop 0x493650, the accessors:
+
+```
+// fakematch: 2026-12-23 (iteration 320) IsFrozen, CarOf, GearMode and HasFinished have one use each; free functions only until the classes have them.
+// 2026-12-24 (iteration 347): CarOf and GearMode are the Player's own GetCar() and GetAutomaticGears(): exact with the real precompiled header. The rest of the tag stays. Previous form: commit eb74bfbf.
+```

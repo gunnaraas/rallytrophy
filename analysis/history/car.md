@@ -165,3 +165,38 @@ Moved unchanged from the comment above the function.
 //     store, so its 1.0f use leaves no code; not found. No effect on the registers: if / switch / do blocks around the blend stores, float / double / int locals and const
 //     float& parameters for 1.0f, four spellings of the flags test (a fifth, `int bare = v->flags & 2;`, gives 2 edx but 0xf ecx: 180 lines). A pending 1.0f store cannot be delayed past a0 / 9c by any edge set (computed).
 ```
+
+## Retired fakematch tags (2026-12-25 (iteration 357); previous code: commit c18448e0)
+
+Car::Car 0x45e480, the drive light:
+
+```
+    Set3f(&so->color.x, driveLightColor.x, driveLightColor.y, driveLightColor.z);
+    // fakematch: 2026-12-23 (iteration 325): color134 is the fourth float of the colour (as in Set4f). Written through a pointer to the colour, the store
+    // gets an alias edge from Set4f's fourth store, which the original's order needs. Previous line: `so->color134 = 0;` (commit f872774b).
+    float* tint = &so->color.x;
+    tint[3] = 0;
+```
+
+include/car.h, CarMaterialNode:
+
+```
+// fakematch: 2026-12-16 (iteration 246): the material node typedef of src/unk_45e480.cpp (its out-of-line Next 0x464990 / Data 0x4649a0 are defined through it;
+// named CarMaterialNode because src/car_render.cpp has its own MaterialNode view of the same node)
+// lives here, next to the Car's material lists: the lists' element type change (CarList<Sprite*>, std::vector<Sprite*>) flipped winmain's
+// FUN_004a2440 (1973 bytes, the declaration-count reactor); typedef k-probes at this point: exact at +1, +2, +3.
+```
+
+include/car.h, the dashboard origin:
+
+```
+// 2026-12-15 (iteration 212 merge): fakematch: the x/y + xy[2] union is the declaration shape, not evidence: plain `float x, y;` flips FUN_004a2440
+// (winmain.cpp, the declaration-count reactor); `float xy[2]` alone and this union are exact. The gauges read x and y.
+```
+
+include/car.h, four declarations withdrawn in the residue fix of 205:
+
+```
+    // fakematch: 2026-12-15 (iteration 205): these four real declarations are the residue that keeps FUN_004a2440 0x4a2440 (winmain.cpp)
+    // exact after the iteration-205 members above (it needs +6..+12 symbols after them, see analysis/NOTES.md); a probe of unused typedefs found the residue.
+```
