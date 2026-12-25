@@ -99,6 +99,9 @@ and clicks, lists the opened files, and compares them with another run. Prepare 
 the installed game with patch 1.01 unpacked over them, with DXVK's 32-bit d3d8.dll and d3d9.dll beside the exe: one with the 1.01 no-CD executable, one
 with build/link/RallyTrophy.exe (link.py writes it read-only: `chmod 755` the copy). The zip spells `DEVICE/`: put its bbdx8.dll into the existing `Device/`.
 
+The installer also makes empty folders the game writes into and never creates: `Data/Replay`, `Data/HighScores`, `SaveGame`, `ScreenShots`. Without them the first
+finished stage ends in "File error: Cannot open file data/replay/replay1_1.ini" (2026-12-24).
+
     tools/playtest.py ref/RallyTrophy.exe  --prefix P --out out/ref  --do wait:8,shot:a -- setup
     tools/playtest.py ours/RallyTrophy.exe --prefix P --out out/ours --do wait:8,shot:a --compare out/ref/files.txt -- setup
 
@@ -270,7 +273,8 @@ library too. With `engine.lib` (39 objects) on the command line behind mss32, di
 of a file form one block in front of its literals and vtables. 15 divisions and about 20 named constants were found this way.
 
 **Objects with an empty constructor and destructor.** The eleven `g_unusedPoint` of unk_40c790.cpp did not exist: their initialisers belong to the eleven water and river values at 0x5083e8. In winmain_preinit.cpp the same holds for `g_screenScaleX` / `g_screenScaleY`, which are one
-Vec2 in the original. With `g_screenScale.x` / `.y` everywhere all but four functions stay exact: LobbyScreen::Draw 0x43b1d0, ReplayMenu::DrawField 0x44c580, GameScreen1E9C::Setup 0x42c400 and DrawRanking 0x42ddc0, which differ in what is expanded of std::string.
+Vec2 in the original. With `g_screenScale.x` / `.y` everywhere all but four functions stay exact: LobbyScreen::Draw 0x43b1d0, ReplayMenu::DrawField 0x44c580, GameScreen1E9C::Setup 0x42c400 and DrawRanking 0x42ddc0, which differ in what is expanded of std::string. Since iteration 347 it is one Vec2 here
+too: a member read costs the inliner two nodes more than a global, and one accessor in each of the four (in DrawField and DrawRanking of the record, in Draw and Setup of the scale) pays for it.
 
 **Function order.** For all but four of the misplaced functions our object of the right unit holds the same body, so no use of a template is missing or too many. What is left is the choice among folded bodies, which follows from the whole list, and the
 place behind or in front of the guard in config.cpp, sound.cpp and unk_45e480.cpp. The four: SoundLayer's constructor and destructor (0x464a90) and two members of ConfigValue (0x4096e0, 0x409720) lie behind the unit border of units.csv.

@@ -7,7 +7,6 @@
 // 2026-12-15 (iteration 225): the full T_56b0b4 (0x497010 Refresh / 0x497060 Unacquire), included before rallytrophy.h like src/unk_495640.cpp.
 // 2026-12-18 (iteration 269): T_56b0b4 is now named ControllerInput (the DirectInput 8 game-controller manager).
 #include "controller_input.h"
-#include "nullstr.h"
 #include "debug_log.h"
 #include <string>
 #include "race.h"
@@ -214,7 +213,6 @@ G2_cleanup:
 // Private Game view for group G11. The complete Game layout is being assembled
 // in parallel; only fields touched by this group are named here.
 extern RenderDevice* g_renderDevice;  // 0x56b0ac
-extern float g_screenScaleX, g_screenScaleY;  // 0x56aea8, 0x56aeac
 
 // TextRenderer allocation layout (constructor at 0x4a9520).
 // 2026-12-15 (iteration 231): GameFont retired; the fonts are WrappedGlyphFont (include/unk_4acd60.h, ctor 0x4a9520, 0x150 bytes). Old text:
@@ -238,11 +236,11 @@ public:
 void Game::CreateTextRenderers()
 {
     if (!bigText) {
-        bigText = new WrappedGlyphFont(g_renderDevice, "data/global/fonts/CounterFont", g_screenScaleX, g_screenScaleY);
-        rankText = new WrappedGlyphFont(g_renderDevice, "data/global/fonts/mpFont16", g_screenScaleX, g_screenScaleY);
-        text1390c0 = new WrappedGlyphFont(g_renderDevice, "data/global/fonts/mpfont20", g_screenScaleX, g_screenScaleY);
-        smallText = new WrappedGlyphFont(g_renderDevice, "data/global/fonts/mpFont32", g_screenScaleX, g_screenScaleY);
-        text = new WrappedGlyphFont(g_renderDevice, "data/global/fonts/mpfont32ariel", g_screenScaleX, g_screenScaleY);
+        bigText = new WrappedGlyphFont(g_renderDevice, "data/global/fonts/CounterFont", g_screenScale.x, g_screenScale.y);
+        rankText = new WrappedGlyphFont(g_renderDevice, "data/global/fonts/mpFont16", g_screenScale.x, g_screenScale.y);
+        text1390c0 = new WrappedGlyphFont(g_renderDevice, "data/global/fonts/mpfont20", g_screenScale.x, g_screenScale.y);
+        smallText = new WrappedGlyphFont(g_renderDevice, "data/global/fonts/mpFont32", g_screenScale.x, g_screenScale.y);
+        text = new WrappedGlyphFont(g_renderDevice, "data/global/fonts/mpfont32ariel", g_screenScale.x, g_screenScale.y);
     }
 }
 
@@ -2334,10 +2332,10 @@ void Game::DrawCursor(Vec2 p)
     uvs[2].y = uvs[3].y = 0.99f;
     positions[0].x = p.x;
     positions[0].y = p.y;
-    positions[1].x = g_screenScaleX * cursorWidth + p.x;
+    positions[1].x = g_screenScale.x * cursorWidth + p.x;
     positions[1].y = p.y;
     positions[2].x = positions[1].x;
-    positions[2].y = g_screenScaleY * cursorHeight + p.y;
+    positions[2].y = g_screenScale.y * cursorHeight + p.y;
     positions[3].x = p.x;
     positions[3].y = positions[2].y;
     color.value = 0xffffffff;
@@ -2353,8 +2351,8 @@ void Game::DrawMainLine(float x, float y)
 {
     Vec2 uvs[4], positions[4];
     Color color;
-    float w = g_screenScaleX * 512.0f;
-    float h = g_screenScaleY * 32.0f;
+    float w = g_screenScale.x * 512.0f;
+    float h = g_screenScale.y * 32.0f;
     uvs[0].x = uvs[3].x = 0.0f;
     uvs[0].y = uvs[1].y = 0.0f;
     uvs[1].x = uvs[2].x = 1.0f;
@@ -2375,8 +2373,8 @@ void Game::DrawQuitLine(float x, float y)
 {
     Vec2 uvs[4], positions[4];
     Color color;
-    float w = g_screenScaleX * 256.0f;
-    float h = g_screenScaleY * 32.0f;
+    float w = g_screenScale.x * 256.0f;
+    float h = g_screenScale.y * 32.0f;
     uvs[0].x = uvs[3].x = 0.0f;
     uvs[0].y = uvs[1].y = 0.0f;
     uvs[1].x = uvs[2].x = 1.0f;
@@ -2397,8 +2395,8 @@ void Game::DrawSelectLine(float x, float y)
 {
     Vec2 uvs[4], positions[4];
     Color color;
-    float w = g_screenScaleX * 512.0f;
-    float h = g_screenScaleY * 32.0f;
+    float w = g_screenScale.x * 512.0f;
+    float h = g_screenScale.y * 32.0f;
     uvs[0].x = uvs[3].x = 0.0f;
     uvs[0].y = uvs[1].y = 0.0f;
     uvs[1].x = uvs[2].x = 1.0f;
@@ -2419,8 +2417,8 @@ void Game::DrawLongLine(float x, float y)
 {
     Vec2 uvs[4], positions[4];
     Color color;
-    float w = g_screenScaleX * 1024.0f;
-    float h = g_screenScaleY * 16.0f;
+    float w = g_screenScale.x * 1024.0f;
+    float h = g_screenScale.y * 16.0f;
     uvs[0].x = uvs[3].x = 0.0f;
     uvs[0].y = uvs[1].y = 0.0f;
     uvs[1].x = uvs[2].x = 1.0f;
@@ -2440,29 +2438,29 @@ void Game::DrawLongLine(float x, float y)
 // a cap strip (0x435710 when e, else 0x4355a0) whose y is f in 1024x768 units (-1: 604).
 void Game::DrawMenuFrame(int a, int b, int c, int d, int e, float f)
 {
-    float x = g_screenScaleX * 48.0f;
-    float y = (a * 42.0f + 214.0f) * g_screenScaleY;
+    float x = g_screenScale.x * 48.0f;
+    float y = (a * 42.0f + 214.0f) * g_screenScale.y;
     for (; b > 0; b--) {
         if (c) {
             DrawMainLine(x, y);
         } else {
             DrawSelectLine(x, y);
         }
-        y = g_screenScaleY * 42.0f + y;
+        y = g_screenScale.y * 42.0f + y;
     }
     if (e) {
         if (d) {
             if (f == -1.0f) {
-                DrawQuitLine(g_screenScaleX * 48.0f, g_screenScaleY * 604.0f);
+                DrawQuitLine(g_screenScale.x * 48.0f, g_screenScale.y * 604.0f);
             } else {
-                DrawQuitLine(g_screenScaleX * 48.0f, g_screenScaleY * f);
+                DrawQuitLine(g_screenScale.x * 48.0f, g_screenScale.y * f);
             }
         }
     } else if (d) {
         if (f == -1.0f) {
-            DrawMainLine(g_screenScaleX * 48.0f, g_screenScaleY * 604.0f);
+            DrawMainLine(g_screenScale.x * 48.0f, g_screenScale.y * 604.0f);
         } else {
-            DrawMainLine(g_screenScaleX * 48.0f, g_screenScaleY * f);
+            DrawMainLine(g_screenScale.x * 48.0f, g_screenScale.y * f);
         }
     }
 }
@@ -2471,29 +2469,29 @@ void Game::DrawMenuFrame(int a, int b, int c, int d, int e, float f)
 // Same layout as FUN_00435b60 with the 0x4359f0 strip instead of 0x435880 and rows starting 4 units lower.
 void Game::DrawMenuFrameLong(int a, int b, int c, int d, int e, float f)
 {
-    float x = g_screenScaleX * 48.0f;
-    float y = (a * 42.0f + 218.0f) * g_screenScaleY;
+    float x = g_screenScale.x * 48.0f;
+    float y = (a * 42.0f + 218.0f) * g_screenScale.y;
     for (; b > 0; b--) {
         if (c) {
             DrawMainLine(x, y);
         } else {
             DrawLongLine(x, y);
         }
-        y = g_screenScaleY * 42.0f + y;
+        y = g_screenScale.y * 42.0f + y;
     }
     if (e) {
         if (d) {
             if (f == -1.0f) {
-                DrawQuitLine(g_screenScaleX * 48.0f, g_screenScaleY * 604.0f);
+                DrawQuitLine(g_screenScale.x * 48.0f, g_screenScale.y * 604.0f);
             } else {
-                DrawQuitLine(g_screenScaleX * 48.0f, g_screenScaleY * f);
+                DrawQuitLine(g_screenScale.x * 48.0f, g_screenScale.y * f);
             }
         }
     } else if (d) {
         if (f == -1.0f) {
-            DrawMainLine(g_screenScaleX * 48.0f, g_screenScaleY * 604.0f);
+            DrawMainLine(g_screenScale.x * 48.0f, g_screenScale.y * 604.0f);
         } else {
-            DrawMainLine(g_screenScaleX * 48.0f, g_screenScaleY * f);
+            DrawMainLine(g_screenScale.x * 48.0f, g_screenScale.y * f);
         }
     }
 }
@@ -2503,15 +2501,15 @@ void Game::DrawLineBox(float x, float y)
 {
     Vec2 uvs[4], positions[4];
     Color color;
-    positions[0].x = positions[3].x = g_screenScaleX * x;
-    positions[0].y = positions[1].y = g_screenScaleY * y;
+    positions[0].x = positions[3].x = g_screenScale.x * x;
+    positions[0].y = positions[1].y = g_screenScale.y * y;
     uvs[0].x = uvs[3].x = 0.0f;
     uvs[0].y = uvs[1].y = 0.0f;
     uvs[1].x = uvs[2].x = 1.0f;
     uvs[2].y = uvs[3].y = 1.0f;
     color.value = 0xffffffff;
-    positions[1].x = positions[2].x = (x + 512.0f) * g_screenScaleX;
-    positions[2].y = positions[3].y = (y + 512.0f) * g_screenScaleY;
+    positions[1].x = positions[2].x = (x + 512.0f) * g_screenScale.x;
+    positions[2].y = positions[3].y = (y + 512.0f) * g_screenScale.y;
     g_renderDevice->SetMaterial(sprite1390ec);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
@@ -2522,15 +2520,15 @@ void Game::DrawLineLoadSave(float x, float y)
 {
     Vec2 uvs[4], positions[4];
     Color color;
-    positions[0].x = positions[3].x = g_screenScaleX * x;
-    positions[0].y = positions[1].y = g_screenScaleY * y;
+    positions[0].x = positions[3].x = g_screenScale.x * x;
+    positions[0].y = positions[1].y = g_screenScale.y * y;
     uvs[0].x = uvs[3].x = 0.0f;
     uvs[0].y = uvs[1].y = 0.0f;
     uvs[1].x = uvs[2].x = 1.0f;
     uvs[2].y = uvs[3].y = 1.0f;
     color.value = 0xffffffff;
-    positions[1].x = positions[2].x = (x + 512.0f) * g_screenScaleX;
-    positions[2].y = positions[3].y = (y + 128.0f) * g_screenScaleY;
+    positions[1].x = positions[2].x = (x + 512.0f) * g_screenScale.x;
+    positions[2].y = positions[3].y = (y + 128.0f) * g_screenScale.y;
     g_renderDevice->SetMaterial(sprite1390f0);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
@@ -2553,8 +2551,8 @@ void Game::DrawFlag(float x, float y, float w, float h, int flag)
     uvs[2].y = uvs[3].y = (row + 1.0f) * 0.0625f;
     positions[0].x = positions[3].x = x;
     positions[0].y = positions[1].y = y;
-    positions[2].x = positions[1].x = g_screenScaleX * w + x;
-    positions[2].y = positions[3].y = g_screenScaleY * h + y;
+    positions[2].x = positions[1].x = g_screenScale.x * w + x;
+    positions[2].y = positions[3].y = g_screenScale.y * h + y;
     g_renderDevice->SetMaterial(flags);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
@@ -2610,8 +2608,8 @@ int Game::RunConfirmDialog(MenuScreen* screen)
         }
         if (g_keyPressed[VK_LEFT] && choice == 1) {
             choice = 0;
-            float wx = g_screenScaleX * 496.0f;
-            float wy = g_screenScaleY * 400.0f;
+            float wx = g_screenScale.x * 496.0f;
+            float wy = g_screenScale.y * 400.0f;
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             g_mouseInput->SetPosition((Vec2*)&WarpPoint(wx, wy));
             g_keyboardInput->ClearKeys();
@@ -2619,8 +2617,8 @@ int Game::RunConfirmDialog(MenuScreen* screen)
         }
         if (g_keyPressed[VK_RIGHT] && choice == 0) {
             choice = 1;
-            float wx = g_screenScaleX * 528.0f;
-            float wy = g_screenScaleY * 400.0f;
+            float wx = g_screenScale.x * 528.0f;
+            float wy = g_screenScale.y * 400.0f;
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             g_mouseInput->SetPosition((Vec2*)&WarpPoint(wx, wy));
             g_keyboardInput->ClearKeys();
@@ -2659,18 +2657,18 @@ int Game::RunConfirmDialog(MenuScreen* screen)
         }
         g_renderDevice->EnableLights(0);
         DrawConfirmBackground();
-        y = g_screenScaleY * 350.0f;
+        y = g_screenScale.y * 350.0f;
         color = TextColors::item.value;
         WrappedGlyphFont* t = smallText;
         t->SetColorObj(color);
-        x = g_screenScaleX * 512.0f - t->GetWidth(GetText(0xa2), 0) * 0.5f;
+        x = g_screenScale.x * 512.0f - t->GetWidth(GetText(0xa2), 0) * 0.5f;
         t->Print(g_renderDevice, x, y, GetText(0xa2), 0, 1.0f, 1.0f);
         std::string line(GetText(0x22));
         line += "/";
         line += GetText(0x23);
-        y = g_screenScaleY * 387.0f;
+        y = g_screenScale.y * 387.0f;
         const char* p = line.c_str();
-        x = g_screenScaleX * 512.0f - t->GetWidth(p, 0) * 0.5f;
+        x = g_screenScale.x * 512.0f - t->GetWidth(p, 0) * 0.5f;
         if (choice == 0) {
             color = TextColors::selected.value;
         }
@@ -2752,8 +2750,8 @@ int Game::ConfirmExit(MenuScreen* screen)
         }
         if (g_keyPressed[VK_LEFT] && sel == 1) {
             sel = 0;
-            float wx = g_screenScaleX * 496.0f;
-            float wy = g_screenScaleY * 400.0f;
+            float wx = g_screenScale.x * 496.0f;
+            float wy = g_screenScale.y * 400.0f;
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             g_mouseInput->SetPosition((Vec2*)&WarpPoint(wx, wy));
             g_keyboardInput->ClearKeys();
@@ -2761,8 +2759,8 @@ int Game::ConfirmExit(MenuScreen* screen)
         }
         if (g_keyPressed[VK_RIGHT] && sel == 0) {
             sel = 1;
-            float wx = g_screenScaleX * 528.0f;
-            float wy = g_screenScaleY * 400.0f;
+            float wx = g_screenScale.x * 528.0f;
+            float wy = g_screenScale.y * 400.0f;
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             g_mouseInput->SetPosition((Vec2*)&WarpPoint(wx, wy));
             g_keyboardInput->ClearKeys();
@@ -2799,18 +2797,18 @@ int Game::ConfirmExit(MenuScreen* screen)
         }
         g_renderDevice->EnableLights(0);
         DrawConfirmBackground();
-        y = g_screenScaleY * 350.0f;
+        y = g_screenScale.y * 350.0f;
         color = TextColors::item.value;
         WrappedGlyphFont* t = smallText;
         t->SetColorObj(color);
-        x = g_screenScaleX * 512.0f - t->GetWidth(GetText(0x21), 0) * 0.5f;
+        x = g_screenScale.x * 512.0f - t->GetWidth(GetText(0x21), 0) * 0.5f;
         t->Print(g_renderDevice, x, y, GetText(0x21), 0, 1.0f, 1.0f);
         std::string line(GetText(0x22));
         line += "/";
         line += GetText(0x23);
-        y = g_screenScaleY * 387.0f;
+        y = g_screenScale.y * 387.0f;
         const char* p = line.c_str();
-        x = g_screenScaleX * 512.0f - t->GetWidth(p, 0) * 0.5f;
+        x = g_screenScale.x * 512.0f - t->GetWidth(p, 0) * 0.5f;
         if (sel == 0) {
             color = TextColors::selected.value;
         }
@@ -2845,15 +2843,15 @@ void Game::DrawConfirmBackground()
 {
     Vec2 uvs[4], positions[4];
     Color color;
-    positions[0].x = positions[3].x = g_screenScaleX * 256.0f;
-    positions[0].y = positions[1].y = g_screenScaleY * 320.0f;
+    positions[0].x = positions[3].x = g_screenScale.x * 256.0f;
+    positions[0].y = positions[1].y = g_screenScale.y * 320.0f;
     uvs[0].x = uvs[3].x = 0.0f;
     uvs[0].y = uvs[1].y = 0.0f;
     uvs[1].x = uvs[2].x = 1.0f;
     uvs[2].y = uvs[3].y = 1.0f;
     color.value = 0xffffffff;
-    positions[1].x = positions[2].x = g_screenScaleX * 768.0f;
-    positions[2].y = positions[3].y = g_screenScaleY * 448.0f;
+    positions[1].x = positions[2].x = g_screenScale.x * 768.0f;
+    positions[2].y = positions[3].y = g_screenScale.y * 448.0f;
     g_renderDevice->SetMaterial(sureBox);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
@@ -2877,11 +2875,11 @@ void Game::DrawMainMenu(int noPresent)
         RenderVideo();
         DrawVideo(1);
         t->SetColorObj(Color(TextColors::title.value));
-        t->scaleX = g_screenScaleX * 2.0f;
-        t->scaleY = g_screenScaleY * 2.0f;
-        t->Print(g_renderDevice, G17_titleX * g_screenScaleX, G17_titleY * g_screenScaleY, GetText(0x31), 0, 1.0f,
+        t->scaleX = g_screenScale.x * 2.0f;
+        t->scaleY = g_screenScale.y * 2.0f;
+        t->Print(g_renderDevice, G17_titleX * g_screenScale.x, G17_titleY * g_screenScale.y, GetText(0x31), 0, 1.0f,
                  1.0f);
-        t->SetScale(g_screenScaleX, g_screenScaleY);
+        t->SetScale(g_screenScale.x, g_screenScale.y);
         do {
             int current = (i == selection);
             Color col;
@@ -2946,13 +2944,13 @@ int Game::ConfirmDialog(int a)
     if (g_keyPressed[VK_LEFT] && dialogChoice == 1) {
         dialogChoice = 0;
         // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-        g_mouseInput->SetPosition((Vec2*)&G16_WarpPoint(g_screenScaleY * 400.0f, g_screenScaleX * 496.0f));
+        g_mouseInput->SetPosition((Vec2*)&G16_WarpPoint(g_screenScale.y * 400.0f, g_screenScale.x * 496.0f));
         g_keyboardInput->ClearKeys();
     }
     if (g_keyPressed[VK_RIGHT] && dialogChoice == 0) {
         dialogChoice = 1;
         // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-        g_mouseInput->SetPosition((Vec2*)&G16_WarpPoint(g_screenScaleY * 400.0f, g_screenScaleX * 528.0f));
+        g_mouseInput->SetPosition((Vec2*)&G16_WarpPoint(g_screenScale.y * 400.0f, g_screenScale.x * 528.0f));
         g_keyboardInput->ClearKeys();
     }
     // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
@@ -2977,17 +2975,17 @@ int Game::ConfirmDialog(int a)
     }
     DrawConfirmBackground();
     WrappedGlyphFont* t = smallText;
-    float y = g_screenScaleY * 350.0f;
+    float y = g_screenScale.y * 350.0f;
     color = TextColors::item;
-    float x = g_screenScaleX * 512.0f;
+    float x = g_screenScale.x * 512.0f;
     t->SetColorObj(color);
     x -= t->GetWidth(GetText(0x21), 0) * 0.5f;
     t->Print(g_renderDevice, x, y, GetText(0x21), 0, 1.0f, 1.0f);
     std::string text(GetText(0x22));
     text += "/";
     text += GetText(0x23);
-    y = g_screenScaleY * 387.0f;
-    x = g_screenScaleX * 512.0f - t->GetWidth(text.c_str(), 0) * 0.5f;
+    y = g_screenScale.y * 387.0f;
+    x = g_screenScale.x * 512.0f - t->GetWidth(text.c_str(), 0) * 0.5f;
     int sel = dialogChoice;
     if (sel == 0) {
         color = TextColors::selected;
@@ -3021,13 +3019,13 @@ int Game::FrameConfirmDialog(int unused)
     if (g_keyPressed[VK_LEFT] && dialogChoice == 1) {
         dialogChoice = 0;
         // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-        g_mouseInput->SetPosition((Vec2*)&G16_WarpPoint(g_screenScaleY * 400.0f, g_screenScaleX * 496.0f));
+        g_mouseInput->SetPosition((Vec2*)&G16_WarpPoint(g_screenScale.y * 400.0f, g_screenScale.x * 496.0f));
         g_keyboardInput->ClearKeys();
     }
     if (g_keyPressed[VK_RIGHT] && dialogChoice == 0) {
         dialogChoice = 1;
         // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-        g_mouseInput->SetPosition((Vec2*)&G16_WarpPoint(g_screenScaleY * 400.0f, g_screenScaleX * 528.0f));
+        g_mouseInput->SetPosition((Vec2*)&G16_WarpPoint(g_screenScale.y * 400.0f, g_screenScale.x * 528.0f));
         g_keyboardInput->ClearKeys();
     }
     // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
@@ -3052,17 +3050,17 @@ int Game::FrameConfirmDialog(int unused)
     }
     DrawConfirmBackground();
     WrappedGlyphFont* t = smallText;
-    float y = g_screenScaleY * 350.0f;
+    float y = g_screenScale.y * 350.0f;
     color = TextColors::item;
-    float x = g_screenScaleX * 512.0f;
+    float x = g_screenScale.x * 512.0f;
     t->SetColorObj(color);
     x -= t->GetWidth(GetText(0x19d), 0) * 0.5f;
     t->Print(g_renderDevice, x, y, GetText(0x19d), 0, 1.0f, 1.0f);
     std::string text(GetText(0x22));
     text += "/";
     text += GetText(0x23);
-    y = g_screenScaleY * 387.0f;
-    x = g_screenScaleX * 512.0f - t->GetWidth(text.c_str(), 0) * 0.5f;
+    y = g_screenScale.y * 387.0f;
+    x = g_screenScale.x * 512.0f - t->GetWidth(text.c_str(), 0) * 0.5f;
     int sel = dialogChoice;
     if (sel == 0) {
         color = TextColors::selected;
@@ -3093,7 +3091,7 @@ void Game::DrawBarStep(float x, float y, float size)
 {
     Vec2 uvs[4], positions[4];
     Color color;
-    float h = g_screenScaleY * 32.0f;
+    float h = g_screenScale.y * 32.0f;
     uvs[0].x = uvs[3].x = 0.2f;
     uvs[0].y = uvs[1].y = 0.0f;
     uvs[1].x = uvs[2].x = 0.3f;

@@ -2,7 +2,6 @@
 // include/menu_screen.h.
 // Formerly src/unk_450ee0.cpp.
 // Work groups: A (SoundMenu lifecycle: 0x450ee0-0x451430) and B (Frame, 0x451460), prefix SMA_/SMB_.
-#include "nullstr.h"
 #include <string>
 #include "race.h"
 #include "net_session.h"
@@ -124,7 +123,7 @@ static const float kTitleX = 42.0f;   // 0x004e1a6c
 static const float kTitleY = 142.0f;   // 0x004e1a70
 static const float kToggleWidth = 400.0f;   // 0x004e1a74
 static const float SMA_SetupBackY = 610.0f;  // 0x4e1a78
-void SoundMenu::Setup(MenuGame* game)
+void SoundMenu::Setup(Game* game)
 {
     if (m_state) {
         return;
@@ -157,7 +156,7 @@ void SoundMenu::Setup(MenuGame* game)
 }
 
 // FUNCTION: RALLYTROPHY 0x451430
-int SoundMenu::Run(MenuGame* game, NetRace* net_)
+int SoundMenu::Run(Game* game, NetRace* net_)
 {
     net = net_;
     Setup(game);
@@ -289,16 +288,16 @@ int SoundMenu::Frame()
                 break;
             }
         }
-        MenuGame* game = m_game;
+        Game* game = m_game;
         game->UpdateVideo();
         if (g_renderDevice->BeginScene()) {
             g_renderDevice->EnableLights(0);
             game->DrawVideo(0);
             text->SetColorObj(Color(TextColors::title.value));
-            text->scaleX = g_screenScaleX * 2.0f;
-            text->scaleY = g_screenScaleY * 2.0f;
-            text->Print(g_renderDevice, kTitleX * g_screenScaleX, kTitleY * g_screenScaleY, GetText(0x3d), 0, 1.0f, 1.0f);
-            text->SetScale(g_screenScaleX, g_screenScaleY);
+            text->scaleX = g_screenScale.x * 2.0f;
+            text->scaleY = g_screenScale.y * 2.0f;
+            text->Print(g_renderDevice, kTitleX * g_screenScale.x, kTitleY * g_screenScale.y, GetText(0x3d), 0, 1.0f, 1.0f);
+            text->SetScale(g_screenScale.x, g_screenScale.y);
             game->DrawLineBox(517.0f, 243.0f);
             Vec2 scale = *game->GetScale();
             for (int i = 0; i < 7; i++) {
@@ -310,7 +309,7 @@ int SoundMenu::Frame()
                 text->color.value = col.value;
                 text->Print(g_renderDevice, items[i].x, items[i].y, items[i].text.c_str(), 0, one.x, one.y);
                 Vec2 pos;
-                pos.x = kToggleX * g_screenScaleX;
+                pos.x = kToggleX * g_screenScale.x;
                 pos.y = items[i].y;
                 switch (i) {
                 case 0:

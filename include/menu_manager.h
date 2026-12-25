@@ -1,7 +1,7 @@
 /* MenuManager (0x43c590-0x43d73f): the top-level menu screen (six root labels), a MenuScreen subclass embedded in the
  * Game object at +0x2df4, size 0xcf8, vtable 0x4e17c8. It embeds five more screens and dispatches to them by the
  * selected index. Map: analysis/range-43c590.md. Include after race.h, rallytrophy.h, menu_screen.h and
- * race_options_menu.h and network_options_menu.h (MenuScreen, MenuLabel, MenuGame, RaceOptionsMenu, MenuScreenA48). SoundMenu is declared
+ * race_options_menu.h and network_options_menu.h (MenuScreen, MenuLabel, Game, RaceOptionsMenu, MenuScreenA48). SoundMenu is declared
  * in menu_screen.h. */
 // Formerly include/unk_43c590.h.
 #ifndef MENU_MANAGER_H
@@ -16,7 +16,7 @@ class MenuScreen8DC : public MenuScreen {   // 0x16c bytes at manager+0x8dc
 public:
     MenuScreen8DC();                   // 0x424410
     virtual ~MenuScreen8DC();          // 0x4244d0
-    virtual void Setup(MenuGame* game);
+    virtual void Setup(Game* game);
     virtual void Release();
 #if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:
     virtual void Slot3(int unused);
@@ -25,7 +25,7 @@ public:
 #if 0   // 2026-12-15 (iteration 235): 0x4243b0 is WrappedGlyphFont::SetColor (include/glyph_font.h); no caller used this name
     void SetValue120(int v);           // 0x4243b0
 #endif
-    int Reset(MenuGame* game, NetRace* net); // 0x424920
+    int Reset(Game* game, NetRace* net); // 0x424920
     int Frame();                       // 0x424960
     void LoadLayout();                 // 0x425220
     std::string title;                 // 0x20
@@ -42,7 +42,7 @@ class MenuManager : public MenuScreen {
 public:
     MenuManager();                     // 0x43c590 (deleting form 0x43c660)
     virtual ~MenuManager();            // 0x43c680
-    virtual void Setup(MenuGame* game); // 0x43c770
+    virtual void Setup(Game* game); // 0x43c770
     virtual void Release();            // 0x43cae0
 #if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:
     virtual void Slot3(int unused);    // 0x4414c0 (empty, folded with the other screens' copies)
@@ -54,7 +54,7 @@ public:
 #if 0
     void DeleteItemRects();               // 0x438d00 (MenuScreen method)
 #endif
-    int Run(MenuGame* game, NetRace* net_); // 0x43cb70
+    int Run(Game* game, NetRace* net_); // 0x43cb70
     int Frame();                       // 0x43cc50
     void BuildRects();                 // 0x43d1b0
 

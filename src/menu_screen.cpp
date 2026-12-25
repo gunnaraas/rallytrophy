@@ -302,11 +302,11 @@ void MenuScreen::DrawBar(float x, float y, float w, float h, int value)
 void MenuScreen::DrawSlider(float x, float y, int value, int selected)
 {
     Color white(0xffffffff);
-    float w = g_screenScaleX * 32.0f;
-    float h = g_screenScaleY * 32.0f;
+    float w = g_screenScale.x * 32.0f;
+    float h = g_screenScale.y * 32.0f;
     DrawCellA(x, y, w, h, white, selected && value > 0);
-    DrawBar(x + w, y, D_SLIDERW * g_screenScaleX - w, g_screenScaleY * 32.0f, value);
-    DrawCellB(D_SLIDERW * g_screenScaleX + x, y, w, h, white, selected && value < 100);
+    DrawBar(x + w, y, D_SLIDERW * g_screenScale.x - w, g_screenScale.y * 32.0f, value);
+    DrawCellB(D_SLIDERW * g_screenScale.x + x, y, w, h, white, selected && value < 100);
 }
 
 // FUNCTION: RALLYTROPHY 0x438810
@@ -320,8 +320,8 @@ void MenuScreen::DrawSpinner(WrappedGlyphFont* text, std::string* label, float x
         col = color;
     else
         col = TextColors::item.value;
-    float aw = g_screenScaleX * 32.0f;
-    float h = g_screenScaleY * 32.0f;
+    float aw = g_screenScale.x * 32.0f;
+    float h = g_screenScale.y * 32.0f;
     float right = x + w;
     DrawCellA(x, y, aw, h, white, enabled && value > lo);
     x = (w * 0.5f - 16.0f) + (aw + x);
@@ -343,15 +343,15 @@ void MenuScreen::DrawIconCell(WrappedGlyphFont* text, SpriteCell* cell, float x,
     Vec2 pos[4];
     color.value = -1;
     other.value = selected ? TextColors::selected.value : TextColors::item.value;
-    float w = g_screenScaleX * 32.0f;
-    float h = g_screenScaleY * 32.0f;
-    DrawCellA(x, g_screenScaleY * 5.0f + y, w, h, color, selected && icon > a);
+    float w = g_screenScale.x * 32.0f;
+    float h = g_screenScale.y * 32.0f;
+    DrawCellA(x, g_screenScale.y * 5.0f + y, w, h, color, selected && icon > a);
     x = w + x;
     float off = (32.0f - cell->height) * 0.5f;
     pos[0].x = pos[3].x = x;
-    pos[0].y = pos[1].y = g_screenScaleY * off + y;
-    pos[1].x = pos[2].x = g_screenScaleX * cell->width + x;
-    pos[2].y = pos[3].y = (off + cell->height) * g_screenScaleY + y;
+    pos[0].y = pos[1].y = g_screenScale.y * off + y;
+    pos[1].x = pos[2].x = g_screenScale.x * cell->width + x;
+    pos[2].y = pos[3].y = (off + cell->height) * g_screenScale.y + y;
     uv[0].x = uv[3].x = cell->uv[0].x;
     uv[0].y = uv[1].y = cell->uv[0].y;
     uv[1].x = uv[2].x = cell->uv[1].x;
@@ -362,8 +362,8 @@ void MenuScreen::DrawIconCell(WrappedGlyphFont* text, SpriteCell* cell, float x,
     g_renderDevice->SetMaterial(cell->texture);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
-    x = g_screenScaleX * cell->width + x;
-    DrawCellB(x, g_screenScaleY * 5.0f + y, w, h, color, selected && icon < b);
+    x = g_screenScale.x * cell->width + x;
+    DrawCellB(x, g_screenScale.y * 5.0f + y, w, h, color, selected && icon < b);
 }
 
 static inline void ClampPlay(MenuScreen* g, int* value, int delta, int lo, int hi)
@@ -465,8 +465,8 @@ void MenuScreen::DrawSelector(WrappedGlyphFont* text, std::string* value, float 
     Color col;
     white.value = -1;
     col.value = selected ? TextColors::selected.value : TextColors::item.value;
-    float sx = g_screenScaleX * 32.0f;
-    float sy = g_screenScaleY * 32.0f;
+    float sx = g_screenScale.x * 32.0f;
+    float sy = g_screenScale.y * 32.0f;
     float right = x + w;
     DrawCellA(x, y, sx, sy, white, selected && current > lo);
     x = (x + sx) + (w * 0.5f - 16.0f);

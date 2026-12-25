@@ -81,7 +81,7 @@ struct FA2_Point {
 // GameReplays).
 // 2026-12-15: the view is gone; MenuGame::replayStore (include/unk_450ee0.h) is the ReplayStore* at +0x2dd0.
 #ifdef RT_LAYOUT_CHECKS
-typedef char AssertReplayMenuGameStore[offsetof(MenuGame, replayStore) == 0x2dd0 ? 1 : -1];
+typedef char AssertReplayMenuGameStore[offsetof(Game, replayStore) == 0x2dd0 ? 1 : -1];
 #endif
 #define FA2_STORE (m_game->replayStore)
 
@@ -109,19 +109,19 @@ ReplayMenu::~ReplayMenu()
 // original: FUN_0044ba30 (slot 1). y is declared after m_state = 1 and reused for label 1, which swaps the
 // y is declared after m_state = 1 and reused for label 1: this orders the shared y temporary and the pointer slots.
 // History: analysis/history/replay_menu.md
-void ReplayMenu::Setup(MenuGame* game)
+void ReplayMenu::Setup(Game* game)
 {
     if (m_state) {
         return;
     }
-    float x = FA1_LEFT * g_screenScaleX;
+    float x = FA1_LEFT * g_screenScale.x;
     m_game = game;
     m_state = 1;
-    float y = FA1_TOP * g_screenScaleY;
+    float y = FA1_TOP * g_screenScale.y;
     labels[0].text = GetText(0x19f);
     labels[0].x = x;
     labels[0].y = y;
-    y = FA1_BACKY * g_screenScaleY;
+    y = FA1_BACKY * g_screenScale.y;
     labels[1].text = GetText(0x18);
     labels[1].x = x;
     labels[1].y = y;
@@ -129,7 +129,7 @@ void ReplayMenu::Setup(MenuGame* game)
 }
 
 // FUNCTION: RALLYTROPHY 0x44bc00
-int ReplayMenu::Run(MenuGame* game)
+int ReplayMenu::Run(Game* game)
 {
     Setup(game);
     m_selected = 0;
@@ -327,30 +327,30 @@ void ReplayMenu::DrawField(int k)
     if (rec->empty) {
         return;
     }
-    float x = FA3_COLX * g_screenScaleX;
-    float y = g_screenScaleY * 598.0f;
+    float x = FA3_COLX * g_screenScale.x;
+    float y = g_screenScale.y * 598.0f;
     left = GetText(0x9a);
     left += ": ";
     text->SetColorObj(color);
     text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
-    x = FA3_RIGHT * g_screenScaleX - text->GetWidth(rec->driver, 0);
+    x = FA3_RIGHT * g_screenScale.x - text->GetWidth(rec->driver, 0);
     text->Print(g_renderDevice, x, y, rec->driver, 0, 1.0f, 1.0f);
-    y = g_screenScaleY * 18.0f + y;
-    x = FA3_COLX * g_screenScaleX;
+    y = g_screenScale.y * 18.0f + y;
+    x = FA3_COLX * g_screenScale.x;
     left = GetText(0x61);
     left += ": ";
     text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
-    left = GetText(0x138 + rec->carModel);
-    x = FA3_RIGHT * g_screenScaleX - text->GetWidth(left.c_str(), 0);
+    left = GetText(0x138 + rec->GetCarModel());
+    x = FA3_RIGHT * g_screenScale.x - text->GetWidth(left.c_str(), 0);
     text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
-    y = g_screenScaleY * 18.0f + y;
-    x = FA3_COLX * g_screenScaleX;
+    y = g_screenScale.y * 18.0f + y;
+    x = FA3_COLX * g_screenScale.x;
     left = GetText(0xf9);
     left += ": ";
     text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
     left = GetText(0xb4 + rec->GetRally());
     left += " ";
-    BYTE flag = rec->arcadeMode;
+    BYTE flag = rec->IsArcadeMode();
     if (flag) {
         left += GetText(0x2a);
     } else {
@@ -363,22 +363,22 @@ void ReplayMenu::DrawField(int k)
     }
     itoa(v, buf, 10);
     left += buf;
-    x = FA3_RIGHT * g_screenScaleX - text->GetWidth(left.c_str(), 0);
+    x = FA3_RIGHT * g_screenScale.x - text->GetWidth(left.c_str(), 0);
     text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
-    y = g_screenScaleY * 18.0f + y;
-    x = FA3_COLX * g_screenScaleX;
+    y = g_screenScale.y * 18.0f + y;
+    x = FA3_COLX * g_screenScale.x;
     left = GetText(0x1a0);
     left += ": ";
     text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
-    if (rec->networkGame) {
+    if (rec->IsNetworkGame()) {
         left = GetText(0x1a2);
     } else {
         left = GetText(0x1a1);
     }
-    x = FA3_RIGHT * g_screenScaleX - text->GetWidth(left.c_str(), 0);
+    x = FA3_RIGHT * g_screenScale.x - text->GetWidth(left.c_str(), 0);
     text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
-    y = g_screenScaleY * 18.0f + y;
-    x = FA3_COLX * g_screenScaleX;
+    y = g_screenScale.y * 18.0f + y;
+    x = FA3_COLX * g_screenScale.x;
     left = GetText(0x171);
     left += ": ";
     text->SetColorObj(color);
@@ -388,7 +388,7 @@ void ReplayMenu::DrawField(int k)
     GetTimeFormatA(0x400, 0, &rec->date, NULL, dateBuf, 0x20);
     right += " / ";
     right += dateBuf;
-    x = FA3_RIGHT * g_screenScaleX - text->GetWidth(right.c_str(), 0);
+    x = FA3_RIGHT * g_screenScale.x - text->GetWidth(right.c_str(), 0);
     text->Print(g_renderDevice, x, y, right.c_str(), 0, 1.0f, 1.0f);
 }
 
@@ -409,17 +409,17 @@ void ReplayMenu::RefreshRecords()
 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1) (previous line `void ReplayMenu::Slot3(int skipPresent)`: commit bf7c959).
 void ReplayMenu::Draw(int skipPresent)
 {
-    MenuGame* game = m_game;
+    Game* game = m_game;
     WrappedGlyphFont* text = game->smallText;
     game->UpdateVideo();
     if (g_renderDevice->BeginScene()) {
         g_renderDevice->EnableLights(0);
         game->DrawVideo(0);
         text->SetColorObj(Color(TextColors::title.value));
-        text->scaleX = g_screenScaleX * 2.0f;
-        text->scaleY = g_screenScaleY * 2.0f;
-        text->Print(g_renderDevice, FA1_TITLEX * g_screenScaleX, FA1_TITLEY * g_screenScaleY, GetText(0x19e), 0, 1.0f, 1.0f);
-        text->SetScale(g_screenScaleX, g_screenScaleY);
+        text->scaleX = g_screenScale.x * 2.0f;
+        text->scaleY = g_screenScale.y * 2.0f;
+        text->Print(g_renderDevice, FA1_TITLEX * g_screenScale.x, FA1_TITLEY * g_screenScale.y, GetText(0x19e), 0, 1.0f, 1.0f);
+        text->SetScale(g_screenScale.x, g_screenScale.y);
         game->DrawLineBox(480.0f, 240.0f);
         game->DrawLineLoadSave(480.0f, 590.0f);
         for (int i = 0; i < 10; i++) {
@@ -433,8 +433,8 @@ void ReplayMenu::Draw(int skipPresent)
                 x = labels[i].x;
                 text->Print(g_renderDevice, x, y, labels[i].text.c_str(), 0, 1.0f, 1.0f);
             } else {
-                x = FA1_COLX * g_screenScaleX;
-                y = ((i - 2) * FA1_PITCH + FA1_ROWY) * g_screenScaleY;
+                x = FA1_COLX * g_screenScale.x;
+                y = ((i - 2) * FA1_PITCH + FA1_ROWY) * g_screenScale.y;
                 if (records[i - 2].empty)
                     text->Print(g_renderDevice, x, y, GetText(0x27), 0, 1.0f, 1.0f);
                 else

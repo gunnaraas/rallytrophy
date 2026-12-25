@@ -2,7 +2,6 @@
 // Formerly src/unk_427600.cpp.
 // analysis/range-4266c0.md module 2; class in include/game_settings_menu.h.
 // Work groups: H2a (ctor/dtors, Setup, Release, Run, vector insert 0x4293c0, module-end stubs; prefix H2a_).
-#include "nullstr.h"
 #include <string>
 #include "race.h"
 #include "net_session.h"
@@ -156,7 +155,7 @@ GameScreen11A4::~GameScreen11A4()
 }
 
 // FUNCTION: RALLYTROPHY 0x427b10
-void GameScreen11A4::Setup(MenuGame* game)
+void GameScreen11A4::Setup(Game* game)
 {
     if (!m_state) {
         m_game = game;
@@ -174,7 +173,7 @@ void GameScreen11A4::Release()
 }
 
 // FUNCTION: RALLYTROPHY 0x427b40
-int GameScreen11A4::Run(MenuGame* game)
+int GameScreen11A4::Run(Game* game)
 {
     Setup(game);
     maxDifficulty = 1;
@@ -371,26 +370,26 @@ int GameScreen11A4::Frame()
                 break;
             }
         }
-        MenuGame* game = m_game;
+        Game* game = m_game;
         game->UpdateVideo();
         if (g_renderDevice->BeginScene()) {
             g_renderDevice->EnableLights(0);
             game->DrawVideo(0);
             text->SetColorObj(Color(TextColors::title.value));
-            text->scaleX = g_screenScaleX * 2.0f;
-            text->scaleY = g_screenScaleY * 2.0f;
+            text->scaleX = g_screenScale.x * 2.0f;
+            text->scaleY = g_screenScale.y * 2.0f;
             switch (g_race.gameMode) {
             case 2:
-                text->Print(g_renderDevice, H2b_titleX * g_screenScaleX, H2b_titleY * g_screenScaleY, GetText(0x37), 0, 1.0f, 1.0f);
+                text->Print(g_renderDevice, H2b_titleX * g_screenScale.x, H2b_titleY * g_screenScale.y, GetText(0x37), 0, 1.0f, 1.0f);
                 break;
             case 1:
-                text->Print(g_renderDevice, H2b_titleX * g_screenScaleX, H2b_titleY * g_screenScaleY, GetText(0x36), 0, 1.0f, 1.0f);
+                text->Print(g_renderDevice, H2b_titleX * g_screenScale.x, H2b_titleY * g_screenScale.y, GetText(0x36), 0, 1.0f, 1.0f);
                 break;
             case 0:
-                text->Print(g_renderDevice, H2b_titleX * g_screenScaleX, H2b_titleY * g_screenScaleY, GetText(0x35), 0, 1.0f, 1.0f);
+                text->Print(g_renderDevice, H2b_titleX * g_screenScale.x, H2b_titleY * g_screenScale.y, GetText(0x35), 0, 1.0f, 1.0f);
                 break;
             }
-            text->SetScale(g_screenScaleX, g_screenScaleY);
+            text->SetScale(g_screenScale.x, g_screenScale.y);
             float y = H2b_firstY * sy;
             float x = sx * 54.0f;
             for (int i = 0; i < 6; i++) {
@@ -420,14 +419,14 @@ int GameScreen11A4::Frame()
                 text->color.value = col.value;
                 text->Print(g_renderDevice, x, y, GetText(g_gameSettingsTextIds[i]), 0, 1.0f, 1.0f);
                 Vec2 pos;
-                pos.x = H2b_toggleX * g_screenScaleX;
+                pos.x = H2b_toggleX * g_screenScale.x;
                 pos.y = y;
                 switch (i) {
                 case 2:
                     DrawToggle(text, values3, pos.x, pos.y, H2b_toggleW * sx, selected, g_options.arcadeLapsOption, 0, 2);
                     break;
                 case 1:
-                    pos.x = H2b_listX * g_screenScaleX;
+                    pos.x = H2b_listX * g_screenScale.x;
                     DrawToggle(text, texts, pos.x, pos.y, H2b_listW * sx, selected, g_options.difficulty, 0, maxDifficulty);
                     break;
                 case 0:
@@ -447,8 +446,8 @@ int GameScreen11A4::Frame()
             // 2026-12-15 (iteration 241): was `((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, n, 1, 1, 1, -1.0f);` (DAT_0056b0c8 is the Game; the view cast is gone).
             g_game->DrawMenuFrame(1, n, 1, 1, 1, -1.0f);
             // 2026-12-15 (iteration 241): was `((Game*)DAT_0056b0c8)->FUN_00437e20(DAT_004e1578 * DAT_0056aea8, H2b_firstY * DAT_0056aeac,` (DAT_0056b0c8 is the Game; the view cast is gone).
-            g_game->DrawBarSteps(H2b_listX * g_screenScaleX, H2b_firstY * g_screenScaleY,
-                                                    (H2b_listW + 24.0f) * g_screenScaleX, (H2b_step - 6.0f) * g_screenScaleY, 2);
+            g_game->DrawBarSteps(H2b_listX * g_screenScale.x, H2b_firstY * g_screenScale.y,
+                                                    (H2b_listW + 24.0f) * g_screenScale.x, (H2b_step - 6.0f) * g_screenScale.y, 2);
             DrawCursor(mouse);
             g_renderDevice->EndScene();
             g_renderDevice->Present();

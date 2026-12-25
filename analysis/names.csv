@@ -1,5 +1,5 @@
 old,new,kind,evidence
-DAT_004e1344,g_nullStr,char[],std::string::_Nullstr()'s static zero byte (0x414480 returns its address; include/nullstr.h)
+DAT_004e1344,g_nullStr,char[],std::string::_Nullstr()'s static zero byte (0x414480 returns its address)
 DAT_004e1348,g_floatOne,float,the pooled literal 1.0f; as a literal it gives other code in ObstacleSideDistance (NOTES 339)
 DAT_004e134c,g_floatZero,float,the pooled literal 0.0f; as a literal it gives other code in TraceNodeSweep (NOTES 339)
 DAT_004e2178,g_particleCellSizes,float[],"width and height in texture units of the atlas cell, indexed by particle row - 0x11"

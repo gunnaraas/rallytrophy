@@ -1,6 +1,6 @@
 /* SlotMenu (0x44ea60-0x450edf): the eight-slot list screen embedded in the Game object at +0x2008. Map:
  * analysis/range-44ea60.md. Include after race.h, rallytrophy.h and menu_screen.h (MenuScreen, MenuLabel,
- * UIRect, MenuGame). */
+ * UIRect, Game). */
 // Formerly include/unk_44ea60.h.
 #ifndef SLOT_MENU_H
 #define SLOT_MENU_H
@@ -56,13 +56,13 @@ class SlotMenu : public MenuScreen {
 public:
     SlotMenu();                        // 0x44ea60
     virtual ~SlotMenu();               // 0x44eaf0 (deleting form 0x44ead0)
-    virtual void Setup(MenuGame* game); // 0x44eb60
+    virtual void Setup(Game* game); // 0x44eb60
     virtual void Release();            // 0x43ff80 (folded with the other screens' copies)
 #if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:
     virtual void Slot3(int skipPresent); // 0x450be0: Draw
 #endif
     virtual void Draw(int skipPresent); // 0x450be0: Draw
-    int Run(MenuGame* game);           // 0x44ed70
+    int Run(Game* game);           // 0x44ed70
     int Frame();                       // 0x44ed90: blocking screen loop
     void BuildRects();                 // 0x44fad0
     void DrawField(int slot);          // 0x44fd30

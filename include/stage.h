@@ -5,7 +5,6 @@
 #ifndef STAGE_H
 #define STAGE_H
 #define STAGE_FULL_LAYOUT
-#include "nullstr.h"
 #include <memory>
 #include <string>
 #include <string.h>

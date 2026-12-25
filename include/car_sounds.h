@@ -5,7 +5,6 @@
 // Formerly include/unk_4666a0.h.
 #ifndef CAR_SOUNDS_H
 #define CAR_SOUNDS_H
-#include "nullstr.h"
 #include "drivetrain.h"                // Drivetrain (CarSoundView::drive); include after race.h and rallytrophy.h
 
 // A configuration vector as a point.

@@ -2,7 +2,6 @@
 #define LOADING_REPLAY_H
 // Declarations shared by the loading-screen TU (src/load_progress_screen.cpp, 0x403230..0x403ba0) and the replay TU
 // (src/replay_files.cpp, 0x403c90..0x404ba0), taken from the former merged unk_404ba0.cpp (2026-12-14, iteration 172).
-#include "nullstr.h"
 #include <string>
 #include <windows.h>
 class RenderDevice;

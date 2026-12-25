@@ -421,8 +421,7 @@ address,name,type,evidence
 0x569e74,g_audibleSources,SoundSource*[],sound sources heard this frame
 0x56ae78,g_productKey,char[20],decoded product key
 0x56ae90,g_particlePool,ParticlePool,pool every particle effect takes its particles from
-0x56aea8,g_screenScaleX,float,set to device width / 1024
-0x56aeac,g_screenScaleY,float,set to device height / 768
+0x56aea8,g_screenScale,Vec2,set to device width / 1024 and height / 768
 0x56aeb0,g_debugOverlay,DebugOverlay,debug overlay text object
 0x56b0a8,g_registryKey,HKEY,registry key of the game
 0x56b0ac,g_renderDevice,RenderDevice*,RenderDevice* taken from the selected adapter in OpenWindowAndCreateSubsystems; all drawing goes through it

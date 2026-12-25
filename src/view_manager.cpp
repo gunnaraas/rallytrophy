@@ -8,7 +8,6 @@
 // 2026-12-15 (iteration 234): the full Stage first (Stage::FindCameraZone / CollectInSphere; the G1_Stage / G2_Grid views are retired).
 #include "net_session.h"   // before rallytrophy.h (stage.h includes it): the full NetSession
 #include "stage.h"
-#include "nullstr.h"
 #include <string>
 #include "car.h"
 #include "race.h"

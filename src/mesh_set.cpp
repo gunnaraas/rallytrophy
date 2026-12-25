@@ -1,7 +1,6 @@
 // Replay record list (0x4018f0-0x401b00), pointer holder and interpolated mesh set (0x401bb0-0x4021b0).
 // Formerly src/unk_401c10.cpp.
 // 2026-12-14 (iteration 173): split off unk_4018f0.cpp: MeshSet + MeshSetLoader::Load + Interp (segment 0x401c01..0x402c80, pair 0x402c80 area).
-#include "nullstr.h"
 #include "recorder_includes.h"
 #include "race.h"
 #include <math.h>

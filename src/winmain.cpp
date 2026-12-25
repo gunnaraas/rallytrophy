@@ -685,8 +685,8 @@ bool OpenWindowAndCreateSubsystems(HINSTANCE instance)
     g_renderDevice->SetRenderState(RS_MIP_FILTER, g_settings.mipFilter);
     int value = g_settings.mipFilter ? 12 : 0;
     g_renderDevice->SetRenderState(RS_MIP_LEVELS, value);
-    g_screenScaleX = g_renderDevice->GetWidth() / 1024.0f;
-    g_screenScaleY = g_renderDevice->GetHeight() * (1.0f / 768.0f); // 2026-12-24 (iteration 345): the shared literal 0x4e1354. Previous lines: commit e4b59d99.
+    g_screenScale.x = g_renderDevice->GetWidth() / 1024.0f;
+    g_screenScale.y = g_renderDevice->GetHeight() * (1.0f / 768.0f); // 2026-12-24 (iteration 345): the shared literal 0x4e1354. Previous lines: commit e4b59d99.
     g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 0);
     g_renderDevice->SetDepthFunc(DEPTH_ALWAYS);
     g_renderDevice->EnableLights(0);

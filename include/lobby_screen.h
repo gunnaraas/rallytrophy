@@ -1,6 +1,6 @@
 /* Screen1378 (0x43a390-0x43c58f): a menu screen embedded in the Game object at +0x1378 (at most 0x154 bytes), vtable
  * 0x4e1764. Map: analysis/range-439080.md section 3. Include after race.h, rallytrophy.h, menu_screen.h and
- * menu_manager.h (MenuScreen, MenuGame). The network lobby screen (player list, session description, ready state). */
+ * menu_manager.h (MenuScreen, Game). The network lobby screen (player list, session description, ready state). */
 // Formerly include/unk_43a390.h.
 #ifndef LOBBY_SCREEN_H
 // 2026-12-19 (iteration 273): Screen1378 is LobbyScreen (the network lobby) and its slot 3 is Draw; evidence at LobbyScreen::Draw 0x43b1d0
@@ -43,13 +43,13 @@ public:
     virtual ~Screen1378();             // 0x43a440 (deleting form 0x43a420)
 #endif
     virtual ~LobbyScreen();             // 0x43a440 (deleting form 0x43a420)
-    virtual void Setup(MenuGame* game); // 0x43a490
+    virtual void Setup(Game* game); // 0x43a490
     virtual void Release();            // 0x43a640
 #if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:
     virtual void Slot3(int noPresent); // 0x43b1d0: Draw (Present unless the argument is 1)
 #endif
     virtual void Draw(int noPresent); // 0x43b1d0: Draw (Present unless the argument is 1)
-    int Open(MenuGame* game, NetRace* net); // 0x43a6b0
+    int Open(Game* game, NetRace* net); // 0x43a6b0
     int Frame();                       // 0x43a6e0
     void BuildRects();                 // 0x43ad80
     void Layout();                     // 0x43afa0

@@ -1,7 +1,6 @@
 // RaceOptionsMenu (0x43f9e0-0x44136f): the race options screen. Map: analysis/range-43d770.md section 2; class in
 // include/race_options_menu.h. Work group B1 (lifecycle, Setup, Run, module end), prefix B1_.
 // Formerly src/unk_43f9e0.cpp.
-#include "nullstr.h"
 #include <string>
 #include "race.h"
 #include "net_session.h"
@@ -108,7 +107,7 @@ RaceOptionsMenu::~RaceOptionsMenu()
 // Evidence: ev_661facc1a875ec8b1093b9b1f68ce6eea90333c45f5b7b898d8fc7b7becb3766.
 // A volatile sentinel store preserves the target order before the x-coordinate load.
 // 2026-12-24 (iteration 341): MenuLabel::SetPos (was a file-local copy with that volatile store). Previous lines: commit a8c87605.
-void RaceOptionsMenu::Setup(MenuGame* game)
+void RaceOptionsMenu::Setup(Game* game)
 {
     if (m_state) {
         return;
@@ -151,7 +150,7 @@ void RaceOptionsMenu::Release()
 }
 
 // FUNCTION: RALLYTROPHY 0x43ffa0
-int RaceOptionsMenu::Run(MenuGame* game, NetRace* net_)
+int RaceOptionsMenu::Run(Game* game, NetRace* net_)
 {
     net = net_;
     Setup(game);
@@ -284,16 +283,16 @@ int RaceOptionsMenu::Frame()
                 break;
             }
         }
-        MenuGame* game = m_game;
+        Game* game = m_game;
         game->UpdateVideo();
         if (g_renderDevice->BeginScene()) {
             g_renderDevice->EnableLights(0);
             game->DrawVideo(0);
             text->SetColorObj(Color(TextColors::title.value));
-            text->scaleX = g_screenScaleX * 2.0f;
-            text->scaleY = g_screenScaleY * 2.0f;
-            text->Print(g_renderDevice, B1_titleX * g_screenScaleX, B1_titleY * g_screenScaleY, GetText(0x3b), 0, 1.0f, 1.0f);
-            text->SetScale(g_screenScaleX, g_screenScaleY);
+            text->scaleX = g_screenScale.x * 2.0f;
+            text->scaleY = g_screenScale.y * 2.0f;
+            text->Print(g_renderDevice, B1_titleX * g_screenScale.x, B1_titleY * g_screenScale.y, GetText(0x3b), 0, 1.0f, 1.0f);
+            text->SetScale(g_screenScale.x, g_screenScale.y);
             game->DrawLineBox(517.0f, 243.0f);
             Vec2 scale = *game->GetScale();
             for (int i = 0; i < 5; i++) {
@@ -305,7 +304,7 @@ int RaceOptionsMenu::Frame()
                 text->color.value = col.value;
                 text->Print(g_renderDevice, items[i].x, items[i].y, items[i].text.c_str(), 0, one.x, one.y);
                 Vec2 pos;
-                pos.x = B1_listX * g_screenScaleX;
+                pos.x = B1_listX * g_screenScale.x;
                 pos.y = items[i].y;
                 switch (i) {
                 case 0:

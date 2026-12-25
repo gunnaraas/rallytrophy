@@ -11,7 +11,6 @@
 // 2026-12-14 (iteration 185): hack kept; no public std::string call reproduces the out-of-line _Grow/_Eos/_Split calls (see analysis/NOTES.md).
 // 2026-12-24 (iteration 343): the hack is gone with LapString: it gave the private members other decorated names, so _Grow, _Copy and _Split
 // (0x402980, 0x402ab0, 0x402bd0) were linked twice (tools/link.py). Previous lines: commit 34835ac4.
-#include "nullstr.h"
 #include <string>
 #include "car.h"
 #include "stage.h"
@@ -634,7 +633,7 @@ void RaceMode::SubmitRally()
 void RaceMode::DrawWrongWay()
 {
     WrappedGlyphFont* text = g_game->text;
-    float y = g_screenScaleY * 300.0f;
+    float y = g_screenScale.y * 300.0f;
     float x = g_renderDevice->GetWidth() * 0.5f;
     x -= text->GetWidth(GetText(0x118), 0) * 0.5f;
     Color color(0xffff0000);
@@ -643,7 +642,7 @@ void RaceMode::DrawWrongWay()
         time = 0;
     }
     color.a = 0xff - (time >> 2);
-    text->SetScaleX(g_screenScaleY);
+    text->SetScaleX(g_screenScale.y);
     text->color.value = color.value;
     text->Print(g_renderDevice, x, y, GetText(0x118), 0, 1.0f, 1.0f);
 }
@@ -690,11 +689,11 @@ void RaceMode::DrawCarMessage()
             id = 0x179;
             break;
         }
-        float y = g_screenScaleY * 342.0f;
+        float y = g_screenScale.y * 342.0f;
         float x = g_renderDevice->GetWidth() * 0.5f;
         x -= text->GetWidth(GetText(id), 0) * 0.5f;
         text->color.value = color.value;
-        text->SetScaleX(g_screenScaleY);
+        text->SetScaleX(g_screenScale.y);
         text->Print(g_renderDevice, x, y, GetText(id), 0, 1.0f, 1.0f);
     }
 }
@@ -749,18 +748,18 @@ void RaceMode::DrawStandings()
     WrappedGlyphFont* text = g_game->text;
     DrawBarsLeft();
     Color color;
-    float xRank = g_screenScaleX * 4.0f;
-    float xName = g_screenScaleX * 44.0f;
-    float xTime = g_screenScaleX * 315.0f;
+    float xRank = g_screenScale.x * 4.0f;
+    float xName = g_screenScale.x * 44.0f;
+    float xTime = g_screenScale.x * 315.0f;
     if (g_race.networkGame) {
         xRank += 20.0f;
         xName += 4.0f;
         xTime += 4.0f;
     }
-    float y = g_screenScaleY * 10.0f;
+    float y = g_screenScale.y * 10.0f;
     int i = 0;
-    float step = g_screenScaleY * 20.0f;
-    text->SetScale(0.65f * g_screenScaleX, g_screenScaleY * 0.65f);
+    float step = g_screenScale.y * 20.0f;
+    text->SetScale(0.65f * g_screenScale.x, g_screenScale.y * 0.65f);
     for (; i < entryCount; i++) {
         Player* player = m_entries[i].player;
         if (player == m_localPlayer) {
@@ -779,16 +778,16 @@ void RaceMode::DrawStandings()
         if (scale > 0.65f) {
             scale = 0.65f;
         }
-        text->scaleX = g_screenScaleX * scale;
+        text->scaleX = g_screenScale.x * scale;
         text->Printf(g_renderDevice, xName, y, player->name);
-        float sx = g_screenScaleX * 0.65f;
+        float sx = g_screenScale.x * 0.65f;
         text->scaleX = sx;
         char* t = m_entries[i].time;
         float tw = text->GetWidth(t, 0);
         text->Printf(g_renderDevice, xTime - tw, y, t);
         y += step;
     }
-    text->SetScale(g_screenScaleX, g_screenScaleY);
+    text->SetScale(g_screenScale.x, g_screenScale.y);
 }
 
 
@@ -810,11 +809,11 @@ void RaceMode::DrawRaceTime()
             time = 0;
         }
     }
-    text->SetScale(g_screenScaleX * 0.85f, g_screenScaleY * 0.85f);
+    text->SetScale(g_screenScale.x * 0.85f, g_screenScale.y * 0.85f);
     int minutes = time / 60000;
-    text->Printf(g_renderDevice, g_stageTimePos.x * g_screenScaleX, g_stageTimePos.y * g_screenScaleY, "%i%i:%i%i:%i%i",
+    text->Printf(g_renderDevice, g_stageTimePos.x * g_screenScale.x, g_stageTimePos.y * g_screenScale.y, "%i%i:%i%i:%i%i",
         minutes / 10 % 10, minutes % 10, time / 10000 % 6, time / 1000 % 10, time / 100 % 10, time / 10 % 10);
-    text->SetScale(g_screenScaleX, g_screenScaleY);
+    text->SetScale(g_screenScale.x, g_screenScale.y);
 }
 
 
@@ -836,22 +835,22 @@ void RaceMode::DrawDistance()
         label = GetText(0xe);
     }
     FormatHudText("%i.%i", distance / 1000, distance / 100 % 10);
-    text->SetScale(g_screenScaleX * 0.85f, g_screenScaleY * 0.85f);
-    float x = g_screenScaleX * 1014.0f - text->GetWidth(g_hudText, 0);
-    text->SetScale(g_screenScaleX * 0.85f, g_screenScaleY * 0.85f);
-    text->Print(g_renderDevice, x, g_distancePos.y * g_screenScaleY, g_hudText, 0, 1.0f, 1.0f);
+    text->SetScale(g_screenScale.x * 0.85f, g_screenScale.y * 0.85f);
+    float x = g_screenScale.x * 1014.0f - text->GetWidth(g_hudText, 0);
+    text->SetScale(g_screenScale.x * 0.85f, g_screenScale.y * 0.85f);
+    text->Print(g_renderDevice, x, g_distancePos.y * g_screenScale.y, g_hudText, 0, 1.0f, 1.0f);
     float w = text->GetWidth(label, 0);
-    float sx = 56.0f / w * g_screenScaleX;
-    float sy = 56.0f / w * g_screenScaleY;
+    float sx = 56.0f / w * g_screenScale.x;
+    float sy = 56.0f / w * g_screenScale.y;
     if (sx > 0.85f) {
         sx = 0.85f;
     }
     if (sy > 0.85f) {
         sy = 0.85f;
     }
-    text->SetScale(g_screenScaleX * sx, g_screenScaleY * sy);
-    text->Print(g_renderDevice, g_distancePos.x * g_screenScaleX, g_distancePos.y * g_screenScaleY, label, 0, 1.0f, 1.0f);
-    text->SetScale(g_screenScaleX, g_screenScaleY);
+    text->SetScale(g_screenScale.x * sx, g_screenScale.y * sy);
+    text->Print(g_renderDevice, g_distancePos.x * g_screenScale.x, g_distancePos.y * g_screenScale.y, label, 0, 1.0f, 1.0f);
+    text->SetScale(g_screenScale.x, g_screenScale.y);
 }
 
 // FUNCTION: RALLYTROPHY 0x487b30
@@ -892,27 +891,27 @@ void RaceMode::DrawLapCounter()
         lap = laps;
     }
     const char* label = GetText(0x10f);
-    text->SetScale(g_screenScaleX * 0.85f, g_screenScaleY * 0.85f);
-    float y = g_distancePos.y * g_screenScaleY;
-    float x2 = g_distancePos.x * g_screenScaleX;
+    text->SetScale(g_screenScale.x * 0.85f, g_screenScale.y * 0.85f);
+    float y = g_distancePos.y * g_screenScale.y;
+    float x2 = g_distancePos.x * g_screenScale.x;
     char buffer[4];
     _itoa(lap, buffer, 10);
     lapText = buffer;
     lapText += "/";
     _itoa(laps, buffer, 10);
     lapText += buffer;
-    float x = g_screenScaleX * 1014.0f - text->GetWidth(lapText.c_str(), 0);
+    float x = g_screenScale.x * 1014.0f - text->GetWidth(lapText.c_str(), 0);
     text->Print(g_renderDevice, x, y, lapText.c_str(), 0, 1.0f, 1.0f);
     float scale = 48.0f / text->GetWidth(label, 0);
     float sx = scale;
     float sy = scale;
-    sx *= g_screenScaleX;
-    sy *= g_screenScaleY;
+    sx *= g_screenScale.x;
+    sy *= g_screenScale.y;
     LimitTo(sx, 0.85f);
     LimitTo(sy, 0.85f);
-    text->SetScale(g_screenScaleX * sx, g_screenScaleY * sy);
+    text->SetScale(g_screenScale.x * sx, g_screenScale.y * sy);
     text->Print(g_renderDevice, x2, y, label, 0, 1.0f, 1.0f);
-    text->SetScale(g_screenScaleX, g_screenScaleY);
+    text->SetScale(g_screenScale.x, g_screenScale.y);
 }
 
 // The characters a player name may have.
@@ -930,15 +929,15 @@ void RaceMode::DrawLapTimes()
     WrappedGlyphFont* text = g_game->text;
     Color color(0xffffffff);
     text->color.value = color.value;
-    text->SetScale(g_screenScaleX * 0.65f, g_screenScaleY * 0.65f);
+    text->SetScale(g_screenScale.x * 0.65f, g_screenScale.y * 0.65f);
     Player* player = m_localPlayer;
     RecordEntry* record = g_game->records.GetRecordSkip3(m_rally - 1, m_stageNumber - 1, 0, 0);
-    float x1 = kRecordLeft * g_screenScaleX;
+    float x1 = kRecordLeft * g_screenScale.x;
     int time = m_time;
     int laps = player->laps;
-    float x2 = g_screenScaleX * 240.0f;
-    float y = g_screenScaleY * 10.0f;
-    float step = g_screenScaleY * 20.0f;
+    float x2 = g_screenScale.x * 240.0f;
+    float y = g_screenScale.y * 10.0f;
+    float step = g_screenScale.y * 20.0f;
     if (laps > 0) {
         time -= player->splitTimes[laps * 10];
     }
@@ -968,7 +967,7 @@ void RaceMode::DrawLapTimes()
         FormatTime(best, g_timeText);
         text->Print(g_renderDevice, x2, y, g_timeText, 0, 1.0f, 1.0f);
     }
-    text->SetScale(g_screenScaleX, g_screenScaleY);
+    text->SetScale(g_screenScale.x, g_screenScale.y);
 }
 
 // FUNCTION: RALLYTROPHY 0x4880f0
@@ -1042,15 +1041,15 @@ void RaceMode::DrawPosition()
         }
     }
     Color color(0xffffffff);
-    text->SetScale(0.65f * g_screenScaleX, g_screenScaleY * 0.65f);
+    text->SetScale(0.65f * g_screenScale.x, g_screenScale.y * 0.65f);
     text->color.value = color.value;
-    float x1 = 16.0f * g_screenScaleX;
-    float x2 = g_screenScaleX * 270.0f;
-    float row = g_screenScaleY * 20.0f;
-    float y = row * 4.0f + g_screenScaleY * 32.0f;
+    float x1 = 16.0f * g_screenScale.x;
+    float x2 = g_screenScale.x * 270.0f;
+    float row = g_screenScale.y * 20.0f;
+    float y = row * 4.0f + g_screenScale.y * 32.0f;
     text->Print(g_renderDevice, x1, y, GetText(0x114), 0, 1.0f, 1.0f);
     text->Printf(g_renderDevice, x2, y, "%i/6", rank);
-    text->SetScale(g_screenScaleX, g_screenScaleY);
+    text->SetScale(g_screenScale.x, g_screenScale.y);
 }
 
 // Split tracker: shows the split difference for 3 seconds; once the local player has passed a split the others have
@@ -1103,7 +1102,7 @@ void RaceMode::DrawSplitDelta(int delta)
     }
     text->color.value = color;
 draw:
-    text->Print(g_renderDevice, g_splitDeltaPos.x * g_screenScaleX - width * 0.5f, g_splitDeltaPos.y * g_screenScaleY, buffer, 0, 1.0f, 1.0f);
+    text->Print(g_renderDevice, g_splitDeltaPos.x * g_screenScale.x - width * 0.5f, g_splitDeltaPos.y * g_screenScale.y, buffer, 0, 1.0f, 1.0f);
     text->color.value = 0xffffffff;
 }
 
@@ -1137,12 +1136,12 @@ void RaceMode::DrawPlayerStatus()
     WrappedGlyphFont* text = g_game->text;
     DrawBarsLeft();
     Color color(0xffffffff);
-    float x1 = g_screenScaleX * 14.0f;
+    float x1 = g_screenScale.x * 14.0f;
     int count = 0;
-    float x2 = g_screenScaleX * 200.0f;
-    float y = g_screenScaleY * 10.0f;
-    float step = g_screenScaleY * 20.0f;
-    text->SetScale(0.65f * g_screenScaleX, g_screenScaleY * 0.65f);
+    float x2 = g_screenScale.x * 200.0f;
+    float y = g_screenScale.y * 10.0f;
+    float step = g_screenScale.y * 20.0f;
+    text->SetScale(0.65f * g_screenScale.x, g_screenScale.y * 0.65f);
     Lock();
     RaceEntry* entry = m_entries;
     for (unsigned int i = 0; i < m_players.size(); i++) {
@@ -1176,7 +1175,7 @@ void RaceMode::DrawPlayerStatus()
             y += step;
         }
     }
-    text->SetScale(g_screenScaleX, g_screenScaleY);
+    text->SetScale(g_screenScale.x, g_screenScale.y);
 }
 
 // A 4x4 matrix of row vectors (translation in row 3).
@@ -1260,7 +1259,7 @@ void RaceMode::DrawNameTags(Camera* camera)
             }
         }
         if (count) {
-            text->SetScale(g_screenScaleX, g_screenScaleY);
+            text->SetScale(g_screenScale.x, g_screenScale.y);
             text->color.value = 0xc0ffffff;
             for (int i = 0; i < count; i++) {
                 text->DrawNameTag(g_renderDevice, camera, &positions[i], tagged[i]->name, 0.015f);
@@ -1543,9 +1542,9 @@ int RaceMode::WaitingScreen(int unused)
     WrappedGlyphFont* hint = g_game->smallText;
     if (g_options.playerCount > 1) {
         hint->color.value = 0xaaffffff;
-        hint->SetScale(g_screenScaleX * 1.25f, g_screenScaleY * 1.25f);
-        hint->Printf(g_renderDevice, g_screenScaleX * 58.0f, g_screenScaleY * 18.0f, "%s: %s", GetText(0x94), m_localPlayer->name);
-        hint->SetScale(g_screenScaleX, g_screenScaleY);
+        hint->SetScale(g_screenScale.x * 1.25f, g_screenScale.y * 1.25f);
+        hint->Printf(g_renderDevice, g_screenScale.x * 58.0f, g_screenScale.y * 18.0f, "%s: %s", GetText(0x94), m_localPlayer->name);
+        hint->SetScale(g_screenScale.x, g_screenScale.y);
     }
     return ready;
 }
@@ -1626,16 +1625,16 @@ int RaceMode::InGameMenu(int reset)
     Vec2 position;
     if (reset) {
         m_selectedItem = 0;
-        position.x = g_screenScaleX * 512.0f;
-        position.y = g_screenScaleY * 280.0f;
+        position.x = g_screenScale.x * 512.0f;
+        position.y = g_screenScale.y * 280.0f;
         // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (MouseHud retired) (previous line: commit 495f1c4).
         g_mouseInput->SetPosition(&position);
     }
-    smallText->scaleX = g_screenScaleX * 2.0f;
+    smallText->scaleX = g_screenScale.x * 2.0f;
     smallText->SetColorObj(Color(TextColors::title.value));
-    smallText->scaleY = g_screenScaleY * 2.0f;
-    smallText->Print(g_renderDevice, g_screenScaleX * 54.0f, g_screenScaleY * 142.0f, GetText(0xae), 0, 1.0f, 1.0f);
-    smallText->SetScale(g_screenScaleX, g_screenScaleY);
+    smallText->scaleY = g_screenScale.y * 2.0f;
+    smallText->Print(g_renderDevice, g_screenScale.x * 54.0f, g_screenScale.y * 142.0f, GetText(0xae), 0, 1.0f, 1.0f);
+    smallText->SetScale(g_screenScale.x, g_screenScale.y);
     int showRestart = 1;
     if (g_race.networkGame || g_race.relayRace) {
         showRestart = 0;
@@ -1664,22 +1663,22 @@ int RaceMode::InGameMenu(int reset)
         } else if (!dir) {
             goto moved;
         }
-        position.x = g_screenScaleX * 512.0f;
+        position.x = g_screenScale.x * 512.0f;
         switch (m_selectedItem) {
         case 0:
-            position.y = g_screenScaleY * 280.0f;
+            position.y = g_screenScale.y * 280.0f;
             break;
         case 1:
-            position.y = g_screenScaleY * 322.0f;
+            position.y = g_screenScale.y * 322.0f;
             break;
         case 2:
-            position.y = g_screenScaleY * 364.0f;
+            position.y = g_screenScale.y * 364.0f;
             break;
         case 3:
             if (showRestart) {
-                position.y = g_screenScaleY * 406.0f;
+                position.y = g_screenScale.y * 406.0f;
             } else {
-                position.y = g_screenScaleY * 364.0f;
+                position.y = g_screenScale.y * 364.0f;
             }
             break;
         }
@@ -1690,11 +1689,11 @@ int RaceMode::InGameMenu(int reset)
             activate = 1;
         }
         position = MouseState::cursor;
-        if (position.y < g_screenScaleY * 304.0f) {
+        if (position.y < g_screenScale.y * 304.0f) {
             m_selectedItem = 0;
-        } else if (position.y < g_screenScaleY * 362.0f) {
+        } else if (position.y < g_screenScale.y * 362.0f) {
             m_selectedItem = 1;
-        } else if (position.y < g_screenScaleY * 404.0f && showRestart) {
+        } else if (position.y < g_screenScale.y * 404.0f && showRestart) {
             m_selectedItem = 2;
         } else {
             m_selectedItem = 3;
@@ -1724,8 +1723,8 @@ int RaceMode::InGameMenu(int reset)
 menu:
     if (m_optionsOpen == 0) {
         m_image->Draw(g_renderDevice, 0);
-        float y = g_screenScaleY * 262.0f;
-        float step = g_screenScaleY * 42.0f;
+        float y = g_screenScale.y * 262.0f;
+        float step = g_screenScale.y * 42.0f;
         for (int i = 0; i < 4; i++) {
             if (showRestart || i != 2) {
                 Color color;
@@ -1878,7 +1877,7 @@ int RaceMode::RallySummary(int unused)
     }
     int width = g_renderDevice->GetWidth();
     text->Print(g_renderDevice, width * 0.5f - text->GetWidth(GetText(0x117), 0) * 0.5f,
-        g_screenScaleY * 710.0f, GetText(0x117), 0, 1.0f, 1.0f);
+        g_screenScale.y * 710.0f, GetText(0x117), 0, 1.0f, 1.0f);
     return result;
 }
 
@@ -2016,7 +2015,7 @@ draw:
             text->SetScaleX(scale * sx);
             text->Print(g_renderDevice, x234, y, g_sortedPlayers[i]->GetName(), 0, 1.0f, 1.0f);
             text->SetScaleX(sx85);
-            g_game->DrawFlag(g_screenScaleX * 194.0f, sy * 6.0f + y, 32.0f, 16.0f, g_sortedPlayers[i]->GetNationality());
+            g_game->DrawFlag(g_screenScale.x * 194.0f, sy * 6.0f + y, 32.0f, 16.0f, g_sortedPlayers[i]->GetNationality());
             y += sy * 28.0f;
             // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->Slot32(3);`: commit f85f30c).
             g_renderDevice->Flush(3);
@@ -2140,7 +2139,7 @@ int RaceMode::DrawTotalResults(int sort)
             text->SetScaleX(scale * sx);
             text->Print(g_renderDevice, x234, y, g_sortedPlayers[i]->GetName(), 0, 1.0f, 1.0f);
             text->SetScaleX(sx85);
-            g_game->DrawFlag(g_screenScaleX * 194.0f, sy * 6.0f + y, 32.0f, 16.0f, g_sortedPlayers[i]->GetNationality());
+            g_game->DrawFlag(g_screenScale.x * 194.0f, sy * 6.0f + y, 32.0f, 16.0f, g_sortedPlayers[i]->GetNationality());
             y += sy * 28.0f;
             // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->Slot32(3);`: commit f85f30c).
             g_renderDevice->Flush(3);
@@ -2247,7 +2246,7 @@ int RaceMode::PointsScreen(int award)
             text->scaleX = scale * sx;
             text->Print(g_renderDevice, xName, y, (*pp)->name, 0, 1.0f, 1.0f);
             text->scaleX = sxs;
-            g_game->DrawFlag(g_screenScaleX * 194.0f, y + sy * 6.0f, 32.0f, 16.0f, (*pp)->nationality);
+            g_game->DrawFlag(g_screenScale.x * 194.0f, y + sy * 6.0f, 32.0f, 16.0f, (*pp)->nationality);
             y += sy * 28.0f;
             // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->Slot32(3);`: commit f85f30c).
             g_renderDevice->Flush(3);
@@ -2291,11 +2290,11 @@ int RaceMode::ReplayBar(int reset)
     }
     Vec2 mouse = MouseState::cursor;
     char over = 0;
-    if (mouse.y >= g_screenScaleY * 720.0f && mouse.y <= g_screenScaleY * 752.0f) {
+    if (mouse.y >= g_screenScale.y * 720.0f && mouse.y <= g_screenScale.y * 752.0f) {
         for (int i = 0; i < 7; i++) {
             float x = g_replayButtonColumns[i] * 32.0f;
-            float left = (x + 710.0f) * g_screenScaleX;
-            float right = (x + 742.0f) * g_screenScaleX;
+            float left = (x + 710.0f) * g_screenScale.x;
+            float right = (x + 742.0f) * g_screenScale.x;
             if (mouse.x >= left && mouse.x <= right) {
                 m_selectedItem = i;
                 over = 1;
@@ -2315,7 +2314,7 @@ int RaceMode::ReplayBar(int reset)
     } else if (m_selectedItem > 6) {
         m_selectedItem = 6;
     } else if (step) {
-        mouse.x = (g_replayButtonColumns[m_selectedItem] * 32.0f + 726.0f) * g_screenScaleX;
+        mouse.x = (g_replayButtonColumns[m_selectedItem] * 32.0f + 726.0f) * g_screenScale.x;
         // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
         g_mouseInput->SetPosition(&mouse);
     }
@@ -2351,10 +2350,10 @@ int RaceMode::ReplayBar(int reset)
     Color color;
     color.value = 0x80000000;
     Vec2 position[4];
-    position[1].x = position[2].x = g_screenScaleX * 1024.0f;
-    position[0].y = position[1].y = g_screenScaleY * 704.0f;
-    position[2].y = position[3].y = g_screenScaleY * 768.0f;
-    position[0].x = position[3].x = g_screenScaleX * 1024.0f * 0.0f;
+    position[1].x = position[2].x = g_screenScale.x * 1024.0f;
+    position[0].y = position[1].y = g_screenScale.y * 704.0f;
+    position[2].y = position[3].y = g_screenScale.y * 768.0f;
+    position[0].x = position[3].x = g_screenScale.x * 1024.0f * 0.0f;
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(&m_sprite254);`: commit f85f30c).
     g_renderDevice->SetMaterial(&m_sprite254);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawRect(position, color, 1.0f, 1.0f);`: commit f85f30c).
@@ -2365,31 +2364,31 @@ int RaceMode::ReplayBar(int reset)
         Player* player = car->player;
         text->color.value = color.value;
         if (g_race.gameMode != MODE_TIME_TRIAL) {
-            text->scaleX = g_screenScaleX * 1.5625f;
-            text->scaleY = g_screenScaleY * 1.5625f;
+            text->scaleX = g_screenScale.x * 1.5625f;
+            text->scaleY = g_screenScale.y * 1.5625f;
             int rank = player->stagePlace;
-            text->Printf(g_renderDevice, g_screenScaleX * 8.0f, g_screenScaleY * 710.0f, "%i.", rank);
+            text->Printf(g_renderDevice, g_screenScale.x * 8.0f, g_screenScale.y * 710.0f, "%i.", rank);
         }
         char buffer[16];
-        text->SetScale(g_screenScaleX, g_screenScaleY);
-        text->Print(g_renderDevice, g_screenScaleX * 114.0f, g_screenScaleY * 708.0f, player->name, 0, 1.0f, 1.0f);
+        text->SetScale(g_screenScale.x, g_screenScale.y);
+        text->Print(g_renderDevice, g_screenScale.x * 114.0f, g_screenScale.y * 708.0f, player->name, 0, 1.0f, 1.0f);
         FormatTime(player->GetStageTime(), buffer);
-        text->Print(g_renderDevice, g_screenScaleX * 558.0f, g_screenScaleY * 708.0f, buffer, 0, 1.0f, 1.0f);
-        text->scaleX = g_screenScaleX * 0.625f;
-        text->scaleY = g_screenScaleY * 0.625f;
-        text->Print(g_renderDevice, g_screenScaleX * 114.0f, g_screenScaleY * 738.0f, CarTypeName(player->carModel), 0, 1.0f, 1.0f);
+        text->Print(g_renderDevice, g_screenScale.x * 558.0f, g_screenScale.y * 708.0f, buffer, 0, 1.0f, 1.0f);
+        text->scaleX = g_screenScale.x * 0.625f;
+        text->scaleY = g_screenScale.y * 0.625f;
+        text->Print(g_renderDevice, g_screenScale.x * 114.0f, g_screenScale.y * 738.0f, CarTypeName(player->carModel), 0, 1.0f, 1.0f);
         if (player->bestLapTime) {
             FormatSessionTime(player->bestLapTime, buffer);
-            text->Print(g_renderDevice, g_screenScaleX * 558.0f, g_screenScaleY * 738.0f, buffer, 0, 1.0f, 1.0f);
+            text->Print(g_renderDevice, g_screenScale.x * 558.0f, g_screenScale.y * 738.0f, buffer, 0, 1.0f, 1.0f);
         }
         int icon = player->nationality;
-        g_game->DrawFlag(g_screenScaleX * 84.0f, g_screenScaleY * 716.0f, 32.0f, 16.0f, icon);
-        text->SetScale(g_screenScaleX, g_screenScaleY);
+        g_game->DrawFlag(g_screenScale.x * 84.0f, g_screenScale.y * 716.0f, 32.0f, 16.0f, icon);
+        text->SetScale(g_screenScale.x, g_screenScale.y);
     }
     color.value = 0xffffffff;
     Vec2 uv[4];
-    position[0].y = position[1].y = g_screenScaleY * 720.0f;
-    position[2].y = position[3].y = g_screenScaleY * 752.0f;
+    position[0].y = position[1].y = g_screenScale.y * 720.0f;
+    position[2].y = position[3].y = g_screenScale.y * 752.0f;
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(&m_replaySprite);`: commit f85f30c).
     g_renderDevice->SetMaterial(&m_replaySprite);
     for (int i = 0; i < 7; i++) {
@@ -2399,8 +2398,8 @@ int RaceMode::ReplayBar(int reset)
         uv[0].y = uv[1].y = v;
         uv[2].y = uv[3].y = v + 0.5f;
         float x = g_replayButtonColumns[i] * 32.0f;
-        position[0].x = position[3].x = (x + 710.0f) * g_screenScaleX;
-        position[1].x = position[2].x = (x + 742.0f) * g_screenScaleX;
+        position[0].x = position[3].x = (x + 710.0f) * g_screenScale.x;
+        position[1].x = position[2].x = (x + 742.0f) * g_screenScale.x;
         // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(position, uv, color, 1.0f, 1.0f);`: commit f85f30c).
         g_renderDevice->DrawTexturedQuad(position, uv, color, 1.0f, 1.0f);
     }
@@ -2438,24 +2437,24 @@ int RaceMode::NameMenu(int reset)
         if (!m_editing) {
             int low, high;
             int step;
-            if (mouse.x <= (g_screenScaleX * 500.0f) && g_screenScaleX * 100.0f <= mouse.x && g_screenScaleY * 150.0f <= mouse.y
-                && g_screenScaleY * 182.0f >= mouse.y) {
+            if (mouse.x <= (g_screenScale.x * 500.0f) && g_screenScale.x * 100.0f <= mouse.x && g_screenScale.y * 150.0f <= mouse.y
+                && g_screenScale.y * 182.0f >= mouse.y) {
                 m_selectedItem = 0;
                 goto hit;
             }
-            if (g_screenScaleX * 100.0f <= mouse.x && mouse.x <= (g_screenScaleX * 500.0f) && g_screenScaleY * 520.0f <= mouse.y
-                && g_screenScaleY * 552.0f >= mouse.y) {
+            if (g_screenScale.x * 100.0f <= mouse.x && mouse.x <= (g_screenScale.x * 500.0f) && g_screenScale.y * 520.0f <= mouse.y
+                && g_screenScale.y * 552.0f >= mouse.y) {
                 m_selectedItem = 1;
                 goto hit;
             }
-            if (g_screenScaleX * 524.0f <= mouse.x && g_screenScaleX * 1000.0f >= mouse.x) {
-                float top = g_screenScaleY * 205.0f;
+            if (g_screenScale.x * 524.0f <= mouse.x && g_screenScale.x * 1000.0f >= mouse.x) {
+                float top = g_screenScale.y * 205.0f;
                 for (int i = 0; i < 8; i++) {
-                    if (mouse.y >= top && g_screenScaleY * 32.0f + top >= mouse.y) {
+                    if (mouse.y >= top && g_screenScale.y * 32.0f + top >= mouse.y) {
                         m_selectedItem = i + 2;
                         goto hit;
                     }
-                    top += g_screenScaleY * 38.0f;
+                    top += g_screenScale.y * 38.0f;
                 }
             }
             goto keys;
@@ -2488,22 +2487,22 @@ int RaceMode::NameMenu(int reset)
             if (step != 0) {
                 switch (m_selectedItem) {
                 case 0:
-                    if (mouse.x > (g_screenScaleX * 500.0f)) {
-                        mouse.x = g_screenScaleX * 256.0f;
+                    if (mouse.x > (g_screenScale.x * 500.0f)) {
+                        mouse.x = g_screenScale.x * 256.0f;
                     }
-                    mouse.y = g_screenScaleY * 166.0f;
+                    mouse.y = g_screenScale.y * 166.0f;
                     break;
                 case 1:
-                    if (mouse.x > (g_screenScaleX * 500.0f)) {
-                        mouse.x = g_screenScaleX * 256.0f;
+                    if (mouse.x > (g_screenScale.x * 500.0f)) {
+                        mouse.x = g_screenScale.x * 256.0f;
                     }
-                    mouse.y = g_screenScaleY * 536.0f;
+                    mouse.y = g_screenScale.y * 536.0f;
                     break;
                 default:
-                    if (g_screenScaleX * 524.0f > mouse.x) {
-                        mouse.x = g_screenScaleX * 540.0f;
+                    if (g_screenScale.x * 524.0f > mouse.x) {
+                        mouse.x = g_screenScale.x * 540.0f;
                     }
-                    mouse.y = ((float)(m_selectedItem - 2) * 38.0f + 221.0f) * g_screenScaleY;
+                    mouse.y = ((float)(m_selectedItem - 2) * 38.0f + 221.0f) * g_screenScale.y;
                     break;
                 }
                 // 2026-12-19 (iteration 274): MouseInput (was the MouseView view; previous line: commit 893319e)
@@ -2522,10 +2521,10 @@ int RaceMode::NameMenu(int reset)
                 g_renderDevice->m_textInput = 0;
             } else {
                 m_selectedItem = 0;
-                if (g_screenScaleX * 500.0f < mouse.x) {
-                    mouse.x = g_screenScaleX * 256.0f;
+                if (g_screenScale.x * 500.0f < mouse.x) {
+                    mouse.x = g_screenScale.x * 256.0f;
                 }
-                mouse.y = g_screenScaleY * 166.0f;
+                mouse.y = g_screenScale.y * 166.0f;
                 // 2026-12-19 (iteration 274): MouseInput (was the MouseView view; previous line: commit 893319e)
                 // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput and the HudPoint is a Vec2 (previous line: commit 495f1c4).
                 g_mouseInput->SetPosition(&mouse);
@@ -2559,10 +2558,10 @@ int RaceMode::NameMenu(int reset)
             switch (clickSel) {
             case 0:
                 m_selectedItem = 2;
-                if (g_screenScaleX * 524.0f > mouse.x) {
-                    mouse.x = g_screenScaleX * 540.0f;
+                if (g_screenScale.x * 524.0f > mouse.x) {
+                    mouse.x = g_screenScale.x * 540.0f;
                 }
-                mouse.y = g_screenScaleY * 221.0f;
+                mouse.y = g_screenScale.y * 221.0f;
                 // 2026-12-19 (iteration 274): MouseInput (was the MouseView view; previous line: commit 893319e)
                 // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput and the HudPoint is a Vec2 (previous line: commit 495f1c4).
                 g_mouseInput->SetPosition(&mouse);
@@ -2609,24 +2608,24 @@ int RaceMode::NameMenu(int reset)
         }
     }
     WrappedGlyphFont* big = g_game->GetBigText();
-    big->SetScale(g_screenScaleX, g_screenScaleY);
+    big->SetScale(g_screenScale.x, g_screenScale.y);
     for (int i = 0; i < 10; i++) {
         Color rowColor;
         rowColor.value = (i == m_selectedItem) ? MenuColors::selected.value : MenuColors::normal.value;
         big->SetColorObj(rowColor);
         if (i == 0) {
             const char* label = GetText(0x19c);
-            float x = g_screenScaleX * 500.0f - big->GetWidth(label, 0);
-            float y = g_screenScaleY * 150.0f;
+            float x = g_screenScale.x * 500.0f - big->GetWidth(label, 0);
+            float y = g_screenScale.y * 150.0f;
             big->Print(g_renderDevice, x, y, label, 0, 1.0f, 1.0f);
         } else if (i == 1) {
             const char* label = GetText(0x18);
-            float x = g_screenScaleX * 500.0f - big->GetWidth(label, 0);
-            float y = g_screenScaleY * 520.0f;
+            float x = g_screenScale.x * 500.0f - big->GetWidth(label, 0);
+            float y = g_screenScale.y * 520.0f;
             big->Print(g_renderDevice, x, y, label, 0, 1.0f, 1.0f);
         } else {
-            float x = g_screenScaleX * 524.0f;
-            float y = ((float)(i - 2) * 38.0f + 205.0f) * g_screenScaleY;
+            float x = g_screenScale.x * 524.0f;
+            float y = ((float)(i - 2) * 38.0f + 205.0f) * g_screenScale.y;
             if (m_editing && i == m_selectedItem) {
                 big->Print(g_renderDevice, x, y, m_text.c_str(), 0, 1.0f, 1.0f);
                 DWORD now = timeGetTime();
@@ -2690,14 +2689,14 @@ int RaceMode::AwardsScreen(int unused, BYTE flags)
     WrappedGlyphFont* text = g_game->text;
     m_image->Draw(g_renderDevice, 0);
     text->SetColorObj(Color(TextColors::localPlayer.value));
-    float yt = g_screenScaleY * 90.0f;
-    float y0 = g_screenScaleY * 240.0f;
+    float yt = g_screenScale.y * 90.0f;
+    float y0 = g_screenScale.y * 240.0f;
     int result = 0;
-    float step = g_screenScaleY * 64.0f;
-    text->SetScale(g_screenScaleX * 1.2f, g_screenScaleY * 1.2f);
+    float step = g_screenScale.y * 64.0f;
+    text->SetScale(g_screenScale.x * 1.2f, g_screenScale.y * 1.2f);
     CENTER_TEXT(0x158, yt);
     text->SetColor(ColorArg(0xffffffff));
-    text->SetScale(g_screenScaleX, g_screenScaleY);
+    text->SetScale(g_screenScale.x, g_screenScale.y);
     float y = y0;
     if (flags & 0x10) {
         int index = 0;
@@ -2740,8 +2739,8 @@ skip:
     if (flags & 0x40) {
         CENTER_TEXT(0x165, y);
     }
-    text->SetScale(g_screenScaleX, g_screenScaleY);
-    CENTER_TEXT(0x117, g_screenScaleY * 710.0f);
+    text->SetScale(g_screenScale.x, g_screenScale.y);
+    CENTER_TEXT(0x117, g_screenScale.y * 710.0f);
     int done = 0;
     if (g_keyPressed[VK_RETURN]) {
         done = 1;
@@ -2764,23 +2763,23 @@ int RaceMode::DrawGameOver(int unused, int variant)
     WrappedGlyphFont* text = g_game->text;
     m_image->Draw(g_renderDevice, 0);
     text->SetColorObj(Color(TextColors::localPlayer.value));
-    float y0 = g_screenScaleY * 90.0f;
-    float y2 = g_screenScaleY * 240.0f;
+    float y0 = g_screenScale.y * 90.0f;
+    float y2 = g_screenScale.y * 240.0f;
     int result = 0;
-    float step = g_screenScaleY * 64.0f;
-    text->SetScale(g_screenScaleX * 1.2f, g_screenScaleY * 1.2f);
+    float step = g_screenScale.y * 64.0f;
+    text->SetScale(g_screenScale.x * 1.2f, g_screenScale.y * 1.2f);
     text->Print(g_renderDevice, g_renderDevice->GetWidth() * 0.5f - text->GetWidth(GetText(0x166), 0) * 0.5f, y0, GetText(0x166), 0, 1.0f, 1.0f);
     float y = y2;
     text->SetColor(ColorArg(0xffffffff));
-    text->SetScale(g_screenScaleX, g_screenScaleY);
+    text->SetScale(g_screenScale.x, g_screenScale.y);
     if (variant) {
         int id = OddVariant((char)variant) ? 0x162 : 0x161;
         text->Print(g_renderDevice, g_renderDevice->GetWidth() * 0.5f - text->GetWidth(GetText(id), 0) * 0.5f, y, GetText(id), 0, 1.0f, 1.0f);
         y += step;
     }
     text->Print(g_renderDevice, g_renderDevice->GetWidth() * 0.5f - text->GetWidth(GetText(0x167), 0) * 0.5f, y, GetText(0x167), 0, 1.0f, 1.0f);
-    text->SetScale(g_screenScaleX, g_screenScaleY);
-    text->Print(g_renderDevice, g_renderDevice->GetWidth() * 0.5f - text->GetWidth(GetText(0x117), 0) * 0.5f, g_screenScaleY * 710.0f, GetText(0x117), 0, 1.0f, 1.0f);
+    text->SetScale(g_screenScale.x, g_screenScale.y);
+    text->Print(g_renderDevice, g_renderDevice->GetWidth() * 0.5f - text->GetWidth(GetText(0x117), 0) * 0.5f, g_screenScale.y * 710.0f, GetText(0x117), 0, 1.0f, 1.0f);
     int pressed = 0; if (g_keyPressed[13]) pressed = 1;
     if (g_leftButtonPressed || pressed) {
         result = 1;
@@ -2806,8 +2805,8 @@ int RaceMode::PauseMenu(int reset, int noRestart)
     Vec2 pos;
     if (reset) {
         m_selectedItem = 0;
-        pos.x = g_screenScaleX * 512.0f;
-        pos.y = g_screenScaleY * 280.0f;
+        pos.x = g_screenScale.x * 512.0f;
+        pos.y = g_screenScale.y * 280.0f;
         // 2026-12-19 (iteration 274): MouseInput (was the MouseView view; previous line: commit 893319e)
         // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
         g_mouseInput->SetPosition(&pos);
@@ -2824,7 +2823,7 @@ int RaceMode::PauseMenu(int reset, int noRestart)
             atBest = 1;
         }
     }
-    smallFont->SetScale(g_screenScaleX, g_screenScaleY);
+    smallFont->SetScale(g_screenScale.x, g_screenScale.y);
     int showFirst = 1;
     int showSecond = 1;
     if (GetGameMode() == MODE_TIME_TRIAL || (GetGameMode() == MODE_SINGLE_STAGE && GetPlayerCount() == 1) || m_runEnded != 0
@@ -2870,16 +2869,16 @@ int RaceMode::PauseMenu(int reset, int noRestart)
             move = false;
         }
         if (move) {
-            pos.x = g_screenScaleX * 512.0f;
+            pos.x = g_screenScale.x * 512.0f;
             switch (m_selectedItem) {
             case 0:
-                pos.y = g_screenScaleY * 280.0f;
+                pos.y = g_screenScale.y * 280.0f;
                 break;
             case 1:
-                pos.y = g_screenScaleY * 322.0f;
+                pos.y = g_screenScale.y * 322.0f;
                 break;
             case 2:
-                pos.y = g_screenScaleY * 364.0f;
+                pos.y = g_screenScale.y * 364.0f;
                 break;
             }
             // 2026-12-19 (iteration 274): MouseInput (was the MouseView view; previous line: commit 893319e)
@@ -2891,11 +2890,11 @@ int RaceMode::PauseMenu(int reset, int noRestart)
         }
         pos.x = MouseState::cursor.x;
         pos.y = MouseState::cursor.y;
-        if (g_screenScaleY * 304.0f > pos.y) {
+        if (g_screenScale.y * 304.0f > pos.y) {
             if (showFirst) {
                 m_selectedItem = 0;
             }
-        } else if (g_screenScaleY * 346.0f < pos.y) {
+        } else if (g_screenScale.y * 346.0f < pos.y) {
             m_selectedItem = 2;
         } else {
             m_selectedItem = showSecond ? 1 : 2;
@@ -2924,8 +2923,8 @@ int RaceMode::PauseMenu(int reset, int noRestart)
     }
     m_image->Draw(g_renderDevice, 0);
     {
-        float y = g_screenScaleY * 262.0f;
-        float step = g_screenScaleY * 42.0f;
+        float y = g_screenScale.y * 262.0f;
+        float step = g_screenScale.y * 42.0f;
         int sel = m_selectedItem;
         for (int i = 0; i < 3; i++) {
             Color color;
@@ -3130,7 +3129,7 @@ int RaceMode::OptionsMenu(bool init)
         }
     }
     m_image->Draw(g_renderDevice, 0);
-    text->SetScale(g_screenScaleX, g_screenScaleY);
+    text->SetScale(g_screenScale.x, g_screenScale.y);
     text->SetColorObj(Color(TextColors::title.value));
     for (i = 0; i < 5; i++) {
         int selected = i == m_selectedItem;
@@ -3140,27 +3139,27 @@ int RaceMode::OptionsMenu(bool init)
         else { color.value = TextColors::item.value; scale.x = 1.0f; scale.y = 1.0f; }
         text->color.value = color.value;
         Vec2 position;
-        position.x = g_screenScaleX * 600.0f;
-        position.y = (i * 43.0f + 233.0f) * g_screenScaleY;
+        position.x = g_screenScale.x * 600.0f;
+        position.y = (i * 43.0f + 233.0f) * g_screenScale.y;
         switch (i) {
         case 0:
             DrawSlider(position.x, position.y, g_volumes.engine, selected);
-            text->Print(g_renderDevice, g_screenScaleX * 127.0f, position.y, GetText(0x5c), 0, scale.x, scale.y);
+            text->Print(g_renderDevice, g_screenScale.x * 127.0f, position.y, GetText(0x5c), 0, scale.x, scale.y);
             break;
         case 1:
             DrawSlider(position.x, position.y, g_volumes.effects, selected);
-            text->Print(g_renderDevice, g_screenScaleX * 127.0f, position.y, GetText(0x5d), 0, scale.x, scale.y);
+            text->Print(g_renderDevice, g_screenScale.x * 127.0f, position.y, GetText(0x5d), 0, scale.x, scale.y);
             break;
         case 2:
             DrawSlider(position.x, position.y, g_volumes.speech, selected);
-            text->Print(g_renderDevice, g_screenScaleX * 127.0f, position.y, GetText(0x5e), 0, scale.x, scale.y);
+            text->Print(g_renderDevice, g_screenScale.x * 127.0f, position.y, GetText(0x5e), 0, scale.x, scale.y);
             break;
         case 3:
             DrawSlider(position.x, position.y, g_volumes.ingameMusic, selected);
-            text->Print(g_renderDevice, g_screenScaleX * 127.0f, position.y, GetText(0x5f), 0, scale.x, scale.y);
+            text->Print(g_renderDevice, g_screenScale.x * 127.0f, position.y, GetText(0x5f), 0, scale.x, scale.y);
             break;
         case 4:
-            text->Print(g_renderDevice, g_screenScaleX * 127.0f, g_screenScaleY * 627.0f, GetText(0x18), 0, scale.x, scale.y);
+            text->Print(g_renderDevice, g_screenScale.x * 127.0f, g_screenScale.y * 627.0f, GetText(0x18), 0, scale.x, scale.y);
             break;
         }
     }
@@ -3287,8 +3286,8 @@ void RaceMode::DrawCursor(Vec2 mouse)
     SetQuad(uv, 0.01f, 0.01f, 0.99f, 0.99f);
     position[0] = *p;
     position[1].y = p->y;
-    position[2].x = position[1].x = p->x + g_screenScaleX * 32.0f;
-    position[3].y = position[2].y = p->y + g_screenScaleY * 32.0f;
+    position[2].x = position[1].x = p->x + g_screenScale.x * 32.0f;
+    position[3].y = position[2].y = p->y + g_screenScale.y * 32.0f;
     position[3].x = p->x;
     color.value = 0xffffffff;
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(m_cursor);`: commit f85f30c).
@@ -3482,11 +3481,11 @@ void RaceMode::DrawSliderBar(float x, float y, float w, float h, int n)
 void RaceMode::DrawSlider(float x, float y, int a, int b)
 {
     Color color(0xffffffff);
-    float w = g_screenScaleX * 32.0f;
-    float h = g_screenScaleY * 32.0f;
+    float w = g_screenScale.x * 32.0f;
+    float h = g_screenScale.y * 32.0f;
     DrawSliderLeft(x, y, w, h, color, b && a > 0);
-    DrawSliderBar(x + w, y, g_screenScaleX * 300.0f - w, g_screenScaleY * 32.0f, a);
-    DrawSliderRight(g_screenScaleX * 300.0f + x, y, w, h, color, b && a < 100);
+    DrawSliderBar(x + w, y, g_screenScale.x * 300.0f - w, g_screenScale.y * 32.0f, a);
+    DrawSliderRight(g_screenScale.x * 300.0f + x, y, w, h, color, b && a < 100);
 }
 
 // FUNCTION: RALLYTROPHY 0x48ee00

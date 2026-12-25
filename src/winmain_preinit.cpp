@@ -34,11 +34,9 @@ T_56b0b0* g_soundSystem;  // 0x56b0b0
 RenderDevice* g_renderDevice;  // 0x56b0ac
 HKEY g_registryKey;  // 0x56b0a8
 DebugOverlay g_debugOverlay;  // 0x56aeb0
-// 2026-12-24 (iteration 345): a stand-in. In .bss exactly g_screenScaleX / Y lie between the pool and the overlay, whose initialisers stand on both
-// sides of this one, so the original has one Vec2 there (analysis/linking.md). Four functions with string stand-ins are not exact with it yet.
-Vec3 g_unusedPoint;                // empty constructor and destructor
-float g_screenScaleY;  // 0x56aeac
-float g_screenScaleX;  // 0x56aea8
+// 2026-12-24 (iteration 347): the screen scale is one Vec2 (iteration 345 had the evidence: in .bss it lies between the pool and the overlay, whose
+// initialisers stand on both sides of this one). The stand-in g_unusedPoint and the two floats g_screenScaleX / Y are gone. Previous lines: commit eb74bfbf.
+Vec2 g_screenScale;  // 0x56aea8: owns the empty initialiser between the overlay's and the pool's
 ParticlePool g_particlePool;  // 0x56ae90
 char g_productKey[20];  // 0x56ae78
 
@@ -60,7 +58,7 @@ char g_productKey[20];  // 0x56ae78
 // (Evidence `ev_49873fac4d43975b3306764fba9078e2d2cc7113517defca195fd7daf764fbb8`).
 // FUNCTION: RALLYTROPHY 0x4a17b0
 // SYMBOL: _$E23
-// original: FUN_004a17b0. 2026-12-24 (iteration 342): the compiler's initialiser of g_unusedPoint (0x4a17a0 calls it, then 0x4a17c0). Previous lines: commit 5498de5a.
+// original: FUN_004a17b0. 2026-12-24 (iteration 342): the compiler's initialiser of g_screenScale (g_unusedPoint until iteration 347) (0x4a17a0 calls it, then 0x4a17c0). Previous lines: commit 5498de5a.
 
 
 // FUNCTION: RALLYTROPHY 0x4a17c0

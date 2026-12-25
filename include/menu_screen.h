@@ -57,7 +57,7 @@ class ReplayFiles;                     // include/replay_files.h
 // 0x2dcc, replayStore 0x2dd0, rankText 0x1390bc, text 0x1390c4 = Game::smallText, flags 0x1390f8, the four SoundSource members from
 // 0x139224 0x70 apart); its other methods were already declared on Game. The screens keep the MenuGame name for the game they are
 // set up with; the TUs that read its members include unk_4303e0.h. The view follows in `#if 0`.
-typedef Game MenuGame;
+// 2026-12-24 (iteration 348): the screens say Game now; the typedef MenuGame is gone. Previous lines: commit 136fa465.
 #if 0
 class MenuGame {
 public:
@@ -119,7 +119,7 @@ class MenuScreen {
 public:
     MenuScreen();                      // 0x4381c0
     virtual ~MenuScreen();             // 0x438210 (deleting form 0x4381f0)
-    virtual void Setup(MenuGame* game) = 0;  // slot 1
+    virtual void Setup(Game* game) = 0;  // slot 1
     virtual void Release() = 0;        // slot 2
 #if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:
     virtual void Slot3(int unused) = 0; // slot 3 (ret 4)
@@ -146,11 +146,11 @@ public:
     int HitTest(HitPoint position, int first, int last); // 0x438f90
 #endif
     int HitTest(Vec2 position, int first, int last); // 0x438f90
-    void Begin(MenuGame* game) { m_state = 1; m_game = game; }
+    void Begin(Game* game) { m_state = 1; m_game = game; }
     std::vector<UIRect*>& GetItems() { return m_items; } // 2026-12-24 (iteration 346): name ours; inferred from the inline sites of GameScreen11A4::LoadLayout
     int m_state;                       // 0x04: 1 once Setup has run
     int m_selected;                    // 0x08
-    MenuGame* m_game;                  // 0x0c
+    Game* m_game;                  // 0x0c
     std::vector<UIRect*> m_items;      // 0x10
 };
 
@@ -159,13 +159,13 @@ class SoundMenu : public MenuScreen {
 public:
     SoundMenu();                       // 0x450ee0
     virtual ~SoundMenu();              // 0x450f90 (deleting form 0x450f70)
-    virtual void Setup(MenuGame* game); // 0x451040
+    virtual void Setup(Game* game); // 0x451040
     virtual void Release();            // 0x43ff80 (folded with the other screens' copies)
 #if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:
     virtual void Slot3(int unused);    // 0x4414c0 (folded)
 #endif
     virtual void Draw(int unused) {}    // 0x4414c0 (folded)
-    int Run(MenuGame* game, NetRace* net); // 0x451430
+    int Run(Game* game, NetRace* net); // 0x451430
     int Frame();                       // 0x451460
     void LoadLayout();                 // 0x451c10
 

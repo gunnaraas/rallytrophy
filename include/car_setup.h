@@ -6,7 +6,6 @@
 #ifndef CAR_SETUP_H
 #define CAR_SETUP_H
 
-#include "nullstr.h"
 #include <string.h>
 #include "car_sounds.h"
 

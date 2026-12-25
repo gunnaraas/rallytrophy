@@ -1,6 +1,6 @@
 /* ReplayMenu (0x44b930-0x44d25f): the replay-list screen embedded in the Game object at +0x29e4. Map:
  * analysis/range-44b930.md section 1. Include after race.h, rallytrophy.h and menu_screen.h (MenuScreen,
- * MenuLabel, UIRect, MenuGame). */
+ * MenuLabel, UIRect, Game). */
 // Formerly include/unk_44b930.h.
 #ifndef REPLAY_MENU_H
 #define REPLAY_MENU_H
@@ -48,13 +48,13 @@ class ReplayMenu : public MenuScreen {
 public:
     ReplayMenu();                      // 0x44b930
     virtual ~ReplayMenu();             // 0x44b9c0 (deleting form 0x44b9a0)
-    virtual void Setup(MenuGame* game); // 0x44ba30
+    virtual void Setup(Game* game); // 0x44ba30
     virtual void Release();            // 0x43ff80 (folded with the other screens' copies)
 #if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:
     virtual void Slot3(int skipPresent); // 0x44cfb0: Draw
 #endif
     virtual void Draw(int skipPresent); // 0x44cfb0: Draw
-    int Run(MenuGame* game);           // 0x44bc00
+    int Run(Game* game);           // 0x44bc00
     int Frame();                       // 0x44bc30: blocking screen loop
     void BuildRects();                 // 0x44c320
     void DrawField(int k);             // 0x44c580

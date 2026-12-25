@@ -2,7 +2,6 @@
 // functions. Types are in include/race.h.
 // Formerly src/unk_491fb0.cpp.
 #include "color_f.h"
-#include "nullstr.h"
 #include "stage.h"               // 2026-12-16 (iteration 247): the one Stage (was the compact view of unk_481390.h)
 #include <string>
 #include "car.h"
@@ -1669,8 +1668,8 @@ void RaceSession::DrawCountdown(RaceMode* mode)
             position[1].x = position[2].x = g + 544.0f;
             position[2].y = position[3].y = h + 416.0f;
             for (int i = 0; i < 4; i++) {
-                position[i].x *= g_screenScaleX;
-                position[i].y *= g_screenScaleY;
+                position[i].x *= g_screenScale.x;
+                position[i].y *= g_screenScale.y;
             }
             m_countdown->diffuse[3] = t;
             Color color;

@@ -291,7 +291,7 @@ public:
     int airborne;                      // 0x142c
     BYTE unk1430[0x14f8 - 0x1430];
     int contact;                       // 0x14f8: touching another car (gates the body overlap check)
-    struct CarSub* stage;              // 0x14fc
+    class Stage* stage;                // 0x14fc (2026-12-24, iteration 347: was the undefined tag CarSub)
     BYTE unk1500[0x1e44 - 0x1500];
     int wheelSurface[4];               // 0x1e44: surface index under each wheel
     BYTE unk1e54[0x1becc - 0x1e54];
@@ -681,6 +681,10 @@ struct RecordEntry {
     BYTE date[0x2c - 0x20];  // 0x20
     int splits[11];                    // 0x2c: cumulative stage times, [0] = start, [10] = total
     int time;                          // 0x58
+    // 2026-12-24 (iteration 347): accessors, as Player's; with g_screenScale as one Vec2
+    // GameScreen1E9C::DrawRanking needs a call site here (either one gives the original's std::string calls).
+    int GetNationality() const { return nationality; }
+    int GetCarModel() const { return carModel; }
 };
 // A high-score / record entry as the results code builds it (0x60 bytes).
 struct ScoreRecord {
@@ -712,7 +716,8 @@ public:
     BYTE dirty;                        // 0x133440
     BYTE pad133441[3];                 // operator new size is 0x133444 (Game ctor 0x4306bf)
 };
-class SlotMenu;                        // include/slot_menu.h
+// 2026-12-24 (iteration 347): the forward declaration of SlotMenu is gone: its only user here was the retired MenuGame view below (also one symbol for
+// SnowFall 0x474c50 and LoadConfig 0x411600). Previous line: commit eb74bfbf.
 class SaveGame;                        // include/save_game.h
 class ReplayFiles;                     // include/replay_files.h
 // 2026-12-15 (iteration 206): was `class ReplayStore;                     // include/unk_44b930.h` (one replay store class now).

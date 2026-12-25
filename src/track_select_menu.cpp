@@ -3,7 +3,6 @@
 // Formerly src/unk_441370.cpp.
 // Work groups: TS-A (statics, ctor, dtors, RallyInfo; prefix TA_) and six more.
 #include <string>
-#include "nullstr.h"
 #include "race.h"
 #include "net_session.h"
 #include "rallytrophy.h"
@@ -132,7 +131,7 @@ extern ConfigKey g_rallyInfoKeys[];       // info.ini keys (66 entries, table 0x
 // 2026-12-15 (iteration 241): was `inline RecordTable* TD_Records(MenuGame* game) { return &((GameView*)game)->records; } // GameView (unk_481390.h) names the record table`
 // (interim view cast: MenuGame is a view of the Game; Game::records).
 // 2026-12-16 (iteration 248): MenuGame is Game: the interim view cast is gone (was `&((Game*)game)->records`).
-inline RecordTable* TD_Records(MenuGame* game) { return &game->records; }
+inline RecordTable* TD_Records(Game* game) { return &game->records; }
 // 2026-12-24 (iteration 345): TD_MsPerHour is the literal of a division: it stands behind the vtable (0x4e18c4). Previous line: commit e4b59d99.
 
 // The record entry fields LoadRallyData reads beyond RecordEntry (same object, 0x60 bytes).
@@ -376,7 +375,7 @@ TrackSelectMenu::~TrackSelectMenu()
 // type2/amount2 locals put type in the $T-temp slot and amount next to the time digit (original: the reverse).
 // Original: vtable slot 1, ret 4.
 // History: analysis/history/track_select_menu.md
-void TrackSelectMenu::Setup(MenuGame* game)
+void TrackSelectMenu::Setup(Game* game)
 {
     if (m_state) {
         return;
@@ -738,7 +737,7 @@ int TrackSelectMenu::GetArcadeStageCount(int rally1)
 
 // FUNCTION: RALLYTROPHY 0x443700
 // original: FUN_00443700
-int TrackSelectMenu::Open(MenuGame* game, int mode)
+int TrackSelectMenu::Open(Game* game, int mode)
 {
     Setup(game);
     this->mode = mode;
@@ -977,11 +976,11 @@ int TrackSelectMenu::Run()
             g_renderDevice->EnableLights(0);
             m_game->DrawVideo(0);
             text->SetColorObj(Color(TextColors::title.value));
-            text->SetScaleX(g_screenScaleX * 2.0f);
-            text->SetScaleY(g_screenScaleY * 2.0f);
-            text->Print(g_renderDevice, TSE_TITLEX * g_screenScaleX, TSE_TITLEY * g_screenScaleY, GetText(0x101), 0, 1.0f,
+            text->SetScaleX(g_screenScale.x * 2.0f);
+            text->SetScaleY(g_screenScale.y * 2.0f);
+            text->Print(g_renderDevice, TSE_TITLEX * g_screenScale.x, TSE_TITLEY * g_screenScale.y, GetText(0x101), 0, 1.0f,
                         1.0f);
-            text->SetScale(g_screenScaleX, g_screenScaleY);
+            text->SetScale(g_screenScale.x, g_screenScale.y);
             DrawTrackBook();
             DrawRally(rally[curRally]);
             double yd = TSE_LISTY * sy;
@@ -1117,10 +1116,10 @@ void TrackSelectMenu::DrawDetails()
             s = 160.0f / text->GetWidth(ts.c_str(), 0);
             if (s > 1.0f)
                 s = 1.0f;
-            text->SetScaleX(g_screenScaleX * s);
+            text->SetScaleX(g_screenScale.x * s);
             x = (TF_INDENT + TF_X2) * sx;
             text->Print(g_renderDevice, x, y2, ts.c_str(), 0, 1.0f, 1.0f);
-            text->SetScaleX(g_screenScaleX);
+            text->SetScaleX(g_screenScale.x);
             y2 = dy + y2;
             const char* ct = GetText(0x138 + r->recordCarModel[curStage]);
             text->Print(g_renderDevice, (TF_INDENT + TF_X2) * sx, y2, ct, 0, 1.0f, 1.0f);
@@ -1235,7 +1234,7 @@ void TrackSelectMenu::DrawRally(RallyInfo info)
         a = 0.0f;
     TF_Color color(1.0f, 1.0f, 1.0f, a);
     g_renderDevice->SetMaterial(info.photo);
-    pos[0].x = TF_PHOTOX * g_screenScaleX;
+    pos[0].x = TF_PHOTOX * g_screenScale.x;
     uv[3].x = 0.0f;
     uv[1].y = 0.0f;
     uv[0].y = 0.0f;
@@ -1244,13 +1243,13 @@ void TrackSelectMenu::DrawRally(RallyInfo info)
     uv[3].y = 1.0f;
     uv[2].y = 1.0f;
     uv[2].x = 1.0f;
-    pos[0].y = TF_PHOTOY * g_screenScaleY;
-    pos[1].x = (TF_PHOTOX + 512.0f) * g_screenScaleX;
-    pos[1].y = g_screenScaleY * TF_PHOTOY;
-    pos[2].x = (TF_PHOTOX + 512.0f) * g_screenScaleX;
-    pos[2].y = (TF_PHOTOY + 256.0f) * g_screenScaleY;
-    pos[3].x = g_screenScaleX * TF_PHOTOX;
-    pos[3].y = (TF_PHOTOY + 256.0f) * g_screenScaleY;
+    pos[0].y = TF_PHOTOY * g_screenScale.y;
+    pos[1].x = (TF_PHOTOX + 512.0f) * g_screenScale.x;
+    pos[1].y = g_screenScale.y * TF_PHOTOY;
+    pos[2].x = (TF_PHOTOX + 512.0f) * g_screenScale.x;
+    pos[2].y = (TF_PHOTOY + 256.0f) * g_screenScale.y;
+    pos[3].x = g_screenScale.x * TF_PHOTOX;
+    pos[3].y = (TF_PHOTOY + 256.0f) * g_screenScale.y;
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, *(Color*)&color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, *(Color*)&color, 1.0f, 1.0f);
     g_renderDevice->SetMaterial(info.stageInfo[curStage]);
@@ -1281,24 +1280,24 @@ void TrackSelectMenu::DrawTrackBook()
     Vec2 uv[4];
     TSB_Color color;
     g_renderDevice->SetMaterial(trackBook);
-    pos[0].x = TSB_BookX * g_screenScaleX;
+    pos[0].x = TSB_BookX * g_screenScale.x;
     uv[3].x = 0.0f;
     uv[1].y = 0.0f;
-    pos[0].y = TSB_BookY * g_screenScaleY;
+    pos[0].y = TSB_BookY * g_screenScale.y;
     uv[0].y = 0.0f;
     uv[0].x = 0.0f;
     uv[1].x = 1.0f;
     uv[3].y = 1.0f;
     uv[2].y = 1.0f;
     uv[2].x = 1.0f;
-    float right = (TSB_BookX + 512.0f) * g_screenScaleX;
+    float right = (TSB_BookX + 512.0f) * g_screenScale.x;
     pos[1].x = right;
     *(DWORD*)&pos[2].x = *(DWORD*)&right;
-    pos[1].y = g_screenScaleY * TSB_BookY;
-    float bottom = (TSB_BookY + 256.0f) * g_screenScaleY;
+    pos[1].y = g_screenScale.y * TSB_BookY;
+    float bottom = (TSB_BookY + 256.0f) * g_screenScale.y;
     pos[2].y = bottom;
     *(DWORD*)&pos[3].y = *(DWORD*)&bottom;
-    pos[3].x = g_screenScaleX * TSB_BookX;
+    pos[3].x = g_screenScale.x * TSB_BookX;
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, *(Color*)&color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, *(Color*)&color, 1.0f, 1.0f);
 }

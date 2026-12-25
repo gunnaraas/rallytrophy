@@ -1,6 +1,5 @@
 // WindowRain (0x4766d0-0x47736f, vtable 0x4e206c). Map: analysis/range-4741a0.md section 2.6.
 // Formerly src/unk_4766d0.cpp.
-#include "nullstr.h"
 #include "race.h"
 #include "net_session.h"
 #include "rallytrophy.h"

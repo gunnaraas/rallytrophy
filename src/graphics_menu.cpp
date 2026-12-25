@@ -2,7 +2,6 @@
 // Formerly src/unk_4295c0.cpp.
 // analysis/range-4266c0.md module 3; class in include/graphics_menu.h.
 // Work groups: H3a (UIRect setters, lifecycle, Setup, detail apply, Run, module-end stubs; prefix H3a_).
-#include "nullstr.h"
 #include <string>
 #include "race.h"
 #include "net_session.h"
@@ -152,7 +151,7 @@ static const float H3a_backY = 610.0f;       // 0x4e15b0
 // FUNCTION: RALLYTROPHY 0x4298c0
 // Plain stores in the label loop (not SetPos: its three inline calls spend VC6's inline budget) leave exactly the
 // first eight string assigns out of line, as in the original.
-void MenuScreen2A8::Setup(MenuGame* game)
+void MenuScreen2A8::Setup(Game* game)
 {
     if (m_state) {
         return;
@@ -241,7 +240,7 @@ void MenuScreen2A8::ApplyDetailSettings(int arg)
 }
 
 // FUNCTION: RALLYTROPHY 0x42a2c0
-int MenuScreen2A8::Run(MenuGame* game, NetRace* net_)
+int MenuScreen2A8::Run(Game* game, NetRace* net_)
 {
     net = net_;
     Setup(game);
@@ -435,16 +434,16 @@ int MenuScreen2A8::Frame()
                 break;
             }
         }
-        MenuGame* game = m_game;
+        Game* game = m_game;
         game->UpdateVideo();
         if (g_renderDevice->BeginScene()) {
             g_renderDevice->EnableLights(0);
             game->DrawVideo(0);
             text->SetColorObj(Color(TextColors::title.value));
-            text->scaleX = g_screenScaleX * 2.0f;
-            text->scaleY = g_screenScaleY * 2.0f;
-            text->Print(g_renderDevice, kTitleX * g_screenScaleX, kTitleY * g_screenScaleY, GetText(0x3c), 0, 1.0f, 1.0f);
-            text->SetScale(g_screenScaleX, g_screenScaleY);
+            text->scaleX = g_screenScale.x * 2.0f;
+            text->scaleY = g_screenScale.y * 2.0f;
+            text->Print(g_renderDevice, kTitleX * g_screenScale.x, kTitleY * g_screenScale.y, GetText(0x3c), 0, 1.0f, 1.0f);
+            text->SetScale(g_screenScale.x, g_screenScale.y);
             game->DrawLineBox(517.0f, 243.0f);
             Vec2 scale = *game->GetScale();
             for (int i = 0; i < 9; i++) {
@@ -457,7 +456,7 @@ int MenuScreen2A8::Frame()
                 text->color.value = col.v;
                 text->Print(g_renderDevice, items[i].x, items[i].y, items[i].text.c_str(), 0, sc.x, sc.y);
                 Vec2 pos;
-                pos.x = kListX * g_screenScaleX;
+                pos.x = kListX * g_screenScale.x;
                 pos.y = items[i].y;
                 switch (i) {
                 case 0:

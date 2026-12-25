@@ -1,7 +1,7 @@
 /* GameScreen1E9C (0x42c2b0-0x42e92f): a MenuScreen subclass embedded in the Game object at +0x1e9c (0x16c bytes,
  * vtable 0x4e1630 {0x42c360, Setup 0x42c400, Release 0x42c860, Slot3 0x4414c0}). It shows the high-score box
  * (data/menu/highscorebox.tga) and country flags. Map: analysis/range-4266c0.md module 4. Include after
- * race.h, rallytrophy.h and menu_screen.h (MenuScreen, MenuLabel, MenuGame, Sprite). Members recovered from the
+ * race.h, rallytrophy.h and menu_screen.h (MenuScreen, MenuLabel, Game, Sprite). Members recovered from the
  * ctor (unwind 0x4e7420: base, items), the dtor (0x4e7450: base, items, toggle) and Setup. */
 // Formerly include/unk_42c2b0.h.
 #ifndef HIGH_SCORE_MENU_H
@@ -11,13 +11,13 @@ class GameScreen1E9C : public MenuScreen {
 public:
     GameScreen1E9C();                  // 0x42c2b0
     virtual ~GameScreen1E9C();         // 0x42c380 (deleting form 0x42c360)
-    virtual void Setup(MenuGame* game); // 0x42c400
+    virtual void Setup(Game* game); // 0x42c400
     virtual void Release();            // 0x42c860
 #if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:
     virtual void Slot3(int unused);    // 0x4414c0 (empty, folded with the other screens' copies)
 #endif
     virtual void Draw(int unused) {}    // 0x4414c0 (empty, folded with the other screens' copies)
-    void Run(MenuGame* game);          // 0x42c8c0: Setup, then the screen loop (result ignored by Game 0x434df0)
+    void Run(Game* game);          // 0x42c8c0: Setup, then the screen loop (result ignored by Game 0x434df0)
     int Frame();                // 0x42c8e0: the screen loop
     void BuildRects();               // 0x42d710: called at the end of Setup
     void DrawRanking();                // 0x42ddc0: the ranking table

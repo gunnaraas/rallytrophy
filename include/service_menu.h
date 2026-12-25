@@ -1,6 +1,6 @@
 /* ServiceMenu (0x445e80-0x44b92f): the rally service-area screen embedded in the Game object at +4 (0x11a0 bytes,
  * vtable 0x4e18e4). Map: analysis/range-445e80.md section 1. Include after race.h, rallytrophy.h and
- * menu_screen.h (MenuScreen, MenuLabel, UIRect, MenuGame). */
+ * menu_screen.h (MenuScreen, MenuLabel, UIRect, Game). */
 // Formerly include/unk_445e80.h.
 #ifndef SERVICE_MENU_H
 #define SERVICE_MENU_H
@@ -25,19 +25,19 @@ class ServiceMenu : public MenuScreen {
 public:
     ServiceMenu();                     // 0x445e80
     virtual ~ServiceMenu();            // 0x4464f0 (deleting form 0x4464d0)
-    virtual void Setup(MenuGame* game); // 0x4466b0
+    virtual void Setup(Game* game); // 0x4466b0
     virtual void Release();            // 0x446a90 (own implementation)
 #if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:
     virtual void Slot3(int skipPresent); // 0x44b510: Draw
 #endif
     virtual void Draw(int skipPresent); // 0x44b510: Draw
-    void LoadTextures(MenuGame* game); // 0x446b00 (argument unused; ret 4)
+    void LoadTextures(Game* game); // 0x446b00 (argument unused; ret 4)
     void UnloadTextures();             // 0x446fc0
     void Init(int rallyNumber, int stageNumber, int count); // 0x4470a0
     int CanTune(int i);                // 0x447ba0
     int CanRepair(int i);              // 0x447bd0
     void RecalcTimeLeft();             // 0x447c20
-    int Run(MenuGame* game, int playerIndex, Car* car); // 0x447c70
+    int Run(Game* game, int playerIndex, Car* car); // 0x447c70
     int Frame();                       // 0x447e50: blocking screen loop
     void DrawInfo();                   // 0x448f80: page 0
     void DrawTune();                   // 0x449860: page 1

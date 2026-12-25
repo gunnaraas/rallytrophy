@@ -199,7 +199,7 @@ static inline void L_Quad(float* v, float f)
 // so each sprite's stores keep source order; the colours go through an inline four-store helper.
 // History: analysis/history/lobby_screen.md
 // 2026-12-19 (iteration 273): Screen1378 is LobbyScreen (Game::lobby, the network lobby) (previous line `void Screen1378::Setup(MenuGame* game)`: commit bf7c959).
-void LobbyScreen::Setup(MenuGame* game)
+void LobbyScreen::Setup(Game* game)
 {
     if (m_state) {
         return;
@@ -251,7 +251,7 @@ void LobbyScreen::Release()
 // FUNCTION: RALLYTROPHY 0x43a6b0
 // Entry dispatch is reconstructed; modal frame body is implemented by the parallel group.
 // 2026-12-19 (iteration 273): Screen1378 is LobbyScreen (Game::lobby, the network lobby) (previous line `int Screen1378::Open(MenuGame* game, NetRace* net)`: commit bf7c959).
-int LobbyScreen::Open(MenuGame* game, NetRace* net)
+int LobbyScreen::Open(Game* game, NetRace* net)
 {
     Setup(game);
     this->net = net;
@@ -340,7 +340,7 @@ int LobbyScreen::Frame()
             case 0:
                 if (readySent == 0) {
                     // 2026-12-15 (iteration 241): was `((Game*)DAT_0056b0c8)->menu.Run((MenuGame*)DAT_0056b0c8, net);` (DAT_0056b0c8 is the Game; the `(Game*)` cast is gone, the argument stays the MenuGame view).
-                    g_game->menu.Run((MenuGame*)g_game, net);
+                    g_game->menu.Run((Game*)g_game, net);
                     g_keyboardInput->ClearKeys();
                 }
                 break;
@@ -398,7 +398,7 @@ int LobbyScreen::Frame()
                        (m_items[m_selected]->GetBottomRight().x - m_items[m_selected]->GetTopLeft().x) * 0.5f;
             float cy = m_items[m_selected]->GetTopLeft().y +
                        (m_items[m_selected]->GetBottomRight().y - m_items[m_selected]->GetTopLeft().y) * 0.5f;
-            SetCursorPos((int)(cx * g_screenScaleX), (int)(cy * g_screenScaleY));
+            SetCursorPos((int)(cx * g_screenScale.x), (int)(cy * g_screenScale.y));
         }
         int hit = HitTest(mouse, 0, 2);
         if (hit != -1 && dir == 0) {
@@ -420,7 +420,7 @@ int LobbyScreen::Frame()
                 m_game->Play(1);
                 if (readySent == 0) {
                     // 2026-12-15 (iteration 241): was `((Game*)DAT_0056b0c8)->menu.Run((MenuGame*)DAT_0056b0c8, net);` (DAT_0056b0c8 is the Game; the `(Game*)` cast is gone, the argument stays the MenuGame view).
-                    g_game->menu.Run((MenuGame*)g_game, net);
+                    g_game->menu.Run((Game*)g_game, net);
                 }
             }
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
@@ -470,24 +470,24 @@ void LobbyScreen::BuildRects()
     Vec2 uv[4];
     Vec2 pos[4];
     Color white;
-    float x = g_screenScaleX * 47.0f;
-    float y = g_screenScaleY * 355.0f;
+    float x = g_screenScale.x * 47.0f;
+    float y = g_screenScale.y * 355.0f;
     uv[0].x = uv[3].x = 0.0f;
     uv[0].y = uv[1].y = 0.0f;
     uv[1].x = uv[2].x = 1.0f;
     uv[2].y = uv[3].y = 1.0f;
     pos[0].x = pos[3].x = x;
     pos[0].y = pos[1].y = y;
-    pos[1].x = pos[2].x = g_screenScaleX * 896.0f + x;
-    pos[2].y = pos[3].y = g_screenScaleY * 256.0f + y;
+    pos[1].x = pos[2].x = g_screenScale.x * 896.0f + x;
+    pos[2].y = pos[3].y = g_screenScale.y * 256.0f + y;
     white.value = -1;
     g_renderDevice->SetMaterial(networkBox1);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, white, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, white, 1.0f, 1.0f);
-    float w = g_screenScaleX; w *= 512.0f;
-    float h = g_screenScaleY; h *= 256.0f;
-    float x2 = g_screenScaleX * 432.0f;
-    float y2 = g_screenScaleY * 205.0f;
+    float w = g_screenScale.x; w *= 512.0f;
+    float h = g_screenScale.y; h *= 256.0f;
+    float x2 = g_screenScale.x * 432.0f;
+    float y2 = g_screenScale.y * 205.0f;
     pos[0].x = pos[3].x = x2;
     pos[0].y = pos[1].y = y2;
     pos[1].x = pos[2].x = w + x2;
@@ -498,6 +498,7 @@ void LobbyScreen::BuildRects()
 }
 
 #include "hud_pair.h"
+#include "screen_scale.h"
 #if 0   // 2026-12-15 (iteration 227): Pair / A_Rect of include/hud_pair.h
 struct LL_Point {
     LL_Point() {}
@@ -580,22 +581,22 @@ void LobbyScreen::Draw(int noPresent)
 {
     WrappedGlyphFont* big = m_game->rankText;
     WrappedGlyphFont* text = m_game->smallText;
-    big->SetScale(g_screenScaleX, g_screenScaleY);
-    float x0 = g_screenScaleX * 54.0f; // original: hoisted, rounded to float before x1 = half-width + x0
-    float colA = g_screenScaleX * 88.0f, colB = g_screenScaleX * 345.0f, colC = g_screenScaleX * 630.0f, colD = g_screenScaleX * 880.0f, colE = g_screenScaleX * 920.0f;
-    float rowTop = g_screenScaleY * 362.0f, lineH = g_screenScaleY * 32.0f, rowH = g_screenScaleY * 20.0f, rowBot = g_screenScaleY * 585.0f;
-    float colF = g_screenScaleX * 450.0f;
-    float rowY = g_screenScaleY * 210.0f;
+    big->SetScale(g_screenScale.x, g_screenScale.y);
+    float x0 = g_screenScale.x * 54.0f; // original: hoisted, rounded to float before x1 = half-width + x0
+    float colA = g_screenScale.x * 88.0f, colB = g_screenScale.x * 345.0f, colC = g_screenScale.x * 630.0f, colD = g_screenScale.x * 880.0f, colE = g_screenScale.x * 920.0f;
+    float rowTop = g_screenScale.y * 362.0f, lineH = g_screenScale.y * 32.0f, rowH = g_screenScale.y * 20.0f, rowBot = g_screenScale.y * 585.0f;
+    float colF = g_screenScale.x * 450.0f;
+    float rowY = g_screenScale.y * 210.0f;
     std::string line;
     m_game->UpdateVideo();
     if (g_renderDevice->BeginScene()) {
         g_renderDevice->EnableLights(0);
         m_game->DrawVideo(0);
         text->SetColorObj(Color(g_menuTitleColor));
-        text->scaleX = g_screenScaleX * 2.0f;
-        text->scaleY = g_screenScaleY * 2.0f;
-        text->Print(g_renderDevice, LL_TitleX * g_screenScaleX, LL_TitleY * g_screenScaleY, GetText(0x12d), 0, 1.0f, 1.0f);
-        text->SetScale(g_screenScaleX, g_screenScaleY);
+        text->scaleX = g_screenScale.x * 2.0f;
+        text->scaleY = g_screenScale.y * 2.0f;
+        text->Print(g_renderDevice, LL_TitleX * g_screenScale.x, LL_TitleY * g_screenScale.y, GetText(0x12d), 0, 1.0f, 1.0f);
+        text->SetScale(g_screenScale.x, g_screenScale.y);
         BuildRects();
         Color white(0xffffffff);
         text->SetColorObj(white);
@@ -624,8 +625,8 @@ void LobbyScreen::Draw(int noPresent)
             net->Unlock();
             big->SetColor(ColorArg(0xff000000));
             float ly = rowTop + lineH;
-            big->scaleX = g_screenScaleX * 1.5f;
-            big->scaleY = g_screenScaleY * 1.5f;
+            big->scaleX = g_screenScale.x * 1.5f;
+            big->scaleY = g_screenScale.y * 1.5f;
             for (int k = 0; k < count; k++) {
                 LobbyEntry* e = &entries[k];
 #if 0 // 2026-12-19 (iteration 273): the icon is the player-name screen's cell (Game::playerName.cells at Game + 0x14cc + 0x248 = 0x1714 =
@@ -656,8 +657,8 @@ void LobbyScreen::Draw(int noPresent)
                 uv[1].y = icon->uv[0].y;
                 uv[3].x = icon->uv[0].x;
                 uv[3].y = icon->uv[1].y;
-                float x1 = g_screenScaleX * icon->width * 0.5f;
-                float hh = g_screenScaleY * icon->height * 0.5f; // original: rounded to a float slot before + ly
+                float x1 = g_screenScale.x * icon->width * 0.5f;
+                float hh = g_screenScale.y * icon->height * 0.5f; // original: rounded to a float slot before + ly
                 pos[0].x = pos[3].x = x0;
                 pos[0].y = pos[1].y = ly;
                 pos[1].x = pos[2].x = x1 + x0;
@@ -679,7 +680,7 @@ void LobbyScreen::Draw(int noPresent)
                 big->Print(g_renderDevice, colC, ly, state, 0, 1.0f, 1.0f);
                 ly += lineH;
             }
-            big->SetScale(g_screenScaleX, g_screenScaleY);
+            big->SetScale(g_screenScale.x, g_screenScale.y);
             // Session description, one "label: value" line per row.
             line = GetText(0x19);
             line += ": ";
@@ -747,12 +748,12 @@ void LobbyScreen::Draw(int noPresent)
         }
         // 2026-12-22 (iteration 304): one local, updated in place, as in the original (previous lines: commit 9fb7134f).
         // 2026-12-23 (iteration 321): one expression (raw insdiff 261 -> 129 lines, measured, not traced). Previous lines: commit 2339871e.
-        float x = g_screenScaleX * 512.0f - text->GetWidth(status, 0) * 0.5f;
+        float x = g_screenScale.x * 512.0f - text->GetWidth(status, 0) * 0.5f;
         text->Print(g_renderDevice, x, rowBot, status, 0, 1.0f, 1.0f);
 
         // The three buttons.
-        float bx = g_screenScaleX * 54.0f; // original: both read before FUN_00435b60, bx kept for all three rows
-        float by = g_screenScaleY * 262.0f;
+        float bx = g_screenScale.x * 54.0f; // original: both read before FUN_00435b60, bx kept for all three rows
+        float by = g_screenScale.y * 262.0f;
         // 2026-12-15 (iteration 241): was `((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, 2, 1, 1, 0, -1.0f);` (DAT_0056b0c8 is the Game; the view cast is gone).
         g_game->DrawMenuFrame(1, 2, 1, 1, 0, -1.0f);
         for (int j = 0; j < 3; j++) {
@@ -772,11 +773,13 @@ void LobbyScreen::Draw(int noPresent)
                 }
                 break;
             case 2:
-                by = LL_BackY * g_screenScaleY;
+                // fakematch: 2026-12-24 (iteration 347): the accessor in this one place: with g_screenScale as one Vec2 the function needs exactly one more
+                // inline call site behind the string rows (any one of the scale reads from the status line on; two are too many). What it was is not known.
+                by = LL_BackY * GetScreenScaleY();
                 text->Print(g_renderDevice, bx, by, GetText(0x30), 0, 1.0f, 1.0f);
                 break;
             }
-            by += g_screenScaleY * 42.0f;
+            by += g_screenScale.y * 42.0f;
         }
         // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
         DrawCursor(*g_mouseInput->GetPosition());
@@ -785,7 +788,7 @@ void LobbyScreen::Draw(int noPresent)
             g_renderDevice->Present();
         }
     }
-    big->SetScale(g_screenScaleX, g_screenScaleY);
+    big->SetScale(g_screenScale.x, g_screenScale.y);
 }
 
 // FUNCTION: RALLYTROPHY 0x43c560

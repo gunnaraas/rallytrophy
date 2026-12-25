@@ -53,6 +53,10 @@ struct ReplayRecord {
     // 2026-12-24 (iteration 340): accessors; ReplayMenu::DrawField needs their inline call sites for the original's std::string calls.
     int GetRally() const { return rally; }
     int GetStage() const { return stage; }
+    // 2026-12-24 (iteration 347): accessors, as Player's; with g_screenScale as one Vec2 DrawField needs IsNetworkGame's call site.
+    int GetCarModel() const { return carModel; }
+    int IsArcadeMode() const { return arcadeMode; }
+    int IsNetworkGame() const { return networkGame; }
 };
 
 // The replay store at Game+0x2dd0 (0x70-byte heap object, `new ReplayFiles` in the Game constructor). Its constructor

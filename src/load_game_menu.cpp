@@ -51,7 +51,7 @@ static const float H5a_ROWY = 260.0f;    // slot rows y
 // File-local view of the Game object: the save object at +0x2dcc (Game::save in game.h is an untyped GameSave).
 // 2026-12-15: the view is gone; MenuGame::save (include/unk_450ee0.h) is the SaveGame* at +0x2dcc.
 #ifdef RT_LAYOUT_CHECKS
-typedef char AssertSaveMenuGameSave[offsetof(MenuGame, save) == 0x2dcc ? 1 : -1];
+typedef char AssertSaveMenuGameSave[offsetof(Game, save) == 0x2dcc ? 1 : -1];
 #endif
 #define H5B_SAVE (m_game->save)
 
@@ -80,25 +80,25 @@ GameScreen24FC::~GameScreen24FC()
 // FUNCTION: RALLYTROPHY 0x42ea30
 // Evidence: ev_770eda4b60286cc6c214e118b921ed6fb5aefc20b39f35b4307f40cb67f601e4.
 // Store the game pointer before float setup and reuse y for target stack slots.
-void GameScreen24FC::Setup(MenuGame* game)
+void GameScreen24FC::Setup(Game* game)
 {
     if (m_state) {
         return;
     }
     m_game = game;
     m_state = 1;
-    float x = H5a_LEFT * g_screenScaleX;
-    float y = H5a_TOP * g_screenScaleY;
+    float x = H5a_LEFT * g_screenScale.x;
+    float y = H5a_TOP * g_screenScale.y;
     labels[0].text = GetText(0x99);
     labels[0].x = x;
     labels[0].y = y;
-    y = H5a_BACKY * g_screenScaleY;
+    y = H5a_BACKY * g_screenScale.y;
     labels[1].text = GetText(0x18);
     labels[1].x = x;
     labels[1].y = y;
-    float sx = H5a_COLX * g_screenScaleX;
-    float sy = g_screenScaleY * 260.0f; // literal preserves target global/constant operand order
-    float step = H5a_PITCH * g_screenScaleY;
+    float sx = H5a_COLX * g_screenScale.x;
+    float sy = g_screenScale.y * 260.0f; // literal preserves target global/constant operand order
+    float step = H5a_PITCH * g_screenScale.y;
     for (int i = 2; i < 10; i++) {
         labels[i].x = sx;
         labels[i].y = sy;
@@ -108,7 +108,7 @@ void GameScreen24FC::Setup(MenuGame* game)
 }
 
 // FUNCTION: RALLYTROPHY 0x42ec40
-int GameScreen24FC::Run(MenuGame* game)
+int GameScreen24FC::Run(Game* game)
 {
     Setup(game);
     m_selected = 0;
@@ -301,8 +301,8 @@ void GameScreen24FC::DrawField(int k)
     std::string left;
     std::string right;
     Color color(TextColors::item.value);
-    float x = H5d_COLX * g_screenScaleX;
-    float y = g_screenScaleY * 598.0f;
+    float x = H5d_COLX * g_screenScale.x;
+    float y = g_screenScale.y * 598.0f;
     char buf[0x20];
     char dateBuf[0x20];
     if (records[k].kind == 1) {
@@ -310,7 +310,7 @@ void GameScreen24FC::DrawField(int k)
         left += ": ";
         text->SetColorObj(color);
         text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
-        x = H5d_RIGHT * g_screenScaleX - text->GetWidth(records[k].text, 0);
+        x = H5d_RIGHT * g_screenScale.x - text->GetWidth(records[k].text, 0);
         text->Print(g_renderDevice, x, y, records[k].text, 0, 1.0f, 1.0f);
     } else if (records[k].kind == 0) {
         return;
@@ -321,11 +321,11 @@ void GameScreen24FC::DrawField(int k)
         text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
         itoa(records[k].kind, buf, 10);
         left = buf;
-        x = H5d_RIGHT * g_screenScaleX - text->GetWidth(left.c_str(), 0);
+        x = H5d_RIGHT * g_screenScale.x - text->GetWidth(left.c_str(), 0);
         text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
     }
-    y = g_screenScaleY * 18.0f + y;
-    x = H5d_COLX * g_screenScaleX;
+    y = g_screenScale.y * 18.0f + y;
+    x = H5d_COLX * g_screenScale.x;
     left = GetText(0x9f);
     left += ": ";
     text->SetColorObj(color);
@@ -340,11 +340,11 @@ void GameScreen24FC::DrawField(int k)
     }
     itoa(v, buf, 10);
     left += buf;
-    x = H5d_RIGHT * g_screenScaleX - text->GetWidth(left.c_str(), 0);
+    x = H5d_RIGHT * g_screenScale.x - text->GetWidth(left.c_str(), 0);
     text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
     if (records[k].kind == 1) {
-        y = g_screenScaleY * 18.0f + y;
-        x = H5d_COLX * g_screenScaleX;
+        y = g_screenScale.y * 18.0f + y;
+        x = H5d_COLX * g_screenScale.x;
         left = GetText(0xa0);
         left += ": ";
         text->SetColorObj(color);
@@ -355,10 +355,10 @@ void GameScreen24FC::DrawField(int k)
         } else {
             left = "-";
         }
-        x = H5d_RIGHT * g_screenScaleX - text->GetWidth(left.c_str(), 0);
+        x = H5d_RIGHT * g_screenScale.x - text->GetWidth(left.c_str(), 0);
         text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
-        y = g_screenScaleY * 18.0f + y;
-        x = H5d_COLX * g_screenScaleX;
+        y = g_screenScale.y * 18.0f + y;
+        x = H5d_COLX * g_screenScale.x;
         left = GetText(0xa1);
         left += ": ";
         text->SetColorObj(color);
@@ -369,11 +369,11 @@ void GameScreen24FC::DrawField(int k)
         } else {
             left = "-";
         }
-        x = H5d_RIGHT * g_screenScaleX - text->GetWidth(left.c_str(), 0);
+        x = H5d_RIGHT * g_screenScale.x - text->GetWidth(left.c_str(), 0);
         text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
     }
-    y = g_screenScaleY * 18.0f + y;
-    x = H5d_COLX * g_screenScaleX;
+    y = g_screenScale.y * 18.0f + y;
+    x = H5d_COLX * g_screenScale.x;
     left = GetText(0x171);
     left += ": ";
     text->SetColorObj(color);
@@ -383,7 +383,7 @@ void GameScreen24FC::DrawField(int k)
     GetTimeFormatA(0x400, 0, &records[k].when, NULL, dateBuf, 0x20);
     right += " / ";
     right += dateBuf;
-    x = H5d_RIGHT * g_screenScaleX - text->GetWidth(right.c_str(), 0);
+    x = H5d_RIGHT * g_screenScale.x - text->GetWidth(right.c_str(), 0);
     text->Print(g_renderDevice, x, y, right.c_str(), 0, 1.0f, 1.0f);
 }
 
@@ -392,17 +392,17 @@ void GameScreen24FC::DrawField(int k)
 // without the name entry. Presents unless skipPresent is 1.
 void GameScreen24FC::Draw(int skipPresent)
 {
-    MenuGame* game = m_game;
+    Game* game = m_game;
     WrappedGlyphFont* text = game->smallText;
     game->UpdateVideo();
     if (g_renderDevice->BeginScene()) {
         g_renderDevice->EnableLights(0);
         game->DrawVideo(0);
         text->SetColorObj(Color(TextColors::title.value));
-        text->scaleX = g_screenScaleX * 2.0f;
-        text->scaleY = g_screenScaleY * 2.0f;
-        text->Print(g_renderDevice, H5a_TITLEX * g_screenScaleX, H5a_TITLEY * g_screenScaleY, GetText(0x16e), 0, 1.0f, 1.0f);
-        text->SetScale(g_screenScaleX, g_screenScaleY);
+        text->scaleX = g_screenScale.x * 2.0f;
+        text->scaleY = g_screenScale.y * 2.0f;
+        text->Print(g_renderDevice, H5a_TITLEX * g_screenScale.x, H5a_TITLEY * g_screenScale.y, GetText(0x16e), 0, 1.0f, 1.0f);
+        text->SetScale(g_screenScale.x, g_screenScale.y);
         game->DrawLineBox(480.0f, 240.0f);
         game->DrawLineLoadSave(480.0f, 590.0f);
         for (int i = 0; i < 10; i++) {

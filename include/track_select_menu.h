@@ -1,7 +1,7 @@
 /* TrackSelectMenu (0x441370-0x445e7f): the "Select Track" screen (country list, special stage list, Continue / Back),
  * a MenuScreen subclass embedded in the Game object at +0x3aec (0x1ef8 bytes, vtable 0x4e18b4). Map:
  * analysis/range-441370.md section 1. Include after race.h, rallytrophy.h and menu_screen.h (MenuScreen,
- * MenuGame). The same object is seen as `StageTable` in race.h (GameView::stageTable); that view is left alone. */
+ * Game). The same object is seen as `StageTable` in race.h (GameView::stageTable); that view is left alone. */
 // Formerly include/unk_441370.h.
 // 2026-12-15 (iteration 241): StageTable is retired with GameView: its FUN_00443620 / FUN_00443580 callers call Game::trackSelect's
 // GetStageCount / GetRallyCount (src/unk_4856e0.cpp, src/unk_44d260.cpp).
@@ -41,7 +41,7 @@ class TrackSelectMenu : public MenuScreen {
 public:
     TrackSelectMenu();                 // 0x4413b0
     virtual ~TrackSelectMenu();        // 0x441760 (deleting form 0x4414d0)
-    virtual void Setup(MenuGame* game); // 0x4418d0
+    virtual void Setup(Game* game); // 0x4418d0
     virtual void Release();            // 0x443480 (own implementation)
 #if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:
     virtual void Slot3(int unused);    // 0x4414c0 (empty, folded with the other screens' copies)
@@ -60,7 +60,7 @@ public:
     std::string& GetRecordSpeed(int n, int m) { return rally[n - 1].recordSpeed[m - 1]; }
     std::string& GetRecordTopSpeed(int n, int m) { return rally[n - 1].recordTopSpeed[m - 1]; }
     int GetRecordCarModel(int n, int m) { return rally[n - 1].recordCarModel[m - 1]; }
-    int Open(MenuGame* game, int mode); // 0x443700
+    int Open(Game* game, int mode); // 0x443700
     int Run();                         // 0x443790
     void DrawDetails();                // 0x444c40
     void DrawDescription();            // 0x4450e0

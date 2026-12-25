@@ -261,12 +261,12 @@ void Car::DrawMirror(float dt)
 #endif
     s_context.UpdateWorldTransforms(0);
     int vx, vy, vw, vh;
-    float mx = g_screenScaleX; mx *= s_mirrorPos.x;
+    float mx = g_screenScale.x; mx *= s_mirrorPos.x;
     int x = FloatToInt(mx);
-    float my = g_screenScaleY; my *= s_mirrorPos.y;
+    float my = g_screenScale.y; my *= s_mirrorPos.y;
     int y = FloatToInt(my);
-    int w = FloatToInt(s_mirrorSize.x * g_screenScaleX);
-    int h = FloatToInt(s_mirrorSize.y * g_screenScaleY);
+    int w = FloatToInt(s_mirrorSize.x * g_screenScale.x);
+    int h = FloatToInt(s_mirrorSize.y * g_screenScale.y);
     g_renderDevice->GetViewport(&vx, &vy, &vw, &vh);
     g_renderDevice->SetViewport(x, y, w, h);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `RaceDeviceSlots* device = (RaceDeviceSlots*)DAT_0056b0ac;`: commit f85f30c).

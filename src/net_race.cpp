@@ -1501,12 +1501,12 @@ void NetRace::DrawMessages()
     }
     if (count) {
         WrappedGlyphFont* text = g_game->text;
-        text->scaleX = g_screenScaleX * 0.85f;
-        text->scaleY = g_screenScaleY * 0.85f;
+        text->scaleX = g_screenScale.x * 0.85f;
+        text->scaleY = g_screenScale.y * 0.85f;
         Color color(0xffff0000);
-        float step = g_screenScaleY * 28.0f;
-        float x = g_screenScaleY * 44.0f;
-        float y = g_screenScaleY * 700.0f - count * step;
+        float step = g_screenScale.y * 28.0f;
+        float x = g_screenScale.y * 44.0f;
+        float y = g_screenScale.y * 700.0f - count * step;
         for (int line = 0; line < 4; line++) {
             int index = m_nextMessage + line;
             if (index >= 4) {
@@ -1529,17 +1529,17 @@ void NetRace::DrawMessages()
                 y += step;
             }
         }
-        text->SetScale(g_screenScaleX, g_screenScaleY);
+        text->SetScale(g_screenScale.x, g_screenScale.y);
     }
 }
 
 // FUNCTION: RALLYTROPHY 0x484100
 void NetRace::DrawPingIcons()
 {
-    float y = g_screenScaleY * 12.0f;
-    float step = g_screenScaleY * 20.0f;
+    float y = g_screenScale.y * 12.0f;
+    float step = g_screenScale.y * 20.0f;
     for (int i = 0; i < entryCount; i++) {
-        DrawEntry(g_screenScaleX * 5.0f, y, 2 - m_entries[i].player->ping);
+        DrawEntry(g_screenScale.x * 5.0f, y, 2 - m_entries[i].player->ping);
         y += step;
     }
 }
@@ -1561,8 +1561,8 @@ void NetRace::DrawEntry(float x, float y, int kind)
     } else {
         SetQuad(uv, 0.0f, 0.0f, 0.5f, 0.5f);
     }
-    float w = g_screenScaleX * 16.0f;
-    float h = g_screenScaleY * 16.0f;
+    float w = g_screenScale.x * 16.0f;
+    float h = g_screenScale.y * 16.0f;
     position[0].x = position[3].x = x;
     position[0].y = position[1].y = y;
     position[1].x = position[2].x = x + w;

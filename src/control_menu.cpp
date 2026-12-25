@@ -1,6 +1,5 @@
 // MenuScreen8DC (0x4243b0-0x424a?? excluding the big draw routine 0x424960) and small accessors.
 // Formerly src/unk_4243b0.cpp.
-#include "nullstr.h"
 #include <string>
 #include "controller_input.h"
 #include "race.h"
@@ -96,7 +95,7 @@ static const float kSelectorWidth = 400.0f;   // 0x004e150c
 static const float M8_backY = 610.0f;          // 0x4e1510
 
 // FUNCTION: RALLYTROPHY 0x424590
-void MenuScreen8DC::Setup(MenuGame* game)
+void MenuScreen8DC::Setup(Game* game)
 {
     if (m_state) {
         return;
@@ -128,7 +127,7 @@ void MenuScreen8DC::Setup(MenuGame* game)
 }
 
 // FUNCTION: RALLYTROPHY 0x424920
-int MenuScreen8DC::Reset(MenuGame* game, NetRace* net)
+int MenuScreen8DC::Reset(Game* game, NetRace* net)
 {
     this->net = net;
     Setup(game);
@@ -343,16 +342,16 @@ int MenuScreen8DC::Frame()
                 break;
             }
         }
-        MenuGame* game = m_game;
+        Game* game = m_game;
         game->UpdateVideo();
         if (g_renderDevice->BeginScene()) {
             g_renderDevice->EnableLights(0);
             game->DrawVideo(0);
             text->SetColorObj(Color(TextColors::title.value));
-            text->scaleX = g_screenScaleX * 2.0f;
-            text->scaleY = g_screenScaleY * 2.0f;
-            text->Print(g_renderDevice, kTitleX * g_screenScaleX, kTitleY * g_screenScaleY, GetText(0x3e), 0, 1.0f, 1.0f);
-            text->SetScale(g_screenScaleX, g_screenScaleY);
+            text->scaleX = g_screenScale.x * 2.0f;
+            text->scaleY = g_screenScale.y * 2.0f;
+            text->Print(g_renderDevice, kTitleX * g_screenScale.x, kTitleY * g_screenScale.y, GetText(0x3e), 0, 1.0f, 1.0f);
+            text->SetScale(g_screenScale.x, g_screenScale.y);
             game->DrawLineBox(517.0f, 243.0f);
             Vec2 scale = *game->GetScale();
             for (int i = 0; i < 6; i++) {
@@ -364,7 +363,7 @@ int MenuScreen8DC::Frame()
                 else { col.v = TextColors::item.value; sc.x = 1.0f; sc.y = 1.0f; }
                 text->color.value = col.v;
                 text->Print(g_renderDevice, six[i].x, six[i].y, six[i].text.c_str(), 0, sc.x, sc.y);
-                float x = kSelectorX * g_screenScaleX;
+                float x = kSelectorX * g_screenScale.x;
                 float y = six[i].y;
                 switch (i) {
                 case 1:

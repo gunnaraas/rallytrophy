@@ -1,7 +1,7 @@
 /* PlayerNameMenu (0x43d770-0x43f9df): the "Enter your name" screen (six name rows with a face icon each, Continue,
  * Back), a MenuScreen subclass embedded in the Game object at +0x14cc (0x9d0 bytes, vtable 0x4e17fc). Map:
  * analysis/range-43d770.md section 1. Include after race.h, rallytrophy.h and menu_screen.h (MenuScreen,
- * MenuLabel, MenuGame). */
+ * MenuLabel, Game). */
 // Formerly include/unk_43d770.h.
 #ifndef PLAYER_NAME_MENU_H
 #define PLAYER_NAME_MENU_H
@@ -40,13 +40,13 @@ class PlayerNameMenu : public MenuScreen {
 public:
     PlayerNameMenu();                  // 0x43d770
     virtual ~PlayerNameMenu();         // 0x43db80 (deleting form 0x43db20)
-    virtual void Setup(MenuGame* game); // 0x43dc70
+    virtual void Setup(Game* game); // 0x43dc70
     virtual void Release();            // 0x43de10 (own implementation: frees the plate sprite)
 #if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:
     virtual void Slot3(int unused);    // 0x4414c0 (empty, folded with the other screens' copies)
 #endif
     virtual void Draw(int unused) {}    // 0x4414c0 (empty, folded with the other screens' copies)
-    int Open(MenuGame* game, NetRace* net); // 0x43de50
+    int Open(Game* game, NetRace* net); // 0x43de50
     int Run();                         // 0x43df70
     void BuildRects();                 // 0x43ee70
     void DrawTextCursor(RenderDevice* device, float x, float y, Color color); // 0x43f400 (ret 0x10; Color by value)
