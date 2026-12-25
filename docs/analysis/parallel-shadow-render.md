@@ -1,7 +1,7 @@
 # Parallel shadow rendering
 
 This note records current matching work on the software shadow renderer in
-`src/unk_46fdf0.cpp`. The broader function map and subsystem layout are in
+`src/parallel_shadow.cpp`. The broader function map and subsystem layout are in
 [`analysis/range-46fdf0.md`](../../analysis/range-46fdf0.md).
 
 ## `ParallelShadow::Create` (`0x470610`)

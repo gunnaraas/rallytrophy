@@ -32,7 +32,7 @@ ALIASES = {
     "_itoa": 0x4c1902,                        # CRT itoa
     "_rand": 0x4c1998,                        # CRT rand
     "_floor": 0x4c1404,                       # CRT floor
-    "__ftol": 0x4c19bc,                       # src/unk_420490.cpp FUN_004c19bc "_ftol" (src comment says guess)
+    "__ftol": 0x4c19bc,                       # src/car_select_menu.cpp FUN_004c19bc "_ftol" (src comment says guess)
 }
 
 

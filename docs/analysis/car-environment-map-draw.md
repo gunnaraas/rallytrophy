@@ -1,7 +1,7 @@
 # Car environment-map drawing
 
 `Car::Draw459270` at `0x459270` renders environment-map faces using a local
-`MirrorView`. The current source is in `src/unk_459230.cpp`; the broader
+`MirrorView`. The current source is in `src/car_environment_map.cpp`; the broader
 function map is in [`analysis/range-4563e0.md`](../../analysis/range-4563e0.md).
 
 ## Instruction-order evidence

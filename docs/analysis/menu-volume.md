@@ -15,5 +15,5 @@ The three direct calls to `0x49b730` are emitted as raw `E8` displacement
 bytes because VC6 inline assembly rejects the decorated member symbol in a
 `call` operand. They depend on the original fixed code addresses.
 
-The focused matcher passes all 55 marked entries in `unk_437ea0.cpp`; four
+The focused matcher passes all 55 marked entries in `menu_screen.cpp`; four
 other entries in the file remain NONMATCHING.

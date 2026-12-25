@@ -2,12 +2,12 @@
 #ifndef TEXTURE_H
 #define TEXTURE_H
 
-#include "unk_4aaca0.h"
+#include "vid_image.h"
 
 class RenderDevice;
 class Texture;
 
-// Heap string holder (a single char* ; same layout as CStr of unk_4bc680.h, which cannot be included here).
+// Heap string holder (a single char* ; same layout as CStr of draw_queue_includes.h, which cannot be included here).
 // 2026-12-24 (iteration 336): TextureName was the CStr (include/cstr.h). Previous lines: commit f36ec135.
 #include "cstr.h"
 

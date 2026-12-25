@@ -1,4 +1,4 @@
-// The colours of the menu and standings texts (src/unk_437ea0.cpp). Static members of one class: their guard bits share
+// The colours of the menu and standings texts (src/menu_screen.cpp). Static members of one class: their guard bits share
 // two bytes (0x508be4), and every unit that includes this header counts ten more generated `_$E` / `_$S` names.
 #ifndef TEXT_COLORS_H
 #define TEXT_COLORS_H

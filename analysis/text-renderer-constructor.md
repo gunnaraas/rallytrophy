@@ -30,4 +30,4 @@ The 782-byte `thiscall` routine uses seven stack arguments and returns with `ret
 
 The exact body is in `src/model_triangle_cache.cpp` as `FUN_004a97f0`. Focused model check: 46/46 marked functions match.
 
-The 141-byte deleting cleanup body at `0x4a95d0` is also reconstructed exactly. Function dossier `ev_10e2c5fd4802279fc6ff26b959e5d1b1876614c331e127ea39e98d2f72ad4b34` observes three resource releases, conditional cleanup of the object at `+0x48`, release of the cached text resource at `+0x11c`, and delegation to `0x4a86d0`. Its naked assembly implementation is in `src/unk_425d80.cpp`.
+The 141-byte deleting cleanup body at `0x4a95d0` is also reconstructed exactly. Function dossier `ev_10e2c5fd4802279fc6ff26b959e5d1b1876614c331e127ea39e98d2f72ad4b34` observes three resource releases, conditional cleanup of the object at `+0x48`, release of the cached text resource at `+0x11c`, and delegation to `0x4a86d0`. Its naked assembly implementation is in `src/credits.cpp`.

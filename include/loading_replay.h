@@ -1,7 +1,7 @@
 #ifndef LOADING_REPLAY_H
 #define LOADING_REPLAY_H
-// Declarations shared by the loading-screen TU (src/unk_403230.cpp, 0x403230..0x403ba0) and the replay TU
-// (src/unk_403c90.cpp, 0x403c90..0x404ba0), taken from the former merged unk_404ba0.cpp (2026-12-14, iteration 172).
+// Declarations shared by the loading-screen TU (src/load_progress_screen.cpp, 0x403230..0x403ba0) and the replay TU
+// (src/replay_files.cpp, 0x403c90..0x404ba0), taken from the former merged unk_404ba0.cpp (2026-12-14, iteration 172).
 #include "nullstr.h"
 #include <string>
 #include <windows.h>
@@ -13,7 +13,7 @@ class File;
 // Stage views go. Old text:
 // 2026-12-16 (iteration 247): src/unk_403c90.cpp's copy is retired too (that TU includes stage.h / unk_481390.h; ReplayCar is Player, CarBody is Car).
 #if 0
-class NetRace {                               // see include/unk_481390.h
+class NetRace {                               // see include/race.h
 public:
     BYTE pad[0x24];
     BYTE* session;                            // +0x24: progress percent at +0x17ec
@@ -30,7 +30,7 @@ extern NetRace* DAT_00501450;
 // 2026-12-15 (iteration 238): the loading screen's font is the game's WrappedGlyphFont (include/glyph_font.h, Print 0x4a97a0), now
 // that Sprite and Color / ColorArg have headers of their own. Old text:
 #if 0
-class TextRenderer {                          // see include/unk_481390.h
+class TextRenderer {                          // see include/race.h
 public:
     BYTE unk0[0x1c];
     float scaleX, scaleY;                     // 0x1c, 0x20

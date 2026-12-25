@@ -1,4 +1,4 @@
-// The loading-screen object LoadScreen (moved from include/unk_403270.h, 2026-12-15, iteration 238, so that include/unk_481390.h
+// The loading-screen object LoadScreen (moved from include/load_progress_includes.h, 2026-12-15, iteration 238, so that include/unk_481390.h
 // can declare it without the loading-screen TU's SpriteA / SpriteB / Res403 views; unk_403270.h includes this file where the class was).
 #ifndef LOAD_SCREEN_H
 #define LOAD_SCREEN_H

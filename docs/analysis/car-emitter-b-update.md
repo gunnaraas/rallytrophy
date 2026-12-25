@@ -1,7 +1,7 @@
 # CarEmitterB::Update matching notes
 
 `CarEmitterB::Update` at `0x479250` is in
-[`src/unk_479170.cpp`](../../src/unk_479170.cpp), within the particle module
+[`src/car_tyre_smoke.cpp`](../../src/car_tyre_smoke.cpp), within the particle module
 mapped by [`analysis/range-4741a0.md`](../../analysis/range-4741a0.md).
 
 REA evidence `ev_800fbf6b258e5b69ddabeac3f9e79bd350789cf724f68c1239eec27da32c2333`

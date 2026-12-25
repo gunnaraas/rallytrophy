@@ -1,4 +1,4 @@
-// The game's bitmap font (WrappedGlyphFont: ctor 0x4a9520, dtor 0x4a95d0, 0x150 bytes; code in src/unk_4aa430.cpp).
+// The game's bitmap font (WrappedGlyphFont: ctor 0x4a9520, dtor 0x4a95d0, 0x150 bytes; code in src/glyph_font.cpp).
 // 2026-12-15 (iteration 235): one font class. It was declared twice: as WrappedGlyphFont in include/unk_4acd60.h (the font
 // TU's view) and as TextRenderer in include/unk_481390.h / include/loading_replay.h (the callers' view, with lineHeight,
 // SetScale / SetScaleX / SetColorObj and the 0x4243b0 SetColor); Game's five font pointers hold WrappedGlyphFont objects
@@ -81,7 +81,7 @@ public:
     void SetColor(ColorArg c) { color.value = c.value; } // 0x4243b0: stores the argb at +0x120 (ret 4); never expanded (by-value class argument)
     // The plain-dword overload, folded with the one above (identical code): TrackSelectMenu::DrawDetails / DrawDescription push the
     // colour word to 0x4243b0 while the other callers build the ColorArg in the argument slot (iteration 235; it was declared on the
-    // TF_Text / TSG_Font views of src/unk_441370.cpp).
+    // TF_Text / TSG_Font views of src/track_select_menu.cpp).
     // 2026-12-24 (iteration 343): that one takes a Color and is an inline member too: the linker folds inline functions only with each other, and the original has one copy.
     void SetColor(Color c) { color.value = c.value; }
     // Inline colour setter taking a Color temporary; the menu frames' title blocks need this form (0x43cc50).

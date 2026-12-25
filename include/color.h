@@ -1,4 +1,4 @@
-// ARGB colour classes (moved from include/unk_481390.h, 2026-12-15, iteration 238; unk_481390.h includes this file where
+// ARGB colour classes (moved from include/race.h, 2026-12-15, iteration 238; unk_481390.h includes this file where
 // they were, so the declarations of its translation units are unchanged).
 #ifndef COLOR_H
 #define COLOR_H

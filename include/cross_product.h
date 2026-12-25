@@ -1,6 +1,6 @@
 // The one CrossProduct declaration (iteration 207, Car plan step 3e): 0x4203e0, a x b, cdecl with a hidden
-// return pointer (defined in src/unk_41b9e0.cpp). It was declared in unk_46c2c0.h, unk_459230.h (as a pointer
-// returning view over EnvVec) and twice locally in unk_41b9e0.cpp.
+// return pointer (defined in src/car_body.cpp). It was declared in wheel.h, car_environment_map.h (as a pointer
+// returning view over EnvVec) and twice locally in car_body.cpp.
 #ifndef CROSS_PRODUCT_H
 #define CROSS_PRODUCT_H
 

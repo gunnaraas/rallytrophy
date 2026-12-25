@@ -8,7 +8,7 @@ original body is 1,415 bytes, from `0x43ee70` through `0x43f3f6`, with handler
 Reusing the first loop's `i` for the arrow loop reproduces the target stack
 temporary allocation and instruction schedule. This is a compiler observation,
 not a claim about the original source. The focused matcher reports all 14
-exact-marked functions in `src/unk_43d770.cpp` passing, with two remaining
+exact-marked functions in `src/player_name_menu.cpp` passing, with two remaining
 `NONMATCHING` entries in that file.
 
 An independent COFF/PE audit confirms 31 absolute relocations at the target's

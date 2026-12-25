@@ -1,11 +1,11 @@
 #include "rallytrophy.h"
 #include "scene_object.h"
 #include "fpu_control.h"
-#include "unk_4b3050.h"
-#include "unk_4b7a40.h"
-#include "unk_4ba440.h"
+#include "light_mask.h"
+#include "draw_globals.h"
+#include "light.h"
 #include <math.h>
-#include "unk_414330.h"
+#include "sprite_list.h"
 
 #ifdef RT_LAYOUT_CHECKS
 typedef char SceneNodeSizeCheck[sizeof(SceneNode) == 0x124 ? 1 : -1];
@@ -258,7 +258,7 @@ int SceneNode::CheckTriangles() { return 1; }
 // 2026-12-14 (iteration 173): SpecialsMask is in the segment 0x4b2821..0x4b3460 (pair 0x4b3440) of scene_object.cpp, i.e. probably that TU; kept apart because merging
 // clashes with scene_object.h's DrawContext view (class redefinition via unk_4b7a40.h). The sweep code 0x4b3470.. (pair 0x4b44a0) is unk_4b3470.cpp.
 
-static inline int FloatBits(const float& f) { return *(const int*)&f; } // same helper as unk_4b3470.cpp
+static inline int FloatBits(const float& f) { return *(const int*)&f; } // same helper as triangle_math.cpp
 static __forceinline float Row(const Vec3& d, const float* m) { return d.x * m[0] + d.y * m[1] + d.z * m[2]; }
 // FUNCTION: RALLYTROPHY 0x4b3050
 // Why it matches (2026-12-09, iteration 118, rung 3b): VC6 ranks register candidates by their reference counts before it merges

@@ -6,7 +6,7 @@ Method: rawdis.py over the whole range, caller index with refs.py, .rdata string
 ## 0. Headline findings
 
 1. **Five files, matching the guard stubs given in the brief** (stub = `mov cl,[0x5826d5]; mov al,1; test; jne; or; mov; jmp +0x10; push 0x402c90; call atexit(0x4c0d01); pop; ret`, 0x30 bytes each): stubs at 0x46e820, 0x46e850, 0x46ee90, 0x46fa50, 0x46fdc0 (previous stub 0x46d800). File boundaries: A 0x46d830-0x46e84f, B' 0x46e850-0x46e87f (stub only, no code), B 0x46e880-0x46eebf, C 0x46eec0-0x46fa7f, D 0x46fa80-0x46fdef (the last 0x30 bytes 0x46fdc0-0x46fdef are the stub; 0x46fdf0 starts the ParallelShadow file).
-2. **Four classes, all derived from the engine object base `EffectBase`** (ctor 0x4b2830, dtor 0x4b29c0, 9-slot vtable, `include/unk_47c460.h`) except the last, which derives from `StageAnimator` (vtable 0x4e1fb4, include/unk_476490.h). Every effect vtable here overrides only slot 0 (scalar deleting dtor) and slot 5 (`Render(RenderDevice*, Camera*)`, `ret 8`); slots 1-4, 6-8 are the shared base entries `0x4b2c10, 0x48e660, 0x4b2d50, 0x4b2fc0, 0x477080, 0x4b3010, 0x4890c0` (A, B, C vtables are 9 slots; slot 6 is 0x477080 here, as in WindowRain, not 0x4031e0).
+2. **Four classes, all derived from the engine object base `EffectBase`** (ctor 0x4b2830, dtor 0x4b29c0, 9-slot vtable, `include/car_particles.h`) except the last, which derives from `StageAnimator` (vtable 0x4e1fb4, include/tex_scroller.h). Every effect vtable here overrides only slot 0 (scalar deleting dtor) and slot 5 (`Render(RenderDevice*, Camera*)`, `ret 8`); slots 1-4, 6-8 are the shared base entries `0x4b2c10, 0x48e660, 0x4b2d50, 0x4b2fc0, 0x477080, 0x4b3010, 0x4890c0` (A, B, C vtables are 9 slots; slot 6 is 0x477080 here, as in WindowRain, not 0x4031e0).
 3. **File A = `CarRain`** (guess; "rain streaks on the car body panels", object owned at **Viewport+0x2008**, `new(0x300)`, ctor arg 0x20 = 32 drops). Its update `0x46e2d0` is called from the viewport's per-frame code (0x453aa8) right after `WindowRain::Update 0x476fa0` (Viewport+0x2004), see range-4741a0.md. It looks up three meshes by name in the car model (`"rain_body"` 0x4fe478, `"rain_hood"` 0x4fe46c, `"rain_trunk"` 0x4fe460), copies their vertex positions, and each frame draws up to 32 billboards that spawn on random body-panel vertices, fade over 1/0.25 s and respawn.
 4. **File B = `CarLight`** (guess; glow sprite for headlights, tail, brake and reverse lights). 12 per car, created in the car model loader `0x45e480` (the 13705-byte Car loader, see `range-47c460.md`/NOTES) for the nodes `light_front_left01..03`, `light_front_right01..03`, `light_rear_left`, `light_rear_right`, `light_brake_left`, `light_brake_right`, `light_reverse01`, `light_reverse02` (strings 0x4e1d88..0x4e1e5c), stored at Car+0x1bd40 + 0x1c*i. Size 0x13c. The file also has one static: `Vertex s_quad[4]` (0x2c bytes each) at 0x509420.
 5. **File C = `CityLight`** (guess; street-lamp lens flare in city stages): a sprite effect with a glow quad (`data/global/flares/cityglow.tga`, 0x4fe4a8) and a flare quad (`data/global/flares/cityflare.tga`, 0x4fe484). Created in the Stage's object loader (0x40d6f6: `new(0x16c)`, ctor 0x46eec0(obj, &Stage+0xd4, &Stage+0x6b4, &Stage+0x788)) for object kind 2 with a child pointer at obj+0x10c; the object is pushed into the Stage's effect vector at Stage+0x68 (`0x4bc680` insert, 0x40d74b and 0x40da06).
@@ -19,17 +19,17 @@ Method: rawdis.py over the whole range, caller index with refs.py, .rdata string
 
 | # | Range | End marker | Content | Suggested file |
 |---|---|---|---|---|
-| A | 0x46d830 - 0x46e84f | stub 0x46e820 (0x46e820-0x46e84f) | `CarRain` (ctor, dtors, Init, SetBounds, Update, Render) | src/unk_46d830.cpp |
+| A | 0x46d830 - 0x46e84f | stub 0x46e820 (0x46e820-0x46e84f) | `CarRain` (ctor, dtors, Init, SetBounds, Update, Render) | src/car_rain.cpp |
 | B' | 0x46e850 - 0x46e87f | stub 0x46e850 | empty TU, only the `_$E` stub | no file (see 0.8; keep in the list so the stub is counted) |
-| B | 0x46e880 - 0x46eebf (code ends 0x46ee81; stub 0x46ee90-0x46eebf) | stub 0x46ee90 | static `s_quad[4]` init/atexit pair, `CarLight` (ctor, dtors, SetSize, Render) | src/unk_46e880.cpp |
-| C | 0x46eec0 - 0x46fa7f (code ends 0x46fa0f + padding; stub 0x46fa50-0x46fa7f) | stub 0x46fa50 | `CityLight` (ctor, dtors, Render) | src/unk_46eec0.cpp |
-| D | 0x46fa80 - 0x46fdef (code ends 0x46fdbb; stub 0x46fdc0-0x46fdef) | stub 0x46fdc0 | `WaterAnimator` (ctor, dtors, Update) | src/unk_46fa80.cpp |
+| B | 0x46e880 - 0x46eebf (code ends 0x46ee81; stub 0x46ee90-0x46eebf) | stub 0x46ee90 | static `s_quad[4]` init/atexit pair, `CarLight` (ctor, dtors, SetSize, Render) | src/car_light.cpp |
+| C | 0x46eec0 - 0x46fa7f (code ends 0x46fa0f + padding; stub 0x46fa50-0x46fa7f) | stub 0x46fa50 | `CityLight` (ctor, dtors, Render) | src/city_light.cpp |
+| D | 0x46fa80 - 0x46fdef (code ends 0x46fdbb; stub 0x46fdc0-0x46fdef) | stub 0x46fdc0 | `WaterAnimator` (ctor, dtors, Update) | src/water_animator.cpp |
 
 Evidence for the splits: (1) the five 0x30-byte stubs above (plus the previous one at 0x46d800 from the brief); (2) each file's first function is 16-aligned and starts with a fresh ctor/prologue (0x46d830 SEH ctor, 0x46e880 static-init pair, 0x46eec0 SEH ctor, 0x46fa80 SEH ctor); (3) file-private data: B alone refers to .bss 0x509420-0x5094cf; (4) the vtables (.rdata 0x4e1f3c, 0x4e1f64, 0x4e1f88, 0x4e1fac) are in file order and each is referenced only by code in its own file plus callers' `new`s. The stubs and the 0x46e8c0 callback are not in functions.csv.
 
 ## 2. Shared engine-object facts (EffectBase layout as used here)
 
-From the ctors/Render code; the full base is outside this range (0x4b2830), see unk_47c460.h (`EffectBase`, `Effect`). Offsets in the 0x124-byte base:
+From the ctors/Render code; the full base is outside this range (0x4b2830), see car_particles.h (`EffectBase`, `Effect`). Offsets in the 0x124-byte base:
 
 - +0x00 vptr; +0x04 int kind/id (C sets 5; base ctor presets it); +0x08 int (zeroed by A? no: B ctor `[esi+8]=0`, C ctor `[ebp+8]=0`); +0x0c byte flags (bit 0x04 = SetFlag04); +0x14/+0x18/+0x1c Vec3 position (C copies from the object record); +0x20 4x4 matrix (0x40 bytes, copied with `rep movsd 0x10`); +0x50/+0x54/+0x58 Vec3 (C copies the record's +0x14..+0x1c, then zeroes them); +0x60..+0x7c "world" matrix rows (the camera object's right/up/forward at +0x60/+0x70/+0x80 are read in the Render code: camera +0x60 right, +0x70 up, +0x80 forward, +0x90 position, +0x124 near distance, +0x128 far distance); +0xa0..+0xb4 bounding box (6 floats, boxMin/boxMax in Effect); +0xb8,+0xbc,+0xc0 ints (zeroed by ctors); +0xc4,+0xc8 floats (B sets both to `size`; C sets 3.0); +0xcc byte flags (bit 0 set and bit 1 cleared by A's base, B and C ctors via and 0xfd / or 1); +0x114 `std::string name` (0x10 bytes: +0x118 = char*; A compares it with the rain mesh names; C copies it with `std::string::assign` 0x4024f0(src, 0, npos 0x4e1340)); +0x124 texture/mesh handle.
 - `Camera` (render arg 2): position (+0x90, +0x94, +0x98 in these functions is the *effect's* own world position; the camera's is at +0x90 of the camera arg = `[edi+0x90]` in B/C); near/far = camera +0x124/+0x128.
@@ -150,7 +150,7 @@ Same culling front-end as `CarLight::Render` (this position vs camera, near/far)
 ## 7. File D: `WaterAnimator` (0x46fa80 - 0x46fdef)
 
 ### Identity
-- `new(0x30)` at 0x410cbe (`push 0x30`) in the Stage loader; ctor `0x46fa80(mesh, owner, float rate, Vec2* v1, Vec2* v2, Vec2* v3)` (thiscall, `ret 0x18`, SEH EH 0x4dc084) called at 0x410d2f with args `(DynamicMesh* [esp+0x5c], Stage* ebx, [0x5083e0] (float), &0x5083f8, &0x5083f0, &0x5083e8)`; result stored at `[record+0x14]`. Derived from `StageAnimator` (include/unk_476490.h: ctor 0x4bb130, `stamp` at +4); vtable **0x4e1fac**:
+- `new(0x30)` at 0x410cbe (`push 0x30`) in the Stage loader; ctor `0x46fa80(mesh, owner, float rate, Vec2* v1, Vec2* v2, Vec2* v3)` (thiscall, `ret 0x18`, SEH EH 0x4dc084) called at 0x410d2f with args `(DynamicMesh* [esp+0x5c], Stage* ebx, [0x5083e0] (float), &0x5083f8, &0x5083f0, &0x5083e8)`; result stored at `[record+0x14]`. Derived from `StageAnimator` (include/tex_scroller.h: ctor 0x4bb130, `stamp` at +4); vtable **0x4e1fac**:
 
   | slot | address | meaning |
   |---|---|---|
@@ -220,7 +220,7 @@ Total code in csv: 22 functions, 9251 bytes (A 4027, B 1468, C 2936, D 820) plus
 
 ## 9. Suggested work groups for decompilation
 
-Header first (one pass by whoever does group G1): a new `include/unk_46d830.h` holding `CarRain`, `CarLight`, `CityLight`, `WaterAnimator`, using the existing `EffectBase`/`Effect` (unk_47c460.h), `StageAnimator`/`DynamicMesh` (unk_476490.h) and `EffectVertex`, `Camera`. The four ctors are called from outside this range (Car loader 0x45e480, Stage loader, Viewport setup), so any caller code that is already decompiled can show the right signature.
+Header first (one pass by whoever does group G1): a new `include/car_rain.h` holding `CarRain`, `CarLight`, `CityLight`, `WaterAnimator`, using the existing `EffectBase`/`Effect` (car_particles.h), `StageAnimator`/`DynamicMesh` (tex_scroller.h) and `EffectVertex`, `Camera`. The four ctors are called from outside this range (Car loader 0x45e480, Stage loader, Viewport setup), so any caller code that is already decompiled can show the right signature.
 
 | Group | Functions | Bytes | Notes |
 |---|---|---|---|
@@ -228,7 +228,7 @@ Header first (one pass by whoever does group G1): a new `include/unk_46d830.h` h
 | G2 | `CarRain::Init` 0x46dd80 + `Render` 0x46e430 | 1050+997 = 2047 | Init: string compares with the three mesh names, `rep movsd` copies, counted Vec3 arrays; Render: 109 FPU instructions, inline matrix times vec3, four `Vec3::operator*` calls per corner |
 | G3 | file B in full: statics 0x46e880/0x46e890/0x46e8b0/0x46e8c0, `CarLight` ctor 0x46e8e0, 0x46e9d0, 0x46e9f0, SetSize 0x46ea00, Render 0x46ea20 | 12+25+12+20+239+30+11+27+1124 = 1500 | Render is the only heavy one (171 FPU instructions, pow, sign tests via float bit patterns); the ctor writes 20+ static dwords |
 | G4 | `CityLight::Render` 0x46f360 alone | 1767 | 270 FPU instructions, local `EffectVertex[4]` with EH, three `DrawSprite` calls |
-| G5 | `CityLight` ctor 0x46eec0, scalar dtor 0x46f2e0, dtor 0x46f300 + file D in full (0x46fa80, 0x46fb70, 0x46fb90, 0x46fc10) | 1044+30+95+237+30+125+428 = 1989 | two files (src/unk_46eec0.cpp and src/unk_46fa80.cpp); the ctors have several `0x40b0c0` Vec3 temporaries; D relies on the out-of-line Vec2 inlines in the next file's header |
+| G5 | `CityLight` ctor 0x46eec0, scalar dtor 0x46f2e0, dtor 0x46f300 + file D in full (0x46fa80, 0x46fb70, 0x46fb90, 0x46fc10) | 1044+30+95+237+30+125+428 = 1989 | two files (src/city_light.cpp and src/water_animator.cpp); the ctors have several `0x40b0c0` Vec3 temporaries; D relies on the out-of-line Vec2 inlines in the next file's header |
 | - | stubs 0x46e820, 0x46e850, 0x46ee90, 0x46fa50, 0x46fdc0 | 5 x 0x30 | compiler-generated `_$E` guard stubs, do nothing to decompile |
 
 ### Compiler-generated items (do not hand-write; they come from the class definitions)

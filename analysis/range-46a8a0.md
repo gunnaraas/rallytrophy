@@ -11,7 +11,7 @@ Method: rawdis.py over the whole range, refs.py caller index, .rdata/.data reads
    - **C = `Wheel`** (guess; one wheel/tyre: EffectBase-derived object with a "tire" model child, spin integration, Pacejka tyre forces), 0x46c2c0 - 0x46d6ef, stub 0x46d6f0.
    - **D = `SpringFollower`** (guess; 0x1c-byte spring-damper that follows a target between limits), 0x46d720 - 0x46d7f8, stub 0x46d800.
 2. **Not in the csv** (the csv folds them or skips them): 0x46bb90 (0x20 bytes, snapshot vec-ctor callback), 0x46bbb0 (5-byte `jmp 0x46bbc0`, snapshot vec-dtor callback), the five stubs, and the two jump tables. Total csv functions in range = 35 (36 with 0x46d830, which belongs to the next range).
-3. **The Car object embeds all of these.** In the Car ctor 0x45e480: `Drivetrain` at **Car+0xdb8** (ctor call 0x45e4ec, config load 0x45eed7, dtor call 0x4622d7), `Wheel` array of 4 at **Car+0x28, stride 0x330** (vec-ctor), `CarSnapshot` array of **3 at Car+0x1c75c, stride 0x8c** (vec-ctor `0x4c11f4(this+0x1c75c, 0x8c, 3, 0x46bb90, 0x46bbb0)` at 0x45e8ae-0x45e8c8), two `SpringFollower`s at **Car+0x1f30 and Car+0x1f4c** (ctor 0x46d720 at 0x45e628/0x45e637, Reset 0x46d7f0 at 0x45cd9b/0x45cda6). So **the `CarWheel` struct in include/unk_481390.h (Car+0x2c0, stride 0x330) is the tail of the real Wheel object**: wheel base = Car+0x28+n*0x330, `CarWheel` starts at wheel+0x298 (`active` = wheel+0x298, `touching` = wheel+0x29c, `value` (+0x68) = wheel+0x300).
+3. **The Car object embeds all of these.** In the Car ctor 0x45e480: `Drivetrain` at **Car+0xdb8** (ctor call 0x45e4ec, config load 0x45eed7, dtor call 0x4622d7), `Wheel` array of 4 at **Car+0x28, stride 0x330** (vec-ctor), `CarSnapshot` array of **3 at Car+0x1c75c, stride 0x8c** (vec-ctor `0x4c11f4(this+0x1c75c, 0x8c, 3, 0x46bb90, 0x46bbb0)` at 0x45e8ae-0x45e8c8), two `SpringFollower`s at **Car+0x1f30 and Car+0x1f4c** (ctor 0x46d720 at 0x45e628/0x45e637, Reset 0x46d7f0 at 0x45cd9b/0x45cda6). So **the `CarWheel` struct in include/race.h (Car+0x2c0, stride 0x330) is the tail of the real Wheel object**: wheel base = Car+0x28+n*0x330, `CarWheel` starts at wheel+0x298 (`active` = wheel+0x298, `touching` = wheel+0x29c, `value` (+0x68) = wheel+0x300).
 4. **All of the Drivetrain/Wheel functions are Car physics.** Callers are the Car physics step (0x45c1a2.. 0x45c3d0 region, 0x4590b9.. gearbox/input region), Car ctor/dtor/reset (0x45cd90, 0x45da2b..), the Car loader (0x460080) and sound code (0x469a65, 0x4543b5, 0x4677ce, 0x46a61f).
 5. **Files A and C both load/hold configuration data**: A reads a 58-key `Config` table at 0x4fdf30 (car engine ini: see 2.3). C has no config.
 6. **File C is polymorphic** (vtable 0x4e1ee8, EffectBase-derived like the neighbours, see range-46d830.md); A, B, D have no vtable. No file in the range has a file-scope static with a dynamic initialiser (no init-table pair at the start of any file); the only statics are the writable key buffer `"Torque00"` at 0x4fe100 (file A) and floats in .rdata.
@@ -22,12 +22,12 @@ Method: rawdis.py over the whole range, refs.py caller index, .rdata/.data reads
 
 | # | Range | End marker | Content | Suggested file |
 |---|---|---|---|---|
-| A | 0x46a8a0 - 0x46bb5f (code to 0x46bb4b) | stub 0x46bb60 | `Drivetrain`: ctor/dtor, ini loader, engine torque, shifting, differential, per-step update | src/unk_46a8a0.cpp |
-| B | 0x46bb90 - 0x46c28f | stub 0x46c290 | `CarSnapshot` ctor/dtor/Clear + `Car::SaveSnapshot(int)` + `Car::RestoreSnapshot(int)` | src/unk_46bb90.cpp |
-| C | 0x46c2c0 - 0x46d6ef | stub 0x46d6f0 | `Wheel`: ctor, dtors, LoadModel, spin matrix, Reset, UpdateForces (big), Pacejka helper, IntegrateSpin | src/unk_46c2c0.cpp |
-| D | 0x46d720 - 0x46d7ff | stub 0x46d800 | `SpringFollower`: ctor, Update(3 floats), Reset | src/unk_46d720.cpp |
+| A | 0x46a8a0 - 0x46bb5f (code to 0x46bb4b) | stub 0x46bb60 | `Drivetrain`: ctor/dtor, ini loader, engine torque, shifting, differential, per-step update | src/drivetrain.cpp |
+| B | 0x46bb90 - 0x46c28f | stub 0x46c290 | `CarSnapshot` ctor/dtor/Clear + `Car::SaveSnapshot(int)` + `Car::RestoreSnapshot(int)` | src/car_snapshot.cpp |
+| C | 0x46c2c0 - 0x46d6ef | stub 0x46d6f0 | `Wheel`: ctor, dtors, LoadModel, spin matrix, Reset, UpdateForces (big), Pacejka helper, IntegrateSpin | src/wheel.cpp |
+| D | 0x46d720 - 0x46d7ff | stub 0x46d800 | `SpringFollower`: ctor, Update(3 floats), Reset | src/spring_follower.cpp |
 
-Evidence for the splits: (1) the five guard stubs and their init-table entries (above); (2) each file starts 16-aligned with a fresh prologue; (3) distinct classes (A: drivetrain ini keys; B: snapshot struct; C: vtable 0x4e1ee8; D: 0x1c-byte follower) with disjoint call graphs; (4) 0x46bb90 follows the stub at 0x46bb60 with no padding other than the stub itself. The headers `include/unk_46d830.h` (CarRain, the next file) do not declare any of these types.
+Evidence for the splits: (1) the five guard stubs and their init-table entries (above); (2) each file starts 16-aligned with a fresh prologue; (3) distinct classes (A: drivetrain ini keys; B: snapshot struct; C: vtable 0x4e1ee8; D: 0x1c-byte follower) with disjoint call graphs; (4) 0x46bb90 follows the stub at 0x46bb60 with no padding other than the stub itself. The headers `include/car_rain.h` (CarRain, the next file) do not declare any of these types.
 
 ## 2. File A: `Drivetrain` (0x46a8a0 - 0x46bb5f)
 
@@ -154,7 +154,7 @@ Stub: 0x46c290 (48 bytes) = guard stub.
 ## 4. File C: `Wheel` (0x46c2c0 - 0x46d6ef)
 
 ### Identity and ownership
-- **Wheel** (guess name; matches Car wheel array: stride 0x330, 4 wheels at Car+0x28; `new` not used, vec-ctor callback). Size **0x330**. Derived from the engine object base **EffectBase** (ctor 0x4b2830, dtor 0x4b29c0, 0x124 bytes, see unk_47c460.h): the ctor calls `0x4b2830` first and `[this+0]` is set to the wheel vtable **0x4e1ee8**.
+- **Wheel** (guess name; matches Car wheel array: stride 0x330, 4 wheels at Car+0x28; `new` not used, vec-ctor callback). Size **0x330**. Derived from the engine object base **EffectBase** (ctor 0x4b2830, dtor 0x4b29c0, 0x124 bytes, see car_particles.h): the ctor calls `0x4b2830` first and `[this+0]` is set to the wheel vtable **0x4e1ee8**.
 - Vtable **0x4e1ee8** (9 slots, the next dword 0x3db2b8c3 = 0.0872665 is the float used by 0x46c550):
 
   | slot | address | meaning |
@@ -230,7 +230,7 @@ Globals: `0x509418`, `0x50941c` (two runtime floats multiplied in UpdateForces; 
 | 0x46d590 | 49 | **cdecl** (5 float args: x, B, C, D, E; result in st0) | **Pacejka magic formula** `D*sin(C*atan(B*x - E*(B*x - atan(B*x))))` (`fpatan`, `fsin`) | 0x46ce70, 0x46cf15 (inside UpdateForces) |
 | 0x46d5d0 | 281 | thiscall `ret 4` (float dt), FPU | **IntegrateSpin(dt)**: net torque = `[0x2e0]+[0x2d4]` (tyre + other) * `[0x268]`... plus, if `[0x29c]`, the drivetrain terms `Drivetrain::GetReactionTorque*share*0.5` and `GetDriveTorque*share*0.5` (Car+0xdb8); `w += torque/inertia*dt`; friction/brake handling that snaps w to 0 when the torque magnitude is lower than the friction threshold | Car 0x45c3af |
 
-`Wheel::IntegrateSpin` at `0x46d5d0` is byte-exact in `src/unk_46c2c0.cpp`. Plain PE disassembly observation: it computes the torque/inertia update with x87, stores the new spin while retaining the x87 value for the friction comparison, and either clamps to zero or branches on the sign bit. The sign path loads spin into EAX, executes `fxch st(1)`, tests `0x80000000`, then uses x87 add/subtract and stores the result. Focused matcher: 8/8 marked functions match in this file (3 existing NONMATCHING).
+`Wheel::IntegrateSpin` at `0x46d5d0` is byte-exact in `src/wheel.cpp`. Plain PE disassembly observation: it computes the torque/inertia update with x87, stores the new spin while retaining the x87 value for the friction comparison, and either clamps to zero or branches on the sign bit. The sign path loads spin into EAX, executes `fxch st(1)`, tests `0x80000000`, then uses x87 add/subtract and stores the result. Focused matcher: 8/8 marked functions match in this file (3 existing NONMATCHING).
 
 Stub: 0x46d6f0 (48 bytes) = guard stub.
 

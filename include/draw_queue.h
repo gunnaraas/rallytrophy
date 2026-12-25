@@ -1,4 +1,4 @@
-// The draw queue of the frame's mesh chunks (moved from include/unk_4b7a40.h, 2026-12-24, iteration 339).
+// The draw queue of the frame's mesh chunks (moved from include/draw_globals.h, 2026-12-24, iteration 339).
 #ifndef DRAW_QUEUE_H
 #define DRAW_QUEUE_H
 #include <vector>

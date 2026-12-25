@@ -11,5 +11,5 @@ Instruction-multiset view: 2 functions are pure register/scheduling permutations
 
 | Address | File | Function | Cause | Built | Orig | Diff bytes | Inst delta | First original | First built | ret / EH-state notes |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 0x4137c0 | src/unk_40c790.cpp | Stage::InitEnvironment | registers | 2914 | 2914 | 6 | 0 | `mov    edx,0xb` | `mov    ecx,0xb` |  |
-| 0x4b9d30 | src/unk_4b9d30.cpp | ShadowUpdater::Update | other | 1750 | 1750 | 16 | 0 | `fld    DWORD PTR [ebp-0xf0]` | `fld    DWORD PTR [ebp-0xb8]` |  |
+| 0x4137c0 | src/stage.cpp | Stage::InitEnvironment | registers | 2914 | 2914 | 6 | 0 | `mov    edx,0xb` | `mov    ecx,0xb` |  |
+| 0x4b9d30 | src/shadow_updater.cpp | ShadowUpdater::Update | other | 1750 | 1750 | 16 | 0 | `fld    DWORD PTR [ebp-0xf0]` | `fld    DWORD PTR [ebp-0xb8]` |  |

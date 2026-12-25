@@ -13,7 +13,7 @@ from the shipped executable's instruction listing:
 ## Source and matcher status
 
 The source body is `GameObj::FUN_00436250` in
-[`src/unk_4303e0.cpp`](../../src/unk_4303e0.cpp). Reordering the trivial local
+[`src/game.cpp`](../../src/game.cpp). Reordering the trivial local
 declarations to `first`, `choice`, `wait`, then `HudPoint mouse` reduced the
 temporary candidate's out-of-relocation mismatch count from 731 to 713. Adding
 a local alias of the existing `text` member for the drawing section reduced it

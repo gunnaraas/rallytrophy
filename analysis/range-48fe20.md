@@ -156,14 +156,14 @@ Groups:
 - C2 (3, medium): 0x494d00, 0x4921d0, 0x492e40
 - C3 (1, large): 0x493650
 
-## 4. Controller module D start (for the owner of unk_495640.cpp)
+## 4. Controller module D start (for the owner of controller_input.cpp)
 
 Static initialisers at 0x4952e0-0x49540f belong to D (their data is used by DirectInput code from 0x495410 onward):
 - 0x4952e0: `call 0x4952f0; jmp 0x495310`. 0x4952f0 (29 B) ctor of a static vector at **0x569e48** (allocator byte 0x569e48, first 0x569e4c, last 0x569e50, end 0x569e54, all zeroed). 0x495310 registers atexit(0x495320). 0x495320 (dtor: operator delete(first), zero the three pointers).
-- 0x495350: `call 0x495360; jmp 0x495380`. 0x495360 = `__vec_ctor(0x569e30, 8, 3, 0x490ad0, 0x402c90)`: static `Vec2[3]` at 0x569e30 (= `DAT_00569e30[axis].min/.scale` in unk_495640.cpp). 0x495380 = atexit dtor 0x495390 (`__vec_dtor`).
+- 0x495350: `call 0x495360; jmp 0x495380`. 0x495360 = `__vec_ctor(0x569e30, 8, 3, 0x490ad0, 0x402c90)`: static `Vec2[3]` at 0x569e30 (= `DAT_00569e30[axis].min/.scale` in controller_input.cpp). 0x495380 = atexit dtor 0x495390 (`__vec_dtor`).
 - 0x4953b0: same for `Vec2[3]` at 0x569e18 (0x4953c0 vec ctor, 0x4953e0 atexit, 0x4953f0 dtor).
-- guard byte 0x569e5b used at 0x495410. unk_495640.cpp already references these.
-Plain PE disassembly observations: the 0x4952e0, 0x495350 and 0x4953b0 call/jump pairs are init-table wrappers; 0x495320 frees and clears the three vector pointers; 0x495390 and 0x4953f0 invoke the EH vector destructor iterator. These twelve code bodies (including all six entries already present in `functions.csv`) are now represented in `src/unk_495640.cpp`; the six omitted callback/wrapper entries are added to `functions_extra.csv`. Focused matcher: 46/46 marked functions match, with five existing NONMATCHING functions and no DIFF or compile failures.
+- guard byte 0x569e5b used at 0x495410. controller_input.cpp already references these.
+Plain PE disassembly observations: the 0x4952e0, 0x495350 and 0x4953b0 call/jump pairs are init-table wrappers; 0x495320 frees and clears the three vector pointers; 0x495390 and 0x4953f0 invoke the EH vector destructor iterator. These twelve code bodies (including all six entries already present in `functions.csv`) are now represented in `src/controller_input.cpp`; the six omitted callback/wrapper entries are added to `functions_extra.csv`. Focused matcher: 46/46 marked functions match, with five existing NONMATCHING functions and no DIFF or compile failures.
 
 The DirectInput source range begins at 0x4952e0, as recorded in `modules.csv`; the preceding records/player/race-session range ends at 0x4952df.
 

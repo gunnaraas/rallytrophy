@@ -1,7 +1,7 @@
 # CarEmitterB::Render (`0x479530`)
 
 `CarEmitterB::Render` at `0x479530` is in
-[`src/unk_479170.cpp`](../../src/unk_479170.cpp), in the particle module mapped
+[`src/car_tyre_smoke.cpp`](../../src/car_tyre_smoke.cpp), in the particle module mapped
 by [`analysis/range-4741a0.md`](../../analysis/range-4741a0.md).
 
 REA evidence `ev_5b4d48f9ab52efad57ec064c262bdb82f9becfd1de97d3481bb7a5c1be9901b1`

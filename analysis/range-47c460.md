@@ -6,7 +6,7 @@ Method: rawdis.py plus my own caller/abs-ref index over .text, .rdata/.data read
 ## 0. Headline findings
 
 1. **The range holds one C++ module and three plain-C modules.** M1 = a car **particle emitter** class (vtable 0x4e237c, 0x47c460-0x47ef4f, ends with the STL guard stub at 0x47ef50). Everything after the stub, 0x47ef80-0x4807cb, is **not C++ game code**: it is the **GameSpy CD-key SDK (`gcdkeyc.c`)**, its **MD5 (`md5c.c`)** and the start of **`nonport.c`** (GetTickCount / WSAStartup / WSACleanup wrappers, `strdup`). C files have no `_$E` stub, so there is no further guard stub in the range. The next C++ module begins at 0x4807d0 (SingleRace ctor, already written).
-2. **0x47ef80 is NOT "chat text".** `include/unk_481390.h:1372` declares `FUN_0047ef80(a, name, text)` as "chat text for a player" - it is `gcd_compute_response(cdkey, challenge, out)`; the call at 0x48337c (NetRace module) passes the product key (`FUN_004a1820()`, the stored key), the host/session challenge and an output buffer. Likewise `FUN_0047f090(0x1f7)` is `gcd_init(gameid = 503)`.
+2. **0x47ef80 is NOT "chat text".** `include/race.h:1372` declares `FUN_0047ef80(a, name, text)` as "chat text for a player" - it is `gcd_compute_response(cdkey, challenge, out)`; the call at 0x48337c (NetRace module) passes the product key (`FUN_004a1820()`, the stored key), the host/session challenge and an output buffer. Likewise `FUN_0047f090(0x1f7)` is `gcd_init(gameid = 503)`.
 3. PROGRESS.md says "0x4805d0-0x4807cf is GameSpy/md5 helper code from another file". More exact: gcdkeyc.c is 0x47ef80-0x47fb9f, md5c.c 0x47fbb0-0x48073f, nonport.c 0x480740-0x4807cb (see section 3).
 4. functions.csv labels 0x480740 `KERNEL32.DLL::GetTickCount` and 0x480770 `WSOCK32.DLL::Ordinal_116` as import thunks. They are not the linker thunks (those sit grouped at 0x4cf760-0x4cf7a2 for winsock). They are 16-aligned **tail-call wrappers** in nonport.c: 0x480740 = `jmp dword ptr [GetTickCount]` (a `current_time()`-style function, compiled with dllimport -> indirect jmp), 0x480770 = `jmp 0x4cf7a2` (WSACleanup thunk; `SocketShutDown()`). Compile them as 1-line C functions; do not model them as imports.
 5. The particle free-list global **0x56ae90** (WinMain-module static, ctor 0x478870, dtor 0x4788c0, see range-49b630.md section 8 where it is guessed to be a `std::vector`) is a **particle pool**: dword at +0 = head of a free list threaded through `Particle+0x40`; when empty, `0x478960` (thiscall on 0x56ae90) allocates `new(0x44004)` = 4 + 0x44 x 4096 particles and threads them. So 0x56ae90 is a `ParticlePool`, not a vector. Correct that note.
@@ -15,7 +15,7 @@ Method: rawdis.py plus my own caller/abs-ref index over .text, .rdata/.data read
 
 | # | Range | End marker | Content | Suggested file |
 |---|---|---|---|---|
-| M1 | 0x47c460 - 0x47ef4f (+ stub 0x47ef50-0x47ef7b, pad to 0x47ef7f) | `_$E` stub 0x47ef50 (`mov cl,[0x5826d5]; mov al,1; ...; push 0x402c90; call atexit(0x4c0d01)`) | `CarParticles` (guess name): particle emitter derived from the effect base class (vtable 0x4e2124, base ctor 0x478e80, base dtor 0x478f00). 23 functions | src/unk_47c460.cpp |
+| M1 | 0x47c460 - 0x47ef4f (+ stub 0x47ef50-0x47ef7b, pad to 0x47ef7f) | `_$E` stub 0x47ef50 (`mov cl,[0x5826d5]; mov al,1; ...; push 0x402c90; call atexit(0x4c0d01)`) | `CarParticles` (guess name): particle emitter derived from the effect base class (vtable 0x4e2124, base ctor 0x478e80, base dtor 0x478f00). 23 functions | src/car_particles.cpp |
 | M2 | 0x47ef80 - 0x47fb9f | none (C file) | GameSpy `gcdkeyc.c` (CD-key auth client over UDP): 19 functions | src/gcdkeyc.cpp (C-style; compile as C++ unless /TC flags differ, see note) |
 | M3 | 0x47fbb0 - 0x48073f | none | GameSpy `md5c.c` (RFC 1321 MD5 + hex digest helper): 10 functions | src/md5c.cpp |
 | M4 | 0x480740 - 0x4807cb | none | GameSpy `nonport.c` start: `current_time`, `SocketStartUp`, `SocketShutDown`, `goastrdup` (4 functions) | src/nonport.cpp |
@@ -214,7 +214,7 @@ Totals: M1 23 functions (10,000 bytes), M2 19 (3,004), M3 10 (2,909), M4 4 (115)
 
 ## 6. Suggested work groups (for parallel subagents; all in this range, then merge in address order)
 
-M1 (CarParticles; 10,000 bytes; give every worker `unk_47c460.cpp` skeleton with the class + Particle struct from section 2; decide the Vec3 helpers `0x40b0c0` (Vec3*float) and `0x4204f0` (body point transform) from include/unk_481390.h first):
+M1 (CarParticles; 10,000 bytes; give every worker `car_particles.cpp` skeleton with the class + Particle struct from section 2; decide the Vec3 helpers `0x40b0c0` (Vec3*float) and `0x4204f0` (body point transform) from include/race.h first):
 - **A. Lifecycle + small + kind 0-3 (1,695 bytes):** 0x47c460, 0x47c4c0, 0x47c4e0, 0x47c4f0, 0x47c5a0, 0x47c790, 0x47d240, 0x47d2f0, 0x47d3a0, 0x47d450. (dispatcher uses a jump table: `switch (type)` of 12 consecutive cases.)
 - **B. Render alone (1,202):** 0x47c8a0 (FPU heavy, SEH, 4 locals of 0x2c vertex via vec-ctor).
 - **C. Spawn core A alone (1,233):** 0x47cd60 (SEH, 3 function statics with guard flag bits).
@@ -234,7 +234,7 @@ M3/M4 (md5c.c + nonport.c):
 - **K. MD5Transform alone (2,250):** 0x47fd00 (the well-known RFC 1321 round macros with `ROTATE_LEFT`; likely matches only with the original macro form, so reproduce the reference code, not an optimised version).
 
 ## 7. Corrections / follow-ups for the project docs
-- `include/unk_481390.h:1372` `FUN_0047ef80` comment (chat text) and `src/unk_481390.cpp:1050` call site: rename to `gcd_compute_response`; `FUN_0047f090` -> `gcd_init`; (unk_4843e0.h:70) comment "called with 0x1f7 before hosting" is `gcd_init(503)`.
+- `include/race.h:1372` `FUN_0047ef80` comment (chat text) and `src/net_race.cpp:1050` call site: rename to `gcd_compute_response`; `FUN_0047f090` -> `gcd_init`; (net_session.h:70) comment "called with 0x1f7 before hosting" is `gcd_init(503)`.
 - modules.csv: add M1 `CarParticles` 0x47c460, `gcdkeyc` 0x47ef80, `md5c` 0x47fbb0, `nonport` 0x480740; PROGRESS.md's "0x4805d0-0x4807cf GameSpy/md5 helper from another file" should read "0x47ef80-0x4807cb".
 - range-49b630.md section 8: global 0x56ae90 is the `ParticlePool` (free-list head at +0), not a vector.
 - The Car members at +0x2100/+0x222c/+0x2488/+0x25e8 are sibling particle/effect subclasses (vtable base 0x4e2124); their TUs are the stub-delimited modules before 0x47c460 (stubs 0x477340, 0x477ff0, 0x478840, 0x478bb0, 0x479140, 0x47b490, 0x47c3a0, 0x47c430).

@@ -1,3 +1,3 @@
 # tools/ehcheck.py: MATCH functions whose built EH data differs from the original's FuncInfo
 # EH 553 MATCH functions with EH / 552 identical / 1 definite / 0 suspect only (definite findings 1)
-src/unk_4303e0.cpp Game::CreateTextRenderers 0x430cf0: [presence] maxState orig 11 built 5, try blocks orig 0 built 0
+src/game.cpp Game::CreateTextRenderers 0x430cf0: [presence] maxState orig 11 built 5, try blocks orig 0 built 0

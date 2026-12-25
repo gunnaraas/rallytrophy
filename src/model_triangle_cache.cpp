@@ -12,11 +12,11 @@
 #include <string.h>
 #include "model_triangle_cache.h"
 #include "loading_screen.h"
-#include "unk_4acd60.h"
+#include "bitmap_ops.h"
 #include "x87_xform.h"
 #include "draw_queue.h"
 #include "fpu_control.h"
-#include "unk_4b3050.h"
+#include "light_mask.h"
 
 
 // 2026-12-24 (iteration 339): kind-1 materials and the flagged ones go into the sorted opaque list, the rest is drawn after it (overlay or transparent).
@@ -250,7 +250,7 @@ void ModelObject::Render(RenderDevice* device, Camera* camera)
             chunk->transformOwner = owner;
             if (chunk->animator && chunk->animator->stamp != device->frame)
                 chunk->animator->Update();
-            // MeshMaterial is the Sprite of unk_481390.h; chunks are the renderer's mesh objects
+            // MeshMaterial is the Sprite of race.h; chunks are the renderer's mesh objects
             if (material->destBlend == 1 && material->srcBlend == 2) {
                 device->SetMaterial(material);
                 device->DrawBufferedMesh(chunk);

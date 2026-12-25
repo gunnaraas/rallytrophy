@@ -1,6 +1,6 @@
 # Range 0x4b5140-0x4b6abf module map
 
-Observed from Ghidra pseudocode, inventory and existing declarations/callers; names are reconstructions or local header aliases, not recovered original types. Eighteen unmarked functions. The NONMATCHING prose in unk_41b9e0.cpp mentions 0x4b5140 as a callee, not its own function marker; retain it. Neighbours: decompiled bounding-sphere geometry before this range; keyboard/mouse hooks start at 0x4b6ac0.
+Observed from Ghidra pseudocode, inventory and existing declarations/callers; names are reconstructions or local header aliases, not recovered original types. Eighteen unmarked functions. The NONMATCHING prose in car_body.cpp mentions 0x4b5140 as a callee, not its own function marker; retain it. Neighbours: decompiled bounding-sphere geometry before this range; keyboard/mouse hooks start at 0x4b6ac0.
 
 | Range | Role | Vtable |
 |---|---|---|
@@ -13,7 +13,7 @@ Observed from Ghidra pseudocode, inventory and existing declarations/callers; na
 
 | Address | Bytes | Role |
 |---|---:|---|
-| 0x4b5140 | 250 | Rotation matrix to quaternion (x,y,z,w): trace-positive and largest-diagonal branches; Mat4Src::Init alias in unk_41b9e0.h. |
+| 0x4b5140 | 250 | Rotation matrix to quaternion (x,y,z,w): trace-positive and largest-diagonal branches; Mat4Src::Init alias in car_body.h. |
 | 0x4b5240 | 215 | Quaternion to matrix rotation block; writes only nine 3x3 entries, leaving other matrix fields untouched. |
 | 0x4b5360 | 149 | Static identity-transform initializer for DAT_0057b980; calls 0x4b5430 with unit basis vectors. |
 | 0x4b5430 | 94 | Construct homogeneous 4x4 matrix from three basis vectors, zero translation and set bottom-right 1. |

@@ -38,7 +38,7 @@ Between two samples the game runs the physics and blends towards the next sample
 
 Quirk: playback blends the handbrake from the *brake* values of the samples.
 
-## Car state (`CarSnapshot`, include/unk_46bb90.h)
+## Car state (`CarSnapshot`, include/car_snapshot.h)
 
 Purpose: setup and damage of a car between stages. 0x8c bytes, then three buffers.
 

@@ -1,7 +1,7 @@
 # GameScreen11A4::Frame matching notes
 
 `GameScreen11A4::Frame` at `0x427c10` is in
-[`src/unk_427600.cpp`](../../src/unk_427600.cpp), mapped by
+[`src/game_settings_menu.cpp`](../../src/game_settings_menu.cpp), mapped by
 [`analysis/range-4266c0.md`](../../analysis/range-4266c0.md).
 
 REA evidence `ev_5ecd4ccbf7351685e154ad32c40f8558f8ee73c5edb4110a4ae220598957f11b`

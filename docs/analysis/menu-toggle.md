@@ -16,5 +16,5 @@ to `0x49b730`, because VC6 inline assembly does not accept the decorated
 member symbol in a `call` operand. These displacements assume the original
 fixed function and callee addresses.
 
-The focused matcher passes all 55 marked entries in `unk_437ea0.cpp`; four
+The focused matcher passes all 55 marked entries in `menu_screen.cpp`; four
 other entries in that file remain NONMATCHING.

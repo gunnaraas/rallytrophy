@@ -10,6 +10,8 @@ the [active queue and work log](PROGRESS.md) record current status.
   [`functions_extra.csv`](functions_extra.csv): original function addresses,
   sizes, and names/notes used by the matcher and progress generator.
 - [`modules.csv`](modules.csv): address ranges grouped by subsystem.
+- [`file_names.csv`](file_names.csv): the old and new name of every source file that was called `unk_<address>`,
+  and what the new name rests on. Remarks with a date keep the old names; look them up there.
 - [`NOTES.md`](NOTES.md): target executable, compiler, matching environment,
   and code-generation conventions.
 - `COORDINATION.md`: local, untracked board for agents sharing one checkout.

@@ -26,14 +26,14 @@ Method: rawdis.py, refs.py (callers, abs refs), my own per-function call/constan
 
 | # | Range | Guard stub | Content | Suggested file |
 |---|---|---|---|---|
-| F1 | 0x4741a0 - 0x474c4f | 0x474c20 | `SkidMarks`: ctor, quad ctor/dtor callbacks, dtor, SetQuality, Reset, Expire, AddSegment, Render | src/unk_4741a0.cpp |
-| F2 | 0x474c50 - 0x4758af | 0x475880 | `SnowFall : WeatherEffect`: ctor, scalar dtor, dtor, InitParticles, Update (vtable slot 1) | src/unk_474c50.cpp |
-| F3 | 0x4758b0 - 0x47648f (+ 0x476490) | 0x476460 | `Sky`: static object 0x561b08 init (3 pieces), ctor, dtor, SetBase, AddLayer, Render, Update; `Vec2::operator+` | src/unk_4758b0.cpp |
+| F1 | 0x4741a0 - 0x474c4f | 0x474c20 | `SkidMarks`: ctor, quad ctor/dtor callbacks, dtor, SetQuality, Reset, Expire, AddSegment, Render | src/skid_marks.cpp |
+| F2 | 0x474c50 - 0x4758af | 0x475880 | `SnowFall : WeatherEffect`: ctor, scalar dtor, dtor, InitParticles, Update (vtable slot 1) | src/snow_fall.cpp |
+| F3 | 0x4758b0 - 0x47648f (+ 0x476490) | 0x476460 | `Sky`: static object 0x561b08 init (3 pieces), ctor, dtor, SetBase, AddLayer, Render, Update; `Vec2::operator+` | src/sky.cpp |
 | F4 | 0x476490 - 0x47669f (really 0x4764c0-0x47666f) | 0x476670 | `TexScroller`: ctor, scalar dtor, dtor, Update (slot 1) | src/unk_4764c0.cpp |
 | F5 | 0x4766a0 - 0x4766cf | 0x4766a0 | **empty**: only the `_$E` stub (guess: a .cpp that includes the STL headers and defines only inline code) | src/unk_4766a0.cpp |
-| F6 | 0x4766d0 - 0x47736f | 0x477340 | `WindowRain`: ctor, scalar dtor, dtor, AddView, Init, Update, slot-6 forwarder, Render | src/unk_4766d0.cpp |
-| F7 | 0x477370 - 0x47801f | 0x477ff0 | `WheelSpray : Effect`: 2 static float inits, ctor, scalar dtor, dtor, Update, Render, Spawn wrapper, spawn core | src/unk_477370.cpp |
-| F8 | 0x478020 - 0x47886f | 0x478840 | `ExhaustSmoke : Effect`: 2 static float inits, ctor, scalar dtor, dtor, Update, Render, Emit | src/unk_478020.cpp |
+| F6 | 0x4766d0 - 0x47736f | 0x477340 | `WindowRain`: ctor, scalar dtor, dtor, AddView, Init, Update, slot-6 forwarder, Render | src/window_rain.cpp |
+| F7 | 0x477370 - 0x47801f | 0x477ff0 | `WheelSpray : Effect`: 2 static float inits, ctor, scalar dtor, dtor, Update, Render, Spawn wrapper, spawn core | src/wheel_spray.cpp |
+| F8 | 0x478020 - 0x47886f | 0x478840 | `ExhaustSmoke : Effect`: 2 static float inits, ctor, scalar dtor, dtor, Update, Render, Emit | src/exhaust_smoke.cpp |
 
 Boundary evidence:
 - F1 start 0x4741a0: SEH ctor, first thing `call 0x4b2830`, writes vtable 0x4e2014; previous stub 0x474170 (in the init table at 0x4f2244). End: stub 0x474c20 (init table 0x4f2248).
@@ -78,7 +78,7 @@ Layer record (0xe8): +0x00 texture (the Material pointer slot, via `0x4aef30(dev
 Static object: **0x561b08, 0x40 bytes, class with empty ctor (0x490ad0) and empty dtor (0x402c90)** = a 4x4 float matrix like `ViewMat`: its constructor wrapper 0x4758c0 (`mov ecx,0x561b08; jmp 0x490ad0`), the registrar 0x4758d0 (`push 0x4758e0; call atexit; pop; ret`) and the dtor thunk 0x4758e0 (`mov ecx,0x561b08; jmp 0x402c90`), entered via 0x4758b0 (`call 0x4758c0; jmp 0x4758d0`, table 0x4f2250). The Sky ctor 0x4758f0 sets it to identity every time it runs (stores 0 to the 12 off-diagonal dwords and 0x3f800000 to 0x561b08/1c/30/44). Render reads it.
 Functions: ctor 0x4758f0 (SEH EH 0x4dc696, `fastcall`; `0x4c11f4(this, 0xe8, 0x10, 0x4759f0, 0x475a00)` builds the 16 layers [layer ctor 0x4759f0 = Material ctor 0x4a8580 + return this; dtor callback 0x475a00 = `jmp 0x4a86d0`], then `0x4a8580` for the base at +0xe88), dtor 0x475a10 (EH 0x4dc6b6: Material dtor for the base, `0x4c1116(this, 0xe8, 0x10, 0x475a00)`), SetBase 0x475a70 (`ret 0xc`: path, device, float; loads the texture with flags 0x840 and fills the base render state), AddLayer 0x475b20 (`ret 0x1c`: path, device, 5 values; fills layer `count` and increments +0xe80), Render 0x475c00 (`ret 8`, FPU 57, local 3 x ViewMat-like arrays via 0x4c11f4/0x4c1116 [EH state at 0x4dc6eb], `0x419f00`, reads global 0x56b0ac), Update 0x475eb0 (`ret 0x10`, SEH EH 0x4dc7b6, FPU 156; `0x419f00` x3, `0x414330` x2, `0x420430`, `0x4bb260`, `0x46fdf0` x4, `0x4c19f0` [pow/fmod], Vec2 add 0x476490 x4; reads 0x501428/0x50142c and the clock 0x56b0ac).
 
-`Sky::AddLayer` at `0x475b20` is byte-exact in `src/unk_4758b0.cpp`. Plain PE disassembly observation: it computes the layer address from `layerCount`, pushes the texture-load flags and path, initializes the initial state words, then calls `0x4aef30` with the loader in ECX. After return it stores the texture, zeros the three UV blocks and writes the final state words. It loads and stores all five caller parameters from the stack, then reloads `layerCount`, increments it after restoring EDI/ESI, and stores it back. Focused matcher: 13/13 marked functions match in this file (1 existing NONMATCHING).
+`Sky::AddLayer` at `0x475b20` is byte-exact in `src/sky.cpp`. Plain PE disassembly observation: it computes the layer address from `layerCount`, pushes the texture-load flags and path, initializes the initial state words, then calls `0x4aef30` with the loader in ECX. After return it stores the texture, zeros the three UV blocks and writes the final state words. It loads and stores all five caller parameters from the stack, then reloads `layerCount`, increments it after restoring EDI/ESI, and stores it back. Focused matcher: 13/13 marked functions match in this file (1 existing NONMATCHING).
 
 The Vec2 add helper 0x476490 (see 0, item 5) belongs here.
 
@@ -103,7 +103,7 @@ AddView 0x476b70 (`ret 0x18`): stores Vec3 at `viewPos[count]`, floats into `vie
 
 For `Init`, the target stores the two 100.0 angle sentinels at `0x476e3c`/`0x476e43` between the first x-coordinate subtraction and its spill at `0x476e49`. Moving that assignment before the `dx` declaration left the object at 953 bytes / 399 differing bytes. Removing named `dy` locals and spelling out the y-delta expressions reduced it to 949 / 362; volatile world-y pointer/field reads gave 953 / 380 and 943 / 422; volatile world-x and `dx` reads gave 943 / 421 and 953 / 391. `s->world = *src` produced 959 / 561, and a `Vec3* world` alias produced 941 / 408. The target is 955 bytes. The retained candidate still reserves four extra frame bytes and reloads y from a stack home, while the target loads the stored world-y field into x87 directly. Plain PE observation; this is the best retained source shape so far, not a match.
 
-`WindowRain::Update` at `0x476fa0` is byte-exact in `src/unk_4766d0.cpp`. Plain PE disassembly observation: after aligned stack setup it divides `dt` by the `0x4e2064` constant and, for each drop, performs `fadd`, `fst [esp+0x10]`, then `fstp [drop]` to keep the aged float in an x87 temporary. It checks age and the one or two view rectangles; recycling calls `0x4c1404`, subtracts its result from the saved age, calls `0x4c1998`, divides by spot count, and computes the spot address with two LEAs before loading the spots base. Focused matcher: 8/8 marked functions match in this file (2 existing NONMATCHING).
+`WindowRain::Update` at `0x476fa0` is byte-exact in `src/window_rain.cpp`. Plain PE disassembly observation: after aligned stack setup it divides `dt` by the `0x4e2064` constant and, for each drop, performs `fadd`, `fst [esp+0x10]`, then `fstp [drop]` to keep the aged float in an x87 temporary. It checks age and the one or two view rectangles; recycling calls `0x4c1404`, subtracts its result from the saved age, calls `0x4c1998`, divides by spot count, and computes the spot address with two LEAs before loading the spots base. Focused matcher: 8/8 marked functions match in this file (2 existing NONMATCHING).
 Statics: none.
 
 ### 2.7 F7: WheelSpray (guess; Car+0x2100, `Effect` subclass, 0x12c bytes, vtable 0x4e20bc)
@@ -212,19 +212,19 @@ Common callee roles seen (all out of range): 0x4b2830 / 0x4b29c0 engine object b
 
 ## 4. Suggested subagent work groups (1500-3000 bytes; one .cpp per source file, so a group never spans two files unless noted)
 
-Order for the dependency chain: the classes in F7/F8 depend on `Effect` and `ParticlePool` (already in unk_47c460.h/unk_478be0.h); F1/F6 need the shared 9-slot base (declare a small `EngineObject` in a new header); F2 needs `WeatherEffect`; F3 needs `Material`/`Mesh` handles (opaque).
+Order for the dependency chain: the classes in F7/F8 depend on `Effect` and `ParticlePool` (already in car_particles.h/effect_tables.h); F1/F6 need the shared 9-slot base (declare a small `EngineObject` in a new header); F2 needs `WeatherEffect`; F3 needs `Material`/`Mesh` handles (opaque).
 
 | Group | Functions | Bytes | Notes |
 |---|---|---|---|
-| G1 | F1 whole: 0x4741a0, 0x474460, 0x474480, 0x4744d0, 0x474520, 0x474590, 0x4745c0, 0x474600, 0x4746b0, 0x474a80 (+ stub 0x474c20) | ~2650 | Start with the ctor (fixes the Seg layout and the inlined std::string assign), then AddSegment. One file `unk_4741a0.cpp`. |
+| G1 | F1 whole: 0x4741a0, 0x474460, 0x474480, 0x4744d0, 0x474520, 0x474590, 0x4745c0, 0x474600, 0x4746b0, 0x474a80 (+ stub 0x474c20) | ~2650 | Start with the ctor (fixes the Seg layout and the inlined std::string assign), then AddSegment. One file `skid_marks.cpp`. |
 | G2 | F2 small: 0x474c50, 0x474f90, 0x474fb0, 0x475030 (+ stub 0x475880) | ~1350 | Ctor first (vtable, buffers); InitParticles is straight-line rand code. Needs `WeatherEffect` base (vtable 0x4e2000; slot 0 dtor defined elsewhere). |
 | G3 | 0x4751b0 alone (SnowFall::Update) | 1741 | 139 FPU instructions; do after G2 fixed the layout. |
 | G4 | F3 small: static object (0x4758b0-0x4758e0), 0x4758f0, 0x4759f0, 0x475a00, 0x475a10, 0x475a70, 0x475b20, 0x475c00, 0x476490 | ~1500 | Defines the Sky layout and the static 0x561b08 object; the identity init in the ctor is a quirk to reproduce. 0x476490 here (not in F4). |
 | G5 | 0x475eb0 alone (Sky::Update) | 1441 | Calls 0x476490 four times; FPU heavy. |
-| G6 | F4 whole (0x4764c0, 0x476590, 0x4765b0, 0x4765d0) + F5 (empty) + F6 lifecycle (0x4766d0, 0x476a70, 0x476a90, 0x476b70) | ~1750 (F4 ~420 in its own file, F6 part ~1300) | Two files: `unk_4764c0.cpp` (+ empty `unk_4766a0.cpp`) and the first half of `unk_4766d0.cpp`. |
+| G6 | F4 whole (0x4764c0, 0x476590, 0x4765b0, 0x4765d0) + F5 (empty) + F6 lifecycle (0x4766d0, 0x476a70, 0x476a90, 0x476b70) | ~1750 (F4 ~420 in its own file, F6 part ~1300) | Two files: `unk_4764c0.cpp` (+ empty `unk_4766a0.cpp`) and the first half of `window_rain.cpp`. |
 | G7 | F6 rest: 0x476be0, 0x476fa0, 0x477080, 0x4770a0 | ~1840 | Init is the hardest (stage object search, rain_window); Render second. |
-| G8 | F7 core: 0x4773d0, 0x477430, 0x477450, 0x477460, 0x477b60, 0x477b90 + the two static floats | ~1830 | One file `unk_477370.cpp`; spawn core has the three function-static caches. |
-| G9 | 0x477690 alone (F7 Render) | 1227 | Same file as G8, do separately; shares sprite code with the other emitters' Render (look at unk_479170.cpp for the idioms). |
-| G10 | F8 whole: 0x478080, 0x4780c0, 0x4780e0, 0x4780f0, 0x478220, 0x4786a0 + the two static floats | ~2240 | One file `unk_478020.cpp`; Render (1141) is the bulk. |
+| G8 | F7 core: 0x4773d0, 0x477430, 0x477450, 0x477460, 0x477b60, 0x477b90 + the two static floats | ~1830 | One file `wheel_spray.cpp`; spawn core has the three function-static caches. |
+| G9 | 0x477690 alone (F7 Render) | 1227 | Same file as G8, do separately; shares sprite code with the other emitters' Render (look at car_tyre_smoke.cpp for the idioms). |
+| G10 | F8 whole: 0x478080, 0x4780c0, 0x4780e0, 0x4780f0, 0x478220, 0x4786a0 + the two static floats | ~2240 | One file `exhaust_smoke.cpp`; Render (1141) is the bulk. |
 
 Merge note: all eight files end with a stub; the file header must include the same STL headers as the neighbours (`rallytrophy.h` already pulls them). The Car layout offsets referenced here (0x2100, 0x25e8, 0x2748, 0x1bca8) are consistent with the existing Car header; F7/F8's objects have to be members of Car at those offsets (sizes 0x12c and 0x160).

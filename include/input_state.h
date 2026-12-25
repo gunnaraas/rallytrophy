@@ -1,4 +1,4 @@
-/* The mouse, keyboard and quit state as the screen loops read and clear it. Include after rallytrophy.h and unk_450ee0.h.
+/* The mouse, keyboard and quit state as the screen loops read and clear it. Include after rallytrophy.h and menu_screen.h.
  * 2026-12-24 (iteration 340): inferred. Each accessor is an inline call site in VC6's inline budget: with them SlotMenu::Frame (0x44ed90)
  * is exact with plain std::string, without them the budget reaches further into the string operations than in the original. The state
  * is static data of the input classes (MouseInput's cursor has the guarded destructor of a static member, src/input_mouse.cpp), so the

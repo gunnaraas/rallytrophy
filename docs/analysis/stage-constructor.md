@@ -79,7 +79,7 @@ as a layout-compatible `std::string`-derived member also leaves the candidate
 at 443 bytes / 400 differences. The calling-convention wrapper alone does not
 explain the mismatch, so that probe was reverted too. The active source now
 defines the actual `StMsg::Format` member in a separate translation unit and
-shares its unchanged layout through `include/unk_414330.h`. This produces the
+shares its unchanged layout through `include/sprite_list.h`. This produces the
 same 443-byte / 400-difference body, but the Stage caller and helper now use
 the same member symbol (`?Format@StMsg@@QAEAAU1@PAD0PBD1@Z`); the 8,451-byte
 Stage constructor candidate is unchanged. Both affected source files compile
@@ -92,7 +92,7 @@ observed order and calling the count overload instead regresses to 450 bytes /
 445 differences; it was reverted.
 
 The range-replace reconstruction now defines `StMsg::Format` directly on the
-shared `StMsg` layout in `include/unk_414330.h`, with the helper calls linked
+shared `StMsg` layout in `include/sprite_list.h`, with the helper calls linked
 to the corresponding VC6 `basic_string` methods. The shipped VC6 header at
 `toolchain/vc98/include/xstring` confirms that the iterator overload computes
 the source range, invokes the numeric replace overload, then copies the source

@@ -23,7 +23,7 @@ Grammar and checksum: [config-files.md](config-files.md). In all tables:
 - `WheelAligningTorqueLimits` has no effect: `Car::aligningTorque` (+0x1e00) is compared with it in `UpdateVisuals`, but nothing in the program
   writes that member.
 - `<S>Damage` (20 keys), `EngineSoundIdle`, `ExhaustSoundIdle`, `DriverName` and `DriverNationality` must exist and are never read.
-- `WheelDisplacement` is copied into a function-local static the first time a car is drawn (src/unk_452b20.cpp, `shakeGain`): the value of the
+- `WheelDisplacement` is copied into a function-local static the first time a car is drawn (src/car_animation.cpp, `shakeGain`): the value of the
   first car then holds for all cars until the program ends.
 - The length of Russia stage 6 is set to 4.8 in the program, whatever info.ini says.
 - The time of day in the stage menu takes `time & 1` as its last digit, where `time % 10` was meant. 1415 shows as 14.11.
@@ -31,7 +31,7 @@ Grammar and checksum: [config-files.md](config-files.md). In all tables:
 
 ## data/cars/car_<1-22>/car.ini
 
-Reader: Car::LoadCarIni 0x462350, checksum required. Keys: `CarIniKeys` (100). Fields are members of Car (include/unk_45e480.h).
+Reader: Car::LoadCarIni 0x462350, checksum required. Keys: `CarIniKeys` (100). Fields are members of Car (include/car.h).
 
 | Key | Type | Field | Unit and meaning |
 |---|---|---|---|
@@ -39,7 +39,7 @@ Reader: Car::LoadCarIni 0x462350, checksum required. Keys: `CarIniKeys` (100). F
 | `MomentOfInertia` | 3 floats | momentOfInertia | m², per kg: multiplied by Mass at load |
 | `CenterOfMass` | 3 floats | centerOfMass | m, in the model's space |
 | `AeroDrag` | 3 floats | aero | drag factor per body axis (x, y, z); force = factor * speed², grows by 40 % with full body damage |
-| `AeroDragLoc` | 3 floats | aeroDragLoc | m, point where the drag acts (src/unk_45ad10.cpp) |
+| `AeroDragLoc` | 3 floats | aeroDragLoc | m, point where the drag acts (src/car_physics.cpp) |
 | `DownForceConst` | float | downForceConst | force = const * speed² * ground factor |
 | `CenterOfDownForce` | 3 floats | downForceCenter | m, point where the downforce acts |
 | `Damping` | 2 floats | linearDamping, angularDamping | damping factors of the body |
@@ -122,7 +122,7 @@ Reader: Drivetrain::LoadConfig 0x46a920, checksum required. Keys: `DrivetrainKey
 
 ## data/cars/car_<1-22>/tires.ini
 
-Reader: Car::LoadTiresIni in src/unk_45e480.cpp, checksum required. Keys: `TireKeys` (45). One block per tyre set 0..4. The values are factors:
+Reader: Car::LoadTiresIni in src/car.cpp, checksum required. Keys: `TireKeys` (45). One block per tyre set 0..4. The values are factors:
 LoadTyreDynamics multiplies the surface table with them. Fields of TyreSurface.
 
 | Key | Type | Field | Unit and meaning |
@@ -167,7 +167,7 @@ keys must exist but nobody reads them.
 
 ## data/cars/car_<1-22>/info.ini
 
-Reader: the car menu, src/unk_420490.cpp near 0x420db0. Keys: `g_carInfoKeys` (11). Display only, turned into text at load. With "miles" on, the
+Reader: the car menu, src/car_select_menu.cpp near 0x420db0. Keys: `g_carInfoKeys` (11). Display only, turned into text at load. With "miles" on, the
 numbers are converted.
 
 | Key | Type | Field | Unit and meaning |
@@ -181,7 +181,7 @@ numbers are converted.
 
 ## data/extras/ai_<1-22>.ini
 
-Reader: AIDriver::Init in src/unk_49b8e0.cpp. Keys: `g_aiKeys` (8). Added to the defaults g_ai* (0x500cf8..). The per-car file cars/car_<N>/ai.ini has
+Reader: AIDriver::Init in src/ai_driver.cpp. Keys: `g_aiKeys` (8). Added to the defaults g_ai* (0x500cf8..). The per-car file cars/car_<N>/ai.ini has
 the same keys but version 1.01 never opens it.
 
 | Key | Type | Field | Unit and meaning |
@@ -192,7 +192,7 @@ the same keys but version 1.01 never opens it.
 
 ## data/settings/cpu<01-19>.ini
 
-Reader: Player::Player(kind, index) in src/unk_490950.cpp. Keys: `g_cpuKeys` (58). One computer opponent. Used by Player::SimulateStageTimes to invent
+Reader: Player::Player(kind, index) in src/player.cpp. Keys: `g_cpuKeys` (58). One computer opponent. Used by Player::SimulateStageTimes to invent
 his times.
 
 | Key | Type | Field | Unit and meaning |
@@ -285,7 +285,7 @@ Reader: Stage::LoadSounds 0x415370. Keys: `SurfaceKeys` (30). Five sounds per su
 
 ## data/soundfx/3dsounds.ini
 
-Reader: Game set-up in src/unk_4303e0.cpp. Keys: `g_soundsKeys` (128). 32 positional sounds, used by the .spf points (number = index).
+Reader: Game set-up in src/game.cpp. Keys: `g_soundsKeys` (128). 32 positional sounds, used by the .spf points (number = index).
 
 | Key | Type | Field | Unit and meaning |
 |---|---|---|---|
@@ -337,7 +337,7 @@ Reader: Stage::LoadEffect 0x410720. Keys: `g_lakeKeys` (4). Materials with `effe
 
 ## data/tracks/track<1-5>/data/info.ini
 
-Reader: src/unk_441370.cpp (g_trackInfoKeys), src/unk_445e80.cpp (g_rallyInfoKeys, the same 66 keys). Keys: `g_trackInfoKeys` (66). Fields of
+Reader: src/track_select_menu.cpp (g_trackInfoKeys), src/service_menu.cpp (g_rallyInfoKeys, the same 66 keys). Keys: `g_trackInfoKeys` (66). Fields of
 RallyInfo.
 
 | Key | Type | Field | Unit and meaning |
@@ -378,7 +378,7 @@ by InteriorLoc of the car.
 
 ## data/settings/video.ini
 
-Reader: src/unk_491fb0.cpp. Keys: `g_videoKeys` (1). One key.
+Reader: src/race_session.cpp. Keys: `g_videoKeys` (1). One key.
 
 | Key | Type | Field | Unit and meaning |
 |---|---|---|---|
@@ -386,7 +386,7 @@ Reader: src/unk_491fb0.cpp. Keys: `g_videoKeys` (1). One key.
 
 ## data/settings/input.ini (patch 1.01 only)
 
-Reader: src/unk_495640.cpp. Keys: `g_inputKeys` (14). DirectInput set-up.
+Reader: src/controller_input.cpp. Keys: `g_inputKeys` (14). DirectInput set-up.
 
 | Key | Type | Field | Unit and meaning |
 |---|---|---|---|
@@ -406,7 +406,7 @@ Reader: Game::RunDemo 0x434ba0. Keys: `G9_DemoKeys` (9). Three demo runs for rep
 
 ## data/menu/repairtimes.ini
 
-Reader: src/unk_445e80.cpp, SMA_Keys. Keys: `SMA_Keys` (12). Work times in the service area.
+Reader: src/service_menu.cpp, SMA_Keys. Keys: `SMA_Keys` (12). Work times in the service area.
 
 | Key | Type | Field | Unit and meaning |
 |---|---|---|---|
@@ -431,16 +431,16 @@ pixels. The program scales them with `g_screenScaleX` and `g_screenScaleY`. The 
 
 | File | Key table | Keys |
 |---|---|---|
-| data/extras/mainmenu.ini | `g_mainMenuKeys`, src/unk_4303e0.cpp | 14 |
-| data/extras/racemenu.ini | `g_raceMenuKeys`, src/unk_43f9e0.cpp | 26 |
-| data/extras/soundmenu.ini | `g_soundMenuKeys`, src/unk_450ee0.cpp | 34 |
-| data/menu/gamemodemenu.ini | `g_gameMenuKeys`, src/unk_4266c0.cpp | 10 |
-| data/menu/gamesettingsmenu.ini | `g_gameSettingsMenuKeys`, src/unk_427600.cpp | 24 |
-| data/menu/graphicsmenu.ini | `g_graphicsMenuKeys`, src/unk_4295c0.cpp | 50 |
-| data/menu/controlmenu.ini | `g_controlMenuKeys`, src/unk_4243b0.cpp | 28 |
-| data/menu/optionsmenu.ini | `g_optionsMenuKeys`, src/unk_43c590.cpp | 12 |
-| data/menu/carmenu.ini | `g_carMenuKeys`, src/unk_420490.cpp | 16 |
-| data/menu/rallymenu.ini | `g_rallyMenuKeys`, src/unk_441370.cpp | 16 |
+| data/extras/mainmenu.ini | `g_mainMenuKeys`, src/game.cpp | 14 |
+| data/extras/racemenu.ini | `g_raceMenuKeys`, src/race_options_menu.cpp | 26 |
+| data/extras/soundmenu.ini | `g_soundMenuKeys`, src/sound_menu.cpp | 34 |
+| data/menu/gamemodemenu.ini | `g_gameMenuKeys`, src/game_mode_menu.cpp | 10 |
+| data/menu/gamesettingsmenu.ini | `g_gameSettingsMenuKeys`, src/game_settings_menu.cpp | 24 |
+| data/menu/graphicsmenu.ini | `g_graphicsMenuKeys`, src/graphics_menu.cpp | 50 |
+| data/menu/controlmenu.ini | `g_controlMenuKeys`, src/control_menu.cpp | 28 |
+| data/menu/optionsmenu.ini | `g_optionsMenuKeys`, src/menu_manager.cpp | 12 |
+| data/menu/carmenu.ini | `g_carMenuKeys`, src/car_select_menu.cpp | 16 |
+| data/menu/rallymenu.ini | `g_rallyMenuKeys`, src/track_select_menu.cpp | 16 |
 
 ## Shipped files that version 1.01 does not read
 

@@ -1,4 +1,4 @@
-/* Singly linked list of mesh nodes; its own header because CarBody (unk_41b9e0.h, reached through unk_481390.h)
+/* Singly linked list of mesh nodes; its own header because CarBody (car_body.h, reached through race.h)
  * embeds one at +0x124 before MeshNode/MeshModel are defined (model_triangle_cache.h). */
 #ifndef MESH_LIST_H
 #define MESH_LIST_H

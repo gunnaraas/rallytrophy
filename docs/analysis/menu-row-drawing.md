@@ -177,7 +177,7 @@ The callback aliases refer to the reconstructed method symbols. Independent
 local disassembly comparison finds only the two changes in the table after
 normalizing internal branch destinations between the two helpers.
 
-Focused verification for `src/unk_4303e0.cpp`: 41/41 marked functions exact,
+Focused verification for `src/game.cpp`: 41/41 marked functions exact,
 10 NONMATCHING, no differences or compile failures. The `0x435ca0`
 body matches all 313 bytes with 13 object relocations accounted for. This is
 object-level byte comparison; linked image integration remains separate work.

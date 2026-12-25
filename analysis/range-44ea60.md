@@ -10,11 +10,11 @@ Method: rawdis.py over the whole range, refs.py for callers/abs refs, .rdata/.da
 3. **functions.csv lists 9 functions but there are 11**: it is missing **0x44eb60** (525 instruction bytes, vtable slot 1, `Setup(Game*)`) and **0x450be0** (704 bytes, vtable slot 3, `Draw(int)`). Everything between the stubs is accounted for by: 9 csv functions + these 2 + the stub (0x450eb0).
 4. **Vtable 0x4e1a4c** (read from .rdata): slot 0 = 0x44ead0 (scalar deleting dtor), slot 1 = 0x44eb60 (Setup), slot 2 = 0x43ff80 (shared `MenuScreen::Release`, ICF'd with other screens), slot 3 = 0x450be0 (Draw; in SoundMenu this slot is a `ret 4` stub, here it is real). Only abs refs to the vtable: 0x44ea60 ctor (`mov [esi],0x4e1a4c` at 0x44eaa5) and dtor 0x44eaf0 (0x44eb0d). Slots 0/1/3 are referenced as abs words at file offsets 0xe024c/0xe0250/0xe0258.
 5. **`Frame` 0x44ed90 is a blocking run loop**, not a per-frame function: it pumps messages (0x4b69f0) itself and loops until Esc/close; `Run` (0x44ed70) is `vtbl[1](game); return Frame()`. The only caller of Run is 0x4485e8 (`push game; lea ecx,[game+0x2008]; call 0x44ed70`) inside a switch in another front-end screen's Frame (that code also plays Game+0x139294 "select" before other cases).
-6. Same MenuScreen base as the other screens (include/unk_450ee0.h `MenuScreen`/`MenuLabel`/`UIRect`/`MenuGame`): ctor 0x4381c0, dtor 0x438210, base vtable 0x4e16dc.
+6. Same MenuScreen base as the other screens (include/menu_screen.h `MenuScreen`/`MenuLabel`/`UIRect`/`MenuGame`): ctor 0x4381c0, dtor 0x438210, base vtable 0x4e16dc.
 
 | # | Range | Guard stub | Content | Suggested file |
 |---|---|---|---|---|
-| F1 | 0x44ea60 - 0x450edf | 0x450eb0 | `SlotMenu` (MenuScreen subclass, 0x4f4 bytes): ctor/dtors, Setup, Run, Frame loop, rect layout, slot-text refresh, DrawField, caret quad, Draw | src/unk_44ea60.cpp (+ include/unk_44ea60.h) |
+| F1 | 0x44ea60 - 0x450edf | 0x450eb0 | `SlotMenu` (MenuScreen subclass, 0x4f4 bytes): ctor/dtors, Setup, Run, Frame loop, rect layout, slot-text refresh, DrawField, caret quad, Draw | src/slot_menu.cpp (+ include/slot_menu.h) |
 
 ## 1. F1: SlotMenu, 0x44ea60 - 0x450edf
 
@@ -73,7 +73,7 @@ Calling-convention notes: csv marks 0x44ea60/0x44eaf0/0x450920 `__fastcall` and 
 | C | 0x44ed90 Frame | 3386 | alone; hardest (SEH, two stack strings, many sub-cases; keep the structure `do { ... } while (pump())`) |
 | D | 0x44fd30 DrawField | 3052 | alone; FPU + string building; per-kind switch (kind 1 / 0 / others), GetDateFormatA/GetTimeFormatA calls |
 
-Order: A first (defines the header with the record/label layout), then B, then C and D in parallel. Use include/unk_450ee0.h's `MenuScreen`, `MenuLabel`, `UIRect`, `MenuGame` (move to a shared header if both files need them: the SoundMenu header currently declares them module-locally).
+Order: A first (defines the header with the record/label layout), then B, then C and D in parallel. Use include/menu_screen.h's `MenuScreen`, `MenuLabel`, `UIRect`, `MenuGame` (move to a shared header if both files need them: the SoundMenu header currently declares them module-locally).
 
 ### Setup boundary and exact source form
 

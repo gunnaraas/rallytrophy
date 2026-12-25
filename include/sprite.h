@@ -1,4 +1,4 @@
-// The 2D sprite/material class Sprite (moved from include/unk_481390.h, 2026-12-15, iteration 238; unk_481390.h includes this
+// The 2D sprite/material class Sprite (moved from include/race.h, 2026-12-15, iteration 238; unk_481390.h includes this
 // file where it was, so the declarations of its translation units are unchanged).
 #ifndef SPRITE_H
 #define SPRITE_H
@@ -82,7 +82,7 @@ public:
     int effect;                        // 0x38
     int fogColorMode;                  // 0x3c
     // 0x40..0x83: four float[4] colours and the float at 0x80 (inference: a D3DMATERIAL7-sized block; ModelFile's material reader
-    // (src/unk_4af230.cpp) fills the four colours from the BMF material's four RGB triples, 0x40's alpha from the record, and
+    // (src/model_file.cpp) fills the four colours from the BMF material's four RGB triples, 0x40's alpha from the record, and
     // stores power * 100 at 0x80). Which colour is diffuse / ambient / specular / emissive is not settled, so the names stay.
 #ifdef SPRITE_EH_LAYOUT
     SpriteColor diffuse;               // 0x40

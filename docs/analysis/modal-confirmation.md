@@ -11,7 +11,7 @@ EBX, and both string-destruction paths converge on the shared epilogue at
 
 ## Current source reconstruction
 
-The body is in [`src/unk_4303e0.cpp`](../../src/unk_4303e0.cpp). Reusing `x`
+The body is in [`src/game.cpp`](../../src/game.cpp). Reusing `x`
 for the centered title and answer text, and reusing `y` for both rows, reduced
 the candidate from 155 to 102 differing bytes in the matcher. The current
 candidate is 1,384 bytes, so it still does not match. Its remaining differences

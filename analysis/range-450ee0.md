@@ -9,21 +9,21 @@ Method: rawdis.py over the whole range, refs.py for callers/abs refs, a per-func
    - F1 0x450ee0-0x45237f: the **SoundMenu** screen (options screen "Engine / SoundEffects / Speech / Music / MenuMusic / Comments / Back"; layout from `data/extras/soundmenu.ini`).
    - F2 0x452380-0x45252f: **bonus unlock checks** (`Game::` member-like functions called by the race session at the end of a race; they set bits in the unlocked-cars masks).
    - F3 0x452530-0x452b1f: two **front-end video helpers** of the Game (`PlayVictoryVideo`, `ShowCountryVideo(n)`), using the `BinkVideo` class (rallytrophy.h) and `OverlayImage`.
-   - F4 0x452b20-0x4563df: **Car "visual" methods and model loaders** (`Car::UpdateLampPoints`, `Car::UpdateSprings`, `Car::UpdateVisuals(k)`, driver/wiper/rain model loaders). Same `Car` class as `CarObject` in include/unk_45e480.h / `Car` in unk_481390.h.
+   - F4 0x452b20-0x4563df: **Car "visual" methods and model loaders** (`Car::UpdateLampPoints`, `Car::UpdateSprings`, `Car::UpdateVisuals(k)`, driver/wiper/rain model loaders). Same `Car` class as `CarObject` in include/car.h / `Car` in race.h.
    File boundaries: the `_$E` guard stubs (`mov cl,[0x5826d5]; mov al,1; test al,cl; jne; or cl,al; mov [0x5826d5],cl; jmp +; push 0x402c90; call atexit; pop ecx; ret`) at 0x450eb0 (previous file), **0x452350, 0x452500, 0x452af0, 0x4563b0** (each 0x30 bytes, init-table entries at file offsets 0xefb70..0xefb80, one per file; abs refs found by refs.py). The next file (Car camera ViewManager) starts at 0x4563e0.
 2. **No file-scope statics anywhere in the range** (init table has exactly the five stubs and nothing in between). The only statics are **function-local statics inside two Car functions** (section 5): Vec3 constants with `atexit` registration and a guard byte (0x508c90 bits 1/2/4 in 0x453940, 0x508c6c in 0x454d10). Their dtor thunks are 1-byte `ret`s (0x454cf0, 0x454d00, 0x455060) that are *not* in functions.csv.
 3. **Missing from functions.csv: 0x451040** (998-byte function body, vtable slot 1 of SoundMenu, `sub esp,0xc; push ebx; mov ebx,ecx; ...`; ten following NOP bytes are alignment padding). functions.csv folds nothing there (0x450f90 has size 175 and ends at 0x45103e); the 18-function count becomes **19 functions + 4 stubs + 3 `ret` thunks**.
 4. **SoundMenu is a MenuScreen subclass, not a stand-alone object.** It is embedded in the menu manager (vtable 0x4e17c8) at `+0x750` (size 0x18c; next embedded screens at +0x8dc, +0xa48; ctor call 0x43c612, dtor call 0x43c6db, Run call 0x43cbdc). Its vtable is 0x4e1a7c. The base class `MenuScreen` (ctor 0x4381c0, dtor 0x438210, base vtable 0x4e16dc, 17 derived screens) is outside the range; I used its layout facts only where this range reads them.
-5. **The Car methods here are called from Car::Update / PostUpdate (range-459890.md) and the Car ctor (range-45e480.md)**: 0x452b20 from 0x45b9ee (Update), 0x452eb0 from 0x45ba40 (Update, after the physics step 0x45bc20), 0x453940 from 0x45b538 (PostUpdate), and the three loaders 0x455070 / 0x455ec0 / 0x4560a0 from the Car ctor at 0x4605ba / 0x4605cf / 0x4605da (already declared in unk_45e480.h as `FUN_00455070(const char*)`, `FUN_00455ec0(const std::string&)`, `FUN_004560a0(const std::string&)`). They are non-virtual; the Car class has no vtable.
+5. **The Car methods here are called from Car::Update / PostUpdate (range-459890.md) and the Car ctor (range-45e480.md)**: 0x452b20 from 0x45b9ee (Update), 0x452eb0 from 0x45ba40 (Update, after the physics step 0x45bc20), 0x453940 from 0x45b538 (PostUpdate), and the three loaders 0x455070 / 0x455ec0 / 0x4560a0 from the Car ctor at 0x4605ba / 0x4605cf / 0x4605da (already declared in car.h as `FUN_00455070(const char*)`, `FUN_00455ec0(const std::string&)`, `FUN_004560a0(const std::string&)`). They are non-virtual; the Car class has no vtable.
 
 Module table:
 
 | # | Range | Guard stub | Content | Suggested file |
 |---|---|---|---|---|
-| F1 | 0x450ee0 - 0x45237f | 0x452350 | `SoundMenu` (MenuScreen subclass, 0x18c bytes): ctor, dtors, Setup (slot 1), Run, per-frame Frame, soundmenu.ini layout loader | src/unk_450ee0.cpp |
-| F2 | 0x452380 - 0x45252f | 0x452500 | bonus-unlock helpers (3 functions, ~345 bytes) | src/unk_452380.cpp |
-| F3 | 0x452530 - 0x452b1f | 0x452af0 | `PlayVictoryVideo`, `ShowCountryVideo` (Bink + overlay) | src/unk_452530.cpp |
-| F4 | 0x452b20 - 0x4563df | 0x4563b0 | Car visuals + model loaders (8 functions + 2 statics blocks) | src/unk_452b20.cpp |
+| F1 | 0x450ee0 - 0x45237f | 0x452350 | `SoundMenu` (MenuScreen subclass, 0x18c bytes): ctor, dtors, Setup (slot 1), Run, per-frame Frame, soundmenu.ini layout loader | src/sound_menu.cpp |
+| F2 | 0x452380 - 0x45252f | 0x452500 | bonus-unlock helpers (3 functions, ~345 bytes) | src/bonus_cars.cpp |
+| F3 | 0x452530 - 0x452b1f | 0x452af0 | `PlayVictoryVideo`, `ShowCountryVideo` (Bink + overlay) | src/front_end_videos.cpp |
+| F4 | 0x452b20 - 0x4563df | 0x4563b0 | Car visuals + model loaders (8 functions + 2 statics blocks) | src/car_animation.cpp |
 
 ## 1. F1: SoundMenu, 0x450ee0 - 0x45237f
 
@@ -41,7 +41,7 @@ Module table:
 - Settings globals: 0x501438 (Engine volume 0..100, default 80), 0x50143c (SoundEffects 80), 0x501440 (Speech 80), 0x501444 (Music 40), 0x501448 (MenuMusic 80), 0x50147c (Comments on/off, default 1). Item index -> global and handler: items 0..4 `MenuScreen::0x438be0(&global, dir*10)` (slider step 10, `dir` = -1/0/+1 from the key states below), item 5 `0x438ca0(&0x50147c, dir)` (toggle); jump table at 0x451bdc (6 dwords: 0x45188f, 0x4518a3, 0x4518b7, 0x4518cb, 0x4518df, 0x4518f3).
 - Input: key-state bytes 0x57ba35 (Enter), 0x57ba43 (Esc), 0x57ba48, 0x57ba4d (Left), 0x57ba4e (Up), 0x57ba4f (Right), 0x57ba50 (Down) (guess of key names from the usage: up/down move selection, left/right adjust), mouse buttons 0x57ba20/0x57ba24, mouse position 0x57ba00/0x57ba04, `57b9f4` (guess: window-closed/quit flag), `ClearKeys` 0x4b7390 on global 0x56b0bc.
 - Click sound: `SoundSource::Play` (0x49b730) on `Game+0x139224` (move) and `Game+0x139294` (select) and `Game+0x139304` (back/exit); Game base `[0x56b0c8]`.
-- Renderer (global 0x56b0ac) virtual calls: slot 0x84 (state set, args (5,0)), 0xa8 (arg 8), 0x6c (BeginScene, returns bool), 0x98, 0x70 (EndScene), 0x34 (Present). Font `0x4a97a0` (`Font::Print(device, x, y, text, flags, sx, sy)`, unk_481390.h) and `0x4aa430` (`GetWidth`). Localised text lookup `0x405380(id)` (returns `const char*`); ids used: 0x5b..0x60, 0x19b, 0x18, 2, 1, 0x3d.
+- Renderer (global 0x56b0ac) virtual calls: slot 0x84 (state set, args (5,0)), 0xa8 (arg 8), 0x6c (BeginScene, returns bool), 0x98, 0x70 (EndScene), 0x34 (Present). Font `0x4a97a0` (`Font::Print(device, x, y, text, flags, sx, sy)`, race.h) and `0x4aa430` (`GetWidth`). Localised text lookup `0x405380(id)` (returns `const char*`); ids used: 0x5b..0x60, 0x19b, 0x18, 2, 1, 0x3d.
 
 ### Functions
 
@@ -60,7 +60,7 @@ Decompile: the 18-key GetVec2 block of 0x451c10 is mechanical (same 9-instructio
 
 ## 2. F2: bonus unlock helpers, 0x452380 - 0x45252f
 
-Three functions on one tiny data set: bit masks `0x5014cc` (normal) and `0x5014d0` (when race option `[0x501458] != 0`, the same global that selects the draw routine in unk_481390.h), one-shot byte flags `0x5014c8` and `0x5014c9`, and the difficulty class `0x50132c` (0 / 1 / 2 as in unk_481390.h `DAT_0050132c`). Called with `ecx = [0x56b0c8]` (Game) from the race session end-of-race code, so they are `Game::` members that never touch `this` (compiler kept `ecx` unused; treat as `thiscall` on Game, `ret 8`, or as plain `__stdcall`; the caller loads ecx in both cases).
+Three functions on one tiny data set: bit masks `0x5014cc` (normal) and `0x5014d0` (when race option `[0x501458] != 0`, the same global that selects the draw routine in race.h), one-shot byte flags `0x5014c8` and `0x5014c9`, and the difficulty class `0x50132c` (0 / 1 / 2 as in race.h `DAT_0050132c`). Called with `ecx = [0x56b0c8]` (Game) from the race session end-of-race code, so they are `Game::` members that never touch `this` (compiler kept `ecx` unused; treat as `thiscall` on Game, `ret 8`, or as plain `__stdcall`; the caller loads ecx in both cases).
 
 | Addr | Size | Kind | What | External callers |
 |---|---|---|---|---|
@@ -89,7 +89,7 @@ for the coordinate-store scheduling probe.
 
 ## 4. F4: Car visuals and model loaders, 0x452b20 - 0x4563df
 
-All are `Car` members (`this` = Car). Offsets are from the Car layout of unk_45e480.h; new facts from this range are listed after the table.
+All are `Car` members (`this` = Car). Offsets are from the Car layout of car.h; new facts from this range are listed after the table.
 
 | Addr | Size | Kind | What | External callers |
 |---|---|---|---|---|
@@ -110,7 +110,7 @@ Evidence `ev_d90cf4ae7ba2746e90ef75f080c42f4c19004b4fd020a62c3ac70f31c58ab0a0` r
 
 Evidence `ev_f9908a4dcee49a085119f23bda24b43ed7b34008c95dafec5ea12b1258c0e250` records the 3,651-byte LoadDriver body. The five hand-expanded string append sites each differ only in the commutative base/index order of two LEAs (10 bytes total); source changes swapping `m + len` to `len + m`, `ptr + len` to `len + ptr`, and introducing a temporary destination pointer produce identical code. Baseline restored; focused matcher still reports the function as NONMATCHING with all EH states intact.
 
-New Car fields seen in F4 (offsets in Car; see unk_45e480.h for the rest):
+New Car fields seen in F4 (offsets in Car; see car.h for the rest):
 - `+0x12f8` float (flap/wiper gain), `+0x12fc` int (rain-drop count), `+0x1300` float (wiper speed), `+0x1304..0x1310` rain/wiper geometry floats, `+0x130c/+0x1310` and `+0x1314/+0x1318` float pairs (wiper angle ranges), `+0x131c`, `+0x1328` Vec3-like blocks (rain emitter positions).
 - `+0x1ff8` wiper object (0x20 bytes, `Object` 0x401c10), `+0x1ffc` int (wiper present flag), `+0x2000` float wiper phase 0..0.5, `+0x2004` rain emitter (0x240 bytes), `+0x2008` rain/overlay object (0x300 bytes, ctor 0x46d830), `+0x2014/+0x2018/+0x201c/+0x2020/+0x2024` interior objects/flags, `+0x1f68/+0x1f6c` hood/trunk part pointers, `+0x1f70/+0x1fb0` hood/trunk matrices (already in the layout).
 - `+0x20c4..0x20d8`, `+0x2030..0x2044`, `+0x2048..0x207c`, `+0x2098..0x20cc`: driver/co-driver/arms/transmission bookkeeping (Vec3 blocks and Object pointers), zeroed by `LoadDriver`.
@@ -146,7 +146,7 @@ Sizes are bytes of code; "hard" means FPU-heavy or large control flow.
 | **B: SoundMenu::Frame** | 0x451460 | 1915 | hard; alone; needs the jump table (6 cases) and the rect-hit loop |
 | **C: soundmenu.ini loader** | 0x451c10 | 1848 | mechanical (18 identical GetVec2 blocks) but long; alone |
 | **D: unlock helpers** | 0x452380, 0x452410, 0x452470 | 345 | tiny; one worker; the `switch` chains must keep compare order; file-end stub 0x452500 |
-| **E: videos** | 0x452530, 0x4526e0 | 1463 | one worker; BinkVideo/OverlayImage/Font declarations exist (rallytrophy.h, unk_481390.h) |
+| **E: videos** | 0x452530, 0x4526e0 | 1463 | one worker; BinkVideo/OverlayImage/Font declarations exist (rallytrophy.h, race.h) |
 | **F: Car lamp points + interior tilt** | 0x452b20, 0x454d10 | 897 + 843 = 1740 | FPU, inlined matrix products; 0x454d10 has a function static, 0x452b20 starts the Car visuals file (declare before 0x453940) |
 | **G: Car springs** | 0x452eb0 | 2693 | hard FPU, `ebp` frame with temporaries (EH state byte 0/2); alone |
 | **H: Car::UpdateVisuals** | 0x453940 | 5036 | very hard (821 FPU insns, three function statics); alone, ideally split by the four sections (a)-(d) after one pass to name the Car fields; calls 0x454d10 last |
@@ -157,7 +157,7 @@ Order of merge into files: F1 = A, B, C (+ stub 0x452350); F2 = D (+ 0x452500); 
 
 ## 8. Corrections for project docs and cross-links
 - COORDINATION.md row "Code before the car camera 0x450ee0-0x4563df": it is **SoundMenu + unlock helpers + front-end videos + Car visuals/loaders**, not Car-only. modules.csv: add four modules at 0x450ee0, 0x452380, 0x452530, 0x452b20 (and 0x451040 as a function).
-- unk_481390.h already declares the three Car methods (`FUN_00452b20()`, `FUN_00452eb0(float dt)`, `FUN_00453940(float k)`); `FUN_00454d10` is a new fastcall helper (no args).
-- unk_45e480.h already declares `FUN_00455070(const char*)`, `FUN_00455ec0(const std::string&)`, `FUN_004560a0(const std::string&)`; their real names are LoadDriver / LoadWipers / LoadRain.
+- race.h already declares the three Car methods (`FUN_00452b20()`, `FUN_00452eb0(float dt)`, `FUN_00453940(float k)`); `FUN_00454d10` is a new fastcall helper (no args).
+- car.h already declares `FUN_00455070(const char*)`, `FUN_00455ec0(const std::string&)`, `FUN_004560a0(const std::string&)`; their real names are LoadDriver / LoadWipers / LoadRain.
 - `Player+0x1a5c` is read by 0x452470 (finishing position, guess); `Game+0x139224/0x139294/0x139304` are three SoundSource slots (move/select/back clicks) in the Game (stride 0x70, see range-49b630.md section 1).
 - The shared global 0x56b0c8 is the Game object (also called with `ecx = [0x56b0c8]` for the unlock helpers).

@@ -1,7 +1,7 @@
 /* The hit rectangles of a menu screen, read from its layout file (data/menu/<name>.ini: <name>_UpperLeft / <name>_LowerRight).
  * 2026-12-24 (iteration 336): replaces the per-file insertion macros and the std::vector / std::string stand-ins they needed
  * (H1c_, H3c_, G10_, B3_, TSG_, C_RectVector; PinnedString, TSG_String, M4_String, C_String). Previous lines: commit f36ec135.
- * Include after rallytrophy.h (Config) and unk_450ee0.h (UIRect). */
+ * Include after rallytrophy.h (Config) and menu_screen.h (UIRect). */
 #ifndef HIT_RECTS_H
 #define HIT_RECTS_H
 

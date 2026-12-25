@@ -17,9 +17,9 @@ struct ViewMatrix {
 
 // 2026-12-15 (iteration 236): one camera class. ViewObject (the class below, under its old name) is the engine's camera node
 // (SceneNode type 3; ctor 0x4b77b0, vtable 0x4e29c8, dtor 0x4b78e0, 0x1cc bytes; ModelFile::ReadCamera 0x4b18b0 creates it).
-// Its views were MirrorView (include/unk_481390.h: the rear-view mirror's static 0x509080 and the base of ViewManager), the
-// Camera field view of the renderers (include/unk_47c460.h: world rows 0x60..0x90, near / far bits, the previous-frame pose),
-// ViewPoint (include/unk_481390.h: position only) and G2_View (src/unk_4563e0.cpp: the camera step's view of ViewManager).
+// Its views were MirrorView (include/race.h: the rear-view mirror's static 0x509080 and the base of ViewManager), the
+// Camera field view of the renderers (include/car_particles.h: world rows 0x60..0x90, near / far bits, the previous-frame pose),
+// ViewPoint (include/race.h: position only) and G2_View (src/view_manager.cpp: the camera step's view of ViewManager).
 // The class is now Camera (the name the 60 Render / Update parameters already used). Old text:
 #if 0
 class ViewObject : public SceneNode {

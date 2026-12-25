@@ -80,10 +80,10 @@ Static data has no names in the map file, so the data order is measured on publi
    evidence for where a function was defined, for every trivial function (`--list folds`).
 2. **The game throws only `std::runtime_error`.** The one `logic_error` throw record in the original belongs to LIBCPMT (its copy constructor is 0x4bd14c). The members at 0x402750,
    0x4027b0, 0x4027f0 and 0x408ba0 are `runtime_error`'s; `UseLogicError` (unk_4024f0.cpp) and `ConstructLogicError` (config.cpp) name them
-   wrongly, which gives second copies. Still thrown as another type: 3 `logic_error` in unk_409690.cpp, `ColLogicError` in unk_419f00.cpp.
+   wrongly, which gives second copies. Still thrown as another type: 3 `logic_error` in bink_video.cpp, `ColLogicError` in col_model.cpp.
 3. **The mouse cursor has two storages** (behaviour bug): 0x57ba00 is `g_mouseX` (written by the mouse hook, read by the menus) and
    `MouseState::cursor` (written by SetPosition), both in input_mouse.cpp. The two other split items are constants and harmless.
-4. **unk_4856e0.cpp sees `std::string`'s private members as public**, so `_Grow`, `_Copy`, `_Split` get other names and second copies.
+4. **race_mode.cpp sees `std::string`'s private members as public**, so `_Grow`, `_Copy`, `_Split` get other names and second copies.
 5. **One function is missing from our lists: 0x4b8580** (14 bytes: `operator delete` of the first member), called only by four unwind
    funclets (0x4df7b1..0x4df7db, members at +0x124, +0x138, +0x14c, +0x160). It is the 16 bytes behind 0x4b8340 in the ordered link. `linkcheck.py` cannot
    find it because it looks at pointers, not at jumps.

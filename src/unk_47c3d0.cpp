@@ -1,9 +1,9 @@
 // Two file-scope float constants derived from a fade fraction (0x47c3d0-0x47c45f);
 // nothing reads them in the shipped binary. Map: analysis/range-478870.md.
-#include "unk_481390.h"
-#include "unk_4843e0.h"
+#include "race.h"
+#include "net_session.h"
 #include "rallytrophy.h"
-#include "unk_47c460.h"
+#include "car_particles.h"
 
 static const float kFadeFraction = 0.3f; // 0x4e2298
 

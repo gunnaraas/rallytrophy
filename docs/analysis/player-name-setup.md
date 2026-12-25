@@ -17,5 +17,5 @@ Temporary source probes that introduced a named coordinate temporary,
 scoped coordinate temporaries, or separate row counters did not improve the
 candidate. One split-row-counter variant changed it to 413 bytes with 306
 unrelocated differences. The tracked function body remains unchanged. Focused
-matching of `src/unk_43d770.cpp` reports 14 exact functions, two
+matching of `src/player_name_menu.cpp` reports 14 exact functions, two
 `NONMATCHING` entries (`Setup` and `Run`), and no compile failures.

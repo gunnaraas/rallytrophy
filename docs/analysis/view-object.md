@@ -3,8 +3,8 @@
 Implementation: `src/view_object.cpp`, with a module-local layout in
 `include/view_object.h`. This is the view base used by the rear-view
 mirror and the chase/replay camera; that relationship is a plain source
-observation from `MirrorView` in `include/unk_481390.h` and the callers in
-`src/unk_464ab0.cpp` and `src/unk_491fb0.cpp`.
+observation from `MirrorView` in `include/race.h` and the callers in
+`src/car_mirror.cpp` and `src/race_session.cpp`.
 
 ## Constructor and lifetime
 
@@ -61,7 +61,7 @@ integration across layout views, or runtime camera behavior.
 tail-jumps to `0x4bc970`. Assembly and pseudocode evidence:
 `ev_ea2e1dc8aed1e15089456eb645c2459ff3fddc687b034b748ccd47e19d91fa29`.
 Source observation: the target is the draw-queue constructor represented as
-`DrawQueueX::DrawQueueX` in `src/unk_4bc680.cpp`; it is separate from the
+`DrawQueueX::DrawQueueX` in `src/draw_queue.cpp`; it is separate from the
 preceding view-object methods.
 
 `FUN_004b7a20` pushes `0x4b7a30`, calls `0x4c0d01`, pops ECX, and returns
