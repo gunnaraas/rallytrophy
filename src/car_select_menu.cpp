@@ -460,7 +460,6 @@ int g_carOrder[22] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 13, 14, 15, 16, 17, 10, 
 // 2026-12-24 (iteration 342): declarations nothing used removed here. Previous lines: commit 5498de5a.
 // 2026-12-24 (iteration 342): declarations nothing used removed here. Previous lines: commit 5498de5a.
 
-static inline int Bal(int a) { return a; }
 // One-line std::string helpers used by RefreshUnits for every unit string.
 static inline void SetText(std::string& s, const char* text) { s = text; }
 static inline void AddText(std::string& s, const char* text) { s += text; }
@@ -998,14 +997,14 @@ void StageScreen::DrawBook(StageEntry* e, int flag)
     g_renderDevice->DrawTexturedQuad(pos, uv, *(Color*)&color, 1.0f, 1.0f);
 }
 // FUNCTION: RALLYTROPHY 0x423b90
-// All four units are plain real std::string code (no hand twins); one trailing ballast call expands _Eos in Height.
-// Assign/append go through the two one-line helpers below with 1 ballast call (Bal(1) vs void E0() differ).
+// All four units are plain real std::string code (no hand twins). Assign/append go through the two one-line helpers above.
+// 2026-12-24 (iteration 348): the ballast call Bal(1) after the loop (a fakematch) is gone: the one inline call the function needs there is the GetCount of the
+// loop's end condition. Previous lines: commit 136fa465.
 // History: analysis/history/car_select_menu.md
 void StageScreen::RefreshUnits()
 {
     int i = 0;
-    int n = count;
-    if (n <= 0) return;
+    if (GetCount() <= 0) return;
     StageEntry* list = entries;
     do {
         StageEntry* e = &list[i];
@@ -1049,8 +1048,7 @@ void StageScreen::RefreshUnits()
         UNIT(c, "Height", 0x12, 0x13, 0.0393701f)
         UNIT(d, "Weight", 0x10, 0x11, 2.2046225f)
 #undef UNIT
-    } while (++i < n);
-    Bal(1); // fakematch: inline-budget ballast (no code): without it _Eos also expands in the Height assign
+    } while (++i < GetCount());
 }
 
 // FUNCTION: RALLYTROPHY 0x4242a0

@@ -97,8 +97,8 @@ public:
 // MenuScreen::GetItems in the ten Disable lines (146 sites, 3897 nodes). Previous lines and the attempts: commit 0a468f49.
 // Moves item n up by 42 design pixels.
 #define RAISE_ITEM(n) \
-    items[n]->SetTopLeft(Vec2(items[n]->GetTopLeft().x, items[n]->GetTopLeft().y - 42.0f)); \
-    items[n]->SetBottomRight(Vec2(items[n]->GetBottomRight().x, items[n]->GetBottomRight().y - 42.0f))
+    m_items[n]->SetTopLeft(Vec2(m_items[n]->GetTopLeft().x, m_items[n]->GetTopLeft().y - 42.0f)); \
+    m_items[n]->SetBottomRight(Vec2(m_items[n]->GetBottomRight().x, m_items[n]->GetBottomRight().y - 42.0f))
 ConfigKey g_gameSettingsMenuKeys[24] = {   // 0x4f6b20
     { "PlayersText_UpperLeft", CONFIG_VECTOR2 },
     { "PlayersText_LowerRight", CONFIG_VECTOR2 },
@@ -318,7 +318,7 @@ int GameScreen11A4::Frame()
             int cy = (int)(m_items[m_selected]->GetTopLeft().y +
                            (m_items[m_selected]->GetBottomRight().y - m_items[m_selected]->GetTopLeft().y) * 0.5f);
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            g_mouseInput->SetPosition((Vec2*)&WarpPoint(cx * sx, cy * sy));
+            g_mouseInput->SetPosition(&Vec2(cx * sx, cy * sy));
         }
         if (g_leftButtonPressed) {
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
@@ -477,64 +477,63 @@ void GameScreen11A4::LoadLayout()
     std::string path("data/menu/gamesettingsmenu.ini");
     config.Load(path.c_str(), true, false, 0);
     rect = new UIRect(config.GetVector2("PlayersText_UpperLeft"), config.GetVector2("PlayersText_LowerRight"));
-    std::vector<UIRect*>& items = GetItems();
-    items.push_back(rect);
+    m_items.push_back(rect);
     rect = new UIRect(config.GetVector2("DifficultyText_UpperLeft"), config.GetVector2("DifficultyText_LowerRight"));
-    items.push_back(rect);
+    m_items.push_back(rect);
     rect = new UIRect(config.GetVector2("LapsText_UpperLeft"), config.GetVector2("LapsText_LowerRight"));
-    items.push_back(rect);
+    m_items.push_back(rect);
     rect = new UIRect(config.GetVector2("LoadGameText_UpperLeft"), config.GetVector2("LoadGameText_LowerRight"));
-    items.push_back(rect);
+    m_items.push_back(rect);
     rect = new UIRect(config.GetVector2("ContinueText_UpperLeft"), config.GetVector2("ContinueText_LowerRight"));
-    items.push_back(rect);
+    m_items.push_back(rect);
     rect = new UIRect(config.GetVector2("BackText_UpperLeft"), config.GetVector2("BackText_LowerRight"));
-    items.push_back(rect);
+    m_items.push_back(rect);
     rect = new UIRect(config.GetVector2("PlayersArrow1_UpperLeft"), config.GetVector2("PlayersArrow1_LowerRight"));
-    items.push_back(rect);
+    m_items.push_back(rect);
     rect = new UIRect(config.GetVector2("PlayersArrow2_UpperLeft"), config.GetVector2("PlayersArrow2_LowerRight"));
-    items.push_back(rect);
+    m_items.push_back(rect);
     rect = new UIRect(config.GetVector2("DifficultyArrow1_UpperLeft"), config.GetVector2("DifficultyArrow1_LowerRight"));
-    items.push_back(rect);
+    m_items.push_back(rect);
     rect = new UIRect(config.GetVector2("DifficultyArrow2_UpperLeft"), config.GetVector2("DifficultyArrow2_LowerRight"));
-    items.push_back(rect);
+    m_items.push_back(rect);
     rect = new UIRect(config.GetVector2("LapsArrow1_UpperLeft"), config.GetVector2("LapsArrow1_LowerRight"));
-    items.push_back(rect);
+    m_items.push_back(rect);
     rect = new UIRect(config.GetVector2("LapsArrow2_UpperLeft"), config.GetVector2("LapsArrow2_LowerRight"));
-    items.push_back(rect);
+    m_items.push_back(rect);
     int i;
-    if (IsArcadeMode()) {
+    if (g_race.arcadeMode) {
         for (i = 1; i < 5; i++) {
             RAISE_ITEM(i);
         }
         for (i = 0; i < 4; i++) {
             RAISE_ITEM(i + 8);
         }
-        GetItems()[0]->Disable();
-        GetItems()[6]->Disable();
-        GetItems()[7]->Disable();
+        DisableItem(0);
+        DisableItem(6);
+        DisableItem(7);
     }
-    if (GetGameMode() == MODE_TIME_TRIAL) {
+    if (g_race.gameMode == MODE_TIME_TRIAL) {
         for (i = 2; i < 5; i++) {
             RAISE_ITEM(i);
         }
         for (i = 0; i < 2; i++) {
             RAISE_ITEM(i + 10);
         }
-        GetItems()[1]->Disable();
-        GetItems()[8]->Disable();
-        GetItems()[9]->Disable();
+        DisableItem(1);
+        DisableItem(8);
+        DisableItem(9);
     }
-    if (GetGameMode()) {
+    if (g_race.gameMode) {
         RAISE_ITEM(4);
-        GetItems()[3]->Disable();
+        DisableItem(3);
     }
-    if (!IsArcadeMode()) {
+    if (!g_race.arcadeMode) {
         for (i = 3; i < 5; i++) {
             RAISE_ITEM(i);
         }
-        GetItems()[2]->Disable();
-        GetItems()[10]->Disable();
-        GetItems()[11]->Disable();
+        DisableItem(2);
+        DisableItem(10);
+        DisableItem(11);
     }
 }
 

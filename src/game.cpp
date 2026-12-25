@@ -2595,7 +2595,7 @@ int Game::RunConfirmDialog(MenuScreen* screen)
             float wx = g_screenScale.x * 496.0f;
             float wy = g_screenScale.y * 400.0f;
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            g_mouseInput->SetPosition((Vec2*)&WarpPoint(wx, wy));
+            g_mouseInput->SetPosition(&Vec2(wx, wy));
             g_keyboardInput->ClearKeys();
             soundMove.Play();
         }
@@ -2604,7 +2604,7 @@ int Game::RunConfirmDialog(MenuScreen* screen)
             float wx = g_screenScale.x * 528.0f;
             float wy = g_screenScale.y * 400.0f;
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            g_mouseInput->SetPosition((Vec2*)&WarpPoint(wx, wy));
+            g_mouseInput->SetPosition(&Vec2(wx, wy));
             g_keyboardInput->ClearKeys();
             soundMove.Play();
         }
@@ -2737,7 +2737,7 @@ int Game::ConfirmExit(MenuScreen* screen)
             float wx = g_screenScale.x * 496.0f;
             float wy = g_screenScale.y * 400.0f;
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            g_mouseInput->SetPosition((Vec2*)&WarpPoint(wx, wy));
+            g_mouseInput->SetPosition(&Vec2(wx, wy));
             g_keyboardInput->ClearKeys();
             soundMove.Play();
         }
@@ -2746,7 +2746,7 @@ int Game::ConfirmExit(MenuScreen* screen)
             float wx = g_screenScale.x * 528.0f;
             float wy = g_screenScale.y * 400.0f;
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            g_mouseInput->SetPosition((Vec2*)&WarpPoint(wx, wy));
+            g_mouseInput->SetPosition(&Vec2(wx, wy));
             g_keyboardInput->ClearKeys();
             soundMove.Play();
         }

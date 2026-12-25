@@ -127,16 +127,7 @@ int SlotMenu::Run(Game* game)
 //     int FUN_00436250(MenuScreen* screen);
 // };
 // 2026-12-24 (iteration 340): C_Profile was the SaveGame (include/unk_44d260.h). Previous lines: commit a8c87605.
-// The mouse-warp temporary: inline constructor and empty destructor (see FA2_Point in replay_menu.cpp).
-struct C_WarpPoint {
-    C_WarpPoint(float px, float py)
-    {
-        x = px;
-        y = py;
-    }
-    ~C_WarpPoint() {}
-    float x, y;
-};
+// 2026-12-24 (iteration 348): C_WarpPoint was the Vec2 (its constructor and empty destructor). Previous lines: commit 136fa465.
 
 // 2026-12-24 (iteration 340): the std::string stand-in C_Str (hand-expanded assign, erase, resize and append) is gone: std::string with the
 // accessors of include/input_state.h gives the original's calls. Previous lines: commit 1742f9c1.
@@ -148,6 +139,8 @@ typedef char AssertMenuGameSave[offsetof(Game, save) == 0x2dcc ? 1 : -1];
 #endif
 
 // FUNCTION: RALLYTROPHY 0x44ed90
+// 2026-12-24 (iteration 348): with the inline getters of UIRect (include/menu_screen.h) the label texts are plain `.text` everywhere and the mouse warp is a
+// Vec2 temporary, as in the other menus; the GetText accessor and its fakematch are gone. Previous lines: commit 136fa465.
 // 2026-12-22 (iteration 302): exact with `len = n; ptr[len]` in EosInline (gone since 2026-12-24 with the stand-in).
 // original: FUN_0044ed90
 // History: analysis/history/slot_menu.md
@@ -215,10 +208,10 @@ int SlotMenu::Frame()
                 float cy = m_items[2]->GetTopLeft().y +
                            (m_items[2]->GetBottomRight().y - m_items[2]->GetTopLeft().y) * 0.5f;
                 // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-                g_mouseInput->SetPosition((Vec2*)&C_WarpPoint(cx * sx, cy * sy));
+                g_mouseInput->SetPosition(&Vec2(cx * sx, cy * sy));
             } else if (m_selected >= 2 && m_selected <= 9) {
                 if (editing) {
-                    if (labels[m_selected].GetText().length() > 0) {
+                    if (labels[m_selected].text.length() > 0) {
                         int ok = 0;
                         if (records[m_selected - 2].kind > 0) {
                             ok = m_game->RunConfirmDialog(this);
@@ -226,7 +219,7 @@ int SlotMenu::Frame()
                             ok = 1;
                         }
                         if (ok) {
-                            strcpy(records[m_selected - 2].name, labels[m_selected].GetText().c_str());
+                            strcpy(records[m_selected - 2].name, labels[m_selected].text.c_str());
                             m_game->GetSave()->SetName(records[m_selected - 2].name);
                             m_game->GetSave()->SaveSlot(m_selected - 2);
                             RefreshSlots();
@@ -238,7 +231,7 @@ int SlotMenu::Frame()
                     }
                 } else {
                     editing = 1;
-                    saved = labels[m_selected].GetText();
+                    saved = labels[m_selected].text;
                     if (records[m_selected - 2].kind == 0) {
                         labels[m_selected].text.resize(0);
                     }
@@ -276,7 +269,7 @@ int SlotMenu::Frame()
             float cy = m_items[m_selected]->GetTopLeft().y +
                        (m_items[m_selected]->GetBottomRight().y - m_items[m_selected]->GetTopLeft().y) * 0.5f;
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            g_mouseInput->SetPosition((Vec2*)&C_WarpPoint(cx * sx, cy * sy));
+            g_mouseInput->SetPosition(&Vec2(cx * sx, cy * sy));
         }
         if (GetLeftPressed()) {
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
@@ -293,12 +286,12 @@ int SlotMenu::Frame()
                 float cy = m_items[2]->GetTopLeft().y +
                            (m_items[2]->GetBottomRight().y - m_items[2]->GetTopLeft().y) * 0.5f;
                 // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-                g_mouseInput->SetPosition((Vec2*)&C_WarpPoint(cx * sx, cy * sy));
+                g_mouseInput->SetPosition(&Vec2(cx * sx, cy * sy));
             }
             hit = HitTest(mouse, 2, 9);
             if (hit != -1) {
                 if (editing) {
-                    if (labels[m_selected].GetText().length() > 0) {
+                    if (labels[m_selected].text.length() > 0) {
                         int ok = 0;
                         if (records[m_selected - 2].kind > 0) {
                             ok = m_game->RunConfirmDialog(this);
@@ -306,7 +299,7 @@ int SlotMenu::Frame()
                             ok = 1;
                         }
                         if (ok) {
-                            strcpy(records[m_selected - 2].name, labels[m_selected].GetText().c_str());
+                            strcpy(records[m_selected - 2].name, labels[m_selected].text.c_str());
                             m_game->GetSave()->SaveSlot(hit - 2);
                             RefreshSlots();
                             editing = 0;
@@ -317,7 +310,7 @@ int SlotMenu::Frame()
                     }
                 } else {
                     editing = 1;
-                    saved = labels[m_selected].GetText();
+                    saved = labels[m_selected].text;
                     if (records[m_selected - 2].kind == 0) {
                         labels[m_selected].text.resize(0);
                     }
@@ -327,7 +320,7 @@ int SlotMenu::Frame()
         if (editing && g_renderDevice->m_charCount > 0) {
             char c = g_renderDevice->ReadChar();
             if (c == 8) {
-                int n = (int)labels[m_selected].GetText().length() - 1;
+                int n = (int)labels[m_selected].text.length() - 1;
                 if (n >= 0) {
                     labels[m_selected].text.resize(n);
                 }
@@ -337,8 +330,6 @@ int SlotMenu::Frame()
                                           "0123456789!%&/()=-+* ";
             for (unsigned i = 0; i < strlen(allowed); i++) {
                 if (allowed[i] == c) {
-                    // fakematch: 2026-12-24 (iteration 345): `.text` here but GetText() in the same expression above: exactly one of the two sites may be the
-                    // accessor (`.text` at both: 3384 of 3386 bytes, GetText() at both: 3281; the inline budget). The original's own spelling is not known.
                     if (labels[m_selected].text.length() == 0x16) {
                         labels[m_selected].text.resize(0x15);
                     }
@@ -354,9 +345,9 @@ int SlotMenu::Frame()
         SetLeftPressed(0);
         SetRightPressed(0);
     }
-    g_renderDevice->SetTextInput(0);
+    g_renderDevice->m_textInput = 0;
     int r = m_selected;
-    if (done || GetQuitRequested()) {
+    if (done || g_quitRequested) {
         r = -1;
         m_game->Play(2);
     }

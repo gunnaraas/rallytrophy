@@ -166,11 +166,7 @@ public:
 // 2026-12-24 (iteration 336): C_Vec is retired: the real std::vector (include/hit_rects.h). Previous lines: commit f36ec135.
 #include "hit_rects.h"
 
-struct C_Warp {
-    C_Warp(float px, float py) { x = px; y = py; }
-    ~C_Warp() {}
-    float x, y;
-};
+// 2026-12-24 (iteration 348): C_Warp was the Vec2 (its constructor and empty destructor). Previous lines: commit 136fa465.
 // 2026-12-24 (iteration 340): C_Item was the UIRect, C_Pt its Vec2. Previous lines: commit a8c87605.
 ConfigKey g_controlMenuKeys[28] = {   // 0x4f64c8
     { "ConfigureControllersText_UpperLeft", CONFIG_VECTOR2 },
@@ -283,7 +279,7 @@ int MenuScreen8DC::Frame()
             int cy = (int)(m_items[m_selected]->GetTopLeft().y +
                            (m_items[m_selected]->GetBottomRight().y - m_items[m_selected]->GetTopLeft().y) * 0.5f);
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            g_mouseInput->SetPosition((Vec2*)&C_Warp(cx * sx, cy * sy));
+            g_mouseInput->SetPosition(&Vec2(cx * sx, cy * sy));
         }
         for (int i = 0; i < 6; i++) {
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
@@ -429,19 +425,11 @@ void MenuScreen8DC::LoadLayout()
     ADD_HIT_RECT(rect, m_items, "DeadzoneLevelArrow2");
 }
 
-// 2026-12-24 (iteration 340): below Frame, which holds an unwind state around each call: VC6 drops the state when it has already
-// compiled the callee and knows it cannot throw.
 // FUNCTION: RALLYTROPHY 0x4243d0
-Vec2 UIRect::GetTopLeft()
-{
-    return *(Vec2*)&left;
-}
+// SYMBOL: ?GetTopLeft@UIRect@@QAE?AVVec2@@XZ
 
 // FUNCTION: RALLYTROPHY 0x4243f0
-Vec2 UIRect::GetBottomRight()
-{
-    return *(Vec2*)&right;
-}
+// SYMBOL: ?GetBottomRight@UIRect@@QAE?AVVec2@@XZ
 
 // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
 // 2026-12-24 (iteration 343): MenuScreen8DC::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).

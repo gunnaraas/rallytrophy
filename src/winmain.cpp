@@ -28,6 +28,41 @@
 #include "car.h"
 #include "game.h"
 
+// 2026-12-25 (iteration 350): private to this file; were in include/rallytrophy.h. Previous lines: commit 136fa465.
+extern int g_setupOnly;  /* "setup" on the command line: only show the setup dialog */ // 0x56b998
+extern HICON g_appIcon; // 0x56b98c
+extern Array<AdapterEntry> g_adapterEntries; /* display adapters (setup dialog) */ // 0x56b968
+extern HANDLE g_setupImage1, g_setupImage0; /* setup dialog images */ // 0x56b960, 0x56b964
+int SelectSavedDevice(void);
+BOOL CALLBACK SetupDlgProc(HWND dialog, UINT message, WPARAM wParam, LPARAM lParam);
+extern int g_selectedAdapter;           /* selected adapter */ // 0x56b984
+extern int g_selectedSoundDevice;           /* selected sound device */ // 0x56b988
+extern int g_setupAdvancedOptions;           /* setup dialog: advanced options enabled */ // 0x56b0f8
+void FillDisplayModeCombo(HWND dialog);
+void FillRefreshAndAntialiasCombos(HWND dialog);
+void ShutdownSubsystems(void);
+void PlayBugbearLogo(void);
+void RunGameFlow(const char* commandLine);
+void PlayJoWooDLogo(void);
+void PlayIntroVideo(void);
+extern void* g_shaderFiles[0x40];   /* file data loaded by LoadShaderFile */ // 0x56b0fc
+extern Settings g_settings; // 0x56b8c8
+extern int g_settingsMissing; // 0x56b990
+void LoadSettingsFile(const char* name);
+extern Progress g_progress; // 0x56b700
+extern int g_progressInvalid; // 0x56b994
+void LoadProgressFile(const char* name);
+void LoadShaderFile(const char* name, int slot);
+void SaveSettingsFile(const char* name, int flag);
+void AutoDetectDetail(void);
+int RunSetup(HINSTANCE instance);  /* setup dialog: 1 OK, -1 no 3D device */
+bool OpenWindowAndCreateSubsystems(HINSTANCE instance); /* opens the display mode and creates subsystems */
+extern char g_typedProductKey[];            /* product key typed into the key dialog */ // 0x56b1fc
+int ValidateProductKey(const char* key);     /* validates a product key */
+int PromptProductKey(HINSTANCE instance);
+void StoreProductKey(int keyAccepted);
+BOOL CALLBACK ProductKeyDlgProc(HWND dialog, UINT message, WPARAM wParam, LPARAM lParam);
+
 // Tables of the setup dialog and the quality levels, in the original's order (0x501590..0x501634).
 // 2026-12-24 (iteration 345): an array: the literal "None" of the setup dialog is a second copy (0x501820).
 static char s_none[] = "None";  // 0x501588

@@ -562,15 +562,6 @@ public:
 
 /* winmain.cpp */
 extern CommandLine* g_commandLine;  // 0x56b0c4
-extern int g_setupOnly;  /* "setup" on the command line: only show the setup dialog */  // 0x56b998
-extern HICON g_appIcon;  // 0x56b98c
-extern Array<AdapterEntry> g_adapterEntries; /* display adapters (setup dialog) */  // 0x56b968
-extern HANDLE g_setupImage1, g_setupImage0; /* setup dialog images */  // 0x56b960, 0x56b964
-int SelectSavedDevice(void);
-BOOL CALLBACK SetupDlgProc(HWND dialog, UINT message, WPARAM wParam, LPARAM lParam);
-extern int g_selectedAdapter;           /* selected adapter */  // 0x56b984
-extern int g_selectedSoundDevice;           /* selected sound device */  // 0x56b988
-extern int g_setupAdvancedOptions;           /* setup dialog: advanced options enabled */  // 0x56b0f8
 const char* GetLanguageName(int index);  /* language name */
 // WinMain-owned subsystem objects (roles observed from their constructors and
 // call sites in winmain.cpp and the subsystem headers): sound, DirectInput
@@ -584,17 +575,9 @@ extern T_56b0bc* g_keyboardInput;  // 0x56b0bc
 extern MouseInput* g_mouseInput;  // 0x56b0c0
 extern RenderPluginLoader* g_renderPluginLoader;  // 0x56b980
 void FreeLanguageTexts(void);
-void FillDisplayModeCombo(HWND dialog);
-void FillRefreshAndAntialiasCombos(HWND dialog);
-void ShutdownSubsystems(void);
-void PlayBugbearLogo(void);
-void RunGameFlow(const char* commandLine);
-void PlayJoWooDLogo(void);
-void PlayIntroVideo(void);
 void FreeArchiveCaches(void);
 unsigned short GetFpuControlWord(void);
 extern RenderDevice* g_renderDevice; /* active renderer device */  // 0x56b0ac
-extern void* g_shaderFiles[0x40];   /* file data loaded by LoadShaderFile */  // 0x56b0fc
 // Game settings, saved as a 0x98-byte file (see FUN_004a4440 / FUN_004a45c0).
 #define SETTINGS_MAGIC 0x20011015
 struct Settings {
@@ -619,11 +602,8 @@ struct Settings {
     int sampleRate;     // 0x90: index into DAT_005015b0 (11/22/44 kHz)
     int voices;         // 0x94: index into DAT_00501590 (8..64 voices)
 };
-extern Settings g_settings;  // 0x56b8c8
-extern int g_settingsMissing;  // 0x56b990
 int GetLanguageCount(void);              /* language count */
 int GetLanguageId(int index);         /* language id (PRIMARYLANGID) */
-void LoadSettingsFile(const char* name);
 extern LARGE_INTEGER g_performanceFrequency; /* performance counter frequency */  // 0x501530
 extern int g_frameLimitDebt, g_frameLimitOvershoot, g_frameLimiterReady;  // 0x56b0ec, 0x56b0f4 [0x56b0f0]
 // 2026-12-24 (iteration 343): the six g_...ByLevel tables (0x5015bc...) are declared in their only user, src/winmain.cpp.
@@ -736,16 +716,8 @@ struct Progress {
     UnlockState unlocks;      // 0x164
     AssistOptions assists;    // 0x1bc
 };
-extern Progress g_progress;  // 0x56b700
-extern int g_progressInvalid;  // 0x56b994
-void LoadProgressFile(const char* name);
 void SaveProgressFile(const char* name);
 void LimitFrameRate(int microseconds);
-void LoadShaderFile(const char* name, int slot);
-void SaveSettingsFile(const char* name, int flag);
-void AutoDetectDetail(void);
-int RunSetup(HINSTANCE instance);  /* setup dialog: 1 OK, -1 no 3D device */
-bool OpenWindowAndCreateSubsystems(HINSTANCE instance); /* opens the display mode and creates subsystems */
 extern HWND g_gameWindow;          /* game window */  // 0x56b0cc
 extern class Vec2 g_screenScale; /* screen size relative to 1024x768 */  // 0x56aea8
 // 2026-12-24 (iteration 343): g_sampleRates and g_voiceCounts too.
@@ -833,12 +805,7 @@ unsigned short __stdcall SaveFpuControlWord(void);
 void LoadLanguageList(void);
 extern char g_productKey[20];          /* decoded product key, "XXXX-XXXX-XXXX-XXXX" */  // 0x56ae78
 extern unsigned char g_productKeyBlob[20]; /* stored product key blob (4 x {xor byte, 4 data bytes}) */  // 0x56b0d8
-extern char g_typedProductKey[];            /* product key typed into the key dialog */  // 0x56b1fc
 const char* GetProductKey(void);
-int ValidateProductKey(const char* key);     /* validates a product key */
-int PromptProductKey(HINSTANCE instance);
-void StoreProductKey(int keyAccepted);
-BOOL CALLBACK ProductKeyDlgProc(HWND dialog, UINT message, WPARAM wParam, LPARAM lParam);
 
 /* timer.cpp */
 extern unsigned char g_keyPressed[0x100]; /* key states, indexed by virtual-key code */  // 0x57ba28

@@ -330,7 +330,7 @@ int PlayerNameMenu::Run()
             float cy = m_items[m_selected]->GetTopLeft().y +
                        (m_items[m_selected]->GetBottomRight().y - m_items[m_selected]->GetTopLeft().y) * 0.5f;
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            g_mouseInput->SetPosition((Vec2*)&WarpPoint(cx * sx, cy * sy));
+            g_mouseInput->SetPosition(&Vec2(cx * sx, cy * sy));
         }
         if (GetLeftPressed()) {
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
@@ -412,7 +412,7 @@ int PlayerNameMenu::Run()
                 float ly = labels[i].y;
                 float lx = labels[i].x;
                 text->SetColorObj(col);
-                text->Print(g_renderDevice, lx, ly, labels[i].GetText().c_str(), 0, 1.0f, 1.0f);
+                text->Print(g_renderDevice, lx, ly, labels[i].text.c_str(), 0, 1.0f, 1.0f);
                 if (i < rowCount) {
                     nameText->scaleX = g_screenScale.x * 1.5f;
                     ly = positions[i].y;

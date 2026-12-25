@@ -192,15 +192,7 @@ typedef char SME_SizeCheck[sizeof(ServiceMenu) == 0x11a0 ? 1 : -1];
 
 // ---- Group SM-E: Frame ----
 // The mouse-warp temporary: inline constructor and empty destructor (see C_WarpPoint in slot_menu.cpp).
-struct SME_WarpPoint {
-    SME_WarpPoint(float px, float py)
-    {
-        x = px;
-        y = py;
-    }
-    ~SME_WarpPoint() {}
-    float x, y;
-};
+// 2026-12-24 (iteration 348): SME_WarpPoint was the Vec2 (its constructor and empty destructor). Previous lines: commit 136fa465.
 // The game object's confirmation dialog (0x4368a0).
 // Layout constants of the 1024x768 design space (the original does not fold the sum).
 // SME_ROWY (552.0f) and SME_COLX (598.0f) are the .data globals SMD_TUNEY / SMD_TUNEX (0x4f9fa0 / 0x4f9f9c): one definition serves both (iteration 188).
@@ -830,7 +822,7 @@ int ServiceMenu::Frame()
                 float cy = m_items[idx]->GetTopLeft().y +
                            (m_items[idx]->GetBottomRight().y - m_items[idx]->GetTopLeft().y) * 0.5f;
                 // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-                g_mouseInput->SetPosition((Vec2*)&SME_WarpPoint(cx * g_screenScale.x, cy * g_screenScale.y));
+                g_mouseInput->SetPosition(&Vec2(cx * g_screenScale.x, cy * g_screenScale.y));
                 mode = 0;
             } else if (mode == 2) {
                 int idx = rowRectFirst;
@@ -844,7 +836,7 @@ int ServiceMenu::Frame()
                 float cy = m_items[idx]->GetTopLeft().y +
                            (m_items[idx]->GetBottomRight().y - m_items[idx]->GetTopLeft().y) * 0.5f;
                 // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-                g_mouseInput->SetPosition((Vec2*)&SME_WarpPoint(cx * g_screenScale.x, cy * g_screenScale.y));
+                g_mouseInput->SetPosition(&Vec2(cx * g_screenScale.x, cy * g_screenScale.y));
                 mode = 1;
             }
         } else if (activate) {
@@ -871,7 +863,7 @@ int ServiceMenu::Frame()
                     float cy = m_items[idx]->GetTopLeft().y +
                                (m_items[idx]->GetBottomRight().y - m_items[idx]->GetTopLeft().y) * 0.5f;
                     // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-                    g_mouseInput->SetPosition((Vec2*)&SME_WarpPoint(cx * g_screenScale.x, cy * g_screenScale.y));
+                    g_mouseInput->SetPosition(&Vec2(cx * g_screenScale.x, cy * g_screenScale.y));
                     break;
                 }
                 }
@@ -885,7 +877,7 @@ int ServiceMenu::Frame()
                                    (m_items[idx]->GetBottomRight().x - m_items[idx]->GetTopLeft().x) * 0.5f;
                         // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
                         g_mouseInput->SetPosition(
-                            (Vec2*)&SME_WarpPoint(cx * g_screenScale.x, (SMD_TUNEY + 16.0f) * g_screenScale.y));
+                            &Vec2(cx * g_screenScale.x, (SMD_TUNEY + 16.0f) * g_screenScale.y));
                     } else {
                         m_game->Play(3);
                     }
@@ -907,7 +899,7 @@ int ServiceMenu::Frame()
                     float cy = m_items[idx]->GetTopLeft().y +
                                (m_items[idx]->GetBottomRight().y - m_items[idx]->GetTopLeft().y) * 0.5f;
                     // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-                    g_mouseInput->SetPosition((Vec2*)&SME_WarpPoint(cx * g_screenScale.x, cy * g_screenScale.y));
+                    g_mouseInput->SetPosition(&Vec2(cx * g_screenScale.x, cy * g_screenScale.y));
                 }
             }
         } else if (vert) {
@@ -947,7 +939,7 @@ int ServiceMenu::Frame()
                 float cy = m_items[m_selected]->GetTopLeft().y +
                            (m_items[m_selected]->GetBottomRight().y - m_items[m_selected]->GetTopLeft().y) * 0.5f;
                 // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-                g_mouseInput->SetPosition((Vec2*)&SME_WarpPoint(cx * sx, cy * sy));
+                g_mouseInput->SetPosition(&Vec2(cx * sx, cy * sy));
             } else if (mode == 1) {
                 switch (m_selected) {
                 case 0: {
@@ -963,7 +955,7 @@ int ServiceMenu::Frame()
                     float cy = m_items[idx]->GetTopLeft().y +
                                (m_items[idx]->GetBottomRight().y - m_items[idx]->GetTopLeft().y) * 0.5f;
                     // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-                    g_mouseInput->SetPosition((Vec2*)&SME_WarpPoint(cx * g_screenScale.x, cy * g_screenScale.y));
+                    g_mouseInput->SetPosition(&Vec2(cx * g_screenScale.x, cy * g_screenScale.y));
                     break;
                 }
                 case 1: {
@@ -979,7 +971,7 @@ int ServiceMenu::Frame()
                     float cy = m_items[idx]->GetTopLeft().y +
                                (m_items[idx]->GetBottomRight().y - m_items[idx]->GetTopLeft().y) * 0.5f;
                     // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-                    g_mouseInput->SetPosition((Vec2*)&SME_WarpPoint(cx * g_screenScale.x, cy * g_screenScale.y));
+                    g_mouseInput->SetPosition(&Vec2(cx * g_screenScale.x, cy * g_screenScale.y));
                     m_game->Play(0);
                     break;
                 }
@@ -996,7 +988,7 @@ int ServiceMenu::Frame()
                     float cy = m_items[idx]->GetTopLeft().y +
                                (m_items[idx]->GetBottomRight().y - m_items[idx]->GetTopLeft().y) * 0.5f;
                     // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-                    g_mouseInput->SetPosition((Vec2*)&SME_WarpPoint(cx * g_screenScale.x, cy * g_screenScale.y));
+                    g_mouseInput->SetPosition(&Vec2(cx * g_screenScale.x, cy * g_screenScale.y));
                     m_game->Play(0);
                     break;
                 }
@@ -1011,7 +1003,7 @@ int ServiceMenu::Frame()
                                (m_items[idx]->GetBottomRight().x - m_items[idx]->GetTopLeft().x) * 0.5f;
                     // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
                     g_mouseInput->SetPosition(
-                        (Vec2*)&SME_WarpPoint(cx * g_screenScale.x, (SMD_TUNEY + 16.0f) * g_screenScale.y));
+                        &Vec2(cx * g_screenScale.x, (SMD_TUNEY + 16.0f) * g_screenScale.y));
                 }
             }
         }
@@ -1028,7 +1020,7 @@ int ServiceMenu::Frame()
             }
             float y = (SMD_TUNEY + 16.0f) * g_screenScale.y;
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            g_mouseInput->SetPosition((Vec2*)&SME_WarpPoint(x, y));
+            g_mouseInput->SetPosition(&Vec2(x, y));
         }
         RecalcTimeLeft();
 #if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:

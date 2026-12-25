@@ -12747,3 +12747,10 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - Retest of all `fakematch:` tags outside car.cpp and the menus under the real precompiled header: about 190 variants, three tags fall. Of about 65 same-size near misses only SNOW_BOX_MASK depended on the symbol count, so the other tuned spellings are not counting effects.
 - InitEnvironment: the skid colour as four plain assignments instead of SetTint is 105 bytes off (156 with the 348 lead's order): one inline site less in the budget.
 - The ordered link has 5 places instead of 3 since this round: 0x403c90 (ReplayFiles' out-of-line empty constructor) and 0x490ad0 (the inline ones) changed places, the free choice of the linker described in linking.md.
+
+## Iteration 350 (2026-12-25, night)
+
+- UIRect is `Vec2 topLeft; Vec2 bottomRight; int enabled;` with inline GetTopLeft() / GetBottomRight(): one interface makes all menus exact. Gone with it: ClearInput, LimitTo, GetScreenScaleY (include/screen_scale.h), MenuLabel::GetText's tag, GetItems, Bal, and the mouse-warp stand-ins WarpPoint, C_WarpPoint, SME_WarpPoint, TSE_WarpPoint, C_Warp and FA2_Point (all Vec2). New members, names ours: MenuScreen::DisableItem, MenuLabel::SetText, StageScreen::GetCount; the evidence is one inline call needed at those places.
+- GameScreen1E9C::Frame reads m_selected directly; SlotMenu::Frame warps the mouse with a temporary `Vec2(cx * sx, cy * sy)`.
+- Still tuned: G16_WarpPoint in Game::ConfirmDialog (takes y before x; nine Vec2 forms, best 1330 of 1346 bytes), DrawPhoto / DrawBook / DrawTrackBook (float stored as a dword), MenuLabel::SetPos (7 bytes).
+- winmain.cpp's private declarations (31) and sound.cpp's (2) left the shared headers: LoadConfig and SetupDlgProc are exact with that. Worth in symbols: setup dialog 49 (Array<AdapterEntry> is instantiated in every unit otherwise), game start 12, product key 12, settings files 17. Left for later: WideToAnsi 4, winmain_preinit 5, the camera key set of race_session 4.
