@@ -498,7 +498,6 @@ void LobbyScreen::BuildRects()
 }
 
 #include "hud_pair.h"
-#include "screen_scale.h"
 #if 0   // 2026-12-15 (iteration 227): Pair / A_Rect of include/hud_pair.h
 struct LL_Point {
     LL_Point() {}
@@ -577,11 +576,14 @@ inline int Selected(const LobbyScreen* screen) { return screen->m_selected; }
 //   Game::ConfirmExit draws the current screen under its confirmation box with Draw(1) (the same pattern as its DrawMainMenu(1)); Draw skips
 //   Present only for 1. Most screens draw inside Frame and leave slot 3 as the shared empty 0x4414c0.
 // History: analysis/history/lobby_screen.md
+// 2026-12-24 (iteration 348): the one GetScreenScaleY of the back row (a fakematch of iteration 347) is gone: SetScaleX and SetScaleY one after the other, and
+// uv[0] / uv[2] copied as whole Vec2, give the inline choice of every string row. Previous lines: commit 136fa465.
 void LobbyScreen::Draw(int noPresent)
 {
     WrappedGlyphFont* big = m_game->rankText;
     WrappedGlyphFont* text = m_game->smallText;
-    big->SetScale(g_screenScale.x, g_screenScale.y);
+    big->SetScaleX(g_screenScale.x);
+    big->SetScaleY(g_screenScale.y);
     float x0 = g_screenScale.x * 54.0f; // original: hoisted, rounded to float before x1 = half-width + x0
     float colA = g_screenScale.x * 88.0f, colB = g_screenScale.x * 345.0f, colC = g_screenScale.x * 630.0f, colD = g_screenScale.x * 880.0f, colE = g_screenScale.x * 920.0f;
     float rowTop = g_screenScale.y * 362.0f, lineH = g_screenScale.y * 32.0f, rowH = g_screenScale.y * 20.0f, rowBot = g_screenScale.y * 585.0f;
@@ -596,7 +598,8 @@ void LobbyScreen::Draw(int noPresent)
         text->scaleX = g_screenScale.x * 2.0f;
         text->scaleY = g_screenScale.y * 2.0f;
         text->Print(g_renderDevice, LL_TitleX * g_screenScale.x, LL_TitleY * g_screenScale.y, GetText(0x12d), 0, 1.0f, 1.0f);
-        text->SetScale(g_screenScale.x, g_screenScale.y);
+        text->SetScaleX(g_screenScale.x);
+        text->SetScaleY(g_screenScale.y);
         BuildRects();
         Color white(0xffffffff);
         text->SetColorObj(white);
@@ -649,10 +652,8 @@ void LobbyScreen::Draw(int noPresent)
                 uv[3].x = icon->left;
                 uv[3].y = icon->bottom;
 #endif
-                uv[0].x = icon->uv[0].x;
-                uv[0].y = icon->uv[0].y;
-                uv[2].x = icon->uv[1].x;
-                uv[2].y = icon->uv[1].y;
+                uv[0] = icon->uv[0];
+                uv[2] = icon->uv[1];
                 uv[1].x = icon->uv[1].x;
                 uv[1].y = icon->uv[0].y;
                 uv[3].x = icon->uv[0].x;
@@ -664,7 +665,7 @@ void LobbyScreen::Draw(int noPresent)
                 pos[1].x = pos[2].x = x1 + x0;
                 pos[2].y = pos[3].y = hh + ly;
                 // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);`: commit f85f30c).
-                g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);
+                g_renderDevice->DrawTexturedQuad(pos, uv, col, 1.0f, 1.0f);
                 big->Print(g_renderDevice, colA, ly, e->name, 0, 1.0f, 1.0f);
                 big->Printf(g_renderDevice, colD, ly, "%i", e->ping);
                 // 2026-12-23 (iteration 318): the state text chosen per arm, as in the exact RaceMode::DrawPlayerStatus 0x488690
@@ -680,7 +681,8 @@ void LobbyScreen::Draw(int noPresent)
                 big->Print(g_renderDevice, colC, ly, state, 0, 1.0f, 1.0f);
                 ly += lineH;
             }
-            big->SetScale(g_screenScale.x, g_screenScale.y);
+            big->SetScaleX(g_screenScale.x);
+            big->SetScaleY(g_screenScale.y);
             // Session description, one "label: value" line per row.
             line = GetText(0x19);
             line += ": ";
@@ -773,9 +775,7 @@ void LobbyScreen::Draw(int noPresent)
                 }
                 break;
             case 2:
-                // fakematch: 2026-12-24 (iteration 347): the accessor in this one place: with g_screenScale as one Vec2 the function needs exactly one more
-                // inline call site behind the string rows (any one of the scale reads from the status line on; two are too many). What it was is not known.
-                by = LL_BackY * GetScreenScaleY();
+                by = LL_BackY * g_screenScale.y;
                 text->Print(g_renderDevice, bx, by, GetText(0x30), 0, 1.0f, 1.0f);
                 break;
             }
@@ -788,7 +788,8 @@ void LobbyScreen::Draw(int noPresent)
             g_renderDevice->Present();
         }
     }
-    big->SetScale(g_screenScale.x, g_screenScale.y);
+    big->SetScaleX(g_screenScale.x);
+    big->SetScaleY(g_screenScale.y);
 }
 
 // FUNCTION: RALLYTROPHY 0x43c560

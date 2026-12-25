@@ -149,15 +149,7 @@ struct TD_Record {
 
 
 // ---- from group draft W5 ----
-struct TSE_WarpPoint {
-    TSE_WarpPoint(float px, float py)
-    {
-        x = px;
-        y = py;
-    }
-    ~TSE_WarpPoint() {}
-    float x, y;
-};
+// 2026-12-24 (iteration 348): TSE_WarpPoint was the Vec2 (its constructor and empty destructor). Previous lines: commit 136fa465.
 
 // 2026-12-24 (iteration 340): the stand-ins for Run (TSE_Str, TSE_Str16, TSE_StrCp, TSE_RallyInfo, TSE_View) are gone. Previous lines:
 // commit 1742f9c1.
@@ -200,7 +192,7 @@ static const float TSE_SLIDE_MS = 400.0f;  // 0x4e18b0
                    ((items)[sel]->GetBottomRight().x - (items)[sel]->GetTopLeft().x) * 0.5f;                          \
         float cy = (items)[sel]->GetTopLeft().y +                                                                    \
                    ((items)[sel]->GetBottomRight().y - (items)[sel]->GetTopLeft().y) * 0.5f;                          \
-        g_mouseInput->SetPosition((Vec2*)&TSE_WarpPoint(cx * (sx), cy * (sy)));                                      \
+        g_mouseInput->SetPosition(&Vec2(cx * (sx), cy * (sy)));                                      \
     } while (0)
 
 

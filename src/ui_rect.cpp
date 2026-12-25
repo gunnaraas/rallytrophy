@@ -39,10 +39,8 @@ struct A_Rect {
 // SYMBOL: ??0UIRect@@QAE@VVec2@@0@Z
 UIRect::UIRect(Vec2 topLeft, Vec2 bottomRight)
 {
-    left = topLeft.x;
-    top = topLeft.y;
-    right = bottomRight.x;
-    bottom = bottomRight.y;
+    this->topLeft = topLeft;
+    this->bottomRight = bottomRight;
     enabled = 1;
 }
 
@@ -51,7 +49,7 @@ int UIRect::Contains(Vec2 point)
 {
     point.x *= 1024.0f / (float)g_renderDevice->m_width;
     point.y *= 768.0f / (float)g_renderDevice->m_height;
-    if (point.x <= left || point.y <= top || point.x >= right || point.y >= bottom)
+    if (point.x <= topLeft.x || point.y <= topLeft.y || point.x >= bottomRight.x || point.y >= bottomRight.y)
         return 0;
     return 1;
 }

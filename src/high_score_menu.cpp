@@ -28,7 +28,7 @@
 #include <string.h>
 #include <vector>
 #include "mouse_cursor.h"
-#include "screen_scale.h"
+#include "input_state.h"
 
 // ---- Group H4a ----
 // The Game object as Setup reads it: the TrackSelectMenu (+0x3aec) count blocks (+0x148, 0x5e8 bytes each) and the
@@ -82,20 +82,8 @@ static const float H4b_toggleW = 320.0f;     // 0x4e162c
 
 // ---- from group draft H4b ----
 // 2026-12-24 (iteration 345): H4b_String was a stand-in of std::string for Frame. Previous lines: commit 21096e23.
-// The three input lines and the limit of a value as functions are inferred (the names are ours): with them the inline choice of the original comes out of
-// the plain string code (first assign and both appends call _Grow, the other five assigns expand it and _Eos).
-static inline void ClearInput()
-{
-    g_keyboardInput->ClearKeys();
-    g_leftButtonPressed = 0;
-    g_rightButtonPressed = 0;
-}
-static inline void LimitTo(int& value, int max)
-{
-    if (max < value) {
-        value = max;
-    }
-}
+// 2026-12-24 (iteration 348): the invented helpers ClearInput and LimitTo are gone: with the inline getters of UIRect the plain lines and the accessors of
+// include/input_state.h give the original's std::string calls. Previous lines: commit 136fa465.
 
 // 2026-12-15 (iteration 203): H4b_Game is gone: Game::DrawMenuFrameLong (include/unk_4303e0.h).
 // class H4b_Game {
@@ -154,30 +142,28 @@ void GameScreen1E9C::Setup(Game* game)
     m_state = 1;
     float x = g_screenScale.x * 54.0f;
     float y = g_screenScale.y * 166.0f;
-    items[0].text = GetText(0xb1);
+    items[0].SetText(GetText(0xb1));
     items[0].x = x;
     items[0].y = y;
     x = g_screenScale.x * 54.0f;
     y += H4a_step * g_screenScale.y;
-    items[1].text = GetText(0x29);
+    items[1].SetText(GetText(0x29));
     items[1].x = x;
     items[1].y = y;
     y += H4a_step * g_screenScale.y;
-    items[2].text = GetText(0x1b);
+    items[2].SetText(GetText(0x1b));
     items[2].x = x;
     items[2].y = y;
     y += H4a_step * g_screenScale.y;
-    items[3].text = GetText(0x61);
+    items[3].SetText(GetText(0x61));
     items[3].x = x;
     items[3].y = y;
-    // fakematch: 2026-12-24 (iteration 347): the accessor in the back row only, as in LobbyScreen::Draw: with g_screenScale as one Vec2 the function
-    // needs one inline call site here; accessors in the rows above swap constant and scale (tools/reloccheck.py). What the site was is not known.
-    y = H4a_backY * GetScreenScaleY();
-    items[4].text = GetText(0x18);
+    y = H4a_backY * g_screenScale.y;
+    items[4].SetText(GetText(0x18));
     items[4].x = x;
     items[4].y = y;
-    toggle[0].text = GetText(0x35);
-    toggle[1].text = GetText(0x2a);
+    toggle[0].SetText(GetText(0x35));
+    toggle[1].SetText(GetText(0x2a));
     box = new Sprite();
     box->texture = new Texture("data/menu/highscorebox.tga", 0x841, 0);
     UploadTexture(box->texture);
@@ -223,6 +209,7 @@ void GameScreen1E9C::Run(Game* game)
 // Title colour goes through the inline SetColorObj(Color(...)) setter (see NOTES).
 // History: analysis/history/high_score_menu.md
 // 2026-12-24 (iteration 345): the first of the three clamps stays written out: with LimitTo there as well 17 lines differ. fakematch: 2026-12-24 (that choice).
+// 2026-12-24 (iteration 348): superseded: all three clamps are written out.
 int GameScreen1E9C::Frame()
 {
     Vec2 mouse;
@@ -238,10 +225,12 @@ int GameScreen1E9C::Frame()
     int wait = 0;
     while (PumpMessages(wait) && !done) {
         m_game->Update();
-        mouse = MouseState::cursor;
+        mouse = GetMouseCursor();
         if (first) {
             first = 0;
-            ClearInput();
+            g_keyboardInput->ClearKeys();
+            g_leftButtonPressed = 0;
+            g_rightButtonPressed = 0;
             int hit = HitTest(mouse, 0, 3);
             if (hit != -1) {
                 m_selected = hit;
@@ -254,32 +243,31 @@ int GameScreen1E9C::Frame()
         wait = 0;
         int dx = 0;
         int dy = 0;
-        if (g_keyPressed[VK_ESCAPE]) {
+        if (GetKeyPressed(VK_ESCAPE)) {
             done = 1;
             continue;
         }
-        if (g_keyPressed[VK_RETURN] && m_selected == 4) {
+        if (GetKeyPressed(VK_RETURN) && m_selected == 4) {
             done = 1;
             continue;
         }
-        if (g_keyPressed[VK_DOWN]) {
+        if (GetKeyPressed(VK_DOWN)) {
             dy = 1;
-        } else if (g_keyPressed[VK_UP]) {
+        } else if (GetKeyPressed(VK_UP)) {
             dy = -1;
         }
-        if (g_keyPressed[VK_RIGHT]) {
+        if (GetKeyPressed(VK_RIGHT)) {
             dx = 1;
-        } else if (g_keyPressed[VK_LEFT]) {
+        } else if (GetKeyPressed(VK_LEFT)) {
             dx = -1;
         }
         m_selected += dy;
-        int sel = m_selected;
         if (dy) {
             m_game->Play(0);
         }
-        if (sel < 0) {
+        if (m_selected < 0) {
             m_selected = 4;
-        } else if (sel >= 5) {
+        } else if (m_selected >= 5) {
             m_selected = 0;
         }
         if (dy) {
@@ -296,8 +284,8 @@ int GameScreen1E9C::Frame()
             }
             m_selected = hit;
         }
-        if (g_leftButtonPressed) {
-            Vec2 click = MouseState::cursor;
+        if (GetLeftPressed()) {
+            Vec2 click = GetMouseCursor();
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             m_items[6]->Contains(*g_mouseInput->GetPosition());
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
@@ -339,9 +327,13 @@ int GameScreen1E9C::Frame()
             case 1:
                 AdjustValue(&rally, dx, 1, 5);
                 if (!mode) {
-                    LimitTo(stage, numExpert[rally - 1] + 3);
+                    if (numExpert[rally - 1] + 3 < stage) {
+                        stage = numExpert[rally - 1] + 3;
+                    }
                 } else {
-                    LimitTo(stage, numArcade[rally - 1]);
+                    if (numArcade[rally - 1] < stage) {
+                        stage = numArcade[rally - 1];
+                    }
                 }
                 break;
             case 2:
@@ -423,7 +415,9 @@ int GameScreen1E9C::Frame()
             g_renderDevice->EndScene();
             g_renderDevice->Present();
         }
-        ClearInput();
+        g_keyboardInput->ClearKeys();
+        g_leftButtonPressed = 0;
+        g_rightButtonPressed = 0;
     }
     int r = m_selected;
     if (mode) {
@@ -431,7 +425,7 @@ int GameScreen1E9C::Frame()
     } else {
         value0 = stage;
     }
-    if (done || g_quitRequested) {
+    if (done || GetQuitRequested()) {
         r = -1;
         m_game->Play(2);
     }

@@ -68,15 +68,7 @@ static const float FA3_RIGHT = 908.0f;    // DrawField: right-aligned value x (0
 // FA1_BACKMARGIN (10.0f) is the pooled literal 0x4e1330 in the original: written as the literal (iteration 188).
 
 // ---- Group FA-2: Frame ----
-struct FA2_Point {
-    FA2_Point(float px, float py)
-    {
-        x = px;
-        y = py;
-    }
-    ~FA2_Point() {}
-    float x, y;
-};
+// 2026-12-24 (iteration 348): FA2_Point was the Vec2 (its constructor and empty destructor). Previous lines: commit 136fa465.
 // File-local view of the Game object: the replay store at +0x2dd0 (Game::replayStore in game.h is an untyped
 // GameReplays).
 // 2026-12-15: the view is gone; MenuGame::replayStore (include/unk_450ee0.h) is the ReplayStore* at +0x2dd0.
@@ -193,7 +185,7 @@ int ReplayMenu::Frame()
                 float cy = m_items[2]->GetTopLeft().y +
                            (m_items[2]->GetBottomRight().y - m_items[2]->GetTopLeft().y) * 0.5f;
                 // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-                g_mouseInput->SetPosition((Vec2*)&FA2_Point(cx * sx, cy * sy));
+                g_mouseInput->SetPosition(&Vec2(cx * sx, cy * sy));
             } else if (m_selected >= 2 && m_selected <= 9) {
                 if (FA2_STORE->Load(m_selected - 2)) {
                     m_game->Play(1);
@@ -233,7 +225,7 @@ int ReplayMenu::Frame()
             float cy = m_items[m_selected]->GetTopLeft().y +
                        (m_items[m_selected]->GetBottomRight().y - m_items[m_selected]->GetTopLeft().y) * 0.5f;
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-            g_mouseInput->SetPosition((Vec2*)&FA2_Point(cx * sx, cy * sy));
+            g_mouseInput->SetPosition(&Vec2(cx * sx, cy * sy));
         }
         if (g_leftButtonPressed) {
             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
@@ -250,7 +242,7 @@ int ReplayMenu::Frame()
                 float cy = m_items[2]->GetTopLeft().y +
                            (m_items[2]->GetBottomRight().y - m_items[2]->GetTopLeft().y) * 0.5f;
                 // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
-                g_mouseInput->SetPosition((Vec2*)&FA2_Point(cx * sx, cy * sy));
+                g_mouseInput->SetPosition(&Vec2(cx * sx, cy * sy));
             }
             hit = HitTest(mouse, 2, 9);
             if (hit != -1) {

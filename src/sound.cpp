@@ -12,6 +12,10 @@
 // T_56b0b0::LoadSample (0x498ec0): Miles Sound System wrapper.
 #include "debug_log.h"
 
+// 2026-12-25 (iteration 350): private to this file; were in include/sound.h. Previous lines: commit 136fa465.
+extern int g_audibleSourceCount;     // number of sources in DAT_00569e74 [0x569e70]
+extern SoundSource* g_audibleSources[]; // audible 3D sources sorted by priority [0x569e74]
+
 // 2026-12-24 (iteration 345): an array: it lies in front of the table, while the literals of this file follow it.
 static char s_noSound[] = "No Sound";  // 0x50031c
 char* g_speechFiles[68] = {   // 0x500328

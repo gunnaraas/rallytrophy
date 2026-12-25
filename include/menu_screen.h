@@ -10,13 +10,16 @@ class UIRect {
 public:
     UIRect(Vec2 topLeft, Vec2 bottomRight);  // 0x4390a0 (out of line, 2026-12-24, iteration 343: src/unk_439080.cpp)
     ~UIRect();                                     // 0x48e660 (empty, called out of line)
-    Vec2 GetTopLeft();                         // 0x4243d0 (returns through a hidden pointer)
-    Vec2 GetBottomRight();                     // 0x4243f0
+    Vec2 GetTopLeft() { return topLeft; }         // 0x4243d0 (returns through a hidden pointer)
+    Vec2 GetBottomRight() { return bottomRight; } // 0x4243f0
     int Contains(Vec2 point);                  // 0x4390d0: point in screen pixels
     void SetTopLeft(Vec2 point);               // 0x4295c0
     void SetBottomRight(Vec2 point);           // 0x4295d0
     void Disable() { enabled = 0; } // 2026-12-24 (iteration 346): name ours; was SetEnabled(int on), only called with 0. Previous line: commit 0a468f49.
-    float left, top, right, bottom;
+    // 2026-12-24 (iteration 348): two corners, and the getters are inline members (four floats and out-of-line getters before): the budget they take in the
+    // menus' Frame functions is the original's. Previous lines: commit 136fa465.
+    Vec2 topLeft;
+    Vec2 bottomRight;
     int enabled;
 };
 
@@ -28,7 +31,9 @@ public:
     ~MenuLabel() {}
     void SetY(float py) { y = py; }
     void SetX(float px) { x = px; }
-    const std::string& GetText() const { return text; } // 2026-12-24 (iteration 340): see include/input_state.h
+    // 2026-12-24 (iteration 348): name ours; inferred from GameScreen1E9C::Setup, whose five label rows need one inline call each. It replaces GetText
+    // (iteration 340; nothing needs it with the inline getters of UIRect). Previous lines: commit 136fa465.
+    void SetText(const char* label) { text = label; }
     // fakematch: 2026-12-24 (iteration 341): the two references keep the -1 store ahead of x's load, as in RaceOptionsMenu::Setup and
     // SoundMenu::Setup (0x451040); plain `unk20 = -1; SetX(px); SetY(py);` swaps these two instructions (7 bytes).
     void SetPos(float px, float py)
@@ -147,7 +152,9 @@ public:
 #endif
     int HitTest(Vec2 position, int first, int last); // 0x438f90
     void Begin(Game* game) { m_state = 1; m_game = game; }
-    std::vector<UIRect*>& GetItems() { return m_items; } // 2026-12-24 (iteration 346): name ours; inferred from the inline sites of GameScreen11A4::LoadLayout
+    // 2026-12-24 (iteration 348): name ours; inferred from GameScreen11A4::LoadLayout: ten calls of a member around UIRect::Disable, with no other accessor in
+    // the function, give the original's inline choice and load order. It replaces GetItems (iteration 346). Previous lines: commit 136fa465.
+    void DisableItem(int item) { m_items[item]->Disable(); }
     int m_state;                       // 0x04: 1 once Setup has run
     int m_selected;                    // 0x08
     Game* m_game;                  // 0x0c

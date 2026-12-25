@@ -111,15 +111,13 @@ ConfigKey g_graphicsMenuKeys[50] = {   // 0x4f6e18
 // FUNCTION: RALLYTROPHY 0x4295c0
 void UIRect::SetTopLeft(Vec2 p)
 {
-    left = p.x;
-    top = p.y;
+    topLeft = p;
 }
 
 // FUNCTION: RALLYTROPHY 0x4295d0
 void UIRect::SetBottomRight(Vec2 p)
 {
-    right = p.x;
-    bottom = p.y;
+    bottomRight = p;
 }
 
 // FUNCTION: RALLYTROPHY 0x4295f0

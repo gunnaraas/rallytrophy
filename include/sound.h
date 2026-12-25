@@ -90,8 +90,6 @@ extern "C" __declspec(dllimport) int __stdcall BinkSetSoundSystem(void* open, un
 extern "C" int SoundStaticInitializer();   // 0x4a4ae0: registers the AIL_shutdown exit handler
 struct SoundSource;
 // 2026-12-24 (iteration 343): g_priorityBias is declared in its only user, src/sound.cpp.
-extern int g_audibleSourceCount;     // number of sources in DAT_00569e74 [0x569e70]
-extern SoundSource* g_audibleSources[]; // audible 3D sources sorted by priority [0x569e74]
 // 2026-12-24 (iteration 344): g_speakerTypes and g_speechFiles are only used where they are defined (src/sound.cpp). Previous lines: commit 8124cf5a.
 
 // A 3D sound provider offered by Miles (8 bytes; m_devices[0] is "No Sound").

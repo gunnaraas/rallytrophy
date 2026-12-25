@@ -153,6 +153,9 @@ public:
     Sprite* carNo;                     // 0x234: car_no.tga item
     // 2026-12-16 (iteration 246): was `int unk238;` (Start's player index; Layout prints "%s %i: %s" with it)
     int player;                        // 0x238: the player choosing a car (Start)
+    // 2026-12-24 (iteration 348): name ours; inferred from RefreshUnits (0x423b90): the loop's end condition is one inline call, which leaves _Eos a call in
+    // the last assignment, as in the original.
+    int GetCount() const { return count; }
     int count;                         // 0x23c
     StageEntry* entries;               // 0x240
     int photoFadeStart;  // 0x244

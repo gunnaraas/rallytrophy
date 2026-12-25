@@ -27,16 +27,7 @@ public:
 #pragma comment(linker, "/alternatename:??0HudRectNew@@QAE@UHudPointOut@@VHudPoint@@@Z=??0A_Rect@@QAE@VHudPoint@@0@Z")
 #endif
 
-// The mouse-warp temporary: inline constructor and empty destructor.
-struct WarpPoint {
-    WarpPoint(float px, float py)
-    {
-        x = px;
-        y = py;
-    }
-    ~WarpPoint() {}
-    float x, y;
-};
+// 2026-12-24 (iteration 348): WarpPoint was the Vec2 (its constructor and empty destructor). Previous lines: commit 136fa465.
 
 // A std::string (same layout) whose _Grow (0x402980) and _Eos (0x402960) stay out of line, as in the original.
 // 2026-12-24 (iteration 336): PinnedString is retired: its three users have a real std::string (include/hit_rects.h). Previous lines: commit f36ec135.
