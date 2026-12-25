@@ -6,7 +6,6 @@
 #include "rallytrophy.h"
 #include "stage_base.h"
 #include "stage_zone_lookup.h"
-#include "nullstr.h"
 #include "debug_log.h"
 #include "animal_path.h"
 #include <string>

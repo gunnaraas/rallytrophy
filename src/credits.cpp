@@ -71,12 +71,12 @@ static inline void ClearInput()
 // DAT_005089b0[DAT_005089a8++].
 // The font string at 0x4f6940 is a guess (not read from rdata).
 // History: analysis/history/credits.md
-void __fastcall RunCredits(MenuGame* game)
+void __fastcall RunCredits(Game* game)
 {
     LoadCredits((int)game);
     BinkVideo* video = new BinkVideo("data/video/credits.bik", g_renderDevice, 0);
     video->EmptyStub();
-    WrappedGlyphFont* text = new WrappedGlyphFont(g_renderDevice, "data/global/fonts/mpfont32ariel", g_screenScaleX, g_screenScaleY);
+    WrappedGlyphFont* text = new WrappedGlyphFont(g_renderDevice, "data/global/fonts/mpfont32ariel", g_screenScale.x, g_screenScale.y);
     int done = 0;
     int first = 1;
     g_keyboardInput->ClearKeys();
@@ -119,8 +119,8 @@ void __fastcall RunCredits(MenuGame* game)
             double pos = head >= 25.0f ? head - 25.0f : head;
             int index = FloatToInt((float)floor(pos));
             double frac = (pos - floor(pos)) * -32.0;
-            float x = g_screenScaleX; x *= 128.0f;
-            float y = g_screenScaleY * frac;
+            float x = g_screenScale.x; x *= 128.0f;
+            float y = g_screenScale.y * frac;
             for (int n = 25; n != 0; n--) {
                 CreditLine* line = g_visibleCredits[index % 25];
                 if (line && line->text) {
@@ -130,7 +130,7 @@ void __fastcall RunCredits(MenuGame* game)
                     text->Print(g_renderDevice, x, y, s, 0, 1.0f, 1.0f);
                 }
                 index++;
-                float step = g_screenScaleY; step *= 32.0f;
+                float step = g_screenScale.y; step *= 32.0f;
                 y = step + y;
             }
             g_renderDevice->EndScene();

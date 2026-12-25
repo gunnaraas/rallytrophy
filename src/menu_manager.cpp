@@ -2,7 +2,6 @@
 // include/menu_manager.h.
 // Formerly src/unk_43c590.cpp.
 // Work groups: M1 (lifecycle, Setup, module-end stubs; prefix M1_), M2 (Release, dispatch), M3 (Frame), M4 (BuildRects).
-#include "nullstr.h"
 #include <string>
 #include "race.h"
 #include "net_session.h"
@@ -93,7 +92,7 @@ MenuManager::~MenuManager()
 // FUNCTION: RALLYTROPHY 0x43c770
 // The label loop spends VC6's inline budget through SetX (an inline call), which leaves exactly the first four string
 // assigns' _Eos calls out of line; SetY or plain stores for both move the cut.
-void MenuManager::Setup(MenuGame* game)
+void MenuManager::Setup(Game* game)
 {
     if (m_state) {
         return;
@@ -152,7 +151,7 @@ void MenuManager::ApplyDetailSettings(int arg)
 }
 
 // FUNCTION: RALLYTROPHY 0x43cb70
-int MenuManager::Run(MenuGame* game, NetRace* session)
+int MenuManager::Run(Game* game, NetRace* session)
 {
     net = session;
     Setup(game);
@@ -254,7 +253,7 @@ int MenuManager::Frame()
                 m_game->Play(0);
             }
         }
-        MenuGame* game = m_game;
+        Game* game = m_game;
         Vec2 scale = *game->GetScale();
         game->UpdateVideo();
         if (g_renderDevice->BeginScene()) {
@@ -262,10 +261,10 @@ int MenuManager::Frame()
             game->RenderVideo();
             game->DrawVideo(1);
             text->SetColorObj(Color(TextColors::title.value));
-            text->scaleX = g_screenScaleX * 2.0f;
-            text->scaleY = g_screenScaleY * 2.0f;
-            text->Print(g_renderDevice, M3_titleX * g_screenScaleX, M3_titleY * g_screenScaleY, GetText(0x2c), 0, 1.0f, 1.0f);
-            text->SetScale(g_screenScaleX, g_screenScaleY);
+            text->scaleX = g_screenScale.x * 2.0f;
+            text->scaleY = g_screenScale.y * 2.0f;
+            text->Print(g_renderDevice, M3_titleX * g_screenScale.x, M3_titleY * g_screenScale.y, GetText(0x2c), 0, 1.0f, 1.0f);
+            text->SetScale(g_screenScale.x, g_screenScale.y);
             for (int i = 0; i < 6; i++) {
                 int selected = (i == m_selected);
                 Color col;

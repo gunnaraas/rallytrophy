@@ -3,7 +3,6 @@
 // 2026-12-14 (iteration 175, type B): one TU with the former unk_4137c0.cpp (SceneSetup::FUN_004137c0 0x4137c0): its only caller in .text is inside this Stage body and FlareKeys 0x4f3000 is referenced only inside it
 // (iteration 174). Blocker removed: TextureLoader was defined twice (unk_4758b0.h, unk_474c50.h; the old source renamed one copy), now once in include/texture_loader.h. The raw-offset SceneSetup view of the
 // Stage stays a separate class (it does not redefine Stage). Appended at its address position (after StageScene::LoadEffect 0x410720..0x4110c0).
-#include "nullstr.h"
 #include <string>
 #include "race.h"
 #include "net_session.h"

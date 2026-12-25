@@ -5,7 +5,6 @@
 // Work groups: H4a (lifecycle, Setup, Release, Run, DrawFlag, module-end stubs; prefix H4a_), H4b (0x42c8e0),
 // H4c (0x42d710), H4d (0x42ddc0).
 #include <string>
-#include "nullstr.h"
 #include "race.h"
 #include "net_session.h"
 #include "rallytrophy.h"
@@ -29,6 +28,7 @@
 #include <string.h>
 #include <vector>
 #include "mouse_cursor.h"
+#include "screen_scale.h"
 
 // ---- Group H4a ----
 // The Game object as Setup reads it: the TrackSelectMenu (+0x3aec) count blocks (+0x148, 0x5e8 bytes each) and the
@@ -50,7 +50,7 @@
 // line, the last three inline) with six inline calls after the last text: the two Sprite::SetColor, the two existing TrackSelectMenu accessors and these
 // two (inferred, the names are ours). Previous lines: commit 8124cf5a.
 static inline void UploadTexture(Texture* texture) { texture->Upload(g_renderDevice); }
-static inline Sprite* GetFlagSprite(MenuGame* game) { return game->flags; }
+static inline Sprite* GetFlagSprite(Game* game) { return game->flags; }
 // Layout constants (the original reads each as a separate .rdata object: fld const; fmul scale).
 // 2026-12-24 (iteration 345): the constants of this file in the order the original has them in .rdata (0x4e15cc..0x4e1630). Previous lines: commit e4b59d99.
 static const float H4a_step = 42.0f;         // 0x4e15cc
@@ -144,7 +144,7 @@ GameScreen1E9C::~GameScreen1E9C()
 }
 
 // FUNCTION: RALLYTROPHY 0x42c400
-void GameScreen1E9C::Setup(MenuGame* game)
+void GameScreen1E9C::Setup(Game* game)
 {
     if (m_state) {
         return;
@@ -152,25 +152,27 @@ void GameScreen1E9C::Setup(MenuGame* game)
     mode = 0;
     m_game = game;
     m_state = 1;
-    float x = g_screenScaleX * 54.0f;
-    float y = g_screenScaleY * 166.0f;
+    float x = g_screenScale.x * 54.0f;
+    float y = g_screenScale.y * 166.0f;
     items[0].text = GetText(0xb1);
     items[0].x = x;
     items[0].y = y;
-    x = g_screenScaleX * 54.0f;
-    y += H4a_step * g_screenScaleY;
+    x = g_screenScale.x * 54.0f;
+    y += H4a_step * g_screenScale.y;
     items[1].text = GetText(0x29);
     items[1].x = x;
     items[1].y = y;
-    y += H4a_step * g_screenScaleY;
+    y += H4a_step * g_screenScale.y;
     items[2].text = GetText(0x1b);
     items[2].x = x;
     items[2].y = y;
-    y += H4a_step * g_screenScaleY;
+    y += H4a_step * g_screenScale.y;
     items[3].text = GetText(0x61);
     items[3].x = x;
     items[3].y = y;
-    y = H4a_backY * g_screenScaleY;
+    // fakematch: 2026-12-24 (iteration 347): the accessor in the back row only, as in LobbyScreen::Draw: with g_screenScale as one Vec2 the function
+    // needs one inline call site here; accessors in the rows above swap constant and scale (tools/reloccheck.py). What the site was is not known.
+    y = H4a_backY * GetScreenScaleY();
     items[4].text = GetText(0x18);
     items[4].x = x;
     items[4].y = y;
@@ -210,7 +212,7 @@ void GameScreen1E9C::Release()
 }
 
 // FUNCTION: RALLYTROPHY 0x42c8c0
-void GameScreen1E9C::Run(MenuGame* game)
+void GameScreen1E9C::Run(Game* game)
 {
     Setup(game);
     Frame();
@@ -285,7 +287,7 @@ int GameScreen1E9C::Frame()
                        (m_items[m_selected]->GetBottomRight().x - m_items[m_selected]->GetTopLeft().x) * 0.5f;
             float cy = m_items[m_selected]->GetTopLeft().y +
                        (m_items[m_selected]->GetBottomRight().y - m_items[m_selected]->GetTopLeft().y) * 0.5f;
-            SetCursorPos((int)(cx * g_screenScaleX), (int)(cy * g_screenScaleY));
+            SetCursorPos((int)(cx * g_screenScale.x), (int)(cy * g_screenScale.y));
         }
         int hit = HitTest(mouse, 0, 4);
         if (hit != -1 && !dy) {
@@ -354,17 +356,16 @@ int GameScreen1E9C::Frame()
                 break;
             }
         }
-        MenuGame* game = m_game;
-        game->UpdateVideo();
+        m_game->UpdateVideo();
         if (g_renderDevice->BeginScene()) {
             g_renderDevice->EnableLights(0);
-            game->DrawVideo(0);
+            m_game->DrawVideo(0);
             text->SetColorObj(Color(TextColors::title.value));
-            text->scaleX = g_screenScaleX * 2.0f;
-            text->scaleY = g_screenScaleY * 2.0f;
-            text->Print(g_renderDevice, H4b_titleX * g_screenScaleX, H4b_titleY * g_screenScaleY, GetText(0x2d), 0,
+            text->scaleX = g_screenScale.x * 2.0f;
+            text->scaleY = g_screenScale.y * 2.0f;
+            text->Print(g_renderDevice, H4b_titleX * g_screenScale.x, H4b_titleY * g_screenScale.y, GetText(0x2d), 0,
                         1.0f, 1.0f);
-            text->SetScale(g_screenScaleX, g_screenScaleY);
+            text->SetScale(g_screenScale.x, g_screenScale.y);
             DrawRanking();
             for (int i = 0; i < 5; i++) {
                 int selected = (i == m_selected);
@@ -372,12 +373,12 @@ int GameScreen1E9C::Frame()
                 col.value = selected ? TextColors::selected.value : TextColors::item.value;
                 float y = items[i].y;
                 float x = items[i].x;
-                text->color.value = col.value;
+                text->SetColorObj(col);
                 text->Print(g_renderDevice, x, y, items[i].text.c_str(), 0, 1.0f, 1.0f);
                 switch (i) {
                 case 0:
                     x = H4b_toggleX * s;
-                    DrawToggle(text, toggle, x, y, H4b_toggleW * g_screenScaleX, selected, mode, 0, 1);
+                    DrawToggle(text, toggle, x, y, H4b_toggleW * g_screenScale.x, selected, mode, 0, 1);
                     break;
                 case 1:
                     x = H4b_valueX * s;
@@ -386,7 +387,7 @@ int GameScreen1E9C::Frame()
                     str += "/";
                     _itoa(5, buf, 10);
                     str += buf;
-                    DrawSelector(text, &str, x, y, H4b_valueW * g_screenScaleX, selected, rally, 1, 5);
+                    DrawSelector(text, &str, x, y, H4b_valueW * g_screenScale.x, selected, rally, 1, 5);
                     break;
                 case 2:
                     x = H4b_valueX * s;
@@ -401,7 +402,7 @@ int GameScreen1E9C::Frame()
                         _itoa(stage, buf, 10);
                         str = buf;
                     }
-                    DrawSelector(text, &str, x, y, H4b_valueW * g_screenScaleX, selected, stage, 1,
+                    DrawSelector(text, &str, x, y, H4b_valueW * g_screenScale.x, selected, stage, 1,
                                  !mode ? numExpert[rally - 1] + 3 : numArcade[rally - 1]);
                     break;
                 case 3:
@@ -412,7 +413,7 @@ int GameScreen1E9C::Frame()
                         _itoa(carFilter, buf, 10);
                         str = buf;
                     }
-                    DrawSelector(text, &str, x, y, H4b_valueW * g_screenScaleX, selected, carFilter, 0, 22);
+                    DrawSelector(text, &str, x, y, H4b_valueW * g_screenScale.x, selected, carFilter, 0, 22);
                     break;
                 }
             }
@@ -527,42 +528,42 @@ void GameScreen1E9C::DrawRanking()
     char timeBuf[0x20];
     char buf[0x20];
     WrappedGlyphFont* text = m_game->rankText; // 2026-12-15 (iteration 241): was `((GameView*)m_game)->rankText` (MenuGame names 0x1390bc too)
-    pos[0].x = pos[3].x = H4D_X0 * g_screenScaleX;
+    pos[0].x = pos[3].x = H4D_X0 * g_screenScale.x;
     uv[0].x = uv[3].x = 0.0f;
     uv[0].y = uv[1].y = 0.0f;
     uv[1].x = uv[2].x = 1.0f;
     uv[2].y = uv[3].y = 1.0f;
-    pos[0].y = pos[1].y = H4D_Y0 * g_screenScaleY;
+    pos[0].y = pos[1].y = H4D_Y0 * g_screenScale.y;
     // 2026-12-24 (tools/linkcheck.py): operands in the original's order (its first load is the constant named second before). Previous lines: commit acb60c81.
-    pos[1].x = pos[2].x = (H4D_X0 + 1024.0f) * g_screenScaleX;
-    pos[2].y = pos[3].y = (H4D_Y0 + 512.0f) * g_screenScaleY;
+    pos[1].x = pos[2].x = (H4D_X0 + 1024.0f) * g_screenScale.x;
+    pos[2].y = pos[3].y = (H4D_Y0 + 512.0f) * g_screenScale.y;
     color = 0xffffffff;
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(box);`: commit f85f30c).
     g_renderDevice->SetMaterial(box);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(pos, uv, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad(pos, uv, color, 1.0f, 1.0f);
     text->SetColorObj(color);
-    float y = H4D_HEADY * g_screenScaleY;
-    float x = H4D_HEADX * g_screenScaleX;
+    float y = H4D_HEADY * g_screenScale.y;
+    float x = H4D_HEADX * g_screenScale.x;
     text->Printf(g_renderDevice, x, y, GetText(0x95));
-    x = H4D_COLCLASS * g_screenScaleX;
+    x = H4D_COLCLASS * g_screenScale.x;
     text->Printf(g_renderDevice, x, y, GetText(0x61));
-    x = H4D_COLTIME * g_screenScaleX;
+    x = H4D_COLTIME * g_screenScale.x;
     if (mode == 0) {
         text->Printf(g_renderDevice, x, y, GetText(0xb2));
     } else {
         text->Printf(g_renderDevice, x, y, GetText(0xb3));
     }
-    x = H4D_COLDATE * g_screenScaleX;
+    x = H4D_COLDATE * g_screenScale.x;
     text->Printf(g_renderDevice, x, y, GetText(0xb4));
-    x = H4D_TITLEX * g_screenScaleX;
-    y = H4D_RALLYY * g_screenScaleY;
+    x = H4D_TITLEX * g_screenScale.x;
+    y = H4D_RALLYY * g_screenScale.y;
     line = GetText(0x19);
     line += ": ";
     line += GetText(0xb4 + rally);
     text->Printf(g_renderDevice, x, y, line.c_str());
-    x = H4D_TITLEX * g_screenScaleX;
-    y = H4D_STAGEY * g_screenScaleY;
+    x = H4D_TITLEX * g_screenScale.x;
+    y = H4D_STAGEY * g_screenScale.y;
     line = GetText(0xf9);
     line += ": ";
     if (mode == 0) {
@@ -579,7 +580,7 @@ void GameScreen1E9C::DrawRanking()
     }
     color.value = TextColors::item.value;
     text->SetColorObj(color);
-    y = H4D_ROWY * g_screenScaleY;
+    y = H4D_ROWY * g_screenScale.y;
     // 2026-12-15 (iteration 241): the three record reads go through `((Game*)m_game)` (interim view cast: MenuGame (m_game) is a view of the Game; was `(GameView*)`).
     // 2026-12-16 (iteration 248): MenuGame is Game: the interim view cast is gone (`m_game->records`).
     for (int i = 0; i < 10; i++) {
@@ -593,28 +594,28 @@ void GameScreen1E9C::DrawRanking()
         } else {
             rec = m_game->records.GetRecordSkip3(rally - 1, numExpert[rally - 1] + stage - 1, i, n);
         }
-        x = H4D_COLRANK * g_screenScaleX;
+        x = H4D_COLRANK * g_screenScale.x;
         itoa(i + 1, buf, 10);
         text->Printf(g_renderDevice, x - text->GetWidth(buf, 0) * 0.5f, y, buf);
-        DrawFlag(H4D_COLFLAG * g_screenScaleX, y, (char)rec->nationality);
+        DrawFlag(H4D_COLFLAG * g_screenScale.x, y, (char)rec->GetNationality());
         text->SetScaleX(1.0f);
         float w = text->GetWidth(rec->name, 0);
         float k = (H4D_COLCLASS - H4D_COLNAME - 10.0f) / w;
         if (k > 1.0f) {
             k = 1.0f;
         }
-        text->SetScaleX(k * g_screenScaleX);
-        text->Printf(g_renderDevice, H4D_COLNAME * g_screenScaleX, y, rec->name);
-        text->SetScaleX(g_screenScaleX);
-        x = H4D_COLCLASS * g_screenScaleX;
-        text->Printf(g_renderDevice, x, y, GetText(rec->carModel + 0x138));
-        x = (H4D_COLTIME + 73.0f) * g_screenScaleX;
+        text->SetScaleX(k * g_screenScale.x);
+        text->Printf(g_renderDevice, H4D_COLNAME * g_screenScale.x, y, rec->name);
+        text->SetScaleX(g_screenScale.x);
+        x = H4D_COLCLASS * g_screenScale.x;
+        text->Printf(g_renderDevice, x, y, GetText(rec->GetCarModel() + 0x138));
+        x = (H4D_COLTIME + 73.0f) * g_screenScale.x;
         FormatTime((mode != 1 && stage > 3) ? rec->splits[10] : rec->time, timeBuf);
-        text->Printf(g_renderDevice, x - text->GetWidth(timeBuf, 0) * g_screenScaleX * 0.5f, y, timeBuf);
-        x = (H4D_COLDATE + 64.0f) * g_screenScaleX;
+        text->Printf(g_renderDevice, x - text->GetWidth(timeBuf, 0) * g_screenScale.x * 0.5f, y, timeBuf);
+        x = (H4D_COLDATE + 64.0f) * g_screenScale.x;
         GetDateFormatA(0x400, 0, (SYSTEMTIME*)rec->date, NULL, timeBuf, 0x20);
-        text->Printf(g_renderDevice, x - text->GetWidth(timeBuf, 0) * g_screenScaleX * 0.5f, y, timeBuf);
-        y += H4D_ROWSTEP * g_screenScaleY;
+        text->Printf(g_renderDevice, x - text->GetWidth(timeBuf, 0) * g_screenScale.x * 0.5f, y, timeBuf);
+        y += H4D_ROWSTEP * g_screenScale.y;
     }
 }
 
@@ -633,8 +634,8 @@ void GameScreen1E9C::DrawFlag(float x, float y, int flag)
     uv[2].y = uv[3].y = (row + 1.0f) * 0.0625f;
     pos[0].x = pos[3].x = x;
     pos[0].y = pos[1].y = y;
-    pos[2].x = pos[1].x = g_screenScaleX * 32.0f + x;
-    pos[2].y = pos[3].y = g_screenScaleY * 16.0f + y;
+    pos[2].x = pos[1].x = g_screenScale.x * 32.0f + x;
+    pos[2].y = pos[3].y = g_screenScale.y * 16.0f + y;
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(flags);`: commit f85f30c).
     g_renderDevice->SetMaterial(flags);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(pos, uv, color, 1.0f, 1.0f);`: commit f85f30c).

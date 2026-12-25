@@ -3,7 +3,6 @@
 // static thunks), I (LoadDriver 0x455070) and J (wipers 0x455ec0, rain 0x4560a0); file-local helpers carry the
 // group prefix.
 // Formerly src/unk_452b20.cpp.
-#include "nullstr.h"
 #include <string>
 #include "race.h"
 #include "net_session.h"

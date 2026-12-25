@@ -1,0 +1,307 @@
+2026-12-24 (iteration 347): lead, not applied: UIRect is two Vec2 corners, and GetTopLeft / GetBottomRight are inline members.
+Evidence: with this patch 0x4243d0 / 0x4243f0 (as COMDATs), the constructor, Contains, SetTopLeft / SetBottomRight and every caller stay exact but
+three, and in those the steering goes away:
+- GameScreen1E9C::Frame 0x42c8e0: exact on the two float scales without ClearInput, LimitTo and their fakematch (plain writes, GetKeyPressed,
+  GetQuitRequested); with g_screenScale as one Vec2 (this patch's base) 4 bytes differ.
+- SlotMenu::Frame 0x44ed90: 1 byte (operand order of `[ecx+edi]` in the _Eos of `text += c`); C_WarpPoint and the mixed .text / GetText() fakematch are
+  gone (`Vec2 warp`). No count of extra symbols 1..63 settles it.
+- GameScreen11A4::LoadLayout 0x4286d0: its stand-in must go too. With the getters inline and twelve plain push_back it is exact with
+  `void EnableItem(int i, int on) { m_items[i]->SetEnabled(on); }` in MenuScreen for the eleven SetEnabled(0) and IsArcadeMode() (include/game_state.h).
+--- a/include/menu_screen.h
++++ b/include/menu_screen.h
+@@ -10,13 +10,14 @@
+ public:
+     UIRect(Vec2 topLeft, Vec2 bottomRight);  // 0x4390a0 (out of line, 2026-12-24, iteration 343: src/unk_439080.cpp)
+     ~UIRect();                                     // 0x48e660 (empty, called out of line)
+-    Vec2 GetTopLeft();                         // 0x4243d0 (returns through a hidden pointer)
+-    Vec2 GetBottomRight();                     // 0x4243f0
++    Vec2 GetTopLeft() { return topLeft; } // 0x4243d0 (returns through a hidden pointer)
++    Vec2 GetBottomRight() { return bottomRight; } // 0x4243f0
+     int Contains(Vec2 point);                  // 0x4390d0: point in screen pixels
+     void SetTopLeft(Vec2 point);               // 0x4295c0
+     void SetBottomRight(Vec2 point);           // 0x4295d0
+     void SetEnabled(int on) { enabled = on; }
+-    float left, top, right, bottom;
++    Vec2 topLeft;
++    Vec2 bottomRight;
+     int enabled;
+ };
+ 
+--- a/src/control_menu.cpp
++++ b/src/control_menu.cpp
+@@ -430,19 +430,11 @@
+     ADD_HIT_RECT(rect, m_items, "DeadzoneLevelArrow2");
+ }
+ 
+-// 2026-12-24 (iteration 340): below Frame, which holds an unwind state around each call: VC6 drops the state when it has already
+-// compiled the callee and knows it cannot throw.
+ // FUNCTION: RALLYTROPHY 0x4243d0
+-Vec2 UIRect::GetTopLeft()
+-{
+-    return *(Vec2*)&left;
+-}
++// SYMBOL: ?GetTopLeft@UIRect@@QAE?AVVec2@@XZ
+ 
+ // FUNCTION: RALLYTROPHY 0x4243f0
+-Vec2 UIRect::GetBottomRight()
+-{
+-    return *(Vec2*)&right;
+-}
++// SYMBOL: ?GetBottomRight@UIRect@@QAE?AVVec2@@XZ
+ 
+ // Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
+ // 2026-12-24 (iteration 343): MenuScreen8DC::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).
+--- a/src/graphics_menu.cpp
++++ b/src/graphics_menu.cpp
+@@ -113,15 +113,13 @@
+ // FUNCTION: RALLYTROPHY 0x4295c0
+ void UIRect::SetTopLeft(Vec2 p)
+ {
+-    left = p.x;
+-    top = p.y;
++    topLeft = p;
+ }
+ 
+ // FUNCTION: RALLYTROPHY 0x4295d0
+ void UIRect::SetBottomRight(Vec2 p)
+ {
+-    right = p.x;
+-    bottom = p.y;
++    bottomRight = p;
+ }
+ 
+ // FUNCTION: RALLYTROPHY 0x4295f0
+--- a/src/ui_rect.cpp
++++ b/src/ui_rect.cpp
+@@ -39,10 +39,8 @@
+ // SYMBOL: ??0UIRect@@QAE@VVec2@@0@Z
+ UIRect::UIRect(Vec2 topLeft, Vec2 bottomRight)
+ {
+-    left = topLeft.x;
+-    top = topLeft.y;
+-    right = bottomRight.x;
+-    bottom = bottomRight.y;
++    this->topLeft = topLeft;
++    this->bottomRight = bottomRight;
+     enabled = 1;
+ }
+ 
+@@ -51,7 +49,7 @@
+ {
+     point.x *= 1024.0f / (float)g_renderDevice->m_width;
+     point.y *= 768.0f / (float)g_renderDevice->m_height;
+-    if (point.x <= left || point.y <= top || point.x >= right || point.y >= bottom)
++    if (point.x <= topLeft.x || point.y <= topLeft.y || point.x >= bottomRight.x || point.y >= bottomRight.y)
+         return 0;
+     return 1;
+ }
+--- a/src/slot_menu.cpp
++++ b/src/slot_menu.cpp
+@@ -129,15 +129,6 @@
+ // };
+ // 2026-12-24 (iteration 340): C_Profile was the SaveGame (include/unk_44d260.h). Previous lines: commit a8c87605.
+ // The mouse-warp temporary: inline constructor and empty destructor (see FA2_Point in replay_menu.cpp).
+-struct C_WarpPoint {
+-    C_WarpPoint(float px, float py)
+-    {
+-        x = px;
+-        y = py;
+-    }
+-    ~C_WarpPoint() {}
+-    float x, y;
+-};
+ 
+ // 2026-12-24 (iteration 340): the std::string stand-in C_Str (hand-expanded assign, erase, resize and append) is gone: std::string with the
+ // accessors of include/input_state.h gives the original's calls. Previous lines: commit 1742f9c1.
+@@ -216,10 +207,11 @@
+                 float cy = m_items[2]->GetTopLeft().y +
+                            (m_items[2]->GetBottomRight().y - m_items[2]->GetTopLeft().y) * 0.5f;
+                 // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+-                g_mouseInput->SetPosition((Vec2*)&C_WarpPoint(cx * sx, cy * sy));
++                Vec2 warp(cx * sx, cy * sy);
++                g_mouseInput->SetPosition(&warp);
+             } else if (m_selected >= 2 && m_selected <= 9) {
+                 if (editing) {
+-                    if (labels[m_selected].GetText().length() > 0) {
++                    if (labels[m_selected].text.length() > 0) {
+                         int ok = 0;
+                         if (records[m_selected - 2].kind > 0) {
+                             ok = m_game->RunConfirmDialog(this);
+@@ -227,7 +219,7 @@
+                             ok = 1;
+                         }
+                         if (ok) {
+-                            strcpy(records[m_selected - 2].name, labels[m_selected].GetText().c_str());
++                            strcpy(records[m_selected - 2].name, labels[m_selected].text.c_str());
+                             m_game->GetSave()->SetName(records[m_selected - 2].name);
+                             m_game->GetSave()->SaveSlot(m_selected - 2);
+                             RefreshSlots();
+@@ -239,7 +231,7 @@
+                     }
+                 } else {
+                     editing = 1;
+-                    saved = labels[m_selected].GetText();
++                    saved = labels[m_selected].text;
+                     if (records[m_selected - 2].kind == 0) {
+                         labels[m_selected].text.resize(0);
+                     }
+@@ -277,7 +269,8 @@
+             float cy = m_items[m_selected]->GetTopLeft().y +
+                        (m_items[m_selected]->GetBottomRight().y - m_items[m_selected]->GetTopLeft().y) * 0.5f;
+             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+-            g_mouseInput->SetPosition((Vec2*)&C_WarpPoint(cx * sx, cy * sy));
++            Vec2 warp(cx * sx, cy * sy);
++                g_mouseInput->SetPosition(&warp);
+         }
+         if (GetLeftPressed()) {
+             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+@@ -294,12 +287,13 @@
+                 float cy = m_items[2]->GetTopLeft().y +
+                            (m_items[2]->GetBottomRight().y - m_items[2]->GetTopLeft().y) * 0.5f;
+                 // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+-                g_mouseInput->SetPosition((Vec2*)&C_WarpPoint(cx * sx, cy * sy));
++                Vec2 warp(cx * sx, cy * sy);
++                g_mouseInput->SetPosition(&warp);
+             }
+             hit = HitTest(mouse, 2, 9);
+             if (hit != -1) {
+                 if (editing) {
+-                    if (labels[m_selected].GetText().length() > 0) {
++                    if (labels[m_selected].text.length() > 0) {
+                         int ok = 0;
+                         if (records[m_selected - 2].kind > 0) {
+                             ok = m_game->RunConfirmDialog(this);
+@@ -307,7 +301,7 @@
+                             ok = 1;
+                         }
+                         if (ok) {
+-                            strcpy(records[m_selected - 2].name, labels[m_selected].GetText().c_str());
++                            strcpy(records[m_selected - 2].name, labels[m_selected].text.c_str());
+                             m_game->GetSave()->SaveSlot(hit - 2);
+                             RefreshSlots();
+                             editing = 0;
+@@ -318,7 +312,7 @@
+                     }
+                 } else {
+                     editing = 1;
+-                    saved = labels[m_selected].GetText();
++                    saved = labels[m_selected].text;
+                     if (records[m_selected - 2].kind == 0) {
+                         labels[m_selected].text.resize(0);
+                     }
+@@ -328,7 +322,7 @@
+         if (editing && g_renderDevice->m_charCount > 0) {
+             char c = g_renderDevice->ReadChar();
+             if (c == 8) {
+-                int n = (int)labels[m_selected].GetText().length() - 1;
++                int n = (int)labels[m_selected].text.length() - 1;
+                 if (n >= 0) {
+                     labels[m_selected].text.resize(n);
+                 }
+@@ -355,9 +349,9 @@
+         SetLeftPressed(0);
+         SetRightPressed(0);
+     }
+-    g_renderDevice->SetTextInput(0);
++    g_renderDevice->m_textInput = 0;
+     int r = m_selected;
+-    if (done || GetQuitRequested()) {
++    if (done || g_quitRequested) {
+         r = -1;
+         m_game->Play(2);
+     }
+--- a/src/high_score_menu.cpp
++++ b/src/high_score_menu.cpp
+@@ -30,6 +30,7 @@
+ #include <vector>
+ #include "mouse_cursor.h"
+ #include "screen_scale.h"
++#include "input_state.h"
+ 
+ // ---- Group H4a ----
+ // The Game object as Setup reads it: the TrackSelectMenu (+0x3aec) count blocks (+0x148, 0x5e8 bytes each) and the
+@@ -242,7 +243,9 @@
+         mouse = MouseState::cursor;
+         if (first) {
+             first = 0;
+-            ClearInput();
++            g_keyboardInput->ClearKeys();
++            g_leftButtonPressed = 0;
++            g_rightButtonPressed = 0;
+             int hit = HitTest(mouse, 0, 3);
+             if (hit != -1) {
+                 m_selected = hit;
+@@ -255,22 +258,22 @@
+         wait = 0;
+         int dx = 0;
+         int dy = 0;
+-        if (g_keyPressed[VK_ESCAPE]) {
++        if (GetKeyPressed(VK_ESCAPE)) {
+             done = 1;
+             continue;
+         }
+-        if (g_keyPressed[VK_RETURN] && m_selected == 4) {
++        if (GetKeyPressed(VK_RETURN) && m_selected == 4) {
+             done = 1;
+             continue;
+         }
+-        if (g_keyPressed[VK_DOWN]) {
++        if (GetKeyPressed(VK_DOWN)) {
+             dy = 1;
+-        } else if (g_keyPressed[VK_UP]) {
++        } else if (GetKeyPressed(VK_UP)) {
+             dy = -1;
+         }
+-        if (g_keyPressed[VK_RIGHT]) {
++        if (GetKeyPressed(VK_RIGHT)) {
+             dx = 1;
+-        } else if (g_keyPressed[VK_LEFT]) {
++        } else if (GetKeyPressed(VK_LEFT)) {
+             dx = -1;
+         }
+         m_selected += dy;
+@@ -297,7 +300,7 @@
+             }
+             m_selected = hit;
+         }
+-        if (g_leftButtonPressed) {
++        if (GetLeftPressed()) {
+             Vec2 click = MouseState::cursor;
+             // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
+             m_items[6]->Contains(*g_mouseInput->GetPosition());
+@@ -340,9 +343,13 @@
+             case 1:
+                 AdjustValue(&rally, dx, 1, 5);
+                 if (!mode) {
+-                    LimitTo(stage, numExpert[rally - 1] + 3);
++                    if (numExpert[rally - 1] + 3 < stage) {
++                        stage = numExpert[rally - 1] + 3;
++                    }
+                 } else {
+-                    LimitTo(stage, numArcade[rally - 1]);
++                    if (numArcade[rally - 1] < stage) {
++                        stage = numArcade[rally - 1];
++                    }
+                 }
+                 break;
+             case 2:
+@@ -424,7 +431,9 @@
+             g_renderDevice->EndScene();
+             g_renderDevice->Present();
+         }
+-        ClearInput();
++        g_keyboardInput->ClearKeys();
++            g_leftButtonPressed = 0;
++            g_rightButtonPressed = 0;
+     }
+     int r = m_selected;
+     if (mode) {
+@@ -432,7 +441,7 @@
+     } else {
+         value0 = stage;
+     }
+-    if (done || g_quitRequested) {
++    if (done || GetQuitRequested()) {
+         r = -1;
+         m_game->Play(2);
+     }

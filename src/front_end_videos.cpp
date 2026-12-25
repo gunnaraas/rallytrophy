@@ -109,13 +109,13 @@ void Game::ShowCountryVideo(int n)
     image->SetBlend(5, 6);
     WrappedGlyphFont* smallFont = smallText;
     WrappedGlyphFont* bigFont = text1390c0;
-    smallFont->SetScale(g_screenScaleX, g_screenScaleY);
-    bigFont->SetScale(g_screenScaleX, g_screenScaleY);
+    smallFont->SetScale(g_screenScale.x, g_screenScale.y);
+    bigFont->SetScale(g_screenScale.x, g_screenScale.y);
     smallFont->color.value = 0xffffffff;
     bigFont->color.value = 0xff000000;
     bigFont->wrapping = 1;
-    bigFont->wrapLineHeight = bigFont->lineHeight * g_screenScaleY;
-    bigFont->wrapWidth = g_screenScaleX * 780.0f;
+    bigFont->wrapLineHeight = bigFont->lineHeight * g_screenScale.y;
+    bigFont->wrapWidth = g_screenScale.x * 780.0f;
     int skip = 0;
     int first = 1;
     g_renderDevice->SetRenderState(RS_CULL_MODE, CULL_COUNTERCLOCKWISE);
@@ -124,13 +124,13 @@ void Game::ShowCountryVideo(int n)
     g_renderDevice->SetDepthFunc(DEPTH_ALWAYS);
     const char* caption1 = GetText(n + 0xb4);
     const char* caption2 = GetText(n + 0xb9);
-    float x1 = g_screenScaleX * 512.0f - smallFont->GetWidth(caption1, 0) * 0.5f;
-    float y1 = g_screenScaleY * 414.0f;
-    float x2 = g_screenScaleX * 122.0f;
+    float x1 = g_screenScale.x * 512.0f - smallFont->GetWidth(caption1, 0) * 0.5f;
+    float y1 = g_screenScale.y * 414.0f;
+    float x2 = g_screenScale.x * 122.0f;
     float y2;
     // fakematch: 2026-12-24 (iteration 341): the volatile store keeps the loop's first argument push behind it. `float y2 = ...;` issues the push
     // seven instructions earlier (21 bytes; 15 forms tried).
-    *(volatile float*)&y2 = g_screenScaleY * 465.0f;
+    *(volatile float*)&y2 = g_screenScale.y * 465.0f;
     while (PumpMessages(0) && !skip) {
         g_game->Update();             // 2026-12-15 (iteration 241): was `DAT_0056b0c8->FUN_00432c00();`
         if (first) {
@@ -151,7 +151,7 @@ void Game::ShowCountryVideo(int n)
             smallFont->Print(g_renderDevice, x1, y1, caption1, 0, 1.0f, 1.0f);
             int width = g_renderDevice->m_width;
             smallFont->Print(g_renderDevice, width * 0.5f - smallFont->GetWidth(GetText(0x117), 0) * 0.5f,
-                         g_screenScaleY * 710.0f, GetText(0x117), 0, 1.0f, 1.0f);
+                         g_screenScale.y * 710.0f, GetText(0x117), 0, 1.0f, 1.0f);
             bigFont->Print(g_renderDevice, x2, y2, caption2, 0, 1.0f, 1.0f);
             g_renderDevice->EndScene();
             g_renderDevice->Present();

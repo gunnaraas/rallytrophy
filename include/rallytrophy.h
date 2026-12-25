@@ -745,7 +745,7 @@ void AutoDetectDetail(void);
 int RunSetup(HINSTANCE instance);  /* setup dialog: 1 OK, -1 no 3D device */
 bool OpenWindowAndCreateSubsystems(HINSTANCE instance); /* opens the display mode and creates subsystems */
 extern HWND g_gameWindow;          /* game window */  // 0x56b0cc
-extern float g_screenScaleX, g_screenScaleY; /* screen size relative to 1024x768 */  // 0x56aea8, 0x56aeac
+extern class Vec2 g_screenScale; /* screen size relative to 1024x768 */  // 0x56aea8
 // 2026-12-24 (iteration 343): g_sampleRates and g_voiceCounts too.
 void LoadLanguageTexts(int language);
 

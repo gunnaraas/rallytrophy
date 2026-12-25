@@ -1,6 +1,5 @@
 // Module 1 of 0x420490-0x4243af: body helpers, StageScreen screen helpers, STL stubs. Types: include/car_select_menu.h.
 // Formerly src/unk_420490.cpp.
-#include "nullstr.h"
 #include <string>
 #include "race.h"
 #include "net_session.h"
@@ -141,7 +140,7 @@ extern const char* __cdecl GetText(int id);              // string-table lookup
 // 2026-12-24 (iteration 340): Layout uses std::string and the input and font accessors (the stand-in StagePathText: commit 14e29c31).
 
 // FUNCTION: RALLYTROPHY 0x4208c0
-void StageScreen::Setup(MenuGame* game)
+void StageScreen::Setup(Game* game)
 {
     if (m_state) {
         return;
@@ -212,129 +211,121 @@ ConfigKey g_carInfoKeys[11] = {   // 0x4f6078
 };
 
 // FUNCTION: RALLYTROPHY 0x420db0
-// Every string is the real std::string (dir/path locals, entry fields via a std::string cast); VC6's own inline
-// budget
-// then gives the original's mix. The prologue loop is `int i = 0; if (i < n) { e = entries; do {...} while (e++,
-// ++i < n); }`.
+// 2026-12-24 (iteration 348): plain for loops, `entries[i]` and no second path.c_str() (a fakematch line): exact. Previous lines: commit 136fa465.
 // History: analysis/history/car_select_menu.md
 void StageScreen::LoadCars()
 {
-    int n = count;
-    entries = new StageEntry[n];
-    for (int k = 0; k < n; k++) {
+    entries = new StageEntry[count];
+    for (int k = 0; k < count; k++) {
         entries[k].h0 = 0;
         entries[k].h1 = 0;
     }
-    int i = 0;
-    if (i < n) {
-        StageEntry* e = entries;
-        do {
-            Config ini;
-            ini.Define(g_carInfoKeys, 0xb);
-            char num[32]; // 32 again once e is stack-resident (the 2026-11-11 +4 padding compensated for e in a register)
-            char buf[256];
-            _itoa(i + 1, num, 10);
-            std::string dir("data/cars/car_");
-            dir += num;
-            std::string path(dir);
-            path += "/info.ini";
-            ini.Load(path.c_str(), true, false, 0);
-            path.c_str(); // fakematch: a second c_str() expansion (no code) gives the Weight append its `lea [n+len]` operand order
+    for (int i = 0; i < count; i++) {
+        StageEntry* e = &entries[i];
+        Config ini;
+        ini.Define(g_carInfoKeys, 0xb);
+        char num[32]; // 32 again once e is stack-resident (the 2026-11-11 +4 padding compensated for e in a register)
+        char buf[256];
+        _itoa(i + 1, num, 10);
+        std::string dir("data/cars/car_");
+        dir += num;
+        std::string path(dir);
+        path += "/info.ini";
+        ini.Load(path.c_str(), true, false, 0);
 
-            // 2026-12-17 (iteration 262): StageEntry's strings are real std::string members (include/unk_420490.h), so the fields are
-            // assigned directly; was the S(f) cast view `*(std::string*)&e->f` of the StrT / OutStr / FullStr stand-ins. Bytes
-            // unchanged (all 22 functions of the file, StageEntry's constructor and destructor included). Old lines:
+        // 2026-12-17 (iteration 262): StageEntry's strings are real std::string members (include/unk_420490.h), so the fields are
+        // assigned directly; was the S(f) cast view `*(std::string*)&e->f` of the StrT / OutStr / FullStr stand-ins. Bytes
+        // unchanged (all 22 functions of the file, StageEntry's constructor and destructor included). Old lines:
 #if 0
 #define S(f) (*(std::string*)&e->f)
-            S(s0) = ini.GetStr("Name");
-            S(s1) = ini.GetStr("FullName");
-            _itoa(ini.Find("Year"), buf, 10);
-            S(s2) = buf;
-            _itoa(ini.Find("EngineCyl"), buf, 10);
-            S(s3) = buf;
-            S(s3) += GetText(0x6f);
-            S(s3) += " ";
-            _itoa(ini.Find("EngineCC"), buf, 10);
-            S(s3) += buf;
-            S(s3) += GetText(0x70);
-            _itoa(ini.Find("Power"), buf, 10);
-            S(s4) = buf;
-            S(s4) += " ";
-            S(s4) += GetText(0x14);
-            if (ini.Find("Transmission") == 0) {
-                S(s5) = GetText(0x6d);
-            } else {
-                S(s5) = GetText(0x6e);
-            }
-            _itoa(ini.Find("Length"), buf, 10);
-            S(a) = buf;
-            S(a) += " mm";
-            _itoa(ini.Find("Width"), buf, 10);
-            S(b) = buf;
-            S(b) += " mm";
-            _itoa(ini.Find("Height"), buf, 10);
-            S(c) = buf;
-            S(c) += " mm";
-            _itoa(ini.Find("Weight"), buf, 10);
-            S(d) = buf;
-            S(d) += " Kg";
+        S(s0) = ini.GetStr("Name");
+        S(s1) = ini.GetStr("FullName");
+        _itoa(ini.Find("Year"), buf, 10);
+        S(s2) = buf;
+        _itoa(ini.Find("EngineCyl"), buf, 10);
+        S(s3) = buf;
+        S(s3) += GetText(0x6f);
+        S(s3) += " ";
+        _itoa(ini.Find("EngineCC"), buf, 10);
+        S(s3) += buf;
+        S(s3) += GetText(0x70);
+        _itoa(ini.Find("Power"), buf, 10);
+        S(s4) = buf;
+        S(s4) += " ";
+        S(s4) += GetText(0x14);
+        if (ini.Find("Transmission") == 0) {
+            S(s5) = GetText(0x6d);
+        } else {
+            S(s5) = GetText(0x6e);
+        }
+        _itoa(ini.Find("Length"), buf, 10);
+        S(a) = buf;
+        S(a) += " mm";
+        _itoa(ini.Find("Width"), buf, 10);
+        S(b) = buf;
+        S(b) += " mm";
+        _itoa(ini.Find("Height"), buf, 10);
+        S(c) = buf;
+        S(c) += " mm";
+        _itoa(ini.Find("Weight"), buf, 10);
+        S(d) = buf;
+        S(d) += " Kg";
 #undef S
 #endif
-            e->s0 = ini.GetString("Name");
-            e->s1 = ini.GetString("FullName");
-            _itoa(ini.GetInt("Year"), buf, 10);
-            e->s2 = buf;
-            _itoa(ini.GetInt("EngineCyl"), buf, 10);
-            e->s3 = buf;
-            e->s3 += GetText(0x6f);
-            e->s3 += " ";
-            _itoa(ini.GetInt("EngineCC"), buf, 10);
-            e->s3 += buf;
-            e->s3 += GetText(0x70);
-            _itoa(ini.GetInt("Power"), buf, 10);
-            e->s4 = buf;
-            e->s4 += " ";
-            e->s4 += GetText(0x14);
-            if (ini.GetInt("Transmission") == 0) {
-                e->s5 = GetText(0x6d);
-            } else {
-                e->s5 = GetText(0x6e);
-            }
-            _itoa(ini.GetInt("Length"), buf, 10);
-            e->a = buf;
-            e->a += " mm";
-            _itoa(ini.GetInt("Width"), buf, 10);
-            e->b = buf;
-            e->b += " mm";
-            _itoa(ini.GetInt("Height"), buf, 10);
-            e->c = buf;
-            e->c += " mm";
-            _itoa(ini.GetInt("Weight"), buf, 10);
-            e->d = buf;
-            e->d += " Kg";
-            e->h0 = new Sprite;
-            path = dir + "/InfoPhotoWire.tga";
-            e->h0->texture = new Texture(path.c_str(), 0x841, 0);
-            e->h0->texture->Upload(g_renderDevice);
-            path = dir + "/InfoPhotoFull.tga";
-            e->h0->texture2 = new Texture(path.c_str(), 0x841, 0);
-            e->h0->texture2->Upload(g_renderDevice);
-            Sprite* wire = e->h0;
-            Sprite::SetColor(wire->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
-            Sprite::SetColor(wire->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
-            Sprite::SetColor(wire->ambient, 0.0f, 0.0f, 0.0f, 0.0f);
-            wire->effect = 0x10;
-            wire->flags = 2;
-            wire->srcBlend = 5;
-            wire->destBlend = 6;
-            wire->materialSources = 0xf;
-            Sprite::SetColor(wire->specular, 0.0f, 0.0f, 0.0f, 0.0f);
-            e->h1 = new Sprite;
-            path = dir + "/carbook.tga";
-            e->h1->texture = new Texture(path.c_str(), 0x841, 0);
-            e->h1->texture->Upload(g_renderDevice);
-            SetItem(e->h1);
-        } while (e++, ++i < n);
+        e->s0 = ini.GetString("Name");
+        e->s1 = ini.GetString("FullName");
+        _itoa(ini.GetInt("Year"), buf, 10);
+        e->s2 = buf;
+        _itoa(ini.GetInt("EngineCyl"), buf, 10);
+        e->s3 = buf;
+        e->s3 += GetText(0x6f);
+        e->s3 += " ";
+        _itoa(ini.GetInt("EngineCC"), buf, 10);
+        e->s3 += buf;
+        e->s3 += GetText(0x70);
+        _itoa(ini.GetInt("Power"), buf, 10);
+        e->s4 = buf;
+        e->s4 += " ";
+        e->s4 += GetText(0x14);
+        if (ini.GetInt("Transmission") == 0) {
+            e->s5 = GetText(0x6d);
+        } else {
+            e->s5 = GetText(0x6e);
+        }
+        _itoa(ini.GetInt("Length"), buf, 10);
+        e->a = buf;
+        e->a += " mm";
+        _itoa(ini.GetInt("Width"), buf, 10);
+        e->b = buf;
+        e->b += " mm";
+        _itoa(ini.GetInt("Height"), buf, 10);
+        e->c = buf;
+        e->c += " mm";
+        _itoa(ini.GetInt("Weight"), buf, 10);
+        e->d = buf;
+        e->d += " Kg";
+        e->h0 = new Sprite;
+        Sprite* wire = e->h0;
+        path = dir + "/InfoPhotoWire.tga";
+        wire->texture = new Texture(path.c_str(), 0x841, 0);
+        wire->texture->Upload(g_renderDevice);
+        path = dir + "/InfoPhotoFull.tga";
+        wire->texture2 = new Texture(path.c_str(), 0x841, 0);
+        wire->texture2->Upload(g_renderDevice);
+        Sprite::SetColor(wire->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
+        Sprite::SetColor(wire->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
+        Sprite::SetColor(wire->ambient, 0.0f, 0.0f, 0.0f, 0.0f);
+        wire->effect = 0x10;
+        wire->flags = 2;
+        wire->srcBlend = 5;
+        wire->destBlend = 6;
+        wire->materialSources = 0xf;
+        Sprite::SetColor(wire->specular, 0.0f, 0.0f, 0.0f, 0.0f);
+        e->h1 = new Sprite;
+        path = dir + "/carbook.tga";
+        e->h1->texture = new Texture(path.c_str(), 0x841, 0);
+        e->h1->texture->Upload(g_renderDevice);
+        SetItem(e->h1);
     }
     carBookNo = new Sprite;
     carBookNo->texture = new Texture("data/menu/carbook_no.tga", 0x841, 0);
@@ -418,7 +409,7 @@ extern int g_carOrder[];  // 0x4f6150
 // History: analysis/history/car_select_menu.md
 // 2026-12-16 (iteration 246): returns Layout()'s result (the original's tail is `call 0x421fa0; pop esi; pop ebp; ret 0xc`); was
 // `void StageScreen::Start(DWORD mask, int a, int b)` with `unk238 = a; unk248 = b; Setup((MenuGame*)mask);` and a plain `Layout();` at the end.
-int StageScreen::Start(MenuGame* game, int index, NetRace* race)
+int StageScreen::Start(Game* game, int index, NetRace* race)
 {
     player = index;
     net = race;
@@ -652,12 +643,12 @@ int StageScreen::Layout()
             g_renderDevice->EnableLights(0);
             m_game->Update();
             m_game->DrawVideo(0);
-            text->SetScaleX(g_screenScaleX + g_screenScaleX);
+            text->SetScaleX(g_screenScale.x + g_screenScale.x);
             text->SetColorObj(Color(TextColors::title.value));
-            text->SetScaleY(g_screenScaleY + g_screenScaleY);
-            text->Print(g_renderDevice, KTitleX * g_screenScaleX, KTitleY * g_screenScaleY, GetText(0x65), 0, 1.0f, 1.0f);
+            text->SetScaleY(g_screenScale.y + g_screenScale.y);
+            text->Print(g_renderDevice, KTitleX * g_screenScale.x, KTitleY * g_screenScale.y, GetText(0x65), 0, 1.0f, 1.0f);
             StageEntry* entry = &entries[list[carSel[0]].car];
-            text->SetScale(g_screenScaleX, g_screenScaleY);
+            text->SetScale(g_screenScale.x, g_screenScale.y);
             DrawPhoto(entry, avail);
             DrawBook(entry, avail);
             float y = K262 * sy;
@@ -787,11 +778,11 @@ int StageScreen::Layout()
                 text2->SetScaleY(ib);
             }
             if (g_options.playerCount > 1) {
-                text->SetScale(g_screenScaleX * 0.75f, g_screenScaleY * 0.75f);
+                text->SetScale(g_screenScale.x * 0.75f, g_screenScale.y * 0.75f);
                 text->SetColorObj(Color(0x99000000));
-                text->Printf(g_renderDevice, g_screenScaleX * 58.0f, g_screenScaleY * 184.0f, "%s %i: %s", GetText(0x94),
+                text->Printf(g_renderDevice, g_screenScale.x * 58.0f, g_screenScale.y * 184.0f, "%s %i: %s", GetText(0x94),
                              player + 1, g_options.playerNames[player]); // 2026-12-16 (iteration 246): was unk238 (twice)
-                text->SetScale(g_screenScaleX, g_screenScaleY);
+                text->SetScale(g_screenScale.x, g_screenScale.y);
             }
             g_game->DrawMenuFrame(1, 2, 0, 0, 1, -1.0f);
             g_game->DrawMenuFrame(4, 1, 0, 1, 1, -1.0f);
@@ -939,13 +930,13 @@ void StageScreen::DrawPhoto(StageEntry* e, int flag)
         FColor color(fade);
         // 2026-12-20 (iteration 278): h0 is a Sprite (previous line `DAT_0056b0ac->vf35((Sprite*)e->h0);`: commit d3332be).
         g_renderDevice->SetMaterial(e->h0);
-        pos[0].x = x = kPhotoX * g_screenScaleX;
-        pos[0].y = y = kPhotoY * g_screenScaleY;
-        c = (kPhotoX + 417.0f) * g_screenScaleX;
+        pos[0].x = x = kPhotoX * g_screenScale.x;
+        pos[0].y = y = kPhotoY * g_screenScale.y;
+        c = (kPhotoX + 417.0f) * g_screenScale.x;
         ic = *(int*)&c;
         pos[1].x = c; *(int*)&pos[2].x = ic;
         pos[1].y = y;
-        d = (kPhotoY + 256.0f) * g_screenScaleY;
+        d = (kPhotoY + 256.0f) * g_screenScale.y;
         id = *(int*)&d;
         pos[2].y = d; *(int*)&pos[3].y = id;
         pos[3].x = x;
@@ -957,13 +948,13 @@ void StageScreen::DrawPhoto(StageEntry* e, int flag)
         FColor color;
         // 2026-12-20 (iteration 278): carNo is a Sprite (previous line `DAT_0056b0ac->vf35((Sprite*)carNo);`: commit d3332be).
         g_renderDevice->SetMaterial(carNo);
-        pos[0].x = x = kPhotoX * g_screenScaleX;
-        pos[0].y = y = kPhotoY * g_screenScaleY;
-        c = (kPhotoX + 417.0f) * g_screenScaleX;
+        pos[0].x = x = kPhotoX * g_screenScale.x;
+        pos[0].y = y = kPhotoY * g_screenScale.y;
+        c = (kPhotoX + 417.0f) * g_screenScale.x;
         ic = *(int*)&c;
         pos[1].x = c; *(int*)&pos[2].x = ic;
         pos[1].y = y;
-        d = (kPhotoY + 256.0f) * g_screenScaleY;
+        d = (kPhotoY + 256.0f) * g_screenScale.y;
         id = *(int*)&d;
         pos[2].y = d; *(int*)&pos[3].y = id;
         pos[3].x = x;
@@ -991,13 +982,13 @@ void StageScreen::DrawBook(StageEntry* e, int flag)
     // 2026-12-20 (iteration 278): RenderDevice::vf35 takes the Sprite (previous line `if (flag) dev->SetTexture(e->h1); else dev->SetTexture(carBookNo);`: commit d3332be).
     if (flag) dev->SetMaterial(e->h1); else dev->SetMaterial(carBookNo);
     float x, y;
-    pos[0].x = x = kBookX * g_screenScaleX;
-    pos[0].y = y = kBookY * g_screenScaleY;
-    float c = (kBookX + 512.0f) * g_screenScaleX;
+    pos[0].x = x = kBookX * g_screenScale.x;
+    pos[0].y = y = kBookY * g_screenScale.y;
+    float c = (kBookX + 512.0f) * g_screenScale.x;
     int ic = *(int*)&c;
     pos[1].x = c; *(int*)&pos[2].x = ic;
     pos[1].y = y;
-    float d = (kBookY + 256.0f) * g_screenScaleY;
+    float d = (kBookY + 256.0f) * g_screenScale.y;
     int id = *(int*)&d;
     pos[2].y = d; *(int*)&pos[3].y = id;
     pos[3].x = x;

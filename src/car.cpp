@@ -3,7 +3,6 @@
 // Car constructor file (0x45e480-0x464aaf): CarObject (the original Car::Car / Car::~Car), the car.ini, tire.ini and
 // texture loaders and the small helpers. Map: analysis/range-45e480.md. Layout: include/car.h.
 #define LIST_DESTRUCTOR_KEEPS_NEXT       // include/list.h: for ~Car
-#include "nullstr.h"
 #include "stage.h"
 #include "race.h"
 #include "net_session.h"

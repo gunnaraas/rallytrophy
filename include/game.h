@@ -1,7 +1,7 @@
 /* Game (0x4303e0-0x437e9f): the 0x139894-byte front-end/game singleton at DAT_0056b0c8 that embeds every menu
  * screen. Map: analysis/range-4303e0.md. Nonpolymorphic. Members are declared in construction order: the ctor's
  * unwind states (0x4e7840) number them 0x00..0x18 (HudPoint scale and the rects vector have no ctor call but an
- * unwind entry). Other views of the same object: GameView (race.h) and MenuGame (menu_screen.h).
+ * unwind entry). Other views of the same object: GameView (race.h) and Game (menu_screen.h).
  * Include after race.h, net_session.h, rallytrophy.h, menu_screen.h, service_menu.h, race_options_menu.h, network_options_menu.h,
  * menu_manager.h, lobby_screen.h, player_name_menu.h, slot_menu.h, replay_menu.h, track_select_menu.h and car.h. */
 // Formerly include/unk_4303e0.h.

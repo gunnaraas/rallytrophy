@@ -1,6 +1,5 @@
 // CarRain (0x46d830-0x46e84f, vtable 0x4e1f3c). Map: analysis/range-46d830.md section 3.
 // Formerly src/unk_46d830.cpp.
-#include "nullstr.h"
 #include "race.h"
 #include "net_session.h"
 #include "rallytrophy.h"

@@ -5,7 +5,6 @@
 // D (DrawField: prefix SMD_).
 #include <string>
 #include <stddef.h>
-#include "nullstr.h"
 #include "race.h"
 #include "net_session.h"
 #include "rallytrophy.h"
@@ -85,25 +84,25 @@ SlotMenu::~SlotMenu()
 // FUNCTION: RALLYTROPHY 0x44eb60
 // Evidence: ev_94392a4f4c7f0f32c6614794aa714c68ec62939dfe64d102fd817b4a11bb08d1.
 // Store the game pointer before float setup and reuse y for target stack slots.
-void SlotMenu::Setup(MenuGame* game)
+void SlotMenu::Setup(Game* game)
 {
     if (m_state) {
         return;
     }
     m_game = game;
     m_state = 1;
-    float x = A_LEFT * g_screenScaleX;
-    float y = A_TOP * g_screenScaleY;
+    float x = A_LEFT * g_screenScale.x;
+    float y = A_TOP * g_screenScale.y;
     labels[0].text = GetText(0x170);
     labels[0].x = x;
     labels[0].y = y;
-    y = A_BACKY * g_screenScaleY;
+    y = A_BACKY * g_screenScale.y;
     labels[1].text = GetText(0x18);
     labels[1].x = x;
     labels[1].y = y;
-    float sx = A_COLX * g_screenScaleX;
-    float sy = g_screenScaleY * 260.0f; // literal preserves target global/constant operand order
-    float step = A_PITCH * g_screenScaleY;
+    float sx = A_COLX * g_screenScale.x;
+    float sy = g_screenScale.y * 260.0f; // literal preserves target global/constant operand order
+    float step = A_PITCH * g_screenScale.y;
     for (int i = 2; i < 10; i++) {
         labels[i].x = sx;
         labels[i].y = sy;
@@ -113,7 +112,7 @@ void SlotMenu::Setup(MenuGame* game)
 }
 
 // FUNCTION: RALLYTROPHY 0x44ed70
-int SlotMenu::Run(MenuGame* game)
+int SlotMenu::Run(Game* game)
 {
     Setup(game);
     return Frame();
@@ -145,7 +144,7 @@ struct C_WarpPoint {
 // is an untyped GameSave there; this module sees it as the profile / slot store).
 // The pointer at Game+0x2dcc (MenuGame::save, a SaveGame in the header) is the profile / slot store here.
 #ifdef RT_LAYOUT_CHECKS
-typedef char AssertMenuGameSave[offsetof(MenuGame, save) == 0x2dcc ? 1 : -1];
+typedef char AssertMenuGameSave[offsetof(Game, save) == 0x2dcc ? 1 : -1];
 #endif
 
 // FUNCTION: RALLYTROPHY 0x44ed90
@@ -411,8 +410,8 @@ void SlotMenu::DrawField(int k)
     std::string left;
     std::string right;
     Color color(TextColors::item.value);
-    float x = DF_COLX * g_screenScaleX;
-    float y = g_screenScaleY * 598.0f;
+    float x = DF_COLX * g_screenScale.x;
+    float y = g_screenScale.y * 598.0f;
     char buf[0x20];
     char dateBuf[0x20];
     if (records[k].kind == 1) {
@@ -420,7 +419,7 @@ void SlotMenu::DrawField(int k)
         left += ": ";
         text->SetColorObj(color);
         text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
-        x = DF_RIGHT * g_screenScaleX - text->GetWidth(records[k].text, 0);
+        x = DF_RIGHT * g_screenScale.x - text->GetWidth(records[k].text, 0);
         text->Print(g_renderDevice, x, y, records[k].text, 0, 1.0f, 1.0f);
     } else if (records[k].kind == 0) {
         return;
@@ -431,11 +430,11 @@ void SlotMenu::DrawField(int k)
         text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
         itoa(records[k].kind, buf, 10);
         left = buf;
-        x = DF_RIGHT * g_screenScaleX - text->GetWidth(left.c_str(), 0);
+        x = DF_RIGHT * g_screenScale.x - text->GetWidth(left.c_str(), 0);
         text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
     }
-    y = g_screenScaleY * 18.0f + y;
-    x = DF_COLX * g_screenScaleX;
+    y = g_screenScale.y * 18.0f + y;
+    x = DF_COLX * g_screenScale.x;
     left = GetText(0x9f);
     left += ": ";
     text->SetColorObj(color);
@@ -450,11 +449,11 @@ void SlotMenu::DrawField(int k)
     }
     itoa(v, buf, 10);
     left += buf;
-    x = DF_RIGHT * g_screenScaleX - text->GetWidth(left.c_str(), 0);
+    x = DF_RIGHT * g_screenScale.x - text->GetWidth(left.c_str(), 0);
     text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
     if (records[k].kind == 1) {
-        y = g_screenScaleY * 18.0f + y;
-        x = DF_COLX * g_screenScaleX;
+        y = g_screenScale.y * 18.0f + y;
+        x = DF_COLX * g_screenScale.x;
         left = GetText(0xa0);
         left += ": ";
         text->SetColorObj(color);
@@ -465,10 +464,10 @@ void SlotMenu::DrawField(int k)
         } else {
             left = "-";
         }
-        x = DF_RIGHT * g_screenScaleX - text->GetWidth(left.c_str(), 0);
+        x = DF_RIGHT * g_screenScale.x - text->GetWidth(left.c_str(), 0);
         text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
-        y = g_screenScaleY * 18.0f + y;
-        x = DF_COLX * g_screenScaleX;
+        y = g_screenScale.y * 18.0f + y;
+        x = DF_COLX * g_screenScale.x;
         left = GetText(0xa1);
         left += ": ";
         text->SetColorObj(color);
@@ -479,11 +478,11 @@ void SlotMenu::DrawField(int k)
         } else {
             left = "-";
         }
-        x = DF_RIGHT * g_screenScaleX - text->GetWidth(left.c_str(), 0);
+        x = DF_RIGHT * g_screenScale.x - text->GetWidth(left.c_str(), 0);
         text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
     }
-    y = g_screenScaleY * 18.0f + y;
-    x = DF_COLX * g_screenScaleX;
+    y = g_screenScale.y * 18.0f + y;
+    x = DF_COLX * g_screenScale.x;
     left = GetText(0x171);
     left += ": ";
     text->SetColorObj(color);
@@ -493,7 +492,7 @@ void SlotMenu::DrawField(int k)
     GetTimeFormatA(0x400, 0, &records[k].when, NULL, dateBuf, 0x20);
     right += " / ";
     right += dateBuf;
-    x = DF_RIGHT * g_screenScaleX - text->GetWidth(right.c_str(), 0);
+    x = DF_RIGHT * g_screenScale.x - text->GetWidth(right.c_str(), 0);
     text->Print(g_renderDevice, x, y, right.c_str(), 0, 1.0f, 1.0f);
 }
 
@@ -523,9 +522,9 @@ void SlotMenu::DrawCaret(RenderDevice* device, float x, float y, Color color)
     uv[2].y = uv[3].y = 0.375f;
     pos[0].x = x;
     pos[0].y = y;
-    pos[2].x = pos[1].x = g_screenScaleX * 12.0f + x;
+    pos[2].x = pos[1].x = g_screenScale.x * 12.0f + x;
     pos[1].y = y;
-    pos[3].y = pos[2].y = g_screenScaleY * 24.0f + y;
+    pos[3].y = pos[2].y = g_screenScale.y * 24.0f + y;
     pos[3].x = x;
     device->SetMaterial((Sprite*)material);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)device)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
@@ -541,17 +540,17 @@ void SlotMenu::DrawCaret(RenderDevice* device, float x, float y, Color color)
 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1) (previous line `void SlotMenu::Slot3(int skipPresent)`: commit bf7c959).
 void SlotMenu::Draw(int skipPresent)
 {
-    MenuGame* game = m_game;
+    Game* game = m_game;
     WrappedGlyphFont* text = game->smallText;
     game->UpdateVideo();
     if (g_renderDevice->BeginScene()) {
         g_renderDevice->EnableLights(0);
         game->DrawVideo(0);
         text->SetColorObj(Color(TextColors::title.value));
-        text->scaleX = g_screenScaleX * 2.0f;
-        text->scaleY = g_screenScaleY * 2.0f;
-        text->Print(g_renderDevice, A_TITLEX * g_screenScaleX, A_TITLEY * g_screenScaleY, GetText(0x16f), 0, 1.0f, 1.0f);
-        text->SetScale(g_screenScaleX, g_screenScaleY);
+        text->scaleX = g_screenScale.x * 2.0f;
+        text->scaleY = g_screenScale.y * 2.0f;
+        text->Print(g_renderDevice, A_TITLEX * g_screenScale.x, A_TITLEY * g_screenScale.y, GetText(0x16f), 0, 1.0f, 1.0f);
+        text->SetScale(g_screenScale.x, g_screenScale.y);
         game->DrawLineBox(480.0f, 240.0f);
         game->DrawLineLoadSave(480.0f, 590.0f);
         for (int i = 0; i < 10; i++) {

@@ -82,16 +82,16 @@ PlayerNameMenu::PlayerNameMenu()
     for (int i = 0; i < 6; i++) {
         name[i] = g_options.playerNames[i];
         // 2026-12-24 (tools/linkcheck.py): operands in the original's order (its first load is the constant named second before). Previous lines: commit acb60c81.
-        positions[i].x = (A1_NameXAdd + A1_NameX) * g_screenScaleX;
-        positions[i].y = ((float)i * A3_PITCH + A3_TOP - 8.0f) * g_screenScaleY;
+        positions[i].x = (A1_NameXAdd + A1_NameX) * g_screenScale.x;
+        positions[i].y = ((float)i * A3_PITCH + A3_TOP - 8.0f) * g_screenScale.y;
         labels[i].text = GetText(0x94);
         char number[8];
         _itoa(i + 1, number, 10);
         labels[i].text += " ";
         labels[i].text += number;
         labels[i].text += ":";
-        labels[i].x = A3_X * g_screenScaleX;
-        labels[i].y = ((float)i * A3_PITCH + A3_TOP) * g_screenScaleY;
+        labels[i].x = A3_X * g_screenScale.x;
+        labels[i].y = ((float)i * A3_PITCH + A3_TOP) * g_screenScale.y;
         nationality[i] = g_options.playerNationalities[i];
     }
 }
@@ -116,7 +116,7 @@ PlayerNameMenu::~PlayerNameMenu()
 // FUNCTION: RALLYTROPHY 0x43dc70
 // Uses (col + 1) / (row + 1) expression temporaries so the int->float conversions share one stack slot.
 // original: FUN_0043dc70 (vtable slot 1)
-void PlayerNameMenu::Setup(MenuGame* game)
+void PlayerNameMenu::Setup(Game* game)
 {
     if (m_state) {
         return;
@@ -176,7 +176,7 @@ void PlayerNameMenu::Release()
 // Entry point: loads the default names into the edit buffers, shows one row in career mode, builds the captions and
 // runs the screen; returns the selected item, or -1 when cancelled.
 // original: FUN_0043de50
-int PlayerNameMenu::Open(MenuGame* game, NetRace* net_)
+int PlayerNameMenu::Open(Game* game, NetRace* net_)
 {
     net = net_;
     Setup(game);
@@ -212,10 +212,10 @@ int PlayerNameMenu::Run()
     g_keyboardInput->ClearKeys();
     WrappedGlyphFont* text = m_game->smallText;
     WrappedGlyphFont* nameText = m_game->rankText;
-    nameText->scaleX = g_screenScaleX * 1.5f;
+    nameText->scaleX = g_screenScale.x * 1.5f;
     int first = 1;
     int typing = 0;
-    nameText->scaleY = g_screenScaleY * 1.5f;
+    nameText->scaleY = g_screenScale.y * 1.5f;
     BuildRects();
     m_selected = 0;
     for (int k = 0; k < 6; k++) {
@@ -357,7 +357,7 @@ int PlayerNameMenu::Run()
             }
             if (horiz == 0 && !typing) {
                 hit = HitTest(mouse, 0, rowCount - 1);
-                if (hit != -1 && A3_ARROWX * g_screenScaleX > mouse.x) {
+                if (hit != -1 && A3_ARROWX * g_screenScale.x > mouse.x) {
                     typing = 1;
                     if (clearOnEdit[m_selected]) {
                         clearOnEdit[m_selected] = 0;
@@ -388,16 +388,16 @@ int PlayerNameMenu::Run()
                 break;
             }
         }
-        MenuGame* game = m_game;
+        Game* game = m_game;
         game->UpdateVideo();
         if (g_renderDevice->BeginScene()) {
             g_renderDevice->EnableLights(0);
             game->DrawVideo(0);
             text->SetColorObj(Color(TextColors::title.value));
-            text->scaleX = g_screenScaleX * 2.0f;
-            text->scaleY = g_screenScaleY * 2.0f;
-            text->Print(g_renderDevice, A4_TITLE_X * g_screenScaleX, A4_TITLE_Y * g_screenScaleY, GetText(0x39), 0, 1.0f, 1.0f);
-            text->SetScale(g_screenScaleX, g_screenScaleY);
+            text->scaleX = g_screenScale.x * 2.0f;
+            text->scaleY = g_screenScale.y * 2.0f;
+            text->Print(g_renderDevice, A4_TITLE_X * g_screenScale.x, A4_TITLE_Y * g_screenScale.y, GetText(0x39), 0, 1.0f, 1.0f);
+            text->SetScale(g_screenScale.x, g_screenScale.y);
             DrawPlate(433.0f, 242.0f);
             int rows = rowCount + 1;
             // 2026-12-15 (iteration 241): was `((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, rows, 1, 1, 1, -1.0f);` (DAT_0056b0c8 is the Game; the view cast is gone).
@@ -414,19 +414,19 @@ int PlayerNameMenu::Run()
                 text->SetColorObj(col);
                 text->Print(g_renderDevice, lx, ly, labels[i].GetText().c_str(), 0, 1.0f, 1.0f);
                 if (i < rowCount) {
-                    nameText->scaleX = g_screenScaleX * 1.5f;
+                    nameText->scaleX = g_screenScale.x * 1.5f;
                     ly = positions[i].y;
                     lx = positions[i].x;
                     nameText->SetColorObj(col);
-                    float s = g_screenScaleX * 490.0f / nameText->GetWidth(GetName(i).c_str(), 0);
+                    float s = g_screenScale.x * 490.0f / nameText->GetWidth(GetName(i).c_str(), 0);
                     if (s > 1.5f) {
                         s = 1.5f;
                     }
-                    nameText->scaleX = s * g_screenScaleX;
-                    nameText->scaleY = g_screenScaleY * 1.5f;
+                    nameText->scaleX = s * g_screenScale.x;
+                    nameText->scaleY = g_screenScale.y * 1.5f;
                     nameText->Print(g_renderDevice, lx, ly, GetName(i).c_str(), 0, 1.0f, 1.0f);
-                    nameText->scaleX = g_screenScaleX * 1.5f;
-                    nameText->scaleY = g_screenScaleY * 1.5f;
+                    nameText->scaleX = g_screenScale.x * 1.5f;
+                    nameText->scaleY = g_screenScale.y * 1.5f;
                     if (i == m_selected && typing) {
                         int elapsed = timeGetTime() - blinkTick;
                         if (elapsed >= 80 && !blinkOn) {
@@ -437,22 +437,22 @@ int PlayerNameMenu::Run()
                             blinkOn = 0;
                         }
                         if (blinkOn) {
-                            nameText->scaleX = g_screenScaleX * 1.5f;
-                            float s2 = g_screenScaleX * 490.0f / nameText->GetWidth(GetName(i).c_str(), 0);
+                            nameText->scaleX = g_screenScale.x * 1.5f;
+                            float s2 = g_screenScale.x * 490.0f / nameText->GetWidth(GetName(i).c_str(), 0);
                             if (s2 > 1.5f) {
                                 s2 = 1.5f;
                             }
-                            nameText->scaleX = s2 * g_screenScaleX;
+                            nameText->scaleX = s2 * g_screenScale.x;
                             lx = nameText->GetWidth(GetName(i).c_str(), 0) + lx;
                             col = 0xffffff;
                             DrawTextCursor(g_renderDevice, lx, ly, col);
-                            nameText->scaleX = g_screenScaleX * 1.5f;
+                            nameText->scaleX = g_screenScale.x * 1.5f;
                         }
                     }
                 }
                 Vec2 cell;
-                cell.x = A3_ARROWX * g_screenScaleX;
-                cell.y = ly - g_screenScaleY * 4.0f;
+                cell.x = A3_ARROWX * g_screenScale.x;
+                cell.y = ly - g_screenScale.y * 4.0f;
                 if (i < rowCount) {
                     col.value = selected ? TextColors::selected.value : TextColors::item.value;
                     text->SetColorObj(col);
@@ -474,7 +474,7 @@ int PlayerNameMenu::Run()
         memcpy(g_options.playerNames[i], GetName(i).c_str(), strlen(GetName(i).c_str()) + 1);
         g_options.playerNationalities[i] = GetNationality(i);
     }
-    nameText->SetScale(g_screenScaleX, g_screenScaleY);
+    nameText->SetScale(g_screenScale.x, g_screenScale.y);
     if (done || GetQuitRequested()) {
         r = -1;
         m_game->Play(2);
@@ -557,9 +557,9 @@ void PlayerNameMenu::DrawTextCursor(RenderDevice* device, float x, float y, Colo
     uv[2].y = uv[3].y = 0.375f;
     pos[0].x = x;
     pos[0].y = y;
-    pos[2].x = pos[1].x = g_screenScaleX * 12.0f + x;
+    pos[2].x = pos[1].x = g_screenScale.x * 12.0f + x;
     pos[1].y = y;
-    pos[3].y = pos[2].y = g_screenScaleY * 24.0f + y;
+    pos[3].y = pos[2].y = g_screenScale.y * 24.0f + y;
     pos[3].x = x;
     device->SetMaterial((Sprite*)material);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)device)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
@@ -573,11 +573,11 @@ void PlayerNameMenu::SetupLabels()
 {
     rowCount = g_options.playerCount;
     labels[6].text = GetText(g_continueBackTextIds[1]);
-    labels[6].x = A3_X * g_screenScaleX;
-    labels[6].y = (rowCount * A3_PITCH + A3_TOP) * g_screenScaleY;
+    labels[6].x = A3_X * g_screenScale.x;
+    labels[6].y = (rowCount * A3_PITCH + A3_TOP) * g_screenScale.y;
     labels[7].text = GetText(g_continueBackTextIds[2]);
-    labels[7].x = A3_X * g_screenScaleX;
-    labels[7].y = A3_BACKY * g_screenScaleY;
+    labels[7].x = A3_X * g_screenScale.x;
+    labels[7].y = A3_BACKY * g_screenScale.y;
     blinkTick = timeGetTime();
 }
 
@@ -590,15 +590,15 @@ void PlayerNameMenu::DrawPlate(float x, float y)
     Vec2 uv[4];
     Vec2 pos[4];
     Color color;
-    pos[0].x = pos[3].x = g_screenScaleX * x;
+    pos[0].x = pos[3].x = g_screenScale.x * x;
     uv[0].x = uv[3].x = 0.0f;
     uv[0].y = uv[1].y = 0.0f;
     uv[1].x = uv[2].x = 1.0f;
     uv[2].y = uv[3].y = 1.0f;
-    pos[0].y = pos[1].y = g_screenScaleY * y;
+    pos[0].y = pos[1].y = g_screenScale.y * y;
     color.value = -1;
-    pos[1].x = pos[2].x = (x + 512.0f) * g_screenScaleX;
-    pos[2].y = pos[3].y = (y + 256.0f) * g_screenScaleY;
+    pos[1].x = pos[2].x = (x + 512.0f) * g_screenScale.x;
+    pos[2].y = pos[3].y = (y + 256.0f) * g_screenScale.y;
     g_renderDevice->SetMaterial(plate);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);

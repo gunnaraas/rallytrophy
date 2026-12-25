@@ -2,7 +2,6 @@
 // Formerly src/unk_44d260.cpp.
 // Work groups: FB-1 (SaveSlot, GetSlotInfo, FillHeader, module end: prefix FB1_), FB-2 (LoadSlot), FB-3 (LoadRelay,
 // SaveRelay, SaveStats).
-#include "nullstr.h"
 #include <string>
 // (tag removed 2026-12-24, iteration 344: the tagged code is gone) 2026-12-14 (iteration 180) declaration-count tie. unk_41b9e0.h forward-declares MeshList (LoadConfig 0x411600 needs that with the single Texture layout); LoadSlot 0x44d6a0 needs the complete class, as it had before.
 // 2026-12-14 (iteration 181): with one RenderDevice layout unk_41b9e0.h includes mesh_list.h itself (LoadConfig exact again), so the tagged include here is gone.

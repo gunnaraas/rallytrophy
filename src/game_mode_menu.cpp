@@ -1,7 +1,6 @@
 // GameScreen2DD4 (0x4266c0-0x4275ff): the 0x20-byte menu screen at Game+0x2dd4. Map: analysis/range-4266c0.md;
 // Formerly src/unk_4266c0.cpp.
 // class in include/game_mode_menu.h. Work group H1a (lifecycle, Run, module end).
-#include "nullstr.h"
 #include <string>
 #include "race.h"
 #include "net_session.h"
@@ -84,7 +83,7 @@ GameScreen2DD4::~GameScreen2DD4()
 }
 
 // FUNCTION: RALLYTROPHY 0x426750
-void GameScreen2DD4::Setup(MenuGame* game)
+void GameScreen2DD4::Setup(Game* game)
 {
     if (m_state == 0) {
         m_game = game;
@@ -94,7 +93,7 @@ void GameScreen2DD4::Setup(MenuGame* game)
 }
 
 // FUNCTION: RALLYTROPHY 0x426770
-int GameScreen2DD4::Run(MenuGame* game)
+int GameScreen2DD4::Run(Game* game)
 {
     Setup(game);
     if (g_race.arcadeMode && m_selected == 3) {
@@ -247,21 +246,21 @@ int GameScreen2DD4::Frame()
                 continue;
             }
         }
-        MenuGame* game = m_game;
+        Game* game = m_game;
         game->UpdateVideo();
         if (g_renderDevice->BeginScene()) {
             g_renderDevice->EnableLights(0);
             game->RenderVideo();
             game->DrawVideo(1);
             text->SetColorObj(Color(TextColors::title.value));
-            text->scaleX = g_screenScaleX * 2.0f;
-            text->scaleY = g_screenScaleY * 2.0f;
+            text->scaleX = g_screenScale.x * 2.0f;
+            text->scaleY = g_screenScale.y * 2.0f;
             if (g_race.arcadeMode == 0) {
-                text->Print(g_renderDevice, H1b_titleX * g_screenScaleX, H1b_titleY * g_screenScaleY, GetText(0x32), 0, 1.0f, 1.0f);
+                text->Print(g_renderDevice, H1b_titleX * g_screenScale.x, H1b_titleY * g_screenScale.y, GetText(0x32), 0, 1.0f, 1.0f);
             } else {
-                text->Print(g_renderDevice, H1b_titleX * g_screenScaleX, H1b_titleY * g_screenScaleY, GetText(0x33), 0, 1.0f, 1.0f);
+                text->Print(g_renderDevice, H1b_titleX * g_screenScale.x, H1b_titleY * g_screenScale.y, GetText(0x33), 0, 1.0f, 1.0f);
             }
-            text->SetScale(g_screenScaleX, g_screenScaleY);
+            text->SetScale(g_screenScale.x, g_screenScale.y);
             float y = H1b_firstY * sy;
             float x = sx * 54.0f;
             for (int i = 0; i < 5; i++) {

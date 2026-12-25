@@ -12728,3 +12728,12 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - trace.sh rebuilds the proxy c2.dll by time stamp only: delete build/c2trace/bin/c2.dll in a copied workspace, an older copy ignores size.txt and skip.txt.
 - The 16 live `/alternatename` pragmas and five unused `RT_...` prototypes are gone: they named classes that no longer exist, and nothing needs them at link.
 - First race with our build (2026-12-24, 21:45, played by the owner on a GeForce RTX 3070): product key, menus, loading and driving in Russia, special stage 1 work; "seems to race real good". One earlier try stopped while loading: DXVK drew with the processor (llvmpipe) and reported a lost device, not a fault of the program.
+
+## Iteration 348 (2026-12-24, night)
+
+- g_screenScaleX / Y are one `Vec2 g_screenScale`, as in the original's .bss; the stand-in g_unusedPoint is gone. A member read costs the inliner two nodes more than a global float, so five functions lost their std::string calls. DrawField and DrawRanking get them back with accessors of ReplayRecord / RecordEntry, GameScreen1E9C::Frame with SetColorObj(col) and m_game read directly, LobbyScreen::Draw and GameScreen1E9C::Setup with one GetScreenScaleY() in the back row (tagged: the spot is measured, not known).
+- Bytes alone do not show an accessor in the wrong place: in Setup accessors in all rows are "exact" with constant and scale swapped in four products. reloccheck.py finds it.
+- LoadCars 0x420db0 is exact with plain for loops and without the second path.c_str().
+- Retired: NullStr (include/nullstr.h: 30 files included it, none used it; 13 symbols), the typedef MenuGame (1 symbol), the forward declaration of SlotMenu in race.h. LoadConfig is exact with that; SnowFall::SnowFall and SaveGame::LoadSlot are now exact at practically every count, SetupDlgProc from 8 to 52 symbols fewer than before.
+- Game::CreateTextRenderers 0x430cf0: states 0 to 4 are the five `new` (operator delete), states 5 to 10 have parent -1 and no cleanup. The live code has nothing for them; 1.00 has maxState 5 with the same code. Not reproduced.
+- Lead: UIRect as two Vec2 corners with inline getters (analysis/leads/uirect_inline_getters_347.patch).

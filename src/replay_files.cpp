@@ -1,6 +1,5 @@
 // 2026-12-14 (TU split, iteration 172): fourth TU of the former unk_404ba0.cpp (0x403c90..0x404ba0, pair 0x404c40): the replay file code.
 // Formerly src/unk_403c90.cpp.
-#include "nullstr.h"
 #include "stage.h"               // 2026-12-16 (iteration 247): the real Stage (Save 0x416e70), RaceMode / Player (include/unk_481390.h)
 #include <windows.h>
 #include <stdlib.h>

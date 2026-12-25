@@ -9,7 +9,6 @@
 #include "rallytrophy.h"
 #include "stage_base.h"
 #include <stddef.h>
-#include "nullstr.h"
 #include "stage_sounds.h"
 #include <string>
 #include "stage_sound_loader.h"

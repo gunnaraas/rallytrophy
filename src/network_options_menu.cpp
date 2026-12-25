@@ -84,7 +84,7 @@ MenuScreenA48::~MenuScreenA48()
 /* FUNCTION: RALLYTROPHY 0x439310 */
 // Exact 1401-byte match / 64 relocations. First four assigns remain calls.
 // Operand audit: docs/analysis/network-options-setup.md.
-void MenuScreenA48::Setup(MenuGame* game)
+void MenuScreenA48::Setup(Game* game)
 {
     if (m_state) return;
     float sx = g_renderDevice->GetWidth() * 0.0009765625f;
@@ -122,7 +122,7 @@ void MenuScreenA48::Setup(MenuGame* game)
 }
 
 // FUNCTION: RALLYTROPHY 0x439890
-int MenuScreenA48::Run(MenuGame* game, NetRace* session)
+int MenuScreenA48::Run(Game* game, NetRace* session)
 {
     net = session;
     Setup(game);
@@ -250,16 +250,16 @@ int MenuScreenA48::Frame()
                 break;
             }
         }
-        MenuGame* game = m_game;
+        Game* game = m_game;
         game->UpdateVideo();
         if (g_renderDevice->BeginScene()) {
             g_renderDevice->EnableLights(0);
             game->DrawVideo(0);
             text->SetColorObj(Color(TextColors::title.value));
-            text->scaleX = g_screenScaleX * 2.0f;
-            text->scaleY = g_screenScaleY * 2.0f;
-            text->Print(g_renderDevice, B2_titleX * g_screenScaleX, B2_titleY * g_screenScaleY, GetText(0x3f), 0, 1.0f, 1.0f);
-            text->SetScale(g_screenScaleX, g_screenScaleY);
+            text->scaleX = g_screenScale.x * 2.0f;
+            text->scaleY = g_screenScale.y * 2.0f;
+            text->Print(g_renderDevice, B2_titleX * g_screenScale.x, B2_titleY * g_screenScale.y, GetText(0x3f), 0, 1.0f, 1.0f);
+            text->SetScale(g_screenScale.x, g_screenScale.y);
             game->DrawLineBox(517.0f, 243.0f);
             Vec2 scale = *game->GetScale();
             for (int i = 0; i < 5; i++) {
@@ -271,7 +271,7 @@ int MenuScreenA48::Frame()
                 text->color.value = col.value;
                 text->Print(g_renderDevice, items[i].x, items[i].y, items[i].text.c_str(), 0, one.x, one.y);
                 Vec2 pos;
-                pos.x = B2_listX * g_screenScaleX;
+                pos.x = B2_listX * g_screenScale.x;
                 pos.y = items[i].y;
                 switch (i) {
                 case 0:
