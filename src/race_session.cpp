@@ -1383,8 +1383,8 @@ int RaceSession::RaceLoop(int demo)
                 if (soundTimer <= 0) {
                     soundTimer = 64 - (-soundTimer) % 64;
                     ViewManager* listener = m_view;
-                    g_soundSystem->SetListener(*(Matrix*)listener->world.m);
-                    g_soundSystem->SetListenerPosition(*(Vector3*)&listener->position);
+                    g_soundSystem->SetListener(listener->world);
+                    g_soundSystem->SetListenerPosition(listener->position);
                     g_soundSystem->Update();
                 }
             }

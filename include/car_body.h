@@ -70,15 +70,7 @@ public:
 #endif
 #include "model_object.h"
 
-struct IV {                             // plain vector with inline ops (no destructor)
-    float x, y, z;
-    
-    void operator+=(const IV& o) { x = o.x + x; y = o.y + y; z = o.z + z; }
-    void Zero() { x = 0; y = 0; z = 0; }
-};
-
-inline IV Scale(const IV& v, float k) { IV r; r.x = v.x * k; r.y = v.y * k; r.z = v.z * k; return r; }
-inline void ScaleBy(IV& v, float k) { v.x = k * v.x; v.y = k * v.y; v.z = k * v.z; }
+// 2026-12-25 (iteration 355): IV (with Scale and ScaleBy) and FV3 were the Vec3. Previous lines: commit 97095b5e.
 
 // fakematch: 2026-12-15 (iteration 217): PlainMat4 is unused since CarBody::world became SceneNode::world; retiring it (-9 symbols in every TU)
 // flips LoadConfig 0x411600 (the symbol-count tie of iteration 199, 6 bytes), so the declaration stays.
@@ -102,11 +94,6 @@ struct Mat4 {                           // 4x4 float matrix with the empty destr
 
 // 2026-12-24 (iteration 340): DV3 (three dwords) was the Vec3. Previous lines: commit a8c87605.
 
-struct FV3 {
-    float x, y, z;
-    ~FV3() {}
-};
-
 // 2026-12-15 (iteration 218): Mat4Src (0x14c sub-object, int v[4], Init 0x4b5140) and PhysBody's Quat (0x14c, x/y/z/w floats, ToMatrix 0x4b5240) are one
 // object, the body's orientation quaternion: Init builds it from the rotation, ToMatrix writes it back to SceneNode::local. Old text:
 #if 0
@@ -120,7 +107,11 @@ struct Mat4Src {                        // 0x14c sub-object, built from the rota
 };
 #endif
 struct Quat {                           // 0x14c: orientation quaternion of the body (empty destructor: an EH state in the ctor)
-    float x, y, z, w;
+    // 2026-12-25 (iteration 355): the four numbers are also an array: Car::PhysicsStep saves and restores them by index (the inline budget there needs the index nodes).
+    union {
+        struct { float x, y, z, w; };
+        float v[4];
+    };
     ~Quat() {}
     void Init(const SceneTransform* rot); // 0x4b5140: from the rotation matrix
     void ToMatrix(float* m);            // 0x4b5240: rotation part of the matrix
@@ -151,7 +142,7 @@ public:
 #if 0 // 2026-12-15 (iteration 218): proto is the model part (a ModelObject, whose first mesh the ctor inserts); scale / up are plain float triples
     CarBody(const CarBody* proto, float mass, const DWORD* scaleIn, const DWORD* upIn); // 0x41bab0
 #endif
-    CarBody(const ModelObject* proto, float mass, const RawVec3* scaleIn, const RawVec3* upIn); // 0x41bab0
+    CarBody(const ModelObject* proto, float mass, const Vec3* scaleIn, const Vec3* upIn); // 0x41bab0
     virtual ~CarBody();                 // 0x41bd70
     // 2026-12-24 (iteration 341): the scale is a Vec3 (was three dwords, DV3). Previous lines: commit a8c87605.
     void SetScale(Vec3 s);               // 0x420490 (the caller passes a copy)
@@ -240,7 +231,7 @@ public:
     ColHolder* GetAttach() const { return attach; }
     void SetTimeStep(float seconds) { dt = seconds; }
     Vec3 scale;                          // 0x134
-    FV3 scaleInv;                       // 0x140
+    Vec3 scaleInv;                      // 0x140
 #if 0 // 2026-12-15 (iteration 218): Quat
     Mat4Src src14c;                     // 0x14c
 #endif

@@ -16,7 +16,7 @@
 #include <string>
 
 /* Globals */
-extern char g_installPath[0x400]; /* game install directory */  // 0x56b300
+// 2026-12-25 (iteration 355): g_installPath is declared in its only user, src/winmain.cpp (its definition).
 extern HKEY g_registryKey;        /* HKLM\Software\Bugbear\Rally Trophy */  // 0x56b0a8
 
 // Display modes offered by a renderer adapter (setup dialog).
@@ -461,7 +461,6 @@ struct Plugin { // 8 bytes
     HMODULE module;               // 0x4
 };
 
-typedef List<RenderDevice*>* (*BeGetDevicesFunc)();
 
 // 2026-12-15 (iteration 196): renamed from T_56b980: loads device/bbdx8.dll (BeGetDevices) and keeps the renderer devices of the loaded plugins.
 class RenderPluginLoader { // renderer plugin loader (0x28 bytes), loads device/bbdx8.dll
@@ -492,7 +491,7 @@ class BinkVideo;
 #ifndef LOADING_SCREEN_FULL_LAYOUT
 class LoadingScreen {
 public:
-    LoadingScreen(RenderDevice* device, const char* image, int unk1, int unk2); // 0x4a8ae0
+    LoadingScreen(RenderDevice* device, const char* image, int alphaTextures, int shrinkToDevice); // 0x4a8ae0
     ~LoadingScreen();                                    // 0x4a8bb0
     void SetBlend(int source, int dest);                 // 0x4a9280 (2026-12-16 (iteration 246): was OverlayImage::SetGrid of unk_481390.h)
     void Draw(RenderDevice* device, int unk);            // 0x4a92c0
@@ -558,7 +557,7 @@ extern NetSession* g_netSession;  // 0x56b0b8
 extern KeyboardInput* g_keyboardInput;  // 0x56b0bc
 // 2026-12-19 (iteration 275): the mouse input (previous line `extern T_56b0c0* DAT_0056b0c0;`: commit 495f1c4).
 extern MouseInput* g_mouseInput;  // 0x56b0c0
-extern RenderPluginLoader* g_renderPluginLoader;  // 0x56b980
+// 2026-12-25 (iteration 355): g_renderPluginLoader too.
 void FreeLanguageTexts(void);
 void FreeArchiveCaches(void);
 unsigned short GetFpuControlWord(void);

@@ -858,7 +858,7 @@ scaled:
         }
         RawVec4 acc(0.0f, 0.0f, 0.0f, 0.0f);
         if (sum > 0.001f) {
-            const ConfigVector4* tbl = stageRef.stage->splashColor;
+            const ConfigVector4* tbl = stage->splashColor;
             for (int i = 0; i < 4; i++) {
                 float w = dirt[i] / sum;
                 acc.x += w * tbl[i].values[0];

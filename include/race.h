@@ -36,6 +36,7 @@ class Vec3;
 class Vec3Slot {
 public:
     Vec3Slot() {}
+    Vec3Slot(float x_, float y_, float z_) { x = x_; y = y_; z = z_; }
     ~Vec3Slot() {}
     float Spline(float p0, float p1, float p2, float p3); // 0x4a7f30: Catmull-Rom, x,y,z hold t,t^2,t^3
     float x;
@@ -111,6 +112,7 @@ public:
     float predictedHalfWidth;          // 0x24: node-interpolated value
     float segmentPos;                  // 0x28
     float predictedSegmentPos;         // 0x2c: position along the current segment (0..1)
+    // 2026-12-25 (iteration 355): minus the cosine of the angle between the racing line and the other vector of UpdatePathTarget; written there only.
     float unk30;                       // 0x30
     float steerOffset;                 // 0x34: steering offset
     BYTE unk38[0x3c - 0x38];
@@ -121,10 +123,13 @@ public:
     float racingLineOffset;            // 0x78
     float pathOffset;                  // 0x7c: interpolated offset (FUN_0049c130)
     float targetLineOffset;            // 0x80: sideways offset of the racing line at the look-ahead / predicted point
+    // 2026-12-25 (iteration 355): unk0, unk84, unk174, unk178, unk560, unk168, unkf4 and unkfc are only cleared by the constructor and the reset, never read.
     int unk84;                         // 0x84
     float startOffset;                 // 0x88: -1000.0 after a reset
     BYTE unk8c[0x90 - 0x8c];
+    // 2026-12-25 (iteration 355): set to 1 by ObstacleDistance, never read.
     float unk90;                       // 0x90
+    // 2026-12-25 (iteration 355): unk98 is always 0: ClearTick clears it and nothing else writes it, so the two terms that read it (added to the brake, divisor of the throttle) do nothing. unk94 is only cleared.
     float unk94, unk98, overtakeFactor, predictedOvershoot; // 0x94: cleared every tick [0x9c, 0xa0]
     BYTE unka4[0xa8 - 0xa4];
     float throttle;                    // 0xa8
@@ -141,18 +146,22 @@ public:
     Vec3 forward;                      // 0xe0: normalised heading of the car (y = 0)
     // 2026-12-24 (iteration 341): a float (was int). Previous lines: commit a8c87605.
     float curve;                       // 0xec
+    // 2026-12-25 (iteration 355): nothing writes it; only the slow-down at the end of the path update reads it (above 1: unk98 on the brake; 1: on the throttle).
     int unkf0;                         // 0xf0
     int unkf4;                         // 0xf4
     BYTE unkf8[0xfc - 0xf8];
     int unkfc;                         // 0xfc
+    // 2026-12-25 (iteration 355): only cleared every tick.
     int unk100;                        // 0x100
     int scanIndex;                     // 0x104: opponent index of the scan
+    // 2026-12-25 (iteration 355): goes down by 1 every tick, unk10c is 1 after a reset and 0 after the first tick; nothing else reads them.
     int unk108;                        // 0x108: counter
     int unk10c;                        // 0x10c
     float avoidSteer;                  // 0x110
     int inStartPhase;                  // 0x114
     float lastDt;                      // 0x118: dt of the last update
     float startBlend;                  // 0x11c
+    // 2026-12-25 (iteration 355): 1.0 every tick, never read.
     float unk120;                      // 0x120
     float steerWander, throttleWander, steerWanderTarget, throttleWanderTarget; // 0x124: steering wander [0x128, 0x12c, 0x130]
     // 2026-12-21 (iteration 284): unk140 / unk14c (the target and look-ahead points) are Vec3; unk134 stays the Vec3Slot spline
@@ -163,6 +172,7 @@ public:
     int stuckState;                    // 0x158: stuck state 1..4 (FUN_0049f560)
     float stuckTime;                   // 0x15c: time in the stuck state (ms)
     float stuckCooldown;               // 0x160: stuck cooldown (ms)
+    // 2026-12-25 (iteration 355): 8 after a reset, 0 with no obstacle; ScanObstacles tests it for 1, a value that nothing stores.
     int unk164;                        // 0x164
     int unk168;                        // 0x168
     int offTrack;                      // 0x16c
@@ -180,6 +190,7 @@ public:
     int avoidSide;                     // 0x558
     BYTE unk55c[0x560 - 0x55c];
     int unk560;                        // 0x560
+    // 2026-12-25 (iteration 355): unk564 and unk56c are copies of the two lateral distances of the last AvoidObstacles; never read.
     float unk564, forwardSpeed;        // 0x564 [0x568]
     float unk56c;                      // 0x56c
     BYTE unk570[0x574 - 0x570];        // object size 0x574
@@ -1691,7 +1702,9 @@ public:
 #if 0 // 2026-12-15 (iteration 245): SessionObject is VidImage
     SessionObject* m_unk28;            // 0x28
 #endif
+    // 2026-12-25 (iteration 355): always 0: the constructor clears it, Shutdown deletes it, nothing stores an image.
     VidImage* m_unk28;                 // 0x28
+    // 2026-12-25 (iteration 355): set to 1 by the constructor, never read.
     BYTE m_unk2c;                      // 0x2c
     BYTE m_pad2d[3];
     int m_demo;                        // 0x30
@@ -1712,6 +1725,7 @@ public:
     ~AiNode();                         // empty; folded with 0x48e660 (called, never inlined)
     Vec3 position;                     // 0x00
     BYTE unkc[0x1c - 0xc];
+    // 2026-12-25 (iteration 355): never read.
     int unk1c;                         // 0x1c: 200
     int index;                         // 0x20
     float halfWidth;                   // 0x24: half width, 4.25
@@ -1727,6 +1741,7 @@ public:
     AiNode* endNode;                   // 0x04: end node
     // 2026-12-24 (iteration 342): was unk8; test for not 0 only, some files hold other values than 1.
     int brakingAllowed;                // 0x08
+    // 2026-12-25 (iteration 355): set by AiPath, never read.
     int unkc;                          // 0x0c: 2
     BYTE unk10[4];
     // 2026-12-24 (iteration 341): a float (was int). Previous lines: commit a8c87605.
@@ -1757,6 +1772,7 @@ public:
     std::vector<AiSegment*> m_segments; // 0x10
     std::vector<int> unk20;            // 0x20: freed in the destructor only
     std::vector<int> unk30;            // 0x30: freed in the destructor only
+    // 2026-12-25 (iteration 355): unk40 is never written, unk44 never read.
     int unk40;                         // 0x40
     int unk44;                         // 0x44: -1
     BYTE unk48[0x54 - 0x48];

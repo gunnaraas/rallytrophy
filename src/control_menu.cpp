@@ -206,7 +206,7 @@ class MouseInput;
 // 2026-12-24 (iteration 340): plain stores, the volatile casts had no effect. Previous line: commit 2e8ec187.
 // 2026-12-24 (iteration 343): LoopSclV is retired (nothing uses it). Previous lines: commit 8124cf5a.
 struct LoopCol0 { int v; LoopCol0() {} ~LoopCol0() {} };
-struct LoopSclQ { float x, y; LoopSclQ() {} ~LoopSclQ() {} };
+// 2026-12-25 (iteration 355): LoopSclQ was the Vec2. Previous lines: commit 97095b5e.
 // FUNCTION: RALLYTROPHY 0x424960
 // original: FUN_00424960 (fastcall, SEH).
 // Title colour through the inline SetColorObj(Color(...)) setter; the (1, 1) scale object is assigned in both arms of
@@ -354,7 +354,7 @@ int ControlMenu::Frame()
                 int selected = (i == m_selected);
                 // 2026-12-15 (iteration 219, EH findings C): col before sc (the original's unwind map has the 4-byte object in the lower slot, state 16, then the 8-byte one); same bytes.
                 LoopCol0 col;
-                LoopSclQ sc;
+                Vec2 sc;
                 if (selected) { col.v = TextColors::selected.value; sc.x = 1.0f; sc.y = 1.0f; }
                 else { col.v = TextColors::item.value; sc.x = 1.0f; sc.y = 1.0f; }
                 text->color.value = col.v;

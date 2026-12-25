@@ -106,28 +106,28 @@ static __forceinline float RecipLength(float x, float y, float z)
 // - RecipLength written at each use instead of a named inv: the shared value sorts after vx / vy / vz, which also gives the vz / inv slots.
 // Previous lines: commit 75f23497.
 // History: analysis/history/tri_collector.md
-float TriCollector::Cast(float r, float* org, float* dir, float* outPt, float* outN)
+float TriCollector::Cast(float r, Vec3* org, Vec3* dir, Vec3* outPt, Vec3* outN)
 {
-    float d2 = dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2];
+    float d2 = dir->x * dir->x + dir->y * dir->y + dir->z * dir->z;
     if (d2 == 0.0f)
         return Closest(r, org, outPt, outN);
 // 2026-12-19 (iteration 276): e and dv declared together as the exact sibling Closest 0x4193a0 declares lo / hi (previous lines
 // `ScenePoint e;` and `ScenePoint dv = *(ScenePoint*)dir;`: commit bed2c18): the state-0 store comes first, as in the original.
     Vec3 e, dv;
     SceneSphere sph; // 2026-12-22 (iteration 307): declared with e / dv (its EH state marker is a scheduling barrier)
-    e = *(Vec3*)org;
-    e += *(Vec3*)dir;
-    dv = *(Vec3*)dir;
+    e = *org;
+    e += *dir;
+    dv = *dir;
     Vec3 sm;
-    sm = *(Vec3*)org;
+    sm = *org;
     sm.x += e.x; sm.y += e.y; sm.z += e.z;
     sm.x *= 0.5f; sm.y *= 0.5f; sm.z *= 0.5f;
     sph.center = sm; sph.radius = (float)sqrt(d2) * 0.5f + r;
     Tri* first = 0;
     Tri* last = 0;
     Vec3 mn, mx;
-    mn = *(Vec3*)org;
-    mx = *(Vec3*)org;
+    mn = *org;
+    mx = *org;
     if (e.x < mn.x) mn.x = e.x; else if (e.x > mx.x) mx.x = e.x;
     if (e.y < mn.y) mn.y = e.y; else if (e.y > mx.y) mx.y = e.y;
     if (e.z < mn.z) mn.z = e.z; else if (e.z > mx.z) mx.z = e.z;
@@ -166,12 +166,12 @@ float TriCollector::Cast(float r, float* org, float* dir, float* outPt, float* o
     Vec3 p; // unreferenced (EH state 7, ebp-0xc in the original), declared as Closest 0x4193a0 declares its state-4 local
     for (; first != 0; first = first->next) {
         Vec3& n = first->n;
-        float den = n.z * dir[2];
-        den = n.y * dir[1] + den;
-        den = n.x * dir[0] + den;
-        float num = n.y * org[1];
-        num = n.z * org[2] + num;
-        num = n.x * org[0] + num;
+        float den = n.z * dir->z;
+        den = n.y * dir->y + den;
+        den = n.x * dir->x + den;
+        float num = n.y * org->y;
+        num = n.z * org->z + num;
+        num = n.x * org->x + num;
         num = first->d - num;
         float tt = (num + r) / den;
         if (tt < 0.0f || tt >= bestT)
@@ -188,8 +188,8 @@ float TriCollector::Cast(float r, float* org, float* dir, float* outPt, float* o
         e2 -= *pa;
         Vec3 e3(*pc);
         e3 -= *pb;
-        Vec3 q(*(Vec3*)org);
-        q += *(Vec3*)dir * tt;
+        Vec3 q(*org);
+        q += *dir * tt;
         q -= n * r;
         if (PointInTriangle(&q, &n, pa, pb, pc)) {
             bestT = tt;
@@ -200,32 +200,32 @@ float TriCollector::Cast(float r, float* org, float* dir, float* outPt, float* o
         }
         if (*first->e[0] == 0) {
             *first->e[0] = 1;
-            if (SweepSphereEdge((const Vec3*)org, (const Vec3*)dir, r, pa, pb, &bestT, &hitPtV)) { bestTri = first; edge = 1; }
+            if (SweepSphereEdge(org, dir, r, pa, pb, &bestT, &hitPtV)) { bestTri = first; edge = 1; }
         }
         if (*first->e[1] == 0) {
             *first->e[1] = 1;
-            if (SweepSphereEdge((const Vec3*)org, (const Vec3*)dir, r, pb, pc, &bestT, &hitPtV)) { bestTri = first; edge = 2; }
+            if (SweepSphereEdge(org, dir, r, pb, pc, &bestT, &hitPtV)) { bestTri = first; edge = 2; }
         }
         if (*first->e[2] == 0) {
             *first->e[2] = 1;
-            if (SweepSphereEdge((const Vec3*)org, (const Vec3*)dir, r, pc, pa, &bestT, &hitPtV)) { bestTri = first; edge = 3; }
+            if (SweepSphereEdge(org, dir, r, pc, pa, &bestT, &hitPtV)) { bestTri = first; edge = 3; }
         }
     }
 
     if (outPt != 0) {
-        outPt[0] = hitPtV.x; outPt[1] = hitPtV.y; outPt[2] = hitPtV.z;
+        outPt->x = hitPtV.x; outPt->y = hitPtV.y; outPt->z = hitPtV.z;
         if (outN != 0) {
             if (edge == -1) {
-                outN[0] = 0.0f; outN[1] = 0.0f; outN[2] = 0.0f;
+                outN->x = 0.0f; outN->y = 0.0f; outN->z = 0.0f;
             } else if (edge == 0) {
-                outN[0] = bestTri->n.x; outN[1] = bestTri->n.y; outN[2] = bestTri->n.z;
+                outN->x = bestTri->n.x; outN->y = bestTri->n.y; outN->z = bestTri->n.z;
             } else {
-                Vec3 e = *(Vec3*)org + *(Vec3*)dir * bestT;
-                float vx = e.x - outPt[0], vy = e.y - outPt[1], vz = e.z - outPt[2];
+                Vec3 e = *org + *dir * bestT;
+                float vx = e.x - outPt->x, vy = e.y - outPt->y, vz = e.z - outPt->z;
                 // 2026-12-22 (iteration 307): the reciprocal is no named local (was `float inv = ...`: commit 75f23497), so it sorts after vx / vy / vz.
-                outN[0] = vx * RecipLength(vx, vy, vz);
-                outN[1] = vy * RecipLength(vx, vy, vz);
-                outN[2] = vz * RecipLength(vx, vy, vz);
+                outN->x = vx * RecipLength(vx, vy, vz);
+                outN->y = vy * RecipLength(vx, vy, vz);
+                outN->z = vz * RecipLength(vx, vy, vz);
             }
         }
     }
@@ -356,15 +356,15 @@ float TriCollector::Cast(float r, float* org, float* dir, float* outPt, float* o
 // Hit loop builds e1 by copy-ctor with pa/p1/p2 pointers up front; loop 2 walks headT itself; res copied last.
 // ScenePoint res replaces float cp[3] and an unused ScenePoint supplies EH state 4.
 // History: analysis/history/unk_418570.md
-float TriCollector::Closest(float r, float* pos, float* out, float* nrm)
+float TriCollector::Closest(float r, Vec3* pos, Vec3* out, Vec3* nrm)
 {
     float rr = r * r;
     SceneSphere P;
-    P.center = *(Vec3*)pos;
+    P.center = *pos;
     P.radius = r;
     Vec3 lo, hi;
-    lo = *(Vec3*)pos;
-    hi = *(Vec3*)pos;
+    lo = *pos;
+    hi = *pos;
     lo.x -= r;
     lo.y -= r;
     lo.z -= r;
@@ -377,8 +377,8 @@ float TriCollector::Closest(float r, float* pos, float* out, float* nrm)
     Tri** it = hits.begin();
     for (; i < hits.size(); i++, it++) {
         Tri* t = *it;
-        float q = (r + t->r) * (r + t->r);
-        float dx = P.center.x - t->c[0], dy = P.center.y - t->c[1], dz = P.center.z - t->c[2];
+        float q = (r + t->circle.radius) * (r + t->circle.radius);
+        float dx = P.center.x - t->circle.center.x, dy = P.center.y - t->circle.center.y, dz = P.center.z - t->circle.center.z;
         float d2 = dx * dx + dy * dy + dz * dz;
         if (*(int*)&d2 > *(int*)&q)
             continue;
@@ -415,7 +415,7 @@ float TriCollector::Closest(float r, float* pos, float* out, float* nrm)
         Vec3 e2(*p2);
         e2 -= *pa;
         Vec3 cp;
-        if (TriClosest4b(pos, &pa->x, &e1.x, &e2.x, &cp.x) <= rr) {
+        if (TriClosest4b(&pos->x, &pa->x, &e1.x, &e2.x, &cp.x) <= rr) {
             ret = 0.0f;
             hit = 0;
             found = headT;
@@ -426,24 +426,24 @@ float TriCollector::Closest(float r, float* pos, float* out, float* nrm)
     if (out != 0) {
         if (hit != -1) {
             if (hit == 0) {
-                out[0] = res.x;
-                out[1] = res.y;
-                out[2] = res.z;
+                out->x = res.x;
+                out->y = res.y;
+                out->z = res.z;
             }
         } else {
-            out[0] = 0.0f;
-            out[1] = 0.0f;
-            out[2] = 0.0f;
+            out->x = 0.0f;
+            out->y = 0.0f;
+            out->z = 0.0f;
         }
         if (nrm != 0) {
             if (hit == 0) {
-                nrm[0] = found->n.x;
-                nrm[1] = found->n.y;
-                nrm[2] = found->n.z;
+                nrm->x = found->n.x;
+                nrm->y = found->n.y;
+                nrm->z = found->n.z;
             } else {
-                nrm[0] = 0.0f;
-                nrm[1] = 0.0f;
-                nrm[2] = 0.0f;
+                nrm->x = 0.0f;
+                nrm->y = 0.0f;
+                nrm->z = 0.0f;
             }
         }
     }
@@ -454,7 +454,7 @@ float TriCollector::Closest(float r, float* pos, float* out, float* nrm)
 // Use `if (...) continue;` exits, not nested ifs (each exit is an EH-state restore, which changes register weights).
 // Copy-construct dv/e1/e2 at first use; `Sph419 P; P.c = pos; P.d = r;`; lo/hi stay declare-then-assign.
 // History: analysis/history/unk_418570.md
-int TriCollector::Contact(float r, Vec3* pos, float* a_, float* b, float* c, int* surf)
+int TriCollector::Contact(float r, Vec3* pos, Vec3* direction, Vec3* point, Vec3* normal, int* surf)
 {
     Vec3 s;
     float rr = r * r;
@@ -475,8 +475,8 @@ int TriCollector::Contact(float r, Vec3* pos, float* a_, float* b, float* c, int
     unsigned i = 0;
     for (; i < hits.size(); i++) {
         Tri* t = hits[i];
-        float q = (r + t->r) * (r + t->r);
-        float dx = P.center.x - t->c[0], dy = P.center.y - t->c[1], dz = P.center.z - t->c[2];
+        float q = (r + t->circle.radius) * (r + t->circle.radius);
+        float dx = P.center.x - t->circle.center.x, dy = P.center.y - t->circle.center.y, dz = P.center.z - t->circle.center.z;
         float d2 = dy * dy;
         d2 += dz * dz;
         d2 += dx * dx;
@@ -519,15 +519,15 @@ int TriCollector::Contact(float r, Vec3* pos, float* a_, float* b, float* c, int
         if (TriClosest4b(&pos->x, &a->position.x, &e1.x, &e2.x, &cp.x) > rr)
             continue;
         if (n == 0) {
-            if (b != 0) {
-                b[0] = cp.x;
-                b[1] = cp.y;
-                b[2] = cp.z;
+            if (point != 0) {
+                point->x = cp.x;
+                point->y = cp.y;
+                point->z = cp.z;
             }
-            if (c != 0) {
-                c[0] = t->n.x;
-                c[1] = t->n.y;
-                c[2] = t->n.z;
+            if (normal != 0) {
+                normal->x = t->n.x;
+                normal->y = t->n.y;
+                normal->z = t->n.z;
             }
             if (surf != 0) {
                 *surf = t->surfaceId;
@@ -550,9 +550,9 @@ int TriCollector::Contact(float r, Vec3* pos, float* a_, float* b, float* c, int
         s.y = s.y * k;
         s.z = s.z * k;
     }
-    a_[0] = s.x;
-    a_[1] = s.y;
-    a_[2] = s.z;
+    direction->x = s.x;
+    direction->y = s.y;
+    direction->z = s.z;
     return n;
 }
 
@@ -561,7 +561,7 @@ int TriCollector::Contact(float r, Vec3* pos, float* a_, float* b, float* c, int
 // A `for (; t; t = t->next)` loop with `continue` exits keeps EH state 1 in dl; e1/e2 use the copy-ctor form.
 // Sph419 P is set up after the zero stores and before `t = head; n = 0;`; no volatile q store, no do-while.
 // History: analysis/history/unk_418570.md
-int TriCollector::ContactList(float r, Vec3* pos, float* a_, float* b, float* c, int* surf)
+int TriCollector::ContactList(float r, Vec3* pos, Vec3* direction, Vec3* point, Vec3* normal, int* surf)
 {
     Vec3 ss;
     float rr = r * r;
@@ -572,8 +572,8 @@ int TriCollector::ContactList(float r, Vec3* pos, float* a_, float* b, float* c,
     Tri* t = head;
     int n = 0;
     for (; t != 0; t = t->next) {
-        float q = (r + t->r) * (r + t->r);
-        float dx = P.center.x - t->c[0], dy = P.center.y - t->c[1], dz = P.center.z - t->c[2];
+        float q = (r + t->circle.radius) * (r + t->circle.radius);
+        float dx = P.center.x - t->circle.center.x, dy = P.center.y - t->circle.center.y, dz = P.center.z - t->circle.center.z;
         float d2 = dx * dx + dy * dy + dz * dz;
         int ok = *(int*)&d2 <= *(int*)&q;
         if (!ok)
@@ -596,15 +596,15 @@ int TriCollector::ContactList(float r, Vec3* pos, float* a_, float* b, float* c,
         if (TriClosest4b(&pos->x, &a->position.x, &e1.x, &e2.x, &cp.x) > rr)
             continue;
         if (n == 0) {
-            if (b != 0) {
-                b[0] = cp.x;
-                b[1] = cp.y;
-                b[2] = cp.z;
+            if (point != 0) {
+                point->x = cp.x;
+                point->y = cp.y;
+                point->z = cp.z;
             }
-            if (c != 0) {
-                c[0] = t->n.x;
-                c[1] = t->n.y;
-                c[2] = t->n.z;
+            if (normal != 0) {
+                normal->x = t->n.x;
+                normal->y = t->n.y;
+                normal->z = t->n.z;
             }
             if (surf != 0) {
                 *surf = t->surfaceId;
@@ -626,9 +626,9 @@ int TriCollector::ContactList(float r, Vec3* pos, float* a_, float* b, float* c,
         ss.y = ss.y * k;
         ss.z = ss.z * k;
     }
-    a_[0] = ss.x;
-    a_[1] = ss.y;
-    a_[2] = ss.z;
+    direction->x = ss.x;
+    direction->y = ss.y;
+    direction->z = ss.z;
     return n;
 }
 

@@ -18,8 +18,8 @@
  *   - Plain data between the EH members is `unkXXXX` BYTE padding or a named scalar; rename/split
  *     padding freely (keep the offsets: the typedef checks at the end of this file enforce them).
  *   - Types whose constructor/destructor is "empty" in the original (all of them fold to the shared
- *     0x490ad0 / 0x402c90 in the exe) are declared with empty user ctor/dtor (EmptyBlock<N>,
- *     RawMatrix, Vec3): this produces the EH vector constructor iterator calls the original has.
+ *     0x490ad0 / 0x402c90 in the exe) are declared with empty user ctor/dtor
+ *     (SceneTransform, Vec3, Quat): this produces the EH vector constructor iterator calls the original has.
  *   - Classes whose ctor/dtor are out of line in the original (cache objects, recorder, mesh list,
  *     the emitters, Wheel, SkidMarks, Drivetrain...) are only declared here, never defined inline.
  * Verified against the original: construction order = member order, 78 states (0x4e members
@@ -61,37 +61,6 @@
 // ---------------------------------------------------------------------------------------------
 // Helper types (everything here is only a layout/ctor/dtor shape)
 // ---------------------------------------------------------------------------------------------
-
-// A block with an empty constructor and destructor (the original's ctor folds to 0x490ad0, the
-// dtor to 0x402c90). Used for the members of unknown content.
-template <int N>
-struct EmptyBlock {
-    EmptyBlock() {}
-    ~EmptyBlock() {}
-    BYTE data[N];
-};
-
-// A member of unknown content made of two ints (empty ctor/dtor like EmptyBlock).
-struct EmptyInts8 {
-    EmptyInts8() {}
-    ~EmptyInts8() {}
-    int first;
-    int second;
-};
-
-// The 0x18-byte member at Car+0x14e8 (empty ctor/dtor like EmptyBlock<0x18>); its last word is the stage.
-struct CarStageRef {
-    CarStageRef() {}
-    ~CarStageRef() {}
-    float savedPos[3];                 // 0x00: copy of the body position (PhysicsStep restores it after a collision)
-#if 0 // 2026-12-19 (iteration 274): named (Car::CollideWithCar 0x458590 counts a body contact on both cars, StageSign::Step 0x40a850 a sign
-      // hit on the car, Car::ApplyCarCollisions 0x458690 resolves the contacts while it is > 0 and clears it; PhysicsStep / the reset clear it). Old line:
-    int unk14f4;                       // 0x0c: Car+0x14f4
-#endif
-    int hits;                          // 0x0c: Car+0x14f4: body contacts (other cars, stage signs) since the last ApplyCarCollisions
-    int applied;                       // 0x10: Car+0x14f8, contacts already applied to the body
-    Stage* stage;                      // 0x14: Car+0x14fc
-};
 
 // A 12-byte record of the car (Car+0x1f24c, eight of them); Reset clears its first int.
 struct QueuedSpeech {
@@ -324,6 +293,7 @@ struct LightRec {
     float* damage;                     // 0x08: the damage value of the body mesh nearest the light
     Texture** target;                  // 0x0c: the glow material's texture slot (the light is on while it holds `off`)
     Texture* intact;                   // 0x10: the texture while intact
+    // 2026-12-25 (iteration 355): only cleared, never read.
     int unk14;                         // 0x14
     Texture* damaged;                  // 0x18: the texture when broken
 };
@@ -366,12 +336,11 @@ struct CarTrace {
 // CarObject
 // 2026-12-15 (iteration 210): the class below is Car (was CarObject).
 // ---------------------------------------------------------------------------------------------
-// One suspension record of the car (Car+0xce8 + n*0x34, one per wheel): an EmptyBlock<0x34> with named fields. It stays
-// the EmptyBlock<0x34> instantiation (a separate struct type would give the constructor/destructor other symbols).
-template <>
-struct EmptyBlock<0x34> {
-    EmptyBlock() {}
-    ~EmptyBlock() {}
+// One suspension record of the car (Car+0xce8 + n*0x34, one per wheel).
+// 2026-12-25 (iteration 355): the template EmptyBlock<N> ("members of unknown content") is gone: this is a struct of its own, whose empty constructor and destructor
+// are those of the anchor; the block of 0x10 bytes at Car+0x1498 is a Quat, EmptyInts8 a Vec2. CarStageRef (Car+0x14e8, 0x18 bytes) was no object either: the one
+// unwind state there is that of its first member, a Vec3; the rest are plain members of Car. Previous lines: commit 97095b5e.
+struct CarSpring {
     // 2026-12-17 (iteration 260): the minimum length as an inline accessor: Car::PlaceAt's spring clamp reads it twice
     // (the original reloads suspMin for the clamped value: `fld top; fld ly; fsub st,st(1)` twice, which a plain re-read CSEs).
     float MinLength() const { return suspMin; }
@@ -393,7 +362,6 @@ struct EmptyBlock<0x34> {
     };
     float bumperConst;                 // 0x30: stiffness of the bump stop (frontBumperConst/rearBumperConst)
 };
-typedef EmptyBlock<0x34> CarSpring;
 
 // One contact of the car in this step (Car::AddContact 0x459890 adds it, Car::ProcessContacts 0x459910 fills in the factors and turns it into dents and damage).
 // 2026-12-25 (iteration 350): was EmptyBlock<0x28> here, DmgContact with DmgVec3 in include/car_damage.h and HitRec with HitVec in src/car_damage.cpp. Previous lines: commit 136fa465.
@@ -412,15 +380,6 @@ struct DamageContact {
 // (winmain.cpp, the declaration-count reactor); `float xy[2]` alone and this union are exact. The gauges read x and y.
 // 2026-12-24 (iteration 341): that fakematch is gone: dashPos is a Vec2, the EmptyBlock<8> specialization is retired. driverType is an int
 // (LoadCarIni stores all four bytes). Previous lines: commit a8c87605.
-
-// The 0x10-byte member at Car+0x1498 (the EmptyBlock<0x10> instantiation, as for CarSpring): the copy of the body's four
-// state ints (body+0x14c) that PhysicsStep restores after a collision.
-template <>
-struct EmptyBlock<0x10> {
-    EmptyBlock() {}
-    ~EmptyBlock() {}
-    int saved[4];                      // 0x00
-};
 
 // 2026-12-24 (iteration 348): many members have new names (analysis/fields.csv lists them). Previous lines: commit 136fa465.
 class Car {
@@ -443,6 +402,7 @@ public:
     void LoadTiresIni(const char* path, unsigned int checksum);  // 0x4634e0
     void LoadTextures(const std::string& dir);                   // 0x463940
     void SetLightIntensity(float level);                         // 0x4644b0
+    void CountHit() { bodyHits++; }    // 2026-12-25 (iteration 355): the name is ours
     void AttachStage(Stage* stage, int b);                       // 0x464530
     void ResetControls();                                        // 0x464680
     void AttachLights();                                         // 0x4646c0
@@ -668,6 +628,7 @@ public:
     RawVec3 brakeBalance;                 // 0x1108
     float brakeTorque;                    // 0x1114
     float handBrakeTorque;                // 0x1118
+    // 2026-12-25 (iteration 355): only cleared by the constructor, never read.
     int unk111c;                          // 0x111c
     float frontCamberAngle;               // 0x1120
     float frontCamberTravelUp;            // 0x1124
@@ -754,6 +715,7 @@ public:
     float contactTimer;                // 0x1414: counts down 0.02 s steps of ProcessContacts (Car::Update)
     float effectsTimer;                // 0x1418: 0.02 s steps of EmitEffects
     float tracksTimer;                 // 0x141c: 0.02 s steps of UpdateTyreTracks
+    // 2026-12-25 (iteration 355): two counters that Car::DrawCar counts down by dt and sets to 40 at 0; nothing else reads them.
     int unk1420;                       // 0x1420: cleared by PlaceAt
     int unk1424;                       // 0x1424
     int cubeMapDraws;                  // 0x1428: draw counter of the environment map (Draw459270: even draws render two faces)
@@ -765,11 +727,18 @@ public:
 #endif
     TriCollector placementQuery;       // 0x1430: state 0x13 (reserve(0x400) by the ctor); +0x1460 = 0x11
     TriCollector nearbyQuery;          // 0x1464: state 0x14 (reserve(0x400)); +0x1494 = 0x11
-    EmptyBlock<0x10> savedRotation;    // 0x1498: state 0x15
+    Quat savedOrientation;             // 0x1498: state 0x15: the body's orientation, matrix and position before the step
     RawMatrix savedMatrix;             // 0x14a8: state 0x16
     // 2026-12-15 (iteration 211): was blk14e8: the stage the car drives on (+0x14) with the contact bookkeeping around it (savedPos restored after
     // a collision, applied = contacts already applied to the body; src/unk_45ad10.cpp PhysicsStep, unk_481390.cpp/unk_48f130.cpp race loops).
-    CarStageRef stageRef;               // 0x14e8: state 0x17 (Car+0x14fc, the stage, lies in 0x14f0..0x1500)
+    Vec3 savedPosition;                // 0x14e8: state 0x17
+#if 0 // 2026-12-19 (iteration 274): named (Car::CollideWithCar 0x458590 counts a body contact on both cars, StageSign::Step 0x40a850 a sign
+      // hit on the car, Car::ApplyCarCollisions 0x458690 resolves the contacts while it is > 0 and clears it; PhysicsStep / the reset clear it). Old line:
+    int unk14f4;                       // 0x0c: Car+0x14f4
+#endif
+    int bodyHits;                      // 0x14f4: contacts of the body with other cars and stage signs since the last ApplyCarCollisions
+    int hitsApplied;                   // 0x14f8: contacts already applied to the body
+    Stage* stage;                      // 0x14fc
     RawMatrix tireSets[6];             // 0x1500: state 0x18
     RawMatrix tyreSurface[30];         // 0x1680: state 0x19 (30 surfaces)
     // 2026-12-24 (iteration 342): was unk1e00; nothing in the program writes it, so only the speed shakes the wheel.
@@ -777,8 +746,10 @@ public:
     Vec3 hitNormal[4];                 // 0x1e04: state 0x1a
     float lastLoad[4];                 // 0x1e34: spring load of each wheel in the last step
     int wheelSurface[4];               // 0x1e44
-    Vec3 hitPoint[4];                  // 0x1e54: state 0x1b
-    Vec3 hitDepth[4];                  // 0x1e84: state 0x1c
+    // 2026-12-25 (iteration 355): were hitPoint and hitDepth, which said something else: TriCollector::Contact / ContactList write the plane normal and the closest
+    // point of the first triangle there (UpdateTyreTracks moves the mark along the normal); hitNormal is the direction from the ground to the wheel centre.
+    Vec3 contactNormal[4];                  // 0x1e54: state 0x1b
+    Vec3 contactPoint[4];                  // 0x1e84: state 0x1c
     int cockpit;                       // 0x1eb4: set to 1 by the constructor
     int transparent;                   // 0x1eb8
     float DamageGearbox() const { return damageGearbox; }
@@ -896,7 +867,7 @@ public:
     int mix[4];                        // 0x1bcac: cleared by Reset
 #endif
     float dirt[4];                     // 0x1bcac: cleared by Reset
-    EmptyInts8 unk1bcbc;            // 0x1bcbc: state 0x32 (overlaps the mix floats written by Reset)
+    Vec2 unk1bcbc;                     // 0x1bcbc: state 0x32: ResetState sets it to 0, nothing reads it (an object of 8 bytes with an empty destructor)
 #if 0 // 2026-12-16 (iteration 246): the elements are the material list's Sprites
     std::vector<MaterialSprite*> vec1bcc4; // 0x1bcc4: state 0x33 (vector of part pointers)
     std::vector<MaterialSprite*> vec1bcd4; // 0x1bcd4: state 0x34 (vector of objects, SetVectorValue)
@@ -1046,12 +1017,12 @@ typedef char Car_savedMaterials_check[CAR_OFFSET(savedMaterials) == 0xfd4 ? 1 : 
 typedef char Car_smoothCoDriverAcceleration_check[CAR_OFFSET(smoothCoDriverAcceleration) == 0x1408 ? 1 : -1];
 typedef char Car_placementQuery_check[CAR_OFFSET(placementQuery) == 0x1430 ? 1 : -1];
 typedef char Car_nearbyQuery_check[CAR_OFFSET(nearbyQuery) == 0x1464 ? 1 : -1];
-typedef char Car_savedRotation_check[CAR_OFFSET(savedRotation) == 0x1498 ? 1 : -1];
+typedef char Car_savedOrientation_check[CAR_OFFSET(savedOrientation) == 0x1498 ? 1 : -1];
 typedef char Car_tireSets_check[CAR_OFFSET(tireSets) == 0x1500 ? 1 : -1];
 typedef char Car_tyreMat_check[CAR_OFFSET(tyreSurface) == 0x1680 ? 1 : -1];
 typedef char Car_hitNormal_check[CAR_OFFSET(hitNormal) == 0x1e04 ? 1 : -1];
-typedef char Car_hitPoint_check[CAR_OFFSET(hitPoint) == 0x1e54 ? 1 : -1];
-typedef char Car_hitDepth_check[CAR_OFFSET(hitDepth) == 0x1e84 ? 1 : -1];
+typedef char Car_hitPoint_check[CAR_OFFSET(contactNormal) == 0x1e54 ? 1 : -1];
+typedef char Car_hitDepth_check[CAR_OFFSET(contactPoint) == 0x1e84 ? 1 : -1];
 typedef char Car_dashPos_check[CAR_OFFSET(dashPos) == 0x1ed0 ? 1 : -1];
 typedef char Car_follower_check[CAR_OFFSET(hoodSpring) == 0x1f4c ? 1 : -1];
 typedef char Car_hood_check[CAR_OFFSET(hoodMatrix) == 0x1f70 ? 1 : -1];
@@ -1093,7 +1064,7 @@ typedef char Car_tractionMask_check[CAR_OFFSET(tractionMask) == 0x1ec4 && CAR_OF
 typedef char Car_unk1c73c_check[CAR_OFFSET(wheelDamage) == 0x1c73c && CAR_OFFSET(damageBody) == 0x1c74c ? 1 : -1];
 typedef char Car_unk2074_check[CAR_OFFSET(leftArmAnim) == 0x2074 && CAR_OFFSET(steeringNoise) == 0x20a8 && CAR_OFFSET(steering) == 0x2048 ? 1 : -1];
 typedef char Car_unk1f158_check[CAR_OFFSET(effectsSuspended) == 0x1f158 && CAR_OFFSET(rainy) == 0x1ffc && CAR_OFFSET(interior) == 0x200c ? 1 : -1];
-typedef char Car_stage_check[CAR_OFFSET(stageRef) + 0x14 == 0x14fc && CAR_OFFSET(cockpit) == 0x1eb4 ? 1 : -1];
+typedef char Car_stage_check[CAR_OFFSET(stage) == 0x14fc && CAR_OFFSET(cockpit) == 0x1eb4 ? 1 : -1];
 typedef char CarSpring_size_check[sizeof(CarSpring) == 0x34 ? 1 : -1];
 typedef char LightRec_size_check[sizeof(LightRec) == 0x1c ? 1 : -1];
 typedef char CarLamp_size_check[sizeof(CarWindow) == 0x10 ? 1 : -1];

@@ -21,8 +21,7 @@ struct Tri {                     // 0x40 bytes
 };
 #endif
 struct Tri {                     // collision triangle, 0x40 bytes
-    float c[3];                  // 0x00 bounding sphere centre
-    float r;                     // 0x0c
+    SceneSphere circle;          // 0x00: circumcircle of the corners as a sphere (2026-12-25, iteration 355: was float c[3], r; commit 97095b5e)
     // 2026-12-24 (iteration 342): was id; the surface of the triangle's material (Sprite::surfaceId).
     short surfaceId;             // 0x10
     unsigned short sel;          // 0x12: packed min/max vertex index per axis
@@ -104,8 +103,20 @@ struct TriCollector {
     // caller's share: too little for erase, which the original calls (0x484380) in Car::PlaceAt and ViewManager::UpdatePose.
     void SetLimit(int n) { limit = n; }
     void Reset() { hits.clear(); SetLimit(0x11); }
-    void SetBox(const Vec3& lo, const Vec3& hi) { mn = lo; mx = hi; }
-    float Cast(float r, float* org, float* dir, float* outPt, float* outN); // 0x418b90 (was SweepQuery::Cast)
+    void Reset(int n) { hits.clear(); SetLimit(n); }   // 2026-12-25 (iteration 355): RainEffect asks for 0xf; its TrackQuery was a second view of this class
+    // 2026-12-25 (iteration 355): number by number (whole vectors make RainEffect::Update 3330 of 3324 bytes). Previous line: commit 97095b5e.
+    void SetBox(const Vec3& lo, const Vec3& hi)
+    {
+        mn.x = lo.x;
+        mn.y = lo.y;
+        mn.z = lo.z;
+        mx.x = hi.x;
+        mx.y = hi.y;
+        mx.z = hi.z;
+    }
+    // 2026-12-25 (iteration 355): the vectors are Vec3* (were float*). Contact / ContactList: direction = the sum of (pos - closest point) over the triangles,
+    // normalised; point and normal = closest point and plane normal of the first one; surf its surface. Previous lines: commit 97095b5e.
+    float Cast(float r, Vec3* org, Vec3* dir, Vec3* outPt, Vec3* outN); // 0x418b90 (was SweepQuery::Cast)
     // 2026-12-23 (iteration 324): one axis of the box test of Gather.
     bool Overlaps(const Tri* t, int axis) { return !(t->High(axis) < mn[axis]) && t->Low(axis) <= mx[axis]; }
     void Walk(BoundsNode* n);      // 0x418760
@@ -113,8 +124,8 @@ struct TriCollector {
     void InsN(Tri** pos, int n, Tri** x); // 0x4bc680: vector<Tri*>::_Insert_n (thiscall, out-of-line instantiation)
 #endif
     void Gather(ColModel* m);     // 0x418a70
-    float Closest(float r, float* pos, float* out, float* nrm);                          // 0x4193a0
-    int Contact(float r, Vec3* pos, float* a, float* b, float* c, int* surf);            // 0x419770
-    int ContactList(float r, Vec3* pos, float* a, float* b, float* c, int* surf);        // 0x419be0
+    float Closest(float r, Vec3* pos, Vec3* out, Vec3* nrm);                              // 0x4193a0
+    int Contact(float r, Vec3* pos, Vec3* direction, Vec3* point, Vec3* normal, int* surf);     // 0x419770
+    int ContactList(float r, Vec3* pos, Vec3* direction, Vec3* point, Vec3* normal, int* surf); // 0x419be0
 };
 #endif

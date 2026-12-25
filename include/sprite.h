@@ -111,11 +111,13 @@ public:
     int flags;                         // 0x9c
     int zBias;                         // 0xa0
     std::string name;                  // 0xa4
+    // 2026-12-25 (iteration 355): from the .bmf file, only copied.
     int unkb4;                         // 0xb4
     // 2026-12-24 (iteration 342): were unkb8, unkbc and unkc0: the number of the surface (0..19, -1 none), the kind of effect, drawn after the other transparent parts.
     int surfaceId;                     // 0xb8
     int effectKind;                    // 0xbc
     int drawLast;                      // 0xc0
+    // 2026-12-25 (iteration 355): unkc4 .. unkd0 are only set to 0 (they are not copied by Assign).
     int unkc4;                         // 0xc4
     int unkc8;                         // 0xc8
     int unkcc;                         // 0xcc

@@ -56,7 +56,9 @@ public:
     int uploaded;                      // 0x0c: bit 0 = uploaded to the device
     int mipMode;                       // 0x10: 1 = created from an image with a mip chain
     unsigned id;                       // 0x14: the draw queue sorts by it (0x4bcd50)
+    // 2026-12-25 (iteration 355): not written by the program (bbdx8.dll makes the texture); ParallelShadow::RenderToTexture draws only when both are not 0.
     int unk18, unk1c;                  // 0x18, 0x1c
+    // 2026-12-25 (iteration 355): set to 0 by Init, not read by the program.
     int unk20;                         // 0x20
     RenderDevice* device;              // 0x24
     VidImage* image;                   // 0x28: decoded file, freed after the upload

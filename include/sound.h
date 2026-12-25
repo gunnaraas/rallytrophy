@@ -5,6 +5,7 @@
 #define SOUND_H
 
 #include <deque>
+#include "scene_object.h"
 
 /* Miles Sound System API (mss32.dll). No SDK headers are used; these are
  * declared from the imports the game calls. Handle types are opaque. */
@@ -98,17 +99,7 @@ struct DeviceInfo {
     HPROVIDER provider; // 0x4
 };
 
-struct Vector3 { // 0xc bytes
-    ~Vector3() {}
-    float x, y, z;
-};
-
-struct Matrix { // 4x4, 0x40 bytes
-    ~Matrix() {}
-    void Transpose3x3(); // 0x49b570: transposes the rotation part in place
-
-    float m[4][4];
-};
+// 2026-12-25 (iteration 355): Vector3 was the Vec3 and Matrix the SceneTransform (with Transpose3x3). Previous lines: commit 97095b5e.
 
 // A loaded sample, shared by reference count (0x2c bytes).
 // original: FUN_00498ec0 (allocation, fields), FUN_00499340 (release)
@@ -146,6 +137,7 @@ struct Voice {
     // 0x4, 0x8: written on the Miles thread (OnSampleEnd clears active, PlayNextSpeech(1) from it sets both). volatile:
     // each store stays in source order (PlayNextSpeech's active/unk4 before the start push, Play3D's active before the
     // handle load, AllocateVoices' template init) and Stop/Stop3D test a fresh load.
+    // 2026-12-25 (iteration 355): only cleared, never read.
     volatile int unk4;   // 0x4
     volatile int active; // 0x8
     SoundSource* owner;  // 0xc
@@ -163,7 +155,7 @@ struct SoundSource {
     void SetVolume(int v);                   // 0x49b7b0
     void SetRate(int r);                     // 0x49b820
     void SetRange(float nearDist, float farDist); // 0x49b840
-    void SetPosition(const Vector3* p);      // 0x49b880
+    void SetPosition(const Vec3* p);      // 0x49b880
     float GetPriority() const { return priority; }
     Sample* sample;   // 0x0
     int voice;        // 0x4: index into the voice list, or -1
@@ -182,8 +174,8 @@ struct SoundSource {
     float baseMaxDistance; // 0x30
     float nearDistance; // 0x34
     float farDistance;  // 0x38: inaudible beyond this
-    Vector3 position;   // 0x3c
-    Vector3 velocity;   // 0x48
+    Vec3 position;   // 0x3c
+    Vec3 velocity;   // 0x48
     int fadeLevel;      // 0x54
     unsigned priorityClass; // 0x58: low 4 bits index the priority bias table
     // 0x5c: SOUND_CHANGED_* bits. volatile: every access in the original is its own load/op/store, even the
@@ -243,8 +235,8 @@ public:
     void AddSource(SoundSource* source);   // 0x499ce0
     void RemoveSource(SoundSource* source); // 0x499ec0
     void Update();                         // 0x499f80
-    void SetListener(const Matrix& matrix); // 0x49a4a0
-    void SetListenerPosition(const Vector3& position); // 0x49a4c0
+    void SetListener(const SceneTransform& matrix); // 0x49a4a0
+    void SetListenerPosition(const Vec3& position); // 0x49a4c0
     void OpenStream(const char* name);     // 0x49a4f0
     void CloseStream();                    // 0x49a550
     void StartStream();                    // 0x49a580
@@ -259,10 +251,10 @@ public:
     int m_default;                       // 0x10: default device index ("Miles Fast 2D")
     HPROVIDER m_provider;                // 0x14: open 3D provider
     int m_voices3DCount;                 // 0x18
-    Matrix m_listener;                   // 0x1c
-    Matrix m_view;                       // 0x5c: inverse of m_listener
-    Vector3 m_position;                  // 0x9c
-    Vector3 m_velocity;                  // 0xa8
+    SceneTransform m_listener;                   // 0x1c
+    SceneTransform m_view;                       // 0x5c: inverse of m_listener
+    Vec3 m_position;                  // 0x9c
+    Vec3 m_velocity;                  // 0xa8
     int m_speakers;                      // 0xb4
     int m_rate;                          // 0xb8
     int m_bits;                          // 0xbc

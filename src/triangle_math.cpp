@@ -12,7 +12,7 @@ static inline float AbsF(float f) { return (float)fabs(f); }
 
 // x = px + q.x (etc.), each sum also stored to out
 static inline void AddOut(float& x, float& y, float& z, float px, float py, float pz, float* out, const Vec3& q) { x = px + q.x; out[0] = x; y = py + q.y; out[1] = y; z = pz + q.z; out[2] = z; }
-struct P3 { float x,y,z; };
+// 2026-12-25 (iteration 355): P3 was the Vec3. Previous lines: commit 97095b5e.
 
 static inline float Dot(const Vec3& a, const Vec3& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
 static inline float Length(const Vec3& v) { return (float)sqrt(v.x * v.x + v.y * v.y + v.z * v.z); }

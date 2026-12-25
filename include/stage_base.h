@@ -83,8 +83,8 @@ struct ZoneStage {
 // 2026-12-24 (iteration 343): the matrix is a class after all (element-wise copy constructor, memcpy assignment, empty destructor): with it std::vector<TrackPoint>::insert is
 // 0x416a40 exactly, and S10Elem / S10Mat / S10Rec of src/unk_414fe0.cpp are gone. Only the static of NearestCheckpoint is plain floats (DefaultCheckpoint
 // in src/unk_414fe0.cpp). Previous lines: commit 34835ac4.
-struct TrackMatrix {
-    float m[16];
+// 2026-12-25 (iteration 355): it is the SceneTransform with that copy constructor and a block assignment. As a plain SceneTransform vector<TrackPoint>::insert differs.
+struct TrackMatrix : SceneTransform {
     TrackMatrix() {}
     ~TrackMatrix() {}
     TrackMatrix(const TrackMatrix& o)
@@ -107,7 +107,6 @@ struct TrackMatrix {
         m[15] = o.m[15];
     }
     TrackMatrix& operator=(const TrackMatrix& o) { memcpy(this, &o, sizeof(*this)); return *this; }
-    const Vec3& Position() const { return *(const Vec3*)&m[12]; } // row 3
 };
 struct TrackPoint {
     TrackMatrix matrix;                   // 0x00

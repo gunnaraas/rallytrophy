@@ -174,11 +174,11 @@ void Car::UpdateLighting(Camera* view, DrawContext* context)
             trunkCrash->meshes.At(0)->Refresh();
         }
         Vec2 range1, range2;
-        if (stageRef.stage) {
-            range1.x = stageRef.stage->scene.shadowRange.x;
-            range1.y = stageRef.stage->scene.shadowRange.y;
-            range2.x = stageRef.stage->scene.shadowScale.x;
-            range2.y = stageRef.stage->scene.shadowScale.y;
+        if (this->stage) {
+            range1.x = this->stage->scene.shadowRange.x;
+            range1.y = this->stage->scene.shadowRange.y;
+            range2.x = this->stage->scene.shadowScale.x;
+            range2.y = this->stage->scene.shadowScale.y;
         } else {
             range1.x = 0.0f;
             range1.y = 1.0f;
@@ -318,8 +318,8 @@ void Car::EmitEffects(float a, float b, float c)
         Wheel* w = wheel; int* sp = wheelSurface;
         for (int i = 0; i < 4; i++, sp++, w++) {
             if (w->active) {
-                int type = stageRef.stage->effect1[*sp];
-                int effect = stageRef.stage->effect2[*sp];
+                int type = this->stage->effect1[*sp];
+                int effect = this->stage->effect2[*sp];
                 if (type) { dust.Spawn(type - 1, b, c, w, body); }
                 if (effect) {
                     tyreSmoke.Spawn(effect - 1, b, c, w, body);
@@ -350,7 +350,7 @@ void Car::UpdateDirt(float k)
 {
     for (int i = 0; i < 4; i++) {
         if (wheel[i].active) {
-            Stage* stage = stageRef.stage;
+            Stage* stage = this->stage;
             int surface = wheelSurface[i];
             if (stage->splash[surface] > 0) {
                 int idx = stage->splash[surface] - 1;
@@ -399,8 +399,8 @@ void Car::UpdateTyreTracks()
 {
     for (int i = 0; i < 4; i++) {
         int surf = wheelSurface[i];
-        if (!wheel[i].active || !stageRef.stage->skidmark[surf]) {
-            skid[i].AddSegment(0, &hitPoint[i], &body->Right(), 0.0f, 0);
+        if (!wheel[i].active || !this->stage->skidmark[surf]) {
+            skid[i].AddSegment(0, &contactNormal[i], &body->Right(), 0.0f, 0);
             continue;
         }
         Vec3 pos;
@@ -409,18 +409,18 @@ void Car::UpdateTyreTracks()
         const float* in = (const float*)&wheel[i].position;
         float* out = (float*)&pos;
         BODY_TRANSFORM();
-        pos -= hitPoint[i] * (tireRadius - 0.015f);
+        pos -= contactNormal[i] * (tireRadius - 0.015f);
         float slip = wheel[i].combinedSlip;
         if (slip < 2.5f) {
-            skid[i].AddSegment(0, &hitPoint[i], &body->Right(), 0.0f, 0);
+            skid[i].AddSegment(0, &contactNormal[i], &body->Right(), 0.0f, 0);
             continue;
         }
         float alpha = (slip - 2.5f) * 0.1f;
         if (alpha > 1.0f) {
             alpha = 1.0f;
         }
-        int mark = stageRef.stage->skidmark[surf];
-        skid[i].AddSegment(&pos, &hitPoint[i], &body->Right(), alpha, mark);
+        int mark = this->stage->skidmark[surf];
+        skid[i].AddSegment(&pos, &contactNormal[i], &body->Right(), alpha, mark);
     }
 }
 

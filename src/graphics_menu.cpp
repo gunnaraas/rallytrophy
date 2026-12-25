@@ -261,7 +261,7 @@ int GraphicsMenu::Run(Game* game, NetRace* net_)
 
 struct LoopCol0 { int v; LoopCol0() {} ~LoopCol0() {} };
 
-struct LoopSclQ { float x, y; LoopSclQ() {} ~LoopSclQ() {} };
+// 2026-12-25 (iteration 355): LoopSclQ was the Vec2. Previous lines: commit 97095b5e.
 // FUNCTION: RALLYTROPHY 0x42a330
 // Title colour through inline SetColorObj(Color(...)); the (1, 1) scale object is assigned in both arms of the
 // selected test. Frame of the 9-row options screen (rows 0-7 sliders/selectors, row 8 Back; 16 arrow rects at
@@ -448,7 +448,7 @@ int GraphicsMenu::Frame()
                 int selected = (i == m_selected);
                 // 2026-12-15 (iteration 219, EH findings C): col before sc (the original's unwind map has the 4-byte object in the lower slot, state 16, then the 8-byte one); same bytes.
                 LoopCol0 col;
-                LoopSclQ sc;
+                Vec2 sc;
                 if (selected) { col.v = TextColors::selected.value; sc.x = 1.0f; sc.y = 1.0f; }
                 else { col.v = TextColors::item.value; sc.x = 1.0f; sc.y = 1.0f; }
                 text->color.value = col.v;

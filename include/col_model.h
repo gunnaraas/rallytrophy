@@ -40,7 +40,7 @@ struct ColModel {
     ColModel(MeshModel* mesh, int a, int b);              // 0x41a890
     ~ColModel();                 // 0x41b190
     void ClearInts();            // 0x41b250
-    void Transform(float* m, float* t); // 0x41b270
+    void Transform(const SceneTransform& m, const Vec3& t); // 0x41b270
     void FreeVerts();            // 0x41b530
     void ComputeSel();           // 0x41b590
     void BuildTree(int minTris); // 0x41b730

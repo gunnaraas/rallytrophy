@@ -112,7 +112,7 @@ void Car::DrawEnvironmentMap(Camera* view, DrawContext* context)
     ENV_TRANSFORM();
     s_context.ClearViews();
     EmptyFunction();
-    Stage* stage = stageRef.stage;
+    Stage* stage = this->stage;
     stage->CollectVisible(&lv, &s_context);
     DrawContext* ctx = &s_context;
     ctx->ambient = stage->scene.ambientColor;
@@ -194,7 +194,7 @@ void Car::DrawEnvironmentMap(Camera* view, DrawContext* context)
             up.z = 0.0f;
             break;
         }
-        EnvMat m;
+        SceneTransform m;
         SceneTransform b;
         // 2026-12-15 (iteration 219, EH findings C): the original's unwind map (tools/ehcheck.py) has no `pad` / `tmp` objects; its states 2 / 3 are fwd / up
         // (Vec3, constructed after Slot24: EnvVec was a trivial stand-in) before m (4) and b (5). pad and tmp are gone, the code is the same bytes.

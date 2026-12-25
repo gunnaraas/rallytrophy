@@ -63,8 +63,8 @@ U40A850Query::U40A850Query()
 // File-local view of the Game singleton (DAT_0056b0c8): the pace-note overlay sprite (Game::paceNotes in game.h).
 // 2026-12-15 (iteration 200): the members of the former HudGameView now live in GameView (include/unk_481390.h):
 //     Sprite* paceNotes;                 // 0x139488: data/global/overlay/pacenotes.tga
-static HudVec2 g_paceNoteOrigin(512.0f, 100.0f);  // 0x5083d8
-static HudVec2 g_paceNoteSize(64.0f, 64.0f);  // 0x5083d0
+static Vec2 g_paceNoteOrigin(512.0f, 100.0f);  // 0x5083d8
+static Vec2 g_paceNoteSize(64.0f, 64.0f);  // 0x5083d0
 
 // FUNCTION: RALLYTROPHY 0x40b120
 // SYMBOL: _$E18
@@ -78,39 +78,39 @@ static HudVec2 g_paceNoteSize(64.0f, 64.0f);  // 0x5083d0
 // FUNCTION: RALLYTROPHY 0x40b190
 // SYMBOL: _$E25
 
-static HudVec2 g_paceNoteCells[32] = {  // 0x5082d0
-    HudVec2(0.0f, 0.0f),
-    HudVec2(0.25f, 0.0f),
-    HudVec2(0.5f, 0.0f),
-    HudVec2(0.75f, 0.0f),
-    HudVec2(0.0f, 0.25f),
-    HudVec2(0.25f, 0.25f),
-    HudVec2(0.5f, 0.25f),
-    HudVec2(0.75f, 0.25f),
-    HudVec2(0.0f, 0.5f),
-    HudVec2(0.25f, 0.5f),
-    HudVec2(0.5f, 0.5f),
-    HudVec2(0.75f, 0.5f),
-    HudVec2(0.0f, 0.75f),
-    HudVec2(0.25f, 0.75f),
-    HudVec2(0.0f, 0.0f),
-    HudVec2(0.0f, 0.0f),
-    HudVec2(0.5f, 0.75f),
-    HudVec2(0.5f, 0.75f),
-    HudVec2(0.5f, 0.75f),
-    HudVec2(0.5f, 0.75f),
-    HudVec2(0.75f, 0.75f),
-    HudVec2(0.5f, 0.75f),
-    HudVec2(0.75f, 0.75f),
-    HudVec2(0.75f, 0.75f),
-    HudVec2(0.75f, 0.75f),
-    HudVec2(0.75f, 0.75f),
-    HudVec2(0.75f, 0.75f),
-    HudVec2(0.75f, 0.75f),
-    HudVec2(0.75f, 0.75f),
-    HudVec2(0.75f, 0.75f),
-    HudVec2(0.75f, 0.75f),
-    HudVec2(0.75f, 0.75f)
+static Vec2 g_paceNoteCells[32] = {  // 0x5082d0
+    Vec2(0.0f, 0.0f),
+    Vec2(0.25f, 0.0f),
+    Vec2(0.5f, 0.0f),
+    Vec2(0.75f, 0.0f),
+    Vec2(0.0f, 0.25f),
+    Vec2(0.25f, 0.25f),
+    Vec2(0.5f, 0.25f),
+    Vec2(0.75f, 0.25f),
+    Vec2(0.0f, 0.5f),
+    Vec2(0.25f, 0.5f),
+    Vec2(0.5f, 0.5f),
+    Vec2(0.75f, 0.5f),
+    Vec2(0.0f, 0.75f),
+    Vec2(0.25f, 0.75f),
+    Vec2(0.0f, 0.0f),
+    Vec2(0.0f, 0.0f),
+    Vec2(0.5f, 0.75f),
+    Vec2(0.5f, 0.75f),
+    Vec2(0.5f, 0.75f),
+    Vec2(0.5f, 0.75f),
+    Vec2(0.75f, 0.75f),
+    Vec2(0.5f, 0.75f),
+    Vec2(0.75f, 0.75f),
+    Vec2(0.75f, 0.75f),
+    Vec2(0.75f, 0.75f),
+    Vec2(0.75f, 0.75f),
+    Vec2(0.75f, 0.75f),
+    Vec2(0.75f, 0.75f),
+    Vec2(0.75f, 0.75f),
+    Vec2(0.75f, 0.75f),
+    Vec2(0.75f, 0.75f),
+    Vec2(0.75f, 0.75f)
 };
 
 // FUNCTION: RALLYTROPHY 0x40b1c0

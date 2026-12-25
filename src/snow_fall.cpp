@@ -219,10 +219,7 @@ void SnowFall::InitParticles()
 
 static __forceinline void CpV(Vec3& d, const Vec3& s){ d.x=s.x; d.y=s.y; d.z=s.z; }
 // Ctor-less matrix: identity stores written inline after the EH state store.
-struct SnowMatrix {
-    ~SnowMatrix() {}
-    float m[16];
-};
+// 2026-12-25 (iteration 355): SnowMatrix was the SceneTransform. Previous lines: commit 97095b5e.
 // original: FUN_004751b0
 /* FUNCTION: RALLYTROPHY 0x4751b0 */
 // Levers: rel declared before fx (x first, y/z after), camera position ints assigned after decls, vf51 args via plain locals.
@@ -234,7 +231,7 @@ void SnowFall::Update(RenderDevice* device, Camera* camera, int a, int b, float 
     Vec3* cresult;
     int* cpi = (int*)&camera->position;
     int c0, c1, c2;
-    SnowMatrix world;
+    SceneTransform world;
     world.m[1] = world.m[2] = world.m[3] = 0.0f;
     world.m[4] = world.m[6] = world.m[7] = 0.0f;
     world.m[8] = world.m[9] = world.m[11] = 0.0f;

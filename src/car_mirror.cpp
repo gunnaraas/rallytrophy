@@ -240,8 +240,8 @@ void Car::DrawMirror(float dt)
     g_renderDevice->SetRenderState(RS_MIRRORED, 1);
     s_context.ClearViews();
     EmptyFunction();
-    Stage* stage = stageRef.stage;
-    stageRef.stage->CollectVisible(&s_view, &s_context);
+    Stage* stage = this->stage;
+    this->stage->CollectVisible(&s_view, &s_context);
     DrawContext* ctx = &s_context;
     // 2026-12-24 (iteration 341): whole assignments as in the race loop, and the store of ambient.x is no longer written twice; the density goes through
     // the FPU (PassFloat). Previous lines: commit 14e29c31.
@@ -293,7 +293,7 @@ void Car::DrawMirror(float dt)
 #endif
     g_race.netRace->UpdateCarLightingExcept(&s_context, &s_view, (Car*)this);
     // 2026-12-19 (iteration 276): the RenderDevice (previous line `stageRef.stage->RenderSky((RaceDeviceSlots*)DAT_0056b0ac, &s_view);`: commit bed2c18).
-    stageRef.stage->RenderSky(g_renderDevice, &s_view);
+    this->stage->RenderSky(g_renderDevice, &s_view);
     // 2026-12-19 (iteration 276): the RenderDevice (previous line `s_context.FUN_004b8160((RaceDeviceSlots*)DAT_0056b0ac, &s_view);`: commit bed2c18).
     s_context.DrawViews(g_renderDevice, &s_view);
     // 2026-12-18 (iteration 267): the context and the camera are passed typed. Old line:
@@ -310,7 +310,7 @@ void Car::DrawMirror(float dt)
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `device->Slot32(3);`: commit f85f30c).
     device->Flush(3);
     // 2026-12-19 (iteration 276): the RenderDevice (previous line `stageRef.stage->UpdateWeather((RaceDeviceSlots*)DAT_0056b0ac, &s_view, &s_context, 0.0f);`: commit bed2c18).
-    stageRef.stage->UpdateWeather(g_renderDevice, &s_view, &s_context, 0.0f);
+    this->stage->UpdateWeather(g_renderDevice, &s_view, &s_context, 0.0f);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `device = (RaceDeviceSlots*)DAT_0056b0ac;`: commit f85f30c).
     device = g_renderDevice;
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `device->Slot32(3);`: commit f85f30c).

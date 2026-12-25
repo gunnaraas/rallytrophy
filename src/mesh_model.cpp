@@ -181,43 +181,39 @@ void MeshModel::ComputeBoundsAndSphere()
 
 // FUNCTION: RALLYTROPHY 0x4b8e50
 // original: FUN_004b8e50
-void MeshModel::Translate(const float* d)
+void MeshModel::Translate(const Vec3& d)
 {
     for (unsigned i = 0; i < chunks.size(); i++) {
         MeshChunk* c = chunks[i];
         SceneVertex* v = c->vertices;
         for (int n = c->vertexCount; n > 0; n--, v++) {
-            v->position.x = v->position.x + d[0];
-            v->position.y = v->position.y + d[1];
-            v->position.z = d[2] + v->position.z;
+            v->position += d;
         }
     }
-    float* p = &vertices->x;
-    for (int n = vertexCount; n > 0; n--, p += 3) {
-        p[0] = p[0] + d[0];
-        p[1] = p[1] + d[1];
-        p[2] = p[2] + d[2];
+    Vec3* p = vertices;
+    for (int n = vertexCount; n > 0; n--, p++) {
+        *p += d;
     }
 }
 
 // FUNCTION: RALLYTROPHY 0x4b8ee0
 // original: FUN_004b8ee0
-void MeshModel::Scale(const float* s)
+void MeshModel::Scale(const Vec3& s)
 {
     for (unsigned i = 0; i < chunks.size(); i++) {
         MeshChunk* c = chunks[i];
         SceneVertex* v = c->vertices;
         for (int n = c->vertexCount; n > 0; n--, v++) {
-            v->position.x = v->position.x * s[0];
-            v->position.y = v->position.y * s[1];
-            v->position.z = s[2] * v->position.z;
+            v->position.x *= s.x;
+            v->position.y *= s.y;
+            v->position.z *= s.z;
         }
     }
-    float* p = &vertices->x;
-    for (int n = vertexCount; n > 0; n--, p += 3) {
-        p[0] = p[0] * s[0];
-        p[1] = p[1] * s[1];
-        p[2] = p[2] * s[2];
+    Vec3* p = vertices;
+    for (int n = vertexCount; n > 0; n--, p++) {
+        p->x *= s.x;
+        p->y *= s.y;
+        p->z *= s.z;
     }
 }
 
@@ -269,7 +265,7 @@ inline void Xform(float* p, const float* m)
 
 // FUNCTION: RALLYTROPHY 0x4b8f70
 // original: FUN_004b8f70
-void MeshModel::Transform(const float* m)
+void MeshModel::Transform(const SceneTransform& m)
 {
     for (unsigned i = 0; i < chunks.size(); i++) {
         MeshChunk* c = chunks[i];
@@ -277,19 +273,19 @@ void MeshModel::Transform(const float* m)
         int n = 0;
         if (c->vertexCount > 0) {
             do {
-                Xform((float*)p, m);
+                Xform(&p->position.x, m.m);
                 n++;
                 p++;
             } while (n < (int)c->vertexCount);
         }
     }
-    float* p = &vertices->x;
-    for (int k = 0; k < vertexCount; k++, p += 3) Xform(p, m);
+    Vec3* p = vertices;
+    for (int k = 0; k < vertexCount; k++, p++) Xform(&p->x, m.m);
 }
 
 // FUNCTION: RALLYTROPHY 0x4b90b0
 // original: FUN_004b90b0 (the vector at vertex +0xc, same matrix math)
-void MeshModel::TransformNormals(const float* m)
+void MeshModel::TransformNormals(const SceneTransform& m)
 {
     for (unsigned i = 0; i < chunks.size(); i++) {
         MeshChunk* c = chunks[i];
@@ -297,7 +293,7 @@ void MeshModel::TransformNormals(const float* m)
         int n = 0;
         if (c->vertexCount > 0) {
             do {
-                Xform(&v->position.x + 3, m);
+                Xform(&v->normal.x, m.m);
                 n++;
                 v++;
             } while (n < (int)c->vertexCount);
@@ -485,7 +481,7 @@ void MeshModel::Refresh()
 
 // FUNCTION: RALLYTROPHY 0x4b9790
 // original: FUN_004b9790
-float* MeshModel::Find(const float* p)
+float* MeshModel::Find(const Vec3& p)
 {
     float* best = 0;
     float bestD = 1e6f;
@@ -493,7 +489,7 @@ float* MeshModel::Find(const float* p)
         DeformVertex* d = deform[i]->verts;
         for (int n = deform[i]->count; n != 0; n--, d++) {
             Vec3 delta = d->position;
-            delta -= *(const Vec3*)p;
+            delta -= p;
             float dd = delta.SquaredLength();
             if (*(int*)&dd < *(int*)&bestD) { bestD = dd; best = &d->weight; }
         }
@@ -505,7 +501,7 @@ float* MeshModel::Find(const float* p)
 // original: FUN_004b9830
 // Pulls the deform weights of all vertices within `outer` of p towards 1: full `strength` inside `inner`, a smoothstep
 // falloff in between. The comparisons are the original's (float bit patterns as ints, and one int-vs-float compare).
-void MeshModel::Push(const float* p, float strength, float inner, float outer)
+void MeshModel::Push(const Vec3& p, float strength, float inner, float outer)
 {
     if (outer > 0.0001f) {
         float outerSq = outer * outer;
@@ -518,7 +514,7 @@ void MeshModel::Push(const float* p, float strength, float inner, float outer)
                 float one = 1.0f;
                 if (*(int*)&d->weight < *(int*)&one) {
                     Vec3 delta = d->position;
-                    delta -= *(const Vec3*)p;
+                    delta -= p;
                     float dist2 = delta.SquaredLength();
                     if (*(int*)&dist2 < *(int*)&outerSq) {
                         float w = strength;

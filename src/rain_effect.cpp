@@ -153,7 +153,7 @@ RainEffect::RainEffect(TextureCacheState* loader, int dropCount_, int splashCoun
     splashSizeOld = 0.025f;
     splashSizeNew = 0.085f;
     InitDrops();
-    query.tris.reserve(0x200);
+    query.hits.reserve(0x200);
 }
 
 // The abstract base's out-of-line destructor (no callers; derived constructors keep it inline).
@@ -355,11 +355,11 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
     hi = camera->position;
     lo -= Vec3(20.0f, 20.0f, 20.0f);
     hi += Vec3(20.0f, 20.0f, 20.0f);
-    TrackQuery* q = &query;
+    TriCollector* q = &query;
     q->Reset(0xf);
     query.SetSphere(&sphere);
     query.SetBox(lo, hi);
-    std::vector<CollTri*>* r = 0;
+    std::vector<Tri*>* r = 0;
     int shown = 0;
     bool searched = false;
     bool found = false;
@@ -369,8 +369,8 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
         if (s->delay < 0) {
             if (!searched) {
                 searched = true;
-                ((Stage*)b)->CollectInSphere((TriCollector*)&query, &sphere);
-                r = &query.tris;
+                ((Stage*)b)->CollectInSphere(&query, &sphere);
+                r = &query.hits;
                 if (r->size() > 0) {
                     found = true;
                 }
@@ -379,23 +379,23 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
                 continue;
             }
             s->delay &= 0xff;
-            CollTri* tri = (*r)[rand() % r->size()];
+            Tri* tri = (*r)[rand() % r->size()];
             Vec3 e, axis;
-            e = tri->v1->pos;
-            e -= tri->v0->pos;
+            e = tri->v[1]->position;
+            e -= tri->v[0]->position;
             Normalize(e);
-            X87Cross(&axis.x, &tri->normal.x, &e.x);
+            X87Cross(&axis.x, &tri->n.x, &e.x);
             float u = (float)(rand() & 0x3ff) * (1.0f / 1024.0f);
             float f1 = 1.0f - u;
             float f2 = (float)(rand() & 0x3ff) * f1 * (1.0f / 1024.0f);
             float f3 = f1 - f2;
             Vec3 pos;
-            pos = tri->v0->pos * u + tri->v1->pos * f2 + tri->v2->pos * f3;
-            pos += tri->normal * 0.02f;
+            pos = tri->v[0]->position * u + tri->v[1]->position * f2 + tri->v[2]->position * f3;
+            pos += tri->n * 0.02f;
             s->pos = pos;
             s->axisA = axis;
             s->axisB = e;
-            s->normal = tri->normal;
+            s->normal = tri->n;
         }
         if (Dot(s->pos, *fwd) >= eyeDot) {
             Vec3 A = s->axisA;

@@ -122,7 +122,7 @@ bool g_overrideRanges;  // 0x569e5b: input.ini
 bool g_forceDigitalSteering;  // 0x569e5a: input.ini
 bool g_configureUiInGame;  // 0x569e59: configure UI drawn by the game (windowed)
 bool g_inputIniLoaded;  // 0x569e58
-std::vector<Vector3> g_unusedVector; // element type unknown: has an empty destructor; Vector3 reproduces the code [0x569e48]
+std::vector<Vec3> g_unusedVector; // element type unknown: has an empty destructor; Vec3 reproduces the code [0x569e48]
 AxisCalibration g_axisRanges[3];  // 0x569e30
 AxisCalibration g_rotationAxisRanges[3];  // 0x569e18
 int g_deviceMapped;  // 0x569e10: a device was mapped for this player

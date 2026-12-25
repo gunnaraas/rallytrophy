@@ -6,22 +6,13 @@
 #define RAIN_EFFECT_H
 
 #include <vector>
+#include "tri_collector.h"
 
 // A vertex of a collision triangle (position at +0x04).
-struct CollVertex {
-    int unk0;
-    Vec3 pos;                          // 0x04
-};
+// 2026-12-25 (iteration 355): CollVertex was the TVert. Previous lines: commit 97095b5e.
 
 // A collision triangle of the track surface, as far as the rain reads it.
-struct CollTri {
-    BYTE unk0[0x18];
-    Vec3 normal;                       // 0x18
-    BYTE unk24[4];
-    CollVertex* v0;                    // 0x28
-    CollVertex* v1;                    // 0x2c
-    CollVertex* v2;                    // 0x30
-};
+// 2026-12-25 (iteration 355): CollTri was the Tri. Previous lines: commit 97095b5e.
 
 // std::vector<CollTri*> whose erase(first, last) the original calls out of line (0x484380).
 // 2026-12-15 (iteration 233): renamed CollTriVector (was TriVector): TriVector is the std::vector<Tri*> of TriCollector (include/unk_418570.h), of
@@ -58,33 +49,10 @@ struct RainSplash {
 
 // The track-query block (0x48-0x7c of the weather effects): one member object whose constructor body sets the
 // kind, so that store lands between the vector init and the EH state of the completed member.
-struct TrackQuery {
-    TrackQuery() { queryKind = 0x11; }
-    std::vector<CollTri*> tris;        // 0x48 (plain member: a derived vector type adds EH states to the dtor): triangles near the camera (allocator byte, begin 0x4c, end 0x50, cap 0x54)
-    BYTE unk58[4];
-    Vec3 queryMin;                     // 0x5c: query box around the camera (written by Update)
-    Vec3 queryMax;                     // 0x68
-#if 0 // 2026-12-15 (iteration 233): SceneSphere
-    QuerySphere* querySphere;          // 0x74: points at a stack local of Update
-#endif
-    SceneSphere* querySphere;          // 0x74: points at a stack local of Update
-    int queryKind;                     // 0x78: 0x11 after the constructor, 0xf after Update
-    // 2026-12-22 (iteration 310): the setters of a query, as TriCollector::SetSphere / SetBox. SetBox stores per component: `queryMin = lo; queryMax = hi;`
-    // gives RainEffect::Update 3330 bytes against 3324 (a frame 0x18 larger).
-    void SetSphere(SceneSphere* s) { querySphere = s; }
-    // 2026-12-24 (iteration 343): as TriCollector::Reset: the setter is a second inline site, so clear() calls vector::erase (was the class CollTriVector).
-    void SetKind(int kind) { queryKind = kind; }
-    void Reset(int kind) { tris.clear(); SetKind(kind); }
-    void SetBox(const Vec3& lo, const Vec3& hi)
-    {
-        queryMin.x = lo.x;
-        queryMin.y = lo.y;
-        queryMin.z = lo.z;
-        queryMax.x = hi.x;
-        queryMax.y = hi.y;
-        queryMax.z = hi.z;
-    }
-};
+// 2026-12-25 (iteration 355): TrackQuery was the TriCollector. Previous lines: commit 97095b5e.
+// 2026-12-22 (iteration 310): the setters of a query, as TriCollector::SetSphere / SetBox. SetBox stores per component: `queryMin = lo; queryMax = hi;`
+// gives RainEffect::Update 3330 bytes against 3324 (a frame 0x18 larger).
+// 2026-12-24 (iteration 343): as TriCollector::Reset: the setter is a second inline site, so clear() calls vector::erase (was the class CollTriVector).
 
 class RainEffect : public WeatherEffect {
 public:
@@ -107,7 +75,7 @@ public:
     float streakWidth;                 // 0x3c: width of a drop streak (0.03)
     float splashSizeOld;               // 0x40: splash half-size at age 255 (0.025)
     float splashSizeNew;               // 0x44: splash half-size at age 0 (0.085)
-    TrackQuery query;                  // 0x48
+    TriCollector query;                  // 0x48
 };
 
 #endif

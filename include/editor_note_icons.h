@@ -7,6 +7,7 @@ struct PaceNoteSample {
     const char* text;
     int sign;              // ? equal for the two directions; -1 without one
 };
+// LEAD (2026-12-25, iteration 355): the layout is that of the Vec2, but the table is constant data: a class with constructors cannot be initialised with braces.
 struct PaceNoteIcon {
     float x, y;            // pixels
 };

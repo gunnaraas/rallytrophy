@@ -13,6 +13,7 @@ class Wheel;                           // 2026-12-20 (iteration 280): include/un
 struct Particle {
     Particle() {}                      // empty ctor/dtor: arrays go through the EH vector iterators (0x490ad0/0x402c90)
     ~Particle() {}
+    // 2026-12-25 (iteration 355): cleared when a particle is made, never read.
     int unk0;                          // 0x00
     int frame;                         // 0x04: sprite frame (low nibble = column, >> 4 = row)
     float age;                         // 0x08

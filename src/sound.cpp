@@ -111,17 +111,16 @@ int g_audibleSourceCount;  // 0x569e70
 // SoundSystem::QueueSpeech (0x49a680): Miles Sound System wrapper.
 // Compiler-generated helper entries identified in the Sound module.
 
-// Element access of the listener matrix (row, column) and of a vector (0 = x, 1 = y, 2 = z).
-static inline float& At(Matrix& m, int r, int c) { return m.m[r][c]; }
-static inline float& At(Vector3& v, int i) { return (&v.x)[i]; }
+// Element access of the listener matrix (row, column); the vector has its own operator[] (2026-12-25, iteration 355).
+static inline float& At(SceneTransform& m, int r, int c) { return m.m[r * 4 + c]; }
 
 // Rows 1-3 of the identity.
-static inline void SetIdentityRows(Matrix& m)
+static inline void SetIdentityRows(SceneTransform& m)
 {
-    m.m[1][0] = m.m[1][2] = m.m[1][3] = 0.0f;
-    m.m[2][0] = m.m[2][1] = m.m[2][3] = 0.0f;
-    m.m[3][0] = m.m[3][1] = m.m[3][2] = 0.0f;
-    m.m[1][1] = m.m[2][2] = m.m[3][3] = 1.0f;
+    m.m[4] = m.m[6] = m.m[7] = 0.0f;
+    m.m[8] = m.m[9] = m.m[11] = 0.0f;
+    m.m[12] = m.m[13] = m.m[14] = 0.0f;
+    m.m[5] = m.m[10] = m.m[15] = 1.0f;
 }
 
 int ComparePriority(const void* a, const void* b); // 0x498360 (sound.cpp), qsort comparator, descending priority
@@ -130,8 +129,10 @@ int ComparePriority(const void* a, const void* b); // 0x498360 (sound.cpp), qsor
 // LEAD (2026-12-25, iteration 350): Vector3, as in Play3D and Update3D: no EH frame either, but its destructor is one more inline site per loop: the last NegatedDot
 // of InvertRigid is a call then (4 bytes short); with two sites less in the loops the function is 92 bytes too long.
 
+// 2026-12-25 (iteration 355): they are Vec3 now: with NegatedDot __forceinline their destructors cost it nothing. Previous lines: commit 97095b5e.
+
 // Negated dot product of a rotation row and the translation row (one translation term of the rigid inverse).
-static inline float NegatedDot(const float* row, const float* translation)
+static __forceinline float NegatedDot(const float* row, const float* translation)
 {
     return -(translation[2] * row[2] + translation[1] * row[1] + translation[0] * row[0]);
 }
@@ -143,14 +144,14 @@ static inline float NegatedDot(const float* row, const float* translation)
 // 2026-12-22 (iteration 307): the inverse's translation is written through matrix.m[3][i] and the dot product names the translation
 // first: 6 -> 0 differing. Traced: written through a float* row, m[3][2] shares its alias key (offset 8) with the read of
 // row[2] of x's dot product, and that false edge keeps the store below `fmul [ebx+8]`. Previous lines: commit 75f23497.
-static inline void InvertRigid(Matrix& matrix)
+static inline void InvertRigid(SceneTransform& matrix)
 {
-    float y = NegatedDot(matrix.m[1], matrix.m[3]);
-    float z = NegatedDot(matrix.m[2], matrix.m[3]);
-    float x = NegatedDot(matrix.m[0], matrix.m[3]);
-    matrix.m[3][0] = x;
-    matrix.m[3][1] = y;
-    matrix.m[3][2] = z;
+    float y = NegatedDot(&matrix.m[4], &matrix.m[12]);
+    float z = NegatedDot(&matrix.m[8], &matrix.m[12]);
+    float x = NegatedDot(matrix.m, &matrix.m[12]);
+    matrix.m[12] = x;
+    matrix.m[13] = y;
+    matrix.m[14] = z;
     matrix.Transpose3x3();
 }
 
@@ -184,14 +185,6 @@ static __forceinline void AddTailInline(List<SoundSource*>& list, SoundSource* i
 // fakematch: a one-use wrapper; its inline expansion spends VC6's inline budget so the deque iterator ctors 0x49b540
 // and 0x49b550 stay out of line as in the original (every plain flush loop inlines them: 855-875 bytes).
 static inline void PopFront(std::deque<SpeechItem>& q) { q.pop_front(); }
-
-// Copies a position into a matrix row.
-static inline void CopyToRow(float* row, const Vector3& p)
-{
-    row[0] = p.x;
-    row[1] = p.y;
-    row[2] = p.z;
-}
 
 // FUNCTION: RALLYTROPHY 0x498360
 // qsort comparator: orders 3D sources by descending priority.
@@ -228,9 +221,11 @@ SoundSystem::SoundSystem()
     // fakematch: row 0 and the position go through the At() accessors, rows 1-3 through a plain-store helper. A store
     // to an inline accessor's result is a point `mov ecx,esi` (Startup's this) is not hoisted above, and the
     // accessors plus the helper spend the inline budget that keeps one deque iterator ctor out of line.
+    // LEAD (2026-12-25, iteration 355): m_listener.SetIdentity() with both vectors = Vec3(0, 0, 0) is 4 of 515 bytes off: only the order of the
+    // six vector stores (the original writes z, y, x, as x = y = z = 0 does; written so, two inline sites are missing: 521 bytes).
     At(m_listener, 0, 1) = At(m_listener, 0, 2) = At(m_listener, 0, 3) = 0.0f;
     At(m_listener, 0, 0) = 1.0f;
-    At(m_position, 0) = At(m_position, 1) = At(m_position, 2) = 0.0f;
+    m_position[0] = m_position[1] = m_position[2] = 0.0f;
     SetIdentityRows(m_listener);
     m_velocity.x = m_velocity.y = m_velocity.z = 0.0f;
     Startup();
@@ -709,10 +704,10 @@ void SoundSystem::Play3D(SoundSource* source)
     if (source->loop) {
         loops = 0;
     }
-    Vector3 position;
-    const Matrix* matrix = &m_view;
-    const Vector3* point = &source->position;
-    Vector3* result = &position;
+    Vec3 position;
+    const SceneTransform* matrix = &m_view;
+    const Vec3* point = &source->position;
+    Vec3* result = &position;
     TRANSFORM_POINT();
     AIL_set_3D_sample_playback_rate((H3DSAMPLE)voice->handle, rate);
     H3DSAMPLE handle = (H3DSAMPLE)voice->handle;
@@ -775,10 +770,10 @@ void SoundSystem::Update3D(SoundSource* source)
                     loops = 0;
                 }
                 // The transformed position is computed but not used here.
-                Vector3 unused;
-                const Matrix* matrix = &m_view;
-                const Vector3* point = &source->position;
-                Vector3* result = &unused;
+                Vec3 unused;
+                const SceneTransform* matrix = &m_view;
+                const Vec3* point = &source->position;
+                Vec3* result = &unused;
                 TRANSFORM_POINT();
                 AIL_set_3D_sample_playback_rate((H3DSAMPLE)voice->handle, rate);
                 H3DSAMPLE handle = (H3DSAMPLE)voice->handle;
@@ -801,10 +796,10 @@ void SoundSystem::Update3D(SoundSource* source)
                 }
                 AIL_set_3D_sample_playback_rate((H3DSAMPLE)voice->handle, rate);
             }
-            Vector3 position;
-            const Matrix* matrix = &m_view;
-            const Vector3* point = &source->position;
-            Vector3* result = &position;
+            Vec3 position;
+            const SceneTransform* matrix = &m_view;
+            const Vec3* point = &source->position;
+            Vec3* result = &position;
             TRANSFORM_POINT();
             H3DSAMPLE handle = (H3DSAMPLE)voice->handle;
             AIL_set_3D_position(handle, position.x, position.y, position.z);
@@ -886,7 +881,8 @@ void SoundSystem::Update()
     // fakematch (resolved 2026-12-24, iteration 338): the copy is an inline helper, whose stores have those edges. Previous lines: commit 4b5812f9.
     // Was: 2026-12-22 (iteration 307) the row pointer (InvertRigid writes matrix.m[3][i] directly) gives the store of [2] the alias
     // edge that keeps the inlined read of m[1][2] below it, as in the original; m_view.m[3][i] here: 128 differing lines.
-    CopyToRow(m_view.m[3], m_position);
+    m_view.position = m_position;
+    // 2026-12-25 (iteration 355): the copy is the row's operator=. Previous lines: commit 97095b5e.
     InvertRigid(m_view);
     // fakematch: 2026-12-24 (iteration 343): Remove stays a call here because its budget share is 151 (it needs 152): twelve accessor sites
     // (Head, Next, Data, Count) follow (one more or less and it is expanded, or NegatedDot is not) and the two unbraced statements below take 2 nodes each. Was a RemoveNode view: commit 8124cf5a.
@@ -908,10 +904,10 @@ void SoundSystem::Update()
     if (m_audible.Count() <= m_voices3DCount) {
         for (node = m_audible.Head(); node; node = node->Next()) {
             SoundSource* source = node->Data();
-            RawVec3 position;
-            const Matrix* matrix = &m_view;
-            const Vector3* point = &source->position;
-            RawVec3* result = &position;
+            Vec3 position;
+            const SceneTransform* matrix = &m_view;
+            const Vec3* point = &source->position;
+            Vec3* result = &position;
             TRANSFORM_POINT();
             float distanceSq = position.x * position.x + position.z * position.z + position.y * position.y;
             if (distanceSq > source->farDistance * source->farDistance) {
@@ -944,10 +940,10 @@ void SoundSystem::Update()
         for (node = m_audible.Head(); node; node = node->Next()) {
             SoundSource* source = node->Data();
             float gain = 1.0f;
-            RawVec3 position;
-            const Matrix* matrix = &m_view;
-            const Vector3* point = &source->position;
-            RawVec3* result = &position;
+            Vec3 position;
+            const SceneTransform* matrix = &m_view;
+            const Vec3* point = &source->position;
+            Vec3* result = &position;
             TRANSFORM_POINT();
             float oldMin = source->minDistance;
             source->minDistance = source->baseMinDistance;
@@ -993,13 +989,13 @@ void SoundSystem::Update()
 }
 
 // FUNCTION: RALLYTROPHY 0x49a4a0
-void SoundSystem::SetListener(const Matrix& matrix)
+void SoundSystem::SetListener(const SceneTransform& matrix)
 {
     m_listener = matrix;
 }
 
 // FUNCTION: RALLYTROPHY 0x49a4c0
-void SoundSystem::SetListenerPosition(const Vector3& position)
+void SoundSystem::SetListenerPosition(const Vec3& position)
 {
     m_position.x = position.x;
     m_position.y = position.y;
@@ -1247,17 +1243,17 @@ DequeIterator::DequeIterator()
 // FUNCTION: RALLYTROPHY 0x49b570
 // original: FUN_0049b570
 // 2026-12-24 (iteration 348): was the free __fastcall Transpose3x3(Matrix&). Previous form: commit 2a3bc3cb.
-void Matrix::Transpose3x3()
+void SceneTransform::Transpose3x3()
 {
-    float t = m[0][1];
-    m[0][1] = m[1][0];
-    m[1][0] = t;
-    t = m[0][2];
-    m[0][2] = m[2][0];
-    m[2][0] = t;
-    t = m[1][2];
-    m[1][2] = m[2][1];
-    m[2][1] = t;
+    float t = m[1];
+    m[1] = m[4];
+    m[4] = t;
+    t = m[2];
+    m[2] = m[8];
+    m[8] = t;
+    t = m[6];
+    m[6] = m[9];
+    m[9] = t;
 }
 
 

@@ -841,3 +841,10 @@ CarBody,,,up,centerOfMass,"sure: key CenterOfMass: from the origin of the car to
 Drivetrain,,,reactionTorque,inertiaAtWheels,clear from the code: endRatio^2 * inertiaDriveShaft + ratio^2 * (gearInertia + inertiaEngine); IntegrateSpin adds it to the inertia of the wheel
 Drivetrain,,,GetReactionTorque,GetInertiaAtWheels,clear from the code: endRatio^2 * inertiaDriveShaft + ratio^2 * (gearInertia + inertiaEngine); IntegrateSpin adds it to the inertia of the wheel
 CarInput,,,StepFollowedPlayer,RequestGearStep,"clear from the code: called by the bindings gear up and gear down; ApplyGearRequests gives the value to Drivetrain::ShiftBy, the replay takes it for the next or previous car"
+Car,0x1e54,,hitPoint,contactNormal,"clear from the code: TriCollector::Contact / ContactList store the plane normal of the first triangle there; UpdateTyreTracks moves the mark along it"
+Car,0x1e84,,hitDepth,contactPoint,"clear from the code: TriCollector::Contact / ContactList store the closest point of the first triangle there"
+Car,0x1498,,savedRotation,savedOrientation,"clear from the code: Car::PhysicsStep saves CarBody::orientation (a Quat) there and restores it"
+Tri,0x0,,c / r,circle,"the centre and radius of the circumcircle, one SceneSphere"
+Car,0x14e8,,stageRef.savedPos,savedPosition,"a plain member: the body's position, saved and restored by Car::PhysicsStep"
+Car,0x14f4,,stageRef.hits,bodyHits,"a plain member: contacts of the body with other cars and stage signs since the last ApplyCarCollisions"
+Car,0x14f8,,stageRef.applied,hitsApplied,"a plain member: contacts already applied to the body by ApplyCarCollisions"

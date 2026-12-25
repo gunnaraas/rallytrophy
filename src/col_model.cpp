@@ -237,9 +237,9 @@ ColModel::ColModel(MeshModel* mesh, int)
         Vec3* pb = &vv[b].position;
         Vec3* pc = &vv[c].position;
         Vec3* pa = &vv[a].position;
-        ((SceneSphere*)tr->c)->SetTriple(pa, pb, pc);
+        tr->circle.SetTriple(pa, pb, pc);
         // 2026-12-22 (iteration 302): radius, id and the normal pointer through tris[i], as in 0x41a890. Previous lines: commit 00cef655 (`tr->`).
-        if (tris[i].r == 0.0f) {
+        if (tris[i].circle.radius == 0.0f) {
             tris[i].surfaceId = 0x13;
             valid = 0;
 #if 0 // 2026-12-22 (iteration 289): the ColTriRaw view's n[3]; old lines (commit bb307e9):
@@ -286,7 +286,7 @@ ColModel::ColModel(MeshModel* mesh, int)
 #endif
         tris[i].d = PlaneD(verts[a].position, tris[i].n);
         // 2026-12-22 (iteration 302): the whole-vector copy of the sibling 0x41a890. Previous lines: commit 00cef655 (x, y, z one by one).
-        centers[i] = *(Vec3*)tris[i].c;
+        centers[i] = tris[i].circle.center;
         int e0lo, e0hi;
         if (a < b) { e0lo = a; e0hi = b; } else { e0lo = b; e0hi = a; }
         int e1lo, e1hi;
@@ -502,7 +502,7 @@ ColModel::ColModel(MeshModel* mesh, int a, int b)
     for (int i = 0; i < nTris; i++) {
         Tri* t = &tris[i];
         t->surfaceId = 0;
-        ((SceneSphere*)t->c)->SetTriple(&tris[i].v[0]->position, &tris[i].v[1]->position, &tris[i].v[2]->position);
+        t->circle.SetTriple(&tris[i].v[0]->position, &tris[i].v[1]->position, &tris[i].v[2]->position);
         Vec3& p1 = t->v[1]->position;
         Vec3& p0 = t->v[0]->position;
         Vec3& p2 = t->v[2]->position;
@@ -514,7 +514,7 @@ ColModel::ColModel(MeshModel* mesh, int a, int b)
 #if 0 // 2026-12-22 (iteration 290): the destination is the Vec3 centre itself (no cast). Old line (commit a82c2e9):
         *(ScenePoint*)&centers[i] = *(ScenePoint*)tris[i].c;
 #endif
-        centers[i] = *(Vec3*)tris[i].c;
+        centers[i] = tris[i].circle.center;
     }
     ClearInts();
 }
@@ -618,9 +618,9 @@ inline void ColCross(const float* ca, const float* cb, float* cresult)
 // FUNCTION: RALLYTROPHY 0x41b270
 // Typed ColTri members (v, n, d, c); the sqrt result needs the named float `len`.
 // History: analysis/history/col_model.md
-void ColModel::Transform(float* m, float* t)
+void ColModel::Transform(const SceneTransform& m, const Vec3& t)
 {
-    float M[16] = { m[0], m[1], m[2], 0.0f, m[4], m[5], m[6], 0.0f, m[8], m[9], m[10], 0.0f, t[0], t[1], t[2], 1.0f };
+    float M[16] = { m.m[0], m.m[1], m.m[2], 0.0f, m.m[4], m.m[5], m.m[6], 0.0f, m.m[8], m.m[9], m.m[10], 0.0f, t.x, t.y, t.z, 1.0f };
     int n = nVerts;
     TVert* d = wverts;
     TVert* s = verts;
@@ -650,7 +650,7 @@ void ColModel::Transform(float* m, float* t)
             *q *= 1.0f / len;
         }
         tr->d = PlaneD(tr->v[0]->position, tr->n);
-        ColTransform(tr->c, &c->x, M);
+        ColTransform(&tr->circle.center.x, &c->x, M);
         tr++;
         c++;
     }

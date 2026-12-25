@@ -33,7 +33,6 @@ struct ProjVertex {
 
 // A clip plane (0x10 bytes): normal and distance. Array of three at 0x509500.
 // Iteration 188: ClipPlane is ShadowPlane (the same array, once under each name); see ShadowPlane below.
-typedef struct ShadowPlane ClipPlane;
 
 // Colour look-up tables built by BuildColourLuts (0x4701b0) from a light colour; read by the car code
 // and by ProjectMeshes. 0x561af8..0x561b04 is the light colour (r, g, b) and its weighted average.
@@ -67,15 +66,11 @@ struct ShadowMesh;
 // 2026-12-24 (iteration 336): ShadowTexture was the Texture, its locked pixels the VidImage. Previous lines: commit f36ec135.
 
 // The render target texture's first fields (0x18 and 0x1c are non-zero once the target exists).
-class ShadowTarget {
-public:
-    BYTE unk0[0x18];
-    void* unk18;                       // 0x18
-    void* unk1c;                       // 0x1c
-};
+// 2026-12-25 (iteration 355): ShadowTarget was the Texture (unk18, unk1c). Previous lines: commit 97095b5e.
 
 // 2026-12-24 (iteration 343): CasterVertex was the SceneVertex (include/scene_object.h). Previous lines: commit 8124cf5a.
 #include "scene_object.h"
+#include "view_frustum.h"
 
 // 2026-12-15 (iteration 226): the caster is a ModelObject (include/model_object.h: SceneNode, mesh list at +0x124, triangle cache at +0x128),
 // its mesh list nodes are MeshNode, its meshes MeshChunk (material at +0, SceneVertex array, WORD index triples, lightState at +0x24, 0x38 bytes),
@@ -172,17 +167,12 @@ struct ShadowMeshNodeRaw {
 extern Vec3 g_shadowAxisY;  // 0x509560
 extern Vec3 g_shadowAxisX;  // 0x509570
 // A 4x4 matrix whose constructor and destructor are out of line (the initialisers jump to them).
-class ShadowMat : public SceneTransform {
-public:
-    ShadowMat() {}
-    void operator=(const SceneTransform& other) { SceneTransform::operator=(other); }
-    ~ShadowMat() {}
-};
+// 2026-12-25 (iteration 355): ShadowMat was the SceneTransform. Previous lines: commit 97095b5e.
 
-extern ShadowMat g_shadowCarWorld;  // 0x5095c0
-extern ShadowMat g_shadowObjectToLight;  // 0x509600
-extern ShadowMat g_shadowViewInverse;  // 0x509640
-extern ShadowMat g_shadowView;  // 0x509680
+extern SceneTransform g_shadowCarWorld;  // 0x5095c0
+extern SceneTransform g_shadowObjectToLight;  // 0x509600
+extern SceneTransform g_shadowViewInverse;  // 0x509640
+extern SceneTransform g_shadowView;  // 0x509680
 extern float g_shadowScaleY;  // 0x5096d4
 extern float g_shadowScaleX;  // 0x5096d8
 extern float g_shadowHalfHeight, g_shadowHalfWidth;  // 0x5096dc, 0x5096e0
@@ -190,14 +180,10 @@ extern float g_shadowHalfHeight, g_shadowHalfWidth;  // 0x5096dc, 0x5096e0
 // The same memory as the structured views ProjectMeshes uses.
 // 2026-12-24 (iteration 340): one storage: g_shadowPlane0..2Normal / Dist were g_shadowPlanes[0..2], and g_shadowSphere was the two variables g_shadowRadius
 // and g_shadowCentre (previous declarations: commit 14e29c31).
-struct ShadowPlane {
-    ShadowPlane() {}                   // empty ctor/dtor like ClipPlane (iteration 188: one object, one name)
-    ~ShadowPlane() {}
-    Vec3 normal;
-    float dist;                        // a point is outside where point * normal - dist > 0
-};
+// 2026-12-25 (iteration 355): ShadowPlane was the FrustumPlane. Previous lines: commit 97095b5e.
 // 2026-12-24 (iteration 348): moved here from include/scene_object.h (was MatrixRow, which has a constructor and destructor now): no constructor or destructor, because
 // the original has no initialiser function for g_shadowAxes. Previous lines: commit 136fa465.
+// 2026-12-25 (iteration 355): not the Vec3: with its constructor g_shadowAxes gets initialiser functions, which the original does not have.
 struct ShadowAxis {
     ShadowAxis& operator=(const Vec3& v)
     {
@@ -214,7 +200,7 @@ struct ShadowAxes {                    // 0x509540: the shadow texture's axes in
     ShadowAxis u;                      // 0x509550
     float unk1c;
 };
-extern ShadowPlane g_shadowPlanes[3];  // 0x509500
+extern FrustumPlane g_shadowPlanes[3];  // 0x509500
 extern ShadowAxes g_shadowAxes;        // 0x509540
 extern int g_shadowVertexBase;         // 0x5096c0: next output vertex index
 extern SceneVertex* g_shadowVertexOut; // 0x5096c4
@@ -233,7 +219,7 @@ extern int g_pitch;                    // 0x509538
 extern BYTE* g_scanline;               // 0x50953c
 
 // Shadow transform statics used by the rasteriser.
-extern ShadowMat g_shadowLightToObject;  // 0x509580
+extern SceneTransform g_shadowLightToObject;  // 0x509580
 extern ProjVertex g_proj[0x4000];      // 0x5096f8
 
 // 2026-12-15 (iteration 237): the base is SceneNode (EffectBase was its stand-in): unk8 is SceneNode::id, flags 0x0c is SceneNode::flags,

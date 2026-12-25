@@ -216,12 +216,13 @@ void StageSign::Step(int dt)
         float* boxA = &holderA->box.min.x;
         float* boxB = &holderB->box.min.x;
         if (!BoxesOverlap(boxA, boxB, a->local.m, b->local.m, &a->GetPosition().x, &b->GetPosition().x)) continue;
-        car->stageRef.applied = 1;
+        car->hitsApplied = 1;
         // 2026-12-19 (iteration 272): FUN_0041d7d0 is CarBody::CollideWith (previous line `if (it->flag48 == 0 && a->FUN_0041d7d0(b, 1)) {`: commit 3ac94a9).
         if (it->ghosted != 0 || !a->CollideWith(b, 1)) continue;
         hits++;
         // 2026-12-19 (iteration 274): Car::stageRef.hits (previous line `car->stageRef.unk14f4++;`: commit 893319e).
-        car->stageRef.hits++;
+        // 2026-12-25 (iteration 355): CountHit: with the member written here the force sums below have the other operand order (6 bytes). Previous line: commit 97095b5e.
+        car->CountHit();
     }
     if (hits) {
         active = 1;

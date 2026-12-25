@@ -21,13 +21,26 @@
 #include "xstring_rep.h"         // 2026-12-17 (iteration 261): SndPath's shared std::string part
 #include <new>
 #include "stage_pace_notes.h"
+#include "menu_screen.h"
+#include "replay_files.h"
+#include "slot_menu.h"
+#include "service_menu.h"
+#include "race_options_menu.h"
+#include "network_options_menu.h"
+#include "menu_manager.h"
+#include "lobby_screen.h"
+#include "player_name_menu.h"
+#include "replay_menu.h"
+#include "track_select_menu.h"
+#include "car.h"
+#include "game.h"
 // 2026-12-24 (iteration 345): the tables stand behind the precompiled part: with /Yu the compiler drops unread statics of precompiled headers,
 // and the original has every copy (0x4f52c8, 0x4ff918, 0x500180).
 #pragma hdrstop
 #include "editor_note_icons.h"   // the tables 0x4f52c8..0x4f56ec
 #include "editor_stage_icons.h"
 
-struct F3 { float x, y, z; };
+// 2026-12-25 (iteration 355): F3 was the RawVec3. Previous lines: commit 97095b5e.
 
 // FUNCTION: RALLYTROPHY 0x414870
 // Nearest-zone scan. Use `continue` exits with the `always` case in an else arm (gives the original's edi/ebx
@@ -44,7 +57,7 @@ Camera* Stage::FindCameraZone(const float* p)
     float d2;
     for (Camera** it = cameraZones.begin(); it != cameraZones.end(); ++it) {
         Camera* z = *it;
-        F3 d;
+        RawVec3 d;
         d.x = p[0];
         d.y = p[1];
         d.z = p[2];
@@ -109,7 +122,7 @@ void Stage::AddPoint()
     TrackBody* body = o->body;
     Vec3 pos(body->m.translation());
     TrackPoint* p = trackPoints.begin();
-    Vec3 d = pos - p[i].matrix.Position();
+    Vec3 d = pos - p[i].matrix.translation();
     double xx = d.x * d.x;  // fakematch: double temp keeps x*x live on the x87 stack across the sqrt
     if ((float)(d.z * d.z + d.y * d.y + xx) > 100.0f) {  // fakematch: float cast gives the fcomp dword compare
         TrackPoint tp;
@@ -155,6 +168,7 @@ void Stage::LoadReset()
 
 // The checkpoint handed out when there is none: the layout of Checkpoint (include/race.h) in plain floats. 2026-12-24 (iteration 343): was TrackPoint, whose matrix has a
 // constructor and a destructor; a Checkpoint itself (its position is a Vec3) or a TrackPoint gives a constructor call that the original does not have.
+// LEAD (2026-12-25, iteration 355): the layout of the ResetPoint; as a ResetPoint NearestResetPoint has 488 of 478 bytes.
 struct DefaultResetPoint {
     float m[12];                          // 0x00 matrix rows
     float pos[3];                         // 0x30
@@ -182,7 +196,7 @@ ResetPoint* Stage::NearestResetPoint(Vec3* position, int flag)
         for (int i = 0; i < (int)lists->resetPoints.size(); i++) {
             float q[3] = {position->x, position->y, position->z};
             const float* c = (const float*)&((ResetPoint*)lists->resetPoints[i])->position;
-            F3 d = {q[0] - c[0], q[1] - c[1], q[2] - c[2]};
+            RawVec3 d = {q[0] - c[0], q[1] - c[1], q[2] - c[2]};
             float d2 = d.y * d.y + d.z * d.z + d.x * d.x;
             if (d2 < bestD2) {
                 bestD2 = d2;
@@ -250,6 +264,8 @@ static char Event1File[] = "Event1File";
 static char Event1Volume[] = "Event1Volume";
 static char Event1Delay[] = "Event1Delay";
 
+// LEAD (2026-12-25, iteration 355): V2 has the layout of the Vec2. LoadSounds is exact with it when Vec2 has this operator= and operator*=, but with a user operator=
+// SlotMenu::Frame (3334 of 3386 bytes) and LobbyScreen::Draw (4927 of 5003) are not; without operator= LoadSounds has 3347 of 3209 bytes. SurfSlot as the SampleHolder: 3178.
 struct V2 { float a, b; V2& operator=(const V2& o) { a = o.a; b = o.b; return *this; } void operator*=(const float& f) { a *= f; b *= f; } };
 
 // One surface sound (0x2c bytes).
@@ -376,9 +392,7 @@ inline void PlaceCross(const float* ca, const float* cb, float* cresult)
 }
 
 // 2026-12-24 (iteration 341): AddSplit's two plain locals (no destructor, so no unwind state); the gate's members are Vec3 now. Previous lines: commit 14e29c31.
-struct PlaceVec {
-    float x, y, z;
-};
+// 2026-12-25 (iteration 355): PlaceVec was the Vec3. Previous lines: commit 97095b5e.
 // 2026-12-15 (iteration 237): PlaceVec and PlaceRec moved to include/stage.h (Stage::splits / arra08). Old text:
 #if 0
 struct PlaceVec {
@@ -425,7 +439,7 @@ void Stage::AddSplit(PlaceObj* o)
     const char* t = o->name.c_str();
     int n = t[6] * 10 + t[7] - 0x210;
     PlaceRec* rec = &splits[n];
-        PlaceVec ext;
+        Vec3 ext;
     ext.z = 0.0f;
     ext.y = 0.0f;
     float* dst = &rec->start.x;
@@ -449,7 +463,7 @@ void Stage::AddSplit(PlaceObj* o)
     rec->length = len;
     double inv = 1.0f / len;
     rec->dir *= (float)inv;
-    PlaceVec up;
+    Vec3 up;
     float* pd = &rec->dir.x;
     float* pu = &up.x;
     up.x = 0.0f;
@@ -686,13 +700,7 @@ struct NpfRec {            // 0x2c bytes: 4 speech ids, two Vector3 at 0x14 and 
 };
 #endif
 // 2026-12-24 (iteration 336): the size check is in include/surface_zone.h.
-struct SfxRec {            // sound table entry (stride 0x20) in the Game object at +0x139490
-    std::string name;
-    float height;          // +0x10
-    int volume;            // +0x14
-    float nearDist;        // +0x18
-    float farDist;         // +0x1c
-};
+// 2026-12-25 (iteration 355): SfxRec was the SfxRecord of Game::sfx. Previous lines: commit 97095b5e.
 extern char g_stageNumberText[];   // _itoa scratch buffer [0x508440]
 
 // The one path string of LoadSoundFiles, in the flavours the original has at each site: default ctor and the
@@ -703,7 +711,7 @@ extern char g_stageNumberText[];   // _itoa scratch buffer [0x508440]
 // 2026-12-23 (iteration 323): SndPath retired: the path is a std::string and SfxRec::name is one too. Previous lines: commit 1a3dffb7.
 static inline SoundSystem* Snd() { return g_soundSystem; }   // the sound system, at every use in LoadSoundFiles
 // fakematch: 2026-12-23 (iteration 323): one use. The original's calls of _Grow / _Eos / append need this many inline sites behind the .spf path (inlsim.py).
-static inline SfxRec* Sfx(int i) { return &((SfxRec*)((char*)g_game + 0x139490))[i]; }
+static inline SfxRecord* Sfx(int i) { return &g_game->sfx[i]; }
 
 // FUNCTION: RALLYTROPHY 0x416240
 // Surface sound slot i of the stage (0..15), or null when out of range.
@@ -790,17 +798,17 @@ void Stage::LoadSoundFiles()
             SoundSource* src = new SoundSource[positionalSoundCount];
             positionalSounds = src;
             for (int i = 0; i < positionalSoundCount; i++) {
-                Vector3 pos;
+                Vec3 pos;
                 f2.Read(&pos, 0xc);
                 f2.Read(&idx, 4);
-                SfxRec* r = Sfx(idx);
+                SfxRecord* r = Sfx(idx);
                 path = "data/soundfx/";
-                path += r->name;
+                path += r->file;
                 src[i].is3D = true;
                 src[i].loop = true;
                 src[i].SetSample(Snd()->LoadSample(path.c_str()));
                 src[i].SetVolume(r->volume * g_volumes.effects / 100);
-                src[i].SetRange(r->nearDist, r->farDist);
+                src[i].SetRange(r->attenuation[0], r->attenuation[1]);
                 pos.y = pos.y + r->height;
                 src[i].SetPosition(&pos);
                 Snd()->AddSource(&src[i]);

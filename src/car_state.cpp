@@ -229,14 +229,14 @@ void Car::SetState(PlayerSample* packet)
             float* result = (float*)&world;
             TRANSFORM_ADD();
         }
-        if (!nearbyQuery.Contact(t + 0.01f, &world, &hitNormal[i].x, &hitDepth[i].x, &hitPoint[i].x, &wheelSurface[i])) {
+        if (!nearbyQuery.Contact(t + 0.01f, &world, &hitNormal[i], &contactPoint[i], &contactNormal[i], &wheelSurface[i])) {
             w->active = 0;
         } else {
-            int tyre = stageRef.stage->scene.dynamics[wheelSurface[i]];
+            int tyre = stage->scene.dynamics[wheelSurface[i]];
             w->normal = hitNormal[i];
             w->surface = (WheelTyreSurface*)&tyreSurface[tyre];
-            { float fr = stageRef.stage->roughness[wheelSurface[i]]; w->roughness = fr; }
-            const Vec2& forceRange = stageRef.stage->forceRange[wheelSurface[i]];
+            { float fr = stage->roughness[wheelSurface[i]]; w->roughness = fr; }
+            const Vec2& forceRange = stage->forceRange[wheelSurface[i]];
             w->params.x = forceRange.x;
             w->params.y = forceRange.y;
         }
