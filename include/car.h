@@ -394,7 +394,7 @@ struct EmptyBlock<0x34> {
 typedef EmptyBlock<0x34> CarSpring;
 
 // One contact of the car in this step (Car::AddContact 0x459890 adds it, Car::ProcessContacts 0x459910 fills in the factors and turns it into dents and damage).
-// 2026-12-25 (iteration 350): was EmptyBlock<0x28> here, DmgContact with DmgVec3 in include/car_damage.h and HitRec with HitVec in src/car_damage.cpp. Previous lines: see git history.
+// 2026-12-25 (iteration 350): was EmptyBlock<0x28> here, DmgContact with DmgVec3 in include/car_damage.h and HitRec with HitVec in src/car_damage.cpp. Previous lines: commit 136fa465.
 struct DmgContact {
     float strength;                    // 0x00
     Vec3 pos;                          // 0x04: local point

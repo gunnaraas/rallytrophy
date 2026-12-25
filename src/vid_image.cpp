@@ -31,6 +31,8 @@
 // 2026-12-14 merge review: adopted. This resolves the open outOfMemory question (NOTES iteration 85 / 155): the earlier objection was that a second file-static in a separate file is a different object; in the merged TU there is one static, it resolves to 0x50216c (reloccheck 0 definite), and the original's references to it all come from this TU.
 // 2026-12-14 merge review (iteration 161): adopted Downsample 0x4acd60 (uses the pool string 0x5021b4) and Blit 0x4ad110 (image code, contiguous); FUN_004ad1d0 (an OBB overlap test called from game code, no data references: contiguity only) and its BoxWorldPoint helper stay in src/unk_4acd60.cpp with PrintWrapped. All bytes identical to before.
 static const char* outOfMemory = "Out of memory";
+// The id text of a written TGA file. 2026-12-24 (iteration 348): an array, it stands in front of the string literals (was a literal, four times).
+static char s_tgaId[] = "Bugbear Entertainment Ltd. \0";  // 0x502170
 // 2026-12-24 (iteration 348): the disabled prototypes of DecodeArgb32 and Convert as free functions are gone. Previous form: commit 2a3bc3cb.
 
 // FUNCTION: RALLYTROPHY 0x4aac50
@@ -559,7 +561,7 @@ int VidImage::Save(const char* name)
         File f;
         if ((char)f.Open(name,0x82)) {
             f.Write(h,18);
-            f.Write("Bugbear Entertainment Ltd. \0",h[0]);
+            f.Write(s_tgaId,h[0]);
             int n = h2 * width;
             f.Write(data,n*3);
             f.Close();
@@ -570,7 +572,7 @@ int VidImage::Save(const char* name)
         File f;
         if ((char)f.Open(name,0x82)) {
             f.Write(h,18);
-            f.Write("Bugbear Entertainment Ltd. \0",h[0]);
+            f.Write(s_tgaId,h[0]);
             const int& h2 = height;
             int n = h2 * width;
             f.Write(data,n*4);
@@ -593,6 +595,7 @@ static __forceinline void ClampChannel(float& v)
     else if (*(int*)&v>0x437f0000) v=255.0f;
 }
 static const float fixed16ToFloat = 0.0000152587890625f; // 1 / 65536: fraction of a 16.16 source coordinate
+// 2026-12-24 (iteration 348): the original reads the shared literal 0.5f (0x4e138c); with the literal here Resize is 1085 bytes long, so the name stays.
 static const float roundingBias = 0.5f;                  // added to each blended channel
 // FUNCTION: RALLYTROPHY 0x4ac920
 // 2026-12-24 (iteration 341): the right neighbour is indexed (was a byte offset). Previous lines: commit a8c87605.

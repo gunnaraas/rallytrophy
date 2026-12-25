@@ -351,15 +351,7 @@ Vec2 WrappedGlyphFont::Measure(const unsigned short* text, float sx, float sy)
     return size;
 }
 
-struct QuadPoints {
-    Vec2 positions[2];
-    Vec2 uvs[2];
-    DWORD tint;
-    float alpha;
-    QuadPoints() {}
-    void Init(DWORD c) { tint = c; alpha = 1.0f; }
-    ~QuadPoints() {}
-};
+// 2026-12-24 (iteration 348): QuadPoints was the SpriteQuad: its cleanup calls the one destructor 0x4a94c0. Previous lines: commit 136fa465.
 
 
 unsigned short g_wrappedText[4096];  // 0x577bcc
@@ -374,7 +366,9 @@ void WrappedGlyphFont::PrintWrapped(RenderDevice* device, float x, float y,
     int n = (int)wcslen(text);
     if (n) {
         device->SetMaterial(&sprite);
-        QuadPoints quad; quad.Init(color);
+        SpriteQuad quad;
+        quad.color = color;
+        quad.scale = 1.0f;
         float line = 0.0f;
         float word = 0.0f;
         int start = 0, out = 0, i = 0;

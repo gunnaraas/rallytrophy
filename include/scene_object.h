@@ -178,7 +178,7 @@ class SceneNode {
 public:
     SceneNode();
     virtual ~SceneNode();
-    virtual void UpdateWorldTransforms(void* view);  // 0x4
+    virtual void UpdateWorldTransforms(class Camera* view);  // 0x4
     // 2026-12-24 (iteration 339): slots 2, 7 and 8 have the names of ModelObject's overrides (include/model_object.h; they were Slot2, SetFlag04
     // and Slot8), slot 4 takes the SceneSphere its two callers pass (was void*) and slot 6 the RenderDevice and Camera of slot 5 (was DrawDevice*, void*):
     // ModelObject and the effects hand them on to Render. Previous lines: commit 0d22901a

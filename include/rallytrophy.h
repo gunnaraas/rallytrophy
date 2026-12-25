@@ -328,7 +328,7 @@ private:
 #endif
 };
 
-// 2026-12-25 (iteration 350): ArchiveHasEntry is private to src/file.cpp, which defines it before its use. Previous lines: see git history.
+// 2026-12-25 (iteration 350): ArchiveHasEntry is private to src/file.cpp, WideToAnsi to src/string_convert.cpp. Previous lines: commit 136fa465.
 
 // 2026-12-24 (iteration 343): the alias DisplayAdapter is gone, the code says RenderDevice.
 
@@ -485,7 +485,7 @@ public:
 };
 
 // Bink video player.
-// 2026-12-25 (iteration 350): the class is in include/bink_video.h, with its members. Previous lines: see git history.
+// 2026-12-25 (iteration 350): the class is in include/bink_video.h, with its members. Previous lines: commit 136fa465.
 class BinkVideo;
 
 // The game itself (0x139894 bytes). The full layout is include/game.h (its TU defines GAME_FULL_LAYOUT).
@@ -816,7 +816,6 @@ public:
 };
 
 void AnsiToWide(WCHAR* dst, const char* src, int len);
-void WideToAnsi(char* dst, const WCHAR* src, int len);
 void CopyAnsiToWide(WCHAR* dst, const char* src, int len);
 void CopyWideToAnsi(char* dst, const WCHAR* src, int len);
 HRESULT SetRegistryString(HKEY key, const char* name, const char* value); /* registry string write */

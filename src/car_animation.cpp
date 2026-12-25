@@ -216,7 +216,6 @@ static __forceinline void G_AddRev(Vec3& d, const Vec3& s) { float a = s.x; d.x 
 static inline void G_Mul(Vec3& v, float k) { v.x *= k; v.y *= k; v.z *= k; }
 static inline void G_Set(Vec3& v, float x, float y, float z) { v.x = x; v.y = y; v.z = z; }
 
-static const float kSpringRise = 2.5f;  // 0x4e1ae4: a named constant (the literal 2.5f is at 0x4e1eb8)
 // FUNCTION: RALLYTROPHY 0x452eb0
 // 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 // The p = vec copies use plain G_Copy (not the int/float G_Copy3).
@@ -234,7 +233,9 @@ void Car::UpdateSpringPoints(float dt)
         if (sp2 > 0.25f) {
             factor = 1.0f;
         } else {
-            factor = ((float)sqrt(sp2) - 0.1f) * kSpringRise;
+            // 2026-12-24 (iteration 348): a division (from 0.1 up to the 0.5 of the test above). Its reciprocal is not exactly 2.5, so it has
+            // a constant of its own among the literals (0x4e1ae4) beside the 2.5f of the other files (0x4e1eb8). Previous lines: commit 136fa465.
+            factor = ((float)sqrt(sp2) - 0.1f) / 0.4f;
         }
     }
     {
@@ -383,7 +384,7 @@ struct H_Matrix : RawMatrix {
 // The Vec3 that UpdateVisuals copies from Car::ctrl10, moved as dwords.
 // fakematch: 2026-12-24 (iteration 341): the copy moves dwords; `Vec3 d(ctrl10);` or a plain float copy leaves
 // UpdateVisuals at 5024 of 5036 bytes (1597 differ).
-// 2026-12-25 (iteration 350): derives from Vec3 (was a second vector class; its other two uses are Vec3 now). Previous lines: see git history.
+// 2026-12-25 (iteration 350): derives from Vec3 (was a second vector class; its other two uses are Vec3 now). Previous lines: commit 136fa465.
 // 2026-12-15 (iteration 230): the two difference sites in Car::UpdateVisuals use Vec3 temporaries (Vec3::operator- 0x414330); the stand-in operator is retired.
 // LEAD (2026-12-25, iteration 350): `d` lives in memory in the original (every read is an `fld [ebp-..]`), so something bound its address. Tried on a plain Vec3:
 // operator*=, operator[], Length(), scale / length / "compress" helpers by reference, pointer and value: 4880..5024 bytes; memcpy 5030; dword stores
@@ -398,7 +399,7 @@ struct H_Vec : Vec3 {
 };
 
 // A model part of the interior (0x12c bytes): position at +0x14, matrix at +0x20, flag bits at +0xc.
-// 2026-12-25 (iteration 350): H_Rgba was RawVec4 (include/car_render.h). Previous lines: see git history.
+// 2026-12-25 (iteration 350): H_Rgba was RawVec4 (include/car_render.h). Previous lines: commit 136fa465.
 // 2026-12-15 (iteration 240): H_Part is the ModelObject (0x12c bytes, include/model_object.h): pos / matrix / boxMin / boxMax are
 // SceneNode::position / local / boundsA.a.z / boundsA.b.z, Show 0x4b2b90 is SceneNode::Detach and SetParent 0x4b2b30 SceneNode::AttachTo
 // (the parent is the CarBody). Old text:
@@ -1094,12 +1095,12 @@ void Car::LoadDriver(const char* dir)
         ModelObject* part = driver.parts[i];
         const char* name = part->name.c_str();
         // 2026-12-23 (iteration 320): bug fix, the four name tests are _stricmp (0x4ce290 folds case); they were strcmp. The byte match cannot see a call target.
-        if (!_stricmp(name, kDriverBodyName)) {
+        if (!stricmp(name, kDriverBodyName)) {
             driverBody = new ModelObject(part);
             driverBodyPosition.x = driverBody->position.x;
             driverBodyPosition.y = driverBody->position.y;
             driverBodyPosition.z = driverBody->position.z;
-        } else if (!_stricmp(name, kDriverHeadName)) {
+        } else if (!stricmp(name, kDriverHeadName)) {
             driverHead = new ModelObject(part);
             driverHeadPosition.x = driverHead->position.x;
             driverHeadPosition.y = driverHead->position.y;
@@ -1115,13 +1116,13 @@ void Car::LoadDriver(const char* dir)
     for (i = 0; i < (int)coDriver.parts.size(); i++) {
         ModelObject* part = coDriver.parts[i];
         const char* name = part->name.c_str();
-        if (!_stricmp(name, kCoDriverBodyName)) {
+        if (!stricmp(name, kCoDriverBodyName)) {
             coDriverBody = new ModelObject(part);
             coDriverBodyPosition.x = coDriverBody->position.x;
             coDriverBodyPosition.y = coDriverBody->position.y;
             coDriverBodyPosition.z = coDriverBody->position.z;
             coDriverBody->AttachTo(body);
-        } else if (!_stricmp(name, kCoDriverHeadName)) {
+        } else if (!stricmp(name, kCoDriverHeadName)) {
             coDriverHead = new ModelObject(part);
             coDriverHeadPosition.x = coDriverHead->position.x;
             coDriverHeadPosition.y = coDriverHead->position.y;

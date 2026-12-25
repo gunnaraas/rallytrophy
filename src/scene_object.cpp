@@ -125,23 +125,20 @@ void SceneNode::Detach()
     }
 }
 
-void __cdecl UpdateSceneWorldTransforms(SceneNode* root, void* view);
+void __cdecl UpdateSceneWorldTransforms(SceneNode* root, Camera* view);
 
 // FUNCTION: RALLYTROPHY 0x4b2c10
 // original: FUN_004b2c10
-void SceneNode::UpdateWorldTransforms(void* view)  // 0x4
+void SceneNode::UpdateWorldTransforms(Camera* view)  // 0x4
 {
     UpdateSceneWorldTransforms(this, view);
 }
 
-struct SceneViewBasis {
-    unsigned char opaque[0x184];
-    SceneTransform basis;
-};
+// 2026-12-25 (iteration 350): the view is the Camera (SceneViewBasis, a view of its `basis`, is retired). Previous lines: commit 136fa465.
 
 // FUNCTION: RALLYTROPHY 0x4b2c30
 // original: FUN_004b2c30
-void __cdecl UpdateSceneWorldTransforms(SceneNode* root, void* view)
+void __cdecl UpdateSceneWorldTransforms(SceneNode* root, Camera* view)
 {
     SceneNode* ancestors[128];
     int depth = 0;
@@ -151,8 +148,8 @@ void __cdecl UpdateSceneWorldTransforms(SceneNode* root, void* view)
         do {
             if (!(current->flags & 4)) {
                 if ((current->flags & 0x10) && view) {
-                    current->local = ((SceneViewBasis*)view)->basis;
-                    current->world = ((SceneViewBasis*)view)->basis;
+                    current->local = view->basis;
+                    current->world = view->basis;
                     *(Vec3*)&current->world.m[12] = current->position;
                 } else {
                     current->world = current->local;

@@ -16,6 +16,7 @@
 
 #include "effect_tables.h"           // EffectTables
 
+static const float kSpriteCell = 0.0625f;             // 0x4e20ec: 1 / 16 of the texture (2026-12-24, iteration 348: named, the literal is at 0x4e1660)
 static const float kDamp = 0.1f;                      // 0x4e20f0
 static const float kFadeAt = 0.2f;                    // 0x4e20f4
 static float s_fadeIn = 1.0f / kFadeAt;               // 0x561b6c
@@ -174,8 +175,8 @@ void ExhaustSmoke::Render(RenderDevice* device, Camera* camera)
             int row = p->frame >> 4;
             v[0].u = v[3].u = EffectTables::uv2x2a[col].x + EffectTables::uv8x8[row].x;
             v[0].v = v[1].v = EffectTables::uv2x2a[col].y + EffectTables::uv8x8[row].y;
-            v[1].u = v[2].u = v[3].u + 0.0625f;
-            v[2].v = v[3].v = v[1].v + 0.0625f;
+            v[1].u = v[2].u = v[3].u + kSpriteCell;
+            v[2].v = v[3].v = v[1].v + kSpriteCell;
             device->DrawQuad(v, texture, depth);
         }
     }

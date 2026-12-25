@@ -24,6 +24,7 @@ is SecuROM's). Library order: binkw32, mss32 and dinput8 (their call thunks are 
 0x4a4c00, then the system libraries in the order of the import descriptors, the C++ and C runtime, wsock32 and zlib, which is the
 order of the code behind 0x4bd000.
 """
+import difflib
 import os
 import re
 import struct
@@ -42,6 +43,12 @@ OUT = os.path.join(ROOT, "build", "link")
 TOOLS = os.path.join(ROOT, "tools")
 SYSTEM = ["dxguid", "winmm", "kernel32", "user32", "gdi32", "advapi32", "shell32", "ole32", "uuid"]
 RUNTIME = ["libcpmt", "libcimt", "libcmt", "oldnames"]
+# Library functions the original's objects referred to only in functions the linker then dropped. clock.obj is in the original for its
+# initialiser alone (__inittime 0x4c21ec, C initialiser table 0x4f2490, import GetSystemTimeAsFileTime): clock() itself was dropped, so nothing
+# that was kept calls it. Its place, between strchr (first used by gcdkeys.c) and qsort (net_race.cpp), says that the reference came from one of
+# these files or one between them; which one is not known. libref.obj holds the bare reference: no code and no data.
+LIBRARY_REFERENCES = ["_clock"]
+LIBRARY_REFERENCES_BEHIND = "nonport"
 ZLIB = 0x4CF7B0                # inflate 1.1.3, compiled by zlibcheck.py
 FUNCLETS = 0x4D3DB0            # .text$x (exception funclets), behind the last import thunk of the original
 PRODUCTS = {(0xB, 8966): "C++ units, cl 8966", (0xA, 8966): "C units, cl 8966", (0xA, 8047): "library C", (0xB, 8047): "library C++",
@@ -213,6 +220,8 @@ def prepare(P, groups):
     os.makedirs(os.path.join(OUT, "obj"), exist_ok=True)
     for o in P.objs:
         unique_statics(o, os.path.join(OUT, "obj", o.name + ".obj"))
+    with open(os.path.join(OUT, "libref.obj"), "wb") as f:
+        f.write(coff_object([], [(n, 0, 0, 0x20, 2) for n in LIBRARY_REFERENCES], {}))
     stubs = stand_ins(P, groups)
     breaks = [s[1] for s in stubs if s[0] == "break"]
     with open(os.path.join(OUT, "stubs.obj"), "wb") as f:
@@ -243,6 +252,8 @@ def prepare(P, groups):
         # The units behind the thunks were a static library: LINK puts everything from libraries behind the last .obj, in the order of the
         # libraries on its command line, and here the thunks of mss32.dll and dinput8.dll and the GUIDs of dxguid.lib stand in the middle.
         (engine if P.middle[o.path] > 0x4a4c00 else objects).append(f"obj\\{o.name}.obj")
+        if o.name == LIBRARY_REFERENCES_BEHIND:
+            objects.append("libref.obj")
     with open(os.path.join(OUT, "engine.rsp"), "w") as f:
         f.write("\n".join(["/nologo", "/out:engine.lib"] + engine))
     r = subprocess.run([os.path.join(TOOLS, "vc6.sh"), "lib", "@engine.rsp"], cwd=OUT, capture_output=True, text=True)
@@ -505,6 +516,128 @@ def longest_run(values):
     return len(increasing(values))
 
 
+ENCRYPTED = (0x4C0000, 0x4C5000)  # this part of .text is stored encrypted in the protected file: nothing to compare
+
+
+def our_place(P, layout, original, members):
+    """{address in our image: address in the original} at the points where the distance is known; it holds up to the next point."""
+    place = {}
+    for v, (origs, _, _) in layout.bodies.items():          # a merged body: the nearest of its original addresses
+        if origs:
+            place[v] = min(origs, key=lambda a: abs(a - v))
+    for _, v, a in members:                                  # library members; the ones that were not found follow the one in front
+        if a:
+            place[v] = a
+    zlib = [v for n, v in layout.publics.items() if n == "_inflateReset"]
+    place.update({zlib[0]: ZLIB} if zlib else {})
+    # .rdata, .data and the exception funclets: alike runs of words (16 bytes for the funclets), in order; addresses count as alike here
+    ours = layout.image
+    theirs_reloc, ours_reloc = set(original.relocations()), set(ours.relocations())
+
+    def words(image, relocated, start, end, step):
+        out = []
+        for a in range(start, end, step):
+            b = bytearray(image.m[a - image.base:a - image.base + step])
+            for r in range(a - 3, a + step):
+                if r in relocated:
+                    for i in range(max(r, a), min(r + 4, a + step)):
+                        b[i - a] = 0xEE
+            if step == 16:                                   # the distance of a jump
+                b = bytearray(re.sub(rb"\xe9....", b"\xe9\xee\xee\xee\xee", bytes(b), flags=re.S))
+            out.append(bytes(b))
+        return out
+    text, rdata, data = (ours.sections[n][0] for n in (".text", ".rdata", ".data"))
+    funclets = text + int(re.search(r"0001:([0-9a-f]+) [0-9a-f]+H \.text\$x", open(
+        os.path.join(OUT, layout.tag + ".map"), encoding="latin1").read())[1], 16)
+    for step, a, a_end, v, v_end in ((16, FUNCLETS, RDATA, funclets, rdata), (4, RDATA, original.used(RDATA, DATA), rdata, ours.used(rdata, data)),
+                                     (4, DATA, BSS, data, data + BSS - DATA)):
+        x, y = words(original, theirs_reloc, a, a_end, step), words(ours, ours_reloc, v, v_end, step)
+        for i, j, n in difflib.SequenceMatcher(None, x, y, autojunk=False).get_matching_blocks():
+            if n:
+                place.setdefault(v + step * j, a + step * i)
+    for key, v in layout.at.items():                         # variables without an initial value
+        a = P.where.get(key)
+        if a is not None and BSS <= a < END:
+            place[v] = a
+    return sorted(place.items())
+
+
+def byte_report(P, layout, original, members):
+    """[(section, bytes, equal at the same address, equal at another address, not comparable, Counter of the rest)] of the linked image.
+
+    An address field (4 bytes) is equal if it leads to the same thing as the original's, wherever that stands in our image.
+    Everything else is compared as it is. A byte of the original counts as "at another address" when the piece of ours that belongs to
+    it has the same byte."""
+    ours, places = layout.image, our_place(P, layout, original, members)
+    starts = [v for v, _ in places]
+
+    def original_of(v):
+        i = bisect_right(starts, v) - 1
+        return None if i < 0 else places[i][1] + v - starts[i]
+
+    def fields(image):
+        """{address of a field: what it refers to}, from the base relocations"""
+        return {r: image.u32(r) for r in image.relocations() if r < image.base + image.size - 4}
+
+    theirs, mine = fields(original), fields(ours)
+    calls = {}                                               # our field -> target, from the objects' own relocations
+    for _, key, o, k in code_symbols(P):
+        if key in layout.at:
+            for r, _, t in o.content(k)[1]:
+                if t == REL32:
+                    f = layout.at[key] + r
+                    calls[f] = (f + 4 + ours.u32(f)) & 0xFFFFFFFF
+    mine.update(calls)
+
+    def same(v, a, at_field):
+        """Bytes equal: 1 for a plain byte; for the bytes of an address field the comparison of what it refers to."""
+        if at_field is None:
+            return ours.m[v - ours.base] == original.m[a - original.base]
+        d = v - at_field
+        target = (a - d + 4 + original.u32(a - d)) & 0xFFFFFFFF if at_field in calls else theirs.get(a - d)
+        body = layout.bodies.get(mine[at_field], ((),))[0]    # a merged body of ours has several original addresses
+        return target is not None and (target == mine[at_field] or original_of(mine[at_field]) == target or target in body)
+
+    covering = {f + i: f for f in mine for i in range(4)}
+    out = []
+    for name, start, end in (("game's code", BASE + 0x1000, LIBRARY), ("runtime library", LIBRARY, ZLIB), ("zlib", ZLIB, FUNCLETS),
+                             ("exception funclets", FUNCLETS, original.used(FUNCLETS, RDATA)), (".rdata", RDATA, original.used(RDATA, DATA)),
+                             (".data", DATA, original.used(DATA, BSS))):
+        size = ours.base + ours.size
+        here, moved, matched = set(), set(), {}
+        for a in range(start, end):
+            if a < size and same(a, a, covering.get(a)):
+                here.add(a)
+        hi = len(starts)
+        for i in range(hi):
+            v, a = places[i]
+            stop = starts[i + 1] if i + 1 < hi else v + 0x1000
+            if a >= end or a + stop - v <= start:
+                continue
+            for n in range(max(0, start - a), min(stop - v, end - a)):
+                matched.setdefault(a + n, []).append(v + n)
+        for a, vs in matched.items():
+            if a not in here and any(v < size and same(v, a, covering.get(v)) for v in vs):
+                moved.add(a)
+        hidden = {a for a in range(max(start, ENCRYPTED[0]), min(end, ENCRYPTED[1])) if a not in here and a not in moved} \
+            if start < ENCRYPTED[1] and end > ENCRYPTED[0] else set()
+        rest = Counter()
+        runs = defaultdict(list)
+        for a in range(start, end):
+            if a in here or a in moved or a in hidden:
+                continue
+            kind = ("bytes of an address field" if any(a - i in theirs for i in range(4)) or any(v in covering for v in matched.get(a, ())) else
+                    "padding or zero" if original.m[a - BASE] in (0, 0x90, 0xCC) else
+                    "different bytes" if a in matched else "nothing of ours belongs there")
+            rest[kind] += 1
+            if runs[kind] and runs[kind][-1][1] == a:
+                runs[kind][-1][1] = a + 1
+            else:
+                runs[kind].append([a, a + 1])
+        out.append((name, end - start, len(here), len(moved), len(hidden), rest, runs))
+    return out
+
+
 def settings(original, ours):
     names = (("linker", "linker"), ("base", "base"), ("subsystem", "subsystem"), ("versions", "OS, image, subsystem version"),
              ("section_align", "section alignment"), ("file_align", "file alignment"), ("headers", "size of headers"),
@@ -512,6 +645,20 @@ def settings(original, ours):
              ("checksum", "checksum"))
     show = lambda v: hex(v) if isinstance(v, int) else " ".join(map(hex, v)) if isinstance(v, (tuple, list)) else v
     return [(label, show(getattr(original, n)), show(getattr(ours, n))) for n, label in names]
+
+
+def print_bytes(report, show):
+    """The honest number: how much of the original's file image our link reproduces, byte for byte, as the linker placed it."""
+    total = [sum(r[i] for r in report) for i in (1, 2, 3, 4)]
+    print(f"\nbytes of the linked image against the original's (an address field is equal if it leads to the same thing):\n"
+          f"{'':20}{'bytes':>9}{'equal, same address':>21}{'equal, moved':>14}{'encrypted':>11}{'rest':>8}  the rest is")
+    for name, size, here, moved, hidden, rest, _ in report:
+        print(f"{name:20}{size:9}{here:21}{moved:14}{hidden:11}{sum(rest.values()):8}  " + ", ".join(f"{n} {k}" for k, n in rest.most_common()))
+    print(f"{'total':20}{total[0]:9}{total[1]:21}{total[2]:14}{total[3]:11}{total[0] - sum(total[1:]):8}")
+    known = total[0] - total[3]
+    print(f"equal at the original's address: {total[1]} of {total[0]} bytes = {100 * total[1] / total[0]:.2f} %; equal wherever our linker put them: "
+          f"{total[1] + total[2]} of the {known} that can be read = {100 * (total[1] + total[2]) / known:.2f} %")
+    show("bytes", [f"{name}: {kind} 0x{a:x}..0x{b - 1:x} ({b - a})" for name, *_, runs in report for kind, rs in runs.items() for a, b in rs])
 
 
 def main(argv):
@@ -634,6 +781,14 @@ def main(argv):
     show("data", [f"split 0x{t:x}: {' '.join(hex(x) for x in sorted(v))} {' '.join(back[t][:4])}" for t, v in sorted(split.items())] +
          [f"merged {hex(v)}: {' '.join(f'0x{t:x} {back[t][:1]}' for t in ts)}" for v, ts in sorted(merged.items())])
     show("initializers", [f"{n or '-'} {s or 'missing'} {'extra' if i is None else hex(address[i])}" for n, s, i in rows if i is None or not s])
+    print_bytes(byte_report(P, units, original, members), show)
+    forced = byte_report(P, ordered, original, library_order(P, ordered))
+    here, size = sum(r[2] for r in forced), sum(r[1] for r in forced)
+    shifted = [f"{n} 0x{v[0]:x} (original 0x{original.sections[n][0]:x})" for n, v in units.image.sections.items()
+               if n in (".rdata", ".data") and v[0] != original.sections[n][0]]
+    if shifted:
+        print("no byte of these sections can stand at its address, they start on another page: " + ", ".join(shifted))
+    print(f"the same with the order of the functions forced (/ORDER): {here} of {size} bytes at the original's address = {100 * here / size:.2f} %")
     return 0
 
 

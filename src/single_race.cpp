@@ -11,7 +11,7 @@
 #include <math.h>
 #include "debug_log.h"
 
-// 2026-12-25 (iteration 350): Pos3, a point with an empty destructor, was Vec3 (include/vec3.h). Previous lines: see git history.
+// 2026-12-25 (iteration 350): Pos3, a point with an empty destructor, was Vec3 (include/vec3.h). Previous lines: commit 136fa465.
 
 // FUNCTION: RALLYTROPHY 0x4807d0
 SingleRace::SingleRace()

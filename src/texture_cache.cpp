@@ -38,7 +38,7 @@ TextureList::Node* TextureCacheState::Find(const char* name)
     TextureList::Node* node = textures.m_head;
     for (;;) {
         if (!node) return 0;
-        if (_stricmp(name, node->data->name.Get()) == 0) break;
+        if (stricmp(name, node->data->name.Get()) == 0) break;
         node = node->next;
     }
     return node;

@@ -10,14 +10,13 @@ typedef char CameraSizeCheck[sizeof(Camera) == 0x1cc ? 1 : -1]; // 2026-12-15 (i
 Camera::Camera()
 {
     type = 3;
-    basis.ClearOffDiagonal();
-    autoFov = hasPrevious = 0;
-    basis.SetIdentityDiagonal();
-    previous.ClearOffDiagonal();
+    // 2026-12-25 (iteration 350): the matrices are SceneTransform, set by SetIdentity as in SceneNode's constructor. Previous lines: commit 136fa465.
     nearPlane = 1;
     farPlane = 1000;
     fov = 1.5707964f;
-    previous.SetIdentityDiagonal();
+    autoFov = hasPrevious = 0;
+    basis.SetIdentity();
+    previous.SetIdentity();
     flag = 1;
 }
 
@@ -31,6 +30,7 @@ Camera::~Camera()
 // SYMBOL: ??_GCamera@@UAEPAXI@Z
 // 2026-12-15 (iteration 236): was `// SYMBOL: ??_GViewObject@@UAEPAXI@Z` (ViewObject is Camera).
 
+// LEAD (2026-12-25, iteration 350): basis.Row(1) / Row(2) as Vec3 instead of this view: UpdateBasis is 12 of 223 bytes off.
 struct ViewVector {
     void Set(float x_, float y_, float z_) { x = x_; y = y_; z = z_; }
     float SquaredLength() const { return x * x + y * y + z * z; }

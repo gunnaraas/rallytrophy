@@ -204,6 +204,7 @@ bool GetAxisRange(IDirectInputDevice8A* device, DWORD object, float* min, float*
 
 // FUNCTION: RALLYTROPHY 0x495640
 // Empty in the release build (a debug trace of an axis GUID).
+// 2026-12-24 (iteration 348): the original does not merge it with the other empty functions (0x48e660), ours does; tested without effect: static.
 void TraceAxisGuid(const GUID* type)
 {
 }
@@ -566,7 +567,7 @@ void ControllerInput::EnumerateDevices()
                 level = 5;
             }
             if (devices[i]->SetCooperativeLevel(g_gameWindow, level) < 0) {
-                cerr << "WARNING! Failed setting cooperativelevel" << endl;
+                cout << "WARNING! Failed setting cooperativelevel" << endl;
             }
             devices[i]->BuildActionMap(&m_actionFormat, name, 0);
             devices[i]->SetActionMap(&m_actionFormat, name, 0);

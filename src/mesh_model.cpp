@@ -58,10 +58,11 @@ void MeshModel::operator=(const MeshModel& o)
     extraCount = o.extraCount;
     polyCount = o.polyCount;
     if (extraCount != 0 || polyCount != 0) {
-        extra = new Vec3[extraCount];
-        polys = new unsigned int[polyCount * 4];
+        // 2026-12-25 (iteration 350): polys is a ColSrcTri array; the counts are read from o. Previous lines: commit 136fa465.
+        extra = new Vec3[o.extraCount];
+        polys = new ColSrcTri[o.polyCount];
         memcpy(extra, o.extra, extraCount * sizeof(Vec3));
-        memcpy(polys, o.polys, polyCount * 16);
+        memcpy(polys, o.polys, polyCount * sizeof(ColSrcTri));
     }
     for (i = 0; (unsigned)i < o.deform.size(); i++) {
         DeformList* os = o.deform[i];
@@ -99,10 +100,8 @@ MeshModel::~MeshModel()
 
 extern unsigned int g_reciprocalSqrtTable[4096];  // 0x573bc0
 
-struct PointCopy {
-    float x, y, z;
-    __forceinline PointCopy(const float* p) { x=p[0]; y=p[1]; z=p[2]; }
-};
+// 2026-12-25 (iteration 350): PointCopy is retired: the deltas of Find and Push are Vec3. Previous lines: commit 136fa465.
+// LEAD (2026-12-25, iteration 350): Find and Push take a const Vec3&: every caller (src/car.cpp, src/car_damage.cpp) passes the x of a Vec3.
 
 // FUNCTION: RALLYTROPHY 0x4b8b10
 // ScenePoint min/max locals with whole-point stores (a = minP, b = maxP) reproduce the extra frame slot and the fstp order.
@@ -493,9 +492,9 @@ float* MeshModel::Find(const float* p)
     for (unsigned i = 0; i < deform.size(); i++) {
         DeformVertex* d = deform[i]->verts;
         for (int n = deform[i]->count; n != 0; n--, d++) {
-            PointCopy delta(&d->posA.x);
-            delta.x -= p[0]; delta.y -= p[1]; delta.z -= p[2];
-            float dd = delta.x * delta.x + delta.y * delta.y + delta.z * delta.z;
+            Vec3 delta = d->posA;
+            delta -= *(const Vec3*)p;
+            float dd = delta.SquaredLength();
             if (*(int*)&dd < *(int*)&bestD) { bestD = dd; best = &d->weight; }
         }
     }
@@ -518,11 +517,9 @@ void MeshModel::Push(const float* p, float strength, float inner, float outer)
             for (int n = l->count; n != 0; n--, d++) {
                 float one = 1.0f;
                 if (*(int*)&d->weight < *(int*)&one) {
-                    PointCopy delta(&d->posA.x);
-                    delta.x -= p[0];
-                    delta.y -= p[1];
-                    delta.z -= p[2];
-                    float dist2 = delta.x * delta.x + delta.y * delta.y + delta.z * delta.z;
+                    Vec3 delta = d->posA;
+                    delta -= *(const Vec3*)p;
+                    float dist2 = delta.SquaredLength();
                     if (*(int*)&dist2 < *(int*)&outerSq) {
                         float w = strength;
                         if (*(int*)&dist2 > innerSq) {

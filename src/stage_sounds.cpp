@@ -511,7 +511,8 @@ void Stage::LoadSounds()
             e->SetSample(smp);
             *(V2*)&e->minTime = *(V2*)&cfg.GetVector2(Event1Delay);
             *(V2*)&e->minVol = *(V2*)&cfg.GetVector2(Event1Volume);
-            float rt = (float)(rand() & 0x7fff) * 3.0518509e-05f;
+            // 2026-12-24 (iteration 348): a division, as in CarEmitterC::SpawnOne, which reads the same constant 0x4e13ec. Was: * 3.0518509e-05f.
+            float rt = (float)(rand() & 0x7fff) / (float)RAND_MAX;
             rt = rt * e->maxTime;
             ambient[i].timer = RoundF(rt * 1000.0f);
         }
@@ -601,9 +602,9 @@ void Stage::UpdateAmbient(int dt)
             AmbientSound* a = &ambient[i];
             a->timer = a->timer - dt;
             if (a->timer < 0) {
-                int t = FloatToInt((((float)(rand() & 0x7fff) * 3.0518509e-05f) * (a->maxTime - a->minTime) + a->minTime) * 1000.0f);
+                int t = FloatToInt((((float)(rand() & 0x7fff) / (float)RAND_MAX) * (a->maxTime - a->minTime) + a->minTime) * 1000.0f);
                 a->timer += t;
-                a->SetVolume(g_volumes.effects * FloatToInt(((float)(rand() & 0x7fff) * 3.0518509e-05f) * (a->maxVol - a->minVol) + a->minVol) / 100);
+                a->SetVolume(g_volumes.effects * FloatToInt(((float)(rand() & 0x7fff) / (float)RAND_MAX) * (a->maxVol - a->minVol) + a->minVol) / 100);
                 g_soundSystem->Play(a);
             }
     }

@@ -159,15 +159,15 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR commandLine
     srand(timeGetTime());
     RegCreateKeyExA(HKEY_LOCAL_MACHINE, "Software\\Bugbear\\Rally Trophy", 0, NULL, 0, KEY_ALL_ACCESS, NULL, &g_registryKey, NULL);
     StoreInstallPath();
-    if (commandLine && (!_stricmp(commandLine, "setup") || !_stricmp(commandLine, "-setup"))) {
+    if (commandLine && (!stricmp(commandLine, "setup") || !stricmp(commandLine, "-setup"))) {
         g_setupOnly = 1;
     }
     CoInitializeEx(NULL, 0);
     g_commandLine = new CommandLine(commandLine);
     for (int i = 0; i < g_commandLine->GetCount(); i++) {
-        if (!_stricmp(g_commandLine->GetArg(i), "/s")) {
+        if (!stricmp(g_commandLine->GetArg(i), "/s")) {
             g_race.sessionScores = 1;
-        } else if (!_stricmp(g_commandLine->GetArg(i), "/r")) {
+        } else if (!stricmp(g_commandLine->GetArg(i), "/r")) {
             g_race.relayRace = 1;
         }
     }

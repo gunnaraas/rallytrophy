@@ -27,10 +27,7 @@ static inline unsigned int Hash(unsigned int k)
 }
 #define HASH(k) Hash(k)
 
-// FUNCTION: RALLYTROPHY 0x402c90
-void DebugLogStub()
-{
-}
+// 2026-12-24 (iteration 348): 0x402c90 is no function of this unit but the last body of src/mesh_set.cpp. Previous lines: commit 136fa465.
 
 // FUNCTION: RALLYTROPHY 0x402ca0
 HashMap::HashMap()

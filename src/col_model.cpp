@@ -8,7 +8,7 @@
 // Collision model constructor (0x419f30): filters triangles of a source mesh, welds vertices, builds the edge table.
 #include <stdexcept>
 #include <string.h>
-#include "col_model_source.h"
+#include "mesh_model.h"
 #include "sprite_list.h"
 #include "x87_cross.h"
 // Collision model built from an axis-aligned box (0x41a890).
@@ -22,17 +22,8 @@ int g_colModelIntCount;  // 0x50850c
 int g_colModelTriangleCount;  // 0x508508
 int g_colModelVertexCount;  // 0x508504
 
-// Raw view of a ColTri (0x40 bytes).
-struct ColTriRaw {
-    float center[3], radius;     // 0x00 (bounding sphere)
-    short surfaceId;             // 0x10
-    short pad12;
-    int pad14;
-    float n[3];                  // 0x18
-    float d;                     // 0x24
-    int v[3];                    // 0x28
-    int e[3];                    // 0x34
-};
+// 2026-12-25 (iteration 350): ColTriRaw is retired. While the constructor 0x419f30 builds the model, a triangle's vertex and edge slots hold numbers
+// (vertex index, 1-based edge id); it turns them into pointers at the end. Previous lines: commit 136fa465.
 // 2026-12-15 (iteration 230): V3D / DV3 retired (the Sub calls are Vec3::operator- 0x414330; both sites write the operator as temporaries inside X87Cross( ... ), exact; ehcheck finding of iteration 219 gone):
 #if 0
 struct V3D { float x, y, z; float* Sub(float* out, const float* o) const; }; // 0x414330, returns its out pointer
@@ -40,17 +31,13 @@ struct DV3 { float v[3]; ~DV3() {} };
 #endif
 struct EdgeEnt { int lo, hi, id; };
 
-// Local element types with user ctor+dtor so new[] goes through the EH vector-ctor helper.
-struct LV { int pad; float x, y, z; LV() {} ~LV() {} };
-struct LT { char pad[0x40]; LT() {} ~LT() {} };
+// 2026-12-25 (iteration 350): the element types LV / LT / CT / P3 are retired: the arrays are new TVert[] / new Tri[]. Previous lines: commit 136fa465.
 // 2026-12-22 (iteration 290): LL retired: the centres are allocated as Vec3 (include/unk_419f00.h, ColModel::centers).
 // Old line (commit a82c2e9):
 #if 0
 struct LL { float x, y, z; LL() {} ~LL() {} };
 #endif
 
-// tris[i] re-read through this->tris (the original reloads it after SetTriple/Sub/X87Cross).
-#define TR (((ColTriRaw*)tris)[i])
 // Edge-table insert, unrolled three times in the original (no k loop).
 // 2026-12-18 (iteration 264): the insert is the inline function EdgeId (below); the macro is unused. Old lines:
 #if 0
@@ -61,13 +48,6 @@ struct LL { float x, y, z; LL() {} ~LL() {} };
             id = e->id; if (id == 0) { id = next; e->id = id; e->lo = LO; next++; e->hi = HI; } \
             TR.e[K] = id; }
 #endif
-
-struct P3 { float x, y, z; P3() {} ~P3() {} P3 operator-(const P3& o) const; }; // operator- is 0x414330
-// Triangle layout inside ColModel::tris: vertex pointers at 0x28, edge-int pointers at 0x34.
-struct CT { char p0[0x28]; TVert* v[3]; int* e[3]; };
-// Local element types with user ctor+dtor so new[] goes through the EH vector-ctor helper (0x4c11f4).
-#define VP(v) (*(Vec3*)&(v)->x)
-#define T(k) (((CT*)tris)[k])
 
 // 2026-12-18 (iteration 264): edge-table lookup/insert for one triangle edge (lo < hi), returns the edge id (1-based).
 // `id` is set only on the match path (0 otherwise), and the insert tests `id`: VC6 then threads the search loop's
@@ -84,7 +64,7 @@ static inline int EdgeId(EdgeEnt* e, int lo, int hi, int& next)
     if (id == 0) { id = next; e->id = id; next++; e->lo = lo; e->hi = hi; }
     return id;
 }
-static __forceinline float PlaneD(const Vec3& a, const ColVec& n) { return a.z * n.z + a.y * n.y + a.x * n.x; }
+static __forceinline float PlaneD(const Vec3& a, const Vec3& n) { return a.z * n.z + a.y * n.y + a.x * n.x; }
 
 // FUNCTION: RALLYTROPHY 0x419f00
 // SYMBOL: ??HScenePoint@@QBE?AU0@ABU0@@Z
@@ -95,7 +75,7 @@ Vec3 Vec3::operator+(const Vec3& other) const
     return Vec3(x + other.x, y + other.y, z + other.z);
 }
 // FUNCTION: RALLYTROPHY 0x419f30
-// SYMBOL: ??0ColModel@@QAE@PAXH@Z
+// SYMBOL: ??0ColModel@@QAE@PAUMeshModel@@H@Z
 // 2026-12-22 (iteration 302): exact (18 -> 0). The two address adds (PlaneD's vertex, the centre) are ordered by the numbers of
 // their temps, and those count the distinct expressions before them (NOTES iterations 300-302). What moved them: the squared length's
 // float conversion (EdgeLengthSq, +1); V and W read back from the members after the allocations (+2 for the centres); and
@@ -111,32 +91,30 @@ Vec3 Vec3::operator+(const Vec3& other) const
 // resolved to the real char* wrapper's (0x4bc8b0); it is std::string's (0x430720), as in iteration 231 (VidString). Previous lines: commit b86f1ed4.
 static inline float EdgeLengthSq(const Vec3& v) { return (float)(v.x * v.x + v.y * v.y + v.z * v.z); }
 
-ColModel::ColModel(void* meshp, int)
+ColModel::ColModel(MeshModel* mesh, int)
 {
-    ColSrcMesh* mesh = (ColSrcMesh*)meshp;
     int z = 0;
     root = (BoundsTree*)z;
     int srcT;
-    if (mesh->nVerts == 0 || (srcT = mesh->nTris) == 0) {
+    if (mesh->extraCount == 0 || (srcT = mesh->polyCount) == 0) {
         throw std::runtime_error(std::string("missing collision model"));
     }
-#define VM mesh
     pad24 = 1;
     nVerts = z;
     nTris = z;
-    int* remap = new int[mesh->nVerts];
+    int* remap = new int[mesh->extraCount];
     int* triOk = new int[srcT];
-    memset(remap, 0, mesh->nVerts * 4);
+    memset(remap, 0, mesh->extraCount * 4);
     memset(triOk, 0, srcT * 4);
-    ColSrcTri* st = VM->tris;
-    ColSrcTri* tp = VM->tris;
+    ColSrcTri* st = mesh->polys;
+    ColSrcTri* tp = mesh->polys;
     { int i;
     for (i = 0; i < srcT; i++, tp++) {
         if (tp->obj->surfaceId < 0x11) {
             int ic = tp->c, ia = tp->a, ib = tp->b;
             // 2026-12-18 (iteration 265): ColSrcMesh::verts is a Vec3* (include/unk_419f30.h): `&vb[ib]` replaces the
             // `(Vec3*)(vb + ib * 3)` casts. Previous lines: commit 2bc50c0 (`float* vb = VM->verts;`).
-            Vec3* vb = VM->verts;
+            Vec3* vb = mesh->extra;
             // 2026-12-18 (iteration 264): the edge vectors are one Vec3 d (copy, -=, SquaredLength). d shares the first Sub
             // temporary's 12-byte slot (ebp-0x48, y/z at -0x44/-0x40 as in the original), VC6 forwards d.x from p2 and copies
             // y/z with integer moves: the int iy/iz bit copies are gone (645 -> 471). Previous lines: commit 26f2d14 (`int iy = ((int*)p2)[1]`).
@@ -165,7 +143,7 @@ ColModel::ColModel(void* meshp, int)
     }
     int next = 1;
     { int i;
-    for (i = 0; i < VM->nVerts; i++) {
+    for (i = 0; i < mesh->extraCount; i++) {
         if (remap[i] != 0) {
             remap[i] = next++;
             nVerts++;
@@ -173,38 +151,38 @@ ColModel::ColModel(void* meshp, int)
     }
     }
     // 2026-12-22 (iteration 302): V and W are read back from the members. Previous lines: commit 00cef655 (`ColVert* V = verts = ...`).
-    verts = (ColVert*)new LV[nVerts];
-    ColVert* V = verts;
-    wverts = (ColVert*)new LV[nVerts];
-    ColVert* W = wverts;
-    tris = (ColTri*)new LT[nTris];
+    verts = new TVert[nVerts];
+    TVert* V = verts;
+    wverts = new TVert[nVerts];
+    TVert* W = wverts;
+    tris = new Tri[nTris];
 #if 0 // 2026-12-22 (iteration 290): ColModel::centers is Vec3*. Old line (commit a82c2e9):
     centers = (ColLocal*)new LL[nTris];
 #endif
     centers = new Vec3[nTris];
     { int i;
-    for (i = 0; i < VM->nVerts; i++) {
+    for (i = 0; i < mesh->extraCount; i++) {
         int id = remap[i];
         if (id != 0) {
             // 2026-12-18 (iteration 265): the vertex copies are Vec3 assignments (the sibling 0x41a890's own wverts copy
             // `VP(&wverts[i]) = VP(&V[i])`), read straight from VM->verts[i]: same bytes as the int bit copies, no int casts.
             // Previous lines: commit 2bc50c0 (`float* s = VM->verts + i * 3; int* si = (int*)s; ... li[0] = si[0]; ...`).
-            ColVert* lv = &V[id - 1];
-            VP(lv) = VM->verts[i];
+            TVert* lv = &V[id - 1];
+            lv->position = mesh->extra[i];
             lv->pad = 0;
-            VP(&W[id - 1]) = VP(lv);
+            W[id - 1].position = lv->position;
             W[id - 1].pad = 0;
         }
     }
     }
-    ColTriRaw* t = (ColTriRaw*)tris;
+    Tri* t = tris;
     int k = 0;
     { int i;
     for (i = 0; i < srcT; i++) {
         if (triOk[i] != 0) {
-            t[k].v[0] = remap[st[i].a] - 1;
-            t[k].v[1] = remap[st[i].b] - 1;
-            t[k].v[2] = remap[st[i].c] - 1;
+            t[k].v[0] = (TVert*)(remap[st[i].a] - 1);
+            t[k].v[1] = (TVert*)(remap[st[i].b] - 1);
+            t[k].v[2] = (TVert*)(remap[st[i].c] - 1);
             t[k].surfaceId = (short)st[i].obj->surfaceId;
             k++;
         }
@@ -214,7 +192,7 @@ ColModel::ColModel(void* meshp, int)
     memset(remap, 0, nVerts * 4);
     { int i;
     for (i = 0; i < nTris; i++) {
-        int a = t[i].v[0], b = t[i].v[1], c = t[i].v[2];
+        int a = (int)t[i].v[0], b = (int)t[i].v[1], c = (int)t[i].v[2];
         int m1 = a < b ? a : b;
         int m2 = b < c ? b : c;
         if (c < a) a = c;
@@ -237,31 +215,31 @@ ColModel::ColModel(void* meshp, int)
     next = 1;
     { int i;
     for (i = 0; i < nTris; i++) {
-        int a = TR.v[0]; int c = TR.v[2]; int b = TR.v[1];
+        int a = (int)tris[i].v[0]; int c = (int)tris[i].v[2]; int b = (int)tris[i].v[1];
         // 2026-12-22 (iteration 289): tr is the triangle record's own type ColTri (as the exact sibling 0x41a890's
         // `ColTri* t = &tris[i];`), not the ColTriRaw view: same bytes. The a / b / c reads keep TR (the v slots still hold
         // vertex indices here). Old line (commit bb307e9):
 #if 0
         ColTriRaw* tr = &TR;
 #endif
-        ColTri* tr = &tris[i];
+        Tri* tr = &tris[i];
         // 2026-12-18 (iteration 264): typed stores (ColTri::v are ColVert*), Vec3 vertex pointers, table as EdgeEnt[], the
         // centre copy from tris[i].c, the edge inserts through EdgeId: identical bytes except EdgeId (see there). Previous
         // lines: commit 26f2d14 (`tr->v[k] = (int)((char*)wverts + a * 0x10)`, float* pa/pb/pc, EDGE(K, LO, HI)).
         // 2026-12-18 (iteration 265): the world and local vertex arrays through loop-body pointers wv / vv (the sibling 0x41a890
         // writes `ColVert* wv = wverts;` before its vertex stores): the four leas then take the original's [a*16 + base]
         // order (22 -> 18). Previous lines: commit 2bc50c0 (`tris[i].v[0] = &wverts[a];`, `&VP(&verts[b])`).
-        ColVert* wv = wverts;
+        TVert* wv = wverts;
         tris[i].v[0] = &wv[a];
         tris[i].v[1] = &wv[b];
         tris[i].v[2] = &wv[c];
-        ColVert* vv = verts;
-        Vec3* pb = &VP(&vv[b]);
-        Vec3* pc = &VP(&vv[c]);
-        Vec3* pa = &VP(&vv[a]);
-        ((SceneSphere*)tr)->SetTriple(pa, pb, pc);
+        TVert* vv = verts;
+        Vec3* pb = &vv[b].position;
+        Vec3* pc = &vv[c].position;
+        Vec3* pa = &vv[a].position;
+        ((SceneSphere*)tr->c)->SetTriple(pa, pb, pc);
         // 2026-12-22 (iteration 302): radius, id and the normal pointer through tris[i], as in 0x41a890. Previous lines: commit 00cef655 (`tr->`).
-        if (tris[i].radius == 0.0f) {
+        if (tris[i].r == 0.0f) {
             tris[i].surfaceId = 0x13;
             pad24 = 0;
 #if 0 // 2026-12-22 (iteration 289): the ColTriRaw view's n[3]; old lines (commit bb307e9):
@@ -306,7 +284,7 @@ ColModel::ColModel(void* meshp, int)
         q = verts[a].x * TR.n[0] + q;
         TR.d = q;
 #endif
-        tris[i].d = PlaneD(VP(&verts[a]), tris[i].n);
+        tris[i].d = PlaneD(verts[a].position, tris[i].n);
         // 2026-12-22 (iteration 302): the whole-vector copy of the sibling 0x41a890. Previous lines: commit 00cef655 (x, y, z one by one).
         centers[i] = *(Vec3*)tris[i].c;
         int e0lo, e0hi;
@@ -315,9 +293,9 @@ ColModel::ColModel(void* meshp, int)
         if (b < c) { e1lo = b; e1hi = c; } else { e1lo = c; e1hi = b; }
         int e2lo, e2hi;
         if (c < a) { e2lo = c; e2hi = a; } else { e2lo = a; e2hi = c; }
-        TR.e[0] = EdgeId(&table[remap[e0lo]], e0lo, e0hi, next);
-        TR.e[1] = EdgeId(&table[remap[e1lo]], e1lo, e1hi, next);
-        TR.e[2] = EdgeId(&table[remap[e2lo]], e2lo, e2hi, next);
+        tris[i].e[0] = (int*)EdgeId(&table[remap[e0lo]], e0lo, e0hi, next);
+        tris[i].e[1] = (int*)EdgeId(&table[remap[e1lo]], e1lo, e1hi, next);
+        tris[i].e[2] = (int*)EdgeId(&table[remap[e2lo]], e2lo, e2hi, next);
     }
     }
     nInts = next - 1;
@@ -325,9 +303,9 @@ ColModel::ColModel(void* meshp, int)
     { int i;
     for (i = 0; i < nTris; i++) {
         // 2026-12-22 (iteration 302): edge ids (1-based) to pointers into ints. Previous lines: commit 00cef655 (char* arithmetic through a ColTriRaw* q).
-        TR.e[0] = (int)&ints[TR.e[0] - 1];
-        TR.e[1] = (int)&ints[TR.e[1] - 1];
-        TR.e[2] = (int)&ints[TR.e[2] - 1];
+        tris[i].e[0] = &ints[(int)tris[i].e[0] - 1];
+        tris[i].e[1] = &ints[(int)tris[i].e[1] - 1];
+        tris[i].e[2] = &ints[(int)tris[i].e[2] - 1];
     }
     }
     delete table;
@@ -343,197 +321,196 @@ ColModel::ColModel(void* meshp, int)
 // 2026-12-15 (iteration 219): ehcheck: the original's state 8 destroys the object at ebp-0x30 (the e2 slot) with the state store after the first Sub; here e1 (-0x3c) is the ScenePoint. e2 as ScenePoint / e1 as V3D moves the store before the first Sub (145 bytes differ). Left.
 // 2026-12-15 (iteration 230): resolved: `X87Cross(n, &((const Vec3&)(p1 - p0)).x, &((const Vec3&)(p2 - p0)).x);` - the right argument runs first and lives across the second operator call (state 8 at the e2 slot), the left one has no state; exact, ehcheck 0 definite.
 // FUNCTION: RALLYTROPHY 0x41a890
-// SYMBOL: ??0ColModel@@QAE@PAXHH@Z
+// SYMBOL: ??0ColModel@@QAE@PAUMeshModel@@HH@Z
 // Why it matches (2026-12-09): after the SetTriple call every access goes through tris[i] (not t), so t dies and VC6 reuses esi for the n pointer; the SetTriple args read tris[i].v[k]; p1 is declared before p0 (load order); e2 is declared before p1 and the Sub temporaries sit in a {} block (e1 destructor state ends before the normalisation); this puts e2/e1 in the original frame slots.
 // History: analysis/history/unk_41a890.md
-ColModel::ColModel(void* mesh, int a, int b)
+ColModel::ColModel(MeshModel* mesh, int a, int b)
 {
-    float* p = (float*)mesh;
+    const Vec3& lo = mesh->bounds.a;
+    const Vec3& hi = mesh->bounds.b;
     root = 0;
     pad24 = 1;
     if (b == 0) {
         nVerts = 8;
         nTris = 12;
         nInts = 18;
-        ColVert* V = (ColVert*)new LV[8]; verts = V;
-        wverts = (ColVert*)new LV[8];
-        ColTri* TT = (ColTri*)new LT[12]; tris = TT;
+        TVert* V = new TVert[8]; verts = V;
+        wverts = new TVert[8];
+        Tri* TT = new Tri[12]; tris = TT;
 #if 0 // 2026-12-22 (iteration 290): ColModel::centers is Vec3*. Old line (commit a82c2e9):
         centers = (ColLocal*)new LL[12];
 #endif
         centers = new Vec3[12];
-        float* vf = (float*)V;
-        vf[1] = vf[0xd] = vf[0x11] = vf[0x1d] = p[0];
-        vf[5] = vf[9] = vf[0x15] = vf[0x19] = p[3];
-        vf[2] = vf[6] = vf[0x12] = vf[0x16] = p[4];
-        vf[10] = vf[0xe] = vf[0x1a] = vf[0x1e] = p[1];
-        vf[3] = vf[7] = vf[0xb] = vf[0xf] = p[5];
-        vf[0x13] = vf[0x17] = vf[0x1b] = vf[0x1f] = p[2];
+        V[0].position.x = V[3].position.x = V[4].position.x = V[7].position.x = lo.x;
+        V[1].position.x = V[2].position.x = V[5].position.x = V[6].position.x = hi.x;
+        V[0].position.y = V[1].position.y = V[4].position.y = V[5].position.y = hi.y;
+        V[2].position.y = V[3].position.y = V[6].position.y = V[7].position.y = lo.y;
+        V[0].position.z = V[1].position.z = V[2].position.z = V[3].position.z = hi.z;
+        V[4].position.z = V[5].position.z = V[6].position.z = V[7].position.z = lo.z;
         for (int i = 0; i < 8; i++) {
-            VP(&wverts[i]) = VP(&V[i]);
+            wverts[i].position = V[i].position;
         }
         int* ip = new int[18]; ints = ip;
-        ColVert* wv = wverts;
-    T(0).v[0] = (TVert*)(wv + 0);
-    T(0).v[1] = (TVert*)(wv + 3);
-    T(0).v[2] = (TVert*)(wv + 2);
-    T(0).e[0] = ip + 0;
-    T(0).e[1] = ip + 4;
-    T(0).e[2] = ip + 12;
-    T(1).v[0] = (TVert*)(wv + 0);
-    T(1).v[1] = (TVert*)(wv + 2);
-    T(1).v[2] = (TVert*)(wv + 1);
-    T(1).e[0] = ip + 12;
-    T(1).e[1] = ip + 1;
-    T(1).e[2] = ip + 4;
-    T(2).v[0] = (TVert*)(wv + 4);
-    T(2).v[1] = (TVert*)(wv + 5);
-    T(2).v[2] = (TVert*)(wv + 6);
-    T(2).e[0] = ip + 6;
-    T(2).e[1] = ip + 2;
-    T(2).e[2] = ip + 13;
-    T(3).v[0] = (TVert*)(wv + 4);
-    T(3).v[1] = (TVert*)(wv + 6);
-    T(3).v[2] = (TVert*)(wv + 7);
-    T(3).e[0] = ip + 13;
-    T(3).e[1] = ip + 7;
-    T(3).e[2] = ip + 3;
-    T(4).v[0] = (TVert*)(wv + 0);
-    T(4).v[1] = (TVert*)(wv + 1);
-    T(4).v[2] = (TVert*)(wv + 5);
-    T(4).e[0] = ip + 4;
-    T(4).e[1] = ip + 9;
-    T(4).e[2] = ip + 14;
-    T(5).v[0] = (TVert*)(wv + 0);
-    T(5).v[1] = (TVert*)(wv + 5);
-    T(5).v[2] = (TVert*)(wv + 4);
-    T(5).e[0] = ip + 14;
-    T(5).e[1] = ip + 6;
-    T(5).e[2] = ip + 8;
-    T(6).v[0] = (TVert*)(wv + 7);
-    T(6).v[1] = (TVert*)(wv + 6);
-    T(6).v[2] = (TVert*)(wv + 2);
-    T(6).e[0] = ip + 7;
-    T(6).e[1] = ip + 11;
-    T(6).e[2] = ip + 15;
-    T(7).v[0] = (TVert*)(wv + 7);
-    T(7).v[1] = (TVert*)(wv + 2);
-    T(7).v[2] = (TVert*)(wv + 3);
-    T(7).e[0] = ip + 15;
-    T(7).e[1] = ip + 5;
-    T(7).e[2] = ip + 10;
-    T(8).v[0] = (TVert*)(wv + 5);
-    T(8).v[1] = (TVert*)(wv + 1);
-    T(8).v[2] = (TVert*)(wv + 2);
-    T(8).e[0] = ip + 9;
-    T(8).e[1] = ip + 1;
-    T(8).e[2] = ip + 16;
-    T(9).v[0] = (TVert*)(wv + 5);
-    T(9).v[1] = (TVert*)(wv + 2);
-    T(9).v[2] = (TVert*)(wv + 6);
-    T(9).e[0] = ip + 16;
-    T(9).e[1] = ip + 11;
-    T(9).e[2] = ip + 2;
-    T(10).v[0] = (TVert*)(wv + 0);
-    T(10).v[1] = (TVert*)(wv + 4);
-    T(10).v[2] = (TVert*)(wv + 7);
-    T(10).e[0] = ip + 8;
-    T(10).e[1] = ip + 3;
-    T(10).e[2] = ip + 17;
-    T(11).v[0] = (TVert*)(wv + 0);
-    T(11).v[1] = (TVert*)(wv + 7);
-    T(11).v[2] = (TVert*)(wv + 3);
-    T(11).e[0] = ip + 17;
-    T(11).e[1] = ip + 10;
-    T(11).e[2] = ip + 0;
+        TVert* wv = wverts;
+    tris[0].v[0] = wv + 0;
+    tris[0].v[1] = wv + 3;
+    tris[0].v[2] = wv + 2;
+    tris[0].e[0] = ip + 0;
+    tris[0].e[1] = ip + 4;
+    tris[0].e[2] = ip + 12;
+    tris[1].v[0] = wv + 0;
+    tris[1].v[1] = wv + 2;
+    tris[1].v[2] = wv + 1;
+    tris[1].e[0] = ip + 12;
+    tris[1].e[1] = ip + 1;
+    tris[1].e[2] = ip + 4;
+    tris[2].v[0] = wv + 4;
+    tris[2].v[1] = wv + 5;
+    tris[2].v[2] = wv + 6;
+    tris[2].e[0] = ip + 6;
+    tris[2].e[1] = ip + 2;
+    tris[2].e[2] = ip + 13;
+    tris[3].v[0] = wv + 4;
+    tris[3].v[1] = wv + 6;
+    tris[3].v[2] = wv + 7;
+    tris[3].e[0] = ip + 13;
+    tris[3].e[1] = ip + 7;
+    tris[3].e[2] = ip + 3;
+    tris[4].v[0] = wv + 0;
+    tris[4].v[1] = wv + 1;
+    tris[4].v[2] = wv + 5;
+    tris[4].e[0] = ip + 4;
+    tris[4].e[1] = ip + 9;
+    tris[4].e[2] = ip + 14;
+    tris[5].v[0] = wv + 0;
+    tris[5].v[1] = wv + 5;
+    tris[5].v[2] = wv + 4;
+    tris[5].e[0] = ip + 14;
+    tris[5].e[1] = ip + 6;
+    tris[5].e[2] = ip + 8;
+    tris[6].v[0] = wv + 7;
+    tris[6].v[1] = wv + 6;
+    tris[6].v[2] = wv + 2;
+    tris[6].e[0] = ip + 7;
+    tris[6].e[1] = ip + 11;
+    tris[6].e[2] = ip + 15;
+    tris[7].v[0] = wv + 7;
+    tris[7].v[1] = wv + 2;
+    tris[7].v[2] = wv + 3;
+    tris[7].e[0] = ip + 15;
+    tris[7].e[1] = ip + 5;
+    tris[7].e[2] = ip + 10;
+    tris[8].v[0] = wv + 5;
+    tris[8].v[1] = wv + 1;
+    tris[8].v[2] = wv + 2;
+    tris[8].e[0] = ip + 9;
+    tris[8].e[1] = ip + 1;
+    tris[8].e[2] = ip + 16;
+    tris[9].v[0] = wv + 5;
+    tris[9].v[1] = wv + 2;
+    tris[9].v[2] = wv + 6;
+    tris[9].e[0] = ip + 16;
+    tris[9].e[1] = ip + 11;
+    tris[9].e[2] = ip + 2;
+    tris[10].v[0] = wv + 0;
+    tris[10].v[1] = wv + 4;
+    tris[10].v[2] = wv + 7;
+    tris[10].e[0] = ip + 8;
+    tris[10].e[1] = ip + 3;
+    tris[10].e[2] = ip + 17;
+    tris[11].v[0] = wv + 0;
+    tris[11].v[1] = wv + 7;
+    tris[11].v[2] = wv + 3;
+    tris[11].e[0] = ip + 17;
+    tris[11].e[1] = ip + 10;
+    tris[11].e[2] = ip + 0;
     }
     else {
         nVerts = 6;
         nTris = 8;
         nInts = 12;
-        ColVert* V = (ColVert*)new LV[6]; verts = V;
-        wverts = (ColVert*)new LV[6];
-        ColTri* TT = (ColTri*)new LT[8]; tris = TT;
+        TVert* V = new TVert[6]; verts = V;
+        wverts = new TVert[6];
+        Tri* TT = new Tri[8]; tris = TT;
 #if 0 // 2026-12-22 (iteration 290): ColModel::centers is Vec3*. Old line (commit a82c2e9):
         centers = (ColLocal*)new LL[8];
 #endif
         centers = new Vec3[8];
-        float* vf = (float*)V;
-        vf[1] = vf[9] = vf[0x11] = p[0];
-        vf[5] = vf[0xd] = vf[0x15] = p[3];
-        vf[2] = vf[6] = p[4];
-        vf[10] = vf[0xe] = vf[0x12] = vf[0x16] = p[1];
-        vf[0xb] = vf[0xf] = p[5];
-        vf[0x13] = vf[0x17] = p[2];
-        float m = p[2]; m += p[5]; m *= 0.5f;
-        vf[7] = m;
-        vf[3] = m;
+        V[0].position.x = V[2].position.x = V[4].position.x = lo.x;
+        V[1].position.x = V[3].position.x = V[5].position.x = hi.x;
+        V[0].position.y = V[1].position.y = hi.y;
+        V[2].position.y = V[3].position.y = V[4].position.y = V[5].position.y = lo.y;
+        V[2].position.z = V[3].position.z = hi.z;
+        V[4].position.z = V[5].position.z = lo.z;
+        float m = lo.z; m += hi.z; m *= 0.5f;
+        V[1].position.z = m;
+        V[0].position.z = m;
         for (int i = 0; i < 6; i++) {
-            VP(&wverts[i]) = VP(&V[i]);
+            wverts[i].position = V[i].position;
         }
         int* ip = new int[12]; ints = ip;
-        ColVert* wv = wverts;
-    T(0).v[0] = (TVert*)(wv + 0);
-    T(0).v[1] = (TVert*)(wv + 1);
-    T(0).v[2] = (TVert*)(wv + 5);
-    T(0).e[0] = ip + 0;
-    T(0).e[1] = ip + 1;
-    T(0).e[2] = ip + 9;
-    T(1).v[0] = (TVert*)(wv + 0);
-    T(1).v[1] = (TVert*)(wv + 5);
-    T(1).v[2] = (TVert*)(wv + 4);
-    T(1).e[0] = ip + 9;
-    T(1).e[1] = ip + 2;
-    T(1).e[2] = ip + 3;
-    T(2).v[0] = (TVert*)(wv + 1);
-    T(2).v[1] = (TVert*)(wv + 0);
-    T(2).v[2] = (TVert*)(wv + 2);
-    T(2).e[0] = ip + 0;
-    T(2).e[1] = ip + 4;
-    T(2).e[2] = ip + 10;
-    T(3).v[0] = (TVert*)(wv + 1);
-    T(3).v[1] = (TVert*)(wv + 2);
-    T(3).v[2] = (TVert*)(wv + 3);
-    T(3).e[0] = ip + 10;
-    T(3).e[1] = ip + 5;
-    T(3).e[2] = ip + 6;
-    T(4).v[0] = (TVert*)(wv + 3);
-    T(4).v[1] = (TVert*)(wv + 2);
-    T(4).v[2] = (TVert*)(wv + 4);
-    T(4).e[0] = ip + 5;
-    T(4).e[1] = ip + 7;
-    T(4).e[2] = ip + 11;
-    T(5).v[0] = (TVert*)(wv + 3);
-    T(5).v[1] = (TVert*)(wv + 4);
-    T(5).v[2] = (TVert*)(wv + 5);
-    T(5).e[0] = ip + 11;
-    T(5).e[1] = ip + 2;
-    T(5).e[2] = ip + 8;
-    T(6).v[0] = (TVert*)(wv + 1);
-    T(6).v[1] = (TVert*)(wv + 3);
-    T(6).v[2] = (TVert*)(wv + 5);
-    T(6).e[0] = ip + 6;
-    T(6).e[1] = ip + 8;
-    T(6).e[2] = ip + 1;
-    T(7).v[0] = (TVert*)(wv + 0);
-    T(7).v[1] = (TVert*)(wv + 4);
-    T(7).v[2] = (TVert*)(wv + 2);
-    T(7).e[0] = ip + 3;
-    T(7).e[1] = ip + 7;
-    T(7).e[2] = ip + 4;
+        TVert* wv = wverts;
+    tris[0].v[0] = wv + 0;
+    tris[0].v[1] = wv + 1;
+    tris[0].v[2] = wv + 5;
+    tris[0].e[0] = ip + 0;
+    tris[0].e[1] = ip + 1;
+    tris[0].e[2] = ip + 9;
+    tris[1].v[0] = wv + 0;
+    tris[1].v[1] = wv + 5;
+    tris[1].v[2] = wv + 4;
+    tris[1].e[0] = ip + 9;
+    tris[1].e[1] = ip + 2;
+    tris[1].e[2] = ip + 3;
+    tris[2].v[0] = wv + 1;
+    tris[2].v[1] = wv + 0;
+    tris[2].v[2] = wv + 2;
+    tris[2].e[0] = ip + 0;
+    tris[2].e[1] = ip + 4;
+    tris[2].e[2] = ip + 10;
+    tris[3].v[0] = wv + 1;
+    tris[3].v[1] = wv + 2;
+    tris[3].v[2] = wv + 3;
+    tris[3].e[0] = ip + 10;
+    tris[3].e[1] = ip + 5;
+    tris[3].e[2] = ip + 6;
+    tris[4].v[0] = wv + 3;
+    tris[4].v[1] = wv + 2;
+    tris[4].v[2] = wv + 4;
+    tris[4].e[0] = ip + 5;
+    tris[4].e[1] = ip + 7;
+    tris[4].e[2] = ip + 11;
+    tris[5].v[0] = wv + 3;
+    tris[5].v[1] = wv + 4;
+    tris[5].v[2] = wv + 5;
+    tris[5].e[0] = ip + 11;
+    tris[5].e[1] = ip + 2;
+    tris[5].e[2] = ip + 8;
+    tris[6].v[0] = wv + 1;
+    tris[6].v[1] = wv + 3;
+    tris[6].v[2] = wv + 5;
+    tris[6].e[0] = ip + 6;
+    tris[6].e[1] = ip + 8;
+    tris[6].e[2] = ip + 1;
+    tris[7].v[0] = wv + 0;
+    tris[7].v[1] = wv + 4;
+    tris[7].v[2] = wv + 2;
+    tris[7].e[0] = ip + 3;
+    tris[7].e[1] = ip + 7;
+    tris[7].e[2] = ip + 4;
     }
     for (int i = 0; i < nTris; i++) {
-        ColTri* t = &tris[i];
+        Tri* t = &tris[i];
         t->surfaceId = 0;
-        ((SceneSphere*)t)->SetTriple(&VP(tris[i].v[0]), &VP(tris[i].v[1]), &VP(tris[i].v[2]));
-        Vec3& p1 = VP(t->v[1]);
-        Vec3& p0 = VP(t->v[0]);
-        Vec3& p2 = VP(t->v[2]);
+        ((SceneSphere*)t->c)->SetTriple(&tris[i].v[0]->position, &tris[i].v[1]->position, &tris[i].v[2]->position);
+        Vec3& p1 = t->v[1]->position;
+        Vec3& p0 = t->v[0]->position;
+        Vec3& p2 = t->v[2]->position;
         float* n = &tris[i].n.x;
         X87Cross(n, &((const Vec3&)(p1 - p0)).x, &((const Vec3&)(p2 - p0)).x);
-        ColVec& m = tris[i].n;
+        Vec3& m = tris[i].n;
         m *= 1.0f / (float)sqrt(m.z * m.z + m.y * m.y + m.x * m.x);
-        tris[i].d = PlaneD(VP(tris[i].v[0]), tris[i].n);
+        tris[i].d = PlaneD(tris[i].v[0]->position, tris[i].n);
 #if 0 // 2026-12-22 (iteration 290): the destination is the Vec3 centre itself (no cast). Old line (commit a82c2e9):
         *(ScenePoint*)&centers[i] = *(ScenePoint*)tris[i].c;
 #endif
@@ -645,35 +622,34 @@ void ColModel::Transform(float* m, float* t)
 {
     float M[16] = { m[0], m[1], m[2], 0.0f, m[4], m[5], m[6], 0.0f, m[8], m[9], m[10], 0.0f, t[0], t[1], t[2], 1.0f };
     int n = nVerts;
-    ColVert* d = wverts;
-    ColVert* s = verts;
+    TVert* d = wverts;
+    TVert* s = verts;
     for (int k = n; k != 0; k--) {
         {
-            ColTransform(&d->x, &s->x, M);
+            ColTransform(&d->position.x, &s->position.x, M);
             s++;
             d++;
         }
     }
-    ColTri* tr = tris;
+    Tri* tr = tris;
 #if 0 // 2026-12-22 (iteration 290): ColModel::centers is Vec3*. Old line (commit a82c2e9):
     ColLocal* c = centers;
 #endif
     Vec3* c = centers;
     for (int i = nTris; i != 0; i--) {
-        ColVert** v = tr->v;
-        float* p1 = &v[1]->x;
-        ColVec e1 = { p1[0], p1[1], p1[2] };
-        e1 -= *(ColVec*)&v[0]->x;
-        ColVec e2 = *(ColVec*)&v[2]->x;
-        e2 -= *(ColVec*)&v[0]->x;
+        TVert** v = tr->v;
+        Vec3 e1 = v[1]->position;
+        e1 -= v[0]->position;
+        Vec3 e2 = v[2]->position;
+        e2 -= v[0]->position;
         ColCross(&e1.x, &e2.x, &tr->n.x);
-        ColVec* q = &tr->n;
+        Vec3* q = &tr->n;
         {
             float c = q->z, b = q->y, a = q->x;
             float len = (float)sqrt(a * a + b * b + c * c);
             *q *= 1.0f / len;
         }
-        tr->d = tr->n.Dot(*(ColVec*)&tr->v[0]->x);
+        tr->d = PlaneD(tr->v[0]->position, tr->n);
         ColTransform(tr->c, &c->x, M);
         tr++;
         c++;
@@ -694,18 +670,18 @@ void ColModel::FreeVerts()
     { \
         mini = 0; \
         maxi = 0; \
-        lo = t->v[0]->c; \
-        hi = t->v[0]->c; \
-        if (lo > t->v[1]->c) { \
+        lo = t->v[0]->position.c; \
+        hi = t->v[0]->position.c; \
+        if (lo > t->v[1]->position.c) { \
             mini = 1; \
-            lo = t->v[1]->c; \
+            lo = t->v[1]->position.c; \
         } else { \
-            if (t->v[1]->c > hi) { hi = t->v[1]->c; maxi = 1; } \
+            if (t->v[1]->position.c > hi) { hi = t->v[1]->position.c; maxi = 1; } \
         } \
-        if (lo > t->v[2]->c) { \
+        if (lo > t->v[2]->position.c) { \
             mini = 2; \
         } else { \
-            if (t->v[2]->c > hi) maxi = 2; \
+            if (t->v[2]->position.c > hi) maxi = 2; \
         } \
     }
 
@@ -715,7 +691,7 @@ void ColModel::FreeVerts()
 // History: analysis/history/col_model.md
 void ColModel::ComputeSel()
 {
-    ColTri* t = tris;
+    Tri* t = tris;
     for (int i = nTris; i != 0; i--) {
         int minx, miny, maxx, maxy;
         int minz, maxz;
@@ -731,12 +707,12 @@ void ColModel::ComputeSel()
 }
 
 // FUNCTION: RALLYTROPHY 0x41b730
-// fakematch: 2026-12-24 (iteration 341): ColModel and TriMesh are two declarations of one layout; the cast stays until they are one class.
+// 2026-12-25 (iteration 350): ColModel and TriMesh are one class now, the cast is gone. Previous lines: commit 136fa465.
 void ColModel::BuildTree(int minTris)
 {
     if (nTris >= minTris) {
         root = new BoundsTree;
-        if (!root->Build((TriMesh*)this)) {
+        if (!root->Build(this)) {
             delete root;
             root = 0;
         }

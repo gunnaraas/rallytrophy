@@ -498,6 +498,7 @@ inline void G2_Cross(const Vec3& ca, const float* cb, float* cresult)
 static const float G2_kNearRigid = 0.1f;   // 0x4e1b48
 static const float G2_kNearCockpit = 0.15f; // 0x4e1b4c
 static const float G2_kNearMount = 0.3f;   // 0x4e1b50
+static const float kDegToRad = 0.017453292f; // 0x4e1b54 (2026-12-24, iteration 348: named, the literal is at 0x4e1e84)
 static const char kCameraConfigFile[] = "data/settings/camera.txt";  // 0x4e1b58: a constant array, in .rdata (2026-12-24, iteration 344)
 
 // 2026-12-17 (iteration 255): retired; the zone's field of view is read through the real accessor Camera::Fov() (identical bytes). Old text:
@@ -1142,7 +1143,7 @@ void LoadCameraPresets()
         SetVector(preset.lookAt, config.GetVector3("Camera" #n "LookAt")); \
         SetVector(preset.position, config.GetVector3("Camera" #n "Position")); \
         preset.stiffness = config.GetFloat("Camera" #n "Stiffness"); \
-        preset.fov = config.GetFloat("Camera" #n "Fov") * 0.0174532925f; \
+        preset.fov = config.GetFloat("Camera" #n "Fov") * kDegToRad; \
     } while (0)
     LOAD_CAMERA(1);
     LOAD_CAMERA(2);

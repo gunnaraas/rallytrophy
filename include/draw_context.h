@@ -12,7 +12,7 @@ class DrawContext : public SceneNode {
 public:
     DrawContext();                                      // 0x4b7a40
     virtual ~DrawContext();                             // 0x4b7bd0 (scalar deleting), body 0x4b7bf0
-    virtual void UpdateWorldTransforms(void* view);     // 0x4b8310 [0x4]
+    virtual void UpdateWorldTransforms(class Camera* view);     // 0x4b8310 [0x4]
 #if 0 // 2026-12-20 (iteration 283): the device is the RenderDevice (the callers pass DAT_0056b0ac; it only reaches ViewFrustum::Init). Old line (6fad110):
     void CullViews(DrawDevice* device, int unused);     // 0x4b7c80 (ret 8; the callers pass a second pointer it never reads)
 #endif

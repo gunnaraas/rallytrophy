@@ -9,6 +9,7 @@
 #include "race.h"
 #include "tri_collector.h"
 #include "scene_object.h"
+#include "col_model.h"
 // 0x417540: per-player update of the roaming animal (picks a path record near the player, walks it, drops a hit sphere).
 #include "animal_trace.h"
 #include "x87_cross.h"
@@ -18,7 +19,6 @@
 int g_minSplitTriangles = 5;  // 0x4f6048
 
 extern Tri* g_walkTriangles;  // 0x508500
-struct V3p { float x, y, z; };
 // 2026-12-15 (iteration 230): V3Diff was declared and never used here (its Sub is Vec3::operator- 0x414330); retired:
 #if 0
 struct V3Diff { float x, y, z; float* Sub(float* out, const float* o) const; }; // 0x414330
@@ -48,7 +48,7 @@ BoundsNode::~BoundsNode()
 // FUNCTION: RALLYTROPHY 0x418370
 // No hand-walked pointers: one `short* idxs = indices;` and a plain swap of idxs[j] with idxs[n].
 // History: analysis/history/stage_animals.md
-int BoundsNode::PartitionAxis(int axis, const TriMesh* mesh)
+int BoundsNode::PartitionAxis(int axis, const ColModel* mesh)
 {
     int sh = axis * 4;
     float mid = (max[axis] + min[axis]) * 0.5f;
@@ -78,7 +78,7 @@ int BoundsNode::PartitionAxis(int axis, const TriMesh* mesh)
 // max; ext -= min;`),
 // and `axis = 1` before `ext.x = ext.y`.
 // History: analysis/history/stage_animals.md
-bool BoundsNode::Split(const TriMesh* mesh)
+bool BoundsNode::Split(const ColModel* mesh)
 {
     if (count < g_minSplitTriangles)
         return false;
@@ -116,7 +116,7 @@ bool BoundsNode::Split(const TriMesh* mesh)
 
 
 // FUNCTION: RALLYTROPHY 0x418570
-void BoundsNode::FitAll(const TriMesh* m)
+void BoundsNode::FitAll(const ColModel* m)
 {
     BoundsNode* n = this;
     do {
@@ -131,7 +131,7 @@ void BoundsNode::FitAll(const TriMesh* m)
 
 // Fits the node box around the vertices of the triangles in its index list.
 // FUNCTION: RALLYTROPHY 0x4185b0
-void BoundsNode::FitBox(const TriMesh* m)
+void BoundsNode::FitBox(const ColModel* m)
 {
     Tri* tris = m->tris;
     TVert* first = tris[indices[0]].v[0];
@@ -177,9 +177,9 @@ BoundsTree::~BoundsTree()
 }
 
 // FUNCTION: RALLYTROPHY 0x4186e0
-bool BoundsTree::Build(const TriMesh* m)
+bool BoundsTree::Build(const ColModel* m)
 {
-    int n = m->count;
+    int n = m->nTris;
     count = n;
     short* p = (short*)operator new(n * 2);
     indices = p;

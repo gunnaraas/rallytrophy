@@ -403,5 +403,6 @@ float SkySampleBilinear(Sprite* t, const unsigned short* tri, SceneVertex* verts
 SegmentInfoGlobal::SegmentInfoGlobal() {}
 SegmentInfoGlobal::~SegmentInfoGlobal() {}
 
-// Behind its use: visible before it, VC6 takes the value.
+// Behind its use: visible before it, VC6 takes the value. 2026-12-24 (iteration 348): in the original this is the 0.0f literal all files share, so
+// `return 0.0f;`; with it the 15 bytes of one dot product stand in another order (a tie), so the named constant stays: 4 bytes too many in .rdata.
 extern const float g_floatZero = 0.0f;  // 0x4e134c

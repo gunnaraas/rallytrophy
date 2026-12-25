@@ -7,54 +7,23 @@
 #include "model_object.h"
 #include "tri_collector.h"
 
-// Array element types (each has the empty dtor that the vector-deleting calls reference, 0x402c90).
-struct ColVert { int pad; float x, y, z; ~ColVert() {} };            // 0x10
-struct ColVec {
-    float x, y, z;
-    void operator-=(const ColVec& v)
-    {
-        x -= v.x;
-        y -= v.y;
-        z -= v.z;
-    }
-    void operator*=(float k)
-    {
-        x = k * x;
-        y = k * y;
-        z = k * z;
-    }
-    float Length() const
-    {
-        float a = x, b = y, c = z;
-        return (float)sqrt(a * a + b * b + c * c);
-    }
-    float Dot(const ColVec& v) const { return x * v.x + y * v.y + z * v.z; }
-};
-struct ColTri {                                                      // 0x40
-    float c[3], radius;          // 0x00 centre, bounding radius
-    // 2026-12-24 (iteration 342): was id; the surface of the triangle's material (Sprite::surfaceId).
-    short surfaceId;             // 0x10
-    unsigned short sel;          // 0x12: per-axis min/max vertex selector (ComputeSel)
-    int pad14;
-    ColVec n;                    // 0x18 normal
-    float d;                     // 0x24 plane distance
-    ColVert* v[3];               // 0x28
-    int e[3];                    // 0x34
-    ~ColTri() {}
-};
+// 2026-12-25 (iteration 350): the element types are TVert and Tri (include/tri_collector.h; ColVert, ColTri and ColVec were second declarations of
+// them and of Vec3): their implicit constructor and destructor are the ones the array new / delete of the original call (0x490ad0, 0x402c90).
+// TriMesh, the collectors' and the tree's view of the model, is this class too. Previous lines: commit 136fa465.
 // 2026-12-22 (iteration 290): ColLocal retired: ColModel::centers is a Vec3 array (see the member). Old line (commit a82c2e9):
 #if 0
 struct ColLocal { float x, y, z; ~ColLocal() {} };                   // 0xc
 #endif
 
+struct MeshModel;                 // include/mesh_model.h
 struct ColModel {
     int nVerts;                  // 0x00
     int nTris;                   // 0x04
     int nInts;                   // 0x08
     int* ints;                   // 0x0c
-    ColVert* verts;              // 0x10 local
-    ColVert* wverts;             // 0x14 world
-    ColTri* tris;                // 0x18
+    TVert* verts;                // 0x10 local
+    TVert* wverts;               // 0x14 world
+    Tri* tris;                   // 0x18
     // 2026-12-22 (iteration 290): the centres are Vec3 (ScenePoint), from every user: both constructors allocate them with the
     // eh vector constructor iterator, element size 0xc, ctor 0x490ad0 / dtor 0x402c90 (the folded empty Vec3() / ~Vec3()), and
     // ~ColModel 0x41b190 / FreeVerts 0x41b530 free them with dtor 0x402c90, size 0xc; the box constructor 0x41a890 copies a
@@ -66,8 +35,9 @@ struct ColModel {
     Vec3* centers;               // 0x1c local tri centres
     BoundsTree* root;            // 0x20
     int pad24;
-    ColModel(void* mesh, int x);                      // 0x419f30
-    ColModel(void* mesh, int a, int b);               // 0x41a890
+    // 2026-12-25 (iteration 350): the source is the MeshModel (was void*).
+    ColModel(MeshModel* mesh, int x);                    // 0x419f30
+    ColModel(MeshModel* mesh, int a, int b);              // 0x41a890
     ~ColModel();                 // 0x41b190
     void ClearInts();            // 0x41b250
     void Transform(float* m, float* t); // 0x41b270

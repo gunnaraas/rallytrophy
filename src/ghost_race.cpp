@@ -29,7 +29,7 @@ extern int g_ghostCompareSplitColumn;  // 0x5654e8
 
 // File-scope screen position (original: 0x48f670-0x48f6bf, the same four-function
 // pair per object as the base's statics).
-// 2026-12-25 (iteration 350): ScreenPoint was Vec2 (include/race.h: the same constructor and empty destructor). Previous lines: see git history.
+// 2026-12-25 (iteration 350): ScreenPoint was Vec2 (include/race.h: the same constructor and empty destructor). Previous lines: commit 136fa465.
 Vec2 g_unusedScreenPos(768.0f, 96.0f);  // 0x5654f0
 
 // ---------------------------------------------------------------------------

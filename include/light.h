@@ -13,7 +13,8 @@ class Light : public SceneNode {
 public:
     Light();                    // original: FUN_004ba440
     void Reset();                      // original: FUN_004ba4a0
-    virtual ~Light();           // original: FUN_004ba5f0 (deleting dtor 0x4ba600)
+    // 2026-12-24 (iteration 348): inline: 0x4ba5f0 stands behind the guard of light.cpp, and the three vtables share one deleting destructor (0x4ba600).
+    virtual ~Light() {}                // 0x4ba5f0
     int kind;                          // 0x124
     // 2026-12-23 (iteration 323): was `ShadowVec4 q128;` (commit 1a3dffb7); the Stage copies its light colour here as one Vec3.
     Vec3 color;                        // 0x128

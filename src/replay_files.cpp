@@ -178,7 +178,7 @@ bool ReplayFiles::Load(int index)
 {
     std::string name("savegame/replay");
     char num[2];                                      // the target reserves only two bytes for _itoa
-    _itoa(index, num, 10);
+    itoa(index, num, 10);
     name += num;
     name += ".dat";
     File* f;

@@ -30,56 +30,19 @@
 // File-local view of the Game singleton: the slot screen embedded at +0x2008 (Game::slots in game.h).
 // 2026-12-15: the view is gone; MenuGame::GetSlotMenu() (include/unk_450ee0.h) returns it.
 // 2026-12-16 (iteration 248): MenuGame is Game: `m_game->slots` (was `m_game->GetSlotMenu()`).
-// ---- Group SM-A ----
-// The repairtimes.ini key table (12 integer keys).
-ConfigKey SMA_Keys[12] = {
-    { "TuneTime_Tyres", CONFIG_INT },
-    { "TuneTime_Gearbox", CONFIG_INT },
-    { "TuneTime_Suspension", CONFIG_INT },
-    { "TuneTime_BrakeBalance", CONFIG_INT },
-    { "TuneTime_Steering", CONFIG_INT },
-    { "RepairTime_Body", CONFIG_INT },
-    { "RepairTime_Gearbox", CONFIG_INT },
-    { "RepairTime_Engine", CONFIG_INT },
-    { "RepairTime_Driveshaft", CONFIG_INT },
-    { "RepairTime_Brakes", CONFIG_INT },
-    { "RepairTime_Suspension", CONFIG_INT },
-    { "RepairTime_Steering", CONFIG_INT },
-};
-
-// The inline Sprite set-up of the constructor (the same field writes as the ping-indicator sprite). The two colour
-// quads go through float pointers (the original's address arithmetic).
-#define SMA_C(s) \
-    { \
-        float* c = (s).emissive; \
-        c[0] = 1.0f; \
-        c[1] = 1.0f; \
-        c[2] = 1.0f; \
-        c[3] = 1.0f; \
-    }
-#define SMA_D(s) \
-    { \
-        float* d = (s).diffuse; \
-        d[0] = 1.0f; \
-        d[1] = 1.0f; \
-        d[2] = 1.0f; \
-        d[3] = 1.0f; \
-    }
-// The loops write the two int fields first.
-#define SMA_LOOP_SPRITE(s, last) \
-    (s).flags = (last); \
-    (s).materialSources = 15; \
-    SMA_C(s) \
-    SMA_D(s) \
-    (s).srcBlend = 5; \
-    (s).destBlend = 6; \
-    (s).alphaOp = 2; \
-    (s).colorOp = 2;
-
-
-// ---- from group draft V2 ----
-
-// ---- from group draft V3 ----
+// ---- Data of the unit, in the order of the original (0x4f9ca8..0x4fa010) ----
+// 2026-12-24 (iteration 348): the definitions stood at their first users, in another order. Previous lines: commit 136fa465.
+// 2026-12-24 (iteration 343): in the order of the original, and not const: they lie in .data. The G_ tables were `static const` in the function
+// that reads them. Previous lines: commit 2be866bc.
+int g_rallyTabTextIds[6] = {120, 121, 122, 124, 23, 30};             // tab text ids {120, 121, 122, 124, 23, 30} [0x4f9ca8]
+// 2026-12-24 (iteration 348): these two have a zero behind the five values that is no padding (an int array starts at any multiple of 4): six elements.
+int G_names[6] = { 126, 127, 128, 129, 130 };  // 0x4f9cc0
+int G_icon[6] = { 0, 2, 6, 5, 7 };  // 0x4f9cd8
+int SMH_PartText[7] = {131, 127, 132, 133, 134, 128, 130};  // 0x4f9cf0
+int SMH_PartSprite[7] = {1, 2, 3, 4, 5, 6, 7};  // 0x4f9d0c
+int G_values[5] = { 135, 136, 137, 138, 139 };  // 0x4f9d28
+int G_left[5] = { 0, 140, 142, 144, 146 };  // 0x4f9d3c
+int G_right[5] = { 0, 141, 143, 145, 147 };  // 0x4f9d50
 ConfigKey g_rallyInfoKeys[66] = {   // 0x4f9d68
     { "NumberOfStages", CONFIG_INT },
     { "NumberOfNoviceStages", CONFIG_INT },
@@ -148,6 +111,70 @@ ConfigKey g_rallyInfoKeys[66] = {   // 0x4f9d68
     { "Stage10Surface2Type", CONFIG_INT },
     { "Stage10Surface2Amount", CONFIG_INT },
 };
+static char s_digits[] = "0123456789";  // 0x4f9f78: one array for both uses (was two literals)
+static float SMI_TITLEX = 54.0f; // 0x4f9f84 (writable .data in the original, not .rdata)
+static float SMI_TITLEY = 142.0f; // 0x4f9f88
+static float SMI_UNREAD = 970.0f; // 0x4f9f8c: nothing in the image reads it (2026-12-24, iteration 348)
+static float SMI_RALLYY = 630.0f; // 0x4f9f90
+// Layout values of the 1024x768 design space. The original keeps these in .data (0x4f9f94..0x4f9fa8), so they are
+// plain (non-const) globals here too.
+static float SMD_TABX = 52.0f;      // 0x4f9f94: tab column x
+static float SMD_ROWX = 339.0f;     // 0x4f9f98: repair row x
+static float SMD_TUNEX = 598.0f;    // 0x4f9f9c: tune cell x
+static float SMD_TUNEY = 552.0f;    // 0x4f9fa0: tune cell y
+static float SMD_PITCH = 42.0f;     // 0x4f9fa4: row pitch
+static float SMD_TOP = 262.0f;      // 0x4f9fa8: first tab row
+
+// ---- Group SM-A ----
+// The repairtimes.ini key table (12 integer keys).
+ConfigKey SMA_Keys[12] = {
+    { "TuneTime_Tyres", CONFIG_INT },
+    { "TuneTime_Gearbox", CONFIG_INT },
+    { "TuneTime_Suspension", CONFIG_INT },
+    { "TuneTime_BrakeBalance", CONFIG_INT },
+    { "TuneTime_Steering", CONFIG_INT },
+    { "RepairTime_Body", CONFIG_INT },
+    { "RepairTime_Gearbox", CONFIG_INT },
+    { "RepairTime_Engine", CONFIG_INT },
+    { "RepairTime_Driveshaft", CONFIG_INT },
+    { "RepairTime_Brakes", CONFIG_INT },
+    { "RepairTime_Suspension", CONFIG_INT },
+    { "RepairTime_Steering", CONFIG_INT },
+};
+
+// The inline Sprite set-up of the constructor (the same field writes as the ping-indicator sprite). The two colour
+// quads go through float pointers (the original's address arithmetic).
+#define SMA_C(s) \
+    { \
+        float* c = (s).emissive; \
+        c[0] = 1.0f; \
+        c[1] = 1.0f; \
+        c[2] = 1.0f; \
+        c[3] = 1.0f; \
+    }
+#define SMA_D(s) \
+    { \
+        float* d = (s).diffuse; \
+        d[0] = 1.0f; \
+        d[1] = 1.0f; \
+        d[2] = 1.0f; \
+        d[3] = 1.0f; \
+    }
+// The loops write the two int fields first.
+#define SMA_LOOP_SPRITE(s, last) \
+    (s).flags = (last); \
+    (s).materialSources = 15; \
+    SMA_C(s) \
+    SMA_D(s) \
+    (s).srcBlend = 5; \
+    (s).destBlend = 6; \
+    (s).alphaOp = 2; \
+    (s).colorOp = 2;
+
+
+// ---- from group draft V2 ----
+
+// ---- from group draft V3 ----
 
 
 // 2026-12-24 (iteration 343): C_Str was the std::string. Previous lines: commit 8124cf5a.
@@ -175,14 +202,6 @@ public:
 };
 #endif
 
-// Layout values of the 1024x768 design space. The original keeps these in .data (0x4f9f94..0x4f9fa8), so they are
-// plain (non-const) globals here too.
-static float SMD_TABX = 52.0f;      // 0x4f9f94: tab column x
-static float SMD_ROWX = 339.0f;     // 0x4f9f98: repair row x
-static float SMD_TUNEX = 598.0f;    // 0x4f9f9c: tune cell x
-static float SMD_TUNEY = 552.0f;    // 0x4f9fa0: tune cell y
-static float SMD_PITCH = 42.0f;     // 0x4f9fa4: row pitch
-static float SMD_TOP = 262.0f;      // 0x4f9fa8: first tab row
 
 
 // ---- from group draft V5 ----
@@ -212,16 +231,6 @@ typedef char SME_SizeCheck[sizeof(ServiceMenu) == 0x11a0 ? 1 : -1];
 // ---- from group draft V7 ----
 
 // ---- from group draft V8 ----
-// 2026-12-24 (iteration 343): in the order of the original, and not const: they lie in .data. The G_ tables were `static const` in the function
-// that reads them. Previous lines: commit 2be866bc.
-int g_rallyTabTextIds[6] = {120, 121, 122, 124, 23, 30};             // tab text ids {120, 121, 122, 124, 23, 30} [0x4f9ca8]
-int G_names[5] = { 126, 127, 128, 129, 130 };  // 0x4f9cc0
-int G_icon[5] = { 0, 2, 6, 5, 7 };  // 0x4f9cd8
-int SMH_PartText[7] = {131, 127, 132, 133, 134, 128, 130};  // 0x4f9cf0
-int SMH_PartSprite[7] = {1, 2, 3, 4, 5, 6, 7};  // 0x4f9d0c
-int G_values[5] = { 135, 136, 137, 138, 139 };  // 0x4f9d28
-int G_left[5] = { 0, 140, 142, 144, 146 };  // 0x4f9d3c
-int G_right[5] = { 0, 141, 143, 145, 147 };  // 0x4f9d50
 // 2026-12-15 (iteration 235): was `#define SMH_FONT2(game) (*(TextRenderer**)((BYTE*)(game) + 0x1390bc))` (MenuGame::rankText).
 
 
@@ -231,9 +240,6 @@ int G_right[5] = { 0, 141, 143, 145, 147 };  // 0x4f9d50
 //     char text[30];
 // };
 // extern SMI_Name DAT_00501338[];        // player-name table (stride 30)
-static float SMI_TITLEX = 54.0f; // 0x4f9f84 (writable .data in the original, not .rdata)
-static float SMI_TITLEY = 142.0f; // 0x4f9f88
-static float SMI_RALLYY = 630.0f; // 0x4f9f90
 
 // FUNCTION: RALLYTROPHY 0x445e80
 // Colour quads are written through float pointers (SMA_C/SMA_D); the sprite order damageIcons ... load is required.
@@ -514,8 +520,8 @@ void ServiceMenu::Init(int rallyNo, int stageNo, int count)
                 int whole = FloatToInt((float)floor(len));
         int tenth = FloatToInt((float)((len - floor(len)) * 10.0));
         char text[5] = "0.0 ";
-        text[0] = "0123456789"[whole];
-        text[2] = "0123456789"[tenth];
+        text[0] = s_digits[whole];
+        text[2] = s_digits[tenth];
         stageLengths[i] = text;
         if (UseImperialUnits())
             stageLengths[i] += GetText(0xf);

@@ -33,13 +33,18 @@ public:
 
 // 2026-12-24 (iteration 346): MeshChunkVec was std::vector<MeshChunk*> (insert(pos, n, x) 0x4bc680). Previous lines: commit 0a468f49.
 
+// 2026-12-25 (iteration 350): moved here from include/col_model_source.h, whose ColSrcMesh and ColSrcObj were views of MeshModel and Sprite. Previous lines: commit 136fa465.
+struct ColSrcTri {                     // a collision triangle: its material and the numbers of its points in `extra`
+    Sprite* obj;
+    int a, b, c;
+};
 struct MeshModel {
     SceneBounds bounds;                // 0x00 (min, max, center, radius, radius2, flags)
     std::vector<MeshChunk*> chunks;        // 0x30 (first at 0x34)
     int extraCount;                    // 0x40
     int polyCount;                     // 0x44
     Vec3* extra;                 // 0x48: extraCount points
-    unsigned int* polys;               // 0x4c: polyCount records of 16 bytes (material, then three words)
+    ColSrcTri* polys;                  // 0x4c: polyCount triangles
     int dirtyCount;                    // 0x50
     std::vector<DeformList*> deform;   // 0x54 (first at 0x58)
 

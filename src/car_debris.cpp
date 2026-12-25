@@ -97,6 +97,9 @@ void CarEmitterC::Update(float dt)
     }
 }
 
+// 2026-12-24 (iteration 348): in the original this is no constant of this file but the one of stage_sounds.cpp (0x4e13ec), so rand() / (float)RAND_MAX:
+// only a division is not folded with the factor behind it. In that form SpawnOne has the original's 500 bytes, but 20 of them differ (the schedule of
+// the first sideways add), so the named constant stays for now: 4 bytes too many in .rdata.
 static const float kInv32767 = 1.0f / 32767.0f;
 
 // Component-wise copy (the original's three load/store pairs).

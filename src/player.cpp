@@ -23,6 +23,10 @@
 #include "game.h"
 #include "config_type.h"
 
+// 2026-12-25 (iteration 350): private to this file; was in include/race.h. Previous line: commit 136fa465.
+// 0x491c10 (cdecl): derive the interpolation slopes between two samples.
+void BuildSampleSlopes(SampleBuffer* buffer, PlayerSample* from, PlayerSample* to, int copyFrom);
+
 ConfigKey g_cpuKeys[58] = {   // 0x4ff3e8
     { "Name", CONFIG_STRING },
     { "Nationality", CONFIG_INT },

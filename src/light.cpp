@@ -55,3 +55,9 @@ SpotLight::SpotLight()
     kind = 2;
 }
 
+// FUNCTION: RALLYTROPHY 0x4ba5f0
+// SYMBOL: ??1Light@@UAE@XZ
+// The inline destructor, behind the guard pair; those of DirectionalLight and SpotLight are the same bytes and merged with it (2026-12-24, iteration 348).
+
+// FUNCTION: RALLYTROPHY 0x4ba600
+// SYMBOL: ??_GLight@@UAEPAXI@Z

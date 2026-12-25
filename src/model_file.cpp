@@ -21,10 +21,10 @@
 
 int g_modelLoadFlags;  // 0x57b95c
 inline const std::string& Name(File* f) { return f->GetName(); }
-// 2026-12-25 (iteration 350): BmfFileName was the File and its name (File::GetName). Previous lines: see git history.
+// 2026-12-25 (iteration 350): BmfFileName was the File and its name (File::GetName). Previous lines: commit 136fa465.
 // 2026-12-24 (iteration 340): this file uses std::string, std::vector, Vec3 and SceneTransform throughout; the stand-ins BStr, InsStr,
 // BmfDirString, BatchStr, PStr, ModelRecordString, BmfString, BmfPath and BlkVec, and the discarded Bal(1) calls: commit 14e29c31.
-// 2026-12-25 (iteration 350): MatView was the Sprite and its name. Previous lines: see git history.
+// 2026-12-25 (iteration 350): MatView was the Sprite and its name. Previous lines: commit 136fa465.
 static __forceinline void Zero3(Vec3& v) { v.x = v.y = v.z = 0; }
 
 // 2026-12-15 (iteration 227): NegSrc retired (unused; the real Vec3::operator-() 0x4203b0 is in include/unk_481390.h).
@@ -92,7 +92,7 @@ Vec3* __cdecl ReadModelVector(File* file)
     return &result;
 }
 
-struct ModelReadMatrix : SceneTransform { ModelReadMatrix(); }; // empty out-of-line ctor 0x490ad0
+struct ModelReadMatrix : SceneTransform { ModelReadMatrix(); }; // empty ctor 0x490ad0
 
 // FUNCTION: RALLYTROPHY 0x4af500
 SceneTransform* __cdecl ReadModelMatrix(File* file)
@@ -103,7 +103,8 @@ SceneTransform* __cdecl ReadModelMatrix(File* file)
 }
 
 // The linker folded this copy with the other empty constructors at 0x490ad0 (2026-12-24, iteration 346). Defined behind its only use, which calls it.
-ModelReadMatrix::ModelReadMatrix()
+// 2026-12-24 (iteration 348): inline, defined behind the use, so the call stays: in the original the body is one of the inline ones (0x490ad0).
+inline ModelReadMatrix::ModelReadMatrix()
 {
 }
 
@@ -738,13 +739,13 @@ void ModelFile::ReadPolylist(File* file, MeshModel* out)
 {
     int n = ReadModelInt(file);
     out->polyCount = n;
-    int bytes = n << 4;
-    unsigned int* p = (unsigned int*)operator new(bytes);
+    // 2026-12-25 (iteration 350): the records are ColSrcTri (include/mesh_model.h). The file holds the number of the material where the
+    // record gets its pointer. Previous lines: commit 136fa465.
+    ColSrcTri* p = new ColSrcTri[n];
     out->polys = p;
-    file->Read(p, bytes);
-    int i = 0; unsigned int* q;
-    if (i < n) for (q = p;;) {
-        unsigned int k = *q;
+    file->Read(p, n * sizeof(ColSrcTri));
+    for (int i = 0; i < n; i++) {
+        unsigned int k = (unsigned int)p[i].obj;
         // 2026-12-17 (iteration 262): the message is a real std::string (was the PStr stand-in passed through a cast): bytes
         // unchanged. Old lines:
 #if 0
@@ -757,8 +758,7 @@ void ModelFile::ReadPolylist(File* file, MeshModel* out)
             std::string msg("BMF polylist chunk failed: illegal material index");
             throw file_error(Name(file), msg);
         }
-        *q = (unsigned int)materialRefs[k];
-        i++; q += 4; if (i >= n) break;
+        p[i].obj = (Sprite*)materialRefs[k];
     }
 }
 

@@ -95,41 +95,7 @@ struct StSign2c { BYTE b[0x2c]; ~StSign2c(); };                                 
 // Empty-destructor value members (unwind through 0x402c90; arrays through the EH vector iterators with 0x490ad0).
 // 2026-12-23 (iteration 323): StVec3 retired: Vec3. Previous lines: commit 1a3dffb7.
 // 2026-12-24 (iteration 341): StVec2 retired: Vec2. Previous lines: commit 14e29c31.
-// 2026-12-19 (iteration 272): the vector class of the roaming animal (Stage::UpdateAnimal 0x417540; was file-local in src/unk_416f30.cpp):
-// in-place operators and the length in the original's z / y / x reload order; ScenePoint operands for the animal's centre (vec1378) and
-// the path records' points. AnimVec adds the empty destructor (the update's locals: cleanup states; Stage::animalSide / animalDir).
-struct AVec {
-    float x, y, z;
-    void operator-=(const AVec& v)
-    {
-        x -= v.x;
-        y -= v.y;
-        z -= v.z;
-    }
-    void operator-=(const Vec3& v)
-    {
-        x -= v.x;
-        y -= v.y;
-        z -= v.z;
-    }
-    void operator+=(const AVec& v)
-    {
-        x += v.x;
-        y += v.y;
-        z += v.z;
-    }
-    void operator*=(float k)
-    {
-        x = k * x;
-        y = k * y;
-        z = k * z;
-    }
-    float Length() const
-    {
-        float c = z, b = y, a = x;
-        return (float)sqrt(a * a + b * b + c * c);
-    }
-};
+// 2026-12-25 (iteration 350): AVec retired: the roaming animal uses Vec3. Previous lines: commit 136fa465.
 // 2026-12-24 (iteration 339): AnimVec, which nothing uses any more, is retired. Previous line: commit aa0cbe30.
 // 2026-12-15 (iteration 237): StE48 is the split / checkpoint gate record PlaceRec (moved here from src/unk_414fe0.cpp, where Stage::AddSplit
 // 0x4150b0 fills it; Stage::LoadReset 0x414b20 reads the checkpoint array of the same records). Old line:

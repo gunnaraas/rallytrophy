@@ -187,17 +187,17 @@ void CarRain::Init(RainScene* scene)
         ModelObject* obj = scene->objects[i];
         if (obj->type == 1) {
             const char* name = obj->name.c_str();
-            if (_stricmp(name, "rain_body") == 0) {
+            if (stricmp(name, "rain_body") == 0) {
                 body = obj->meshes.At(0);
                 memcpy(&savedBody, &obj->local, sizeof(savedBody));
                 bodyPos = obj->position;
             }
-            if (_stricmp(name, "rain_hood") == 0) {
+            if (stricmp(name, "rain_hood") == 0) {
                 hood = obj->meshes.At(0);
                 memcpy(&savedHood, &obj->local, sizeof(savedHood));
                 hoodPos = obj->position;
             }
-            if (_stricmp(name, "rain_trunk") == 0) {
+            if (stricmp(name, "rain_trunk") == 0) {
                 trunk = obj->meshes.At(0);
                 memcpy(&savedTrunk, &obj->local, sizeof(savedTrunk));
                 trunkPos = obj->position;

@@ -41,6 +41,9 @@ public:
 // (DAT_00508c0c ...), so the objects have file-local type names here.
 // Static data members of one class: their guard bits share the bytes 0x508be4/0x508be5 and the destructor thunks set them.
 // 2026-12-24 (iteration 343): TextColors of include/text_colors.h, which the users include (was GA_Colors and nine DWORDs elsewhere).
+// 2026-12-24 (iteration 348): the original has the two guard bytes behind all ten colours (0x508be4, 0x508be5), ours stand between them. Tested with small
+// sources: the compiler does that when a function in front of these lines names the colours in this order; no such function is in the image (the linker
+// dropped it, or it was inline), so the difference stays.
 Color TextColors::selected(0xffeaf1f7);
 Color TextColors::unavailable(0xffa0a0a0);
 Color TextColors::item(0xff000000);
