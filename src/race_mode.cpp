@@ -76,25 +76,20 @@ int g_stageDriveLights[5][10] = {   // 0x4ff15c
 // File-scope screen positions (original: 11 init/atexit pairs at
 // 0x4856e0-0x485a2b). A pair is a wrapper (_$E), the initialiser, the atexit
 // registration and an empty destructor thunk.
-class ScreenPoint {
-public:
-    ScreenPoint(float px, float py) { x = px; y = py; }
-    ~ScreenPoint() {}
-    float x, y;
-};
+// 2026-12-25 (iteration 350): ScreenPoint was Vec2 (include/race.h: the same constructor and empty destructor). Previous lines: see git history.
 // 2026-12-24 (iteration 345): the definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
 // from the last to the first. Previous lines: commit e4b59d99.
 Player* g_sortedPlayers[21];  // 0x565494: sorted by stage time
 int g_sortedPlayerCount;  // 0x565490
-ScreenPoint g_stageTimePos(710.0f, 10.0f);  // 0x565488
-ScreenPoint g_distancePos(890.0f, 10.0f);  // 0x565480
-ScreenPoint g_barsPos(512.0f, 0.0f);  // 0x565478
-ScreenPoint g_barsSize(512.0f, 64.0f);  // 0x565470
-ScreenPoint g_barsLeftPos(0.0f, 0.0f);  // 0x565468
-ScreenPoint g_barsLeftSize(512.0f, 256.0f);  // 0x565460
-ScreenPoint g_splitDeltaPos(512.0f, 179.0f);  // 0x565458
-ScreenPoint g_fullScreenPos(0.0f, 0.0f);  // 0x565450
-ScreenPoint g_fullScreenSize(1024.0f, 768.0f);  // 0x565448
+Vec2 g_stageTimePos(710.0f, 10.0f);  // 0x565488
+Vec2 g_distancePos(890.0f, 10.0f);  // 0x565480
+Vec2 g_barsPos(512.0f, 0.0f);  // 0x565478
+Vec2 g_barsSize(512.0f, 64.0f);  // 0x565470
+Vec2 g_barsLeftPos(0.0f, 0.0f);  // 0x565468
+Vec2 g_barsLeftSize(512.0f, 256.0f);  // 0x565460
+Vec2 g_splitDeltaPos(512.0f, 179.0f);  // 0x565458
+Vec2 g_fullScreenPos(0.0f, 0.0f);  // 0x565450
+Vec2 g_fullScreenSize(1024.0f, 768.0f);  // 0x565448
 
 // Menu entry colours (0x565444, 0x56543c): static data members, hence the guarded destructors.
 struct MenuColors {
@@ -1806,7 +1801,7 @@ int RaceMode::RallySummary(int unused)
         g_keyboardInput->ClearKeys();
     }
     if (!result) {
-        static ScreenPoint position(340.0f, 555.0f);
+        static Vec2 position(340.0f, 555.0f);
         float sx = g_renderDevice->GetWidth() * 0.0009765625f;
         float sy = g_renderDevice->GetHeight() * 0.0013020834f;
         m_image->Draw(g_renderDevice, 0);
@@ -2079,8 +2074,8 @@ int RaceMode::DrawTotalResults(int sort)
         }
     }
     int pressed = 0;
-    static ScreenPoint resultPos(429.0f, 27.0f);
-    static ScreenPoint promptPos(340.0f, 555.0f);
+    static Vec2 resultPos(429.0f, 27.0f);
+    static Vec2 promptPos(340.0f, 555.0f);
     float sx = g_renderDevice->GetWidth() * 0.0009765625f;
     float sy = g_renderDevice->GetHeight() * 0.0013020834f;
     m_image->Draw(g_renderDevice, 0);

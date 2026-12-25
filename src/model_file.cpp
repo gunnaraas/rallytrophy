@@ -1,4 +1,4 @@
-#define RT_FILE_CHUNK_HELPERS // File::Tell/Skip/AtEnd/Error (see rallytrophy.h)
+#define RT_FILE_TYPED_LAYOUT // File::Tell/Skip/AtEnd/Error/GetName (see rallytrophy.h; 2026-12-25, iteration 350: was RT_FILE_CHUNK_HELPERS)
 // Formerly src/unk_4af230.cpp.
 // 2026-12-14 (iteration 175): the model-file reader TU 0x4af230..0x4b2360: unk_4af950, unk_4b13c0 and unk_4b1af0 merged in (this file keeps the lowest-address name). Evidence: the non-COMDAT reader helpers 0x4af230..0x4af890 are called only from inside this range (byte scan of .text, iteration 174), one pair segment. Types unified first: ModelFile (unk_4af950.h, was ModelFile x2 + BmfReader + ModelLoader), DynamicMesh (dynamic_mesh.h), ModelOut -> SceneEntry; one Name()/CopyVec(); the dead Ins0/V11 helpers dropped. All functions identical to before except none changed bytes.
 #include "model_file_records.h"
@@ -20,11 +20,11 @@
 #include "car_body_integration.h"
 
 int g_modelLoadFlags;  // 0x57b95c
-struct BmfFileName { void* stream; std::string name; };
-static __forceinline const std::string& Name(File* f) { return ((BmfFileName*)f)->name; }
+inline const std::string& Name(File* f) { return f->GetName(); }
+// 2026-12-25 (iteration 350): BmfFileName was the File and its name (File::GetName). Previous lines: see git history.
 // 2026-12-24 (iteration 340): this file uses std::string, std::vector, Vec3 and SceneTransform throughout; the stand-ins BStr, InsStr,
 // BmfDirString, BatchStr, PStr, ModelRecordString, BmfString, BmfPath and BlkVec, and the discarded Bal(1) calls: commit 14e29c31.
-struct MatView { char pad[0xa4]; std::string name; };
+// 2026-12-25 (iteration 350): MatView was the Sprite and its name. Previous lines: see git history.
 static __forceinline void Zero3(Vec3& v) { v.x = v.y = v.z = 0; }
 
 // 2026-12-15 (iteration 227): NegSrc retired (unused; the real Vec3::operator-() 0x4203b0 is in include/unk_481390.h).
@@ -266,7 +266,7 @@ Sprite* ModelFile::ReadMaterial(File* file)
     for (List<Sprite*>::Node* scan = materials->m_head; scan; scan = scan->next)
     {
         Sprite* sp = scan->data;
-        if (name == ((MatView*)sp)->name)
+        if (name == sp->name)
             return sp;
     }
     Sprite* result = new Sprite;

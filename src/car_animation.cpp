@@ -16,6 +16,7 @@
 #include "car_rain.h"
 #include "spring_follower.h"
 #include "recorder_includes.h"
+#include "car_render.h"             // RawVec4
 #include "x87_cross.h"
 #include <math.h>
 #include <stdlib.h>
@@ -379,33 +380,25 @@ struct H_Matrix : RawMatrix {
 #endif
 
 // 2026-12-24 (iteration 347): H_V3, a plain vector without destructor (once the result type of Vec3 operator-, 0x414330), is gone: no user. Previous lines: commit eb74bfbf.
-// A vector with an (empty) destructor whose difference is the out-of-line 0x414330.
-struct H_Vec {
-    H_Vec() {}
-    H_Vec(float x_, float y_, float z_) { x = x_; y = y_; z = z_; }
-    // fakematch: 2026-12-24 (iteration 341): the copy moves dwords; `Vec3 d(ctrl10);` or a plain float copy leaves
-    // UpdateVisuals at 5024 of 5036 bytes (1597 differ).
+// The Vec3 that UpdateVisuals copies from Car::ctrl10, moved as dwords.
+// fakematch: 2026-12-24 (iteration 341): the copy moves dwords; `Vec3 d(ctrl10);` or a plain float copy leaves
+// UpdateVisuals at 5024 of 5036 bytes (1597 differ).
+// 2026-12-25 (iteration 350): derives from Vec3 (was a second vector class; its other two uses are Vec3 now). Previous lines: see git history.
+// 2026-12-15 (iteration 230): the two difference sites in Car::UpdateVisuals use Vec3 temporaries (Vec3::operator- 0x414330); the stand-in operator is retired.
+// LEAD (2026-12-25, iteration 350): `d` lives in memory in the original (every read is an `fld [ebp-..]`), so something bound its address. Tried on a plain Vec3:
+// operator*=, operator[], Length(), scale / length / "compress" helpers by reference, pointer and value: 4880..5024 bytes; memcpy 5030; dword stores
+// through a free helper 5036 with 23 differing. Not found.
+struct H_Vec : Vec3 {
     H_Vec(const Vec3& o)
     {
         *(int*)&x = *(const int*)&o.x;
         *(int*)&y = *(const int*)&o.y;
         *(int*)&z = *(const int*)&o.z;
     }
-    ~H_Vec() {}
-    H_Vec& operator-=(float k) { x -= k; return *this; }
-    // 2026-12-15 (iteration 230): the two difference sites in Car::UpdateVisuals use Vec3 temporaries (Vec3::operator- 0x414330); stand-in operator retired:
-#if 0
-    H_V3 operator-(const H_Vec& o) const; // 0x414330
-#endif
-    float x, y, z;
 };
 
 // A model part of the interior (0x12c bytes): position at +0x14, matrix at +0x20, flag bits at +0xc.
-struct H_Rgba {
-    H_Rgba() {}
-    H_Rgba(float r_, float g_, float b_, float a_) { r = r_; g = g_; b = b_; a = a_; }
-    float r, g, b, a;
-};
+// 2026-12-25 (iteration 350): H_Rgba was RawVec4 (include/car_render.h). Previous lines: see git history.
 // 2026-12-15 (iteration 240): H_Part is the ModelObject (0x12c bytes, include/model_object.h): pos / matrix / boxMin / boxMax are
 // SceneNode::position / local / boundsA.a.z / boundsA.b.z, Show 0x4b2b90 is SceneNode::Detach and SetParent 0x4b2b30 SceneNode::AttachTo
 // (the parent is the CarBody). Old text:
@@ -456,11 +449,6 @@ inline void H_AddPos(Vec3* p, const RawVec3* o)
     float a = o->x; p->x = a + p->x;
     a = o->y; p->y = a + p->y;
     a = o->z; p->z = a + p->z;
-}
-
-inline float H_Dot(const H_Vec* a, const float* b)
-{
-    return a->x * b[0] + a->y * b[1] + a->z * b[2];
 }
 
 // 2026-12-24 (iteration 344): the names of the parts of the driver models: constant arrays of this unit, which lie in .rdata in the order below (a string literal lies in .data).
@@ -737,7 +725,7 @@ void Car::UpdateVisuals(float k)
     float gain1 = 1.0f - keep1;
     float gain2 = 1.0f - keep2;
     H_Vec d(ctrl10);
-    H_Vec loc;
+    Vec3 loc;
     {
         float lenSq = d.y * d.y + d.z * d.z + d.x * d.x;
         float scale;
@@ -838,7 +826,7 @@ scaled:
             rightArm->position.z = rightArm->position.z - loc.z * 0.008f;
             H_AddPos(&rightArm->position, &driverLoc);
         }
-        H_Vec w;
+        Vec3 w;
         float wa = loc.x * -0.3f;
         w.z = loc.z * -0.2f;
         float n = (float)sqrt(w.z * w.z + wa * wa + 1.0f);
@@ -867,27 +855,27 @@ scaled:
                 sum += x;
             }
         }
-        H_Rgba acc(0.0f, 0.0f, 0.0f, 0.0f);
+        RawVec4 acc(0.0f, 0.0f, 0.0f, 0.0f);
         if (sum > 0.001f) {
             const ConfigVector4* tbl = stageRef.stage->splashColor;
             for (int i = 0; i < 4; i++) {
                 float w = mix[i] / sum;
-                acc.r += w * tbl[i].values[0];
-                acc.g += w * tbl[i].values[1];
-                acc.b += w * tbl[i].values[2];
-                acc.a += w * tbl[i].values[3];
+                acc.x += w * tbl[i].values[0];
+                acc.y += w * tbl[i].values[1];
+                acc.z += w * tbl[i].values[2];
+                acc.w += w * tbl[i].values[3];
             }
-            acc.r *= 0.003921569f;
-            acc.g *= 0.003921569f;
-            acc.b *= 0.003921569f;
-            acc.a *= 0.003921569f;
+            acc.x *= 0.003921569f;
+            acc.y *= 0.003921569f;
+            acc.z *= 0.003921569f;
+            acc.w *= 0.003921569f;
             if (sum < 1.0f) {
-                acc.a *= sum;
+                acc.w *= sum;
             }
         }
         for (unsigned int n = 0; n < vec1bcc4.size(); n++) {
             Sprite* l = vec1bcc4[n];
-            *(H_Rgba*)l->factorColor = acc;
+            (RawVec4&)l->factorColor = acc;
         }
     }
 }

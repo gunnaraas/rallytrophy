@@ -139,7 +139,7 @@ public:
 // named CarMaterialNode because src/car_render.cpp has its own MaterialNode view of the same node)
 // lives here, next to the Car's material lists: the lists' element type change (CarList<Sprite*>, std::vector<Sprite*>) flipped winmain's
 // FUN_004a2440 (1973 bytes, the declaration-count reactor); typedef k-probes at this point: exact at +1, +2, +3.
-typedef List<Sprite*>::Node CarMaterialNode;
+// 2026-12-25 (iteration 350): the typedef CarMaterialNode, which nothing used, is gone.
 
 // A 0xd4-byte sprite/material held by the three model lists. It is destroyed through the
 // compiler-style scalar deleting destructor 0x462330 (a direct call, `push 1`), see the .cpp.
@@ -374,7 +374,7 @@ struct EmptyBlock<0x34> {
     // 2026-12-17 (iteration 260): the minimum length as an inline accessor: Car::PlaceAt's spring clamp reads it twice
     // (the original reloads suspMin for the clamped value: `fld top; fld ly; fsub st,st(1)` twice, which a plain re-read CSEs).
     float MinLength() const { return suspMin; }
-    float anchor[3];                   // 0x00: attachment point of the spring on the body
+    Vec3 anchor;                       // 0x00: attachment point of the spring on the body (2026-12-25, iteration 350: was float[3])
     float springConst;                 // 0x0c: frontConst/rearConst[setup[2]]
     float bump;                        // 0x10: frontBump/rearBump[setup[2]]
     float rebound;                     // 0x14: frontRebound/rearRebound[setup[2]]
@@ -392,6 +392,17 @@ struct EmptyBlock<0x34> {
     float dampRate;                    // 0x30: frontBumperConst/rearBumperConst
 };
 typedef EmptyBlock<0x34> CarSpring;
+
+// One contact of the car in this step (Car::AddContact 0x459890 adds it, Car::ProcessContacts 0x459910 fills in the factors and turns it into dents and damage).
+// 2026-12-25 (iteration 350): was EmptyBlock<0x28> here, DmgContact with DmgVec3 in include/car_damage.h and HitRec with HitVec in src/car_damage.cpp. Previous lines: see git history.
+struct DmgContact {
+    float strength;                    // 0x00
+    Vec3 pos;                          // 0x04: local point
+    Vec3 dir;                          // 0x10
+    float f1c;                         // 0x1c: factor 0..1
+    float f20;                         // 0x20: factor * 0.2
+    float f24;                         // 0x24: factor * 0.7 + 0.1
+};
 
 // The 8-byte dashboard origin at Car+0x1ed0 (the EmptyBlock<8> instantiation, as for CarSpring: a separate struct would
 // give the constructor/destructor other symbols). Every gauge quad is scaled from it.
@@ -962,7 +973,7 @@ public:
     int messageId;                     // 0x1c908
     int messageTime;                   // 0x1c90c
     float maxStrength;                 // 0x1c910: strongest contact of the step
-    EmptyBlock<0x28> contacts[0x100];  // 0x1c914: state 0x48 (256 x 0x28 replay records)
+    DmgContact contacts[0x100];        // 0x1c914: state 0x48
     int contactCount;                  // 0x1f114: cleared by Reset
 #if 0 // 2026-12-15 (iteration 212): named stuckState / stuckTime (DetectStuck, 0x468720)
     int unk1f118;                      // 0x1f118

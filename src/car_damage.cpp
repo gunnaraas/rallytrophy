@@ -73,31 +73,7 @@ struct HitPart {
     MeshNode* Mesh(int i) { return meshes.At(i); } // 2026-12-15 (iteration 237): was DentMesh*
 };
 #endif
-// Component-wise copy constructor (like ScenePoint, no destructor): the copies and the record cursors then follow
-// the original (cursor based on pos.z, x/z/y store order).
-struct HitVec {
-    HitVec() {}
-    HitVec(const float* p) { x = p[0]; y = p[1]; z = p[2]; }
-    HitVec(const Vec3& v) { x = v.x; y = v.y; z = v.z; }
-    HitVec(const HitVec& o) { x = o.x; y = o.y; z = o.z; }
-    float x, y, z;
-    HitVec operator-(const HitVec& o) const
-    {
-        HitVec d;
-        d.x = x - o.x;
-        d.y = y - o.y;
-        d.z = z - o.z;
-        return d;
-    }
-};
-struct HitRec {                        // 0x28 bytes
-    float strength;                    // 0x00
-    HitVec pos;                        // 0x04: local point
-    HitVec dir;                        // 0x10
-    float f1c;                         // 0x1c: factor 0..1
-    float f20;                         // 0x20: factor * 0.2
-    float f24;                         // 0x24: factor * 0.7 + 0.1
-};
+// 2026-12-25 (iteration 350): HitRec was the record DmgContact of Car::contacts (include/car.h) and HitVec was Vec3. Previous lines: see git history.
 // Limits a factor to 0..1, comparing the bits as an integer (as ClampChannel in src/vid_image.cpp).
 // 2026-12-22 (iteration 309): replaces the eight written-out clamps of ProcessContacts. Previous lines: commit ce65cf7e.
 // The mesh of a part (the body, the trunk and hood crash models).
@@ -164,24 +140,22 @@ static inline void InvertRigid(float* m)
 // 2026-12-23 (iteration 319): the ContactView / HitWheel / HitSpring / HitLamp / HitObject / HitPlayer / DentOwner views and the BODY_TRANSFORM /
 // MATRIX_TRANSFORM macros are retired: ProcessContacts reads Car members and calls X87XformT / X87Xform (include/x87_xform.h). The comments
 // above the removed lines are kept. Previous lines: commit 73a3db46.
-// The records at Car+0x1c914 (declared as EmptyBlock<0x28> in the header).
 inline float Brake(const Wheel& w) { return w.brakeDamage; }
 inline float SteerDamage(const Wheel& w) { return w.steerDamage; }
 inline void SetBrakeDamage(Wheel& w, float f) { w.brakeDamage = f; }
 inline void SetSteerDamage(Wheel& w, float f) { w.steerDamage = f; }
-inline HitRec* Records(Car* c) { return (HitRec*)c->contacts; }
 // original: FUN_00459910
 
 // FUNCTION: RALLYTROPHY 0x459890
 // 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
-// The record vectors are assigned through the inline component-wise operator= (DmgVec3, car_damage.h).
+// The record vectors are assigned through the inline component-wise operator= (DmgVec3, car_damage.h; 2026-12-25: of Vec3).
 // History: analysis/history/car_damage.md
 void Car::AddContact(Vec3* a, Vec3* b, float strength)
 {
     if (contactCount < 0x100) {
-        ((DmgContact&)contacts[contactCount]).strength = strength;
-        ((DmgContact&)contacts[contactCount]).a = *a;
-        ((DmgContact&)contacts[contactCount++]).b = *b;
+        contacts[contactCount].strength = strength;
+        contacts[contactCount].pos = *a;
+        contacts[contactCount++].dir = *b;
     }
 }
 
@@ -194,6 +168,8 @@ void Car::AddContact(Vec3* a, Vec3* b, float strength)
 // The four falloffs are one spelling now (they had been tuned one by one). Computed: the place of f1c among the factors follows the number mod 4 of the record pointer's
 // temporary (2673, 2828, 3367, 3592 with `local` alone, i.e. 1 0 3 0); all four orders of the original need 2 more temporaries before the wheel loop. `position` as a reference is what gives the
 // original's order (found among 8 spellings tried for that shift; its two temporaries are inferred, not traced).
+// 2026-12-25 (iteration 350): that reference is gone. With Vec3 for HitVec (`Vec3 d(wp); d -= r->pos;` for the distances) the original's order needs `part->position`
+// read directly (18 bytes differ with the reference); `local` stays (110 bytes without it).
 // History: analysis/history/car_damage.md
 void Car::ProcessContacts()
 {
@@ -216,7 +192,7 @@ void Car::ProcessContacts()
 
     // statistics and strength scaling per record
     for (i1 = 0; i1 < contactCount; i1++) {
-        HitRec* r = &Records(this)[i1];
+        DmgContact* r = &contacts[i1];
         if (r->strength > 3.0f) {
             float s = (r->strength - 3.0f) * 0.05f;
             Clamp01(s);
@@ -256,16 +232,16 @@ void Car::ProcessContacts()
         }
         float k = (r->strength - lo) * inv;
         Clamp01(k);
-        Records(this)[i1].f1c = k;
-        Records(this)[i1].f20 = k * 0.2f;
-        Records(this)[i1].f24 = k * 0.7f + 0.1f;
+        contacts[i1].f1c = k;
+        contacts[i1].f20 = k * 0.2f;
+        contacts[i1].f24 = k * 0.7f + 0.1f;
     }
 
     // dents in the body mesh
     // 2026-12-23 (iteration 319): the mesh being dented, also for the trunk and the hood below.
     MeshNode* mesh = PartMesh(this->body, 0); // 2026-12-15 (iteration 237): MeshModel::Push (was DentMesh* / Dent)
     for (i2 = 0; i2 < contactCount; i2++) {
-        HitRec* r = &Records(this)[i2];
+        DmgContact* r = &contacts[i2];
         float fx = r->f1c;
         float fy = r->f20;
         float fz = r->f24;
@@ -296,14 +272,13 @@ void Car::ProcessContacts()
         mesh = PartMesh(part, 0);
         // fakematch: 2026-12-23 (iteration 328): `local` is read once; see the note above the function.
         const SceneTransform& local = part->local;
-        const Vec3& position = part->position;
         inv2 = local;
-        inv2.m[12] = position.x;
-        inv2.m[13] = position.y;
-        inv2.m[14] = position.z;
+        inv2.m[12] = part->position.x;
+        inv2.m[13] = part->position.y;
+        inv2.m[14] = part->position.z;
         InvertRigid(inv2.m);
         for (i3 = 0; i3 < contactCount; i3++) {
-            HitRec* r = &Records(this)[i3];
+            DmgContact* r = &contacts[i3];
             Vec3 point;
             X87Xform(&point.x, &r->pos.x, inv2.m);
             float fx = r->f1c;
@@ -327,14 +302,13 @@ void Car::ProcessContacts()
         mesh = PartMesh(part, 0);
         // fakematch: 2026-12-23 (iteration 328): `local` is read once; see the note above the function.
         const SceneTransform& local = part->local;
-        const Vec3& position = part->position;
         inv2 = local;
-        inv2.m[12] = position.x;
-        inv2.m[13] = position.y;
-        inv2.m[14] = position.z;
+        inv2.m[12] = part->position.x;
+        inv2.m[13] = part->position.y;
+        inv2.m[14] = part->position.z;
         InvertRigid(inv2.m);
         for (i4 = 0; i4 < contactCount; i4++) {
-            HitRec* r = &Records(this)[i4];
+            DmgContact* r = &contacts[i4];
             Vec3 point;
             X87Xform(&point.x, &r->pos.x, inv2.m);
             float fx = r->f1c;
@@ -351,10 +325,11 @@ void Car::ProcessContacts()
     }
     for (w = 0; w < 4; w++) {
         if (wheelDamage[w] < 1.0f) {
-            HitVec wp(spring[w].anchor);
+            Vec3 wp(spring[w].anchor);
             for (i5 = 0; i5 < contactCount; i5++) {
-                HitRec* r = &Records(this)[i5];
-                HitVec d = wp - r->pos;
+                DmgContact* r = &contacts[i5];
+                Vec3 d(wp);
+                d -= r->pos;
                 float d2 = d.x * d.x; d2 = d.z * d.z + d2; d2 = d.y * d.y + d2;
                 float rad = r->f24;
                 float r2 = rad * rad;
@@ -375,11 +350,12 @@ void Car::ProcessContacts()
         }
         if (Brake(wheel[w]) < 1.0f) {
             float a = Brake(wheel[w]) + extra;
-            HitVec wp(wheel[w].position);
+            Vec3 wp(wheel[w].position);
             float b = SteerDamage(wheel[w]);
             for (i6 = 0; i6 < contactCount; i6++) {
-                HitRec* r = &Records(this)[i6];
-                HitVec d = wp - r->pos;
+                DmgContact* r = &contacts[i6];
+                Vec3 d(wp);
+                d -= r->pos;
                 float d2 = d.x * d.x; d2 = d.z * d.z + d2; d2 = d.y * d.y + d2;
                 float rad = r->f24 * 1.5f;
                 float r2 = rad * rad;
@@ -408,14 +384,15 @@ void Car::ProcessContacts()
 
     // front zone
     if (damageEngine < 1.0f) {
-        HitVec p;
+        Vec3 p;
         p.x = body->boundsA.c.x;
         p.y = 0.0f;
         p.z = body->boundsA.b.z - 0.25f;
         float acc = damageEngine;
         for (i7 = 0; i7 < contactCount; i7++) {
-            HitRec* r = &Records(this)[i7];
-            HitVec d = p - r->pos;
+            DmgContact* r = &contacts[i7];
+            Vec3 d(p);
+            d -= r->pos;
             float d2 = d.x * d.x; d2 = d.z * d.z + d2; d2 = d.y * d.y + d2;
             float rad = r->f24;
             float r2 = rad * rad;
@@ -439,8 +416,8 @@ void Car::ProcessContacts()
     if (damageDriveshaft < 1.0f) {
         float acc = damageDriveshaft;
         for (i8 = 0; i8 < contactCount; i8++) {
-            HitRec* r = &Records(this)[i8];
-            const HitVec& p = r->pos;
+            DmgContact* r = &contacts[i8];
+            const Vec3& p = r->pos;
             float dx = p.x;
             float dy = p.y - body->boundsA.a.y;
             float d2 = dx * dx + dy * dy;
@@ -473,11 +450,11 @@ void Car::ProcessContacts()
     bool lamp2 = false;
     bool lamp3 = false;
     for (i9 = 0; i9 < contactCount; i9++) {
-        float s = Records(this)[i9].strength;
+        float s = contacts[i9].strength;
         if (s > 10.0f) {
-            float px = s * Records(this)[i9].dir.x;
-            float py = s * Records(this)[i9].dir.y;
-            float pz = s * Records(this)[i9].dir.z;
+            float px = s * contacts[i9].dir.x;
+            float py = s * contacts[i9].dir.y;
+            float pz = s * contacts[i9].dir.z;
             if (pz < -10.0f) {
                 lamp0 = true;
             } else if (pz > 10.0f) {
@@ -502,10 +479,10 @@ void Car::ProcessContacts()
                 trunkLoose = 1;
             }
         } else if (s > 15.0f) {
-            if (s * Records(this)[i9].dir.z < -15.0f) {
+            if (s * contacts[i9].dir.z < -15.0f) {
                 hoodLoose = 1;
             }
-            if (s * Records(this)[i9].dir.z > 15.0f) {
+            if (s * contacts[i9].dir.z > 15.0f) {
                 trunkLoose = 1;
             }
         }

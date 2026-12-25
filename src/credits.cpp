@@ -22,6 +22,7 @@
 #include "track_select_menu.h"
 #include "car.h"
 #include "game.h"
+#include "bink_video.h"
 
 // 0x5089b0: vector of credit lines (allocator byte, start, finish, end of storage)
 // 2026-12-24 (iteration 340): g_creditLines.resize(0) gives 1091 / 1108 bytes: _Destroy is expanded (to nothing) where the original calls it.

@@ -5,18 +5,7 @@
 #ifndef CAR_DAMAGE_H
 #define CAR_DAMAGE_H
 
-struct DmgVec3 {
-    // Inline component-wise assignment (AddContact 0x459890: a plain struct copy gives lea-based block moves, as in 1.00).
-    void operator=(const Vec3& o) { x = o.x; y = o.y; z = o.z; }
-    float x, y, z;
-};
-// One contact record at Car+0x1c914 (0x28 bytes).
-struct DmgContact {
-    float strength;                    // 0x00
-    DmgVec3 a;                         // 0x04
-    DmgVec3 b;                         // 0x10
-    BYTE unk1c[0x28 - 0x1c];           // 0x1c: written by the contact flush 0x459910
-};
+// 2026-12-25 (iteration 350): DmgContact is in include/car.h (Car::contacts), DmgVec3 was Vec3. Previous lines: see git history.
 
 // 2026-12-15 (iteration 217): CarBody is a ModelObject and Car::RebuildLights reads Car members (Car::body, LightRec, glow; SceneNode::AttachTo): the body,
 // mesh, sprite and light views below are unused. Old text:
