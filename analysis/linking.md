@@ -99,6 +99,9 @@ and clicks, lists the opened files, and compares them with another run. Prepare 
 the installed game with patch 1.01 unpacked over them, with DXVK's 32-bit d3d8.dll and d3d9.dll beside the exe: one with the 1.01 no-CD executable, one
 with build/link/RallyTrophy.exe (link.py writes it read-only: `chmod 755` the copy). The zip spells `DEVICE/`: put its bbdx8.dll into the existing `Device/`.
 
+The installer also makes empty folders the game writes into and never creates: `Data/Replay`, `Data/HighScores`, `SaveGame`, `ScreenShots`. Without them the first
+finished stage ends in "File error: Cannot open file data/replay/replay1_1.ini" (2026-12-24).
+
     tools/playtest.py ref/RallyTrophy.exe  --prefix P --out out/ref  --do wait:8,shot:a -- setup
     tools/playtest.py ours/RallyTrophy.exe --prefix P --out out/ours --do wait:8,shot:a --compare out/ref/files.txt -- setup
 
