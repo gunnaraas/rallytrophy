@@ -3,7 +3,7 @@
 Not a file but the tables behind [savegame.md](savegame.md), [settings.md](settings.md) and [network.md](network.md). They are in the program.
 
 - Championship points for places 1 to 6: 10, 6, 4, 3, 2, 1 (`g_championshipPoints`, 0x4ff054; `RaceMode::PointsScreen` 0x48b080).
-- A rally has the player and 19 computer opponents (`data/settings/cpu<01-19>.ini`). Their times are invented (`Player::SimulateStageTimes`).
+- A rally has 20 competitors: the local players and computer opponents for the rest (`data/settings/cpu<01-19>.ini`). Their times are invented (`Player::SimulateStageTimes`).
 - Which stages belong to a level: `NumberOf...Stages` in `info.ini` ([config-keys.md](config-keys.md)).
 
 ## unlockState (0x501498, 22 dwords in options.cfg)

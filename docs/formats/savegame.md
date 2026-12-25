@@ -67,7 +67,7 @@ u32 0x63777472, u32 0x20020109, then a ciphered part: `SaveBody`, a car state, `
 | 0x23 | u8 | done | 0: may be loaded; not 0: the stage was started already |
 | 0x24 | u8 | level | 0..2 |
 | 0x25 | i32[32][10] | splitTimes | ms since the start, by stage and split |
-| 0x525 | float[32] | topSpeed | m/s, by stage |
+| 0x525 | float[32] | topSpeed | km/h, by stage |
 
 Stage index of the two tables: rally * 6 - 6, plus 2 for rally > 1, plus stage - 1 (0..31: rally 1 has 8 stages, the others 6).
 The results are those of the local player first, then of the 19 computer players; ms per stage, 0 for stages not driven.
