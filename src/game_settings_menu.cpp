@@ -30,6 +30,7 @@
 #include <string.h>
 #include <vector>
 #include "mouse_cursor.h"
+#include "game_state.h"
 
 // ---- Group H2a ----
 
@@ -91,43 +92,14 @@ public:
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 // 2026-12-24 (iteration 343): H2c_String was the std::string. Previous lines: commit 8124cf5a.
-// 2026-12-24 (iteration 340): with twelve plain push_backs and std::string LoadLayout needs 14 to 18 more inline sites after the last one (or
-// a caller size 480 nodes smaller) for the original's ten calls; what they were is not known. H2c_Items (operator[]) is gone: plain items[i].
-// std::vector<UIRect*> (same layout) whose insert(pos, x) (0x4293c0) stays out of line: the original expands it only for
-// the last two rectangles.
-// 2026-12-24 (iteration 344): measured: with push_back everywhere and the IsArcadeMode / GetGameMode accessors all calls are right with 16 more inline
-// sites after the last push_back; accessors for the corner's x or y (12 or 24 sites) change the code.
-// 2026-12-24 (iteration 345): fewer nodes work as well as more sites: with push_back(rect = new ...) everywhere, IsArcadeMode / GetGameMode and inline
-// helpers for items[n] and SetEnabled(0) (56 to 86 nodes less) only pushes 7 to 10 still expand insert (98 differing lines, 149 without all that). A helper
-// for the raised corners in place of H2c_RAISE takes too many sites away.
-class H2c_Vector {
-public:
-    UIRect** insert(UIRect** pos, UIRect* const& x); // 0x4293c0
-    UIRect** end() { return last; }
-    std::allocator<UIRect*> alloc;
-    UIRect** first;
-    UIRect** last;
-    UIRect** unk1d0;
-};
-#define H2c_NEW(ul, lr) \
-    (rect = new UIRect(config.GetVector2(ul), config.GetVector2(lr)))
-#define H2c_ADD(ul, lr) \
-    do { \
-        H2c_NEW(ul, lr); \
-        ((H2c_Vector&)items).insert(((H2c_Vector&)items).end(), rect); \
-    } while (0)
-#define H2c_PUSH(ul, lr) \
-    do { \
-        H2c_NEW(ul, lr); \
-        items.push_back(rect); \
-    } while (0)
-// Moves item i up by 42 design pixels (vector::operator[] stays out of line here; the corner temporaries carry EH states).
-#define H2c_ITEM(i) items[i]
-#define H2c_RAISE(i) \
-    do { \
-        H2c_ITEM(i)->SetTopLeft(Vec2(H2c_ITEM(i)->GetTopLeft().x, H2c_ITEM(i)->GetTopLeft().y - H2b_step)); \
-        H2c_ITEM(i)->SetBottomRight(Vec2(H2c_ITEM(i)->GetBottomRight().x, H2c_ITEM(i)->GetBottomRight().y - H2b_step)); \
-    } while (0)
+// 2026-12-24 (iteration 346): H2c_Vector (a view of std::vector<UIRect*> whose insert stayed out of line), H2c_NEW, H2c_ADD, H2c_PUSH, H2c_ITEM
+// and H2c_RAISE are gone: LoadLayout is twelve plain push_backs on the real vector. push_back expands insert (64 nodes) only from the eleventh
+// rectangle on, because the inline budget left per remaining site first reaches 64 there; that needs the mode accessors and the list accessor
+// MenuScreen::GetItems in the ten Disable lines (146 sites, 3897 nodes). Previous lines and the attempts: commit 0a468f49.
+// Moves item n up by 42 design pixels.
+#define RAISE_ITEM(n) \
+    items[n]->SetTopLeft(Vec2(items[n]->GetTopLeft().x, items[n]->GetTopLeft().y - 42.0f)); \
+    items[n]->SetBottomRight(Vec2(items[n]->GetBottomRight().x, items[n]->GetBottomRight().y - 42.0f))
 ConfigKey g_gameSettingsMenuKeys[24] = {   // 0x4f6b20
     { "PlayersText_UpperLeft", CONFIG_VECTOR2 },
     { "PlayersText_LowerRight", CONFIG_VECTOR2 },
@@ -496,8 +468,7 @@ int GameScreen11A4::Frame()
 
 // FUNCTION: RALLYTROPHY 0x4286d0
 // Builds the 12 hit rectangles of gamesettingsmenu.ini, then hides and shifts rows by game mode (DAT_00501458,
-// DAT_00501464). Matched with: out-of-line insert pinned for the first 10 rects, the vector reference taken after the
-// first `new`, an inline end(), a corner type with copy ctor + empty dtor (built in the argument slot) and SetEnabled.
+// DAT_00501464).
 // original: FUN_004286d0 (thiscall; GameScreen11A4 layout loader, called by 0x427c10)
 void GameScreen11A4::LoadLayout()
 {
@@ -506,58 +477,72 @@ void GameScreen11A4::LoadLayout()
     config.Define(g_gameSettingsMenuKeys, 0x18);
     std::string path("data/menu/gamesettingsmenu.ini");
     config.Load(path.c_str(), true, false, 0);
-    H2c_NEW("PlayersText_UpperLeft", "PlayersText_LowerRight");
-    std::vector<UIRect*>& items = m_items;
-    ((H2c_Vector&)items).insert(((H2c_Vector&)items).end(), rect);
-    H2c_ADD("DifficultyText_UpperLeft", "DifficultyText_LowerRight");
-    H2c_ADD("LapsText_UpperLeft", "LapsText_LowerRight");
-    H2c_ADD("LoadGameText_UpperLeft", "LoadGameText_LowerRight");
-    H2c_ADD("ContinueText_UpperLeft", "ContinueText_LowerRight");
-    H2c_ADD("BackText_UpperLeft", "BackText_LowerRight");
-    H2c_ADD("PlayersArrow1_UpperLeft", "PlayersArrow1_LowerRight");
-    H2c_ADD("PlayersArrow2_UpperLeft", "PlayersArrow2_LowerRight");
-    H2c_ADD("DifficultyArrow1_UpperLeft", "DifficultyArrow1_LowerRight");
-    H2c_ADD("DifficultyArrow2_UpperLeft", "DifficultyArrow2_LowerRight");
-    H2c_PUSH("LapsArrow1_UpperLeft", "LapsArrow1_LowerRight");
-    H2c_PUSH("LapsArrow2_UpperLeft", "LapsArrow2_LowerRight");
+    rect = new UIRect(config.GetVector2("PlayersText_UpperLeft"), config.GetVector2("PlayersText_LowerRight"));
+    std::vector<UIRect*>& items = GetItems();
+    items.push_back(rect);
+    rect = new UIRect(config.GetVector2("DifficultyText_UpperLeft"), config.GetVector2("DifficultyText_LowerRight"));
+    items.push_back(rect);
+    rect = new UIRect(config.GetVector2("LapsText_UpperLeft"), config.GetVector2("LapsText_LowerRight"));
+    items.push_back(rect);
+    rect = new UIRect(config.GetVector2("LoadGameText_UpperLeft"), config.GetVector2("LoadGameText_LowerRight"));
+    items.push_back(rect);
+    rect = new UIRect(config.GetVector2("ContinueText_UpperLeft"), config.GetVector2("ContinueText_LowerRight"));
+    items.push_back(rect);
+    rect = new UIRect(config.GetVector2("BackText_UpperLeft"), config.GetVector2("BackText_LowerRight"));
+    items.push_back(rect);
+    rect = new UIRect(config.GetVector2("PlayersArrow1_UpperLeft"), config.GetVector2("PlayersArrow1_LowerRight"));
+    items.push_back(rect);
+    rect = new UIRect(config.GetVector2("PlayersArrow2_UpperLeft"), config.GetVector2("PlayersArrow2_LowerRight"));
+    items.push_back(rect);
+    rect = new UIRect(config.GetVector2("DifficultyArrow1_UpperLeft"), config.GetVector2("DifficultyArrow1_LowerRight"));
+    items.push_back(rect);
+    rect = new UIRect(config.GetVector2("DifficultyArrow2_UpperLeft"), config.GetVector2("DifficultyArrow2_LowerRight"));
+    items.push_back(rect);
+    rect = new UIRect(config.GetVector2("LapsArrow1_UpperLeft"), config.GetVector2("LapsArrow1_LowerRight"));
+    items.push_back(rect);
+    rect = new UIRect(config.GetVector2("LapsArrow2_UpperLeft"), config.GetVector2("LapsArrow2_LowerRight"));
+    items.push_back(rect);
     int i;
-    if (g_race.arcadeMode) {
-        for (i = 1; i < 5; i++)
-            H2c_RAISE(i);
-        for (i = 0; i < 4; i++)
-            H2c_RAISE(i + 8);
-        m_items[0]->SetEnabled(0);
-        m_items[6]->SetEnabled(0);
-        m_items[7]->SetEnabled(0);
+    if (IsArcadeMode()) {
+        for (i = 1; i < 5; i++) {
+            RAISE_ITEM(i);
+        }
+        for (i = 0; i < 4; i++) {
+            RAISE_ITEM(i + 8);
+        }
+        GetItems()[0]->Disable();
+        GetItems()[6]->Disable();
+        GetItems()[7]->Disable();
     }
-    if (g_race.gameMode == MODE_TIME_TRIAL) {
-        for (i = 2; i < 5; i++)
-            H2c_RAISE(i);
-        for (i = 0; i < 2; i++)
-            H2c_RAISE(i + 10);
-        m_items[1]->SetEnabled(0);
-        m_items[8]->SetEnabled(0);
-        m_items[9]->SetEnabled(0);
+    if (GetGameMode() == MODE_TIME_TRIAL) {
+        for (i = 2; i < 5; i++) {
+            RAISE_ITEM(i);
+        }
+        for (i = 0; i < 2; i++) {
+            RAISE_ITEM(i + 10);
+        }
+        GetItems()[1]->Disable();
+        GetItems()[8]->Disable();
+        GetItems()[9]->Disable();
     }
-    if (g_race.gameMode) {
-        H2c_RAISE(4);
-        m_items[3]->SetEnabled(0);
+    if (GetGameMode()) {
+        RAISE_ITEM(4);
+        GetItems()[3]->Disable();
     }
-    if (!g_race.arcadeMode) {
-        for (i = 3; i < 5; i++)
-            H2c_RAISE(i);
-        m_items[2]->SetEnabled(0);
-        m_items[10]->SetEnabled(0);
-        m_items[11]->SetEnabled(0);
+    if (!IsArcadeMode()) {
+        for (i = 3; i < 5; i++) {
+            RAISE_ITEM(i);
+        }
+        GetItems()[2]->Disable();
+        GetItems()[10]->Disable();
+        GetItems()[11]->Disable();
     }
 }
 
 // FUNCTION: RALLYTROPHY 0x4293c0
 // SYMBOL: ?insert@?$vector@PAVUIRect@@V?$allocator@PAVUIRect@@@std@@@std@@QAEPAPAVUIRect@@PAPAV3@ABQAV3@@Z
 // std::vector<UIRect*>::insert(it, x), instantiated by the rect pushes of 0x4286d0.
-// Until that function calls std::vector directly (H2c_Vector), the explicit instantiation below emits it. VC6 cannot instantiate one member, so the
-// type descriptors of out_of_range (64 bytes of .data, from vector::at) come along; the original has none here.
-template class std::vector<UIRect*>;
+// 2026-12-24 (iteration 346): the explicit instantiation is gone, LoadLayout uses the real vector. Previous lines: commit 0a468f49.
 
 // ---- module end (H2a): the STL header statics' guard initialiser and atexit registration ----
 

@@ -418,7 +418,11 @@ public:
     // 2026-12-24 (iteration 342): corrected by Player::CreateCar: c = detail level (row of g_carDetailLevels, 4 = ghost car), d = reflection detail, e = 0 for the ghost car (never read), f = effect detail.
     Car(CarTextureCache* a, int b, int c, int d, int e, int f, unsigned int g); // 0x45e480
     ~Car();                            // 0x461a40
-    void ResetMessage();               // 0x464a50 (inline setter used by the constructor)
+    void ResetMessage()                // 0x464a50
+    {
+        messageId = 0;
+        messageTime = -60000;
+    }
 
     // Methods that live in this module (implemented by other work groups).
     void LoadCarIni(const char* path, unsigned int checksum);    // 0x462350
@@ -560,7 +564,7 @@ public:
     void ProcessContacts();            // 0x459910: apply the buffered contact records to the damage state
     // Work group W8 (src/car_sun_factor.cpp, src/car_update_lights.cpp)
 #if 0 // 2026-12-18 (iteration 266): the models are the DrawContext's roots (the SunModels view of include/unk_45dac0.h). Old line:
-    float SunFactor(void* models);     // 0x45dac0: shade of the ground under the car (SunModels of include/car_sun_factor.h)
+    float SunFactor(void* models);     // 0x45dac0: shade of the ground under the car
 #endif
     float SunFactor(class DrawContext* context); // 0x45dac0: shade of the ground under the car (the context's ModelObject roots)
     void UpdateLights();               // 0x45de90

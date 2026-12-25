@@ -102,6 +102,11 @@ SceneTransform* __cdecl ReadModelMatrix(File* file)
     return &result;
 }
 
+// The linker folded this copy with the other empty constructors at 0x490ad0 (2026-12-24, iteration 346). Defined behind its only use, which calls it.
+ModelReadMatrix::ModelReadMatrix()
+{
+}
+
 // FUNCTION: RALLYTROPHY 0x4af560
 ModelNamedValue* __cdecl ReadModelNamedValue(File* file)
 {

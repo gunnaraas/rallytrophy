@@ -45,7 +45,6 @@
 // 2026-12-15 (iteration 203): H3c_String is PinnedString in include/hud_prims.h.
 
 // 2026-12-24 (iteration 340): the linker alias of the retired H3c_Point copy constructor is gone. Previous line: commit a8c87605.
-#pragma comment(linker, "/alternatename:??0H3c_Rect@@QAE@UH3c_Point@@VHudPoint@@@Z=??0A_Rect@@QAE@VHudPoint@@0@Z")
 // VC6 vector layout with each call/inline boundary pinned to the target loader.
 // 2026-12-24 (iteration 336): H3c_RectVector is retired: the real std::vector (include/hit_rects.h). Previous lines: commit f36ec135.
     // Keep the range operation separate, as std::fill is in the original header.

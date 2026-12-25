@@ -58,8 +58,6 @@ public:
     float fields[5];
 };
 #endif
-#pragma comment(linker, "/alternatename:??0NR_Point@@QAE@ABU0@@Z=?Assign@Pair@@QAEPAU1@PBU1@@Z")
-#pragma comment(linker, "/alternatename:??0NR_Rect@@QAE@UNR_Point@@VHudPoint@@@Z=??0A_Rect@@QAE@VHudPoint@@0@Z")
 // NR_Margin (10.0f) is the pooled literal 0x4e1330 in the original: written as the literal (iteration 188).
 
 // FUNCTION: RALLYTROPHY 0x439170

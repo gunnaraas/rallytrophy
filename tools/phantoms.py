@@ -39,6 +39,8 @@ is folded when
     - the markers at it define functions of two or more distinct classes, or
     - the original body there is a trivial stub: at most FOLDED_STUB_SIZE bytes in build/v100.json (`ret`,
       `xor eax,eax; ret`, `mov eax,1; ret n`).
+    - (2026-12-24, iteration 346) a built object defines the declared Class::name itself and its body has the original's
+      bytes (outside relocations) at that address: a true definition of this class whose copy the linker folded into the marked one.
 Only definite rows are reclassified; suspect rows and every other field stay as they were.
 
 usage: phantoms.py [--quiet] [--no-objs] [--no-write]
@@ -280,6 +282,40 @@ def folded_addresses(findings, markers):
     return out
 
 
+def own_definitions(findings):
+    """Definite findings (class, name, address) whose class defines the function itself with the original's code at the address."""
+    import struct
+    from match import TARGET_EXE
+    from objcmp import PE, relocations
+    from triage import compare, original_size
+    wanted = defaultdict(set)
+    for f in findings:
+        if f[0] == "definite":
+            wanted[f[3], f[4]].add(f[5])
+    pe = PE(TARGET_EXE)
+    target_relocations, own = relocations(pe), set()
+    for obj in sorted(glob.glob(os.path.join(ROOT, "build", "obj", "*.obj"))):
+        b = open(obj, "rb").read()
+        symptr, nsym = struct.unpack_from("<II", b, 8)
+        strtab, i = symptr + 18 * nsym, 0
+        while i < nsym:
+            off = symptr + 18 * i
+            raw = b[off:off + 8]
+            if raw[:4] == b"\0\0\0\0":
+                at = strtab + struct.unpack_from("<I", raw, 4)[0]
+                raw = b[at:b.index(b"\0", at)]
+            name = raw.rstrip(b"\0").decode()
+            if struct.unpack_from("<h", b, off + 12)[0] > 0 and name.startswith("?"):
+                member = demangle_member(name)
+                for address in wanted.get(member, ()) if member else ():
+                    result = compare(obj, name, pe, target_relocations, address, original_size(obj, name, address, pe), None)
+                    differing, built_size, target_size = result[2:5]
+                    if differing == 0 and built_size == target_size:
+                        own.add(member + (address,))
+            i += 1 + b[off + 17]
+    return own
+
+
 def main(argv):
     quiet = "--quiet" in argv
     markers = marker_map()
@@ -296,6 +332,9 @@ def main(argv):
     findings = [(("folded" if f[0] == "definite" and f[5] in folded else f[0]),) + f[1:7] +
                 ((f[7] + f"; folded address: {folded[f[5]]}") if f[0] == "definite" and f[5] in folded else f[7],)
                 for f in findings]
+    own = own_definitions(findings) if objs_ok else set()
+    findings = [("folded",) + f[1:7] + (f[7] + "; folded address: the class has its own definition with this body",)
+                if f[0] == "definite" and (f[3], f[4], f[5]) in own else f for f in findings]
     findings.sort(key=lambda f: ({"definite": 0, "suspect": 1}.get(f[0], 2), f[1], f[2]))
     lines = []
     for kind, file, line, dcls, dname, address, defs, why in findings:

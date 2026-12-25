@@ -672,10 +672,10 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
             DAT_00509640.m[12] = -(g_shadowCentre.x * DAT_00509680.m[0] + g_shadowCentre.z * DAT_00509680.m[2] + g_shadowCentre.y * DAT_00509680.m[1]);
             DAT_00509680.m[11] = 0.0f;
             DAT_00509680.m[15] = 1.0f;
-            DAT_00509680.m[12] = g_shadowCentre.x;
+            DAT_00509680.m[12] = origin.x;
             DAT_00509640.m[1] = DAT_00509680.m[4];
-            DAT_00509680.m[14] = g_shadowCentre.z;
-            DAT_00509680.m[13] = g_shadowCentre.y;
+            DAT_00509680.m[14] = origin.z;
+            DAT_00509680.m[13] = origin.y;
             DAT_00509640.m[4] = DAT_00509680.m[1];
             DAT_00509640.m[3] = 0.0f;
             DAT_00509640.m[6] = DAT_00509680.m[9];
@@ -865,10 +865,9 @@ static __forceinline float PlaneDistance(const ShadowPlane& plane, const Vec3& p
 
 // FUNCTION: RALLYTROPHY 0x471ab0
 // Projects a model along the light: collects the triangles that face away from it and lie inside the shadow volume, with their colours and texture coordinates.
-// 2026-12-23 (iteration 330): 597 -> EXACT (1788 bytes). Computed: the first plane test's order (x + y) + z, the planes pointer ahead of v0, and that the count
-// of shared expressions before v0 had to change by one (operand keys go by number mod 4). fakematch: 2026-12-23 (iteration 330): WHICH neutral form supplies
-// the count was found by a grid (336 combinations of references and declaration places, then 451 with the steps of `d`; one exact): references for the face, the
-// sphere and the planes, declared first, and `d` summed in three steps. Previous lines: commit 0acd26a1.
+// 2026-12-24 (iteration 346): exact with MeshModel::chunks as a plain std::vector and without the fakematch forms of iterations 330 and 340 (planes
+// pointer, radius by reference, `d` in three steps): `outside` is declared ahead of the three vertices, both light distances go through DotFromZ and
+// the shadow centre is read through one reference. Operand order still goes by the number (mod 4) of a shared expression. Previous lines: commit 0a468f49.
 // History: analysis/history/parallel_shadow.md
 void ParallelShadow::ProjectMeshes(ModelObject* obj)
 {
@@ -908,10 +907,6 @@ void ParallelShadow::ProjectMeshes(ModelObject* obj)
             // 2026-12-23 (iteration 320): the light row is named once per face: the original takes its address one time (`lea ecx,[this+0x230]`
             // after the first product) and reads dn, d through ecx and passes it to the operator*. Previous lines: commit ec81b350.
             const TriangleRecord& face = *f;
-            const ShadowPlane* planes = g_shadowPlanes;
-            // fakematch: 2026-12-24 (iteration 340): the radius by reference and dn through DotFromZ, for the count of shared expressions (was a reference to
-            // centre and radius as one struct; they are two variables, only the centre has an initialiser). Previous lines: commit 14e29c31.
-            const float& radius = g_shadowRadius;
             const Vec3& light = LightRow(2);
             float dn = DotFromZ(face.normal, light);
             if (!(*(unsigned*)&dn & 0x80000000)) {
@@ -919,14 +914,13 @@ void ParallelShadow::ProjectMeshes(ModelObject* obj)
             }
             float faceRadius = face.circle.radius;
             const Vec3& center = face.circle.center;
+            const Vec3& origin = g_shadowCentre;
             Vec3 o;
-            o.x = g_shadowCentre.x - center.x;
-            o.y = g_shadowCentre.y - center.y;
-            o.z = g_shadowCentre.z - center.z;
-            float s = radius + faceRadius;
-            float d = o.z * light.z;
-            d = o.y * light.y + d;
-            d = o.x * light.x + d;
+            o.x = origin.x - center.x;
+            o.y = origin.y - center.y;
+            o.z = origin.z - center.z;
+            float s = g_shadowRadius + faceRadius;
+            float d = DotFromZ(o, light);
             if (d > s) {
                 continue;
             }
@@ -934,16 +928,15 @@ void ParallelShadow::ProjectMeshes(ModelObject* obj)
             if ((o.z * o.z + o.y * o.y) + o.x * o.x > s * s) {
                 continue;
             }
-            WORD n0, n1, n2;
+            // 2026-12-23 (iteration 330): the first test is (x + y) + z in the original, the other two (z + y) + x. Previous lines: commit 0acd26a1.
+            bool outside = false;
             SceneVertex* v0 = verts + idx[0];
             SceneVertex* v1 = verts + idx[1];
             SceneVertex* v2 = verts + idx[2];
-            // 2026-12-23 (iteration 330): the first test is (x + y) + z in the original, the other two (z + y) + x. Previous lines: commit 0acd26a1.
-            bool outside = false;
             for (int k = 0; k < 3; k++) {
-                if ((v0->position.x * planes[k].normal.x + v0->position.y * planes[k].normal.y) + v0->position.z * planes[k].normal.z - planes[k].dist > 0.0f
-                    && PlaneDistance(planes[k], v1->position) > 0.0f
-                    && PlaneDistance(planes[k], v2->position) > 0.0f) {
+                if ((v0->position.x * g_shadowPlanes[k].normal.x + v0->position.y * g_shadowPlanes[k].normal.y) + v0->position.z * g_shadowPlanes[k].normal.z - g_shadowPlanes[k].dist > 0.0f
+                    && PlaneDistance(g_shadowPlanes[k], v1->position) > 0.0f
+                    && PlaneDistance(g_shadowPlanes[k], v2->position) > 0.0f) {
                     outside = true;
                     break;
                 }
@@ -951,9 +944,9 @@ void ParallelShadow::ProjectMeshes(ModelObject* obj)
             if (outside) {
                 continue;
             }
-            n0 = EmitVertex(idx[0], v0);
-            n1 = EmitVertex(idx[1], v1);
-            n2 = EmitVertex(idx[2], v2);
+            WORD n0 = EmitVertex(idx[0], v0);
+            WORD n1 = EmitVertex(idx[1], v1);
+            WORD n2 = EmitVertex(idx[2], v2);
             *g_shadowIndexOut++ = n0;
             *g_shadowIndexOut++ = n1;
             *g_shadowIndexOut++ = n2;

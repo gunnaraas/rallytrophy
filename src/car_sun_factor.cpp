@@ -4,7 +4,10 @@
 #include "race.h"
 #include "net_session.h"
 #include "rallytrophy.h"
-#include "car_sun_factor.h"
+#include "draw_context.h"
+#include "model_triangle_cache.h"
+#include "mesh_chunk.h"
+#include "model_object.h"
 #include "triangle_math.h"
 
 // 2026-12-15 (iteration 211): the SunCar view is gone, Car::body is the CarBody (world matrix at +0x60, boxC at +0xb8).
@@ -65,13 +68,13 @@ struct SunCar {
 struct SunMeshV { BYTE unk0[0x30]; std::vector<SunPart*> parts; };
 #endif
 // False when p is more than r below the centre c, or outside the vertical cylinder of radius r around it.
-static inline bool SphereHit(const float* c, float r, const Vec3& p)
+static inline bool SphereHit(const Vec3& c, float r, const Vec3& p)
 {
-    if (c[1] - p.y > r) {
+    if (c.y - p.y > r) {
         return false;
     }
-    float tx = p.x - c[0];
-    float tz = p.z - c[2];
+    float tx = p.x - c.x;
+    float tz = p.z - c.z;
     return !(tx * tx + tz * tz > r * r);
 }
 // FUNCTION: RALLYTROPHY 0x45dac0
@@ -79,20 +82,16 @@ static inline bool SphereHit(const float* c, float r, const Vec3& p)
 // The sphere test reads cx/cy/cz through one centre pointer in inline SphereHit; `Vec3 cand(p); cand.y -= t;`.
 // 2026-12-15 (iteration 224): hit is copied field-wise (fakematch, see the copy).
 // History: analysis/history/car_sun_factor.md
-// 2026-12-18 (iteration 266): the parameter is the DrawContext (RaceMode::DrawShadows -> Car::UpdateLighting); SunModels is its scene roots
-// (0x124 / count 0x12c) as this function reads them. Old line:
+// 2026-12-18 (iteration 266): the parameter is the DrawContext (RaceMode::DrawShadows -> Car::UpdateLighting). Old line:
 #if 0
 float Car::SunFactor(void* models)
 #endif
-// fakematch: 2026-12-18 (iteration 266): the SunModels / SunModel / SunMeshList views are kept: the body on the real classes (roots as
-// ModelObject: type, SceneNode::flags, boundsA, meshes, triangleCache; MeshNode::chunks / MeshChunk, TriangleRecord, SceneVertex::green)
-// computes the same and has the same instructions, but flips the reload order of the triangle index and the record cursor at the hit
-// block's exit (4 bytes, with or without the field-wise hit copy). Bisected: the model reads alone (all three header tests needed through
-// ModelObject) flip it, and the records + cache + mesh + loop reads together flip it; each of those four alone stays exact. No settling
-// form found (declaration orders, unused locals, typedefs / prototypes before the function, hit / hitTri store orders). Holds Car::SunFactor 0x45dac0.
+// 2026-12-24 (iteration 346): exact on the real classes: the roots of type 1 are ModelObjects; the triangle records are walked by one pointer and read
+// through it everywhere, and the hit point is a plain Vec3 assignment. Every spelling tried around that is exact too (sum in steps or at once, nested
+// tests or `continue`). The views SunTri, SunVertex, SunPart, SunMesh, SunMeshList, SunModel and SunModels (include/unk_45dac0.h) are gone; so are the
+// second record pointer and the field-wise hit copy. Previous lines and the old tie notes: commit 0a468f49.
 float Car::SunFactor(DrawContext* context)
 {
-    SunModels* list = (SunModels*)context;
     Vec3 p;
     {
         const float* point;
@@ -103,76 +102,69 @@ float Car::SunFactor(DrawContext* context)
         result = (float*)&p;
         SUN_TRANSFORM();
     }
-    const SunTri* hitTri = 0;
-    const SunVertex* hitA = 0;
+    const TriangleRecord* hitTri = 0;
+    const SceneVertex* hitA = 0;
     Vec3 hit;
     float best = 999999.0f;
     int hits = 0;
-    const SunVertex* hitB;
-    const SunVertex* hitC;
-    for (int m = 0; m < list->count; m++) {
-        SunModel* model = list->models[m];
-        if (model->kind != 1 || !(model->flags & 4) || !(model->flagsCc & 1)) {
+    const SceneVertex* hitB;
+    const SceneVertex* hitC;
+    for (int m = 0; m < context->roots.m_count; m++) {
+        ModelObject* model = (ModelObject*)context->roots.m_data[m];
+        if (model->type != 1 || !(model->flags & 4) || !(model->boundsA.flags & 1)) {
             continue;
         }
-        std::vector<SunTri*>* tris = model->meshes.tris;
-        SunMesh* mesh = model->meshes.At(0);
-        if (!tris) {
+        MeshTriangleCache* cache = model->triangleCache;
+        MeshNode* mesh = model->meshes.At(0);
+        if (!cache) {
             continue;
         }
-        float dx = p.x - model->centreX;
-        float dz = p.z - model->centreZ;
+        const Vec3& center = model->boundsA.c;
+        float dx = p.x - center.x;
+        float dz = p.z - center.z;
         float dist = dx * dx + dz * dz;
-        float r = model->radius;
+        float r = model->boundsA.d;
         float r2 = r * r;
         if (*(int*)&dist > *(int*)&r2) {
             continue;
         }
-        for (unsigned i = 0; i < tris->size(); i++) {
-            int n = mesh->parts[i]->count;
-            SunVertex* verts = mesh->parts[i]->vertices;
-            const unsigned short* idx = mesh->parts[i]->indices;
-            SunTri* tri = (*tris)[i];
+        for (unsigned i = 0; i < cache->records.size(); i++) {
+            int n = mesh->chunks[i]->triangleCount;
+            SceneVertex* verts = mesh->chunks[i]->vertices;
+            const unsigned short* idx = mesh->chunks[i]->indices;
+            TriangleRecord* tri = cache->records[i];
             if (!n) {
                 continue;
             }
             float eps = 0.00001f;
-            const SunTri* list = tri; // read by index; tri walks alongside for nx and the call
             for (int j = 0; j != n; j++, tri++, idx += 3) {
-                if (*(int*)&list[j].normal.y >= *(int*)&eps) {
-                    if (SphereHit(&list[j].cx, list[j].radius, p)) {
-                        float h = p.z * list[j].normal.z;
-                        h += p.y * list[j].normal.y;
-                        h += p.x * tri->normal.x;
-                        h = h - list[j].d;
-                        if (!(*(unsigned*)&h & 0x80000000)) {
-                            float t = h / list[j].normal.y;
-                            if (!(t > best)) {
-                                Vec3 cand(p);
-                                cand.y -= t;
-                                const SunVertex* c = &verts[idx[2]];
-                                const SunVertex* b = &verts[idx[1]];
-                                const SunVertex* a = &verts[idx[0]];
-                                if (PointInTriangle(&cand, &tri->normal, &a->position, &b->position, &c->position)) {
-                                    best = t;
-                                    hitTri = tri;
-                                    hitA = a;
-                                    hitB = b;
-                                    hitC = c;
-                                    // 2026-12-15 (iteration 224): fakematch: field-wise copy for `hit = cand` (Vec3's operator= is the
-                                    // user-written field-wise one since Vec3 = ScenePoint; the inline call flips the edx/ebx reload
-                                    // order at the block exit, 4 bytes). Holds Car::SunFactor 0x45dac0. Old line:
-#if 0
-                                    hit = cand;
-#endif
-                                    hit.x = cand.x;
-                                    hit.y = cand.y;
-                                    hit.z = cand.z;
-                                    hits++;
-                                }
-                            }
-                        }
-                    }
+                if (*(int*)&tri->normal.y < *(int*)&eps) {
+                    continue;
+                }
+                if (!SphereHit(tri->circle.center, tri->circle.radius, p)) {
+                    continue;
+                }
+                float h = (p.z * tri->normal.z + p.y * tri->normal.y) + p.x * tri->normal.x - tri->offset;
+                if (*(unsigned*)&h & 0x80000000) {
+                    continue;
+                }
+                float t = h / tri->normal.y;
+                if (t > best) {
+                    continue;
+                }
+                Vec3 cand(p);
+                cand.y -= t;
+                const SceneVertex* c = &verts[idx[2]];
+                const SceneVertex* b = &verts[idx[1]];
+                const SceneVertex* a = &verts[idx[0]];
+                if (PointInTriangle(&cand, &tri->normal, &a->position, &b->position, &c->position)) {
+                    best = t;
+                    hitTri = tri;
+                    hitA = a;
+                    hitB = b;
+                    hitC = c;
+                    hit = cand;
+                    hits++;
                 }
             }
         }
@@ -180,7 +172,7 @@ float Car::SunFactor(DrawContext* context)
     if (hitTri) {
         Vec3 w;
         BarycentricWeights(&hitA->position, &hitB->position, &hitC->position, &hit, &w);
-        return (hitA->shade * w.x + hitB->shade * w.y + hitC->shade * w.z) * (1.0f / 255.0f);
+        return (hitA->green * w.x + hitB->green * w.y + hitC->green * w.z) * (1.0f / 255.0f);
     }
     return 1.0f;
 }

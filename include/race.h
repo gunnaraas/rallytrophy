@@ -360,7 +360,7 @@ public:
     void ProcessContacts();            // 0x459910: apply the buffered contact records to the damage state
     // Work group W8 (src/car_sun_factor.cpp, src/car_update_lights.cpp)
 #if 0 // 2026-12-18 (iteration 266): the models are the DrawContext's roots (the SunModels view of include/unk_45dac0.h). Old line:
-    float SunFactor(void* models);     // 0x45dac0: shade of the ground under the car (SunModels of include/car_sun_factor.h)
+    float SunFactor(void* models);     // 0x45dac0: shade of the ground under the car
 #endif
     float SunFactor(class DrawContext* context); // 0x45dac0: shade of the ground under the car (the context's ModelObject roots)
     void UpdateLights();               // 0x45de90

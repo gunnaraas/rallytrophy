@@ -8,18 +8,7 @@
 // 2026-12-19 (iteration 275): HudPoint is a typedef of Vec2 (include/unk_481390.h) (previous line `class HudPoint;`: commit 495f1c4).
 class Vec2;
 
-// 0x424300 copies two dwords and returns this. The compiler's out-of-line copy constructor of the point is that function
-// (the original has one address for both, as for the other folded functions).
-// 2026-12-24 (iteration 340): the two constructors are defined (src/unk_420490.cpp); the linker aliases are gone. Previous lines: commit a8c87605.
-// The HitTest argument converts from a HudPoint with the same copy.
-struct Pair {
-    Pair() {}
-    Pair(const Pair& other);               // 0x424300
-    // 2026-12-19 (iteration 275): HudPoint is Vec2 (previous line `Pair(const HudPoint& other);           // 0x424300`: commit 495f1c4).
-    Pair(const Vec2& other);               // 0x424300
-    ~Pair() {}
-    float x, y;
-};
+// 2026-12-24 (iteration 346): Pair was Vec2 (its copy constructor 0x424300, include/vec2.h); nothing used it any more. Previous lines: commit 0a468f49.
 
 // The HUD rectangle constructor (0x4390a0), out of line, taking the upper left corner as a Pair. Same layout as UIRect
 // (menu_screen.h), whose own constructor is the inline copy of it.

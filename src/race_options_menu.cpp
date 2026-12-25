@@ -78,7 +78,6 @@ static const float B1_backY = 610.0f;        // 0x4e1838
 // A std::string (same layout) whose _Grow (0x402980) and _Eos (0x402960) stay out of line, as in the original.
 // 2026-12-15 (iteration 203): B3_String is PinnedString in include/hud_prims.h.
 // 2026-12-24 (iteration 340): the linker alias of the retired B3_Point copy constructor is gone. Previous line: commit a8c87605.
-#pragma comment(linker, "/alternatename:??0B3_Rect@@QAE@UB3_Point@@VHudPoint@@@Z=??0A_Rect@@QAE@VHudPoint@@0@Z")
 // VC6 vector layout with each call/inline boundary pinned to the target loader.
 // 2026-12-24 (iteration 336): B3_RectVector is retired: the real std::vector (include/hit_rects.h). Previous lines: commit f36ec135.
 #include "hit_rects.h"

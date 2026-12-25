@@ -31,20 +31,11 @@ public:
     std::vector<MeshChunk*> items;     // 2026-12-24 (iteration 336): the elements are the chunks (was MeshChunk**)
 };
 
-// Out-of-line vector<MeshChunk*>::insert(pos, n, x) (0x4bc680), same layout as the plain vector.
-// 2026-12-24 (iteration 343): with a plain std::vector<MeshChunk*> here SetDeformSource 0x4b91c0 is exact without its BudgetId call, MeshModel::operator=
-// 0x4b8680 with `if (extra) { delete[] extra; }` and ModelObject 0x4a6ac0 with push_back; only ParallelShadow::ProjectMeshes 0x471ab0 is not
-// (43 of 1788 bytes, 6 at best: the count of its shared expressions), so the class stays until that function is settled.
-// 2026-12-24 (iteration 344): with a plain std::vector<MeshChunk*> only ParallelShadow::ProjectMeshes 0x471ab0 is not exact: 43 bytes, and 3 (one operand
-// pair) with neutral forms of its plane test. The change is in analysis/leads/mesh_chunk_vector_344/vector.diff.
-class MeshChunkVec : public std::vector<MeshChunk*> {
-public:
-    void Ins(iterator pos, int n, MeshChunk* const& x); // 0x4bc680
-};
+// 2026-12-24 (iteration 346): MeshChunkVec was std::vector<MeshChunk*> (insert(pos, n, x) 0x4bc680). Previous lines: commit 0a468f49.
 
 struct MeshModel {
     SceneBounds bounds;                // 0x00 (min, max, center, radius, radius2, flags)
-    MeshChunkVec chunks;                   // 0x30 (first at 0x34)
+    std::vector<MeshChunk*> chunks;        // 0x30 (first at 0x34)
     int extraCount;                    // 0x40
     int polyCount;                     // 0x44
     Vec3* extra;                 // 0x48: extraCount points

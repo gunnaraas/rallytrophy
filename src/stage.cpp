@@ -227,6 +227,7 @@ struct StModelNode : SceneNode { StMeshList meshes; };   // model-file object: m
 
 // 2026-12-23 (iteration 323): NameOf (node name or "") retired: Stage::Stage reads the name with std::string::c_str(). Previous lines: commit 1a3dffb7.
 
+static const int kTreeMinTriangles = 0x10;   // of ColModel::BuildTree, for the trees of the stage (2026-12-24, iteration 346; the name is ours)
 static const float kCellMargin = 15.0f;   // 0x004e13b4
 
 static __forceinline int RoundF(float v)
@@ -747,7 +748,7 @@ Stage::Stage(int a, int b, int c, int d)
 #endif
         ColHolder* m = new ColHolder(o, 0); // the cell/collision lists hold the model pointer itself
         m->Update();
-        m->p->BuildTree(0x10);
+        m->p->BuildTree(kTreeMinTriangles);
         colModels.push_back(m);
         StageLoader* cell = Cell(&o->boundsA.c.x);
         cell->colModels.push_back(m);
@@ -774,7 +775,7 @@ Stage::Stage(int a, int b, int c, int d)
             (p)->SetBaked(1);
             ColHolder* m = new ColHolder((ModelObject*)p, 0); // 2026-12-15 (iteration 239): was StColModel (m->tree was the StColTree view)
             m->Update();
-            m->p->BuildTree(0x10);
+            m->p->BuildTree(kTreeMinTriangles);
             if (m->p->pad24 == 0)            // 2026-12-15 (iteration 239): was ((StColTreeStats*)m->tree)->unk24
                 StageLog("ERROR: collision mesh %s has degenerate triangles.", p->name.c_str());
             StageLoader* cell = Cell(&p->boundsA.c.x);
