@@ -2415,6 +2415,8 @@ void Stage::LoadConfig(const char* path)
 // (3) Ruled out with the budget forced: digit, texture cache and local-variable forms and 26 mixes (6 bytes at best); one glow helper 20 lines, a blend pair setter 28; the skid block as a loop over
 // sprites908 48 (its block border moves the Load call and the skid stores); the ring loop or one ring in an inline helper (no size gives the original's calls); region numbering as in functions of 100 blocks: 146.
 // 2026-12-24 (iteration 344, still 6): (1) above is merged: Config::GetVector2 / GetVector3 return Vec2 / Vec3 and the three getters are gone. operator+, SetupDlgProc and LoadConfig are exact.
+// 2026-12-24 (iteration 344, code unchanged): the 6 bytes do not depend on the amount of code in front (the wrap of temporaries' numbers at 1024, NOTES 344): 0 to 1016 more temporaries and
+// 0 to 129 more own symbols, with the node count held, give the same 6 bytes. Only the number of webs freed by the second split counts, as in (2).
 // The ring keys' digits. 2026-12-24 (iteration 340): a const table: 0x4e13b8 lies in .rdata among this file's float constants, while the string literals (also the other files'
 // "0123456789") lie in .data.
 static const char kDigits[] = "0123456789";

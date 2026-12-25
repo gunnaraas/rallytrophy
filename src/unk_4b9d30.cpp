@@ -217,6 +217,8 @@ static __forceinline void Set3(float* d, const ScenePoint& v) { d[0] = v.x; d[1]
 // block ends between forward.y and forward.x of prod and all nine sums of invBody, invCam and invProd are right on lead E; only axes' up and forward are left. Their sums need y / z keys above x: own
 // numbers, z before y, for both rows (`axes.up.x = axes.up.z = 0.0f; axes.up.y = 1.0f;` gives up's), while right keeps its numbers from the helpers. No natural text found that names forward's z first.
 // invBody and invProd are never read, so the original had code here that VC6 removed as dead; such code would give the missing numbers (a guess).
+// 2026-12-24 (iteration 344, code unchanged, 16): the amount of code in front alone is not the cause (NOTES 344): this body and lead E with 0 to 63 more own symbols times 0 to 992 more
+// temporaries, and lead E with up to 703 own symbols, are never better than without. This speaks against the guess of iteration 342 that removed code in front explains the rest.
 void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre, float radius)
 {
     SceneTransform invBody, invCam, prod, invProd;
