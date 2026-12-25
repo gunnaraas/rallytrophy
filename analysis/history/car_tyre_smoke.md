@@ -23,3 +23,50 @@ bytes) but evaluates the y term first; 40 helper signatures/bodies/returns did n
 2026-11-12: volatile write of j2 as well as j1 fixes the yv/j1 slots and the x-add order (9 -> 3 insns differ, 1369 -> 1378 bytes vs 1376); j2 should stay on the x87 stack (fadd st,st(1); fstp st(0)) but is spilled to [ebp+0xc]; non-volatile j2 variants (15) all store x before the second rand().
 2026-11-15 r13 pass: 40 more j2 forms (non-volatile j2, comma/ternary, double, JitXY helper with by-value args) all 7-11 insns; the helper with args (jy,jx) in source order loses the spill, (jx,jy) evaluates y first. Kept the 2026-11-12 form (3 insns).
 Spawn core 2 (tyre-slip dust): emission amount from slip, speed and lateral slip, one particle.
+
+## The five SpawnCore functions: the tagged pool pop (resolved in iteration 358)
+
+Around the five tag lines, moved from src/car_tyre_smoke.cpp on 2026-12-25 (iteration 358). Resolved by `g_particlePool.head = p->next; p->age = age;` and `int roll = rand() & 0xff; if (roll >= total / 2)`.
+
+```cpp
+    }
+    Particle* p = g_particlePool.head;
+    Particle* nx = p->next;
+    // fakematch: 2026-12-24 (iteration 341): the start age is read here, before the pool head is stored. `p->age = age;` after the pool lines (also
+    // through inline helpers, 40 forms) takes other registers: 22 instructions differ, 1 byte longer.
+    int ab = *(volatile int*)&age;
+    g_particlePool.head = nx;
+...
+    }
+    Particle* p = g_particlePool.head;
+    Particle* nx = p->next;
+    // fakematch: 2026-12-24 (iteration 341): the start age is read here, before the pool head is stored. `p->age = b;` after the pool lines (also
+    // through inline helpers, 40 forms) takes other registers: 22 instructions differ, 1 byte longer.
+    int ab = *(volatile int*)&b;
+    g_particlePool.head = nx;
+...
+    }
+    Particle* p = g_particlePool.head;
+    Particle* nx = p->next;
+    // fakematch: 2026-12-24 (iteration 341): the start age is read here, before the pool head is stored. `p->age = b;` after the pool lines (also
+    // through inline helpers, 40 forms) takes other registers: 22 instructions differ, 1 byte longer.
+    int ab = *(volatile int*)&b;
+    g_particlePool.head = nx;
+...
+    }
+    Particle* p = g_particlePool.head;
+    Particle* nx = p->next;
+    // fakematch: 2026-12-24 (iteration 341): the start age is read here, before the pool head is stored. `p->age = b;` after the pool lines (also
+    // through inline helpers, 40 forms) takes other registers: 22 instructions differ, 1 byte longer.
+    int ab = *(volatile int*)&b;
+    g_particlePool.head = nx;
+...
+    }
+    Particle* p = g_particlePool.head;
+    Particle* nx = p->next;
+    // fakematch: 2026-12-24 (iteration 341): the start age is read here, before the pool head is stored. `p->age = b;` after the pool lines (also
+    // through inline helpers, 40 forms) takes other registers: 22 instructions differ, 1 byte longer.
+    int ab = *(volatile int*)&b;
+    g_particlePool.head = nx;
+...
+```

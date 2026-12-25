@@ -74,22 +74,7 @@ static __forceinline void FillSnowVerts(SceneVertex* v, int n)
 // 2026-12-14 (iteration 179): unk_41b9e0.h now includes mesh_list.h (one more complete class in this TU); `while (j--)` is exact again, the `for (j > 0)` form flips it back. Same tie as iterations 177/178.
 // 2026-12-15 (iteration 236): the camera class (include/view_object.h, unk_47c460.h's Camera view retired) moved the count again; `int j = n;
 // while (j--)` is the exact form (the `for (j > 0)` form flips it). Same tie as iterations 177-180.
-// fakematch: 2026-12-15 (iteration 239): Sprite::Assign 0x4a87f0 is declared for every Sprite user (include/sprite.h: the Car's material copy loop calls it,
-// was the MaterialSprite::Assign phantom); `for (int j = n; j > 0; j--)` is the exact form again (`while (j--)` flips it). Same tie as iterations 177-180.
-// fakematch: 2026-12-15 (iteration 241): GameView (and StageTable) left include/unk_481390.h (GameView is Game, include/unk_4303e0.h);
-// `int j = n; while (j--)` is the exact form again (the `for (j > 0)` form flips it, 4 bytes). Same tie as iterations 177-180.
-// fakematch: 2026-12-15 (iteration 245): AiBody, LoadTask and SessionObject left include/unk_481390.h (CarBody, TextureCacheState, VidImage);
-// `for (int j = n; j > 0; j--)` is the exact form again (`while (j--)` flips it, 4 bytes). Same tie as iterations 177-180.
-// fakematch: 2026-12-16 (iteration 246): OverlayImage left include/unk_481390.h (it is LoadingScreen, whose opaque rallytrophy.h view now declares
-// SetBlend 0x4a9280); `int j = n; while (j--)` is the exact form again (the `for (j > 0)` form flips it, 4 bytes). Same tie as iterations 177-180.
-// fakematch: 2026-12-20 (iteration 278): RaceDeviceSlots left include/unk_481390.h (its users call the RenderDevice) and four RenderDevice slots
-// gained their parameters; `for (int j = n; j > 0; j--)` is the exact form again (`while (j--)` flips it, 4 bytes). Same tie as iterations 177-180.
-// fakematch: 2026-12-20 (iteration 281): SceneTransform::Row / Row const are declared for every matrix user (include/scene_object.h, the
-// `*(Vec3*)&m[n]` row casts retired); `int j = n; while (j--)` is the exact form again (the `for (j > 0)` form flips it, 4 bytes). Same tie as iterations 177-180.
-// fakematch: 2026-12-20 (iteration 283): the CameraAxes view left include/view_object.h (CityLight::Render reads camera->Right() / Up());
-// `for (int j = n; j > 0; j--)` is the exact form again (`while (j--)` flips it, 4 bytes). Same tie as iterations 177-180.
-// fakematch: 2026-12-22 (iteration 302): the file's float constants are macros (InitParticles 0x475030 reads literals), eight symbols fewer;
-// `int j = n; while (j--)` is the exact form again (the `for (j > 0)` form flips it, 4 bytes). Same tie as iterations 177-180.
+// 2026-12-25 (iteration 358): the tag lines of iterations 239 to 302 (the switches between two loop forms that iteration 308 ended) are in analysis/history/snow_fall.md.
 // 2026-12-22 (iteration 308): still exact with the plain counted loop and SetSnowVertex; the fakematch switches above are gone. The reload tie (ebp / ebx after
 // the loop) remains and depends on the declaration count modulo 64: exact from 3 declarations fewer to 18 more than now, 2 instructions off elsewhere.
 // If it flips, the same loop written in the constructor is exact at +5 to +26.

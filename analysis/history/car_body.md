@@ -297,3 +297,18 @@ Moved unchanged from the comment above the function.
 // (singly and in pairs) and next: none puts c in ebx. LEAD, not merged: an accessor for attach (or attach->p) in this function alone gives 436 -> 432
 // differing bytes, raw insdiff 402 -> 395 (one-site helper, function not exact). The condition stays: c needs priority 72.
 ```
+
+## include/car_body.h: PlainMat4 (retired in iteration 232)
+
+Moved from include/car_body.h on 2026-12-25 (iteration 358).
+
+```cpp
+// fakematch: 2026-12-15 (iteration 217): PlainMat4 is unused since CarBody::world became SceneNode::world; retiring it (-9 symbols in every TU)
+// flips LoadConfig 0x411600 (the symbol-count tie of iteration 199, 6 bytes), so the declaration stays.
+// 2026-12-15 (iteration 232): retired (unused); the reactors it held are settled with real declarations (NOTES iteration 232). Old text:
+#if 0
+struct PlainMat4 {                      // 4x4 float matrix without constructor or destructor
+    float m[16];
+};
+#endif
+```

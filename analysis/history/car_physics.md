@@ -144,3 +144,14 @@ Moved unchanged from the comment above the function.
 // 2026-12-22 (iteration 306, traced): the loop pass already steps the surface pointer before the normal one. The swap comes from colouring: the normal
 // pointer's latch web takes eax (original ecx, as the surface's), so the scheduler may run its chain first.
 ```
+
+## 0x45c400 ApplySuspensionForces: W6_Roll (resolved in iteration 358)
+
+Moved from src/car_physics.cpp on 2026-12-25 (iteration 358); the lengths are read through the accessor SpringLength now.
+
+```cpp
+// Anti-roll term of an axle: (length a - length b) * rate.
+// fakematch: the u/t copies give the original's fld a; fld b; fxch; fsub pair; the multiply inside the helper
+// fixes the preheader interleave (ApplySuspensionForces).
+static inline float W6_Roll(float a, float b, const float& rate) { float u = a; float t = b; return (u - t) * rate; }
+```

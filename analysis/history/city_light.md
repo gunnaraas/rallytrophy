@@ -134,3 +134,98 @@ Tried 2026-11-16: position/flags/initial-position inline helpers and interleaved
 // respellings before it do not move it: the chained u / v stores split (95 / 114, the hunk stays), `v2 = u2 = 0` split (identical),
 // 1-3 redundant parenthesis pairs in ViewDepth (82, 82, 86: the hunk stays).
 ```
+
+## TmpLV, the parent matrix on the LightSource view
+
+Moved from src/city_light.cpp on 2026-12-25 (iteration 358).
+
+```cpp
+// 2026-12-19 (iteration 276): the source is the SceneNode (its local matrix 0x20, position 0x14); the struct below reads
+// c->local.m[] where it read c->matrix (LightSource view, include/unk_46eec0.h). Old struct (previous commit bed2c18):
+#if 0
+// fakematch: the volatile stores keep the three translation stores the original overwrites (16 sequential
+// load/store pairs, then position x/y on top); a plain copy lets VC6 drop them.
+struct TmpLV : public SceneTransform {
+    TmpLV(LightSource* c) {
+        m[0] = c->matrix.m[0];
+        m[1] = c->matrix.m[1];
+        m[2] = c->matrix.m[2];
+        m[3] = c->matrix.m[3];
+        m[4] = c->matrix.m[4];
+        m[5] = c->matrix.m[5];
+        m[6] = c->matrix.m[6];
+        m[7] = c->matrix.m[7];
+        m[8] = c->matrix.m[8];
+        m[9] = c->matrix.m[9];
+        m[10] = c->matrix.m[10];
+        m[11] = c->matrix.m[11];
+        *(volatile float*)&m[12] = c->matrix.translation.x;
+        *(volatile float*)&m[13] = c->matrix.translation.y;
+        *(volatile float*)&m[14] = c->matrix.translation.z;
+        *(volatile float*)&m[15] = c->matrix.w;
+        m[12] = c->position.x;
+        *(volatile float*)&m[13] = c->position.y;
+    }
+};
+
+#endif
+```
+
+## 0x46eec0: the constructor on the LightSource view
+
+Moved from src/city_light.cpp on 2026-12-25 (iteration 358).
+
+```cpp
+// 2026-12-19 (iteration 276): the constructor on the SceneNode (kind / unk8 = type / id, matrix = local, position14 = position,
+// bounds = boundsA's c / d / e / flags, Name() = name, the source's child = its parent). Old definition (previous commit bed2c18):
+#if 0
+CityLight::CityLight(LightSource* source, TextureCacheState* loader, Sprite* glowSprite, Sprite* flareSprite)
+{
+    unk8 = 0;
+    Name() = source->Name();
+    const LightMatrix* sm = &source->matrix;
+    glow = glowSprite;
+    flare = flareSprite;
+    matrix = *sm;
+    matrix.translation.x = source->position.x;
+    // fakematch: the int copy of y and the volatile kind store pin `kind = 5` between the y load and store
+    // (plain forms or Point3::Set move it and flip a corner fld/fadd order, 6-38 B).
+    int ty = *(int*)&source->position.y;
+    *(volatile int*)&kind = 5;
+    *(int*)&matrix.translation.y = ty;
+    matrix.translation.z = source->position.z;
+    LightSource* child = source->child;
+    if (child) {
+        TmpLV tmp(child);
+        tmp.m[14] = child->position.z;
+        ((SceneTransform*)&matrix)->Multiply(&tmp);
+    }
+    position14.Set(matrix.translation);
+    matrix.translation.Clear();
+    bounds.SetSphere(3.0f);
+    bounds.Enable();
+    if (loader) {
+        if (glow && glow->texture == 0) {
+            glow->texture = loader->Load("data/global/flares/cityglow.tga", 0x40);
+        }
+        if (flare && flare->texture == 0) {
+            flare->texture = loader->Load("data/global/flares/cityflare.tga", 0x40);
+        }
+    }
+    exponent = 1.0f;
+    scale = 1.0f;
+    size = 1.5f;
+    bias = 0;
+    ScenePoint up = *(ScenePoint*)&matrix.m[4];
+    ScenePoint right = *(ScenePoint*)&matrix.m[0];
+    corner[0] = up * -0.75f;
+    corner[3] = up * -0.75f;
+    corner[1] = up * 0.75f;
+    corner[2] = up * 0.75f;
+    corner[0] += right * 1.5f;
+    corner[1] += right * 1.5f;
+    corner[2] -= right * 1.5f;
+    corner[3] -= right * 1.5f;
+}
+#endif
+```

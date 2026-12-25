@@ -216,33 +216,12 @@ FrustumPlane g_shadowPlanes[3];        // 0x509500
 
 
 
-// One colour table: the light-falloff curve of one channel (`dim` = 0.9 * channel) sampled at i / 255, zero beyond
-// 1 - channel; a black channel clears the table.
-// fakematch: `c` and `i` are the caller's locals passed by reference: the original keeps one channel
-// copy and one loop counter for all three tables (function-scope variables, most likely three written-out loops),
-// while `limit` is local to each loop.
-static __forceinline void BuildLut(BYTE* lut, const float& channel, float dim, float& c, int& i)
-{
-    float limit;
-    c = channel;
-    if (channel == 0.0f) {
-        memset(lut, 0, 256);
-        return;
-    }
-    limit = 1.0f - channel;
-    for (i = 0; i < 256; i++) {
-        float f = (float)i * (1.0f / 255.0f);
-        if (f > limit)
-            lut[i] = 0;
-        else
-            lut[i] = (BYTE)FloatToInt((dim / (f + c) - dim) * 255.0f);
-    }
-}
-
 // original: FUN_004701b0
 // FUNCTION: RALLYTROPHY 0x4701b0
 // Builds the three 256-entry colour tables (B, G, R) from the light colour.
+// Each table is the light-falloff curve of one channel (dim = 0.9 * channel) sampled at i / 255, zero beyond 1 - channel; a black channel clears it.
 // `c` and the loop counter are function-scope locals shared by the three loops; only `limit` is per-loop.
+// 2026-12-25 (iteration 358): three written-out loops (was the helper BuildLut with c and i by reference, tagged; text in analysis/history/parallel_shadow.md).
 // History: analysis/history/parallel_shadow.md
 void BuildColourLuts(const Vec3* light)
 {
@@ -257,9 +236,45 @@ void BuildColourLuts(const Vec3* light)
     dim.x = light->x * 0.9f;
     dim.y = light->y * 0.9f;
     dim.z = light->z * 0.9f;
-    BuildLut(g_shadowLutR, g_shadowLight.r, dim.x, c, i);
-    BuildLut(g_shadowLutG, g_shadowLight.g, dim.y, c, i);
-    BuildLut(g_shadowLutB, g_shadowLight.b, dim.z, c, i);
+    c = g_shadowLight.r;
+    if (g_shadowLight.r == 0.0f) {
+        memset(g_shadowLutR, 0, 256);
+    } else {
+        float limit = 1.0f - g_shadowLight.r;
+        for (i = 0; i < 256; i++) {
+            float f = (float)i * (1.0f / 255.0f);
+            if (f > limit)
+                g_shadowLutR[i] = 0;
+            else
+                g_shadowLutR[i] = (BYTE)FloatToInt((dim.x / (f + c) - dim.x) * 255.0f);
+        }
+    }
+    c = g_shadowLight.g;
+    if (g_shadowLight.g == 0.0f) {
+        memset(g_shadowLutG, 0, 256);
+    } else {
+        float limit = 1.0f - g_shadowLight.g;
+        for (i = 0; i < 256; i++) {
+            float f = (float)i * (1.0f / 255.0f);
+            if (f > limit)
+                g_shadowLutG[i] = 0;
+            else
+                g_shadowLutG[i] = (BYTE)FloatToInt((dim.y / (f + c) - dim.y) * 255.0f);
+        }
+    }
+    c = g_shadowLight.b;
+    if (g_shadowLight.b == 0.0f) {
+        memset(g_shadowLutB, 0, 256);
+    } else {
+        float limit = 1.0f - g_shadowLight.b;
+        for (i = 0; i < 256; i++) {
+            float f = (float)i * (1.0f / 255.0f);
+            if (f > limit)
+                g_shadowLutB[i] = 0;
+            else
+                g_shadowLutB[i] = (BYTE)FloatToInt((dim.z / (f + c) - dim.z) * 255.0f);
+        }
+    }
 }
 
 // original: FUN_004703c0

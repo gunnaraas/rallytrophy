@@ -11,6 +11,7 @@ The numbers of iteration 356 below were measured before this work met the type c
 empty constructors, so the list that `/OPT:ICF` sorts is shorter and other survivors fall out of it (cause 3 below). Compared with the link of iteration 356, which had the right size: the same 814 library functions, but five
 pairs of equal ones stay in the other library object: `setbuf`, `_Init` and `flush` of the narrow and wide stream classes (iostream.obj, wiostrea.obj), ArrayUnwindFilter / FrameUnwindFilter (ehvecdtr.obj, frame.obj) and
 `_strncnt` (a_map.obj, a_cmp.obj). The padding behind them makes the 16 bytes. Nothing in our sources is wrong or missing for it, and nothing was changed to steer it. The strict number will jump like this with every change of the list.
+(Iteration 359, only function bodies changed: the pairs fell the other way again, the runtime part has the original's 75696 bytes, and the numbers are 98.56 %, 24.55 % and 67.34 % with 2068 functions in order.)
 
 ## Where it stood (2026-12-25, iteration 356)
 

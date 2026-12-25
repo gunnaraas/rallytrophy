@@ -322,6 +322,8 @@ static const float F5_hi2 = 4.0f;  // 0x4e2200
 // slip/speed/lat are ONE float scratch `v` (as in SpawnCore2); separate floats change the slot order.
 // History: analysis/history/car_tyre_smoke.md
 // 2026-12-20 (iteration 280): s_wheel / s_body are the Wheel / CarBody (the ParticleWheel / ParticleCar / ParticleBody views retired); previous lines: commit 9fed5b1.
+// 2026-12-25 (iteration 358): in the five cores the pool lines and `p->age = age` are plain statements (were a volatile int copy of the age, tagged). Traced: the random number is a
+// local of its own, which takes no turn of the eax / ecx / edx rotor; read inside the condition it takes one, and every scratch register behind the pool is one off. Previous lines: commit 0f928b69.
 float TyreSmoke::SpawnCore1(float scale, float age)
 {
     static float kSlip = 1.0f / (C1_SLIP_HI - C1_SLIP_LO);
@@ -362,7 +364,8 @@ float TyreSmoke::SpawnCore1(float scale, float age)
     float count = (float)total;
     // 2026-12-24 (iteration 345): the original divides (the constant has its own place in .rdata, 0x4e200c: VC6 names an unrounded reciprocal differently). Previous lines: commit e4b59d99.
     float ratio = count / 255.0f;
-    if (!((rand() & 0xff) < total / 2)) {
+    int roll = rand() & 0xff;
+    if (roll >= total / 2) {
         return ratio;
     }
     int r = t2;
@@ -379,12 +382,8 @@ float TyreSmoke::SpawnCore1(float scale, float age)
         g_particlePool.Grow();
     }
     Particle* p = g_particlePool.head;
-    Particle* nx = p->next;
-    // fakematch: 2026-12-24 (iteration 341): the start age is read here, before the pool head is stored. `p->age = age;` after the pool lines (also
-    // through inline helpers, 40 forms) takes other registers: 22 instructions differ, 1 byte longer.
-    int ab = *(volatile int*)&age;
-    g_particlePool.head = nx;
-    *(int*)&p->age = ab;
+    g_particlePool.head = p->next;
+    p->age = age;
     p->unk0 = 0;
     p->lifetime = 3.5f;
     Vec3 local = s_wheel->position;
@@ -406,14 +405,13 @@ float TyreSmoke::SpawnCore1(float scale, float age)
     vel->z = v.z;
     float sl = s_wheel->lonSlipVelocity;
     *vel -= s_body->Forward() * sl * 0.15f;
-    float yv = p->velocity.y * 0.5f;
-    p->velocity.y = yv;
-    float j1 = (float)((rand() & 0x3fff) - 0x1fff) * 9.1552734375e-5f;
-    double j2 = (float)((rand() & 0x3fff) - 0x1fff) * 6.103515625e-5f;
-    p->velocity.x = j1 + p->velocity.x;
-    p->velocity.y = yv + j2;
-    p->velocity.y = yv + j2; // duplicate store pins j1/j2 at their definitions (VC6 drops the second store)
-    p->velocity.z += (float)((rand() & 0x3fff) - 0x1fff) * 9.1552734375e-5f;
+    p->velocity.y *= 0.5f;
+    float vx = (float)((rand() & 0x3fff) - 0x1fff) * 9.1552734375e-5f;
+    float vy = (float)((rand() & 0x3fff) - 0x1fff) * 6.103515625e-5f;
+    float vz = (float)((rand() & 0x3fff) - 0x1fff) * 9.1552734375e-5f;
+    p->velocity.x += vx;
+    p->velocity.y += vy;
+    p->velocity.z += vz;
     p->size = 0.2f;
     p->gravity = (rand() & 0x3ff) * 9.765625145519e-5f + 0.5f;
     p->frame = (rand() & 3) | 0x110;
@@ -449,7 +447,7 @@ static const float kInv32767 = 1.0f / 32767.0f;
 // 2026-12-14 (iteration 187, reloccheck): the scale is the pooled literal 256.0 (0x4e14e0), applied after the static reciprocal.
 // FUNCTION: RALLYTROPHY 0x479f60
 // Spawn core 2 (tyre-slip dust): emission amount from slip, speed and lateral slip, one particle.
-// Plain float j1, double j2, and the velocity.y store written twice so j1/j2 are evaluated at their definitions.
+// 2026-12-25 (iteration 358): the three jitters are plain floats, evaluated in the order x, y, z and then added (were a float, a double and a doubled store of velocity.y). Previous lines: commit 0f928b69.
 // History: analysis/history/car_tyre_smoke.md
 // 2026-12-20 (iteration 280): s_wheel / s_body are the Wheel / CarBody (the ParticleWheel / ParticleCar / ParticleBody views retired); previous lines: commit 9fed5b1.
 float TyreSmoke::SpawnCore2(float a, float b)
@@ -490,7 +488,8 @@ float TyreSmoke::SpawnCore2(float a, float b)
     }
     float totalF;
     float ret = (totalF = (float)total) / 255.0f;
-    if ((rand() & 0xff) >= total / 2) {
+    int roll = rand() & 0xff;
+    if (roll >= total / 2) {
         return ret;
     }
     int r = t2;
@@ -506,12 +505,8 @@ float TyreSmoke::SpawnCore2(float a, float b)
         g_particlePool.Grow();
     }
     Particle* p = g_particlePool.head;
-    Particle* nx = p->next;
-    // fakematch: 2026-12-24 (iteration 341): the start age is read here, before the pool head is stored. `p->age = b;` after the pool lines (also
-    // through inline helpers, 40 forms) takes other registers: 22 instructions differ, 1 byte longer.
-    int ab = *(volatile int*)&b;
-    g_particlePool.head = nx;
-    *(int*)&p->age = ab;
+    g_particlePool.head = p->next;
+    p->age = b;
     p->unk0 = 0;
     p->lifetime = 3.5f;
     Vec3 local = s_wheel->position;
@@ -533,14 +528,13 @@ float TyreSmoke::SpawnCore2(float a, float b)
     pv->z = vel.z;
     float slip = s_wheel->lonSlipVelocity;
     p->velocity -= s_body->Forward() * slip * 0.15f;
-    float yv = p->velocity.y + 0.1f;
-    p->velocity.y = yv;
-    float j1 = (float)((rand() & 0x3fff) - 0x1fff) * C_jit;
-    double j2 = (float)((rand() & 0x3fff) - 0x1fff) * 6.103515625e-5f;
-    p->velocity.x = j1 + p->velocity.x;
-    p->velocity.y = yv + j2;
-    p->velocity.y = yv + j2;   // duplicate store pins j1/j2 at their definitions (VC6 drops the second store)
-    p->velocity.z = (float)((rand() & 0x3fff) - 0x1fff) * C_jit + p->velocity.z;
+    p->velocity.y += 0.1f;
+    float vx = (float)((rand() & 0x3fff) - 0x1fff) * C_jit;
+    float vy = (float)((rand() & 0x3fff) - 0x1fff) * 6.103515625e-5f;
+    float vz = (float)((rand() & 0x3fff) - 0x1fff) * C_jit;
+    p->velocity.x += vx;
+    p->velocity.y += vy;
+    p->velocity.z += vz;
     p->size = 0.2f;
     p->gravity = (float)(rand() & 0x3ff) * C_spinScale + 0.3f;
     p->frame = (rand() & 3) | 0x120;
@@ -597,7 +591,8 @@ float TyreSmoke::SpawnCore3(float a, float b)
     }
     float totalF;
     float ret = (totalF = (float)total) / 255.0f;
-    if ((rand() & 0xff) >= total / 2) {
+    int roll = rand() & 0xff;
+    if (roll >= total / 2) {
         return ret;
     }
     int r = t2;
@@ -613,12 +608,8 @@ float TyreSmoke::SpawnCore3(float a, float b)
         g_particlePool.Grow();
     }
     Particle* p = g_particlePool.head;
-    Particle* nx = p->next;
-    // fakematch: 2026-12-24 (iteration 341): the start age is read here, before the pool head is stored. `p->age = b;` after the pool lines (also
-    // through inline helpers, 40 forms) takes other registers: 22 instructions differ, 1 byte longer.
-    int ab = *(volatile int*)&b;
-    g_particlePool.head = nx;
-    *(int*)&p->age = ab;
+    g_particlePool.head = p->next;
+    p->age = b;
     p->unk0 = 0;
     p->lifetime = 2.0f;
     Vec3 local = s_wheel->position;
@@ -704,7 +695,8 @@ float TyreSmoke::SpawnCore4(float a, float b)
         total = 256;
     }
     float ratio = (float)total / 255.0f;
-    if ((rand() & 0xff) >= total / 2) {
+    int roll = rand() & 0xff;
+    if (roll >= total / 2) {
         return ratio;
     }
     int m2 = bc;
@@ -720,12 +712,8 @@ float TyreSmoke::SpawnCore4(float a, float b)
         g_particlePool.Grow();
     }
     Particle* p = g_particlePool.head;
-    Particle* nx = p->next;
-    // fakematch: 2026-12-24 (iteration 341): the start age is read here, before the pool head is stored. `p->age = b;` after the pool lines (also
-    // through inline helpers, 40 forms) takes other registers: 22 instructions differ, 1 byte longer.
-    int ab = *(volatile int*)&b;
-    g_particlePool.head = nx;
-    *(int*)&p->age = ab;
+    g_particlePool.head = p->next;
+    p->age = b;
     p->unk0 = 0;
     p->lifetime = 1.0f;
     Vec3 local = s_wheel->position;
@@ -805,7 +793,8 @@ float TyreSmoke::SpawnCore5(float a, float b)
         total = 256;
     }
     float ratio = (float)total / 255.0f;
-    if ((rand() & 0xff) >= total / 2) {
+    int roll = rand() & 0xff;
+    if (roll >= total / 2) {
         return ratio;
     }
     int m2 = bc;
@@ -821,12 +810,8 @@ float TyreSmoke::SpawnCore5(float a, float b)
         g_particlePool.Grow();
     }
     Particle* p = g_particlePool.head;
-    Particle* nx = p->next;
-    // fakematch: 2026-12-24 (iteration 341): the start age is read here, before the pool head is stored. `p->age = b;` after the pool lines (also
-    // through inline helpers, 40 forms) takes other registers: 22 instructions differ, 1 byte longer.
-    int ab = *(volatile int*)&b;
-    g_particlePool.head = nx;
-    *(int*)&p->age = ab;
+    g_particlePool.head = p->next;
+    p->age = b;
     p->unk0 = 0;
     p->lifetime = 2.0f;
     Vec3 local = s_wheel->position;
