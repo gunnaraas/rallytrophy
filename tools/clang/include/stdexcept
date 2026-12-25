@@ -1,0 +1,24 @@
+#pragma once
+#include <string>
+namespace std {
+class logic_error : public exception {
+public:
+    explicit logic_error(const string& message);
+    virtual ~logic_error();
+    virtual const char* what() const;
+protected:
+    virtual void _Doraise() const;
+private:
+    string _Str;
+};
+class runtime_error : public exception {
+public:
+    explicit runtime_error(const string& message);
+    virtual ~runtime_error();
+    virtual const char* what() const;
+protected:
+    virtual void _Doraise() const;
+private:
+    string _Str;
+};
+}

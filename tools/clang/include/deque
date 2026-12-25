@@ -1,0 +1,63 @@
+// std::deque of VC6: 48 bytes (allocator, two iterators of 16, block table, its size, number of elements).
+#pragma once
+#include <stdexcept> // VC6 brings std::string along
+namespace std {
+template<class T, class A = allocator<T> > class deque {
+public:
+    typedef size_t size_type;
+    typedef T value_type;
+    typedef T& reference;
+    typedef const T& const_reference;
+    class const_iterator {
+    public:
+        const T& operator*() const;
+        const T* operator->() const;
+        const_iterator& operator++();
+        const_iterator operator++(int);
+        const_iterator& operator--();
+        const_iterator operator+(ptrdiff_t n) const;
+        bool operator==(const const_iterator& i) const;
+        bool operator!=(const const_iterator& i) const;
+    protected:
+        T *_First, *_Last, *_Next, **_Map;
+    };
+    class iterator : public const_iterator {
+    public:
+        T& operator*() const;
+        T* operator->() const;
+        iterator& operator++();
+        iterator operator++(int);
+        iterator& operator--();
+        iterator operator+(ptrdiff_t n) const;
+    };
+
+    explicit deque(const A& a = A());
+    deque(const deque& d);
+    ~deque();
+    deque& operator=(const deque& d);
+    iterator begin();
+    const_iterator begin() const;
+    iterator end();
+    const_iterator end() const;
+    size_type size() const;
+    bool empty() const;
+    reference operator[](size_type i);
+    const_reference operator[](size_type i) const;
+    reference front();
+    const_reference front() const;
+    reference back();
+    const_reference back() const;
+    void push_front(const T& value) { _Construct((T*)0, value); }
+    void pop_front();
+    void push_back(const T& value) { _Construct((T*)0, value); }
+    void pop_back();
+    iterator erase(iterator at);
+    iterator erase(iterator first, iterator last);
+    void clear();
+protected:
+    A allocator;
+    iterator _First, _Last;
+    T** _Map;
+    size_type _Mapsize, _Size;
+};
+}

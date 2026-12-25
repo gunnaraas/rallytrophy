@@ -1,0 +1,11 @@
+#pragma once
+#include <exception>
+#include <stddef.h>
+namespace std {
+class bad_alloc : public exception {
+public:
+    bad_alloc(const char* message = "bad allocation") throw();
+    virtual ~bad_alloc() throw();
+};
+}
+inline void* __cdecl operator new(size_t, void* p) throw() { return p; }

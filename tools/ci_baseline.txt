@@ -1,2 +1,17 @@
 # Findings of tools/ci.py that were there before the check (2026-12-24). Remove a line once it is fixed; do not add any.
-# Fix for all of them: `// asm-kept: <evidence>` above the helper or marker (AGENTS.md, "C++, not assembly"), or C++.
+# asm: fix for all of them: `// asm-kept: <evidence>` above the helper or marker (AGENTS.md, "C++, not assembly"), or C++.
+#
+# compile: C++ of Visual C++ 6 that clang refuses, one line per file and message (tools/clang/). Not mistakes of the game code.
+# A variable of `for (int i...)` lives on after the loop:
+compile src/unk_474c50.cpp use of undeclared identifier 'i'
+# Explicit specializations without `template<>`, or after the first use:
+compile src/unk_45e480.cpp template specialization requires 'template<>'
+compile src/unk_45e480.cpp explicit specialization of 'NextCall' after instantiation
+compile src/unk_45e480.cpp explicit specialization of 'DataCall' after instantiation
+compile src/unk_45e480.cpp explicit specialization of 'AddTailCall' after instantiation
+# A function pointer passed as void*:
+compile src/sound.cpp no matching function for call to 'BinkSetSoundSystem'
+compile src/unk_4843e0.cpp cannot initialize a parameter of type 'void *' with an lvalue of type 'HRESULT (void *, DWORD, void *) __attribute__((stdcall))'
+compile src/unk_495640.cpp cannot initialize a parameter of type 'void *' with an lvalue of type 'BOOL (const DeviceInstance *, IDirectInputDevice8A *, DWORD, DWORD, void *) __attribute__((stdcall))'
+compile src/unk_495640.cpp cannot initialize a parameter of type 'void *' with an lvalue of type 'BOOL (const EffectInfo *, void *) __attribute__((stdcall))'
+compile src/unk_495640.cpp cannot initialize a parameter of type 'void *' with an lvalue of type 'BOOL (void *, void *) __attribute__((stdcall))'

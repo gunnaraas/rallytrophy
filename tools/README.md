@@ -172,12 +172,18 @@ They expect locally supplied game files and toolchain components; see
   | `markers` | a marker with an unknown address, a second marker, one in `#if 0`, in a header or without a definition behind it; a function without a marker |
   | `asm` | inline assembly of more than two instructions that no comment calls the original's own (`// asm-kept: <evidence>`) |
   | `includes` | `#include "..."` of a missing file, unbalanced `#if` / `#endif` |
+  | `compile` | C++ that clang refuses (syntax, types, unknown names) and size or offset checks of the classes (`RT_LAYOUT_CHECKS`) that fail |
   | `tables` | `analysis/*.csv`: wrong number of fields, bad or duplicate addresses, wrong order, a name in `globals.csv` that the source no longer has |
   | `links` | relative links in Markdown files that lead nowhere |
   | `progress` | `PROGRESS-REPORT.md` or `progress.svg` older than the markers: run `progress.py` |
   | `tools` | syntax errors in the Python and shell tools, and the tests in [`tests/`](tests/) |
 
   Old findings that are accepted for now stand in [`ci_baseline.txt`](ci_baseline.txt); take a line out when it is fixed, add none.
+  `compile` needs clang and Windows headers; without them the default run leaves it out. GitHub takes mingw's
+  (`apt install clang g++-mingw-w64-i686-win32`); with a VC6 toolchain at hand:
+  `RT_WINDOWS_HEADERS=toolchain/vc98/include python3 -I tools/ci.py compile` (about 15 s). The C++ library is our own in
+  [`clang/include/`](clang/include/): declarations with the members and sizes of VC6's, only what the game code uses. If the check
+  does not know a header or member that VC6 has, add it there. It proves neither a match nor that VC6 accepts the code.
   A new check needs a test in [`tests/test_ci.py`](tests/test_ci.py) that breaks a small repository and expects the finding.
   [`tests/test_tools.py`](tests/test_tools.py) tests the format readers, the object comparison and other pure Python parts on made-up data.
 
