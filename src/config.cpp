@@ -1,11 +1,9 @@
 // Key/value configuration files (.ini style), e.g. data/language/language.ini.
-// private -> public only so that the block at the end of this file can name std::string::_Tidy (see there).
-// 2026-12-14 (TU split, iteration 172): config TU, 0x4053e0..0x409590 and the ConfigEntry constructor COMDAT 0x409670 (after its pair 0x409640); language.cpp (0x404c80..0x4053a0)
-// 2026-12-14 (TU split, iteration 172): is the TU before it. The reader state 0x507e7c/80 is only referenced from here (file-statics).
-// 2026-12-14 (iteration 184): the `#define private public` / `#undef private` pair around the include is removed (VC6 accepts &std::string::_Tidy without it); with the hack <string> suppressed the ctype<wchar_t>::id guard/atexit pair (ends this TU at 0x409640/0x409660), now our object has it.
-// 2026-12-22 (iteration 304): <string> ahead of rallytrophy.h (so ahead of <windows.h>): the std::string members whose bodies are compiled last then end
-// with string::_Copy (try / catch, ebp frame) right before operator+ 0x408fd0, which makes operator+ exact (see there). Previous line: commit f290d75b.
-// 2026-12-25 (iteration 356): <math.h> in front of the standard library: only with its inline functions there does the compiler emit this file's inline and template
+// Config TU, 0x4053e0..0x409590 and the ConfigEntry constructor COMDAT 0x409670 (after its pair 0x409640); language.cpp
+// (0x404c80..0x4053a0) is the TU before it. The reader state 0x507e7c/80 is only referenced from here (file-statics).
+// <string> ahead of rallytrophy.h (so ahead of <windows.h>): the std::string members whose bodies are compiled last then end
+// with string::_Copy (try / catch, ebp frame) right before operator+ 0x408fd0, which makes operator+ exact (see there).
+// <math.h> in front of the standard library: only with its inline functions there does the compiler emit this file's inline and template
 // functions in the original's order (analysis/linking.md, "What decides the order behind the last function").
 #include <windows.h>
 #include <math.h>
@@ -18,8 +16,8 @@ extern unsigned short g_crcTable[256];  // 0x4f2c10, defined below
 // Private to this file.
 // (The reader state is referenced only from 0x404d50..0x409670; the other four objects, 0x507e84 and
 // 0x508284/88/8c, stay externs in rallytrophy.h, see the header note.)
-// 2026-12-24 (iteration 345): the definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
-// from the last to the first. Previous lines: commit e4b59d99.
+// The definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
+// from the last to the first.
 char* g_parseBuffer;  // 0x50828c
 int g_parseBufferSize;  // 0x508288
 int g_parsePos;  // 0x508284
@@ -144,9 +142,6 @@ void Config::Close()
 // PE observation: extracts the quoted value from the current statement and throws on a missing opening or closing quote.
 // The original calls std::string::erase out of line here; inline expansion would use up the inline budget
 // that the second throw below needs. A layout-free twin whose member is bound to the real erase keeps it a call.
-// fakematch (resolved 2026-12-24, iteration 340; was 2026-12-15, iteration 223): std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users; convert per function once the rest of the function is real.
-// `entry->m_value.resize(0)` on the real std::string calls erase out of line by itself, so the ConfigStringErase twin is gone. Previous lines: commit 2e8ec187.
 
 // FUNCTION: RALLYTROPHY 0x405670
 // Parses one quoted string: the text between the first two '"' characters of the statement.
@@ -157,7 +152,6 @@ void Config::ParseString(ConfigStringEntry* entry)
 {
     int inQuote = 0;
     int pos = g_statementPos;
-    // fakematch (resolved 2026-12-24, iteration 340): the two discarded m_entries.size() calls only paid for the erase twin below. Previous lines: commit 2e8ec187.
     if (pos >= g_statementLength) {
         throw file_error(m_filename, "missing string\n");
     }
@@ -176,10 +170,6 @@ void Config::ParseString(ConfigStringEntry* entry)
     throw file_error(m_filename, "missing string\n");
 }
 
-
-
-// 2026-12-24 (iteration 343): g_erase, a pointer that forced std::string::erase, is gone: the code above calls it. Previous lines: commit 34835ac4.
-// 2026-12-25 (iteration 356): the pointer g_tidy, which forced std::string::_Tidy, is gone: nothing depends on it any more. Previous lines: commit 6ddca828.
 
 // FUNCTION: RALLYTROPHY 0x405aa0
 // SYMBOL: ??0file_error@@QAE@ABV0@@Z
@@ -345,14 +335,10 @@ void Config::Define(const ConfigKey* keys, int count)
     }
 }
 
-// 2026-12-15 (iteration 219): tools/ehcheck.py: the original has maxState 12 (state 11, parent 0, no cleanup, no state store found in the body); the build has 11. Cause not found; left.
-// 2026-12-15 (iteration 231, rung 0b): state 11 (parent 0 = `message` live, no cleanup, numbered after the whole throw) is the mark of an EH construct in dead code inside the if block (scratch compiles: `if (0) { G = new T(1); }` or a `new` after a `return` give a no-cleanup entry with the enclosing state as parent; Game::CreateTextRenderers 0x430cf0 has six such). After the throw, tried: `return 0;` and `m_entries.push_back(0);` (exact, no state: nothing destructible), `std::string tail;` (634 bytes, no state), the two size() calls moved after the throw (705 bytes: dead code still moves the inline budget). The dead construct also likely spent the inline budget the two size() calls stand in for; its text is unknown, so nothing landed.
 // FUNCTION: RALLYTROPHY 0x4079c0
 // Throws a filename-bearing missing-variable error for the first entry that was never assigned.
-// The filename is the implicit const char* -> string temporary; two extra vector::size() calls before the message
-// use up inline budget so VC6 keeps _Tidy out of line.
-// 2026-12-23 (iteration 332): unwind data identical (maxState 12) and the two discarded size() calls are gone: the dead `new` below gives the
-// original's state 11 and spends the same inline budget. Previous lines: commit b86f1ed4.
+// The filename is the implicit const char* -> string temporary. The dead `new` below keeps _Tidy out of line and gives the
+// original's state 11 and spends the same inline budget.
 // History: analysis/history/config.md
 int Config::Validate()
 {
@@ -497,9 +483,7 @@ const ConfigVector4& Config::GetVector4(const char* key)
 
 // FUNCTION: RALLYTROPHY 0x408ba0
 // SYMBOL: ??0runtime_error@std@@QAE@ABV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@1@@Z
-// 2026-12-24 (iteration 343): this is the constructor of runtime_error, the base of file_error; ConstructLogicError, which forced a second copy as logic_error, is gone.
-// Previous lines: commit 34835ac4.
-
+// The constructor of runtime_error, the base of file_error.
 
 // FUNCTION: RALLYTROPHY 0x408d10
 // SYMBOL: ?append@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@ID@Z
@@ -514,10 +498,10 @@ const ConfigVector4& Config::GetVector4(const char* key)
 // string::append(const string&, pos, n)
 
 // FUNCTION: RALLYTROPHY 0x408fd0
-// 2026-12-22 (iteration 304): EXACT (347 bytes) with `#include <string>` as the first include of this file. c2 copies the end of a function into a jump to
-// it when the copied instructions are at most 20 bytes (c2 0x1073663c); it measures them before it knows this function's own frame kind, with the flag the
+// Exact only with <string> as the first include of this file. c2 copies the end of a function into a jump to it when the copied
+// instructions are at most 20 bytes (c2 0x1073663c); it measures them before it knows this function's own frame kind, with the flag the
 // previous function left (0x107ac388: esp-relative operands count one byte more). After string::_Copy (ebp frame) the epilogue still fits.
-// The include is not proven to be the original's. Previous lines: commit 9fb7134f.
+// The include is not proven to be the original's.
 // History: analysis/history/config.md
 // SYMBOL: ??Hstd@@YA?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@0@PBDABV10@@Z
 // operator+(const char*, const string&)
@@ -534,7 +518,7 @@ const ConfigVector4& Config::GetVector4(const char* key)
 // Header-inline constructor, out-of-line copy. It matches only when two callees already have compiled bodies
 // in this object by the time it is compiled, because VC6 then treats them as non-throwing and drops the EH
 // state stores in front of the calls: the empty logger (an inline function in rallytrophy.h, emitted just
-// before this constructor) and std::string::_Tidy (forced ahead by g_tidy at the end of this file). The
+// before this constructor) and std::string::_Tidy. The
 // inlined copies in Parse*/Load are compiled earlier and keep the stores, as in the original. Needs /YX,
 // which moves this copy to the end of the object. Measurements: analysis/NOTES.md, "Emission order".
 // SYMBOL: ??0file_error@@QAE@ABV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@0@Z
@@ -554,10 +538,9 @@ const ConfigVector4& Config::GetVector4(const char* key)
 
 // FUNCTION: RALLYTROPHY 0x409670
 // SYMBOL: ??0ConfigEntry@@QAE@XZ
-// 2026-12-25 (iteration 356): inline in include/rallytrophy.h.
+// Inline in include/rallytrophy.h.
 
 // The destructors of the entries that Define creates (vtables 0x4e136c..0x4e1384). The five types without a string share ConfigEntry's.
-// 2026-12-24 (iteration 343): were NamedHolder / NamedDerived in unk_409690.cpp. Previous lines: commit 34835ac4.
 // FUNCTION: RALLYTROPHY 0x409690
 // SYMBOL: ??1ConfigEntry@@UAE@XZ
 

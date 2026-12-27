@@ -1,16 +1,12 @@
 // Timer, string conversion and registry helpers (0x4b7390-0x4b777f).
-// Formerly src/unk_4b7390.cpp.
 #include "rallytrophy.h"
 
-// 2026-12-24 (iteration 345): the definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
-// from the last to the first. Previous lines: commit e4b59d99.
+// The definitions without initialiser are in the original's order: with a precompiled header the compiler lays them out
+// from the last to the first.
 int Timer::s_refCount;  // 0x57bc80
 UINT Timer::s_period;  // 0x57bc7c
 BOOL Timer::s_hasPerfCounter;  // 0x57bc78
 LARGE_INTEGER Timer::s_frequency;  // 0x57bc70
-
-// 2026-12-14: ClearKeys 0x4b7390 and FUN_004b73b0 moved to input.cpp (the key-state TU: the deque COMDATs 0x4b73c0..0x4b7490 and the
-// hook 0x4b6f90 use the same state); the rest of this file (Timer, strings, registry from 0x4b7520) is another TU.
 
 // 0x4b73c0-0x4b751f: std::deque instances emitted in input_deque.cpp.
 
@@ -72,5 +68,5 @@ __int64 Timer::GetCycles()
     return cycles;
 }
 
-// 2026-12-14 (TU boundary map): the string/registry helpers from 0x4b7670 on moved to unk_4b7670.cpp; the original has a ctype<wchar_t>::id
-// initialiser pair at 0x4b7640/0x4b7660 between Timer::GetCycles 0x4b7620 and 0x4b7670, so they are two TUs.
+// The string and registry helpers from 0x4b7670 on are string_convert.cpp: the ctype<wchar_t>::id initialiser pair
+// 0x4b7640/0x4b7660 lies between Timer::GetCycles 0x4b7620 and 0x4b7670, so they are two units.

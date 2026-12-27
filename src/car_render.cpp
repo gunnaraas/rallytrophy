@@ -1,5 +1,4 @@
 // Car render transforms, lighting, shadow hook, surface mix and gauges (0x469630-0x46a89f, stub 0x46a870).
-// Formerly src/unk_469630.cpp.
 // Map: analysis/range-4666a0.md section 5. The Car members read their fields through the raw views of
 // include/car_render.h.
 #include "car.h"
@@ -18,7 +17,7 @@
 #include <stdlib.h>
 #include "car_render.h"
 #include "stage.h"
-// 2026-12-20 (iteration 278): the Game (its overlay Sprites, DrawGauges) with the headers it needs (the include set of src/unk_48f670.cpp).
+// The Game (its overlay Sprites, DrawGauges) with the headers it needs.
 #include "menu_screen.h"
 #include "service_menu.h"
 #include "race_options_menu.h"
@@ -79,19 +78,16 @@
     __asm fstp dword ptr [eax+8] \
     __asm fstp dword ptr [eax+4]
 static const float kInv32767 = 1.0f / 32767.0f;
-// 2026-12-24 (iteration 348): 0x4fdf2c, nothing in the image reads it. It stands behind the data of car_sounds.cpp and outside the 8-byte alignment of
+// 0x4fdf2c, nothing in the image reads it. It stands behind the data of car_sounds.cpp and outside the 8-byte alignment of
 // drivetrain.cpp's, so it belongs to one of the three units between them (car_checkpoints, car_model_parts, this one); which one is a guess.
 static float g_unreadHalf = 0.5f;
 
 // FUNCTION: RALLYTROPHY 0x469630
-// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
-// 2026-12-18 (iteration 267): `a` is the Camera and `b` the DrawContext (RaceMode::DrawCars passes (view, context); Draw459270 reads the
-// first as the camera and calls DrawContext 0x4b8340 on the second; ParallelShadow::Prepare takes the context third). The light matrix
-// is the world matrix of the context's first light (DrawContext::specials at 0x160, was RenderView::camera->lead); Draw459270 is called
-// on this (the CarRenderView::Draw459270 phantom is retired).
+// `view` is the Camera and `context` the DrawContext (RaceMode::DrawCars passes them; ParallelShadow::Prepare takes the context third). The light matrix
+// is the world matrix of the context's first light (DrawContext::specials at 0x160).
 void Car::DrawCar(Camera* view, DrawContext* context, int dt, Car* viewer)
 {
-    CarBody* body = this->body; // 2026-12-15 (iteration 237): CarBody (was the RenderBody view)
+    CarBody* body = this->body;
     int visible = body->IsCurrent();
     if (!visible && viewer && viewer != this) {
         if (viewer->CanSee(body)) {
@@ -137,13 +133,9 @@ void Car::DrawCar(Camera* view, DrawContext* context, int dt, Car* viewer)
 }
 
 // FUNCTION: RALLYTROPHY 0x4697c0
-// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
-// 2026-12-18 (iteration 265): the view is the Camera (was `int a`).
-// 2026-12-18 (iteration 266): the context `b` is the DrawContext, read by SunFactor (Car's own member, called on this; the CarRenderView::SunFactor
-// phantom is retired).
 void Car::UpdateLighting(Camera* view, DrawContext* context)
 {
-    CarBody* body = this->body; // 2026-12-15 (iteration 237): CarBody (was the RenderBody view); MeshModel::Refresh on MeshList::At
+    CarBody* body = this->body;
     if (body->IsCurrent()) {
         body->meshes.At(0)->Refresh();
         if (hoodCrash) {
@@ -205,21 +197,16 @@ void Car::UpdateLighting(Camera* view, DrawContext* context)
 }
 
 // FUNCTION: RALLYTROPHY 0x4699d0
-// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
-// 2026-12-18 (iteration 265): the view is the Camera (was `int a`) and the member at 0x20f0 the ShadowUpdater (was the CarShadowTarget view).
-// 2026-12-18 (iteration 266): the unused context is the DrawContext (was `int b`).
 void Car::UpdateShadowTarget(Camera* view, DrawContext* context)
 {
     if (reflectionDetail == 1) {
-        // 2026-12-15 (iteration 237): the CarBody's boundsA centre and radius (were RenderBody::Centre() / Radius() on raw offsets)
         CarBody* body = this->body;
         ((ShadowUpdater&)meshes).Update(body, view, &body->ownBounds.center.x, body->ownBounds.radius);
     }
 }
 
 // FUNCTION: RALLYTROPHY 0x469a00
-// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
-// 2026-12-18 (iteration 267): (view, context) as DrawCar; the view goes to the shadow's render slot (SceneNode::Render's Camera).
+// The view goes to the shadow's render slot (SceneNode::Render's Camera).
 void Car::RenderShadow(Camera* view, DrawContext* context)
 {
     if (((ParallelShadow*)parallelShadow)) {
@@ -228,12 +215,10 @@ void Car::RenderShadow(Camera* view, DrawContext* context)
 }
 
 // FUNCTION: RALLYTROPHY 0x469a20
-// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 // Per-frame particle emission of a car: exhaust smoke, body spray/debris, and dust, smoke and spray of each wheel
 // on an effect surface.
 // Wheel and surface walked as two explicit cursors (`i++, sp++, w++`).
 // History: analysis/history/car_render.md
-// 2026-12-20 (iteration 280): the CarBody and the Car's Wheels (EmitBody / EmitWheel retired); previous lines: commit 9fed5b1.
 void Car::EmitEffects(float a, float b, float c)
 {
     if (effectDetail) {
@@ -242,10 +227,9 @@ void Car::EmitEffects(float a, float b, float c)
             float r = (float)rand() * kInv32767;
             float thr = 0.5f - level * 0.25f;
             if (!(r <= thr)) {
-                // 2026-12-15 (iteration 219, EH findings C): unwind map order pos, vel2, vel (vel2 declared before vel, vel copy-constructed from body->vel); same bytes.
+                // Unwind map order: pos, vel2, vel (vel2 declared before vel, vel copy-constructed from body->vel).
                 Vec3 pos;
                 Vec3 vel2;
-                // 2026-12-24 (iteration 340): plain read, the volatile cast had no effect. Previous line: commit 2e8ec187.
                 CarBody* bb = body;
                 const float* trans = (const float*)&bb->position;
                 const float* in = (const float*)&exhaustPos;
@@ -267,7 +251,7 @@ void Car::EmitEffects(float a, float b, float c)
         }
         if (effectDetail > 1) {
             if (body->bestWork > 0.0f) {
-                // 2026-12-15 (iteration 219): origin is constructed before dir in the original (unwind states 3 / 4).
+                // origin is constructed before dir in the original (unwind states 3 / 4).
                 Vec3 origin;
                 Vec3 dir;
                 dir = body->workNormal;
@@ -295,7 +279,6 @@ void Car::EmitEffects(float a, float b, float c)
 
 
 // FUNCTION: RALLYTROPHY 0x469e20
-// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 void Car::ClearDirt()
 {
     for (int j = 0; j < 4; j++) {
@@ -308,7 +291,6 @@ void Car::ClearDirt()
 }
 
 // FUNCTION: RALLYTROPHY 0x469ea0
-// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 void Car::UpdateDirt(float k)
 {
     for (int i = 0; i < 4; i++) {
@@ -352,11 +334,9 @@ void Car::UpdateDirt(float k)
 }
 
 // FUNCTION: RALLYTROPHY 0x46a000
-// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 // Early-continue form: each arm leaves the pos scope on its own; read the track id into a local before the last call.
 // Stamps a tyre mark for each wheel on a marked surface whose slip exceeds 2.5, or ends its mark.
 // History: analysis/history/car_render.md
-// 2026-12-20 (iteration 280): the CarBody and the Car's Wheels (EmitBody / EmitWheel retired); previous lines: commit 9fed5b1.
 void Car::UpdateTyreTracks()
 {
     for (int i = 0; i < 4; i++) {
@@ -391,8 +371,8 @@ void Car::UpdateTyreTracks()
 // value before the state byte.
 void Car::DrawGauges()
 {
-    // 2026-12-20 (iteration 278): the three textures are the Game's overlay Sprites (indicators 0x1390fc, gearFonts 0x139100, meters
-    // 0x139104: the GaugeTextures view of DAT_0056b0c8) and the Car's metersKmh / metersMph Sprites; vf35 selects them.
+    // The three textures are the Game's overlay Sprites (indicators 0x1390fc, gearFonts 0x139100, meters 0x139104) and the Car's
+    // metersKmh / metersMph Sprites; vf35 selects them.
     Sprite* base;
     if (!g_options.gaugesEnabled) {
         base = g_game->meters;
@@ -413,14 +393,12 @@ void Car::DrawGauges()
     int ih = g_renderDevice->m_height;
     fh = (float)ih;
     sx = fw / 1024.0f;
-    sy = fh * (1.0f / 768.0f); // 2026-12-24 (iteration 345): the shared literal 0x4e1354. Previous lines: commit e4b59d99.
+    sy = fh * (1.0f / 768.0f); // the shared literal 0x4e1354
     pos[0].x = pos[3].x = sx * dashPos.x;
     pos[1].x = pos[2].x = (dashPos.x + 256.0f) * sx;
     pos[0].y = pos[1].y = sy * dashPos.y;
     pos[2].y = pos[3].y = (256.0f + dashPos.y) * sy;
-    // 2026-12-20 (iteration 278): the RenderDevice takes the Sprite (RaceDeviceSlots retired) (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture((void*)base);`: commit d3332be).
     g_renderDevice->SetMaterial(base);
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawRect(pos, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawRect(pos, color, 1.0f, 1.0f);
     int ge = drivetrain.GetEngagedGear() + 1;
     uv[0].y = uv[1].y = 0.0f;
@@ -442,9 +420,7 @@ void Car::DrawGauges()
         pos[i].x += tx;
         pos[i].y += ty;
     }
-    // 2026-12-20 (iteration 278): the RenderDevice takes the Sprite (RaceDeviceSlots retired) (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture((void*)gear);`: commit d3332be).
     g_renderDevice->SetMaterial(gear);
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(pos, uv, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad(pos, uv, color, 1.0f, 1.0f);
     if (!g_options.gaugesEnabled) {
         return;
@@ -467,9 +443,7 @@ void Car::DrawGauges()
         uv[1].x = uv[2].x = 1.0f;
         uv[0].y = uv[1].y = 0.0f;
         uv[2].y = uv[3].y = 0.5f;
-        // 2026-12-20 (iteration 278): the RenderDevice takes the Sprite (RaceDeviceSlots retired) (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture((void*)needles);`: commit d3332be).
         g_renderDevice->SetMaterial(needles);
-        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(pos, uv, color, 1.0f, 1.0f);`: commit f85f30c).
         g_renderDevice->DrawTexturedQuad(pos, uv, color, 1.0f, 1.0f);
         float rpm = drivetrain.GetSmoothedRpm() / overlayRpmMax;
         if (*(int*)&rpm < 0) {
@@ -488,7 +462,6 @@ void Car::DrawGauges()
         uv[1].x = uv[2].x = 1.0f;
         uv[0].y = uv[1].y = 0.5f;
         uv[2].y = uv[3].y = 1.0f;
-        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(pos, uv, color, 1.0f, 1.0f);`: commit f85f30c).
         g_renderDevice->DrawTexturedQuad(pos, uv, color, 1.0f, 1.0f);
     }
 }

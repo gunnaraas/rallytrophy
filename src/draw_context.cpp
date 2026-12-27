@@ -1,19 +1,16 @@
 // The transparent-pass draw queue global (0x57bda0): compiler-generated static initialiser, atexit registration and
 // destructor thunk. The queue's constructor is DrawQueue::DrawQueue (src/draw_queue.cpp).
-// Formerly src/unk_4b7a40.cpp.
 // DrawContext (0x4b7a40-0x4b8340): per-frame scene draw lists.
 #include <string.h>
 #include <stdlib.h>
 #include "draw_globals.h"
-#include "view_frustum.h"           // 2026-12-20 (iteration 283): the culling frustum
+#include "view_frustum.h"           // the culling frustum
 
-// 2026-12-24 (iteration 345): the definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
-// from the last to the first. Previous lines: commit e4b59d99.
+// The definitions without initialiser are in the original's order: with a precompiled header the compiler lays them out
+// from the last to the first.
 DrawContext* g_drawContext;  // 0x581de4
 DrawQueue g_drawQueue;  // 0x57bda0
 int g_drawStamp = 1;  // 0x502470: number of the current draw pass
-
-// 2026-12-24 (iteration 341): DrawItem (unused) is retired. Previous lines: commit 14e29c31.
 
 // FUNCTION: RALLYTROPHY 0x4b7a10
 // SYMBOL: _$E18
@@ -47,9 +44,8 @@ DrawContext::~DrawContext()
 {
 }
 
-// 2026-12-20 (iteration 283): the frustum at 0x57bc88 is a file-scope ViewFrustum: 0x4b7c40 (init-table entry), 0x4b7c50 (constructor
-// call), 0x4b7c60 (atexit registration) and 0x4b7c70 (destructor thunk) are its compiler-generated pieces, as for the queue above. The
-// hand-written stand-ins called the DrawFrustum view's Construct (the implicit constructor 0x4653f0).
+// The frustum at 0x57bc88 is a file-scope ViewFrustum: 0x4b7c40 (init-table entry), 0x4b7c50 (constructor call), 0x4b7c60
+// (atexit registration) and 0x4b7c70 (destructor thunk) are its compiler-generated pieces, as for the queue above.
 static ViewFrustum s_cullFrustum;   // 0x57bc88
 
 // FUNCTION: RALLYTROPHY 0x4b7c50
@@ -62,13 +58,11 @@ static ViewFrustum s_cullFrustum;   // 0x57bc88
 // The three lists are reset through the inline Array::Clear() (hand-written stores mis-schedule the Init push).
 // `SceneNode** sp = 0; if (node) sp = stack;` gives the loop-top lea/store order.
 // History: analysis/history/draw_context.md
-// 2026-12-20 (iteration 283): RenderDevice (previous line `void DrawContext::CullViews(DrawDevice* device, int)`: commit 6fad110).
 void DrawContext::CullViews(RenderDevice* device, Camera*)
 {
     solids.Clear();
     normals.Clear();
     lights.Clear();
-    // 2026-12-20 (iteration 283): ViewFrustum (previous line `DAT_0057bc88.Init(device);`: commit 6fad110).
     s_cullFrustum.Init(device);
     g_drawStamp++;
     for (int i = 0; i < roots.m_count; i++) {
@@ -82,9 +76,7 @@ void DrawContext::CullViews(RenderDevice* device, Camera*)
             switch (node->type) {
             case 1:
                 if (node->flags & 4) {
-                    // 2026-12-20 (iteration 283): ViewFrustum (previous line `if (node->firstChild == 0 || DAT_0057bc88.TestBoundsB(&node->boundsB)) {`: commit 6fad110).
                     if (node->firstChild == 0 || s_cullFrustum.TestTreeBounds(&node->treeBounds)) {
-                        // 2026-12-20 (iteration 283): ViewFrustum (previous line `if (DAT_0057bc88.TestBoundsA(&node->boundsA)) {`: commit 6fad110).
                         if (s_cullFrustum.TestBounds(&node->ownBounds)) {
                             solids.Add(node);
                             node->stamp = g_drawStamp;
@@ -94,14 +86,12 @@ void DrawContext::CullViews(RenderDevice* device, Camera*)
                     }
                 } else if (node->flags & 2) {
                     skip = 1;
-                // 2026-12-20 (iteration 283): ViewFrustum (previous line `} else if ((node->flags & 3) == 0 && DAT_0057bc88.TestSphere(&node->boundsA, &node->world)) {`: commit 6fad110).
                 } else if ((node->flags & 3) == 0 && s_cullFrustum.TestSphere(&node->ownBounds, node->world.m)) {
                     normals.Add(node);
                     node->stamp = g_drawStamp;
                 }
                 break;
             case 2:
-                // 2026-12-20 (iteration 283): ViewFrustum (previous line `if ((node->flags & 3) == 0 && DAT_0057bc88.TestSized(&node->boundsA, &node->world, 25.0f)) {`: commit 6fad110).
                 if ((node->flags & 3) == 0 && s_cullFrustum.TestSphereMargin(&node->ownBounds, node->world.m, 25.0f)) {
                     lights.Add(node);
                     node->stamp = g_drawStamp;
@@ -113,12 +103,10 @@ void DrawContext::CullViews(RenderDevice* device, Camera*)
             default:
                 if ((node->flags & 3) == 0) {
                     if (node->flags & 4) {
-                        // 2026-12-20 (iteration 283): ViewFrustum (previous line `if (DAT_0057bc88.TestBoundsA(&node->boundsA)) {`: commit 6fad110).
                         if (s_cullFrustum.TestBounds(&node->ownBounds)) {
                             normals.Add(node);
                             node->stamp = g_drawStamp;
                         }
-                    // 2026-12-20 (iteration 283): ViewFrustum (previous line `} else if (DAT_0057bc88.TestSphere(&node->boundsA, &node->world)) {`: commit 6fad110).
                     } else if (s_cullFrustum.TestSphere(&node->ownBounds, node->world.m)) {
                         normals.Add(node);
                         node->stamp = g_drawStamp;
@@ -152,7 +140,6 @@ void DrawContext::CullViews(RenderDevice* device, Camera*)
 // FUNCTION: RALLYTROPHY 0x4b8160
 void DrawContext::DrawViews(RenderDevice* device, Camera* view)
 {
-    // 2026-12-24 (iteration 340): the queue's own three lists (previous lines, through stand-ins at 0x581db4 / dc4 / dd4: commit aa0cbe30).
     g_drawQueue.Clear();
     g_drawQueue.noBlending = device->GetRenderState(RS_NO_BLENDING);
     device->SetAmbient(&ambient);
@@ -203,7 +190,6 @@ void DrawContext::StampVisible()
         (*p)->stamp = stamp;
 }
 
-// 2026-12-24 (iteration 343): the destructor of the four node lists, called only by the constructor's unwind funclets 0x4df7b1..0x4df7db;
-// tools/link.py found it missing from our lists.
+// The destructor of the four node lists, called only by the constructor's unwind funclets 0x4df7b1..0x4df7db.
 // FUNCTION: RALLYTROPHY 0x4b8580
 // SYMBOL: ??1?$Array@PAVSceneNode@@@@QAE@XZ

@@ -1,5 +1,4 @@
 // GameScreen24FC (0x42e930-0x4303df): the second eight-slot list screen embedded in the Game object at +0x24fc.
-// Formerly src/unk_42e930.cpp.
 // Map: analysis/range-4266c0.md module 5; class in include/load_game_menu.h.
 // Work groups: H5a (lifecycle, Setup, Run, module end: prefix H5a_), and the others.
 #include <string>
@@ -17,7 +16,6 @@
 #include <string.h>
 #include <vector>
 #include "save_game.h"
-// 2026-12-16 (iteration 248): MenuGame is Game: the game object's members are read through include/unk_4303e0.h (and its prerequisites).
 #include "service_menu.h"
 #include "race_options_menu.h"
 #include "network_options_menu.h"
@@ -30,10 +28,9 @@
 #include "game.h"
 #include "mouse_cursor.h"
 
-// ---- Group H5a ----
 // Layout constants of the 1024x768 design space (the same values as SlotMenu's: 0x4e1678, 0x4e1664, 0x4e1674,
 // 0x4e167c, 0x4e1698, 0x4e1668).
-// 2026-12-24 (iteration 345): the constants of this file in the order the original has them in .rdata (0x4e1664..0x4e1688). Previous lines: commit e4b59d99.
+// The constants of this file in the order the original has them in .rdata (0x4e1664..0x4e1688).
 static const float kFirstRowY = 262.0f;     // title y (0x4e1664)
 static const float kRowStep = 42.0f;    // row pitch (0x4e1668)
 static const float kTitleX = 54.0f;   // Draw's header text x (0x4e166c, a constant of its own beside kTextX 0x4e1678)
@@ -41,25 +38,14 @@ static const float kTitleY = 142.0f;  // Draw's header text y (0x4e1670)
 static const float kBackY = 610.0f;   // back text y (0x4e1674)
 static const float kTextX = 54.0f;     // title and back text x (0x4e1678)
 static const float kSlotX = 485.0f;    // slot column x (0x4e167c)
-static const float kRecordX = 485.0f;    // the record text's column x, a constant of its own beside the slots' (iteration 345) (0x4e1680)
+static const float kRecordX = 485.0f;    // the record text's column x, a constant of its own beside the slots' (0x4e1680)
 static const float kRecordRight = 908.0f;   // right-aligned record text x (0x4e1684)
 static const float kSlotY = 260.0f;    // slot rows y
 
-
-// ---- from group draft H5b ----
-// 2026-12-15 (iteration 203): H5b_WarpPoint is WarpPoint in include/hud_prims.h.
-// File-local view of the Game object: the save object at +0x2dcc (Game::save in game.h is an untyped GameSave).
-// 2026-12-15: the view is gone; MenuGame::save (include/unk_450ee0.h) is the SaveGame* at +0x2dcc.
 #ifdef RT_LAYOUT_CHECKS
 typedef char AssertSaveMenuGameSave[offsetof(Game, save) == 0x2dcc ? 1 : -1];
 #endif
 #define SAVE_GAME (m_game->save)
-
-
-// ---- from group draft H5c ----
-
-// ---- from group draft H5d ----
-// 2026-12-24 (iteration 340): H5d_Str (a std::string stand-in) is retired: std::string, exact with the accessors of the record and SetColorObj as inline sites. Previous lines: commit 1a8123d8.
 
 // FUNCTION: RALLYTROPHY 0x42e930
 LoadGameMenu::LoadGameMenu()
@@ -172,7 +158,6 @@ int LoadGameMenu::Frame()
                            (m_items[2]->GetBottomRight().x - m_items[2]->GetTopLeft().x) * 0.5f;
                 float cy = m_items[2]->GetTopLeft().y +
                            (m_items[2]->GetBottomRight().y - m_items[2]->GetTopLeft().y) * 0.5f;
-                // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
                 g_mouseInput->SetPosition(&Vec2(cx * sx, cy * sy));
             } else if (m_selected >= 2 && m_selected <= 9) {
                 if (SAVE_GAME->LoadSlot(m_selected - 2)) {
@@ -212,16 +197,13 @@ int LoadGameMenu::Frame()
                        (m_items[m_selected]->GetBottomRight().x - m_items[m_selected]->GetTopLeft().x) * 0.5f;
             float cy = m_items[m_selected]->GetTopLeft().y +
                        (m_items[m_selected]->GetBottomRight().y - m_items[m_selected]->GetTopLeft().y) * 0.5f;
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             g_mouseInput->SetPosition(&Vec2(cx * sx, cy * sy));
         }
         if (g_leftButtonPressed) {
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             if (m_items[1]->Contains(*g_mouseInput->GetPosition())) {
                 done = 1;
                 continue;
             }
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             if (m_items[0]->Contains(*g_mouseInput->GetPosition())) {
                 m_game->Play(1);
                 m_selected = 2;
@@ -229,7 +211,6 @@ int LoadGameMenu::Frame()
                            (m_items[2]->GetBottomRight().x - m_items[2]->GetTopLeft().x) * 0.5f;
                 float cy = m_items[2]->GetTopLeft().y +
                            (m_items[2]->GetBottomRight().y - m_items[2]->GetTopLeft().y) * 0.5f;
-                // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
                 g_mouseInput->SetPosition(&Vec2(cx * sx, cy * sy));
             }
             hit = HitTest(mouse, 2, 9);
@@ -254,10 +235,8 @@ int LoadGameMenu::Frame()
     return r;
 }
 
-// 2026-12-15 (iteration 203): H5f_Point is HudPointOut in include/hud_prims.h.
-// 2026-12-15 (iteration 203): H5f_Rect is HudRectNew in include/hud_prims.h.
-// 2026-12-14 (iteration 187, reloccheck): the title rect bottom is pitch + top (was TOP + top), the back rect bottom is
-// pitch + backY and the column rect is 430 wide (was PITCH): same bytes, different original constants.
+// The title rect bottom is pitch + top, the back rect bottom is pitch + backY and the column rect is 430 wide: the constants
+// the original reads here.
 // FUNCTION: RALLYTROPHY 0x42f360
 // History: analysis/history/load_game_menu.md
 void LoadGameMenu::BuildRects()
@@ -429,7 +408,7 @@ void LoadGameMenu::Draw(int skipPresent)
 // FUNCTION: RALLYTROPHY 0x4303d0
 // SYMBOL: _$E33
 
-// The linker folded this copy with RaceOptionsMenu::Release 0x43ff80 (2026-12-24, iteration 340).
+// The linker folded this copy with RaceOptionsMenu::Release 0x43ff80.
 void LoadGameMenu::Release()
 {
     if (m_state) {
@@ -439,7 +418,7 @@ void LoadGameMenu::Release()
     }
 }
 
-// The linker folded this copy with SlotMenu::RefreshSlots 0x450920 (2026-12-24, iteration 340).
+// The linker folded this copy with SlotMenu::RefreshSlots 0x450920.
 void LoadGameMenu::RefreshSlots()
 {
     for (int i = 0; i < 8; i++) {

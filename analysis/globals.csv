@@ -1,25 +1,15 @@
 address,name,type,evidence
 0x4031e0,DebugOverlay::DrawDebugText,function,empty; RaceLoop hands it the text renderer after the HUD. Purpose a guess
 0x403c90,RenderPluginLoader::GetDevices,function,"returns &m_devices, which LoadPlugin fills from the DLL's BeGetDevices"
-0x417e60,SoundStage::NearSphere,function,name of the definition
 0x41c540,CarBody::IntegrateRotation,function,integrates the rotation and rebuilds the matrix
-0x41c540,PhysBody::IntegrateRotation,function,integrates the rotation and rebuilds the matrix
-0x41c540,U40A850Body::IntegrateRotation,function,integrates the rotation and rebuilds the matrix
-0x41c540,W5_Body::IntegrateRotation,function,integrates the rotation and rebuilds the matrix
 0x4204f0,CarBody::PointVel,function,name of the definition
-0x4204f0,F_Body::PointVel,function,name of the definition
-0x4204f0,G_Body::PointVel,function,name of the definition
-0x4204f0,RespBody::PointVel,function,name of the definition
-0x4204f0,WheelBody::PointVel,function,name of the definition
 0x425e50,Game::RunCredits,function,main loop of the credits screen
-0x4327d0,G9_Game::ReleaseMenus,function,"frees the menu sprites, rectangles and sounds"
 0x4327d0,Game::ReleaseMenus,function,"frees the menu sprites, rectangles and sounds"
 0x4360c0,Game::DrawFlag,function,draws one 64 x 16 cell of the flags atlas
 0x436250,Game::RunConfirmDialog,function,"question / Yes / No loop, returns 1 for Yes"
 0x437770,Game::FrameConfirmDialog,function,"one frame of the same dialog, -1 while open"
 0x437cc0,Game::DrawBarStep,function,draws one cell of a bar
 0x437e20,Game::DrawBarSteps,function,draws count cells down a column
-0x44d260,C_Profile::SaveSlot,function,name of the definition
 0x4578c0,ViewManager::GetPresetPosition,function,world position of a camera preset
 0x458150,ViewManager::SetInCarCamera,function,writes preset 6 (position and lookAt) from the hood position
 0x458a50,CarInput::RequestPause,function,"input action 14 = DIK_ESCAPE in g_inputActions, ""Pause/exit: Esc"" in ReadMe.txt; sets the one-shot button28"
@@ -33,7 +23,6 @@ address,name,type,evidence
 0x48e660,Car::EmptyStub,function,"a single ret folded with every empty function: the name only says so, the original names are lost"
 0x48e660,DebugOverlay::EmptyStub,function,"a single ret folded with every empty function: the name only says so, the original names are lost"
 0x48e660,EmptyFunction,function,the same ret called without an object after DrawContext::ClearViews: the name only says so
-0x48e660,G7_Session::EmptyStub,function,"a single ret folded with every empty function: the name only says so, the original names are lost"
 0x48e660,NetSession::EmptyStub,function,"a single ret folded with every empty function: the name only says so, the original names are lost"
 0x48e660,SaveGame::EmptyStub,function,"a single ret folded with every empty function: the name only says so, the original names are lost"
 0x48fb10,GhostRace::UpdateStandings,function,rebuilds the standings around the local player
@@ -42,7 +31,6 @@ address,name,type,evidence
 0x4901b0,RecordTable::InsertLapRecord,function,inserts by the +0x58 lap time
 0x490310,RecordTable::InsertRallyRecord,function,inserts into the rally list of a mode
 0x490470,RecordTable::LoadRecords,function,reads highscores.hs
-0x490ad0,EmptyConstructor,function,"returns this: the folded empty constructor (Matrix and Vec3 statics, vector constructor iterators)"
 0x491c10,BuildSampleSlopes,function,slopes between two player samples
 0x4989c0,SoundSystem::OpenOutput,function,name of the definition
 0x49d060,AIDriver::UpdatePedals,function,sets throttle and brake
@@ -64,7 +52,6 @@ address,name,type,evidence
 0x4b82f0,DrawContext::FlushDrawLast,function,name of the definition
 0x4c2414,wcslen,function,C runtime
 0x4ce290,_stricmp,function,C runtime
-0x4e1348,g_floatOne,float,the pooled literal 1.0f; as a literal it gives other code in ObstacleSideDeviation (NOTES 339)
 0x4e134c,g_floatZero,float,the pooled literal 0.0f; as a literal it gives other code in TraceNodeSweep (NOTES 339)
 0x4e2178,g_particleCellSizes,float[],"width and height in texture units of the atlas cell, indexed by particle row - 0x11"
 0x4e2424,g_kickoutLimits,int[],"milliseconds without a packet before a player is flagged, by GameOptions::kickoutTime 0..6 (60000, then 500..3000)"

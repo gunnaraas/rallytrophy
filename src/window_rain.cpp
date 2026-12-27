@@ -1,5 +1,4 @@
 // WindowRain (0x4766d0-0x47736f, vtable 0x4e206c). Map: analysis/range-4741a0.md section 2.6.
-// Formerly src/unk_4766d0.cpp.
 #include "race.h"
 #include "net_session.h"
 #include "rallytrophy.h"
@@ -10,11 +9,8 @@
 #include <math.h>
 #include <stdlib.h>
 
-// 2026-12-24 (iteration 342): the fun_00... declarations (and their linker aliases) that nothing used are gone. Previous lines: commit 1c250117.
-
-// 2026-12-22 (iteration 308): one vertex of a drop's quad. The loop writes through `vx`, one vertex pointer; the field
+// One vertex of a drop's quad. The loop writes through `vx`, one vertex pointer; the field
 // references are what give the original's six per-field induction pointers (CarRain's loop has the same form).
-// 2026-12-25 (iteration 361): plain inline, __forceinline was not needed. Previous lines: commit a957b479.
 static inline void SetDropVertex(DWORD& color, Vec3& normal, float& u, float& v, float& u2, float& v2, float tu,
                                         float tv)
 {
@@ -29,9 +25,8 @@ static inline void SetDropVertex(DWORD& color, Vec3& normal, float& u, float& v,
 }
 
 // FUNCTION: RALLYTROPHY 0x4766d0
-// 2026-12-22 (iteration 308): exact. The vertex loop writes through one EffectVertex pointer (`vx++` per vertex) and a
-// helper that takes each field by reference; the hand-written field cursors are gone. The two sprite colours are
-// Sprite::SetColor. The history below was written for the cursor form. Previous lines: commit a913c86d.
+// The vertex loop writes through one EffectVertex pointer (`vx++` per vertex) and a helper that takes each field by
+// reference. The two sprite colours are Sprite::SetColor.
 // History: analysis/history/window_rain.md
 WindowRain::WindowRain(int count)
 {
@@ -114,8 +109,6 @@ void WindowRain::AddView(int unused, const Vec3* position, float a, float b, flo
 // FUNCTION: RALLYTROPHY 0x477080
 // SYMBOL: ?Draw@WindowRain@@UAEXPAVRenderDevice@@PAVCamera@@PAVDrawQueue@@@Z
 
-// 2026-12-25 (iteration 361): SetVec is gone, whole-vector assignments (same bytes). Previous lines: commit a957b479.
-
 // FUNCTION: RALLYTROPHY 0x476be0
 // Indexed `RainSpot* s = &spots[j]` + `const Vec3& v = md->vertices[j]` and `Vec3* w = &s->world` build the
 // induction pair;
@@ -194,7 +187,7 @@ void WindowRain::Init(RainScene* scene)
     }
 }
 
-// 2026-12-24 (iteration 348): two constants nothing in the image reads: 0.2 and 255 / 0.2, a fade-out of the alpha over the last 0.2 (inferred from the values;
+// Two constants nothing in the image reads: 0.2 and 255 / 0.2, a fade-out of the alpha over the last 0.2 (inferred from the values;
 // exhaust_smoke.cpp has the same 0.2). The original's reader was a function the linker dropped; `extern` keeps them without one.
 extern const float kRainFadeAt = 0.2f;                   // 0x4e205c
 extern const float kRainFadeScale = 255.0f / 0.2f;       // 0x4e2060

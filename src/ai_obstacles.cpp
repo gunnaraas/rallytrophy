@@ -1,5 +1,4 @@
 // AI driver, part 2 (0x49fee0-0x4a14af): opponent scan and obstacle geometry.
-// Formerly src/unk_49fee0.cpp.
 // Obstacles are the other cars in front of this driver; see analysis/range-49b630.md section 4.
 #include "car.h"
 #include "race.h"
@@ -10,22 +9,10 @@
 #include <math.h>
 
 float g_aiAvoidDistance = 0.28f;  // 0x500e98: base avoidance distance
-// 2026-12-24 (iteration 342): the fun_00... declarations (and their linker aliases) that nothing used are gone. Previous lines: commit 1c250117.
-// 2026-12-04 (rung 10): EXACT. Two plain-code levers, no steering: (1) the corner loop as float if/else stores
-// through the indexed `ob->corners[n].x` (no Pod ints, no corner pointer): VC6 copies the floats with mov and builds
-// the original's .y-based induction pointer ((3n + 0x18) * 4) itself; (2) the transform loop as a plain
-// `for (i = 0; i < 8; i++)` with `Vec3* pos = &src->position;` read after the transform (VC6 makes the ebx=8
-// down-counter; the pos local gives the original's fld p / fadd pos operand order, += vs written-out adds no effect).
-
-// 2026-12-15 (iteration 231): RotMatrix retired: 0x4b5760 is RawMatrix::FromAxisAngle (include/unk_46c2c0.h; RawMatrix derives from SceneTransform, so `unkd4 * rot` is Vec3::operator*(const SceneTransform&) without a cast).
-// 2026-12-15 (iteration 230): MulPod / MulThis retired: 0x4b5850 is the real Vec3::operator*(const SceneTransform&); FUN_004a0420 writes
-// `dir = (const Vec3&)unkd4 * (const SceneTransform&)rot;` (exact, EH map identical).
-
 
 // FUNCTION: RALLYTROPHY 0x49fee0
 // Flattened velocity is a copy-constructed Vec3 with y cleared afterwards (`Vec3 v(*(Vec3*)&body->vx); v.y = 0;`),
 // tested via v.Length(). Keep `Car* car` / `AiBody* body` as two named locals and `unk110 = 0` before the copy.
-// 2026-12-15 (iteration 243): `body` is the real CarBody (Car::body, no cast) and the copy reads body->vel (Vec3 at 0x1cc); still exact.
 // History: analysis/history/ai_obstacles.md
 void AIDriver::CheckObstacles()
 {
@@ -44,16 +31,6 @@ void AIDriver::CheckObstacles()
     }
 }
 
-// 2026-12-25 (iteration 361): Flat, SP, NormalizeXZ are gone, nothing called them (same bytes). Previous lines: commit a957b479.
-
-// Plain result of the out-of-line 0x414330 subtraction (no destructor, so no unwind state) and a thiscall view of it.
-// 2026-12-15 (iteration 230): SubPod / SubThis retired: 0x414330 is the real Vec3::operator-. FUN_004a0420 writes
-// `Vec3 rs = (const Vec3&)obstacles[i].unk0 - car->body->position;` (a named loop-local Vec3, no call while it is alive: exact, ehcheck
-// identical), so the plain result struct was never needed there; ScanObstacles already used the Vec3 operators.
-
-// A Vec3 with a field-wise assignment (the original's Vec3 assignment: VC6 drops a dead component copy).
-// 2026-12-24 (iteration 343): AVec3 is retired (nothing uses it; it was a partial copy of Vec3). Previous lines: commit 8124cf5a.
-
 // Scales v to unit length (an inline helper in the original: the inverse is formed once, then x, y, z).
 static inline void Normalize(Vec3& v)
 {
@@ -65,12 +42,11 @@ static inline void Normalize(Vec3& v)
 
 
 // The speed of a car along a forward axis, 0 while the car is at rest (both speed tests of ScanObstacles).
-// 2026-12-19 (iteration 277): reads the body through the car (`car->body->vel`), not through ScanObstacles' ownBody / ocb
-// locals: with the locals, VC6 shares the address &ownBody->vel between r3's operator+ argument and the dot product
-// (`lea ecx,[ebp+0x1cc]` ... `fmul [ecx]`, 2 bytes) and rotates the call-argument registers after the `diff` call; the
+// Reads the body through the car (`car->body->vel`), not through ScanObstacles' ownBody / ocb locals: with the locals, VC6
+// shares the address &ownBody->vel between r3's operator+ argument and the dot product (`lea ecx,[ebp+0x1cc]` ... `fmul [ecx]`,
+// 2 bytes) and rotates the call-argument registers after the `diff` call. The
 // original has neither (518 -> 197 differing).
-// 2026-12-23 (iteration 333): takes the CarBody; the callers pass `ownCar->body` / `oc->body`, not the locals ownBody / ocb, for the reason above.
-// Previous lines: commit 4063a3db.
+// Takes the CarBody; the callers pass `ownCar->body` / `oc->body` for the same reason.
 static inline float ForwardSpeed(const Vec3& fwd, const CarBody* body)
 {
     float s = 0;
@@ -84,11 +60,9 @@ static inline float ForwardSpeed(const Vec3& fwd, const CarBody* body)
 
 // FUNCTION: RALLYTROPHY 0x49ffa0
 // Collects the cars ahead of the driver that it would run into as obstacles, with their position, direction, velocity and corners.
-// 2026-12-23 (iteration 333): EXACT (1142 of 1149 bytes / 183 before). The registers after the `diff` call, unk568's register and the exits came
-// from which reads share `&body->vel` (condition of iteration 328), found with one grid of 288 forms over the paths oc->body / ocb / a local
-// body: r3 through oc->body, v4's velocity through ocb, ForwardSpeed(CarBody*), a `body` local in the success arm. On top of it, by trying:
-// otherFwd stored x, z, y as ownFwd; the success arm all through obstacles[i] (no `ob`) with whole-vector assignments of unk0 and unk40.
-// The assignment through obstacles[i] keeps the dead copy of unk0.y (the 7 bytes) and the cursor at +8.
+// The match rests on which reads share `&body->vel`: r3 through oc->body, v4's velocity through ocb, a `body` local in the success
+// arm; also otherFwd stored x, z, y and the success arm through obstacles[i] with whole-vector assignments of unk0 and unk40 (the
+// assignment keeps the dead copy of unk0.y, 7 bytes, and the cursor at +8).
 // History: analysis/history/ai_obstacles.md
 void AIDriver::ScanObstacles()
 {
@@ -106,8 +80,6 @@ void AIDriver::ScanObstacles()
     ownFwd.y = own->local.m[9];
     obstacleAhead = 0;
     for (unsigned i = 0; i < opponents.size(); i++) {
-        // 2026-12-21 (iteration 284): forward is a Vec3 (include/unk_481390.h). Previous line (commit f1e7bcc): `Vec3
-        // dir(*(Vec3*)&forward);`.
         Vec3 dir(forward);
         Normalize(dir);
         Car* oc = opponents[i]->car;
@@ -120,15 +92,13 @@ void AIDriver::ScanObstacles()
         r3.y = 0;
         CarBody* ocb = oc->body;
         // 2026-12-23 (iteration 333): fakematch: the position through oc->body, the velocity through ocb (the same body): with one path for both,
-        // `this` and ocb exchange registers or the argument registers turn. Previous line: commit 4063a3db.
+        // `this` and ocb exchange registers or the argument registers turn.
         v4 = (oc->body->position + ocb->vel) - ownBody->position;
         v4.y = 0;
-        // 2026-12-23 (iteration 320): one expression (the original stores r3's / v4's zero y before the last faddp; 191 -> 183,
-        // x87check 0 differing). Previous lines: commit ec81b350.
+        // One expression: the original stores r3's / v4's zero y before the last faddp.
         float along = diff.x * forward.x + diff.y * forward.y + diff.z * forward.z;
         Vec3 otherFwd;
-        // 2026-12-19 (iteration 277): stored z, y, x (was x, y, z at commit f85f30c): the original's loads x, z, y and registers (197 -> 193)
-        // 2026-12-23 (iteration 333): stored x, z, y, as ownFwd above. Previous lines: commit 4063a3db.
+        // Stored x, z, y, as ownFwd above.
         otherFwd.x = ocb->local.m[8];
         otherFwd.z = ocb->local.m[10];
         otherFwd.y = ocb->local.m[9];
@@ -137,7 +107,7 @@ void AIDriver::ScanObstacles()
         float otherSpeed = ForwardSpeed(otherFwd, oc->body);
         if (along > 0.0f && (rel.Length() < 30.0f || (rel.Length() < 40.0f && unk164 == 1))) {
             if (ownSpeed > otherSpeed || unk164 == 1) {
-                // 2026-12-23 (iteration 333): every store through obstacles[i], the vectors as whole assignments. Previous lines: commit 4063a3db.
+                // Every store through obstacles[i], the vectors as whole assignments.
                 // fakematch: the local `body` beside ocb (a register web of its own in this block).
                 CarBody* body = oc->body;
                 obstacleAhead = 1;
@@ -162,11 +132,11 @@ void AIDriver::ScanObstacles()
     }
 }
 
-// v *= k on all three components, including a zeroed y (the original's normalise-all-components form, NOTES.md iteration 105: VC6 then keeps the y
+// v *= k on all three components, including a zeroed y (the original's normalise-all-components form, NOTES.md: VC6 then keeps the y
 // terms of later dot products).
 static inline void ScaleVec(Vec3& v, float k)
 {
-    // fakematch: 2026-12-24 (iteration 338, replaces an older steered form; the parentheses mean nothing to a reader): the y and z locals are gone; the parentheses keep each component's own x87 copy. Previous lines: commit 4b5812f9.
+    // fakematch: 2026-12-24 (iteration 338, replaces an older steered form; the parentheses mean nothing to a reader): the y and z locals are gone; the parentheses keep each component's own x87 copy.
     // 2026-12-25 (iteration 358): lead: `vel *= 1.0f / vel.Length()`, the same for axis, and in both loops `n = dir; n *= 1.0f / n.Length()` with n.Dot(vel), n.Dot(axis) has the
     // right size and registers; 44 lines are left, all of them the order of the terms y and z in dir's length and in dotV, and vel.z * k.
     v.x = (v.x) * k;
@@ -184,7 +154,6 @@ void AIDriver::AvoidObstacles()
     float leftSum = 0.0f;
     float rightSum = 0.0f;
     RawMatrix rot;
-    // 2026-12-15 (iteration 230): `MulPod tmp;` retired with MulPod.
     int found = 0;
     unsigned int i = 0;
     Vec3 dir;
@@ -399,7 +368,6 @@ void AIDriver::AvoidObstacles()
     } else if (g_options.difficulty == DIFFICULTY_INTERMEDIATE) {
         limit = g_aiAvoidDistance + 0.03f;
     }
-    // 2026-12-18 (iteration 268): FUN_0049f1f0 -> CanOvertake in the two calls below (previous text: commit fcea41e).
     if (limit < avoidSteer) {
         if (!CanOvertake(opponents[scanIndex])) {
             avoidSteer = 0.1f;
@@ -421,12 +389,10 @@ void AIDriver::AvoidObstacles()
 // FUNCTION: RALLYTROPHY 0x4a0e60
 // The second parameter is unused (a Vec3* the caller passes). lat is normalised on all three components
 // (`lat.x *= inv; lat.y *= inv; lat.z *= inv;`), including the zeroed y: VC6 only folds lat.y * inv to 0 later, so the
-// y terms of the dot products below stay (NOTES.md iteration 105, zero-fold). A plain full-vector scale, no steering.
-// 2026-12-15 (iteration 243): `own` is the real CarBody (vel.z / vel.x, position): still exact.
+// y terms of the dot products below stay (NOTES.md, zero-fold). A plain full-vector scale, no steering.
 // History: analysis/history/ai_obstacles.md
 float AIDriver::ObstacleDistance(Obstacle* ob, Vec3* unused)
 {
-    // 2026-12-22 (iteration 288): box is Vec3 (Vec3Slot is the spline parameter block). Previous line (commit 616d4ef): `Vec3Slot box[4];`.
     Vec3 box[4];
     float hi = -100.0f;
     float lo = 100.0f;
@@ -441,8 +407,6 @@ float AIDriver::ObstacleDistance(Obstacle* ob, Vec3* unused)
     float inv = 1.0f / len;
     lat *= inv;
     for (int i = 0; i < 8; i++) {
-        // 2026-12-21 (iteration 284): corners are Vec3 (include/unk_481390.h). Previous line (commit f1e7bcc): `Vec3 t =
-        // *(Vec3*)&ob->corners[i] - own->position;`.
         Vec3 t = ob->corners[i] - own->position;
         float d = t.y * lat.y;
         d = t.z * lat.z + d;
@@ -511,11 +475,9 @@ float AIDriver::ObstacleDistance(Obstacle* ob, Vec3* unused)
 // `int idx;` is UNINITIALISED here: VC6 gives it the `side` argument's slot, so no volatile read is needed.
 // Matrix chains read through named per-branch locals; the position is re-read after the asm via a second `Car*
 // posCar`.
-// 2026-12-15 (iteration 243): the bodies are the real CarBody (boundsA.a / .b = the 0xa0 / 0xac box, local.m, position): still exact.
 // History: analysis/history/ai_obstacles.md
 float AIDriver::ObstacleSideDeviation(Obstacle* ob, Vec3* dir, int side)
 {
-    // 2026-12-22 (iteration 288): box is Vec3 (Vec3Slot is the spline parameter block). Previous line (commit 616d4ef): `Vec3Slot box[4];`.
     Vec3 box[4];
     Car* car = player->car;
     CarBody* own = car->body;
@@ -550,8 +512,6 @@ float AIDriver::ObstacleSideDeviation(Obstacle* ob, Vec3* dir, int side)
     perp.y = 0;
     perp.z = -forward.x;
     for (int i = 0; i < 8; i++) {
-        // 2026-12-21 (iteration 284): corners are Vec3 (include/unk_481390.h). Previous line (commit f1e7bcc): `Vec3 t =
-        // *(Vec3*)&ob->corners[i] - car->body->position;`.
         Vec3 t = ob->corners[i] - car->body->position;
         float d = t.z * perp.z + t.x * perp.x;
         if (side) {
@@ -566,8 +526,6 @@ float AIDriver::ObstacleSideDeviation(Obstacle* ob, Vec3* dir, int side)
             }
         }
     }
-    // 2026-12-21 (iteration 284): corners are Vec3 (include/unk_481390.h). Previous line (commit f1e7bcc): `Vec3 e =
-    // *(Vec3*)&ob->corners[idx] - c;`.
     Vec3 e = ob->corners[idx] - c;
     float inv = 1.0f / (float)sqrt(e.x * e.x + e.z * e.z + e.y * e.y);
     e *= inv;
@@ -575,7 +533,7 @@ float AIDriver::ObstacleSideDeviation(Obstacle* ob, Vec3* dir, int side)
     f.x = dir->x;
     f.y = dir->y;
     f.z = dir->z;
-    // 2026-12-24 (iteration 345): the length is a float: then 1.0f is the shared literal 0x4e1348 and g_floatOne is gone. Previous lines: commit e4b59d99.
+    // The length is a float: then 1.0f is the shared literal 0x4e1348.
     float ls = f.Length();
     float inv2 = (float)(1.0f / ls);
     float x = f.x, y = f.y, z = f.z;
@@ -589,15 +547,15 @@ float AIDriver::ObstacleSideDeviation(Obstacle* ob, Vec3* dir, int side)
 // original: FUN_004a1390
 // In-place x87 transform of *point by the body matrix (TRANSFORM_IN_PLACE above); as an inline function its asm
 // forces the ebp frame and memory homes of the original.
-// 2026-12-21 (iteration 284): corners are Vec3 (include/unk_481390.h). Previous line (commit f1e7bcc): `inline void XformInPlace(Vec3Slot*
-// point, const float* matrix)`.
 inline void XformInPlace(Vec3* point, const float* matrix)
 {
     TRANSFORM_IN_PLACE();
 }
 
 // FUNCTION: RALLYTROPHY 0x4a1390
-// 2026-12-15 (iteration 243): takes the real CarBody (boundsA.a = min, boundsA.b = max, local.m, position; was the AiBody view): still exact.
+// The corner loop is float if/else stores through the indexed `ob->corners[n].x` (no corner pointer: VC6 builds the original's
+// .y-based induction pointer itself); the transform loop is a plain `for (i = 0; i < 8; i++)` with `Vec3* pos` read after the
+// transform (ebx = 8 down-counter, fld p / fadd pos operand order).
 // History: analysis/history/ai_obstacles.md
 void AIDriver::BuildObstacleCorners(Obstacle* ob, CarBody* src)
 {
@@ -613,8 +571,6 @@ void AIDriver::BuildObstacleCorners(Obstacle* ob, CarBody* src)
             }
     // Into world space: rotate by the body matrix (translation = row 3), then add the position.
     for (int i = 0; i < 8; i++) {
-        // 2026-12-21 (iteration 284): corners are Vec3 (include/unk_481390.h). Previous line (commit f1e7bcc): `Vec3Slot* p =
-        // &ob->corners[i];`.
         Vec3* p = &ob->corners[i];
         XformInPlace(p, src->local.m);
         // fakematch: 2026-12-25 (iteration 363, untagged until now): the pointer is read once; `*p += src->position` gives 4 differing bytes.

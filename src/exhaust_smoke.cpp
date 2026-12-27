@@ -1,6 +1,5 @@
 // Exhaust smoke ExhaustSmoke (0x478020-0x47886f, vtable 0x4e20fc), an Effect
 // embedded in a Car at +0x25e8. Map: analysis/range-4741a0.md section 2.8.
-// Formerly src/unk_478020.cpp.
 #include "race.h"
 #include "net_session.h"
 #include "rallytrophy.h"
@@ -10,13 +9,11 @@
 #include <math.h>
 #include <stdlib.h>
 
-// 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h; the old comment line follows.
-// Float to int with the x87 default rounding (inline assembler, as in the original).
 #include "float_to_int.h"
 
 #include "effect_tables.h"           // EffectTables
 
-static const float kSpriteCell = 0.0625f;             // 0x4e20ec: 1 / 16 of the texture (2026-12-24, iteration 348: named, the literal is at 0x4e1660)
+static const float kSpriteCell = 0.0625f;             // 0x4e20ec: 1 / 16 of the texture (the literal is at 0x4e1660)
 static const float kDamp = 0.1f;                      // 0x4e20f0
 static const float kFadeAt = 0.2f;                    // 0x4e20f4
 static float s_fadeIn = 1.0f / kFadeAt;               // 0x561b6c
@@ -36,16 +33,11 @@ static float s_fadeOut = 1.0f / (1.0f - kFadeAt);     // 0x561b68
 // FUNCTION: RALLYTROPHY 0x478060
 // SYMBOL: _$E27
 
-// 2026-12-25 (iteration 361): ClearVector is gone, a plain Vec3 assignment (same bytes). Previous lines: commit a957b479.
-
 // FUNCTION: RALLYTROPHY 0x478080
 ExhaustSmoke::ExhaustSmoke()
 {
-    ownBounds.flags |= 1; // 2026-12-15 (iteration 237): SceneNode::boundsA.flags (Effect::flags 0xcc)
-    // 2026-12-15 (iteration 237): the sphere of the SceneNode bounds (was `int* q = unkb8; q[0..2] = 0; unkc4 = 20.0f;`); the centre is
-    // cleared through a pointer as before (three member stores put the vptr store after them: 6 bytes)
-    // fakematch (resolved 2026-12-24, iteration 338): the centre is cleared as a Vec3 by ClearVector. Previous lines: commit 4b5812f9.
-    // Was: 2026-12-15 (iteration 237 merge): the store through a pointer is the byte-matching spelling (three member stores move the vptr store: 6 bytes), not evidence.
+    ownBounds.flags |= 1;
+    // The centre is cleared as a whole Vec3 (three member stores put the vptr store after them: 6 bytes).
     ownBounds.center = Vec3(0.0f, 0.0f, 0.0f);
     ownBounds.radius = 20.0f;
 }
@@ -58,15 +50,11 @@ ExhaustSmoke::~ExhaustSmoke()
 {
 }
 
-// 2026-12-25 (iteration 361): MoveBy is gone, Vec3::operator+= (same bytes). Previous lines: commit a957b479.
-
 // Component-wise copy (the original's three load/store pairs).
 inline void Set(Vec3& a, const Vec3& b)
 {
     a = b;
 }
-
-// 2026-12-25 (iteration 361): SubBy is gone, nothing called it (same bytes). Previous lines: commit a957b479.
 
 // FUNCTION: RALLYTROPHY 0x4780f0
 // Ages, moves, damps and fades the particles; dead ones go back to the pool.

@@ -1,10 +1,9 @@
-#define RT_FILE_TYPED_LAYOUT // File::Tell/Skip/AtEnd/Error/GetName (see rallytrophy.h; 2026-12-25, iteration 350: was RT_FILE_CHUNK_HELPERS)
-// Formerly src/unk_4af230.cpp.
-// 2026-12-14 (iteration 175): the model-file reader TU 0x4af230..0x4b2360: unk_4af950, unk_4b13c0 and unk_4b1af0 merged in (this file keeps the lowest-address name). Evidence: the non-COMDAT reader helpers 0x4af230..0x4af890 are called only from inside this range (byte scan of .text, iteration 174), one pair segment. Types unified first: ModelFile (unk_4af950.h, was ModelFile x2 + BmfReader + ModelLoader), DynamicMesh (dynamic_mesh.h), ModelOut -> SceneEntry; one Name()/CopyVec(); the dead Ins0/V11 helpers dropped. All functions identical to before except none changed bytes.
+#define RT_FILE_TYPED_LAYOUT // File::Tell/Skip/AtEnd/Error/GetName (see rallytrophy.h)
+// The model-file reader, 0x4af230..0x4b2360. Evidence: the non-COMDAT reader helpers 0x4af230..0x4af890 are called only from
+// inside this range, which is one pair segment.
 #include "model_file_records.h"
 #include "model_upload.h"
 #include <string.h>
-// 2026-12-14 (TU merge): unk_4af960.cpp merged in (this file keeps the lowest-address name). Evidence: unk_4af960 holds 0x4af950, 0x4afec0, 0x4b0180, 0x4b0a30, 0x4b0e90 and this file's 0x4afe20, 0x4b0920, 0x4b0cd0 sit between them (interleave); 0x50233c is read from both halves (a constant, not mutable). RT_FILE_CHUNK_HELPERS is defined once at the very top (the old unk_4af960 half compiles identically with it). All 8 functions exact, no byte changes.
 #include "model_file.h"
 #include "mesh_model.h"
 #include "stage_cell.h"
@@ -22,21 +21,8 @@
 
 int g_modelLoadFlags;  // 0x57b95c
 inline const std::string& Name(File* f) { return f->GetName(); }
-// 2026-12-25 (iteration 350): BmfFileName was the File and its name (File::GetName). Previous lines: commit 136fa465.
-// 2026-12-24 (iteration 340): this file uses std::string, std::vector, Vec3 and SceneTransform throughout; the stand-ins BStr, InsStr,
-// BmfDirString, BatchStr, PStr, ModelRecordString, BmfString, BmfPath and BlkVec, and the discarded Bal(1) calls: commit 14e29c31.
-// 2026-12-25 (iteration 350): MatView was the Sprite and its name. Previous lines: commit 136fa465.
-// 2026-12-25 (iteration 361): plain inline, __forceinline was not needed. Previous lines: commit a957b479.
 static inline void Zero3(Vec3& v) { v.x = v.y = v.z = 0; }
 
-// 2026-12-15 (iteration 227): NegSrc retired (unused; the real Vec3::operator-() 0x4203b0 is in include/unk_481390.h).
-
-// Layout view of File: stream pointer then name.
-
-// 2026-12-15 (iteration 242): BmfVertex, TriBuf and TmpN retired: the batch readers allocate EffectVertex (include/unk_47c460.h,
-// the same 0x2c-byte vertex with the empty ctor/dtor the EH vector constructor gets), read each vertex record into a typed record
-// temp (EffectVertex / Batch2Vertex below, the EH state the original has for it) and the triangle record into a plain
-// `unsigned short tri[4]` (no EH state, as in the original's unwind map).
 // FUNCTION: RALLYTROPHY 0x4af230
 int __cdecl ReadModelInt(File* file)
 {
@@ -65,7 +51,6 @@ std::string* __cdecl ReadModelString(File* file)
 }
 
 // FUNCTION: RALLYTROPHY 0x4af490
-// 2026-12-24 (iteration 341): read into a float (was the pointer parameter reused as the buffer). Previous lines: commit a8c87605.
 float __cdecl ReadModelFloat(File* file)
 {
     float value;
@@ -81,7 +66,7 @@ Vec3* __cdecl ReadModelVector(File* file)
     return &result;
 }
 
-// 2026-12-25 (iteration 355): the SceneTransform itself has its empty constructor inline here; the original calls one (0x490ad0) for this static.
+// The SceneTransform itself has its empty constructor inline here; the original calls one (0x490ad0) for this static.
 struct ModelReadMatrix : SceneTransform { ModelReadMatrix(); }; // empty ctor 0x490ad0
 
 // FUNCTION: RALLYTROPHY 0x4af500
@@ -92,8 +77,8 @@ SceneTransform* __cdecl ReadModelMatrix(File* file)
     return &result;
 }
 
-// The linker folded this copy with the other empty constructors at 0x490ad0 (2026-12-24, iteration 346). Defined behind its only use, which calls it.
-// 2026-12-24 (iteration 348): inline, defined behind the use, so the call stays: in the original the body is one of the inline ones (0x490ad0).
+// The linker folded this copy with the other empty constructors at 0x490ad0. Inline and defined behind its only use, so the
+// call stays.
 inline ModelReadMatrix::ModelReadMatrix()
 {
 }
@@ -108,7 +93,6 @@ ModelNamedValue* __cdecl ReadModelNamedValue(File* file)
 }
 
 // FUNCTION: RALLYTROPHY 0x4af710
-// 2026-12-24 (iteration 341): the name is tested with length() (was a raw offset). Previous lines: commit a8c87605.
 void __cdecl SkipModelChunkRest(File* file, ModelChunk* chunk)
 {
     file->Skip(chunk->end - chunk->name.length() - 5);
@@ -161,9 +145,6 @@ unsigned int __cdecl ModelPartFlagsFromName(const std::string& name)
 // FUNCTION: RALLYTROPHY 0x4af950
 // The a,b,c zero stores each go through the inline Zero3 helper, which pins their source position.
 // History: analysis/history/unk_4af960.md
-// 2026-12-16 (iteration 246): `mats` is CarList<Sprite*>* (was List<Sprite*>*; ModelFile::materials, include/car_list.h).
-// 2026-12-17 (iteration 262): measured `std::string directory(dir)` with `directory.append(1, '/')` (no BmfDirString, no Str() cast):
-// 1219 B / 587 differing (orig 1227): the real constructor expands differently from the original's _Tidy + assign(s, n) calls. Kept.
 ModelFile::ModelFile(const char* filename, const char* dir, TextureCacheState* cache, List<Sprite*>* mats, int flags)
 {
     g_modelLoadFlags = flags;
@@ -218,9 +199,6 @@ void ModelFile::ReadMaterialList(File* file)
 }
 
 // FUNCTION: RALLYTROPHY 0x4b0180
-// 2026-12-24 (iteration 341): Sprite::power is a float; the diffuse alpha is read into a float. Previous lines: commit a8c87605.
-// 2026-12-24 (iteration 340): exact with std::string throughout: the constructor of the list's node is the inline site after the inserts that
-// two discarded Bal(1) calls stood for.
 // History: analysis/history/unk_4af960.md
 Sprite* ModelFile::ReadMaterial(File* file)
 {
@@ -252,7 +230,6 @@ Sprite* ModelFile::ReadMaterial(File* file)
     texture = *ReadModelString(file);
     texture2 = *ReadModelString(file);
     texture3 = *ReadModelString(file);
-    // 2026-12-16 (iteration 246): the material list is CarList<Sprite*> (include/car_list.h); the four node types below were List<Sprite*>::Node.
     for (List<Sprite*>::Node* scan = materials->m_head; scan; scan = scan->next)
     {
         Sprite* sp = scan->data;
@@ -274,7 +251,6 @@ Sprite* ModelFile::ReadMaterial(File* file)
         result->alphaOp = 2;
         result->alphaArg1 = 3;
     }
-    // 2026-12-24 (iteration 340): plain read, the volatile cast had no effect. Previous line: commit 2e8ec187.
     result->surfaceId = f;
     result->effectKind = g;
     if (result->power < 0.99f) result->power = 0;  // unk80 is the power * 100 float (header declared int)
@@ -288,7 +264,6 @@ Sprite* ModelFile::ReadMaterial(File* file)
         }
         if (texture2 != "") {
             texture2.insert(0, path);
-            // 2026-12-20 (iteration 278): Sprite::texture2 (previous line `result->unk04 = (int)textures->Load(texture2.c_str(), 0x40);`: commit d3332be).
             result->texture2 = textures->Load(texture2.c_str(), 0x40);
         }
         if ((g_modelLoadFlags & 1) && texture3 != "") {
@@ -368,11 +343,8 @@ void ModelFile::ReadHierarchy(File* file)
     }
 }
 
-
 // FUNCTION: RALLYTROPHY 0x4b0e90
 // Second position copy is field-wise (not Cp/operator=); translation clear via a ScenePoint& after a plain memcpy.
-// 2026-12-24 (iteration 340): exact with std::string: the scale and the normalisation through Vec3::Length and operator*=, the chunk size through
-// ModelNamedValue::GetValue (the length arithmetic on m[], the message stand-in BStr and five Bal(1) calls: commit 14e29c31).
 // History: analysis/history/unk_4af960.md
 void ModelFile::ReadMesh(File* file)
 {
@@ -407,9 +379,6 @@ void ModelFile::ReadMesh(File* file)
     object->local.Row(2) *= k;
     Attach(object, record->parent);
     int start = file->Tell();
-    // 2026-12-17 (iteration 262): tag as a real ModelNamedValue copy tested through tag.name (was BmfTag through a cast): bytes
-    // unchanged. Measured, not kept: the message as a real `std::string message(...)` 1282 B / 395 differing (orig 1328): _Tidy()
-    // expands inline and assign(s, n) is called, the original calls _Tidy and expands assign (BStr's shape).
     ModelNamedValue tag(*ReadModelNamedValue(file));
     if (tag.name != "MODEL") {
         std::string message("BMF mesh chunk read failed");
@@ -425,13 +394,11 @@ void ModelFile::ReadMesh(File* file)
 
 }
 
-
-
 // FUNCTION: RALLYTROPHY 0x4b13c0
-// 2026-12-25 (iteration 355): all three are Vec3 (centre and min were sound.h's Vector3). min is copied field by field: with a third operator= the inline budget
-// no longer expands the name comparisons of the loop as in the original (579 of 626 bytes); chosen by the bytes. Previous lines: commit de751bd2.
+// All three are Vec3. min is copied field by field: with a third operator= the inline budget no longer expands the name
+// comparisons of the loop as in the original (579 of 626 bytes); chosen by the bytes.
 // The entry's first 0x30 bytes are a SceneBounds (same fields ModelFile::ReadMesh fills); the third vector is stored
-// through its typed ScenePoint members (a plain field-wise copy that VC6 forwards).
+// through its typed members (a plain field-wise copy that VC6 forwards).
 // History: analysis/history/unk_4b13c0.md
 MeshModel* ModelFile::ReadMeshChunk(File* file, unsigned int size)
 {
@@ -468,8 +435,6 @@ MeshModel* ModelFile::ReadMeshChunk(File* file, unsigned int size)
     }
     return e;
 }
-
-// 2026-12-25 (iteration 361): ClearRow is gone, ReadCamera calls Zero3 as ReadLight does (same bytes). Previous lines: commit a957b479.
 
 // FUNCTION: RALLYTROPHY 0x4b1640
 // sizeof(ShadowObject) is 0x178 (its empty-destructor members sit at 0x128/0x138/0x148 as in the unwind table).
@@ -531,10 +496,6 @@ void ModelFile::ReadLight(File* file)
 // ReadLight form: translation cleared through a ScenePoint& after a plain memcpy; second position copy is field-wise,
 // the first an operator= copy.
 // History: analysis/history/unk_4b13c0.md
-// 2026-12-24 (iteration 343): resolved: SceneNode::name is a real std::string (include/scene_object.h) and the assignment is plain.
-// 2026-12-17 (iteration 262): `view->name.Assign(*(std::string*)&rec->name, ...)` here and in ReadCamera2 stays: typing
-// ModelPartRecord::name as std::string (include/unk_4af230.h) makes ReadModelPart 487 B / 211 (orig 303: the real assign expands
-// inline) and ModelPartRecord::ModelPartRecord 22 B / 19 (_Tidy inline; the original calls it); no other source of the view.
 void ModelFile::ReadCamera(File* file)
 {
     ModelPartRecord* rec = ReadModelPart(file);
@@ -547,7 +508,7 @@ void ModelFile::ReadCamera(File* file)
     view->position = rec->position;
     memcpy(&view->local, &rec->transform, sizeof(view->local));
     // As in ReadLight: the translation clear goes through a reference so VC6 issues it ahead of the copy.
-    Zero3(view->local.Row(3)); // the site keeps the string assignment below its budget share (2026-12-24, iteration 343)
+    Zero3(view->local.Row(3)); // the site keeps the string assignment below its budget share
     view->position.x = rec->position.x;
     view->position.y = rec->position.y;
     view->position.z = rec->position.z;
@@ -573,17 +534,8 @@ void ModelFile::ReadCamera2(File* file)
     Attach(view, rec->parent);
 }
 
-
-// The BATCH2 chunk's vertex record (0x24 bytes): an EffectVertex without the second texture pair. A class with an empty
-// ctor/dtor (the original's unwind map has a state for the record temp).
-// 2026-12-25 (iteration 355): Batch2Vertex was the ModelUploadVertex. Previous lines: commit de751bd2.
-
 // FUNCTION: RALLYTROPHY 0x4b1af0
 // History: analysis/history/unk_4b1af0.md
-// 2026-12-17 (iteration 261): exact. The throw's message is a real std::string temporary (was the BatchStr stand-in, which
-// ReadBatchSmall keeps: with std::string there its file / ntris registers swap, 963 -> 964 B / 599), plus the same named colour
-// as ReadBatchSmall (tagged below). Without the named colour the u/v copies take the scratch registers one step later (86 B);
-// with the named colour and BatchStr, file and ntris swap ebx / ebp (601 B). The two together give the original's bytes.
 void ModelFile::ReadBatch(File* file, MeshModel* out)
 {
     int mat = ReadModelInt(file);
@@ -599,7 +551,7 @@ void ModelFile::ReadBatch(File* file, MeshModel* out)
         file->Read(&rec, sizeof(rec));
         v[i].position = rec.position;
         v[i].normal = rec.normal;
-        v[i].color = Color(rec.color | 0xff000000); // 2026-12-25 (iteration 358): a Color temporary (was a named DWORD). Previous lines: commit 0f928b69.
+        v[i].color = Color(rec.color | 0xff000000); // a Color temporary
         v[i].u = rec.u;
         v[i].v = rec.v;
         v[i].u2 = rec.u;
@@ -623,16 +575,7 @@ void ModelFile::ReadBatch(File* file, MeshModel* out)
 }
 
 // FUNCTION: RALLYTROPHY 0x4b1ec0
-// Record temp sized to the record (TmpN<9>), vertex cursor based at word 5, explicit `if (n > 0)` guards on both
-// loops. The three index stores are volatile with p++ after the first two; the first index is read into an unsigned
-// short before the third p++. The volatile casts only steer scheduling; the original source form is unknown.
 // History: analysis/history/unk_4b1af0.md
-// 2026-12-15 (iteration 242): typed: EffectVertex array, Batch2Vertex record temp, v[i] field copies, plain function-scope
-// `unsigned short tri[4]` with plain `*p++` stores and compares (the volatile casts, the `a` copy, TmpN<9> and the word-5 cursor
-// are gone; the lines above describe the old form). Only the named colour is steering (tagged below).
-// 2026-12-17 (iteration 261): measured the real std::string message (ReadBatch's form): 964 / 963 B, 599 differing (file / ntris
-// swap ebx / ebp), so the BatchStr stand-in stays here.
-// 2026-12-17 (iteration 262): re-measured after ModelFile::ModelFile / ReadMesh took real ModelNamedValue tags: still 964 B / 599.
 void ModelFile::ReadBatchSmall(File* file, MeshModel* out)
 {
     int mat = ReadModelInt(file);
@@ -648,7 +591,7 @@ void ModelFile::ReadBatchSmall(File* file, MeshModel* out)
         file->Read(&rec, sizeof(rec));
         v[i].position = rec.position;
         v[i].normal = rec.normal;
-        v[i].color = Color(rec.color | 0xff000000); // 2026-12-25 (iteration 358): a Color temporary (was a named DWORD). Previous lines: commit 0f928b69.
+        v[i].color = Color(rec.color | 0xff000000); // a Color temporary
         v[i].u = rec.u;
         v[i].v = rec.v;
         v[i].u2 = rec.u;
@@ -686,15 +629,12 @@ void ModelFile::ReadPolylist(File* file, MeshModel* out)
 {
     int n = ReadModelInt(file);
     out->triangleCount = n;
-    // 2026-12-25 (iteration 350): the records are ColSrcTri (include/mesh_model.h). The file holds the number of the material where the
-    // record gets its pointer. Previous lines: commit 136fa465.
+    // The records are ColSrcTri (include/mesh_model.h). The file holds the number of the material where the record gets its pointer.
     ColSrcTri* p = new ColSrcTri[n];
     out->triangles = p;
     file->Read(p, n * sizeof(ColSrcTri));
     for (int i = 0; i < n; i++) {
         unsigned int k = (unsigned int)p[i].obj;
-        // 2026-12-17 (iteration 262): the message is a real std::string (was the PStr stand-in passed through a cast): bytes
-        // unchanged.
         if (k >= materialRefs.size()) {
             std::string msg("BMF polylist chunk failed: illegal material index");
             throw file_error(Name(file), msg);
@@ -703,18 +643,9 @@ void ModelFile::ReadPolylist(File* file, MeshModel* out)
     }
 }
 
-
-
-// 2026-12-24 (units): from here on the former src/unk_4b2530.cpp, the same object of the original (no ctype guard between them).
-// 2026-12-14 (iteration 173): this file is now the TU of 0x4b2530/0x4b26f0 only (segment 0x4af221..0x4b2820, pair 0x4b2800; 0x4b26f0 is a std::string::insert COMDAT
-// instance). The geometry code 0x4b5920..0x4b6800 (pair 0x4b69c0) is unk_4b5920.cpp and the message pump 0x4b69f0 (pair 0x4b6a90) unk_4b69f0.cpp.
-
-// 2026-12-24 (iteration 336): ObjVec / ObjInsert were the std::vector::push_back. Previous lines: commit f36ec135.
-
 // FUNCTION: RALLYTROPHY 0x4b2530
 void ModelFile::Attach(SceneNode* obj, int parent)
 {
-    // 2026-12-15 (iteration 237): SceneNode::AttachTo 0x4b2b30 (was `((ModelPart*)obj)->SetParent(objects[parent-1])`, the retired ModelPart method)
     if (parent) obj->AttachTo(objects[parent-1]);
     else parts.push_back((ModelObject*&)obj);
     objects.push_back(obj);
@@ -723,4 +654,3 @@ void ModelFile::Attach(SceneNode* obj, int parent)
 // FUNCTION: RALLYTROPHY 0x4b26f0
 // SYMBOL: ?insert@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@IABV12@II@Z
 // Forces the instance into this object; nothing calls this function.
-// 2026-12-24 (iteration 343): was a pointer to the member, whose initialiser the original does not have. Previous lines: commit 34835ac4.

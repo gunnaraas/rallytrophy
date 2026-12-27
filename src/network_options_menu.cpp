@@ -1,5 +1,4 @@
 // MenuScreenA48 (0x439170-0x43a38f): embedded in MenuManager at +0xa48.
-// Formerly src/unk_439170.cpp.
 #include <string>
 #include "race.h"
 #include "net_session.h"
@@ -11,7 +10,6 @@
 #include <vector>
 #include <math.h>
 #include <stdlib.h>
-// 2026-12-16 (iteration 248): MenuGame is Game: the game object's members are read through include/unk_4303e0.h (and its prerequisites).
 #include "service_menu.h"
 #include "slot_menu.h"
 #include "race_options_menu.h"
@@ -25,8 +23,7 @@
 #include "game.h"
 
 
-// ---- from group draft Z3 ----
-// 2026-12-24 (iteration 345): the constants of this file in the order the original has them in .rdata (0x4e1704..0x4e1724). Previous lines: commit e4b59d99.
+// The constants of this file, in the order of the original's .rdata (0x4e1704..0x4e1724).
 static const float kFirstRowY = 262.0f;  // 0x4e1704
 static const float kRowStep = 42.0f;  // 0x4e1708
 static const float kTextX = 54.0f;  // 0x4e170c
@@ -43,7 +40,7 @@ static const float kBackY = 610.0f;  // 0x4e1720
 
 #include "hud_pair.h"
 #include "mouse_cursor.h"
-// NR_Margin (10.0f) is the pooled literal 0x4e1330 in the original: written as the literal (iteration 188).
+// The 10.0f margin is the pooled literal 0x4e1330 in the original: written as the literal.
 
 // FUNCTION: RALLYTROPHY 0x439170
 NetworkOptionsMenu::NetworkOptionsMenu()
@@ -60,11 +57,6 @@ NetworkOptionsMenu::~NetworkOptionsMenu()
     Release();
 }
 
-
-// 2026-12-24 (iteration 340): NS_String (a std::string stand-in) is retired: std::string with MenuLabel::SetX/SetY gives the same code. Previous lines: commit 1a8123d8.
-// NS_X is NR_X: one static serves both menus (the original has one literal, iteration 188).
-// NS_Y is NR_Y: one static serves both menus (the original has one literal, iteration 188).
-// NS_Step is NR_Step: one static serves both menus (the original has one literal, iteration 188).
 
 /* FUNCTION: RALLYTROPHY 0x439310 */
 // Exact 1401-byte match / 64 relocations. First four assigns remain calls.
@@ -148,7 +140,6 @@ int NetworkOptionsMenu::Frame()
             g_leftButtonPressed = 0;
             g_rightButtonPressed = 0;
             for (int i = 0; i < 5; i++) {
-                // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
                 if (m_selected != i && m_items[i]->Contains(*g_mouseInput->GetPosition())) {
                     m_selected = i;
                 }
@@ -194,7 +185,6 @@ int NetworkOptionsMenu::Frame()
             SetCursorPos((int)(cx * sx), (int)(cy * sy));
         }
         for (int i = 0; i < 5; i++) {
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             if (m_selected != i && m_items[i]->Contains(*g_mouseInput->GetPosition())) {
                 m_selected = i;
                 m_game->Play(0);
@@ -274,7 +264,6 @@ int NetworkOptionsMenu::Frame()
                 }
             }
             g_game->DrawMenuFrame(1, 4, 0, 1, 1, -1.0f);
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             DrawCursor(*g_mouseInput->GetPosition());
             g_renderDevice->EndScene();
             g_renderDevice->Present();
@@ -333,10 +322,9 @@ void NetworkOptionsMenu::BuildRects()
 // FUNCTION: RALLYTROPHY 0x43a380
 // SYMBOL: _$E33
 
-// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
-// 2026-12-24 (iteration 343): MenuScreenA48::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).
+// Empty or one-line members the linker folded with an identical function of another class.
 
-// The linker folded this copy with RaceOptionsMenu::Release 0x43ff80 (2026-12-24, iteration 340).
+// The linker folded this copy with RaceOptionsMenu::Release 0x43ff80.
 void NetworkOptionsMenu::Release()
 {
     if (m_state) {

@@ -3,8 +3,6 @@
  * effects. Settings come from data/settings/input.ini. Only
  * src/controller_input.cpp includes this, before rallytrophy.h; other files use the
  * opaque declaration in rallytrophy.h. */
-// Formerly include/unk_495640.h.
-// 2026-12-18 (iteration 269): T_56b0b4 is now named ControllerInput (the DirectInput 8 game-controller manager).
 #ifndef CONTROLLER_INPUT_H
 #define CONTROLLER_INPUT_H
 
@@ -84,7 +82,6 @@ struct InputDevice {
 
 // Devices mapped to one player (0x14 bytes).
 struct PlayerDevices {
-// 2026-12-18 (iteration 269): T_56b0b4 is ControllerInput, the DirectInput 8 game-controller manager (NOTES iteration 268 near-miss section); class and members renamed.
     std::vector<int> devices; // 0x00: indices into ControllerInput::m_devices
     const char* name;         // 0x10: DirectInput user name
 };
@@ -108,10 +105,8 @@ typedef CarInput Controls;
 
 bool GetAxisRange(IDirectInputDevice8A* device, DWORD object, float* min, float* scale, bool inverted); // 0x495410
 
-// 2026-12-18 (iteration 269): renamed to ControllerInput.
 class ControllerInput { // 0x188 bytes; game controllers (DirectInput 8)
 public:
-// 2026-12-18 (iteration 269): renamed to ControllerInput.
     ControllerInput(HWND window, int players); // 0x495650
     ~ControllerInput();                        // 0x4959a0
 

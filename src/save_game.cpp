@@ -1,10 +1,7 @@
 // Save-game file code (0x44d260-0x44ea5f). Map: analysis/range-44b930.md section 2; classes in include/save_game.h.
-// Formerly src/unk_44d260.cpp.
 // Work groups: FB-1 (SaveSlot, GetSlotInfo, FillHeader, module end: prefix FB1_), FB-2 (LoadSlot), FB-3 (LoadRelay,
 // SaveRelay, SaveStats).
 #include <string>
-// (tag removed 2026-12-24, iteration 344: the tagged code is gone) 2026-12-14 (iteration 180) declaration-count tie. unk_41b9e0.h forward-declares MeshList (LoadConfig 0x411600 needs that with the single Texture layout); LoadSlot 0x44d6a0 needs the complete class, as it had before.
-// 2026-12-14 (iteration 181): with one RenderDevice layout unk_41b9e0.h includes mesh_list.h itself (LoadConfig exact again), so the tagged include here is gone.
 #include "car.h"
 #include "race.h"
 #include "net_session.h"
@@ -19,11 +16,8 @@
 #include "car_snapshot.h"
 
 // ---- Group FB-1 ----
-// 2026-12-24 (iteration 340): FB1_Path and FB2_LoadPath (std::string stand-ins) and the Bal() ballast are retired: SaveSlot, LoadSlot and
-// GetSlotInfo use std::string, and the players' fields are read and written through accessors. Previous lines: commit 1a8123d8.
-
 // ---- Group FB-2: LoadSlot ----
-// 2026-12-24 (iteration 342): nationalities, no player ids.
+// Nationalities, not player ids.
 
 // One 0x74-byte player record of a slot file (written by SaveSlot, read by LoadSlot); the tail mirrors Player+0x1a50.
 struct SlotPlayerRecord {
@@ -49,22 +43,14 @@ typedef char SlotPlayerRecord_size[(sizeof(SlotPlayerRecord) == 0x74) ? 1 : -1];
 DWORD g_relayCipherKey[4] = {0x87fa658f, 0xae89b2c4, 0x7ab568e1, 0x1871a5a};           // cipher key of relay.sav [0x4fa2e4]
 
 // The file cipher (empty class; 0x4010f0 / 0x401180).
-// 2026-12-24 (iteration 336): the cipher class is in include/file_cipher.h. Previous lines: commit f36ec135.
 #include "file_cipher.h"
 #include "game_options.h"
 
-// 2026-12-24 (iteration 341): FB3_Body is SaveBody (SaveGame::body, include/unk_44d260.h). Previous lines: commit a8c87605.
-// 2026-12-24 (iteration 341): the view FB3_Career is SaveBody (its tables splitTimes and topSpeed). Previous lines: commit a8c87605.
-// 2026-12-24 (iteration 341): the view is of SaveGame::body only, not of `this`. Previous lines: commit a8c87605.
-
-
 // One player's stage results in the relay save (written by SaveRelay, read by LoadRelay).
-// 2026-12-24 (iteration 345): was named FB3_Stats. Previous lines: commit 21096e23.
 struct RelayResults {
     int times[10];
 };
 
-// 2026-12-25 (iteration 356): from src/game.cpp. Previous lines: commit 6ddca828.
 SaveGame::SaveGame() {}
 SaveGame::~SaveGame() {}
 
@@ -157,7 +143,6 @@ void SaveGame::SaveSlot(int slot)
 // The path destructor is _Tidy(true): the failure exit (the `fail:` label sits inside the third header check, i.e. textually
 // before the success exit) calls it out of line and the success exit expands it. That choice is the inline budget: it needs about 58 inline
 // sites, which are the setters of Player, RaceMode::SetStage, Player::GetCar and Car::GetSnapshot.
-// 2026-12-24 (iteration 340): the 30 Bal() ballast calls and the string twin are gone. Previous lines: commit 1a8123d8.
 int SaveGame::LoadSlot(int slot)
 {
     int magic1, magic2;
@@ -265,15 +250,15 @@ fail:
             s->Clear();
             file->Read(s, 0x8c);
             if (s->floatCount[0]) {
-                s->buffer[0] = (float*)operator new(s->floatCount[0] * 4); // 2026-12-15 (iteration 237): float buffer (was `(BYTE*)`)
+                s->buffer[0] = (float*)operator new(s->floatCount[0] * 4);
                 file->Read(s->buffer[0], s->floatCount[0] * 4);
             }
             if (s->floatCount[1]) {
-                s->buffer[1] = (float*)operator new(s->floatCount[1] * 4); // 2026-12-15 (iteration 237): float buffer (was `(BYTE*)`)
+                s->buffer[1] = (float*)operator new(s->floatCount[1] * 4);
                 file->Read(s->buffer[1], s->floatCount[1] * 4);
             }
             if (s->floatCount[2]) {
-                s->buffer[2] = (float*)operator new(s->floatCount[2] * 4); // 2026-12-15 (iteration 237): float buffer (was `(BYTE*)`)
+                s->buffer[2] = (float*)operator new(s->floatCount[2] * 4);
                 file->Read(s->buffer[2], s->floatCount[2] * 4);
             }
             car->RestoreSnapshot(2);
@@ -307,8 +292,8 @@ fail:
     return 1;
 }
 
-// 2026-12-15 (iteration 241): DAT_0056b0c8 is the Game (was the GameView view): the Game class and its remaining prerequisite headers, included
-// after SaveGame::LoadSlot 0x44d6a0 (whose register tie follows the symbol count before it; the first Game member read is below).
+// The Game class and its remaining prerequisite headers are included after SaveGame::LoadSlot 0x44d6a0 (whose register tie
+// follows the symbol count before it; the first Game member read is below).
 #include "service_menu.h"
 #include "race_options_menu.h"
 #include "network_options_menu.h"
@@ -320,10 +305,9 @@ fail:
 #include "game.h"
 
 // FUNCTION: RALLYTROPHY 0x44deb0
-// 2026-12-24 (iteration 341): SaveGame::body has named members. Previous lines: commit a8c87605.
 // The target deletes the file (dtor 0x4a4d90 + operator delete, no Close call) on bad headers; it Closes only on success.
 // Scope decides the stack layout: the size/read/close/delete/decrypt steps and the cipher share one block, and the
-// stats temp `tmp` is declared in the else block, so the stage==1 loop temp reuses the cipher's slot (NOTES.md, iteration 67).
+// stats temp `tmp` is declared in the else block, so the stage==1 loop temp reuses the cipher's slot (NOTES.md).
 // History: analysis/history/save_game.md
 int SaveGame::LoadRelay()
 {
@@ -364,7 +348,6 @@ int SaveGame::LoadRelay()
     g_options.difficulty = body.level;
     int rally = body.rally;
     int stage = body.stage;
-    // 2026-12-15 (iteration 241): was `if (((StageTable*)DAT_0056b0c8->stageTable)->FUN_00443620(rally) < stage) {` (GameView view).
     if (g_game->trackSelect.GetStageCount(rally) < stage) {
         delete[] buffer;
         return false;
@@ -398,17 +381,17 @@ int SaveGame::LoadRelay()
         *s = *saved;
         in = (BYTE*)(saved + 1);
         if (s->floatCount[0]) {
-            s->buffer[0] = new float[s->floatCount[0]]; // 2026-12-15 (iteration 237): was `new BYTE[s->size[0] * 4]`
+            s->buffer[0] = new float[s->floatCount[0]];
             memcpy(s->buffer[0], in, s->floatCount[0] * 4);
             in += s->floatCount[0] * 4;
         }
         if (s->floatCount[1]) {
-            s->buffer[1] = new float[s->floatCount[1]]; // 2026-12-15 (iteration 237): was `new BYTE[s->size[1] * 4]`
+            s->buffer[1] = new float[s->floatCount[1]];
             memcpy(s->buffer[1], in, s->floatCount[1] * 4);
             in += s->floatCount[1] * 4;
         }
         if (s->floatCount[2]) {
-            s->buffer[2] = new float[s->floatCount[2]]; // 2026-12-15 (iteration 237): was `new BYTE[s->size[2] * 4]`
+            s->buffer[2] = new float[s->floatCount[2]];
             memcpy(s->buffer[2], in, s->floatCount[2] * 4);
             in += s->floatCount[2] * 4;
         }
@@ -442,7 +425,6 @@ int SaveGame::LoadRelay()
 
 
 // FUNCTION: RALLYTROPHY 0x44e3e0
-// 2026-12-24 (iteration 341): SaveGame::body has named members. Previous lines: commit a8c87605.
 // ONE function-scope `RelayResults tmp` filled by an element loop through a `Player* p` local, written with memcpy.
 // The three size blocks read `snap->size[k]` uniformly (no n0 local); `out` is taken after the header memcpy.
 // History: analysis/history/save_game.md
@@ -506,10 +488,7 @@ void SaveGame::SaveRelay(int level, bool advance)
     delete file;
 }
 
-// 2026-12-24 (iteration 344): FB3_PassFloat is the accessor Player::GetMaxSpeed now. Previous lines: commit fe3d8011.
-
 // FUNCTION: RALLYTROPHY 0x44e650
-// 2026-12-24 (iteration 341): SaveBody's two tables (was the view FB3_Career). Previous lines: commit a8c87605.
 void SaveGame::SaveStats()
 {
     RaceMode* race = g_race.netRace;
@@ -553,10 +532,6 @@ void SaveGame::GetSlotInfo(int index, SlotRecord* record)
     delete file;
 }
 
-// The game object's career position (Game+0xd40, +0xd44).
-// 2026-12-24 (iteration 345): FB1_GameView was the Game (rally and stage of its ServiceMenu). Previous lines: commit 21096e23.
-
-
 // original: FUN_0044e960
 // FUNCTION: RALLYTROPHY 0x44e960
 // Read the two career counters through one int* (position[0], position[1]): that keeps the game pointer in esi.
@@ -583,6 +558,6 @@ void SaveGame::FillHeader()
 // FUNCTION: RALLYTROPHY 0x44ea50
 // SYMBOL: _$E22
 
-// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
+// Empty or one-line members the linker folded with an identical function of another class.
 void SaveGame::EmptyStub() {}
 void SaveGame::SetName(const char* newName) { strcpy(name, newName); }

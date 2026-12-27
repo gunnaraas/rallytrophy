@@ -1,10 +1,9 @@
 // GameSpy gcdkeys.c: CD-key validation (UDP to the key server), compiled as C.
 // Third-party SDK code recorded for byte matching; see analysis/range-47c460.md.
-// 2026-12-24 (iteration 345): split off src/gcdkeyc.c (commit 2ab26e6c).
 #include "gamespy.h"
-// 2026-12-14 (iteration 187): current_time is declared before <stdlib.h> brings in rand: MSVC's C front end
+// current_time is declared before <stdlib.h> brings in rand: MSVC's C front end
 // evaluates the operands of `rand() ^ current_time()` in reverse declaration order, so send_auth calls rand first
-// like the original (reloccheck consistency finding). nonport.h comes ahead of the system headers.
+// like the original. nonport.h comes ahead of the system headers.
 unsigned int current_time(void);   // nonport.c, 0x480740
 #include <stdio.h>
 #include <stdlib.h>
@@ -54,7 +53,7 @@ typedef struct GCDRequest {
 #define MAX_RETRIES 3
 
 char keyServerName[64] = "key.gamespy.com";  // 0x4fe550
-// 2026-12-24 (iteration 345): static: C puts external variables without an initialiser behind all other data (common symbols); these lie inside.
+// static: C puts external variables without an initialiser behind all other data (common symbols); these lie inside.
 static SOCKET sock = INVALID_SOCKET;   // 0x4fe590
 static int gameId;                     // 0x5643ec
 static unsigned short localPort;       // 0x5643f4
@@ -197,10 +196,8 @@ void gcd_disconnect_all(void)
 }
 
 // FUNCTION: RALLYTROPHY 0x47f3b0
-// Was: NONMATCHING: only the scheduling of one store differed: the original writes req->state = DONE before loading req->sendBuf.
-// 2026-12-03: local for sendBuf, if/else callback split, comma-free assignment order, volatile-free reorders: all 11 or worse.
-// 2026-12-04: exact by reading the request through node->data (as gcd_disconnect_user does) instead of a cached
-//   req local; with a separate pointer expression the compiler no longer sinks the state store past the sendBuf load.
+// Exact by reading the request through node->data (as gcd_disconnect_user does), not a cached req local: with a separate
+// pointer expression the compiler sinks the state store past the sendBuf load.
 void gcd_think(void)
 {
     int fromlen;
@@ -420,10 +417,8 @@ void gcd_encrypt(char* buf, int len)
 }
 
 // FUNCTION: RALLYTROPHY 0x47faa0
-// Was: NONMATCHING. The original re-reads the saddr argument from the stack for *result instead of reusing the register copy (21 bytes).
-// 2026-12-03: found/else-branch/hent-ternary/early-return forms give 173 bytes (else path uses edi, not the stack arg); none reload saddr.
-// 2026-12-04: exact with the public GameSpy SDK form: hent is left uninitialised when the address parses, so *savehent
-// gets whatever its stack home holds; VC6 gives hent the dead saddr argument slot, hence the "reload" of saddr.
+// The public GameSpy SDK form: hent is left uninitialised when the address parses, so *savehent gets whatever its stack
+// home holds; VC6 gives hent the dead saddr argument slot, hence the "reload" of saddr.
 int get_sockaddr(const char* host, unsigned short port, struct sockaddr_in* saddr, struct hostent** savehent)
 {
     struct hostent* hent;

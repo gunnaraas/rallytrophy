@@ -1,15 +1,8 @@
-// 2026-12-14 (iteration 165): merged here from model_triangle_cache.cpp (ctor..PrintWide), text_renderer_name_tag.cpp and
-// unk_4acd60.cpp (PrintWrapped). The merged TU needs the full-layout defines (SPRITE_EH_LAYOUT makes Sprite::unk60 a
-// SpriteColor), under which `sprite.unk60[i]` regressed DrawNameTagWide by 34 bytes (movzx load and int temp slot 0x30 vs
-// 0x34); indexing the member's array directly (`sprite.unk60.v[i]`) restores the exact code. Measured: all 15 font
-// functions exact, PrintWide 9 differing bytes before and after; reloccheck 0 definite.
-// Formerly src/unk_4aa430.cpp.
-// 2026-12-14 (TU split, iteration 172): FUN_004aac50 (0x4aac50, a pixel-format size table) moved to unk_4aaca0.cpp: the ctype<wchar_t>::id pair 0x4aac20 ends this TU, so 0x4aac50 is the first function of the image TU (which already calls it as fun_004aac50). The .bss text buffers stay file-statics here: nothing outside 0x4a974b..0x4aa44d references them, and the image TU's FUN_004aac50 uses none. (The merged range below ends at the pair 0x4aac20.)
-// Merged translation unit (0x4a9520..0x4aac50): the WrappedGlyphFont/GlyphFont text module, formerly spread over
-// model_triangle_cache.cpp (ctor..PrintWide), text_renderer_name_tag.cpp, glyph_font.cpp and boxes_overlap.cpp (PrintWrapped)
-// (iteration 165 TU audit). Evidence: 0x579bd8 (Printf text), 0x579fd8 (its wide copy) and 0x57a7d8 (Print/GetWidth/DrawNameTag
-// wide copy) are referenced only from this range (0x4a974b..0x4a97d3, 0x4a9b09/0x4a9b29, 0x4aa439/0x4aa44d), so they are
-// file-statics of one source file; the three buffers are contiguous in .bss.
+// The WrappedGlyphFont/GlyphFont text module, one translation unit (0x4a9520..0x4aac20, ending at the ctype<wchar_t>::id pair).
+// Evidence: 0x579bd8 (Printf text), 0x579fd8 (its wide copy) and 0x57a7d8 (Print/GetWidth/DrawNameTag wide copy) are
+// referenced only from this range (0x4a974b..0x4a97d3, 0x4a9b09/0x4a9b29, 0x4aa439/0x4aa44d), so they are file-statics of
+// one source file; the three buffers are contiguous in .bss.
+// The sprite's colour is indexed through its array: indexing the member itself costs 34 bytes in DrawNameTagWide.
 #define LOADING_SCREEN_FULL_LAYOUT
 #define SPRITE_EH_LAYOUT
 #include <math.h>
@@ -29,15 +22,14 @@
 
 extern "C" size_t __cdecl wcslen(const unsigned short* s);   // wcslen
 
-
 extern "C" size_t __cdecl wcslen(const unsigned short* s);   // wcslen
 #include "font_pen.h"
-// 2026-12-24 (iteration 345): the definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
-// from the last to the first. Previous lines: commit e4b59d99.
+// The definitions without initialiser are in the original's order: with a precompiled header the compiler
+// lays them out from the last to the first.
 static unsigned short g_printText[0x800];  // wide copy of Print's text [0x57a7d8]
 static unsigned short g_printfWideText[0x400];  // its wide copy [0x579fd8]
 static char g_printfText[0x400];            // formatted text of Printf [0x579bd8]
-// 2026-12-24 (iteration 345): 0x800 (was 0x400): nothing else uses the 2048 bytes behind it.
+// g_printText is 0x800 entries: nothing else uses the 2048 bytes behind it.
 
 // FUNCTION: RALLYTROPHY 0x4a9520
 // The two EH states before the Sprite unwinds come from the GlyphColor (0x120) and GlyphTail (0x148) members
@@ -111,12 +103,9 @@ void WrappedGlyphFont::Print(RenderDevice* device, float x, float y, const char*
 
 // FUNCTION: RALLYTROPHY 0x4a97f0
 // Draws a wide string glyph by glyph at (x, y), scaled by sx and sy; the pen position is kept unscaled.
-// 2026-12-23 (iteration 333): EXACT (9 -> 0). pen is one variable (no `left`) and the scaled steps are written out at each use, as in the sibling Measure
-// 0x4aa5a0. Traced: with a `bearing` local, `pen += bearing` and the later `pen += advance` are fused into one tree behind the vf68 call; pen's old value then
-// lives across the call, each of its loop definitions gets a store to the home slot (op 164) and the web falls below weight 1, so it leaves the x87 stack
-// (768 bytes). Without the local the first sum is stored before the call: pen stays on the x87 stack and its home, now with the references of `left` too,
-// is placed before baseY in the free `text` slot. This replaces the older conditions (two variables; `left` before baseY).
-// Previous lines (`bearing`, `left`, `advance`, `line`): commit 4063a3db.
+// pen is one variable (no `left`) and the scaled steps are written out at each use, as in the sibling Measure 0x4aa5a0. With a
+// `bearing` local, `pen += bearing` and the later `pen += advance` are fused into one tree behind the vf68 call, and pen then
+// leaves the x87 stack (768 bytes).
 // History: analysis/history/glyph_font.md
 void WrappedGlyphFont::PrintWide(RenderDevice* device, float x, float y, const unsigned short* text, int flags,
                                  float sx, float sy)
@@ -128,7 +117,7 @@ void WrappedGlyphFont::PrintWide(RenderDevice* device, float x, float y, const u
     int count = wcslen((const wchar_t*)text);
     if (count == 0)
         return;
-    float pen = x; // unscaled x position of the next glyph, reported through DAT_00579bd0
+    float pen = x; // unscaled x position of the next glyph, reported through FontPen::end
     float baseY = y;
     device->SetMaterial(&sprite);
     SpriteQuad quad;
@@ -179,11 +168,8 @@ void WrappedGlyphFont::PrintWide(RenderDevice* device, float x, float y, const u
     FontPen::end.y = baseY;
 }
 
-
-
 // FUNCTION: RALLYTROPHY 0x4a9b00
 // original: FUN_004a9b00 (the caller declares TextRenderer::DrawNameTag with the Player; the 4th argument is really the name)
-// 2026-12-22 (iteration 288): position is a Vec3*. Previous line (commit 616d4ef): `void WrappedGlyphFont::DrawNameTag(RenderDevice* device, Camera* camera, Vec3Slot* position, const char* name, float scale)`.
 void WrappedGlyphFont::DrawNameTag(RenderDevice* device, Camera* camera, Vec3* position, const char* name, float scale)
 {
     AnsiToWide(g_printText, name, -1);
@@ -195,9 +181,6 @@ void WrappedGlyphFont::DrawNameTag(RenderDevice* device, Camera* camera, Vec3* p
 // assignments. Keep all four colour stores before the normals, u2 stores before v2, and `if (count > 0) for (...)`
 // around the loop. Draws a wide string as camera-facing glyph quads (a player's name tag), one DrawQuad per glyph.
 // History: analysis/history/text_renderer_name_tag.md
-// 2026-12-22 (iteration 288): position is a Vec3* and the cursor a plain copy of it. Previous lines (commit 616d4ef):
-// `void WrappedGlyphFont::DrawNameTagWide(RenderDevice* device, Camera* camera, Vec3Slot* position,` and
-// `    Vec3 cursor = *(const Vec3*)position; // Vec3Slot has the layout of Vec3`.
 void WrappedGlyphFont::DrawNameTagWide(RenderDevice* device, Camera* camera, Vec3* position,
                                        const unsigned short* text, float scale)
 {
@@ -214,7 +197,6 @@ void WrappedGlyphFont::DrawNameTagWide(RenderDevice* device, Camera* camera, Vec
     Vec3 cursor = *position;
     cursor -= *right * (width * 0.5f);
     cursor += *up * (height * 0.5f);
-    // 2026-12-15 (iteration 238): was `const BYTE* argb = (const BYTE*)&color;` and argb[2] / argb[1] / argb[0] (color is Color).
     sprite.emissive.v[0] = color.r * (1.0f / 255.0f);
     sprite.emissive.v[1] = color.g * (1.0f / 255.0f);
     sprite.emissive.v[2] = color.b * (1.0f / 255.0f);
@@ -350,9 +332,6 @@ Vec2 WrappedGlyphFont::Measure(const unsigned short* text, float sx, float sy)
     return size;
 }
 
-// 2026-12-24 (iteration 348): QuadPoints was the SpriteQuad: its cleanup calls the one destructor 0x4a94c0. Previous lines: commit 136fa465.
-
-
 unsigned short g_wrappedText[4096];  // 0x577bcc
 
 // FUNCTION: RALLYTROPHY 0x4aa690
@@ -445,14 +424,11 @@ void WrappedGlyphFont::Load(const char* name)
     delete f;
 }
 
-// 2026-12-25 (iteration 361): BoxWorldPoint is gone, nothing called it (same bytes). Previous lines: commit a957b479.
-
-// 2026-12-24: 0x579bd0, where the last printed line ended (unscaled x, base y; read by GetDefaultPoint 0x439080, which declares
-// it as DAT_00579bd0). The original guards its destructor, which VC6 does for static data members; the class name is ours.
+// 0x579bd0, where the last printed line ended (unscaled x, base y; read by GetDefaultPoint 0x439080). The original guards its
+// destructor, which VC6 does for static data members; the class name is ours.
 // The member is kept out of include/glyph_font.h: a static member there renumbers the _$E symbols of every includer.
-// 2026-12-24: the _$E block is the initialiser of the static member (wrapper 0x4aabc0, ctor thunk 0x4aabd0, atexit
-// registration 0x4aabf0, guarded empty destructor 0x4aac00); the hand-written FUN_004aabd0 / FUN_004aabf0 are gone.
-// Previous lines: commit 0d22901a.
+// The _$E block is the initialiser of the static member (wrapper 0x4aabc0, ctor thunk 0x4aabd0, atexit registration 0x4aabf0,
+// guarded empty destructor 0x4aac00).
 Vec2 FontPen::end(0.0f, 0.0f);
 
 // FUNCTION: RALLYTROPHY 0x4aabc0

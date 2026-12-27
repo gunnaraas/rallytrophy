@@ -1,6 +1,5 @@
 /* SpringFollower (0x46d720-0x46d7f8): a 0x1c-byte spring/damper that follows an offset between two limits.
  * Embedded twice in Car (+0x1f30, +0x1f4c). Map: analysis/range-46a8a0.md section 5. */
-// Formerly include/unk_46d720.h.
 #ifndef SPRING_FOLLOWER_H
 #define SPRING_FOLLOWER_H
 

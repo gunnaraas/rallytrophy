@@ -24,7 +24,8 @@ every rung; creativity goes into how the C++ is written and built, never into dr
 
 ## History notes
 Since 2026-12-27 (user's decision) old code is not kept in the source: no `#if 0` blocks, git has it. A replaced form is
-named by its commit where that helps ("Previous lines: commit X").
+named by its commit in the commit message or NOTES, not in the source. Comments describe the code as it is: no dates, iterations or
+old names. Dated lines stay for `// fakematch:`, `// asm-kept:`, open leads, and the attempts on a function that is not exact yet.
 
 Notes on NONMATCHING functions stay in the source (agents read them to avoid repeats). When a function becomes exact,
 its attempt history moves verbatim to `analysis/history/<file>.md` under its address at merge time, and the source keeps
@@ -125,8 +126,8 @@ bytes at the original size. At least 25 NEW compile cycles per function unless i
 attempts in the notes do not count, and "every variant gave the same diff" is a reason to change the structure
 (helpers, types, context, permuter), not to report early.
 
-Rules: typed C++ only; no new raw offsets or `__asm`; behaviour unchanged; keep every history note and append one
-dated line with what you tried. Steering-only code (`volatile`, dummy copies, aliases) needs `// fakematch:` and is
+Rules: typed C++ only; no new raw offsets or `__asm`; behaviour unchanged; on a function that is not exact yet, keep its history notes and
+append one dated line with what you tried. Steering-only code (`volatile`, dummy copies, aliases) needs `// fakematch:` and is
 allowed only if the function becomes exact. If exact, change the marker to `// FUNCTION: RALLYTROPHY 0x...`.
 The file must end `DIFF 0 / COMPILE FAILED 0`; if you edit a header, rerun every src file that includes it.
 For tier 4 (readability), every function in the file must stay exact.

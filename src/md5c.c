@@ -62,8 +62,6 @@ void MD5Final(unsigned char digest[16], MD5_CTX* context)
     MD5_memset(context, 0, sizeof(*context));
 }
 
-// 2026-12-24 (units): from here on the former src/md5_transform.c, the same object of the original (no ctype guard between them).
-
 void Decode(UINT4* output, const unsigned char* input, unsigned int length);
 #define F(x,y,z) (((x) & (y)) | ((~(x)) & (z)))
 #define ROTATE_LEFT(x,n) (((x) << (n)) | ((x) >> (32-(n))))

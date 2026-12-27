@@ -1,6 +1,3 @@
-// 2026-12-14 (iteration 174): merged unk_418570.cpp (TriNode 0x418570..0x4186e0) back in. Evidence: BoundsNode (0x4182e0 ctor, 0x418300 dtor, 0x418430) and TriNode are one class: unk_418570.h declares TriNode::Init/Free/Fit2 at exactly these addresses, TriNode::Ctor 0x4186b0/Dtor 0x4186c0 call them (call sites 0x4186b3/0x4186d1) and FitAll 0x418570 calls Fit2; one segment 0x4182d1..0x418750.
-// Formerly src/unk_4182e0.cpp.
-// 2026-12-14 (iteration 173): segment 0x4182d1..0x418750 (same TU as TriNode in unk_418570.cpp, pair 0x418750 area); kept apart.
 #include "animal_path.h"
 #include <string>
 #include <stdlib.h>
@@ -13,13 +10,10 @@
 // 0x417540: per-player update of the roaming animal (picks a path record near the player, walks it, drops a hit sphere).
 #include "animal_trace.h"
 #include "x87_cross.h"
-// Collision triangle tree and sphere-query collector (0x418570-0x419be0).
-// 2026-12-14 (iteration 173): segment 0x4182d1..0x418750 only (TriNode); TriCollector/SweepQuery moved to unk_418760.cpp.
-// BoundsNode (0x4182e0..0x418430), split off stage_animals.cpp.
+// Collision triangle tree (BoundsNode, 0x4182e0..0x418430, and BoundsTree, 0x418570..0x4186e0).
 int g_minSplitTriangles = 5;  // 0x4f6048
 
 extern Tri* g_walkTriangles;  // 0x508500
-// 2026-12-15 (iteration 230): V3Diff was declared and never used here (its Sub is Vec3::operator- 0x414330).
 
 // FUNCTION: RALLYTROPHY 0x4182e0
 BoundsNode::BoundsNode()
@@ -31,8 +25,7 @@ BoundsNode::BoundsNode()
 }
 
 // FUNCTION: RALLYTROPHY 0x418300
-// The empty-destructor local shifts the unwind state of the child deletes to 1, as in the original.
-// 2026-12-15 (iteration 219): no local any more: the unwind states 0/1 are the min / max members (ScenePoint), see include/unk_416f30.h.
+// The unwind states 0/1 of the child deletes are the min / max members.
 BoundsNode::~BoundsNode()
 {
     if (left)
@@ -157,7 +150,7 @@ void BoundsNode::FitBox(const ColModel* m)
     }
 }
 
-// 2026-12-24 (iteration 340): the original wrote a constructor and a destructor (their users are new and delete expressions, 0x41b730 and 0x41b190).
+// The original wrote a constructor and a destructor (their users are new and delete expressions, 0x41b730 and 0x41b190).
 // FUNCTION: RALLYTROPHY 0x4186b0
 BoundsTree::BoundsTree()
 {

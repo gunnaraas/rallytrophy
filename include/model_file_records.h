@@ -1,6 +1,5 @@
 #ifndef MODEL_FILE_RECORDS_H
 #define MODEL_FILE_RECORDS_H
-// Formerly include/unk_4af230.h.
 #include "rallytrophy.h"
 #include "scene_object.h"
 #include <string>
@@ -13,8 +12,8 @@ struct ModelNamedValue {
     std::string name;
     unsigned int value;
 };
-// 2026-12-24 (iteration 340): the record holds a std::string, Vec3s and a SceneTransform: their constructors are the inline sites that
-// make its own constructor call _Tidy (the stand-in ModelRecordString: commit 14e29c31).
+// The record holds a std::string, Vec3s and a SceneTransform: their constructors are the inline sites that
+// make its own constructor call _Tidy.
 struct ModelPartRecord {
     ModelPartRecord();
     std::string name;

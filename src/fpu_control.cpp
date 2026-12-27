@@ -1,7 +1,5 @@
 // x87 control-word helpers and FastMathTables (0x4a7d30..0x4a7dc0).
-// Formerly src/unk_4a7d30.cpp.
-// 2026-12-14 (iteration 173): split from model_triangle_cache.cpp: one TU per ctype<wchar_t>::id pair segment of 0x4a65b1..0x4aac40;
-// this TU ends with the pair at 0x4a7f00 (tools/tu/boundary_map.py). History: analysis/history/model_triangle_cache.md
+// One TU per ctype<wchar_t>::id pair segment of 0x4a65b1..0x4aac40; this one ends with the pair at 0x4a7f00 (tools/tu/boundary_map.py). History: analysis/history/model_triangle_cache.md
 #define LOADING_SCREEN_FULL_LAYOUT
 #define SPRITE_EH_LAYOUT
 #include <math.h>
@@ -15,8 +13,7 @@
 
 // Mantissa lookup tables for fast reciprocal and reciprocal-square-root approximations. Index = top 12
 // mantissa bits (bit 11 selects the exponent parity for the square-root tables).
-// 2026-12-24 (iteration 345): the definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
-// from the last to the first. Previous lines: commit e4b59d99.
+// Defined without initialiser in the original's order: with a precompiled header the compiler lays them out from the last to the first.
 static unsigned int g_fpuControlSaved;
 static unsigned short g_savedFpuControlWord;
 unsigned int g_reciprocalSqrtTable[4096]; // 1 / sqrt(x): exponent delta | mantissa [0x573bc0]
@@ -45,7 +42,7 @@ unsigned short __stdcall SaveFpuControlWord(void)
     unsigned short forced;
     __asm fstcw control
     // Force 24-bit precision (bits 8-9 cleared, 0x3f exception masks set) and round-to-nearest (bits 10-11 cleared).
-    // 2026-12-24 (iteration 348): "64-bit" is wrong: bits 8-9 = 00 is 24-bit precision (11 would be 64-bit). docs/behaviour/determinism.md.
+    // See docs/behaviour/determinism.md.
     if ((control & 0x300) || (control & 0x3f) != 0x3f || (control & 0xc00)) {
         __asm {
             mov ax, control

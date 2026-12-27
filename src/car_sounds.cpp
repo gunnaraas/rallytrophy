@@ -1,6 +1,5 @@
 // Car sounds (0x4666a0-0x46871f, stub 0x4686f0). Map: analysis/range-4666a0.md section 2.
-// Formerly src/unk_4666a0.cpp.
-#include "stage.h"             // 2026-12-24 (iteration 336): the Stage (was the SoundStage view)
+#include "stage.h"             // Stage
 #include "car.h"
 #include "race.h"
 #include "net_session.h"
@@ -12,7 +11,6 @@
 #include <stdlib.h>
 #include <stddef.h>
 
-// 2026-12-25 (iteration 357): private to this file; was in include/car_sounds.h. Previous lines: commit 6ddca828.
 // The body velocity with the second speed sound's length: (y*y + z*z) + x*x.
 // LEAD (2026-12-25, iteration 355): Vec3::Length() here is 6 of 4039 bytes off in Car::UpdateSounds (the order of the sum).
 struct SoundVelocity : Vec3 {
@@ -24,11 +22,8 @@ float SoundRangeFade(float x, const SoundRange* r, float fade, int lowSide, int 
 float SoundVolumeCurve(float x, const SampleHolder* c);   // 0x4684b0
 float SoundPitchCurve(float x, const SampleHolder* c);   // 0x468500
 
-// 2026-12-24 (iteration 345): a constant of this file (the literal 1 / 256 is at 0x4e16f8). Previous lines: commit e4b59d99.
+// A constant of this file (the literal 1 / 256 is at 0x4e16f8).
 static const float kFadeStep = 1.0f / 256.0f;  // 0x4e1e98
-
-// The Car as the sound update sees it: the drivetrain at +0xdb8 (CarSoundView has no member there).
-// 2026-12-15 (iteration 199): CarSoundView::drive (unk_4666a0.h) is that member now; the CarDriveView struct is gone.
 
 // Keys of the car Sounds.ini (0x4fdba0, 25 entries).
 ConfigKey SoundKeys[25] = {
@@ -93,7 +88,6 @@ static inline void InitCrash(Car* car, int k, unsigned priority)
 }
 
 // FUNCTION: RALLYTROPHY 0x4666a0
-// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 // Exact, no steering: the slot/crash sources are set up through InitSlot/InitCrash with an int index, which makes
 // VC6 interleave the is3D/loop byte stores with the SetRange argument pushes as the original does (a constant
 // element address or a pointer local sinks them below the pushes).
@@ -177,7 +171,6 @@ void Car::InitSounds(const std::string& dir)
 }
 
 // FUNCTION: RALLYTROPHY 0x466fe0
-// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 void Car::ReleaseSounds()
 {
     StopSounds();
@@ -200,7 +193,6 @@ void Car::ReleaseSounds()
 }
 
 // FUNCTION: RALLYTROPHY 0x4670c0
-// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 void Car::StartSounds()
 {
     int i;
@@ -255,7 +247,6 @@ void Car::StartSounds()
 }
 
 // FUNCTION: RALLYTROPHY 0x4672c0
-// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 void Car::StopSounds()
 {
     int i;
@@ -291,8 +282,6 @@ void Car::StopSounds()
     }
 }
 
-// 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h; the old comment line follows.
-// Float to int with the x87 default rounding (inline assembler, as in the original).
 #include "float_to_int.h"
 
 // Transforms *point by the rotation *matrix (rows 0x10 apart) and adds *trans into *result.
@@ -380,7 +369,6 @@ void Car::StopSounds()
     }
 
 // FUNCTION: RALLYTROPHY 0x467440
-// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 // Car::UpdateSounds(dt): per-frame update of the speech/crash one-shots, the engine and exhaust layers and the surface loops.
 // Exact: viewOffset is a float read twice in the cockpit branch, the second speed uses SoundVelocity::LengthYZX
 // ((y*y + z*z) + x*x as a member, z read before the pointer add), the averages overwrite the sums, the world
@@ -591,7 +579,6 @@ void Car::UpdateSounds(int dt)
             Wheel* w = &wheel[i];
             if (w->active) {
                 sum68 += w->lonSlipRatio;
-                // 2026-12-24 (iteration 344): the three slips through accessors of the wheel (were members in parentheses). Previous lines: commit fe3d8011.
                 sum64 += w->GetSlipAngle();
                 sum6c += w->GetLonSlipSpeed();
                 sum70 += w->GetLatSlipSpeed();
@@ -660,10 +647,7 @@ float SoundPitchCurve(float x, const SampleHolder* c)
     return c->pitchMinMax.x;
 }
 
-// 2026-12-25 (iteration 361): LengthSquared is gone, Vec3::SquaredLength() (same bytes). Previous lines: commit a957b479.
-
 // FUNCTION: RALLYTROPHY 0x468550
-// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 void Car::UpdateSurfaceSound()
 {
     int i;

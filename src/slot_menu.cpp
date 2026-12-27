@@ -1,6 +1,5 @@
 // SlotMenu (0x44ea60-0x450edf): the eight-slot list screen. Map: analysis/range-44ea60.md; classes in
 // include/slot_menu.h.
-// Formerly src/unk_44ea60.cpp.
 // Work groups: A (lifecycle, Setup, Run, BuildRects: prefix A_), B (RefreshSlots, DrawCaret, Draw), C (Frame: prefix C_),
 // D (DrawField: prefix SMD_).
 #include <string>
@@ -29,26 +28,21 @@
 #include <vector>
 
 // ---- Group A ----
-// A 2D point whose copy constructor is out of line (0x424300).
-// The HUD rectangle as BuildRects calls it: constructor 0x4390a0 out of line.
 
 // Layout constants of the 1024x768 design space (kept as named constants: the original does not fold them).
-// 2026-12-24 (iteration 345): the constants of this file in the order the original has them in .rdata (0x4e19d4..0x4e19f8). Previous lines: commit e4b59d99.
+// In the order the original has them in .rdata (0x4e19d4..0x4e19f8).
 static const float kFirstRowY = 262.0f;       // first row (0x4e19d4)
 static const float kRowStep = 42.0f;      // row pitch (0x4e19d8)
-static const float kTitleX = 54.0f;     // Slot3 header text x (its own constant at 0x4e19dc)
-static const float kTitleY = 142.0f;    // Slot3 header text y (0x4e19e0)
+static const float kTitleX = 54.0f;     // header text x (its own constant at 0x4e19dc)
+static const float kTitleY = 142.0f;    // header text y (0x4e19e0)
 static const float kBackY = 610.0f;     // back text y (0x4e19e4)
 static const float kTextX = 54.0f;       // title and back text x (0x4e19e8)
 static const float kSlotX = 485.0f;      // slot column x (0x4e19ec)
-static const float kRecordX = 485.0f;    // the record text's column x, a constant of its own beside the slots' (iteration 345) (0x4e19f0)
+static const float kRecordX = 485.0f;    // the record text's column x, a constant of its own beside the slots' (0x4e19f0)
 static const float kRecordRight = 908.0f;    // right-aligned record text x (0x4e19f4)
 static const float kSlotY = 260.0f;      // slot rows y
-// A_MARGIN (20.0f) is the pooled literal 0x4e1654 in the original: written as the literal (iteration 188).
-// A_TITLEW (420.0f) is the pooled literal 0x4e16a0 in the original: written as the literal (iteration 188).
-// A_BACKW (200.0f) is the pooled literal 0x4e1648 in the original: written as the literal (iteration 187).
-// A_SLOTW (430.0f) is the pooled literal 0x4e169c in the original: written as the literal (iteration 188).
-// A_BACKMARGIN (10.0f) is the pooled literal 0x4e1330 in the original: written as the literal (iteration 188).
+// The pooled literals 20.0 (0x4e1654, margin), 420.0 (0x4e16a0, title width), 200.0 (0x4e1648, back width), 430.0 (0x4e169c, slot
+// width) and 10.0 (0x4e1330, back margin) are written as literals where used.
 
 // FUNCTION: RALLYTROPHY 0x44ea60
 SlotMenu::SlotMenu()
@@ -104,29 +98,12 @@ int SlotMenu::Run(Game* game)
 }
 
 // ---- Group C: Frame ----
-// 2026-12-24 (iteration 341): C_Device was the RenderDevice (m_textInput, m_charCount). Previous lines: commit 14e29c31.
-// The game object's confirmation dialog (0x436250), and the profile object at +0x2dcc.
-// 2026-12-15 (iteration 204): C_Game is gone: Game::FUN_00436250 (include/unk_4303e0.h).
-// class C_Game : public MenuGame {
-// public:
-//     int FUN_00436250(MenuScreen* screen);
-// };
-// 2026-12-24 (iteration 340): C_Profile was the SaveGame (include/unk_44d260.h). Previous lines: commit a8c87605.
-// 2026-12-24 (iteration 348): C_WarpPoint was the Vec2 (its constructor and empty destructor). Previous lines: commit 136fa465.
-
-// 2026-12-24 (iteration 340): the std::string stand-in C_Str (hand-expanded assign, erase, resize and append) is gone: std::string with the
-// accessors of include/input_state.h gives the original's calls. Previous lines: commit 1742f9c1.
-// File-local view of the Game object (DAT_0056b0c8) at the heap object pointer +0x2dcc (Game::save in game.h
-// is an untyped GameSave there; this module sees it as the profile / slot store).
-// The pointer at Game+0x2dcc (MenuGame::save, a SaveGame in the header) is the profile / slot store here.
+// The pointer at Game+0x2dcc (Game::save, an untyped GameSave in game.h) is the profile / slot store here.
 #ifdef RT_LAYOUT_CHECKS
 typedef char AssertMenuGameSave[offsetof(Game, save) == 0x2dcc ? 1 : -1];
 #endif
 
 // FUNCTION: RALLYTROPHY 0x44ed90
-// 2026-12-24 (iteration 348): with the inline getters of UIRect (include/menu_screen.h) the label texts are plain `.text` everywhere and the mouse warp is a
-// Vec2 temporary, as in the other menus; the GetText accessor and its fakematch are gone. Previous lines: commit 136fa465.
-// 2026-12-22 (iteration 302): exact with `len = n; ptr[len]` in EosInline (gone since 2026-12-24 with the stand-in).
 // original: FUN_0044ed90
 // History: analysis/history/slot_menu.md
 int SlotMenu::Frame()
@@ -162,7 +139,7 @@ int SlotMenu::Frame()
                 m_selected = hit;
             }
         }
-        if (!g_renderDevice->m_active) { // 2026-12-24 (iteration 344): was `== 0`, tuned while `allowed` below was a literal
+        if (!g_renderDevice->m_active) {
             wait = (int)g_renderDevice;
             continue;
         }
@@ -192,7 +169,6 @@ int SlotMenu::Frame()
                            (m_items[2]->GetBottomRight().x - m_items[2]->GetTopLeft().x) * 0.5f;
                 float cy = m_items[2]->GetTopLeft().y +
                            (m_items[2]->GetBottomRight().y - m_items[2]->GetTopLeft().y) * 0.5f;
-                // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
                 g_mouseInput->SetPosition(&Vec2(cx * sx, cy * sy));
             } else if (m_selected >= 2 && m_selected <= 9) {
                 if (editing) {
@@ -253,16 +229,13 @@ int SlotMenu::Frame()
                        (m_items[m_selected]->GetBottomRight().x - m_items[m_selected]->GetTopLeft().x) * 0.5f;
             float cy = m_items[m_selected]->GetTopLeft().y +
                        (m_items[m_selected]->GetBottomRight().y - m_items[m_selected]->GetTopLeft().y) * 0.5f;
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             g_mouseInput->SetPosition(&Vec2(cx * sx, cy * sy));
         }
         if (GetLeftPressed()) {
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             if (m_items[1]->Contains(*g_mouseInput->GetPosition())) {
                 done = 1;
                 continue;
             }
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             if (m_items[0]->Contains(*g_mouseInput->GetPosition())) {
                 m_game->Play(1);
                 m_selected = 2;
@@ -270,7 +243,6 @@ int SlotMenu::Frame()
                            (m_items[2]->GetBottomRight().x - m_items[2]->GetTopLeft().x) * 0.5f;
                 float cy = m_items[2]->GetTopLeft().y +
                            (m_items[2]->GetBottomRight().y - m_items[2]->GetTopLeft().y) * 0.5f;
-                // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
                 g_mouseInput->SetPosition(&Vec2(cx * sx, cy * sy));
             }
             hit = HitTest(mouse, 2, 9);
@@ -310,7 +282,7 @@ int SlotMenu::Frame()
                     labels[m_selected].text.resize(n);
                 }
             }
-            // 2026-12-24 (iteration 344): 0x4e19f8, in .rdata: a constant array, as in RaceMode (src/unk_4856e0.cpp). Previous lines: commit ae1c7ca7.
+            // 0x4e19f8 is in .rdata: a constant array, as in RaceMode (src/race_mode.cpp).
             static const char allowed[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ\305\304\326abcdefghijklmnopqrstuvwxyz\345\344\366\334\374"
                                           "0123456789!%&/()=-+* ";
             for (unsigned i = 0; i < strlen(allowed); i++) {
@@ -340,8 +312,7 @@ int SlotMenu::Frame()
 }
 
 // original: FUN_0044fad0 (thiscall; creates the ten hit rectangles)
-// 2026-12-14 (iteration 187, reloccheck): right edges are width + left (the original's fld/fadd operand order); the back
-// rect uses the pooled literal 200.0 (0x4e1648), so A_BACKW is unused.
+// Right edges are width + left (the original's fld/fadd operand order); the back rect uses the pooled literal 200.0 (0x4e1648).
 // FUNCTION: RALLYTROPHY 0x44fad0
 void SlotMenu::BuildRects()
 {
@@ -371,8 +342,6 @@ void SlotMenu::BuildRects()
         m_items.push_back(rect);
     }
 }
-
-// 2026-12-24 (iteration 340): SMD_Str (a std::string stand-in) is retired: std::string, exact with the accessors of the record and SetColorObj as inline sites. Previous lines: commit 1a8123d8.
 
 // original: FUN_0044fd30
 // FUNCTION: RALLYTROPHY 0x44fd30
@@ -473,7 +442,7 @@ void SlotMenu::DrawField(int k)
 void SlotMenu::RefreshSlots()
 {
     for (int i = 0; i < 8; i++) {
-        m_game->save->GetSlotInfo(i, &records[i]); // 2026-12-15 (iteration 239): SaveGame::GetSlotInfo (was through the SlotStore view)
+        m_game->save->GetSlotInfo(i, &records[i]);
         if (records[i].kind) {
             labels[i + 2].text = records[i].name;
         } else {
@@ -500,17 +469,17 @@ void SlotMenu::DrawCaret(RenderDevice* device, float x, float y, Color color)
     pos[3].y = pos[2].y = g_screenScale.y * 24.0f + y;
     pos[3].x = x;
     device->SetMaterial((Sprite*)material);
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)device)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
     device->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
 }
 
-// 2026-12-14 (iteration 187, reloccheck): the title x is its own 54.0 constant (A_TITLEX, 0x4e19dc), not A_LEFT.
 // FUNCTION: RALLYTROPHY 0x450be0
 // original: FUN_00450be0 (vtable slot 3, Draw)
 // The caret's skip is `goto next` (label at body end), not `continue`: keeps i in ebp; caret uses the `ly` local.
-// Title position goes through named constants (A_LEFT, A_TITLEY): the original loads the constant before the scale.
+// Title position goes through named constants (the title x has its own, kTitleX at 0x4e19dc): the original loads the
+// constant before the scale.
 // History: analysis/history/slot_menu.md
-// 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1) (previous line `void SlotMenu::Slot3(int skipPresent)`: commit bf7c959).
+// MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit
+// draws the screen under its box with 1).
 void SlotMenu::Draw(int skipPresent)
 {
     Game* game = m_game;
@@ -558,9 +527,7 @@ void SlotMenu::Draw(int skipPresent)
         if (m_selected > 1) {
             DrawField(m_selected - 2);
         }
-        // 2026-12-15 (iteration 241): was `((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, 1, 1, 1, 1, -1.0f);` (DAT_0056b0c8 is the Game; the view cast is gone).
         g_game->DrawMenuFrame(1, 1, 1, 1, 1, -1.0f);
-        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
         DrawCursor(*g_mouseInput->GetPosition());
         g_renderDevice->EndScene();
         if (skipPresent != 1) {
@@ -577,7 +544,7 @@ void SlotMenu::Draw(int skipPresent)
 // FUNCTION: RALLYTROPHY 0x450ed0
 // SYMBOL: _$E33
 
-// The linker folded this copy with RaceOptionsMenu::Release 0x43ff80 (2026-12-24, iteration 340).
+// The linker folded this copy with RaceOptionsMenu::Release 0x43ff80.
 void SlotMenu::Release()
 {
     if (m_state) {

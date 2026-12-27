@@ -1,9 +1,7 @@
 /* Network race mode (0x481390-0x4843df): the race-mode class used for
  * network games (vtable 0x4e2440). It derives from the race-mode base class
  * of the module at 0x485bb0 (ctor) / 0x485da0 (dtor), whose layout is only
- * known as far as this module uses it. Only src/net_race.cpp includes
- * this header. */
-// Formerly include/unk_481390.h.
+ * known as far as this module uses it. */
 #ifndef RACE_H
 #define RACE_H
 
@@ -14,11 +12,8 @@
 #include <math.h>
 #include <string.h>
 
-// A car's rigid body (only the vectors this module passes on). The full class is in include/car_body.h; the TU of
-// the body code (src/car_body.cpp) defines CARBODY_FULL_LAYOUT first, as the Stage TUs do with STAGE_FULL_LAYOUT.
-// A car's rigid body: one definition, include/car_body.h (2026-12-14, iteration 178; was a partial view hidden by CARBODY_FULL_LAYOUT; the two lines above describe that earlier state).
 #include "car_body.h"
-#include "vec3.h" // 2026-12-15 (iteration 231): before Obstacle / AIDriver, whose unk0 / unkd4 are Vec3 members (the include further down is the same guarded file)
+#include "vec3.h" // before Obstacle / AIDriver, which have Vec3 members
 int BoxesOverlap(float* a0, float* b0, float* a1, float* b1, float* a2, float* b2); // boxes overlap
 
 class Stage;
@@ -30,9 +25,9 @@ class Player;
 class PlayerSample;
 class AiPath;
 class Vec3;
-// 2026-12-21 (iteration 284): Vec3Slot stays a class of its own beside Vec3 (include/vec3.h): the same x / y / z layout and empty
-// ctor / dtor, but it carries Spline (0x4a7f30, the AI driver's spline parameter block unk134) and no operators or user copy
-// constructor. The AI driver's other vectors (AIDriver, Obstacle, AiSegment::control) are Vec3 now.
+// Vec3Slot stays a class of its own beside Vec3 (include/vec3.h): the same x / y / z layout and empty
+// ctor / dtor, but it carries Spline (0x4a7f30, the AI driver's spline parameter block splineParams) and no operators or user copy
+// constructor. The AI driver's other vectors (AIDriver, Obstacle, AiSegment::control) are Vec3.
 class Vec3Slot {
 public:
     Vec3Slot() {}
@@ -45,9 +40,8 @@ public:
 };
 
 // One tracked obstacle (another car) of the AI driver, 0xbc bytes (ctor 0x49b960, dtor 0x49b9b0;
-// both compiler generated: the unwind tables list Vec3Slot members at 0x00, 0x28, 0x34, 0x40, 0x4c). See analysis/range-49b630.md section 2.
+// both compiler generated: the unwind tables list vector members at 0x00, 0x28, 0x34, 0x40, 0x4c). See analysis/range-49b630.md section 2.
 struct Obstacle {
-    // 2026-12-15 (iteration 231): unk0 is a Vec3 (position of the other car); was `Vec3Slot unk0;`
     Vec3 position;                     // 0x00
     BYTE unkc[0x14 - 0x0c];
     int valid;                         // 0x14: 1 = tracked this tick (FUN_0049ffa0)
@@ -55,14 +49,11 @@ struct Obstacle {
     int leftDone;                      // 0x1c: left-hand pass already steered around (0x4a0420); cleared by FUN_0049ffa0
     int rightDone;                     // 0x20: right-hand pass already steered around
     int side;                          // 0x24: 1 = in path, 2 = left, 3 = right of the lateral axis
-    // 2026-12-21 (iteration 284): the obstacle's vectors are Vec3 (as unk0; the empty ctor / dtor give the same code and EH data), the corner
-    // casts retired. Previous line (commit f1e7bcc): `Vec3Slot unk28, unk34, unk40, unk4c; // 0x28, 0x34, 0x40, 0x4c` / `BYTE unk58[0x5c -
-    // 0x58];` / `Vec3Slot corners[8];               // 0x5c`.
     Vec3 unk28, unk34, velocity, forward; // 0x28, 0x34, 0x40, 0x4c
     BYTE unk58[0x5c - 0x58];
     Vec3 corners[8];                   // 0x5c
 };
-// The computer-driver of a Player (formerly PlayerSound), 0x574 bytes, owned by Player::ai (0x1a80).
+// The computer-driver of a Player, 0x574 bytes, owned by Player::ai (0x1a80).
 // Members of Vec3 type carry an empty ctor/dtor; their offsets come from the EH unwind tables.
 class AIDriver {
 public:
@@ -84,7 +75,6 @@ public:
     float DistanceToSegment(Vec3* point, class AiSegment* segment);
     float ProportionalSteer(float unused);
     void UpdateStuck();
-    // 2026-12-18 (iteration 268): FUN_0049f1f0 is CanOvertake (previous line `int FUN_0049f1f0(Player* other);`: commit fcea41e).
     int CanOvertake(Player* other);  // 0x49f1f0: 1 if own v^2*2.5 > other v^2 (1.5: local, <12 m); sets overtakeFactor
     void UpdateTractionLimits();
     void UpdateStuckState(float dt);
@@ -92,8 +82,6 @@ public:
     // Defined in the other parts of the AI driver module.
     float UpdatePathTarget();
     void UpdatePedals();
-    // 2026-12-18 (iteration 271): FUN_0049d970 is UpdateLookAheadTarget and FUN_0049e3d0 UpdatePredictedTarget (previous lines
-    // `float FUN_0049d970();` / `float FUN_0049e3d0();`: commit da8e196). Evidence at the definitions (src/unk_49b8e0.cpp).
     float UpdateLookAheadTarget();     // 0x49d970: target (5..36 by speed) + one spline piece ahead on the line; sets steerOffset
     float UpdatePredictedTarget();     // 0x49e3d0: line target 1.43 s ahead (speed <= 15); sets toPathPoint, predictedHalfWidth
     void CheckObstacles();
@@ -112,25 +100,22 @@ public:
     float predictedHalfWidth;          // 0x24: node-interpolated value
     float segmentPos;                  // 0x28
     float predictedSegmentPos;         // 0x2c: position along the current segment (0..1)
-    // 2026-12-25 (iteration 355): minus the cosine of the angle between the racing line and the other vector of UpdatePathTarget; written there only.
+    // Minus the cosine of the angle between the racing line and the other vector of UpdatePathTarget; written there only.
     float unk30;                       // 0x30
     float steerOffset;                 // 0x34: steering offset
     BYTE unk38[0x3c - 0x38];
-    // 2026-12-21 (iteration 284): the path vectors are Vec3 (the AI code reads them through Vec3's operators; Vec3Slot is kept for
-    // unk134, the spline parameter block whose Spline is 0x4a7f30). Previous line (commit f1e7bcc):
-    // `Vec3Slot unk3c, unk48, unk54, unk60, unk6c; // 0x3c..0x78`.
     Vec3 racingLinePoint, steerTarget, pathDirection, targetDirection, unk6c; // 0x3c..0x78 [0x48, 0x54, 0x60]
     float racingLineOffset;            // 0x78
     float pathOffset;                  // 0x7c: interpolated offset (FUN_0049c130)
     float GetTargetLineOffset() const { return targetLineOffset; }
     float targetLineOffset;            // 0x80: sideways offset of the racing line at the look-ahead / predicted point
-    // 2026-12-25 (iteration 355): unk0, unk84, unk174, unk178, unk560, unk168, unkf4 and unkfc are only cleared by the constructor and the reset, never read.
+    // unk0, unk84, unk174, unk178, unk560, unk168, unkf4 and unkfc are only cleared by the constructor and the reset, never read.
     int unk84;                         // 0x84
     float startOffset;                 // 0x88: -1000.0 after a reset
     BYTE unk8c[0x90 - 0x8c];
-    // 2026-12-25 (iteration 355): set to 1 by ObstacleDistance, never read.
+    // Set to 1 by ObstacleDistance, never read.
     float unk90;                       // 0x90
-    // 2026-12-25 (iteration 355): unk98 is always 0: ClearTick clears it and nothing else writes it, so the two terms that read it (added to the brake, divisor of the throttle) do nothing. unk94 is only cleared.
+    // unk98 is always 0: ClearTick clears it and nothing else writes it, so the two terms that read it (added to the brake, divisor of the throttle) do nothing. unk94 is only cleared.
     float unk94, unk98, overtakeFactor, predictedOvershoot; // 0x94: cleared every tick [0x9c, 0xa0]
     BYTE unka4[0xa8 - 0xa4];
     float throttle;                    // 0xa8
@@ -139,49 +124,41 @@ public:
     float wheelSpin, wheelLock;        // 0xb4 [0xb8]
     int obstacleAhead, splinePhase;    // 0xbc [0xc0]
     int splineParam;                   // 0xc4
-    // 2026-12-15 (iteration 231): unkd4 is a Vec3 (lateral axis); was `Vec3Slot unkc8, unkd4;`
-    // 2026-12-21 (iteration 284): unkc8 and forward are Vec3 as unkd4. Previous lines (commit f1e7bcc): `Vec3Slot unkc8;`,
-    // `Vec3Slot forward;` (same comments).
     Vec3 toRacingLine;                 // 0xc8
     Vec3 toPathPoint;                  // 0xd4
     Vec3 forward;                      // 0xe0: normalised heading of the car (y = 0)
-    // 2026-12-24 (iteration 341): a float (was int). Previous lines: commit a8c87605.
     float curve;                       // 0xec
-    // 2026-12-25 (iteration 355): nothing writes it; only the slow-down at the end of the path update reads it (above 1: unk98 on the brake; 1: on the throttle).
+    // Nothing writes it; only the slow-down at the end of the path update reads it (above 1: unk98 on the brake; 1: on the throttle).
     int unkf0;                         // 0xf0
     int unkf4;                         // 0xf4
     BYTE unkf8[0xfc - 0xf8];
     int unkfc;                         // 0xfc
-    // 2026-12-25 (iteration 355): only cleared every tick.
+    // Only cleared every tick.
     int unk100;                        // 0x100
     int scanIndex;                     // 0x104: opponent index of the scan
-    // 2026-12-25 (iteration 355): goes down by 1 every tick, unk10c is 1 after a reset and 0 after the first tick; nothing else reads them.
+    // Goes down by 1 every tick, unk10c is 1 after a reset and 0 after the first tick; nothing else reads them.
     int unk108;                        // 0x108: counter
     int unk10c;                        // 0x10c
     float avoidSteer;                  // 0x110
     int inStartPhase;                  // 0x114
     float lastDt;                      // 0x118: dt of the last update
     float startBlend;                  // 0x11c
-    // 2026-12-25 (iteration 355): 1.0 every tick, never read.
+    // 1.0 every tick, never read.
     float unk120;                      // 0x120
     float steerWander, throttleWander, steerWanderTarget, throttleWanderTarget; // 0x124: steering wander [0x128, 0x12c, 0x130]
-    // 2026-12-21 (iteration 284): unk140 / unk14c (the target and look-ahead points) are Vec3; unk134 stays the Vec3Slot spline
-    // parameter block (x, y, z = t, t^2, t^3; Vec3Slot::Spline 0x4a7f30). Previous line (commit f1e7bcc):
-    // `Vec3Slot unk134, unk140, unk14c;   // 0x134, 0x140, 0x14c`.
+    // splineParams holds (t, t^2, t^3) for Vec3Slot::Spline 0x4a7f30.
     Vec3Slot splineParams;             // 0x134
     Vec3 pathPoint, pathPointAhead;    // 0x140, 0x14c
     int stuckState;                    // 0x158: stuck state 1..4 (FUN_0049f560)
     float stuckTime;                   // 0x15c: time in the stuck state (ms)
     float stuckCooldown;               // 0x160: stuck cooldown (ms)
-    // 2026-12-25 (iteration 355): 8 after a reset, 0 with no obstacle; ScanObstacles tests it for 1, a value that nothing stores.
+    // 8 after a reset, 0 with no obstacle; ScanObstacles tests it for 1, a value that nothing stores.
     int unk164;                        // 0x164
     int unk168;                        // 0x168
     int offTrack;                      // 0x16c
     int limitLookAhead;                // 0x170
     int unk174;                        // 0x174
     int unk178;                        // 0x178
-    // 2026-12-18 (iteration 271): unk17c is the look-ahead segment (UpdateLookAheadTarget stores it, FUN_0049d060 brakes on its curve value); previous line
-    // `int unk17c;                        // 0x17c`: commit da8e196.
     class AiSegment* lookAheadSegment; // 0x17c: the segment the steering look-ahead ends on (UpdateLookAheadTarget)
     void* curSegment;                  // 0x180: current AiSegment
     float tuning[6];                   // 0x184: BrakingEnd, BrakingHardness, BrakingStart, OversteeringStrength, SlowDownHardness, SlowDownStart
@@ -191,63 +168,36 @@ public:
     int avoidSide;                     // 0x558
     BYTE unk55c[0x560 - 0x55c];
     int unk560;                        // 0x560
-    // 2026-12-25 (iteration 355): unk564 and unk56c are copies of the two lateral distances of the last AvoidObstacles; never read.
+    // unk564 and unk56c are copies of the two lateral distances of the last AvoidObstacles; never read.
     float unk564, forwardSpeed;        // 0x564 [0x568]
     float unk56c;                      // 0x56c
     BYTE unk570[0x574 - 0x570];        // object size 0x574
 };
-// 2026-12-24 (iteration 341): CarWheel retired (no user left). Previous lines: commit 14e29c31.
-// 2026-12-15 (iteration 210, Car plan step 5): Car is one class now, include/unk_45e480.h (the complete layout and every
-// Car method; the former CarObject). Only the forward declaration stays here.
 class Car;
-// 2026-12-24 (iteration 341): CarSub was the Stage (reset 0x33c, aiPath 0x1368). Previous lines: commit 14e29c31.
 
-// 2026-12-15 (iteration 223): Vec3 is in include/vec3.h (one class with ScenePoint, which is a typedef of it). Old text:
 #include "vec3.h"
 
 class AiNode;
 class AiSegment;
 
-// 2026-12-25 (iteration 357): the notes on the unused AiBody are in analysis/history/ai_driver.md.
-// A car body (Car+0x24) as the AI driver's opponent scan reads it.
-// 2026-12-15 (iteration 245): AiBody retired (the AI reads the real CarBody), together with the LoadTask (TextureCacheState) and SessionObject
-// (VidImage) views below.
-
-// 2026-12-15 (iteration 218): CarBodyV was the CarBody seen with its position (0x14, SceneNode::position) as a Vec3; users read car->body->position.
-
-// 2026-12-15 (iteration 236): ViewPoint is the Camera (include/view_object.h; SceneNode::position at 0x14): DrawSetup / DrawSetupExcept
-// take the race's ViewManager and the mirror's camera.
-
-// The stage being raced (another module).
-// 2026-12-24 (iteration 340): StartPosition was the Vec3. Previous lines: commit a8c87605.
 // A reset point of the stage (0x48 bytes, data/reset<N>.bin): the place a car is put back to.
-// 2026-12-24 (iteration 348): was Checkpoint; the timed gates are Stage::splits.
 struct ResetPoint {
     ResetPoint() {}
     ~ResetPoint() {}
     float rows[12];                    // 0x00: rows of the rotation (stride 0x10)
     Vec3 position;                     // 0x30
-    // 2026-12-24 (iteration 342): a float (was int unk3c): the last element of the matrix that begins at rows.
+    // The last element of the matrix that begins at rows.
     float positionW;                   // 0x3c: 1.0
     const SceneTransform& Transform() const { return *(const SceneTransform*)this; } // the gate's matrix; position is its last row
     float distance;                    // 0x40: distance along the stage
     int index;                         // 0x44
 };
 
-// 2026-12-24 (iteration 341): the partial Stage that stood here is retired: the files that use the members include stage.h. Previous lines: commit 14e29c31.
 class Stage;
 
-// 2026-12-15 (iteration 238): Color and ColorArg are in include/color.h (included here, where they were).
 #include "color.h"
 
-// 2026-12-19 (iteration 275): Vec2 is in include/vec2.h (included here, where it was). Old text:
 #include "vec2.h"
-
-// A HUD rectangle in 1024x768 screen units (floats at 0x565470 and 0x565460).
-
-// A by-value screen coordinate: a float wrapper with an (empty) destructor,
-// so the callee registers it for unwinding (0x48e4c0).
-// 2026-12-24 (iteration 336): Coord (no user left) is retired; its removal also settles the symbol-count ties of FUN_004a2440 and SaveGame::LoadSlot. Previous lines: commit f36ec135.
 
 Vec2 GetDefaultPoint();                                         // 0x439080: end of the last printed line (FontPen::end)
 
@@ -260,26 +210,13 @@ inline void SetQuad(Vec2* v, float left, float top, float right, float bottom)
 }
 
 class VidImage;
-// The renderer's vtable slots this module uses (module-local view).
 #define SLOTS(n) virtual void slot##n();
-// 2026-12-24 (iteration 341): RectArg is ColorF (include/color_f.h). Previous lines: commit 14e29c31.
-// 2026-12-20 (iteration 278): RaceDeviceSlots retired: every user calls the RenderDevice (include/rallytrophy.h): the last five
-// SetTexture (0x8c) calls pass Sprites (StageScreen::DrawBook, Car::DrawGauges) to RenderDevice::vf35.
 #undef SLOTS
 
-// 2026-12-18 (iteration 264): SetRect had no caller left (every quad goes through SetQuad); retired. Its six symbols (name + five
-// parameters) balance Sprite::SetColor's six (include/sprite.h), which keeps the declaration-count reactors (FUN_004a2440, SnowFall
-// 0x474c50) exact.
-
-// 2026-12-15 (iteration 238): Sprite (+ SpriteColor / SpriteBase / SpriteFlag, after texture.h) is in include/sprite.h (included here,
-// where it was).
 #include "sprite.h"
 
-// 2026-12-15 (iteration 235): TextRenderer is WrappedGlyphFont (include/glyph_font.h; GetWidth 0x4aa430, Print 0x4a97a0, colour at
-// 0x120, Game::CreateTextRenderers creates the fonts); the TextRenderer* declarations of this header are WrappedGlyphFont*.
 #include "glyph_font.h"
 
-// The global object at DAT_0056b0c8 (another module); only its text renderer.
 // An entry of the records table at DAT_0056b0c8 + 0x5c30 (another module).
 struct RecordEntry {
     char name[0x1e];                   // 0x00
@@ -288,8 +225,8 @@ struct RecordEntry {
     BYTE date[0x2c - 0x20];  // 0x20
     int splits[11];                    // 0x2c: cumulative stage times, [0] = start, [10] = total
     int time;                          // 0x58
-    // 2026-12-24 (iteration 347): accessors, as Player's; with g_screenScale as one Vec2
-    // GameScreen1E9C::DrawRanking needs a call site here (either one gives the original's std::string calls).
+    // Accessors, as Player's; with g_screenScale as one Vec2, GameScreen1E9C::DrawRanking needs a call site here
+    // (either one gives the original's std::string calls).
     int GetNationality() const { return nationality; }
     int GetCarModel() const { return carModel; }
 };
@@ -323,16 +260,8 @@ public:
     BYTE dirty;                        // 0x133440
     BYTE pad133441[3];                 // operator new size is 0x133444 (Game ctor 0x4306bf)
 };
-// 2026-12-24 (iteration 347): the forward declaration of SlotMenu is gone: its only user here was the retired MenuGame view below (also one symbol for
-// SnowFall 0x474c50 and LoadConfig 0x411600). Previous line: commit eb74bfbf.
 class SaveGame;                        // include/save_game.h
 class ReplayFiles;                     // include/replay_files.h
-// 2026-12-15 (iteration 206): was `class ReplayStore;                     // include/unk_44b930.h` (one replay store class now).
-// 2026-12-15 (iteration 241): GameView was a view of Game (include/unk_4303e0.h, the one definition; same layout, the global
-// DAT_0056b0c8 is the Game): its methods are Game's (GetMenuItems 0x432a00, SwitchMusic 0x432b30, StopMusic 0x432b00 = FUN_00432b00,
-// Update 0x432c00 = FUN_00432c00, UnlockCarsForRank / UnlockCarsForRankEach 0x452380 / 0x452470, ShowCountryVideo 0x4526e0, ConfirmDialog,
-// SaveHighscores, FUN_004360c0), GetSlotMenu() is Game::slots, GetStageTable() is Game::trackSelect (StageTable's FUN_00443620 /
-// FUN_00443580 are TrackSelectMenu::GetStageCount / GetRallyCount), the sounds are SoundSource, textures1 / textures2 / models the caches.
 // A TU that reads members includes game.h; this header only declares the class.
 class Game;                            // include/game.h
 extern Game* g_game;  // 0x56b0c8
@@ -407,7 +336,7 @@ public:
     void Lock();                       // 0x491470
     void Unlock();                     // 0x491480
     int HandleMessage(const void* data, int size); // handles one message, returns its size
-    // 2026-12-24 (iteration 340): the saved fields are read and written through accessors: SaveGame::SaveSlot / LoadSlot need their inline call sites
+    // The saved fields are read and written through accessors: SaveGame::SaveSlot / LoadSlot need their inline call sites
     // (about 20 and 50) for the original's choice of calls in the std::string operations.
     Car* GetCar() const { return car; }
     int GetNationality() const { return nationality; }
@@ -440,8 +369,8 @@ public:
     int GetStartSlotAssigned() const { return startSlotAssigned; }
     void SetSplitTime(int i, int time) { splitTimes[i] = time; }
     void SetActive(int value) { active = value; }
-    // 2026-12-24 (iteration 343): these are the inline call sites of NetRace::ServiceNetwork 0x4831c0: 28 or more after its last m_removed.resize(0) make the compiler
-    // call vector::size and vector::erase there, as the original does (was the class PlayerVector with out-of-line stand-ins).
+    // Inline call sites of NetRace::ServiceNetwork 0x4831c0: 28 or more after its last m_removed.resize(0) make the compiler
+    // call vector::size and vector::erase there, as the original does.
     DWORD GetId() const { return id; }
     int IsHost() const { return isHost; }
     int IsLocal() const { return local; }
@@ -462,9 +391,8 @@ public:
     int isHost;                        // 0x34: is the session host
     int local;                         // 0x38
     DWORD id;                          // 0x3c: DPNID
-    // 2026-12-24 (iteration 348): was roundState; it says what the player is, not how far.
     int kind;                          // 0x40: kind of player: 0 human, 1 driver on the track, 2 ghost, 3 computer, times only
-    // 2026-12-24 (iteration 342): the race time when the car became a ghost.
+    // Race time when the car became a ghost.
     int ghostTime;                     // 0x44: m_time when flagged
     int ghosted;                       // 0x48
     int lagLevel;                      // 0x4c
@@ -478,7 +406,7 @@ public:
             int unk17e0;               // 0x17e0
             int unk17e4;               // 0x17e4
         };
-        // 2026-12-24 (iteration 342): was appearance; a MsgSetup with its two header bytes.
+        // A MsgSetup with its two header bytes.
         BYTE setupMessage[8];          // 0x17e0: [2..7] = car appearance bytes
     };
     BYTE setupReceived;                // 0x17e8
@@ -492,16 +420,14 @@ public:
     int reportedClockOffset;           // 0x1820: clock offset reported by the player
     int active;                        // 0x1824
     int leaveAnnounced;                // 0x1828
-    // 2026-12-24 (iteration 342): 3 = a key response is waiting for the test (no chat line).
     int authFlags;                     // 0x182c: state of the network library's player check (3 = response waiting, 15 = kicked?)
     int challenge;                     // 0x1830
     int challengeHigh;                 // 0x1834
     BYTE challengeEnd;  // 0x1838
-    // 2026-12-24 (iteration 342): was chatText; the text of MsgKeyResponse.
     char keyResponse[0x4f - 6];        // 0x1839: answer of the player check
     BYTE unk1882[0x1884 - 0x1882];
     int splitTimes[91];                // 0x1884: pass time per split gate ([0] = 0)
-    int lapTimes[9];                   // 0x19f0: time per lap (2026-12-24, iteration 341: were splitTimes[91..99])
+    int lapTimes[9];                   // 0x19f0: time per lap
     int timeDifference;                // 0x1a14: signed difference to the winner or the record (= splitTimes[100]; 0 = none)
     int splitsPassed;                  // 0x1a18: splits passed
     int laps;                          // 0x1a1c
@@ -524,27 +450,12 @@ public:
     float* aiTable;                    // 0x1a84: 50 floats of AI skill data (object size 0x1a88)
 };
 
-// 2026-12-24 (iteration 343): PlayerVector and IntVector were std::vector<Player*> and std::vector<int>. Previous lines: commit 34835ac4.
-
 // A line of the race-mode base's standings table at 0x7b0 (0x14 bytes).
 struct RaceEntry {
     class Player* player;              // +0x00
     int rank;                          // +0x04
     char time[12];                     // +0x08: "MM:SS:hh" or "+M:SS:hh"
 };
-
-// 2026-12-15 (iteration 236): RaceCamera is the ViewManager (RaceSession::Run / RunAttract store `new ViewManager` here; target at
-// 0x1cc).
-
-// 2026-12-24 (iteration 340): m_text is a std::string (its stand-in TextString: commit 14e29c31).
-
-// 2026-12-19 (iteration 275): HudPoint is Vec2 (include/vec2.h), a typedef of it as ScenePoint is of Vec3. Evidence: the
-// mouse cursor MouseInput::cursor (0x57ba00, rallytrophy.h) is one object: GetPosition 0x4243c0 returns it as the HUD point
-// the menus test against their rectangles, SetPosition 0x4b6d00 takes the same pointer type (RaceMode's menus pass the
-// HudPoint copy of *GetPosition() back to it, and the warp temporaries are Vec2's (float, float) construction with the empty
-// destructor), and its static initialiser 0x4b6d40 is Vec2(0, 0). Same layout (x, y floats), the same member-wise copy
-// (0x424300 out of line) and the same empty destructor.
-// 2026-12-24 (iteration 343): the alias HudPoint is gone, the code says Vec2.
 
 // A HUD rectangle of the race-mode base (0x14 bytes; ctor 0x4390a0).
 class UIRect;
@@ -560,11 +471,11 @@ struct ReplaySlot {
 // The race-mode base class (module at 0x485bb0). 30 virtual slots.
 class RaceMode {
 public:
-    // 2026-12-24 (iteration 343): the wrapper's own share of the inline budget is too small for vector::size: StageSign::Step 0x40a850 calls it (0x414460).
+    // The wrapper's own share of the inline budget is too small for vector::size: StageSign::Step 0x40a850 calls it (0x414460).
     int CountPlayers() const { return m_players.size(); }
     RaceMode();                        // 0x485bb0
     virtual ~RaceMode();               // slot 0; 0x485da0
-    virtual void Update(int dt) = 0;   // slot 1 (2026-12-24, iteration 339: slots 1, 4 and 5 are pure, __purecall in the vtable)
+    virtual void Update(int dt) = 0;   // slot 1 (slots 1, 4 and 5 are pure, __purecall in the vtable)
     virtual void Lock();               // slot 2
     virtual void Unlock();             // slot 3
     virtual void PlaceAtStart(int mode) = 0;  // 0x10
@@ -583,7 +494,6 @@ public:
     virtual void DrawOverlay();        // slot 17
     virtual void DrawSetup(class DrawContext* context, class Camera* view); // slot 18
     virtual void DrawCars(class DrawContext* context, class Camera* view, int dt); // slot 19
-    // 2026-12-24 (iteration 348): slots 20 and 23 were DrawShadows, DrawShadowsExcept; slots 21 and 24 were DrawLights, DrawLightsExcept.
     virtual void UpdateCarLighting(class DrawContext* context, class Camera* view); // slot 20
     virtual void DrawCarShadows(class DrawContext* context, class Camera* view); // slot 21
     virtual void DrawSetupExcept(class DrawContext* context, class Camera* view, Car* skip); // slot 22
@@ -608,7 +518,7 @@ public:
     Player* GetLocalPlayer() const { return m_localPlayer; }
     int IsRunEnded() const { return m_runEnded; }
     void EndRun() { m_runEnded = 1; }
-    // 2026-12-24 (iteration 344): inferred inline call sites of RaceSession::Run / RunAttract (include/game_state.h); the names are ours.
+    // Inferred inline call sites of RaceSession::Run / RunAttract (include/game_state.h); the names are ours.
     void SetCamera(class ViewManager* view) { m_camera = view; }
     void SetDrawContext(class DrawContext* context) { m_drawContext = (int)context; }
     int m_rally;                       // 0x28
@@ -626,7 +536,6 @@ public:
     int m_runEnded;                    // 0x54
     Sprite* m_bars;                    // 0x58: onscreenbars.tga
     Sprite* m_barsLeft;                // 0x5c: onscreenbarleft.tga
-    // 2026-12-16 (iteration 246): was `class OverlayImage* m_image;` (OverlayImage is LoadingScreen)
     class LoadingScreen* m_image;      // 0x60: ImageInGame.tga
     char m_playerName[0x1e];           // 0x64: results block (FUN_004866b0)
     char m_recordName[0x1e];           // 0x82: name on the record
@@ -683,7 +592,6 @@ public:
     int RallySummary(int unused);      // result screen 1 (rally summary)
     int DrawStageResults(int recompute);   // stage results, sorted by stage time
     int DrawTotalResults(int sort);    // totals, sorted by total time
-    // 2026-12-15 (iteration 235): was `void DrawNameTags(struct ViewPoint* view);`: the view goes to WrappedGlyphFont::DrawNameTag 0x4a9b00 as its Camera.
     void DrawNameTags(class Camera* camera);
     int PointsScreen(int award);       // 0x48b080
     int ReplayBar(int reset);       // 0x48b620
@@ -709,7 +617,7 @@ public:
     void StartSounds();
     void StopSounds();
     void UpdateSounds(int a);
-    // 2026-12-15 (iteration 240): 0x48e800 sits between RaceMode methods and is called with the RaceMode in ecx (ret 8; it never reads this).
+    // 0x48e800 sits between RaceMode methods and is called with the RaceMode in ecx (ret 8; it never reads this).
     int GetTyreDynamicsId(int rally, int stage); // 0x48e800
     int HasDriveLights();              // 0x48e820
     int PauseMenu(int reset, int noRestart); // 0x48cf80
@@ -724,14 +632,6 @@ public:
     void SaveReplay(Player* player);   // 0x48e1f0
 };
 
-// 2026-12-19 (iteration 275): MouseInput is the class of DAT_0056b0c0 in rallytrophy.h (was T_56b0c0 there).
-
-// 2026-12-16 (iteration 246): OverlayImage is LoadingScreen (rallytrophy.h / include/loading_screen.h: same ctor 0x4a8ae0, dtor 0x4a8bb0, SetBlend 0x4a9280 = SetGrid,
-// Draw 0x4a92c0, 0x48 bytes); its users (Game, the repair screen, the country video, the race mode) call LoadingScreen.
-
-// 2026-12-15 (iteration 240): GetTyreDynamicsId 0x48e800 is RaceMode::GetTyreDynamicsId (above).
-
-// 2026-12-24 (iteration 340): the race messages (Msg...) are in include/net_messages.h: only the network code uses them.
 #pragma pack(push, 1)
 struct CarState {                      // Car::GetState, 0x57 bytes
     int time;
@@ -754,7 +654,7 @@ class NetRace : public RaceMode {
 public:
     NetRace();                         // 0x481390
     virtual ~NetRace();                // 0x4815a0
-    int IsHost() const { return m_host; } // 2026-12-24 (iteration 343): an inline call site after push_back in AddPlayer / RemovePlayer keeps vector::insert a call there
+    int IsHost() const { return m_host; } // an inline call site after push_back in AddPlayer / RemovePlayer keeps vector::insert a call there
     virtual void Lock();               // 0x4824b0
     virtual void Unlock();             // 0x4824c0
     virtual int IsPlayerActive(Player* player); // 0x483d60 [0x38]
@@ -893,19 +793,10 @@ extern Player* g_sortedPlayers[];  // 0x565494
 void FormatTime(int time, char* text);      // 0x4821d0: "MM:SS:hh"
 void FormatTimeDelta(int time, char* text); // 0x4822b0: "+M:SS:hh", leading zeros dropped
 // Race session loop state (0x493650).
-// 2026-12-24 (iteration 343): g_cameraViews is declared in its only user, src/unk_491fb0.cpp.
-// 2026-12-24 (iteration 348): g_nextScreenshot is declared by its definition in its only user, src/race_session.cpp. Previous line: commit 2a3bc3cb.
 extern int g_raceLoopTime;               // accumulated race-loop time (ms) [0x56b0d0]
-// 2026-12-24 (iteration 342): indexed by g_kickoutTime 1..6: the symbol lies one int before the real table (0x4e2428); [0] is other data.
 
-// 2026-12-15 (iteration 236): MirrorView is the Camera (include/view_object.h: ViewObject, ctor 0x4b77b0, the SceneNode-derived
-// camera node). Its fields are the camera's: pos = SceneNode::position, unk20..unk40 = SceneNode::local (the rows the camera step
-// writes), m0..m3 = SceneNode::world (the view matrix), name = SceneNode::name (CameraName's Assign / Grow / Eos moved to SceneName),
-// zoneValue = autoFov, resetSmoothing = hasPrevious, savedPos = previousPosition, prevMatrix = previous, stepArg = frameTime. Its
-// slots 1-6 are SceneNode's.
 #include "view_object.h"
 
-// 2026-12-15 (iteration 233): ViewTrace is TriCollector (include/unk_418570.h): ViewManager::buffer is the camera's sweep query.
 #include "tri_collector.h"
 
 // The 0x254-byte camera of the race session, the chase/replay camera of a Car (ctor 0x456490, vtable 0x4e1b74).
@@ -922,7 +813,6 @@ public:
     // The other M1 members (src/view_manager.cpp)
     void UpdateFollowCamera(float dt);       // 0x456820: follow step, every 4 ms car step (Car::Update)
     void UpdateZone();               // 0x4569e0: zone scan
-    // 2026-12-18 (iteration 270): FUN_00456b10 is UpdatePose (evidence at the definition, src/unk_4563e0.cpp).
     void UpdatePose(float dt);         // 0x456b10: full camera step (Car::EndFrame passes the frame time; PlaceCamera 0x4566e0 passes 0)
     void GetPresetPosition(float* look, float* eye); // 0x4578c0: preset offsets of the view; look = point looked at, eye = camera position
     Car* target;                       // 0x1cc: the followed Car
@@ -933,12 +823,8 @@ public:
     BYTE unk1dd[3];
     int reset;                         // 0x1e0: UpdatePose then clears hasPrevious (ctor 1)
     int autoZone;                      // 0x1e4: automatic zone-driven camera selection
-    // 2026-12-15 (iteration 234): the camera zones are ZoneInfo (include/unk_414750.h; Stage::FindCameraZone 0x414870 returns them).
     Camera* zone;                      // 0x1e8: current camera zone (Stage::FindCameraZone 0x414870)
     Camera* candidateZone;             // 0x1ec: candidate zone
-    // Note (G2, FUN_00456b10): the camera step uses +0x1f0 as the look-at target and +0x1fc as the camera position.
-    // (2026-12-18, iteration 270: FUN_00456b10 is now UpdatePose.)
-    // 2026-12-24 (iteration 348): eye and look (and smoothEye, smoothLook) have exchanged their names; before, eye was the point looked at.
     Vec3 look;                         // 0x1f0: the point looked at (empty destructors: EH states 1-4 of the constructor)
     Vec3 eye;                          // 0x1fc: the camera position
     Vec3 smoothLook;                   // 0x208: point looked at relative to the car, smoothed
@@ -946,25 +832,13 @@ public:
     TriCollector buffer;               // 0x220: reserve(0x400) by the ctor; the limit 0x11 is at 0x250
 };
 
-// The growable array of rallytrophy.h (Array<T>), for module files that do not
-// include it: data, end, count, capacity, grow step.
-// 2026-12-18 (iteration 266): the elements are SceneNodes (DrawContext::roots of include/unk_4b7a40.h: the visible models
-// Stage::CollectVisible adds, then the camera; Car::SunFactor and ParallelShadow read them as ModelObjects of type 1).
-// Was ViewArray of ViewManager*.
-// 2026-12-24 (iteration 341): NodeArray is Array<SceneNode*> (rallytrophy.h); DrawContext is in include/draw_context.h. Previous lines: commit 14e29c31.
 #include "draw_context.h"
 
 // The 0x7c-byte control state of the followed car (ctor 0x458700): include/car_input.h.
 #include "car_input.h"
 
 
-// 2026-12-15 (iteration 238): LoadingLabel is LoadScreen (include/load_screen.h, the loading-screen TU's class): SetValue 0x4033f0 is
-// Init(level), SetProgress 0x403890 is Draw(t), x / y / size are offset / scale / mode (0x28 / 0x2c / 0x30).
 #include "load_screen.h"
-
-// 2026-12-15 (iteration 245): LoadTask is TextureCacheState (include/texture_cache.h: Count 0x4af1b0, Step 0x4af1c0; Stage::texCache, Game::textures1 /
-// textures2) and SessionObject is VidImage (include/unk_4aaca0.h: ctor 0x4aae80, dtor 0x4aafa0, Save 0x4ac730).
-
 
 // The in-race game-loop object embedded in Game at +0x139080 (0x491fb0-0x4952af).
 // Name is a guess. original: ctor 0x4304d5 (in Game ctor 0x4303e0).
@@ -999,9 +873,9 @@ public:
     BYTE m_videoOut;                   // 0x20
     BYTE m_pad21[3];
     int m_fps;                         // 0x24: VideoOutFps (data/settings/video.ini)
-    // 2026-12-25 (iteration 355): always 0: the constructor clears it, Shutdown deletes it, nothing stores an image.
+    // Always 0: the constructor clears it, Shutdown deletes it, nothing stores an image.
     VidImage* m_unk28;                 // 0x28
-    // 2026-12-25 (iteration 355): set to 1 by the constructor, never read.
+    // Set to 1 by the constructor, never read.
     BYTE m_unk2c;                      // 0x2c
     BYTE m_pad2d[3];
     int m_demo;                        // 0x30
@@ -1011,22 +885,19 @@ public:
 
 // AI racing line (0x49f910-0x49fedf, nodes 0x4a14e0, segments 0x4a1530), loaded
 // from "<stage>.ai". Owned by Stage+0x1368. Non-polymorphic.
-// 2026-12-21 (iteration 284): the node's position (0x00, read from the file as 12 bytes) is a Vec3 member: the AI code uses it as a
-// Vec3 (the segment start of FUN_004b3dd0, an operand of Vec3::operator- 0x414330), where the casts `(Vec3*)seg->a` /
-// `*(ScenePoint*)seg->a` stood. (A Vec3 base gives the same code but moves the LoadConfig 0x411600 symbol-count tie; the member
-// keeps all six reactors.) Previous lines (commit f1e7bcc): `class AiNode {                         // 0x30 bytes`,
-// `float x, y, z;                     // 0x00: position` (after the destructor).
+// The node's position (0x00, read from the file as 12 bytes) is a Vec3 member (the segment start of FUN_004b3dd0, an
+// operand of Vec3::operator- 0x414330). A Vec3 base gives the same code but moves the LoadConfig 0x411600 symbol-count tie.
 class AiNode {                         // 0x30 bytes
 public:
     AiNode();                          // 0x4a14e0
     ~AiNode();                         // empty; folded with 0x48e660 (called, never inlined)
     Vec3 position;                     // 0x00
     BYTE unkc[0x1c - 0xc];
-    // 2026-12-25 (iteration 355): never read.
+    // Never read.
     int unk1c;                         // 0x1c: 200
     int index;                         // 0x20
     float halfWidth;                   // 0x24: half width, 4.25
-    // 2026-12-24 (iteration 342): an angle 0 .. 2 pi in the files; loaded and never read.
+    // An angle 0 .. 2 pi in the files; loaded and never read.
     float heading;                     // 0x28
     float offset;                      // 0x2c
 };
@@ -1036,25 +907,21 @@ public:
     ~AiSegment();                      // 0x4a15e0
     AiNode* startNode;                 // 0x00: start node
     AiNode* endNode;                   // 0x04: end node
-    // 2026-12-24 (iteration 342): was unk8; test for not 0 only, some files hold other values than 1.
+    // Tested for not 0 only; some files hold other values than 1.
     int brakingAllowed;                // 0x08
-    // 2026-12-25 (iteration 355): set by AiPath, never read.
+    // Set by AiPath, never read.
     int unkc;                          // 0x0c: 2
     BYTE unk10[4];
-    // 2026-12-24 (iteration 341): a float (was int). Previous lines: commit a8c87605.
     float curve;                       // 0x14
     BYTE unk18[4];
     int index;                         // 0x1c
     BYTE unk20[8];
-    // 2026-12-21 (iteration 284): the two corner points of the segment are Vec3 (the AI code subtracts them with Vec3::operator- 0x414330).
-    // Previous line (commit f1e7bcc): `Vec3Slot control[2];               // 0x28, 0x34`.
+    // The two corner points of the segment (subtracted with Vec3::operator- 0x414330).
     Vec3 control[2];                   // 0x28, 0x34
     float offsetControl0;              // 0x40
     float offsetControl1;              // 0x44
     Vec2 unk48[2];                     // 0x48
     Vec2 unk58[2];                     // 0x58
-    // 2026-12-22 (iteration 288): unk68 is Vec3 like control (no Spline user; the ctor's eh vector iterator passes the folded empty
-    // ctor / dtor 0x490ad0 / 0x402c90 either way). Previous line (commit 616d4ef): `Vec3Slot unk68[4];                 // 0x68..0x98`.
     Vec3 unk68[4];                     // 0x68..0x98
 };
 class AiPath {                         // 0x54 bytes
@@ -1069,7 +936,7 @@ public:
     std::vector<AiSegment*> m_segments; // 0x10
     std::vector<int> unk20;            // 0x20: freed in the destructor only
     std::vector<int> unk30;            // 0x30: freed in the destructor only
-    // 2026-12-25 (iteration 355): unk40 is never written, unk44 never read.
+    // unk40 is never written, unk44 never read.
     int unk40;                         // 0x40
     int unk44;                         // 0x44: -1
     BYTE unk48[0x54 - 0x48];

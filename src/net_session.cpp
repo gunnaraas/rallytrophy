@@ -1,12 +1,10 @@
 // Networking T_56b0b8 (0x4843e0-0x4856ef): DirectPlay 8.
-// Formerly src/unk_4843e0.cpp.
 #include "race.h"
 #include "gamespy.h"
 #include "net_session.h"
 #include "rallytrophy.h"
 #include "dplay8.h"
 
-// 2026-12-25 (iteration 351): private to this file; were in include/net_session.h. Previous lines: commit 136fa465.
 // DPN_PLAYER_INFO.
 struct PlayerInfo {
     DWORD size;
@@ -106,16 +104,15 @@ struct RallyEntry {
     DWORD info[4]; // copied to T_56b0b8::m_rallyInfo
 };
 
-// 2026-12-25 (iteration 349): private to this file; were in include/net_session.h. Previous lines: commit 136fa465.
 extern NetSession* g_callbackSession;  // the networking object [0x565368]
 extern const DWORD g_connectVersion; // 0x10002: connect data (checked by the host's INDICATE_CONNECT) [0x4e24c4]
 extern char g_connectArgument[]; // "+connect" argument scratch buffer [0x564f68]
 extern GUID g_serviceProvider;       // the chosen service provider [0x564758]
 extern RallyEntry g_rallyTable[54];  // 0x4fe7c0
 
-// Nothing reads these four (2026-12-24, iteration 344; the names are ours).
-// 2026-12-24 (iteration 345): the definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
-// from the last to the first. Previous lines: commit e4b59d99.
+// Nothing reads these four (the names are ours).
+// The definitions without initialiser are in the original's order: with a precompiled header the compiler
+// lays them out from the last to the first.
 NetSession* g_callbackSession;  // 0x565368
 char g_connectArgument[1024];  // 0x564f68: "+connect" argument scratch buffer
 char g_unusedNetText[2048];  // 0x564768: nothing reads or writes it
@@ -874,8 +871,8 @@ void NetSession::ResendSettings()
 // FUNCTION: RALLYTROPHY 0x4856d0
 // SYMBOL: _$E22
 
-// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
+// Empty or one-line members the linker folded with an identical function of another class.
 void NetSession::EmptyStub() {}
 
 extern const DWORD g_connectVersion = 0x10002;  // 0x4e24c4
-// 2026-12-24 (iteration 345): the GUIDs of dplay8.h are in src/dxguid.cpp. Previous lines: commit e4b59d99.
+// The GUIDs of dplay8.h are in src/dxguid.cpp.

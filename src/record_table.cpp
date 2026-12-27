@@ -1,5 +1,4 @@
 // Highscore tables (0x48fe20-0x49094f): class RecordTable, embedded in the game object at +0x5c30.
-// Formerly src/unk_48fe20.cpp.
 // Records are ScoreRecord (0x60 bytes); a list holds the ten best of one car class.
 #include "race.h"
 #include "net_session.h"
@@ -11,7 +10,6 @@ int g_recordVersion20010823 = 0x20010823;   // 0x4ff344
 int g_recordVersion20011129 = 0x20011129;   // 0x4ff348
 int g_recordVersion20020111 = 0x20020111;   // 0x4ff34c
 int g_recordVersion = 0x20020122;   // 0x4ff350
-// 2026-12-24 (iteration 342): it maps nationalities, not car classes.
 int g_nationalityRemap[32] = {   // 0x4ff354: nationality remap for the older file versions
     0, 1, 2, 3, 4, 5, 7, 13,
     9, 14, 17, 19, 20, 21, 61, 22,
@@ -21,7 +19,6 @@ int g_nationalityRemap[32] = {   // 0x4ff354: nationality remap for the older fi
 DWORD g_recordCipherKey[4] = {0x87fa658f, 0xae89b2c4, 0x7ab568e1, 0x1871a5a};           // cipher key [0x4ff3d4]
 
 // The file cipher (XXTEA over dwords); an empty class in the original (this is unused).
-// 2026-12-24 (iteration 336): the cipher class is in include/file_cipher.h. Previous lines: commit f36ec135.
 #include "file_cipher.h"
 
 // FUNCTION: RALLYTROPHY 0x48fe20
@@ -193,7 +190,7 @@ int RecordTable::InsertRallyRecord(ScoreRecord* record, int a, int b)
 
 
 // The record of the oldest file version (0x68 bytes).
-// 2026-12-24 (iteration 342): 0x20 is the nationality in the old numbering, not a car class (g_nationalityRemap).
+// 0x20 is the nationality in the old numbering, not a car class (g_nationalityRemap).
 struct OldScoreRecord {
     char name[0x1e];                   // 0x00
     int nationality;                   // 0x20: index into DAT_004ff354
@@ -304,5 +301,5 @@ void RecordTable::Save(const char* file)
 // FUNCTION: RALLYTROPHY 0x490940
 // SYMBOL: _$E22
 
-// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
+// Empty or one-line members the linker folded with an identical function of another class.
 RecordTable::~RecordTable() {}

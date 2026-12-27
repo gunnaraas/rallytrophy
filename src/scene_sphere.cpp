@@ -1,12 +1,12 @@
 #include "rallytrophy.h"
 #include "scene_object.h"
 #include <math.h>
-// 2026-12-14: TriangleCircumcircle::Calculate (0x4b4cd0, former mesh_triangle_cache.cpp) lies between SetPair 0x4b4c60 and
-// SetQuad 0x4b4e80 in the original, so it belongs to this TU.
+// SceneSphere::SetTriple (0x4b4cd0) lies between SetPair 0x4b4c60 and SetQuad 0x4b4e80 in the original, so it belongs to
+// this TU.
 
 // Original vector at 0x57b960: begin +4, end +8, capacity end +0xc.
-// 2026-12-24 (iteration 345): the definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
-// from the last to the first. Previous lines: commit e4b59d99.
+// The definitions without initialiser are in the original's order: with a precompiled header the compiler lays them out
+// from the last to the first.
 int DAT_0057b970;
 static std::vector<Vec3*> s_spherePoints;
 
@@ -181,8 +181,6 @@ void SceneSphere::SetPair(const Vec3* a, const Vec3* b)
     radius = length * kSphereHalf;
 }
 
-// 2026-12-19 (iteration 274): TriangleCircumcircle::Calculate is SceneSphere::SetTriple (include/scene_object.h; the Welzl helper
-// SphereBoundary3 above calls it on its sphere).
 // FUNCTION: RALLYTROPHY 0x4b4cd0
 // Circumcenter and radius of a triangle; unchanged when degenerate.
 // The z term is accumulated into a double temp in the original's fld order (p1, p2, p0); a single expression made VC6 emit p2 first.
@@ -216,7 +214,7 @@ void SceneSphere::SetTriple(const Vec3* p0, const Vec3* p1, const Vec3* p2)
         radius = (float)sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
     }
 }
-// 2026-12-24 (iteration 345): the third circle reads the same literal 0.000001 (0x4e29b0) as the other two. Previous lines: commit e4b59d99.
+// The third circle reads the same literal 0.000001 (0x4e29b0) as the other two.
 
 #define kSphereOne 1.0       // original: 0x4e2978
 

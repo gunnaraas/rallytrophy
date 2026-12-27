@@ -7,11 +7,11 @@
 #include "race.h"
 #include "bitmap_ops.h"
 
-// Argument of RenderDevice::vf68 (0x28 bytes): a textured rectangle. Its implicit destructor (0x4a94c0)
+// Argument of RenderDevice::DrawSpriteQuad (0x28 bytes): a textured rectangle. Its destructor (0x4a94c0)
 // is the EH cleanup of the two vertex arrays.
 class SpriteQuad {
 public:
-    // 2026-12-24 (iteration 344): written out: 0x4a94c0 stands behind the ctype guard of src/unk_4a8ae0.cpp, where VC6 puts explicit inline members.
+    // Written out: 0x4a94c0 stands behind the ctype guard of src/loading_screen.cpp, where VC6 puts explicit inline members.
     SpriteQuad() {}
     ~SpriteQuad() {}                   // 0x4a94c0
     Vec2 position[2];                  // 0x00: top-left, bottom-right

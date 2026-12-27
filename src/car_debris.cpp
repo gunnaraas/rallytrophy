@@ -1,6 +1,5 @@
 // Ballistic car particle emitter CarEmitterC (0x47b4c0-0x47c3cf, vtable 0x4e2260),
 // embedded in a Car at +0x2488. Map: analysis/range-478870.md.
-// Formerly src/unk_47b4c0.cpp.
 #include "race.h"
 #include "net_session.h"
 #include "rallytrophy.h"
@@ -13,10 +12,7 @@
 #include <math.h>
 #include <stdlib.h>
 static const float kSpriteCell = 0.03125f;   // 0x004e225c
-// 2026-12-24 (iteration 342): the fun_00... declarations (and their linker aliases) that nothing used are gone. Previous lines: commit 1c250117.
 
-// 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h; the old comment line follows.
-// Float to int with the x87 default rounding (inline assembler, as in the original).
 #include "float_to_int.h"
 
 // FUNCTION: RALLYTROPHY 0x47b4c0
@@ -24,7 +20,7 @@ CarSparks::CarSparks()
 {
     budget = 0.0f;
     SetBaked(1);
-    ownBounds.flags |= 2; // 2026-12-15 (iteration 237): SceneNode::boundsA.flags (Effect::flags 0xcc)
+    ownBounds.flags |= 2;
 }
 
 // FUNCTION: RALLYTROPHY 0x47b530
@@ -55,7 +51,6 @@ void CarSparks::Update(float dt)
     Particle* p = particles;
     particles = 0;
     if (p != 0) {
-        // 2026-12-15 (iteration 237): boundsA.a / .b are the particle box (Effect::boxMin / boxMax with the SceneNode base)
         ownBounds.min = p->position;
         ownBounds.max = p->position;
     } else {
@@ -94,9 +89,9 @@ void CarSparks::Update(float dt)
     }
 }
 
-// 2026-12-24 (iteration 348): in the original this is no constant of this file but the one of stage_sounds.cpp (0x4e13ec), so rand() / (float)RAND_MAX:
-// only a division is not folded with the factor behind it. In that form SpawnOne has the original's 500 bytes, but 20 of them differ (the schedule of
-// the first sideways add), so the named constant stays for now: 4 bytes too many in .rdata.
+// In the original this is the constant of stage_sounds.cpp (0x4e13ec), not one of this file: rand() / (float)RAND_MAX (only a division is not folded with
+// the factor behind it). In that form SpawnOne has the original's 500 bytes, but 20 of them differ (the schedule of the first sideways add), so the named
+// constant stays: 4 bytes too many in .rdata.
 static const float kInv32767 = 1.0f / 32767.0f;
 
 // Cross product r = a x b as a hand-written x87 block (the original's inline assembler).
@@ -156,7 +151,6 @@ static __forceinline float PreviousCameraView(const Camera* camera, SceneTransfo
     lens.position = camera->previousPosition;
     cam.SetInverseOf(lens);
     // chained x, z, y like the original (VC6 re-associates the one-line form)
-    // 2026-12-24 (iteration 344): the products are plain since the position is assigned as a vector; two split products and an array reference (all tagged) are gone. Previous lines: commit fe3d8011.
     const float* L = lens.m;
     float t0 = L[12] * L[0];
     t0 += L[14] * L[2];
@@ -215,7 +209,6 @@ void CarSparks::Render(RenderDevice* device, Camera* camera)
         depth = view[2] * p->position.x + depth;
         depth += view[14];
         if (*(int*)&depth > nearZ && *(int*)&depth < farZ) {
-            // 2026-12-24 (iteration 337): the position is read as the Vec3 it is, the corners are whole-vector sums: exact only together (two fakematches resolved). Previous lines: commit f36ec135.
             Vec3 w1, w2, pt;
             X87Xform((float*)&w1, (const float*)&p->position, view);
             pt = p->position;
@@ -321,7 +314,7 @@ void CarSparks::Emit(const Vec3* pos, const Vec3* d, float scale, float age)
 
 // fakematch: the first sideways term is added through local copies of each component; the extra
 // scheduled-then-removed copies place the next call's argument push where the original has it.
-// 2026-12-25 (iteration 361): only that push is left. `a.x = a.x + b.x` per component gives the original's operand orders (`+=` does not), 10 lines differ then.
+// Only that push is left: `a.x = a.x + b.x` per component gives the original's operand orders (`+=` does not), but 10 lines differ then.
 static inline void AddToViaLocals(Vec3& a, const Vec3& b)
 {
     float x = a.x;
@@ -340,7 +333,6 @@ static inline void AddToViaLocals(Vec3& a, const Vec3& b)
 // Emits one particle: a random direction in a cone around dir, widened sideways along axisA/axisB.
 // Lifetime store before Set(p->position, origin); the first sideways add goes through AddToViaLocals, the second
 // is plain Vec3::operator+=.
-// 2026-12-25 (iteration 361): the vectors are assigned whole (was a helper Set) and the sine is written in both terms (was a local). Previous lines: commit a957b479.
 // History: analysis/history/car_debris.md
 void CarSparks::SpawnOne(float cost, float scale, float age)
 {

@@ -1,10 +1,8 @@
 #ifndef LIST_H
 #define LIST_H
 // Doubly linked list (not STL) with a free list of recycled nodes (0x14 bytes): the one list template of the program.
-// 2026-12-24 (iteration 343): one template for List (include/rallytrophy.h), CarList (include/car_list.h), ObjectList (include/sound.h),
-// SpriteList (include/unk_414330.h), CacheInsertList / CachePendingList (include/model_cache.h, include/unk_4ade80.h) and TextureInsertList
-// (include/unk_4aed60.h). Every member is defined in the class; VC6 decides per call whether it is expanded, which is what the copies told
-// apart. The linker folded the copies for the pointer types. Previous lines: commit 8124cf5a.
+// The original's sound lists, car lists, sprite lists and cache lists are instances of this template. Every member is
+// defined in the class; VC6 decides per call whether it is expanded. The linker folded the copies for the pointer types.
 template <class T>
 class List {
 public:

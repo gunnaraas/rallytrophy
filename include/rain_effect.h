@@ -1,29 +1,11 @@
 /* Rain weather effect (0x472c90-0x47419f, vtable 0x4e1ff8, 0x7c bytes), owned by the Stage
  * (case weather 1 of the Stage constructor). Map: analysis/range-46fdf0.md section 3.
  * Include after rallytrophy.h, race.h, car_particles.h and snow_fall.h. */
-// Formerly include/unk_472c90.h.
 #ifndef RAIN_EFFECT_H
 #define RAIN_EFFECT_H
 
 #include <vector>
 #include "tri_collector.h"
-
-// A vertex of a collision triangle (position at +0x04).
-// 2026-12-25 (iteration 355): CollVertex was the TVert. Previous lines: commit de751bd2.
-
-// A collision triangle of the track surface, as far as the rain reads it.
-// 2026-12-25 (iteration 355): CollTri was the Tri. Previous lines: commit de751bd2.
-
-// std::vector<CollTri*> whose erase(first, last) the original calls out of line (0x484380).
-// 2026-12-15 (iteration 233): renamed CollTriVector (was TriVector): TriVector is the std::vector<Tri*> of TriCollector (include/unk_418570.h), of
-// which TrackQuery below is a view (CollTri a view of Tri). Old line: class TriVector : public std::vector<CollTri*> {
-// 2026-12-24 (iteration 343): the class is gone, TrackQuery::Reset calls the real clear(). Previous lines: commit 34835ac4.
-
-// 2026-12-15 (iteration 233): QuerySphere is SceneSphere (include/scene_object.h: the same Vec3 center and float radius).
-
-// The track's cell grid (the Update argument b): collects the surface triangles near a point
-// into a vector (0x411520, thiscall, ret 8).
-// 2026-12-24 (iteration 336): TrackGrid was the Stage (Stage::CollectInSphere). Previous lines: commit f36ec135.
 
 // One rain splash on the ground (0x34 bytes; ctor 0x490ad0 is empty).
 struct RainSplash {
@@ -35,17 +17,6 @@ struct RainSplash {
     Vec3 axisB;                        // 0x1c: unit tangent
     Vec3 normal;                       // 0x28
 };
-
-// 2026-12-22 (iteration 310): QueryPoint is gone: the box corners are Vec3, as TriCollector's (include/unk_418570.h), of which TrackQuery is a view
-// (CollTri a view of Tri, whose TVert positions are not Vec3 yet). The RainEffect dtor stays exact with Vec3 members (the old note "Vec3 members would add
-// EH states to the dtor" did not hold). Previous lines: commit 5acfd786.
-
-// The track-query block (0x48-0x7c of the weather effects): one member object whose constructor body sets the
-// kind, so that store lands between the vector init and the EH state of the completed member.
-// 2026-12-25 (iteration 355): TrackQuery was the TriCollector. Previous lines: commit de751bd2.
-// 2026-12-22 (iteration 310): the setters of a query, as TriCollector::SetSphere / SetBox. SetBox stores per component: `queryMin = lo; queryMax = hi;`
-// gives RainEffect::Update 3330 bytes against 3324 (a frame 0x18 larger).
-// 2026-12-24 (iteration 343): as TriCollector::Reset: the setter is a second inline site, so clear() calls vector::erase (was the class CollTriVector).
 
 class RainEffect : public WeatherEffect {
 public:

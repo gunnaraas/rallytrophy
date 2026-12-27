@@ -1,7 +1,5 @@
 // LoadingScreen (0x4a8ae0..0x4a92c0; the SpriteQuad destructor 0x4a94c0 is a COMDAT of this TU placed after the pair 0x4a9490).
-// Formerly src/unk_4a8ae0.cpp.
-// 2026-12-14 (iteration 173): split from model_triangle_cache.cpp: one TU per ctype<wchar_t>::id pair segment of 0x4a65b1..0x4aac40;
-// this TU ends with the pair at 0x4a9490 (tools/tu/boundary_map.py). History: analysis/history/model_triangle_cache.md
+// One original TU, ended by the ctype<wchar_t>::id initialiser pair at 0x4a9490 (tools/tu/boundary_map.py).
 #define LOADING_SCREEN_FULL_LAYOUT
 #define SPRITE_EH_LAYOUT
 #include <math.h>
@@ -14,7 +12,6 @@
 #include "x87_xform.h"
 
 // FUNCTION: RALLYTROPHY 0x4a8ae0
-// 2026-12-18 (iteration 264): the file's SetColor is the shared Sprite::SetColor (include/sprite.h).
 // Tint goes through the file's SetColor setter first, zero stores before the argument stores,
 // screen size read into float locals at the top, both corners written last.
 // History: analysis/history/model_triangle_cache.md
@@ -40,8 +37,6 @@ LoadingScreen::LoadingScreen(RenderDevice* screen, const char* image, int alphaT
     if (image)
         Load(image);
 }
-
-// 2026-12-18 (iteration 264): the colour setter is the shared Sprite::SetColor (include/sprite.h).
 
 // FUNCTION: RALLYTROPHY 0x4a8bb0
 LoadingScreen::~LoadingScreen()

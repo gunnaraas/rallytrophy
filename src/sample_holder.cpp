@@ -1,5 +1,4 @@
-// 2026-12-14 (TU split, iteration 172): TU 0x40c6f0..0x40c700 (pair 0x40c750), split from the Stage module: SampleHolder.
-// Formerly src/unk_40c6f0.cpp.
+// SampleHolder: an original TU of its own (0x40c6f0..0x40c700, initialiser pair 0x40c750).
 #include <string>
 #include "rallytrophy.h"
 #include "stage_cell.h"

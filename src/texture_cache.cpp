@@ -1,13 +1,10 @@
-// 2026-12-14 (iteration 173): TextureInsertList::InsertAfter 0x4aed60 is a List<Texture*> template member (COMDAT) placed before pair 0x4aedd0 with the linker-placed instances of unk_4bbdf0.cpp; the TextureCacheState code 0x4aee00.. is the TU; not split.
-// Formerly src/unk_4aed60.cpp.
-// 2026-12-04: typed Texture members (name/uploaded/mipMode) replace char*/int* casts.
+// The texture cache, TextureCacheState (0x4aee00 on); one original TU.
 #include "texture_cache_includes.h"
 #include <string.h>
 
 typedef List<Texture*> TextureList;
 
-// Allocates (or recycles) a node and links it after `previous` (never null).
-// 2026-12-24 (iteration 343): 0x4aed60 is marked in src/unk_4ade80.cpp, whose object emits the instance (include/list.h). Previous lines: commit 8124cf5a.
+// 0x4aed60 is marked in src/model_cache.cpp, whose object emits the instance (include/list.h).
 
 // FUNCTION: RALLYTROPHY 0x4aee00
 TextureCacheState::TextureCacheState()
@@ -43,8 +40,6 @@ TextureList::Node* TextureCacheState::Find(const char* name)
     }
     return node;
 }
-
-// 2026-12-25 (iteration 361): AppendTexture is gone, Load and LoadSpecial call List::AddTail (same bytes). Previous lines: commit a957b479.
 
 // FUNCTION: RALLYTROPHY 0x4aef30
 Texture* TextureCacheState::Load(const char* name, int loadFlags)

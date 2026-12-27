@@ -3,13 +3,10 @@
  * Map: analysis/range-4266c0.md module 2. Members from the ctor 0x427630 and its unwind table: three MenuLabel arrays
  * (eh vector ctor 0x4c11f4 with MenuLabel ctor/dtor 0x430700/0x430720). Include after race.h, net_session.h,
  * rallytrophy.h and menu_screen.h (MenuScreen, MenuLabel, Game). */
-// Formerly include/unk_427600.h.
 #ifndef GAME_SETTINGS_MENU_H
 #define GAME_SETTINGS_MENU_H
 
-// 2026-12-24 (iteration 343): g_arcadeLapCounts is declared in its only user, src/unk_427600.cpp.
-
-// 2026-12-24 (iteration 348): was GameScreen11A4 (data/menu/gamesettingsmenu.ini). Previous lines: commit 136fa465.
+// data/menu/gamesettingsmenu.ini.
 class GameSettingsMenu : public MenuScreen {
 public:
     GameSettingsMenu();                  // 0x427630

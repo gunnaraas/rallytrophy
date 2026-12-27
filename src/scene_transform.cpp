@@ -1,12 +1,10 @@
-// 2026-12-14 (TU boundary map): split from unk_4b5140.cpp. The previous TU ends with the ctype<wchar_t>::id initialiser pair 0x4b5320/0x4b5340;
-// Formerly src/unk_4b5360.cpp.
+// Its own TU: the previous one ends with the ctype<wchar_t>::id initialiser pair 0x4b5320/0x4b5340;
 // this TU (0x4b5360..0x4b5910) ends with the pair 0x4b58f0/0x4b5910.
 #include "quat_includes.h"
 #include <math.h>
 
-// 2026-12-24: the _$E block is the initialiser of the static identity matrix (wrapper 0x4b5350, ctor thunk 0x4b5360, atexit
-// registration 0x4b5400, guarded destructor 0x4b5410); the hand-written InitIdentityMatrix is gone.
-// Previous lines: commit 0d22901a.
+// The _$E block is the initialiser of the static identity matrix (wrapper 0x4b5350, ctor thunk 0x4b5360, atexit
+// registration 0x4b5400, guarded destructor 0x4b5410).
 BasisMatrix BasisMatrix::identity(Vec3(1, 0, 0), Vec3(0, 1, 0), Vec3(0, 0, 1));
 
 // FUNCTION: RALLYTROPHY 0x4b5350
@@ -114,7 +112,6 @@ void SceneTransform::Mul(const SceneTransform& o)
     }
 }
 
-// 2026-12-17 (iteration 260): Mat4Local is SceneTransform (include/unk_4b9d30.h); a and b below are SceneTransform pointers.
 // asm-kept: the original's hand-written inline assembly: asm-body frame (push ecx; push ebx; mov [ebp-4],ecx), a dec/jne
 // row loop counted in ebx and an fxch/faddp st(4) x87 schedule VC6 does not emit from C or C++.
 // FUNCTION: RALLYTROPHY 0x4b5540
@@ -249,7 +246,6 @@ void SceneTransform::Multiply(const SceneTransform* other)
 }
 
 // FUNCTION: RALLYTROPHY 0x4b5670
-// 2026-12-15 (iteration 232): RawMatrix is SceneTransform (include/unk_46c2c0.h); was `void RawMatrix::FromEuler(float rx,float ry,float rz)`.
 void SceneTransform::FromEuler(float rx,float ry,float rz)
 {
     float sx=(float)sin(rx);
@@ -267,7 +263,6 @@ void SceneTransform::FromEuler(float rx,float ry,float rz)
 // History: 224/230 bytes with float temporaries (VC6 reloaded s*z and t*z*y from memory); `double` temporaries for the
 // two shared products, narrowed with (float) casts at the subtractions, keep them in x87 registers (exact).
 // Rotation matrix about the (unit) axis by angle radians.
-// 2026-12-15 (iteration 232): RawMatrix is SceneTransform (include/unk_46c2c0.h); was `void RawMatrix::FromAxisAngle(const Vec3& axis, float angle)`.
 void SceneTransform::FromAxisAngle(const Vec3& axis, float angle)
 {
     float s = (float)sin(angle);
@@ -299,7 +294,7 @@ void SceneTransform::FromAxisAngle(const Vec3& axis, float angle)
 // ADDRESS of the pointer parameter (`lea edx, mat` instead of `mov`), so it multiplies by stack words instead of
 // *mat; kept as written. Matches as the original's own __asm block; the copy-out of r is compiler code.
 // History: analysis/history/quat.md
-// 2026-12-15 (iteration 224): 0x4b5850 is Vec3::operator*(const SceneTransform&) (PtRot retired). With the reference parameter
+// 0x4b5850 is Vec3::operator*(const SceneTransform&). With the reference parameter,
 // `lea edx, mat` is the natural spelling of the bug above: in inline asm a reference parameter names its pointer slot.
 // SYMBOL: ??DVec3@@QBE?AV0@ABUSceneTransform@@@Z
 Vec3 Vec3::operator*(const SceneTransform& mat) const

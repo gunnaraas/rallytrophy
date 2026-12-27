@@ -1,7 +1,5 @@
 // Texture (0x4a7fd0..0x4a8500; the scalar deleting destructor 0x4a8560 is a COMDAT of this TU placed after the pair 0x4a8530).
-// Formerly src/unk_4a7fd0.cpp.
-// 2026-12-14 (iteration 173): split from model_triangle_cache.cpp: one TU per ctype<wchar_t>::id pair segment of 0x4a65b1..0x4aac40;
-// this TU ends with the pair at 0x4a8530 (tools/tu/boundary_map.py). History: analysis/history/model_triangle_cache.md
+// One TU per ctype<wchar_t>::id pair segment of 0x4a65b1..0x4aac40; this one ends with the pair at 0x4a8530 (tools/tu/boundary_map.py). History: analysis/history/model_triangle_cache.md
 #define LOADING_SCREEN_FULL_LAYOUT
 #define SPRITE_EH_LAYOUT
 #include <math.h>
@@ -130,7 +128,6 @@ void Texture::Upload(RenderDevice* device)
     Load(name.Get());
     VidImage* source = image;
     int flagBits = flags;
-    // 2026-12-25 (iteration 361): an unused local is gone, same bytes. Previous lines: commit a957b479.
     int width = source->width;
     int targetWidth = source->width;
     int targetHeight = source->height;
@@ -206,6 +203,6 @@ void Texture::Unlock()
 }
 
 // The Texture scalar deleting destructor is a COMDAT: the linker placed it after the Sprite-side pair (0x4a8530), but it is
-// emitted for the Texture vtable of this TU (iteration 173).
+// emitted for the Texture vtable of this TU.
 // FUNCTION: RALLYTROPHY 0x4a8560
 // SYMBOL: ??_GTexture@@UAEPAXI@Z

@@ -1,6 +1,5 @@
 // ServiceMenu (0x445e80-0x44b92f): the rally service-area screen. Map: analysis/range-445e80.md; class in
 // include/service_menu.h.
-// Formerly src/unk_445e80.cpp.
 // Work groups: SM-A (ctor, dtors, Release, UnloadTextures, module end: prefix SMA_), and the other eight groups.
 #include <string>
 #include "race.h"
@@ -27,15 +26,10 @@
 #include "config_type.h"
 
 
-// File-local view of the Game singleton: the slot screen embedded at +0x2008 (Game::slots in game.h).
-// 2026-12-15: the view is gone; MenuGame::GetSlotMenu() (include/unk_450ee0.h) returns it.
-// 2026-12-16 (iteration 248): MenuGame is Game: `m_game->slots` (was `m_game->GetSlotMenu()`).
 // ---- Data of the unit, in the order of the original (0x4f9ca8..0x4fa010) ----
-// 2026-12-24 (iteration 348): the definitions stood at their first users, in another order. Previous lines: commit 136fa465.
-// 2026-12-24 (iteration 343): in the order of the original, and not const: they lie in .data. The G_ tables were `static const` in the function
-// that reads them. Previous lines: commit 2be866bc.
+// In the order of the original, and not const: they lie in .data.
 int g_rallyTabTextIds[6] = {120, 121, 122, 124, 23, 30};             // tab text ids {120, 121, 122, 124, 23, 30} [0x4f9ca8]
-// 2026-12-24 (iteration 348): these two have a zero behind the five values that is no padding (an int array starts at any multiple of 4): six elements.
+// These two have a zero behind the five values that is no padding (an int array starts at any multiple of 4): six elements.
 int G_names[6] = { 126, 127, 128, 129, 130 };  // 0x4f9cc0
 int G_icon[6] = { 0, 2, 6, 5, 7 };  // 0x4f9cd8
 int SMH_PartText[7] = {131, 127, 132, 133, 134, 128, 130};  // 0x4f9cf0
@@ -111,10 +105,10 @@ ConfigKey g_rallyInfoKeys[66] = {   // 0x4f9d68: info.ini keys
     { "Stage10Surface2Type", CONFIG_INT },
     { "Stage10Surface2Amount", CONFIG_INT },
 };
-static char s_digits[] = "0123456789";  // 0x4f9f78: one array for both uses (was two literals)
+static char s_digits[] = "0123456789";  // 0x4f9f78: one array for both uses
 static float g_serviceTitleX = 54.0f; // 0x4f9f84 (writable .data in the original, not .rdata)
 static float g_serviceTitleY = 142.0f; // 0x4f9f88
-static float SMI_UNREAD = 970.0f; // 0x4f9f8c: nothing in the image reads it (2026-12-24, iteration 348)
+static float SMI_UNREAD = 970.0f; // 0x4f9f8c: nothing in the image reads it
 static float g_rallyNameY = 630.0f; // 0x4f9f90
 // Layout values of the 1024x768 design space. The original keeps these in .data (0x4f9f94..0x4f9fa8), so they are
 // plain (non-const) globals here too.
@@ -177,9 +171,6 @@ ConfigKey SMA_Keys[12] = {
 // ---- from group draft V3 ----
 
 
-// 2026-12-24 (iteration 343): C_Str was the std::string. Previous lines: commit 8124cf5a.
-
-
 // ---- from group draft V4 ----
 #include "hud_pair.h"
 #include "game_options.h"
@@ -195,36 +186,14 @@ typedef char SME_SizeCheck[sizeof(ServiceMenu) == 0x11a0 ? 1 : -1];
 #endif
 
 // ---- Group SM-E: Frame ----
-// The mouse-warp temporary: inline constructor and empty destructor (see C_WarpPoint in slot_menu.cpp).
-// 2026-12-24 (iteration 348): SME_WarpPoint was the Vec2 (its constructor and empty destructor). Previous lines: commit 136fa465.
 // The game object's confirmation dialog (0x4368a0).
-// Layout constants of the 1024x768 design space (the original does not fold the sum).
-// SME_ROWY (552.0f) and SME_COLX (598.0f) are the .data globals SMD_TUNEY / SMD_TUNEX (0x4f9fa0 / 0x4f9f9c): one definition serves both (iteration 188).
-// SME_ROWPAD (16.0f) and SME_COLW (400.0f, 0x4e15c4) are pooled float literals in the original: written as the literals (iteration 188).
-// 2026-12-15 (iteration 204): SME_Game is gone: Game::ConfirmExit (include/unk_4303e0.h).
-// class SME_Game : public MenuGame {
-// public:
-//     int ConfirmExit(MenuScreen* screen);
-// };
+// Layout constants of the 1024x768 design space (the original does not fold the sum). 16.0f and 400.0f (0x4e15c4) are
+// pooled float literals in the original: written as the literals. 552.0f and 598.0f are .data globals (0x4f9fa0 / 0x4f9f9c).
 
 
 // ---- from group draft V6 ----
 
-// 2026-12-24 (iteration 340): the std::string stand-in SMF_Str is gone. Previous lines: commit 1742f9c1.
-
-
 // ---- from group draft V7 ----
-
-// ---- from group draft V8 ----
-// 2026-12-15 (iteration 235): was `#define SMH_FONT2(game) (*(TextRenderer**)((BYTE*)(game) + 0x1390bc))` (MenuGame::rankText).
-
-
-// ---- from group draft V9 ----
-// 2026-12-15 (iteration 204): SMI_Name is gone: DAT_00501338 is unk_43d770.h's char[6][30].
-// struct SMI_Name {
-//     char text[30];
-// };
-// extern SMI_Name DAT_00501338[];        // player-name table (stride 30)
 
 // FUNCTION: RALLYTROPHY 0x445e80
 // Colour quads are written through float pointers (SMA_C/SMA_D); the sprite order damageIcons ... load is required.
@@ -378,7 +347,7 @@ void ServiceMenu::Release()
 // FUNCTION: RALLYTROPHY 0x446b00
 void ServiceMenu::LoadTextures(Game* game)
 {
-    overlay = new LoadingScreen(g_renderDevice, "data/menu/ImageRepair.tga", 1, 1); // 2026-12-16 (iteration 246): was OverlayImage
+    overlay = new LoadingScreen(g_renderDevice, "data/menu/ImageRepair.tga", 1, 1);
     damageIcons.texture = new Texture("data/menu/damageicons.tga", 0x841, 1);
     damageIcons.texture->Upload(g_renderDevice);
     damageBar.texture = new Texture("data/menu/damagebar.tga", 0x841, 1);
@@ -437,23 +406,9 @@ void ServiceMenu::UnloadTextures()
 
 // Module end: guard-bit initialiser of the STL header statics and its atexit registration.
 
-// Float to int with the x87 default rounding (inline assembler, as in the original).
-// 2026-12-15 (iteration 204): FloatToInt is the one in unk_479170.h (included through unk_45e480.h).
-// inline int FloatToInt(float f)
-// {
-//     int i;
-//     __asm {
-//         fld f
-//         fistp i
-//     }
-//     return i;
-// }
-
 // FUNCTION: RALLYTROPHY 0x4470a0
-// 2026-12-23 (iteration 321): EXACT (25 -> 0). Previous lines: commit 2339871e. (a) The 0-based stage index `k` and the text id
-// `rallyNo * 10 + k + 0xbf`, as in the exact TrackSelectMenu::Setup sibling (src/unk_441370.cpp, 0x4418d0); the number is k + 1 everywhere. This puts
-// stageNo + 1 (eax) before the hoisted rally term in the preheader. (b) Without the named fraction `fr` the reloads of the rally term and
-// of the running number come in the original's order on the back edge, so the second one merges with the preheader's.
+// What makes it match: the 0-based stage index `k` and the text id `rallyNo * 10 + k + 0xbf`, as in the exact
+// TrackSelectMenu::Setup (0x4418d0), the number being k + 1 everywhere, and no named fraction.
 // original: FUN_004470a0 (thiscall, ret 0xc; info.ini loader: per-stage strings)
 // History: analysis/history/service_menu.md
 void ServiceMenu::Init(int rallyNo, int stageNo, int count)
@@ -812,7 +767,6 @@ int ServiceMenu::Frame()
                            (m_items[idx]->GetBottomRight().x - m_items[idx]->GetTopLeft().x) * 0.5f;
                 float cy = m_items[idx]->GetTopLeft().y +
                            (m_items[idx]->GetBottomRight().y - m_items[idx]->GetTopLeft().y) * 0.5f;
-                // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
                 g_mouseInput->SetPosition(&Vec2(cx * g_screenScale.x, cy * g_screenScale.y));
                 mode = 0;
             } else if (mode == 2) {
@@ -826,7 +780,6 @@ int ServiceMenu::Frame()
                            (m_items[idx]->GetBottomRight().x - m_items[idx]->GetTopLeft().x) * 0.5f;
                 float cy = m_items[idx]->GetTopLeft().y +
                            (m_items[idx]->GetBottomRight().y - m_items[idx]->GetTopLeft().y) * 0.5f;
-                // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
                 g_mouseInput->SetPosition(&Vec2(cx * g_screenScale.x, cy * g_screenScale.y));
                 mode = 1;
             }
@@ -853,7 +806,6 @@ int ServiceMenu::Frame()
                                (m_items[idx]->GetBottomRight().x - m_items[idx]->GetTopLeft().x) * 0.5f;
                     float cy = m_items[idx]->GetTopLeft().y +
                                (m_items[idx]->GetBottomRight().y - m_items[idx]->GetTopLeft().y) * 0.5f;
-                    // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
                     g_mouseInput->SetPosition(&Vec2(cx * g_screenScale.x, cy * g_screenScale.y));
                     break;
                 }
@@ -866,7 +818,6 @@ int ServiceMenu::Frame()
                         int idx = tune[tuneRow] + tuneRectFirst;
                         float cx = m_items[idx]->GetTopLeft().x +
                                    (m_items[idx]->GetBottomRight().x - m_items[idx]->GetTopLeft().x) * 0.5f;
-                        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
                         g_mouseInput->SetPosition(
                             &Vec2(cx * g_screenScale.x, (g_tuneCellY + 16.0f) * g_screenScale.y));
                     } else {
@@ -889,7 +840,6 @@ int ServiceMenu::Frame()
                                (m_items[idx]->GetBottomRight().x - m_items[idx]->GetTopLeft().x) * 0.5f;
                     float cy = m_items[idx]->GetTopLeft().y +
                                (m_items[idx]->GetBottomRight().y - m_items[idx]->GetTopLeft().y) * 0.5f;
-                    // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
                     g_mouseInput->SetPosition(&Vec2(cx * g_screenScale.x, cy * g_screenScale.y));
                 }
             }
@@ -929,7 +879,6 @@ int ServiceMenu::Frame()
                            (m_items[m_selected]->GetBottomRight().x - m_items[m_selected]->GetTopLeft().x) * 0.5f;
                 float cy = m_items[m_selected]->GetTopLeft().y +
                            (m_items[m_selected]->GetBottomRight().y - m_items[m_selected]->GetTopLeft().y) * 0.5f;
-                // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
                 g_mouseInput->SetPosition(&Vec2(cx * sx, cy * sy));
             } else if (mode == 1) {
                 switch (m_selected) {
@@ -945,7 +894,6 @@ int ServiceMenu::Frame()
                                (m_items[idx]->GetBottomRight().x - m_items[idx]->GetTopLeft().x) * 0.5f;
                     float cy = m_items[idx]->GetTopLeft().y +
                                (m_items[idx]->GetBottomRight().y - m_items[idx]->GetTopLeft().y) * 0.5f;
-                    // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
                     g_mouseInput->SetPosition(&Vec2(cx * g_screenScale.x, cy * g_screenScale.y));
                     break;
                 }
@@ -961,7 +909,6 @@ int ServiceMenu::Frame()
                                (m_items[idx]->GetBottomRight().x - m_items[idx]->GetTopLeft().x) * 0.5f;
                     float cy = m_items[idx]->GetTopLeft().y +
                                (m_items[idx]->GetBottomRight().y - m_items[idx]->GetTopLeft().y) * 0.5f;
-                    // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
                     g_mouseInput->SetPosition(&Vec2(cx * g_screenScale.x, cy * g_screenScale.y));
                     m_game->Play(0);
                     break;
@@ -978,7 +925,6 @@ int ServiceMenu::Frame()
                                (m_items[idx]->GetBottomRight().x - m_items[idx]->GetTopLeft().x) * 0.5f;
                     float cy = m_items[idx]->GetTopLeft().y +
                                (m_items[idx]->GetBottomRight().y - m_items[idx]->GetTopLeft().y) * 0.5f;
-                    // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
                     g_mouseInput->SetPosition(&Vec2(cx * g_screenScale.x, cy * g_screenScale.y));
                     m_game->Play(0);
                     break;
@@ -992,7 +938,6 @@ int ServiceMenu::Frame()
                     int idx = tune[tuneRow] + tuneRectFirst;
                     float cx = m_items[idx]->GetTopLeft().x +
                                (m_items[idx]->GetBottomRight().x - m_items[idx]->GetTopLeft().x) * 0.5f;
-                    // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
                     g_mouseInput->SetPosition(
                         &Vec2(cx * g_screenScale.x, (g_tuneCellY + 16.0f) * g_screenScale.y));
                 }
@@ -1010,7 +955,6 @@ int ServiceMenu::Frame()
                 }
             }
             float y = (g_tuneCellY + 16.0f) * g_screenScale.y;
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             g_mouseInput->SetPosition(&Vec2(x, y));
         }
         RecalcTimeLeft();
@@ -1029,11 +973,9 @@ int ServiceMenu::Frame()
 }
 
 // FUNCTION: RALLYTROPHY 0x448f80
-// 2026-12-24 (iteration 341): the track select members (were raw offsets from the game object). Previous lines: commit a8c87605.
 // original: FUN_00448f80 (page 0 of ServiceMenu::Slot3)
-// Page 0 of ServiceMenu::Slot3.
-// 2026-12-24 (iteration 340): the string table at Game+0x39a4 is the record texts of the track selection screen (TrackSelectMenu::GetRecordTime ...,
-// n and m from 1); with these inline calls the unused std::string has the original's calls. Previous lines (SMF_Rally, SMF_Str): commit 1742f9c1.
+// The string table at Game+0x39a4 is the record texts of the track selection screen (TrackSelectMenu::GetRecordTime
+// ..., n and m from 1); with these inline calls the unused std::string has the original's calls.
 // History: analysis/history/service_menu.md
 void ServiceMenu::DrawInfo()
 {
@@ -1059,7 +1001,6 @@ void ServiceMenu::DrawInfo()
                 pos[0].y = pos[1].y = g_screenScale.y * 239.0f;
                 pos[2].y = pos[3].y = g_screenScale.y * 551.0f;
                 g_renderDevice->SetMaterial(&stageSprites[i]);
-                // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
                 g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
                 color.value = TextColors::selected.value;
             } else {
@@ -1130,13 +1071,9 @@ void ServiceMenu::DrawInfo()
         pos[0].y = pos[1].y = g_screenScale.y * 239.0f;
         pos[2].y = pos[3].y = g_screenScale.y * 551.0f;
         g_renderDevice->SetMaterial(&infoMap);
-        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
         g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
     }
 }
-
-// 2026-12-15 (iteration 235): WrapTextView retired: wrap / wrapWidth / wrapLineHeight are WrappedGlyphFont::wrapping / wrapWidth /
-// wrapLineHeight (include/glyph_font.h).
 
 // FUNCTION: RALLYTROPHY 0x449860
 // original: FUN_00449860 (page 1, the Tune tab)
@@ -1166,7 +1103,6 @@ void ServiceMenu::DrawTune()
     if (mode > 0) {
         color = Color(0xFFFFFFFF);
         g_renderDevice->SetMaterial(&partSprites[G_icon[tuneRow]]);
-        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
         g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
         for (i = 0; i < 5; i++) {
             bool selected = tuneRow == i;
@@ -1189,7 +1125,6 @@ void ServiceMenu::DrawTune()
                 uv[0].y = uv[1].y = 0.0f;
                 uv[1].x = uv[2].x = 0.5f;
                 uv[2].y = uv[3].y = 0.5f;
-                // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
                 g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
             }
             y = g_screenScale.y * 42.0f + y;
@@ -1205,7 +1140,6 @@ void ServiceMenu::DrawTune()
         uv[1].x = uv[2].x = 0.779296875f;
         uv[2].y = uv[3].y = 0.28125f;
         g_renderDevice->SetMaterial(&damageBar);
-        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
         g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
         pos[0].x = pos[3].x = x - g_screenScale.x;
         pos[0].y = pos[1].y = y;
@@ -1215,7 +1149,6 @@ void ServiceMenu::DrawTune()
         uv[0].y = uv[1].y = 0.5f;
         uv[1].x = uv[2].x = 0.787109375f;
         uv[2].y = uv[3].y = 1.0f;
-        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
         g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
         // selector marker for the original tuning
         x = ((float)tuneOrig[tuneRow] * 80.0f + 601.0f) * g_screenScale.x;
@@ -1229,7 +1162,6 @@ void ServiceMenu::DrawTune()
         uv[1].x = uv[2].x = 0.5f;
         uv[2].y = uv[3].y = 0.5f;
         g_renderDevice->SetMaterial(&tuneSelectors);
-        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
         g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
         if (mode > 1) {
             uv[0].x = uv[3].x = 0.0f;
@@ -1249,7 +1181,6 @@ void ServiceMenu::DrawTune()
         pos[0].y = pos[1].y = y;
         pos[1].x = pos[2].x = g_screenScale.x * 128.0f + x;
         pos[2].y = pos[3].y = g_screenScale.y * 35.0f + y;
-        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
         g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
         WrappedGlyphFont* bigText = m_game->rankText;
         y = g_screenScale.y * 580.0f;
@@ -1323,13 +1254,12 @@ void ServiceMenu::DrawTune()
     } else {
         color = Color(0xFFFFFFFF);
         g_renderDevice->SetMaterial(&tuneSprite);
-        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
         g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
     }
 }
 
 // FUNCTION: RALLYTROPHY 0x44a420
-// Exact since iteration 127: the first bar quad's pos[0].y store is volatile, so VC6 keeps it after the uv[2].x fst like the original.
+// The first bar quad's pos[0].y store is volatile (see the fakematch below).
 // original: FUN_0044a420 (page 2 of Draw)
 // History: analysis/history/service_menu.md
 void ServiceMenu::DrawRepair()
@@ -1353,7 +1283,6 @@ void ServiceMenu::DrawRepair()
         int i;
         col.value = -1;
         g_renderDevice->SetMaterial(&partSprites[SMH_PartSprite[repairRow]]);
-        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);`: commit f85f30c).
         g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);
         for (i = 0; i < 7; i++) {
             bool selected = (repairRow == i);
@@ -1394,7 +1323,6 @@ void ServiceMenu::DrawRepair()
                 uv[0].y = uv[1].y = v;
                 uv[1].x = uv[2].x = u + 0.5f;
                 uv[2].y = uv[3].y = v + 0.5f;
-                // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);`: commit f85f30c).
                 g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);
             }
             y = g_screenScale.y * 42.0f + y;
@@ -1416,7 +1344,6 @@ void ServiceMenu::DrawRepair()
         pos[1].x = pos[2].x = (d * g_screenScale.x) * 402.0f + x;
         pos[2].y = pos[3].y = g_screenScale.y * 22.0f + y;
         g_renderDevice->SetMaterial(&damageBar);
-        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);`: commit f85f30c).
         g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);
         pos[0].x = pos[3].x = x - g_screenScale.x;
         pos[0].y = pos[1].y = y;
@@ -1426,7 +1353,6 @@ void ServiceMenu::DrawRepair()
         uv[2].y = uv[3].y = 1.0f;
         pos[1].x = pos[2].x = g_screenScale.x * 403.0f + x;
         pos[2].y = pos[3].y = g_screenScale.y * 32.0f + y;
-        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);`: commit f85f30c).
         g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);
         col.value = 0xff000000;
         WrappedGlyphFont* text2 = m_game->rankText;
@@ -1470,7 +1396,6 @@ void ServiceMenu::DrawRepair()
     } else {
         col.value = -1;
         g_renderDevice->SetMaterial(&repairSprite);
-        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);`: commit f85f30c).
         g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);
     }
 }
@@ -1493,7 +1418,6 @@ void ServiceMenu::DrawSavePage()
     pos[2].y = pos[3].y = g_screenScale.y * 522.0f;
     white.value = -1;
     g_renderDevice->SetMaterial(&loadSprite);
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, white, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, white, 1.0f, 1.0f);
 }
 
@@ -1515,7 +1439,6 @@ void ServiceMenu::DrawContinuePage()
     pos[2].y = pos[3].y = g_screenScale.y * 522.0f;
     white.value = -1;
     g_renderDevice->SetMaterial(&startRace);
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, white, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, white, 1.0f, 1.0f);
 }
 
@@ -1585,7 +1508,7 @@ void ServiceMenu::BuildRects()
 // block. ONE x variable for the rally title and the item list (its lifetime decides which stack slot the title
 // temporaries share). Vtable slot 3 (Draw); the jump table 0x44b8e8 is its switch.
 // History: analysis/history/service_menu.md
-// 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1) (previous line `void ServiceMenu::Slot3(int skipPresent)`: commit bf7c959).
+// MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1).
 void ServiceMenu::Draw(int skipPresent)
 {
     WrappedGlyphFont* text = m_game->smallText;
@@ -1654,7 +1577,6 @@ void ServiceMenu::Draw(int skipPresent)
                          player + 1, g_options.playerNames[player]);
             text->SetScale(g_screenScale.x, g_screenScale.y);
         }
-        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
         DrawCursor(*g_mouseInput->GetPosition());
         g_renderDevice->EndScene();
         if (skipPresent != 1) {

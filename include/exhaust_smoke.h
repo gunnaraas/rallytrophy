@@ -2,7 +2,6 @@
  * at +0x25e8 (vtable 0x4e20fc, 0x160 bytes: no members beyond Effect).
  * Map: analysis/range-4741a0.md section 2.8.
  * Include after rallytrophy.h, race.h and car_particles.h. */
-// Formerly include/unk_478020.h.
 #ifndef EXHAUST_SMOKE_H
 #define EXHAUST_SMOKE_H
 

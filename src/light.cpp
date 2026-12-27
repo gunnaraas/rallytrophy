@@ -1,12 +1,8 @@
-// 2026-12-14 (TU split, iteration 172): the merged unk_4ba440.cpp held five original TUs, cut at the ctype<wchar_t>::id pairs 0x4ba5c0, 0x4baf10,
-// 0x4bb100, 0x4bb140 (tools/tu/boundary_map.py). This file: 0x4ba440..0x4ba5a0 (pair 0x4ba5c0): the ShadowObject constructors.
-// Formerly src/unk_4ba440.cpp.
-// Shadow caster hierarchy, view frustum, dynamic mesh (0x4ba440-0x4bb240).
+// Shadow caster hierarchy, translation unit 0x4ba440..0x4ba5a0 (ctype pair 0x4ba5c0): the light constructors.
 #include <string>
 #include "light.h"
 #include <math.h>
 #include <string.h>
-
 
 // FUNCTION: RALLYTROPHY 0x4ba440
 // Three empty-destructor members (header) reproduce the original EH state 3 after the base constructor.
@@ -57,7 +53,7 @@ SpotLight::SpotLight()
 
 // FUNCTION: RALLYTROPHY 0x4ba5f0
 // SYMBOL: ??1Light@@UAE@XZ
-// The inline destructor, behind the guard pair; those of DirectionalLight and SpotLight are the same bytes and merged with it (2026-12-24, iteration 348).
+// The inline destructor, behind the guard pair; those of DirectionalLight and SpotLight are the same bytes and merged with it.
 
 // FUNCTION: RALLYTROPHY 0x4ba600
 // SYMBOL: ??_GLight@@UAEPAXI@Z

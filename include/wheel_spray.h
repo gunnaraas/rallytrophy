@@ -3,7 +3,6 @@
  * beyond Effect), spawned only at the highest effect detail. Map:
  * analysis/range-4741a0.md section 2.7. Include after rallytrophy.h,
  * race.h and car_particles.h. */
-// Formerly include/unk_477370.h.
 #ifndef WHEEL_SPRAY_H
 #define WHEEL_SPRAY_H
 

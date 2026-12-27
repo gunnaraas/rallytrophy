@@ -1,6 +1,5 @@
 // Player (0x490950-0x491f7f, class Player, 0x1a88 bytes). This file holds the
 // constructors, destructor and init (group B1); see analysis/range-48fe20.md.
-// Formerly src/unk_490950.cpp.
 #include <string.h>
 #include "car.h"
 #include "stage.h"
@@ -9,7 +8,6 @@
 #include "net_session.h"
 #include "rallytrophy.h"
 #include "model_triangle_cache.h"
-// 2026-12-15 (iteration 241): DAT_0056b0c8 is the Game (was the GameView view): the Game class and its remaining prerequisite headers.
 #include "menu_screen.h"
 #include "service_menu.h"
 #include "race_options_menu.h"
@@ -23,7 +21,6 @@
 #include "game.h"
 #include "config_type.h"
 
-// 2026-12-25 (iteration 350): private to this file; was in include/race.h. Previous line: commit 136fa465.
 // 0x491c10 (cdecl): derive the interpolation slopes between two samples.
 void BuildSampleSlopes(SampleBuffer* buffer, PlayerSample* from, PlayerSample* to, int copyFrom);
 
@@ -89,12 +86,6 @@ ConfigKey g_cpuKeys[58] = {   // 0x4ff3e8
 };
 char g_cpuIniPath[] = "data/settings/cpu01.ini";  // 0x4ff5b8: the digits are patched in place
 char g_trackRateKey[] = "Track1Rate1";  // 0x4ff5d0: the digits are patched in place
-
-// File-local view of the Game singleton (DAT_0056b0c8): the two shared car texture caches (Game::textures1 / textures2
-// in game.h, 0x20 bytes each) that Car's constructor takes as its set-up block.
-// 2026-12-15 (iteration 200): the members of the former RaceGameView now live in GameView (include/unk_481390.h):
-//     BYTE textures1[0x20];              // 0x1393e4: local player's cache
-//     BYTE textures2[0x20];              // 0x139404: shared cache
 
 // FUNCTION: RALLYTROPHY 0x490950
 // Stores in the order time, 173c, 1738, b88, b8c, 1724 with unkba0 = 0 AFTER them (as the 1.00 inlined ctors).
@@ -285,8 +276,7 @@ void Player::Init()
 }
 
 // FUNCTION: RALLYTROPHY 0x491110
-// Marks the player as finished (retire != 0, with the given time) or clears the result.
-// 2026-12-24 (iteration 342): wrong: it sets or clears the ghost state (transparent, no car collisions); the player goes on racing.
+// Sets or clears the ghost state (transparent, no car collisions) with the given time; the player goes on racing.
 void Player::SetGhosted(int ghost, int time)
 {
     ghosted = ghost;
@@ -315,15 +305,15 @@ void Player::CreateCar()
 
     int a = g_detail.effects, b = g_detail.reflections, mode = 0, flag = 1, index;
     TextureCacheState* setup;
-    if (IsLocal()) { // 2026-12-24 (iteration 344): the accessor (was a copy of the member, tagged as steering). Previous lines: commit fe3d8011.
+    if (IsLocal()) {
         index = g_detail.player;
-        setup = &g_game->textures1; // 2026-12-15 (iteration 241): was `(CarTextureCache*)DAT_0056b0c8->textures1` (GameView BYTE array)
+        setup = &g_game->textures1;
         mode = 1;
     } else {
         index = g_detail.opponents;
         if (b > g_opponentReflectionLimit[index]) b = g_opponentReflectionLimit[index];
         if (a > g_opponentEffectLimit[index]) a = g_opponentEffectLimit[index];
-        setup = &g_game->textures2; // 2026-12-15 (iteration 241): was `(CarTextureCache*)DAT_0056b0c8->textures2`
+        setup = &g_game->textures2;
     }
     if (kind == 2) { mode = 4; flag = 0; b = 0; a = 0; setup = 0; }
     Car* c = new Car(setup, carModel, index, b, flag, a, mode);
@@ -446,7 +436,6 @@ void Player::Unlock()
 }
 
 // FUNCTION: RALLYTROPHY 0x491490
-// 2026-12-24 (iteration 341): the message struct MsgCarFix (were raw offsets). Previous lines: commit a8c87605.
 // Case 2 reads the existing MsgStage struct (11 bytes = the return value) and delta re-reads msg->time, so VC6 keeps
 // delta live. Case 3 is memcpy(appearance); delta is the plain if-form `delta = time; if (sections > 0) delta -=
 // ...`. Handles one network message about this player and returns its length.
@@ -511,12 +500,11 @@ int Player::HandleMessage(const void* data, int size)
     return length;
 }
 
-// 2026-12-24 (iteration 345): constants of this file, not shared literals (their own places in .rdata). Previous lines: commit e4b59d99.
+// Constants of this file, not shared literals (their own places in .rdata).
 static const float K255 = 1.0f / 255; // 0x4e2780
 static const float K127 = 1.0f / 127; // 0x4e2784
 
 // FUNCTION: RALLYTROPHY 0x491620
-// 2026-12-24 (iteration 341): the message structs of include/net_messages.h (were raw offsets). Previous lines: commit a8c87605.
 // Queues the sample of a type 0 message: into a free slot of the pending ring, else over the
 // oldest slot that is older than the new sample.
 void Player::QueueSample(const void* packet)
@@ -543,7 +531,6 @@ void Player::QueueSample(const void* packet)
 }
 
 // FUNCTION: RALLYTROPHY 0x4916a0
-// 2026-12-24 (iteration 341): the sample arrays by name (were raw offsets). Previous lines: commit a8c87605.
 // Takes the received samples over, then moves the car up to the newest sample not later than
 // `time`, stepping the physics and interpolating in between.
 void Player::ApplyReceivedSamples(int time)
@@ -788,7 +775,7 @@ AiPath* Player::GetAiPath()
 
 // Computes the stage times of a simulated opponent from its skill table: each of the ten
 // splits is the reference split scaled by the skill, plus random error, rounded to 10 ms.
-// Matched 2026-11-13: target[i] written out twice (raises its use weight so VC6 steps the 0x250c array and
+// target[i] is written out twice (raises its use weight so VC6 steps the 0x250c array and
 // reaches 0x24e4 by runtime offset); base read first, target after the unk1a50 store.
 // FUNCTION: RALLYTROPHY 0x491e20
 void Player::SimulateStageTimes(Stage* stage)
@@ -802,7 +789,8 @@ void Player::SimulateStageTimes(Stage* stage)
     int* target = stage->aiTimeSpread;
     float* ai = aiTable;
     splitsPassed = 10;
-    // 2026-12-24 (iteration 345): the original divides (the constant has its own place in .rdata, 0x4e15c8: VC6 names an unrounded reciprocal differently). Previous lines: commit e4b59d99.
+    // The original divides (the constant has its own place in .rdata, 0x4e15c8: VC6 names an unrounded reciprocal
+    // differently).
     float skill = ai[rally * 8 + index + 1] / 100.0f;
     float error = ai[rally - 1] / 100.0f;
     float fatal = ai[rally + 4] * 163.84f;

@@ -1,6 +1,6 @@
 // GameSpy gcdkeyc.c: the CD-key client's answer to a challenge, compiled as C.
 // Third-party SDK code recorded for byte matching; see analysis/range-47c460.md.
-// 2026-12-24 (iteration 345): the validation part (0x47f090..0x47fb9f) is src/gcdkeys.c: the strings of this function lie in front of that part's data.
+// The validation part (0x47f090..0x47fb9f) is src/gcdkeys.c: the strings of this function lie in front of that part's data.
 #include "gamespy.h"
 #include <stdio.h>
 #include <stdlib.h>

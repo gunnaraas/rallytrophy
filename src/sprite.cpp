@@ -1,7 +1,6 @@
 // Sprite (0x4a8580..0x4a87f0).
-// Formerly src/unk_4a8560.cpp.
-// 2026-12-14 (iteration 173): split from model_triangle_cache.cpp: one TU per ctype<wchar_t>::id pair segment of 0x4a65b1..0x4aac40;
-// this TU ends with the pair at 0x4a8ab0 (tools/tu/boundary_map.py). History: analysis/history/model_triangle_cache.md
+// One TU per ctype<wchar_t>::id pair segment of 0x4a65b1..0x4aac40; this TU ends with the pair at 0x4a8ab0
+// (tools/tu/boundary_map.py). History: analysis/history/model_triangle_cache.md
 #define LOADING_SCREEN_FULL_LAYOUT
 #define SPRITE_EH_LAYOUT
 #include <math.h>
@@ -34,8 +33,6 @@ Sprite::~Sprite()
 {
 }
 
-// 2026-12-18 (iteration 264): the colour setter is the shared Sprite::SetColor (include/sprite.h).
-
 // FUNCTION: RALLYTROPHY 0x4a8710
 // Members are written in plain address order (0x18..0x34 are four value/1 pairs); each colour goes through an inline
 // four-float setter, which lets VC6 hoist the 1 stores and keep 3 as an immediate.
@@ -43,7 +40,6 @@ Sprite::~Sprite()
 void Sprite::InitDefaults()
 {
     texture = 0;
-    // 2026-12-20 (iteration 278): Sprite::texture2 (previous line `unk04 = 0;`: commit d3332be).
     texture2 = 0;
     texture3 = 0;
     unk10 = 0;
@@ -81,7 +77,6 @@ void Sprite::InitDefaults()
 void Sprite::Assign(const Sprite* other)
 {
     texture = other->texture;
-    // 2026-12-20 (iteration 278): Sprite::texture2 (previous line `unk04 = other->unk04;`: commit d3332be).
     texture2 = other->texture2;
     texture3 = other->texture3;
     unk0c = other->unk0c;

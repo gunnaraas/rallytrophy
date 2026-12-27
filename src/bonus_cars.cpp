@@ -1,10 +1,9 @@
 // Bonus-unlock helpers (0x452380-0x45252f): mark cars unlocked in the global masks at the end of a race.
-// Formerly src/unk_452380.cpp.
 #include "race.h"
 #include "net_session.h"
 #include "rallytrophy.h"
 #include "bonus_cars.h"
-// 2026-12-15 (iteration 241): the two bonus checks are Game members (were GameView's): the Game class and its prerequisite headers.
+// The two bonus checks are Game members: the Game class and its prerequisite headers.
 #include "menu_screen.h"
 #include "service_menu.h"
 #include "race_options_menu.h"
@@ -20,7 +19,6 @@
 #include "game_options.h"
 
 // FUNCTION: RALLYTROPHY 0x452380
-// 2026-12-15 (iteration 241): was `int GameView::UnlockCarsForRank(int position, Player* p)` (GameView is Game).
 int Game::UnlockCarsForRank(int position, Player* p)
 {
     int r = 0;
@@ -68,7 +66,6 @@ int MarkCarUnlocked(int model)
 }
 
 // FUNCTION: RALLYTROPHY 0x452470
-// 2026-12-15 (iteration 241): was `int GameView::UnlockCarsForRankEach(int position, Player* p)` (GameView is Game).
 int Game::UnlockCarsForRankEach(int position, Player* p)
 {
     int r = 0;

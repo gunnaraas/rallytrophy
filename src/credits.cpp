@@ -1,5 +1,4 @@
 #define RT_FILE_CHUNK_HELPERS // File::AtEnd (see rallytrophy.h)
-// Formerly src/unk_425d80.cpp.
 // Credits screen helpers (0x425d80-0x426690): global state and credit-text parser.
 #include <string>
 #include <vector>
@@ -10,7 +9,6 @@
 #include "credits.h"
 #include "menu_screen.h"
 #include "bitmap_ops.h"
-// 2026-12-15 (iteration 241): game is read as the Game (was the GameView view): the Game class and its remaining prerequisite headers.
 #include "service_menu.h"
 #include "race_options_menu.h"
 #include "network_options_menu.h"
@@ -25,12 +23,10 @@
 #include "bink_video.h"
 
 // 0x5089b0: vector of credit lines (allocator byte, start, finish, end of storage)
-// 2026-12-24 (iteration 340): g_creditLines.resize(0) gives 1091 / 1108 bytes: _Destroy is expanded (to nothing) where the original calls it.
-// 2026-12-24 (iteration 344): CreditVector was std::vector<CreditLine*>: RunCredits is exact with resize(0) when the input is cleared by an inline
-// function (ClearInput, inferred): one inline site after the resize. Previous lines: commit 8124cf5a.
-// 2026-12-24 (iteration 345): the definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
-// from the last to the first. Previous lines: commit e4b59d99.
-// 2026-12-24 (iteration 345): 512 (was 256): nothing else uses the 256 bytes behind it.
+// RunCredits is exact with g_creditLines.resize(0) when the input is cleared by an inline function (ClearInput, inferred):
+// one inline site after the resize.
+// The definitions without initialiser are in the original's order: with a precompiled header the compiler lays them out
+// from the last to the first. g_creditText has 512 bytes: nothing else uses the second half.
 static char g_creditText[512];  // 0x5089d8
 static char g_creditFlags[16];  // 0x5089c8
 static int g_creditTextLength;  // 0x5089c4
@@ -39,7 +35,6 @@ static std::vector<CreditLine*> g_creditLines;  // 0x5089b0
 int g_nextCredit;  // 0x5089a8
 CreditLine* g_visibleCredits[25];  // 0x508944
 float g_creditScroll;  // 0x508940
-// 2026-12-24 (iteration 342): declarations nothing used removed here. Previous lines: commit 5498de5a.
 
 // FUNCTION: RALLYTROPHY 0x425d90
 // SYMBOL: _$E18
@@ -71,7 +66,6 @@ static inline void ClearInput()
 // DAT_005089b0[DAT_005089a8++].
 // The font string at 0x4f6940 is a guess (not read from rdata).
 // History: analysis/history/credits.md
-// 2026-12-24 (iteration 348): was the free __fastcall RunCredits(MenuGame*). Previous form: commit 2a3bc3cb.
 void Game::RunCredits()
 {
     LoadCredits();
@@ -150,8 +144,8 @@ void AddCreditLine();
 // FUNCTION: RALLYTROPHY 0x4262b0
 // Reads the credits file byte by byte: '\n' flushes the line, '\\' makes the next byte a colour digit
 // (collected in DAT_005089c8), '\r' is skipped, anything else is line text.
-// 2026-12-24 (iteration 348): a free function without an argument (was __fastcall with an unused int): it never reads ecx, and it calls
-// AddCreditLine without loading ecx, so neither is a member of Game. Previous form: commit 2a3bc3cb.
+// A free function without an argument: it never reads ecx, and it calls AddCreditLine without loading ecx, so neither is
+// a member of Game.
 void LoadCredits()
 {
     g_creditLines.resize(0);
@@ -212,6 +206,5 @@ void AddCreditLine()
 }
 
 
-// 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h; the old comment line follows.
 // Float to int with the x87 default rounding (inline assembler, as in the original).
 #include "float_to_int.h"

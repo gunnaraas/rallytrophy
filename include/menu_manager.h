@@ -1,18 +1,14 @@
 /* MenuManager (0x43c590-0x43d73f): the top-level menu screen (six root labels), a MenuScreen subclass embedded in the
  * Game object at +0x2df4, size 0xcf8, vtable 0x4e17c8. It embeds five more screens and dispatches to them by the
  * selected index. Map: analysis/range-43c590.md. Include after race.h, rallytrophy.h, menu_screen.h and
- * race_options_menu.h and network_options_menu.h (MenuScreen, MenuLabel, Game, RaceOptionsMenu, MenuScreenA48). SoundMenu is declared
+ * race_options_menu.h and network_options_menu.h (MenuScreen, MenuLabel, Game, RaceOptionsMenu, NetworkOptionsMenu). SoundMenu is declared
  * in menu_screen.h. */
-// Formerly include/unk_43c590.h.
 #ifndef MENU_MANAGER_H
 #define MENU_MANAGER_H
 
 #include "graphics_menu.h"     // GraphicsMenu (the screen at +0x2a8)
 
-// The embedded screen whose module are not reconstructed yet: only the constructor, destructor and Setup slot
-// the manager calls are named; the rest of the object is padding of the right size. Their vtables and members are
-// unknown (the Release/Slot3 slots are declared to keep the MenuScreen interface complete).
-// 2026-12-24 (iteration 348): was MenuScreen8DC (data/menu/controlmenu.ini). Previous lines: commit 136fa465.
+// The control-settings screen (data/menu/controlmenu.ini).
 class ControlMenu : public MenuScreen {   // 0x16c bytes at manager+0x8dc
 public:
     ControlMenu();                   // 0x424410
@@ -41,8 +37,6 @@ public:
     virtual void Release();            // 0x43cae0
     virtual void Draw(int unused) {}    // 0x4414c0 (empty, folded with the other screens' copies)
     void ApplyDetailSettings(int arg);        // 0x43cb50: forwards to 0x42a210 with this + 0x2a8 (ret 4)
-// 2026-12-15 (iteration 232): the phantom declaration of MenuScreen::DeleteItemRects removed; calls resolve to MenuScreen (include/unk_450ee0.h). Removing every MenuScreen-method phantom of the
-// screen headers winmain.cpp includes (-61 symbols) keeps FUN_004a2440 0x4a2440 exact (NOTES iteration 232).
     int Run(Game* game, NetRace* net_); // 0x43cb70
     int Frame();                       // 0x43cc50
     void BuildRects();                 // 0x43d1b0

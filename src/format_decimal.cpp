@@ -1,6 +1,4 @@
-// Early helpers (0x401000-0x4018d0): float formatter, file cipher, replay recorder pool.
-// Formerly src/unk_401000.cpp.
-// 2026-12-14 (iteration 173): own TU: the float formatter 0x401000 (ctype<wchar_t>::id pair 0x4010e0 ends it).
+// Float formatter (0x401000), its own TU: the ctype<wchar_t>::id initialiser pair 0x4010e0 ends it.
 #include <string>
 #include "race.h"
 #include "net_session.h"
@@ -10,7 +8,6 @@
 #include "car_state.h"
 
 
-// 2026-12-25 (iteration 361): plain inline, __forceinline was not needed. Previous lines: commit a957b479.
 static inline int RoundF(float v)
 {
     int r;

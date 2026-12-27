@@ -1,5 +1,4 @@
 // SnowFall weather effect (0x474c50-0x4758af, vtable 0x4e2038). Map:
-// Formerly src/unk_474c50.cpp.
 // analysis/range-4741a0.md section 2.2.
 #include "race.h"
 #include "net_session.h"
@@ -11,7 +10,7 @@
 #include <math.h>
 #include <stdlib.h>
 
-// 2026-12-24 (iteration 340): the known numbers of the snow by name.
+// The known numbers of the snow by name.
 enum SnowNumbers {
     SNOW_QUAD_VERTICES = 4,            // per flake
     SNOW_QUAD_INDICES = 6,
@@ -21,8 +20,7 @@ enum SnowNumbers {
     SNOW_BOX_MASK = 0xffff             // the weather box in fixed point, wraps around
 };
 
-// 2026-12-22 (iteration 302): macros, not `static const float` objects: InitParticles 0x475030 needs plain literals (see there).
-// Previous lines: commit 00cef655 (`static const float kFixedScale = 3.9999390f;` ...).
+// Macros, not `static const float` objects: InitParticles 0x475030 needs plain literals (see there).
 #define kFixedScale 3.9999390f       // 0x4e2008: 16383 * this = 65535
 #define kInvFixed (1.0f / 65535.0f)    // 0x4e2010 (0x37800080, not 1/65536)
 #define kMaxFixed 65535.0f           // 0x4e2040
@@ -33,10 +31,8 @@ enum SnowNumbers {
 #define kPointTwo 0.2f
 
 
-// 2026-12-22 (iteration 308): one vertex of a flake's quad, each field by reference, as SetDropVertex of the rain classes (src/unk_4766d0.cpp,
-// src/unk_46d830.cpp): the references give the original's six per-field induction pointers. Previous lines (hand-written field cursors and
-// the dated switches between `for (j > 0)` and `while (j--)`): commit 2df30acc.
-// 2026-12-25 (iteration 361): plain inline, __forceinline was not needed (also FillSnowVerts, CpV). Previous lines: commit a957b479.
+// One vertex of a flake's quad, each field by reference, as SetDropVertex of the rain classes: the references
+// give the original's six per-field induction pointers.
 static inline void SetSnowVertex(DWORD& color, Vec3& normal, float& u, float& v, float& u2, float& v2, float tu,
                                         float tv)
 {
@@ -67,22 +63,12 @@ static inline void FillSnowVerts(SceneVertex* v, int n)
 
 // original: FUN_00474c50
 // FUNCTION: RALLYTROPHY 0x474c50
-// The vertex loop lives in the inline free helper FillSnowVerts(mesh->vertices, n); counts and array pointers
-// are read via this->mesh. Loop is `if (n > 0) { ...; int j = n; while (j--) {...} }`. Strided field cursors model
-// the six per-field vertex pointers (+0x2c steps).
+// The vertex loop is the inline FillSnowVerts(mesh->vertices, n).
 // History: analysis/history/snow_fall.md
-// 2026-12-14 (iteration 178): CarBody now has one definition (declaration count moved again); the loop is back to `int j = n; while (j--)`, which gives the original's reload order. See NOTES iteration 178.
-// 2026-12-14 (iteration 177): FillSnowVerts' loop is now `for (int j = n; j > 0; j--)`. The reload order after it (ebp/ebx) is a register tie broken by the number of definitions reached through rallytrophy.h; with the single DeviceList layout in sound.h this form gives the original's order (the `while (j--)` form did before that change). See NOTES iterations 171/176/177.
-// 2026-12-14 (iteration 179): unk_41b9e0.h now includes mesh_list.h (one more complete class in this TU); `while (j--)` is exact again, the `for (j > 0)` form flips it back. Same tie as iterations 177/178.
-// 2026-12-15 (iteration 236): the camera class (include/view_object.h, unk_47c460.h's Camera view retired) moved the count again; `int j = n;
-// while (j--)` is the exact form (the `for (j > 0)` form flips it). Same tie as iterations 177-180.
-// 2026-12-25 (iteration 358): the tag lines of iterations 239 to 302 (the switches between two loop forms that iteration 308 ended) are in analysis/history/snow_fall.md.
-// 2026-12-22 (iteration 308): still exact with the plain counted loop and SetSnowVertex; the fakematch switches above are gone. The reload tie (ebp / ebx after
-// the loop) remains and depends on the declaration count modulo 64: exact from 3 declarations fewer to 18 more than now, 2 instructions off elsewhere.
-// If it flips, the same loop written in the constructor is exact at +5 to +26.
-// 2026-12-24 (iteration 344): exact again: the unused _ftol and FileExists declarations and two declarations of sound.h that only sound.cpp needs are gone.
+// The reload tie (ebp / ebx) after the loop depends on the declaration count modulo 64: exact from 3 declarations fewer
+// to 18 more than now, 2 instructions off elsewhere. If it flips, the same loop written in the constructor is exact at
+// +5 to +26.
 SnowFall::SnowFall(TextureCacheState* loader, int count_)
-// 2026-12-14 (iteration 180): Texture has one layout everywhere (more class definitions reach this TU); `for (int j = n; j > 0; j--)` is the exact form again (the `while (j--)` form flips it). Same tie as iterations 177-179.
 {
     if (g_detail.effects == 2) {
         box.z = box.x = 30.0f;
@@ -144,13 +130,13 @@ SnowFall::~SnowFall()
     delete material;
 }
 
-// 0x4e1b40: 1.0f / 16384.0f, the compiler's reciprocal of `/ 16384.0f` (was `static const float kInv16384`)
+// 0x4e1b40: 1.0f / 16384.0f, the compiler's reciprocal of `/ 16384.0f`
 
 // original: FUN_00475030
 // FUNCTION: RALLYTROPHY 0x475030
-// 2026-12-22 (iteration 302): exact. The constants are literals. A `static const float` that is read as an object joins the
-// compiler's "other memory" group; with that group empty c2 counts every operand of an asm statement twice (0x10793c6f), so
-// the FloatToInt locals rank above i and the rand temps when frame slots are handed out. See NOTES, iteration 302.
+// Exact. The constants are literals. A `static const float` that is read as an object joins the compiler's "other
+// memory" group; with that group empty c2 counts every operand of an asm statement twice (0x10793c6f), so the
+// FloatToInt locals rank above i and the rand temps when frame slots are handed out.
 // History: analysis/history/snow_fall.md
 void SnowFall::InitParticles()
 {
@@ -205,8 +191,6 @@ void SnowFall::InitParticles()
     __asm fstp dword ptr [eax+8]
 
 static inline void CpV(Vec3& d, const Vec3& s){ d.x=s.x; d.y=s.y; d.z=s.z; }
-// Ctor-less matrix: identity stores written inline after the EH state store.
-// 2026-12-25 (iteration 355): SnowMatrix was the SceneTransform. Previous lines: commit de751bd2.
 // original: FUN_004751b0
 /* FUNCTION: RALLYTROPHY 0x4751b0 */
 // Levers: rel declared before fx (x first, y/z after), camera position ints assigned after decls, vf51 args via plain locals.
@@ -227,7 +211,7 @@ void SnowFall::Update(RenderDevice* device, Camera* camera, int a, int b, float 
     ((int*)world.m)[12] = c0;
     ((int*)world.m)[13] = c1;
     ((int*)world.m)[14] = c2;
-    // 2026-12-15 (iteration 219, EH findings C): declared qa, qb, qc, qd (was qa, qc, qb, qd): the original's unwind states 2 / 3 sit at the qb / qc slots; same bytes.
+    // Declared qa, qb, qc, qd: the original's unwind states 2 / 3 sit at the qb / qc slots.
     Vec3 qa, qb, qc, qd;
     Vec3 right;
     Vec3* cb = &camera->Forward();

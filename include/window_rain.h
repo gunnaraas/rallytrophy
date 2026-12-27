@@ -2,7 +2,6 @@
  * viewport owner (owner+0x2004), 0x240 bytes, vtable 0x4e206c. Map:
  * analysis/range-4741a0.md section 2.6. Include after rallytrophy.h,
  * race.h, car_particles.h and tex_scroller.h. */
-// Formerly include/unk_4766d0.h.
 #ifndef WINDOW_RAIN_H
 #define WINDOW_RAIN_H
 #include "scene_object.h"
@@ -27,15 +26,6 @@ struct RainDrop {
     RainSpot* spot;                    // 0x04
 };
 
-// The first 44 bytes of a mesh data block: box and bookkeeping, copied as one block.
-
-// The window mesh's data block (returned by Sprite-like object method 0x4a6800).
-
-// The object that owns the window mesh (a Stage scene object).
-
-// A Stage scene object: only what WindowRain::Init reads.
-// 2026-12-24 (iteration 336): SceneObject and WindowSource were the ModelObject and its MeshList, WindowMeshData the MeshNode; WindowRain derives from SceneNode. Previous lines: commit f36ec135.
-
 // The Stage's scene object list.
 struct RainScene {
     BYTE unk0[0x48];
@@ -49,7 +39,7 @@ public:
     void AddView(int unused, const Vec3* position, float a, float b, float c, float d); // 0x476b70
     void Init(RainScene* scene);       // 0x476be0
     void Update(float dt, float xMin, float xMax, float yMin, float yMax); // 0x476fa0
-    virtual void Draw(class RenderDevice* device, class Camera* camera, class DrawQueue* queue) { Render(device, camera); } // 0x477080 (in the class, 2026-12-24, iteration 343: folded with the other Draw bodies of this kind)
+    virtual void Draw(class RenderDevice* device, class Camera* camera, class DrawQueue* queue) { Render(device, camera); } // 0x477080 (in the class: folded with the other Draw bodies of this kind)
     virtual void Render(RenderDevice* device, Camera* camera); // 0x4770a0
 
     Sprite sprite;                     // 0x124

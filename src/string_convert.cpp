@@ -1,6 +1,5 @@
-// 2026-12-14 (TU boundary map): split from unk_4b7390.cpp (the Timer TU ends with the ctype<wchar_t>::id initialiser pair 0x4b7640/0x4b7660;
-// Formerly src/unk_4b7670.cpp.
-// this TU 0x4b7670..0x4b777f ends with the pair 0x4b7780/0x4b77a0).
+// TU 0x4b7670..0x4b777f: ends with the ctype<wchar_t>::id initialiser pair 0x4b7780/0x4b77a0 (the Timer TU before it ends with
+// 0x4b7640/0x4b7660).
 #include "rallytrophy.h"
 
 // FUNCTION: RALLYTROPHY 0x4b7670

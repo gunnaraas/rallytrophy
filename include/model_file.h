@@ -1,13 +1,9 @@
 #ifndef MODEL_FILE_H
 #define MODEL_FILE_H
-// Formerly include/unk_4af950.h.
 // ModelFile (.bmf loader, 0x4af950 constructor .. 0x4b2360): the one definition of the loader class.
-// 2026-12-14 (iteration 175): unified from four views: ModelFile here (readers + layout of the track/part vectors),
-// BmfReader/BmfMaterialMethods of unk_4af960.h (constructor, fields), ModelLoader of unk_4b13c0.h (mesh chunk
-// readers, Attach 0x4b2530) and ModelFile of unk_4b1af0.h (batch readers; its ModelOut destination is SceneEntry).
 // Layout from 0x4af950/0x4afe20; see analysis/range-4a9b60.md
 #include "model_file_includes.h"
-#include "list.h"                // 2026-12-16 (iteration 246): CarList, the material list
+#include "list.h"                // List, the material list
 
 class ModelObject;                    // include/model_object.h
 class SceneNode;                      // include/scene_object.h

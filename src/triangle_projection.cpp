@@ -1,12 +1,10 @@
-// Triangle/projection overlap tests (0x4b5920..0x4b6800). 2026-12-14 (iteration 173): split from unk_4b2530.cpp: own TU, segment 0x4b5911..0x4b69e0 (pair 0x4b69c0).
-// Formerly src/unk_4b5920.cpp.
+// Triangle/projection overlap tests (0x4b5920..0x4b6800), segment 0x4b5911..0x4b69e0 (pair 0x4b69c0).
 #include "triangle_projection_includes.h"
 #include <math.h>
 #include <string.h>
 #include "car_body_integration.h"
 #include "stage_cell.h"
 // The original copies each edge through int registers, then subtracts in place (forwarding is not applied).
-// 2026-12-25 (iteration 361): plain inline, __forceinline was not needed (also SubFrom, FloatBits, Dot). Previous lines: commit a957b479.
 static inline void CopyBits(float* dst, const float* src)
 {
     const int* from = (const int*)src;
@@ -37,8 +35,8 @@ void Tri3::Init(const float* a, const float* b, const float* c, const float* nor
     CopyBits(n, normal);
     d = -planeDist;
 }
-// 2026-12-24 (iteration 345): the definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
-// from the last to the first. Previous lines: commit e4b59d99.
+// The definitions without initialiser are in the original's order: with a precompiled header the compiler
+// lays them out from the last to the first.
 const float* g_otherTriangleA;  // 0x57b9d0
 const float* g_otherTriangleB;  // 0x57b9cc
 // Executable constants: 0x4e29b8 = float 1e-6, 0x4e29c0 = double zero,
@@ -48,7 +46,6 @@ const float* g_otherTriangleC;  // 0x57b9c8
 int g_projectedAxisX;  // 0x57b9c4
 int g_projectedAxisY;  // 0x57b9c0
 static inline int FloatBits(float f) { return *(int*)&f; }
-// 2026-12-25 (iteration 358): one dot product (x, y, z); the second one, DotSum (z, y, x in statements), is retired. Previous lines: commit 0f928b69.
 static inline float Dot(const float* a,const float* b) {return a[0]*b[0]+a[1]*b[1]+a[2]*b[2];}
 
 // o = a x b; inline assembler in the original (the operands are reloaded from stack locals, which forces an ebp frame).
@@ -81,7 +78,6 @@ inline void Cross(float* o,const float* a,const float* b)
     }
 }
 // FUNCTION: RALLYTROPHY 0x4b59b0
-// 2026-12-24 (iteration 341): the cast to the base class is gone. Previous lines: commit a8c87605.
 // History: analysis/history/unk_4b2530.md
 int Tri3::Overlap(const float* a,const float* b,const float* c,const float* normal,float plane)
 {
@@ -101,7 +97,7 @@ int Tri3::Overlap(const float* a,const float* b,const float* c,const float* norm
     float pv1=v1*v0,pv2=v2*v0;
     if(pv1>0 && pv2>0) return false;
     Vec3 direction;Cross((float*)&direction,t->n,normal);
-    // fakematch (resolved 2026-12-24, iteration 338): fabsf; its own float parameter holds the axis=0 init back, the volatile store is gone. Previous lines: commit 4b5812f9.
+    // fabsf: its own float parameter holds the axis=0 init back.
     float x=fabsf(direction.x),y=fabsf(direction.y),z=fabsf(direction.z);
     unsigned int axis=0;
     // Original converts the absolute-value float bit patterns to signed integers before comparison.
@@ -185,12 +181,10 @@ int TriangleProjection::Point(const float* p,const float* a,const float* b,const
     return 0;
 }
 // FUNCTION: RALLYTROPHY 0x4b65d0
-// 2026-12-25 (iteration 358): Dot and whole vectors (were products and component stores). Previous lines: commit 0f928b69.
 int TriangleProjection::Contains(const float* p)
 {
     Vec3 cross;Cross((float*)&cross,n,e);
     Vec3 delta=*(const Vec3*)p;delta-=*(const Vec3*)v[1];
-    // 2026-12-24 (iteration 340): the volatile casts had no effect. Previous lines: commit 2e8ec187.
     float side=Dot(&delta.x,&cross.x);
     if(*(int*)&side&0x80000000)return 0;
     Vec3 edge=*(const Vec3*)v[2];edge-=*(const Vec3*)v[1];
@@ -204,8 +198,6 @@ int TriangleProjection::Contains(const float* p)
     int neg=*(int*)&side&0x80000000;return !neg;
 }
 // FUNCTION: RALLYTROPHY 0x4b6800
-// 2026-12-24 (iteration 341): the cast to the base class is gone. Previous lines: commit a8c87605.
-// 2026-12-25 (iteration 358): the one Dot for all three products; EdgeDot, the Vec3 views and the unused local pn are gone. Previous lines: commit 0f928b69.
 float Tri3::EdgeDist(const float* a,const float* b,float* out,float* endpoint)
 {
     // fakematch: 2026-12-25 (iteration 361, untagged until now): a second name for this; with the members directly 4 bytes differ.

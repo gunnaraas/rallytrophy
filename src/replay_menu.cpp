@@ -1,6 +1,5 @@
 // ReplayMenu (0x44b930-0x44d25f): the replay-list screen. Map: analysis/range-44b930.md; classes in
 // include/replay_menu.h.
-// Formerly src/unk_44b930.cpp.
 // Work groups: FA-1 (lifecycle, Setup, Run, BuildRects, RefreshRecords, Draw: prefix FA1_), FA-2 (Frame),
 // FA-3 (DrawField).
 #include <string>
@@ -15,7 +14,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <vector>
-// 2026-12-16 (iteration 248): MenuGame is Game: the game object's members are read through include/unk_4303e0.h (and its prerequisites).
 #include "service_menu.h"
 #include "slot_menu.h"
 #include "race_options_menu.h"
@@ -35,7 +33,7 @@
 // The HUD rectangle as BuildRects calls it: constructor 0x4390a0 out of line.
 
 // Layout constants of the 1024x768 design space (kept as named constants: the original does not fold them).
-// 2026-12-24 (iteration 345): the constants of this file in the order the original has them in .rdata (0x4e19a0..0x4e19c4). Previous lines: commit e4b59d99.
+// The constants of this file in the order the original has them in .rdata (0x4e19a0..0x4e19c4).
 static const float kFirstRowY = 262.0f;     // first row (0x4e19a0)
 static const float kRowStep = 42.0f;    // row pitch (0x4e19a4)
 static const float kTitleX = 54.0f;    // Slot3 header text x (its own constant at 0x4e19a8)
@@ -43,20 +41,13 @@ static const float kTitleY = 142.0f;   // Slot3 header text y (0x4e19ac)
 static const float kBackY = 610.0f;   // back text y (0x4e19b0)
 static const float kTextX = 54.0f;     // title and back text x (0x4e19b4)
 static const float kReplayX = 485.0f;    // replay column x (0x4e19b8)
-static const float kRecordX = 485.0f;    // the record text's column x, a constant of its own beside the slots' (iteration 345) (0x4e19bc)
+static const float kRecordX = 485.0f;    // the record text's column x, a constant of its own beside the slots' (0x4e19bc)
 static const float kRecordRight = 908.0f;    // DrawField: right-aligned value x (0x4e19c0)
 #define REPLAY_ROW_Y 260.0f    // replay rows y
-// FA1_MARGIN (20.0f) is the pooled literal 0x4e1654 in the original: written as the literal (iteration 188).
-// FA1_TITLEW (420.0f) is the pooled literal 0x4e16a0 in the original: written as the literal (iteration 188).
-// FA1_BACKW (200.0f) is the pooled literal 0x4e1648 in the original: written as the literal (iteration 187).
-// FA1_SLOTW (430.0f) is the pooled literal 0x4e169c in the original: written as the literal (iteration 188).
-// FA1_BACKMARGIN (10.0f) is the pooled literal 0x4e1330 in the original: written as the literal (iteration 188).
+// The margin 20.0f (0x4e1654), title width 420.0f (0x4e16a0), back width 200.0f (0x4e1648), slot width 430.0f (0x4e169c) and back margin 10.0f (0x4e1330)
+// are pooled literals in the original: written as literals.
 
 // ---- Group FA-2: Frame ----
-// 2026-12-24 (iteration 348): FA2_Point was the Vec2 (its constructor and empty destructor). Previous lines: commit 136fa465.
-// File-local view of the Game object: the replay store at +0x2dd0 (Game::replayStore in game.h is an untyped
-// GameReplays).
-// 2026-12-15: the view is gone; MenuGame::replayStore (include/unk_450ee0.h) is the ReplayStore* at +0x2dd0.
 #ifdef RT_LAYOUT_CHECKS
 typedef char AssertReplayMenuGameStore[offsetof(Game, replayStore) == 0x2dd0 ? 1 : -1];
 #endif
@@ -64,7 +55,6 @@ typedef char AssertReplayMenuGameStore[offsetof(Game, replayStore) == 0x2dd0 ? 1
 
 
 // ---- Group FA-3: DrawField ----
-// 2026-12-24 (iteration 340): FA3_Str (a std::string stand-in) is retired: std::string, exact with the accessors of the record and SetColorObj as inline sites. Previous lines: commit 1a8123d8.
 
 // FUNCTION: RALLYTROPHY 0x44b930
 ReplayMenu::ReplayMenu()
@@ -169,7 +159,6 @@ int ReplayMenu::Frame()
                            (m_items[2]->GetBottomRight().x - m_items[2]->GetTopLeft().x) * 0.5f;
                 float cy = m_items[2]->GetTopLeft().y +
                            (m_items[2]->GetBottomRight().y - m_items[2]->GetTopLeft().y) * 0.5f;
-                // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
                 g_mouseInput->SetPosition(&Vec2(cx * sx, cy * sy));
             } else if (m_selected >= 2 && m_selected <= 9) {
                 if (REPLAY_STORE->Load(m_selected - 2)) {
@@ -209,16 +198,13 @@ int ReplayMenu::Frame()
                        (m_items[m_selected]->GetBottomRight().x - m_items[m_selected]->GetTopLeft().x) * 0.5f;
             float cy = m_items[m_selected]->GetTopLeft().y +
                        (m_items[m_selected]->GetBottomRight().y - m_items[m_selected]->GetTopLeft().y) * 0.5f;
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             g_mouseInput->SetPosition(&Vec2(cx * sx, cy * sy));
         }
         if (g_leftButtonPressed) {
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             if (m_items[1]->Contains(*g_mouseInput->GetPosition())) {
                 done = 1;
                 continue;
             }
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             if (m_items[0]->Contains(*g_mouseInput->GetPosition())) {
                 m_game->Play(1);
                 m_selected = 2;
@@ -226,7 +212,6 @@ int ReplayMenu::Frame()
                            (m_items[2]->GetBottomRight().x - m_items[2]->GetTopLeft().x) * 0.5f;
                 float cy = m_items[2]->GetTopLeft().y +
                            (m_items[2]->GetBottomRight().y - m_items[2]->GetTopLeft().y) * 0.5f;
-                // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
                 g_mouseInput->SetPosition(&Vec2(cx * sx, cy * sy));
             }
             hit = HitTest(mouse, 2, 9);
@@ -251,9 +236,7 @@ int ReplayMenu::Frame()
     return r;
 }
 
-// 2026-12-14 (iteration 187, reloccheck): right edges are width + left (the original's fld/fadd operand order).
-// 2026-12-14 (iteration 187, reloccheck): the back rect's right edge is left + the pooled literal 200.0 (0x4e1648), not
-// FA1_BACKW (now unused).
+// Right edges are width + left (the original's fld/fadd operand order); the back rect's is left + the pooled literal 200.0 (0x4e1648).
 // FUNCTION: RALLYTROPHY 0x44c320
 void ReplayMenu::BuildRects()
 {
@@ -374,13 +357,13 @@ void ReplayMenu::RefreshRecords()
     }
 }
 
-// 2026-12-14 (iteration 187, reloccheck): the title x is its own 54.0 constant (FA1_TITLEX, 0x4e19a8), not FA1_LEFT.
+// The title x is its own 54.0 constant (0x4e19a8).
 // FUNCTION: RALLYTROPHY 0x44cfb0
 // original: FUN_0044cfb0 (vtable slot 3, Draw)
 // Two Print calls (if/else on the record name, not a ternary argument), y loaded before x. `int sel = (i ==
 // m_selected)` is computed before `Color col` is constructed; constants scaled const * scale. Vtable slot 3 (Draw).
 // History: analysis/history/replay_menu.md
-// 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1) (previous line `void ReplayMenu::Slot3(int skipPresent)`: commit bf7c959).
+// MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1).
 void ReplayMenu::Draw(int skipPresent)
 {
     Game* game = m_game;
@@ -419,7 +402,6 @@ void ReplayMenu::Draw(int skipPresent)
             DrawField(m_selected - 2);
         }
         g_game->DrawMenuFrame(1, 1, 1, 1, 1, -1.0f);
-        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
         DrawCursor(*g_mouseInput->GetPosition());
         g_renderDevice->EndScene();
         if (skipPresent != 1) {
@@ -436,7 +418,7 @@ void ReplayMenu::Draw(int skipPresent)
 // FUNCTION: RALLYTROPHY 0x44d250
 // SYMBOL: _$E33
 
-// The linker folded this copy with RaceOptionsMenu::Release 0x43ff80 (2026-12-24, iteration 340).
+// The linker folded this copy with RaceOptionsMenu::Release 0x43ff80.
 void ReplayMenu::Release()
 {
     if (m_state) {

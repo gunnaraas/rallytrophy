@@ -3,10 +3,8 @@
 
 #include <math.h>
 
-// 2026-12-15 (iteration 223): the one 3D vector class. Vec3 (include/unk_481390.h) and ScenePoint (include/scene_object.h)
-// were two source classes for one original class: the out-of-line operators 0x419f00 (+), 0x414330 (-), 0x40b0c0 (* float)
-// serve the users of both, both carry the empty destructor (an EH state per local), both are 12 bytes x / y / z.
-// ScenePoint is a typedef of it (scene_object.h).
+// The one 3D vector class: the out-of-line operators 0x419f00 (+), 0x414330 (-), 0x40b0c0 (* float) serve all its users, it has
+// an empty destructor (an EH state per local), 12 bytes x / y / z. ScenePoint is a typedef of it (scene_object.h).
 struct SceneTransform;
 
 class Vec3 {
@@ -22,16 +20,14 @@ public:
     float Y() const { return y; }
     float Z() const { return z; }
     Vec3 operator+(const Vec3& o) const; // 0x419f00 (out of line, hidden return pointer)
-    // 2026-12-15 (iteration 224): 0x4b5850 is this member (it was defined as PtRot::Rot(const SceneTransform*), PtRot retired):
-    // v * m = v times m's 3x3 rotation plus its translation row; the matrix class is SceneTransform.
+    // 0x4b5850: v * m = v times m's 3x3 rotation plus its translation row; the matrix class is SceneTransform.
     Vec3 operator*(const SceneTransform& m) const; // 0x4b5850 (out of line, hand-written x87 block, hidden return pointer)
     Vec3 operator-(const Vec3& o) const; // 0x414330 (out of line, returns through a hidden pointer)
     Vec3 operator*(float k) const;     // 0x40b0c0 (out of line)
     Vec3 operator-() const;            // 0x4203b0 (out of line, negated copy through a hidden pointer)
-    // 2026-12-21 (iteration 285): the user-written operator= is the original's (re-measured: a count-neutral full run without it
-    // breaks 41 exact functions in 19 TUs; the original copies a Vec3 member component by component at its own offsets, e.g.
-    // SceneNode::CopyFrom 0x4b2a10's position, where the implicit one copies through a base pointer). Sky::Update 0x475eb0 keeps
-    // its file-local GroupedLength. NOTES iteration 285.
+    // The user-written operator= is the original's: without it 41 exact functions in 19 TUs break. The original copies a Vec3
+    // member component by component at its own offsets (e.g. SceneNode::CopyFrom 0x4b2a10's position), where the implicit one
+    // copies through a base pointer.
     Vec3& operator=(const Vec3& other)
     {
         x = other.x;
@@ -60,12 +56,12 @@ public:
         z *= k;
         return *this;
     }
-    float& operator[](int axis) { return (&x)[axis]; } // BoundsNode's min/max are indexed by axis (iteration 219)
+    float& operator[](int axis) { return (&x)[axis]; } // BoundsNode's min/max are indexed by axis
     float x, y, z;
 };
 
-// 2026-12-15 (iteration 224): k * v, the out-of-line free operator of the class (src/unk_41b9e0.cpp), declared here once (it
-// was declared in five module headers). CrossProduct (0x4203e0) keeps its one declaration in include/cross_product.h.
+// k * v, the out-of-line free operator of the class (src/car_body.cpp). CrossProduct (0x4203e0) keeps its one declaration in
+// include/cross_product.h.
 Vec3 operator*(float k, const Vec3& v); // 0x420430 (cdecl, hidden return pointer)
 
 #endif

@@ -3,11 +3,10 @@
  * (data/menu/highscorebox.tga) and country flags. Map: analysis/range-4266c0.md module 4. Include after
  * race.h, rallytrophy.h and menu_screen.h (MenuScreen, MenuLabel, Game, Sprite). Members recovered from the
  * ctor (unwind 0x4e7420: base, items), the dtor (0x4e7450: base, items, toggle) and Setup. */
-// Formerly include/unk_42c2b0.h.
 #ifndef HIGH_SCORE_MENU_H
 #define HIGH_SCORE_MENU_H
 
-// 2026-12-24 (iteration 348): was GameScreen1E9C (data/menu/highscorebox.tga and the ranking). Previous lines: commit 136fa465.
+// data/menu/highscorebox.tga and the ranking.
 class HighScoreMenu : public MenuScreen {
 public:
     HighScoreMenu();                  // 0x42c2b0
@@ -28,8 +27,7 @@ public:
     int unk124;                        // 0x124: 0 (ctor, never read)
     int rally;                        // 0x128: 1 (ctor): rally 1..5 (selector, indexes limitA/limitB, text 0xb4 + rally)
     int stage;                        // 0x12c: 1 (ctor): selected stage row, 1..limit (guess)
-    // 2026-12-24 (iteration 342): the filter picks a car (g_carByRankingFilter), not a class.
-    int carFilter;                     // 0x130: 0 (ctor): car class filter of the ranking (0 = all classes, 1..22), item 3
+    int carFilter;                     // 0x130: 0 (ctor): the car the ranking is filtered by (g_carByRankingFilter; 0 = all, 1..22), item 3
     int mode;                        // 0x134: 0 (Setup)
     int rallyStage;                    // 0x138: 1 (ctor)
     int arcadeStage;                   // 0x13c: 1 (ctor)

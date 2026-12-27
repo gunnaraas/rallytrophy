@@ -1,5 +1,4 @@
 // AiNode constructor (module 0x4a14e0-0x4a152f): a 0x30-byte node of the AI racing line.
-// Formerly src/unk_4a14e0.cpp.
 #include "race.h"
 #include "net_session.h"
 #include "rallytrophy.h"

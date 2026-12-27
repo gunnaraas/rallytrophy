@@ -1,23 +1,21 @@
 /* SoundMenu (0x450ee0-0x45237f): the options screen "Engine / SoundEffects / Speech / Music / MenuMusic / Comments /
  * Back" and its MenuScreen base view. Map: analysis/range-450ee0.md section 1. Include after race.h and
  * rallytrophy.h. */
-// Formerly include/unk_450ee0.h.
 #ifndef MENU_SCREEN_H
 #define MENU_SCREEN_H
 
 // A HUD rectangle (0x14 bytes): corners and an enabled flag. Same class as the one race_mode.cpp declares locally.
 class UIRect {
 public:
-    UIRect(Vec2 topLeft, Vec2 bottomRight);  // 0x4390a0 (out of line, 2026-12-24, iteration 343: src/unk_439080.cpp)
+    UIRect(Vec2 topLeft, Vec2 bottomRight);  // 0x4390a0 (out of line, src/ui_rect.cpp)
     ~UIRect();                                     // 0x48e660 (empty, called out of line)
     Vec2 GetTopLeft() { return topLeft; }         // 0x4243d0 (returns through a hidden pointer)
     Vec2 GetBottomRight() { return bottomRight; } // 0x4243f0
     int Contains(Vec2 point);                  // 0x4390d0: point in screen pixels
     void SetTopLeft(Vec2 point);               // 0x4295c0
     void SetBottomRight(Vec2 point);           // 0x4295d0
-    void Disable() { enabled = 0; } // 2026-12-24 (iteration 346): name ours; was SetEnabled(int on), only called with 0. Previous line: commit 0a468f49.
-    // 2026-12-24 (iteration 348): two corners, and the getters are inline members (four floats and out-of-line getters before): the budget they take in the
-    // menus' Frame functions is the original's. Previous lines: commit 136fa465.
+    void Disable() { enabled = 0; } // name ours; only called with 0
+    // Two corners and inline getters: the inline budget they take in the menus' Frame functions is the original's.
     Vec2 topLeft;
     Vec2 bottomRight;
     int enabled;
@@ -30,10 +28,8 @@ public:
     MenuLabel() {}
     ~MenuLabel() {}
     void SetX(float px) { x = px; }
-    // 2026-12-24 (iteration 348): name ours; inferred from GameScreen1E9C::Setup, whose five label rows need one inline call each. It replaces GetText
-    // (iteration 340; nothing needs it with the inline getters of UIRect). Previous lines: commit 136fa465.
+    // Name ours; inferred from HighScoreMenu::Setup, whose five label rows need one inline call each.
     void SetText(const char* label) { text = label; }
-    // 2026-12-25 (iteration 357): SetPos and SetY are gone: the two Setup loops are MenuManager::Setup's. Previous lines: analysis/history/race_options_menu.md.
     std::string text;                  // 0x00
     float width;                       // 0x10: text width in pixels (set by the menu manager's Setup)
     float height;                      // 0x14: text line height
@@ -45,18 +41,9 @@ public:
 class SlotMenu;                        // include/slot_menu.h
 class SaveGame;                        // include/save_game.h
 class ReplayFiles;                     // include/replay_files.h
-// 2026-12-15 (iteration 206): was `class ReplayStore;                     // include/unk_44b930.h` (one replay store class now).
-// The game object (DAT_0056b0c8) as the menu screens use it (module-local view; methods of other modules).
-// 2026-12-16 (iteration 248): MenuGame is Game (include/unk_4303e0.h): GetScale / UpdateVideo / RenderVideo / DrawVideo (0x4329e0..0x432a60)
-// read Game members (scale, unk139890, video, background), and every member of the view sits at Game's offset (slots 0x2008, save
-// 0x2dcc, replayStore 0x2dd0, rankText 0x1390bc, text 0x1390c4 = Game::smallText, flags 0x1390f8, the four SoundSource members from
-// 0x139224 0x70 apart); its other methods were already declared on Game. The screens keep the MenuGame name for the game they are
-// set up with; the TUs that read its members include unk_4303e0.h.
-// 2026-12-24 (iteration 348): the screens say Game now; the typedef MenuGame is gone. Previous lines: commit 136fa465.
 
 class SpriteCell;                      // include/player_name_menu.h
 
-// 2026-12-15 (iteration 227): HitPoint is Pair (0x424300) of include/hud_pair.h.
 #include "hud_pair.h"
 
 // Menu screen base class (0x20 bytes; ctor 0x4381c0, dtor 0x438210, vtable 0x4e16dc, 17 derived screens). Only the
@@ -87,8 +74,8 @@ public:
                       int lo, int hi); // 0x438dc0 (ret 0x24): value centred between the two arrows
     int HitTest(Vec2 position, int first, int last); // 0x438f90
     void Begin(Game* game) { m_state = 1; m_game = game; }
-    // 2026-12-24 (iteration 348): name ours; inferred from GameScreen11A4::LoadLayout: ten calls of a member around UIRect::Disable, with no other accessor in
-    // the function, give the original's inline choice and load order. It replaces GetItems (iteration 346). Previous lines: commit 136fa465.
+    // Name ours; inferred from GameSettingsMenu::LoadLayout: ten calls of a member around UIRect::Disable, with no other accessor in
+    // the function, give the original's inline choice and load order.
     void DisableItem(int item) { m_items[item]->Disable(); }
     int m_state;                       // 0x04: 1 once Setup has run
     int m_selected;                    // 0x08

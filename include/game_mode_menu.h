@@ -1,11 +1,10 @@
 /* GameScreen2DD4 (0x4266c0-0x4275ff): the 0x20-byte menu screen embedded at Game+0x2dd4 (vtable 0x4e1548). It adds no
  * members to MenuScreen (ctor, dtor and unwind table show only the base). Map: analysis/range-4266c0.md. Include
  * after race.h, rallytrophy.h and menu_screen.h. */
-// Formerly include/unk_4266c0.h.
 #ifndef GAME_MODE_MENU_H
 #define GAME_MODE_MENU_H
 
-// 2026-12-24 (iteration 348): was GameScreen2DD4 (data/menu/gamemodemenu.ini). Previous lines: commit 136fa465.
+// data/menu/gamemodemenu.ini.
 class GameModeMenu : public MenuScreen {
 public:
     GameModeMenu();                  // 0x4266c0

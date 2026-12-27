@@ -1,5 +1,4 @@
 // Wheel (0x46c2c0-0x46d6ef, vtable 0x4e1ee8): one tyre of a Car. Map: analysis/range-46a8a0.md section 4.
-// Formerly src/unk_46c2c0.cpp.
 #include "car.h"
 #include "race.h"
 #include "x87_xform.h"
@@ -16,7 +15,6 @@
 
 
 // The Car as IntegrateSpin sees it: the drivetrain at +0xdb8.
-// 2026-12-24 (iteration 343): WheelCar was the Car. Previous lines: commit 8124cf5a.
 
 // From the tyre-force draft:
 // Wheel (0x46c2c0-0x46d6ef): the tyre force model. Map: analysis/range-46a8a0.md section 4.
@@ -28,7 +26,7 @@ typedef char AssertWheelF32c[offsetof(Wheel, driveShare) == 0x32c ? 1 : -1];
 typedef char AssertWheelF264[offsetof(Wheel, tireRadius) == 0x264 ? 1 : -1];
 typedef char AssertWheelF28c[offsetof(Wheel, latSlipVelocity) == 0x28c ? 1 : -1];
 #endif
-// 2026-12-24 (iteration 345): defined here (were in unk_45ad10.cpp, which writes them; the .bss order says this unit). Previous lines: commit e4b59d99.
+// Defined here: the .bss order says this unit.
 float g_physicsStep;                    // 0x50941c: runtime relaxation scale
 float g_physicsRate;                    // 0x509418: runtime friction scale
 static const float kMinLoad = 0.01f;   // 0x4e1edc
@@ -38,7 +36,6 @@ static const float kLoadScale = 0.001f;    // 0x4e1ee4
 static float Pacejka(float x, float B, float C, float D, float E);
 // x87 transform of the vector *point by the 3x3 part of *matrix (row vectors) plus *trans, written to *result; the
 // original is hand-written assembler whose pointer operands live in stack locals.
-// 2026-12-23 (iteration 318): the contact point uses the shared X87XformT; the WHEEL_XFORM_ADD macro is gone. Previous lines: commit 66df2da8.
 // The same without a translation, outputs stored x, y, z.
 // asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
 #define WHEEL_XFORM() \
@@ -75,26 +72,23 @@ static float Pacejka(float x, float B, float C, float D, float E);
     __asm fstp dword ptr [eax] \
     __asm fstp dword ptr [eax+4] \
     __asm fstp dword ptr [eax+8]
-// 2026-12-23 (iteration 318): the block as a call; each use has its own operand homes, as in the original.
+// The block as a call; each use has its own operand homes, as in the original.
 static inline void X87Rotate(float* result, const float* point, const float* matrix) 
 {
     WHEEL_XFORM()
 }
 
-// 2026-12-23 (iteration 313): one dot helper for every z, y, x sum of the file (camber, camber sign, stiction inertia and
-// ground projections, Normalize). Previous lines: commit ecb20a48.
-// 2026-12-23 (iteration 319): summed x, y, z as Vec3::SquaredLength() does (VC6 orders the terms by symbol number; z, y, x gives the
-// wrong load order at the camber sign). Was DotZYX. Previous lines: commit 73a3db46.
+// One dot helper for every sum of the file (camber, camber sign, stiction inertia and ground projections, Normalize), summed x, y, z: VC6 orders the terms by
+// symbol number, and z, y, x gives the wrong load order at the camber sign.
 static inline float Dot(const Vec3& a, const Vec3& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
-// 2026-12-23 (iteration 319): squared length through the accessors, the spelling of the exact Car::UpdateCheckpoints (src/unk_468720.cpp).
+// Squared length through the accessors, the spelling of the exact Car::UpdateCheckpoints.
 // Each accessor result is a value of its own: the original holds y and z on the x87 stack until after the compare. Read directly
 // (v.x * v.x ...) the products are shared with the square root's sum and the held values are gone.
 // fakematch: 2026-12-25 (iteration 361, untagged until now): the accessors are used for the bytes only; with Vec3::SquaredLength() UpdateForces is 3567 bytes long and 2127 differ.
 static inline float LengthSq(const Vec3& v) { return v.X() * v.X() + v.Y() * v.Y() + v.Z() * v.Z(); }
 
 // Scales v to unit length unless it is shorter than 1e-5; returns the length it had.
-// 2026-12-23 (iteration 318): v is copied to out after its length is taken (the original reads slip, not dir, for the length;
-// Vec3::Length() rounds it before the compare). Was Normalize(Vec3& v). Previous lines: commit 66df2da8.
+// v is copied to out after its length is taken (the original reads slip, not dir, for the length; Vec3::Length() rounds it before the compare).
 static inline float NormalizeTo(Vec3& out, const Vec3& v)
 {
     float len = v.Length();
@@ -108,7 +102,6 @@ static inline float NormalizeTo(Vec3& out, const Vec3& v)
     return len;
 }
 
-// 2026-12-25 (iteration 361): SetVector is gone, a plain Vec3 assignment (same bytes). Previous lines: commit a957b479.
 // fakematch: 2026-12-25 (iteration 361, untagged until now): the helper is ours and used once, for the order z, y, x; `tireForce = Vec3(0, 0, 0)` gives 2 differing bytes.
 static inline void ClearVector(Vec3& v)
 {
@@ -122,12 +115,8 @@ static inline void ClearVector(Vec3& v)
 // History: analysis/history/wheel.md
 Wheel::Wheel()
 {
-    // 2026-12-15 (iteration 237): SceneNode::AttachTo / id (were the TireObject view's SetParent / flags), name and id of the base
-    // (were Name() and unk8)
     tire.AttachTo(this);
     tire.lightMask = 0x7f;
-// 2026-12-15 (iteration 222): plain std::string assignment (was a WheelNameString view: strlen, out-of-line Grow, memcpy,
-// terminator); VC6 keeps _Grow out of line and expands the rest exactly as the original.
     name = "tire null obj";
     lightMask = 0;
     invFfCenteringLoad = invFfFrictionLoad = 0.0004f;
@@ -154,8 +143,6 @@ Wheel::~Wheel()
 }
 
 // FUNCTION: RALLYTROPHY 0x46c480
-// 2026-12-15 (iteration 237): the argument is the tyre mesh (was `const char* name`): MeshList::Insert(mesh, 0) of the tire ModelObject
-// (was TireMeshes::Load), its slot 2 (was vf2) and SceneNode::name (was Name()).
 void Wheel::LoadModel(const MeshModel* mesh)
 {
     tire.meshes.Insert(mesh, 0);
@@ -167,9 +154,6 @@ static inline void SetZero(Vec3& v) { v.x = v.y = v.z = 0; }
 static inline float WrapAngle(float x) { return (float)fmod(x, 6.2831854820251465); }
 
 // FUNCTION: RALLYTROPHY 0x46c550
-// 2026-12-24 (iteration 341): plain sums on the member (was a volatile store). Previous lines: commit a8c87605.
-// The volatile pre-fmod store and nested result assignment preserve the target store order; see
-// docs/analysis/wheel-spin-matrix.md.
 void Wheel::UpdateSpinMatrix(float dt)
 {
     angle += dt * spin;
@@ -179,17 +163,15 @@ void Wheel::UpdateSpinMatrix(float dt)
     steerMatrix.SetIdentity();
     steerMatrix.FromAxisAngle(Vec3(0, 0, 1.0f), steerDamage * 0.0872664675116539f);
     spinMatrix.FromEuler(angle, 0, 0);
-    tire.local.Multiply(&steerMatrix, &spinMatrix); // 2026-12-15 (iteration 237): SceneNode::local (was the view's matrix)
+    tire.local.Multiply(&steerMatrix, &spinMatrix);
 }
 
 // FUNCTION: RALLYTROPHY 0x46c6b0
-// 2026-12-24 (iteration 341): the vectors are cleared and set as Vec3 (was a volatile store). Previous lines: commit a8c87605.
 // original: FUN_0046c6b0
 // Evidence: ev_0c15dff8d085af1e417247cb7b4733d3841de445d06b0ae4852cb5506bd89e1e
 // Pin the first three stores before the shared 1.0f constant load.
 void Wheel::Reset()
 {
-    // 2026-12-24 (iteration 340): only the x store needs the volatile cast. Previous lines: commit 2e8ec187.
     SetZero(tireForce);
     SetZero(dragForce);
     unk27c = 0;
@@ -221,7 +203,7 @@ void Wheel::Reset()
 
 // The bits of a float through a by-value parameter (the same helper as triangle_projection.cpp's): VC6 stores the parameter home and
 // compares a register copy, as at the original's load and spin tests.
-// |x| as a float (2026-12-23, iteration 318). The products with |lonVel| use it, the two quotients take the double fabs: the
+// |x| as a float. The products with |lonVel| use it, the two quotients take the double fabs: the
 // original evaluates fabs(lonVel) again at both divisions.
 static inline float Abs(float x) { x = (float)fabs(x); return x; }
 static inline int FloatBits(float f) { return *(int*)&f; }
@@ -238,7 +220,6 @@ static inline void Combine(Vec3& result, const Vec3& a, float s, const Vec3& b, 
 }
 // The force f applied at the world point p: added to the body force, and f x (p - centre) to the torque (the shape of
 // W5_AddForceAt in car_physics.cpp and AddWorldForce in car_body.cpp; arm is the helper's own local).
-// 2026-12-23 (iteration 313): on the CarBody with vector operators (was WheelBody float arrays and a WheelAddTorque helper, same bytes). Previous lines: commit ecb20a48.
 static inline void WheelAddForceAt(CarBody* b, const Vec3& f, const Vec3& p)
 {
     Vec3 arm;
@@ -251,10 +232,9 @@ static inline void WheelAddForceAt(CarBody* b, const Vec3& f, const Vec3& p)
 // Tyre forces of one wheel: contact patch velocity, relaxed slip ratio/angle, Pacejka lateral and longitudinal
 // force with a friction-circle limit, low-speed stiction, and the reaction applied to the car body.
 // original: FUN_0046c790
-// 2026-12-23 (iteration 319): EXACT (3573 bytes, 41 -> 0). Previous lines: commit 73a3db46. The lon test goes through LengthSq() (accessors), lon's
-// length is summed into a local before the reciprocal, as lat's is; one Dot() in x, y, z order; F through Combine(); invRadius through a getter.
-// Traced: own symbols are numbered in order of first mention, declarations included. `float inv = 1 / sqrt(lon...)` gave inv a number below
-// lon's fields, so lon.x was loaded before inv; the length local puts the fields first, and z before y in its sum gives y the larger number.
+// The lon test goes through LengthSq() (accessors), lon's length is summed into a local before the reciprocal, as lat's is; one Dot() in x, y, z order; F
+// through Combine(); invRadius through a getter. Own symbols are numbered in order of first mention, declarations included: the length local puts lon's
+// fields first, and z before y in its sum gives y the larger number.
 // History: analysis/history/wheel.md
 void Wheel::UpdateForces()
 {
@@ -269,23 +249,19 @@ void Wheel::UpdateForces()
 
         // Contact point and its velocity in world space.
         Vec3 localPos, contact;
-        localPos = position; // 2026-12-15 (iteration 237): SceneNode::position (was `*(Vec3*)position`)
+        localPos = position;
         X87XformT(&contact.x, &localPos.x, body->local.m, &body->position.x);
         Vec3 vel = body->vel;
         vel += body->PointVel(contact);
 
         // Wheel axle and forward axis in world space.
         Vec3 axleW, forwardW;
-        X87Rotate(&axleW.x, &local.Row(0).x, body->local.m); // 2026-12-15 (iteration 237): the rows of SceneNode::local (were the axle / forward / up arrays)
+        X87Rotate(&axleW.x, &local.Row(0).x, body->local.m);
         X87Rotate(&forwardW.x, &local.Row(2).x, body->local.m);
 
         // Ground-plane directions: longitudinal = axle x normal, lateral = normal x forward.
         lon = CrossProduct(axleW, normal);
-        // 2026-12-22 (iteration 312): y and z held as doubles for the compare, as the exact TriCollector normalisations (src/unk_418760.cpp); the square root sums the members again:
-        // the original's [z, y, z] x87 stack and x * x temp at [ebp-0x14]. 3553 -> 3561 bytes (original 3573), 2280 -> 1800 differing. Open: the original pops
-        // the two held values after the fcomp, this one before it. Previous lines: commit 8b843699.
-        // 2026-12-23 (iteration 318): the held doubles are the converted operands themselves. Still open: the two pops.
-        // 2026-12-23 (iteration 319): solved: the held values are the accessor results in LengthSq().
+        // y and z are held for the compare (the accessor results in LengthSq()); the square root sums the members again.
         if (LengthSq(lon) < kMinLengthSq) {
             lon = forwardW;
         } else {
@@ -381,7 +357,7 @@ void Wheel::UpdateForces()
         }
         float latSlip;
         if (t < 0.0001f) {
-            // 2026-12-24 (iteration 345): the original divides (the constant has its own place in .rdata, 0x4e1f20: VC6 names an unrounded reciprocal differently). Previous lines: commit e4b59d99.
+            // The original divides (the constant has its own place in .rdata, 0x4e1f20: VC6 names an unrounded reciprocal differently).
             latSlip = latSlipN / 0.0001f;
         } else {
             latSlip = latSlipN / t;
@@ -407,7 +383,7 @@ void Wheel::UpdateForces()
         if (h < 0.001f) {
             h = 0.001f;
         }
-        // 2026-12-23 (iteration 318): the unit components and the forces they become are the same two variables (one stack slot
+        // The unit components and the forces they become are the same two variables (one stack slot
         // each in the original; separate ones give a frame of 0xe8 instead of 0xe4).
         float lonForce = (g * slipRatio) / h;
         float latForce = g * g - lonForce * lonForce;
@@ -480,7 +456,7 @@ void Wheel::UpdateForces()
     } else {
         latSlipState = lonSlipState = ffFriction = ffCentering = unk30c = params.z = dragForce.x = dragForce.y = dragForce.z = rollingResistance = tireForce.x = tireForce.y = tireForce.z = 0.0f;
     }
-    // 2026-12-23 (iteration 318): the original's constants (1 ulp above 0.981f / 0.00981f) are 0.1f * 9.81f and 0.001f * 9.81f = 0.1 g and 0.001 g; was one sum with long literals.
+    // The original's constants (1 ulp above 0.981f / 0.00981f) are 0.1f * 9.81f and 0.001f * 9.81f = 0.1 g and 0.001 g.
     float momentum = spin * tireMass * tireRadius;
     dragForce.z += steerDamage * (0.1f * 9.81f) * momentum;
     dragForce.z += 0.001f * 9.81f * momentum;

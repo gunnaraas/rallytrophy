@@ -1,19 +1,18 @@
 /* Car particle emitter (0x47c460-0x47ef4f): wheel dust, smoke, gravel and
  * spark effects owned by a Car (embedded at Car+0x2358). Map:
  * analysis/range-47c460.md. Include after rallytrophy.h and race.h. */
-// Formerly include/unk_47c460.h.
 #ifndef CAR_PARTICLES_H
 #define CAR_PARTICLES_H
 
 class Camera;
-class Wheel;                           // 2026-12-20 (iteration 280): include/unk_46c2c0.h (the Spawn functions' wheel)
+class Wheel;                           // the Spawn functions' wheel
 
 // One live particle (0x44 bytes), threaded through `next` either in an
 // emitter's live list or in the ParticlePool free list.
 struct Particle {
     Particle() {}                      // empty ctor/dtor: arrays go through the EH vector iterators (0x490ad0/0x402c90)
     ~Particle() {}
-    // 2026-12-25 (iteration 355): cleared when a particle is made, never read.
+    // Cleared when a particle is made, never read.
     int unk0;                          // 0x00
     int frame;                         // 0x04: sprite frame (low nibble = column, >> 4 = row)
     float age;                         // 0x08
@@ -23,7 +22,6 @@ struct Particle {
     float rotation;                    // 0x28: index 0..1023 into the sin/cos table
     float spin;                        // 0x2c: rotation change per second
     float size;                        // 0x30
-    // 2026-12-24 (iteration 342): one member, two uses: added to velocity.y in src/unk_47c460.cpp and src/unk_47b4c0.cpp, growth of size per second in src/unk_477370.cpp, src/unk_478020.cpp and src/unk_479170.cpp (smoke).
     float gravity;                     // 0x34: added to velocity.y per second (TyreSmoke: size growth per second)
     DWORD color;                       // 0x38: ARGB copied from the emitter
     float alphaScale;                  // 0x3c: factor on the fade alpha (TyreSmoke, CarSparks)
@@ -42,25 +40,9 @@ public:
 };
 extern ParticlePool g_particlePool;  // 0x56ae90
 
-// 2026-12-24 (iteration 343): EffectVertex was the SceneVertex (include/scene_object.h). Previous lines: commit 8124cf5a.
 #include "scene_object.h"
 
-// 2026-12-15 (iteration 236): this Camera was a field view of the camera class (include/view_object.h, included by unk_481390.h):
-// position = SceneNode::position, right / up / forward = Right() / Up() / Forward() (SceneNode::world rows), eyePosition =
-// world.translation(), boxMin / boxMax / radius = boundsA.a / b / d, nearBits / farBits = nearPlane / farPlane (float; the integer
-// compares read their bits), hasLens = hasPrevious, lensPos = previousPosition, lensRot / lensW = previous.m, lensScale = frameTime.
-
-// 2026-12-20 (iteration 280): ParticleWheel and ParticleCar are the Wheel (include/unk_46c2c0.h: position 0x14, tireRadius 0x264, slipA / slipB
-// 0x288 / 0x28c, side 0x2a8 = the wheel's index on the car, Car::Car sets wheel[i].side = i; the spawners test index 1 / 2), ParticleBody is
-// the CarBody (include/unk_41b9e0.h: position 0x14, local 0x20, vel 0x1cc, PointVel 0x4204f0); Car::EmitEffects passes the Car's wheel and
-// body.
-
-// 2026-12-15 (iteration 237): Effect, Wheel, SkidMarks, CarRain and ParallelShadow derive SceneNode; EffectBase (the stand-in for SceneNode,
-// ctor 0x4b2830 / dtor 0x4b29c0) is left only under WindowRain and CityLight and moved to include/effect_base.h.
-
 // Base of the particle effects (vtable 0x4e2124, size 0x12c, ctor 0x478e80, dtor 0x478f00).
-// 2026-12-15 (iteration 237): the base is SceneNode (EffectBase's ctor 0x4b2830 / dtor 0x4b29c0 are SceneNode's): unk8 is SceneNode::id,
-// boxMin / boxMax are boundsA.a / .b (the particles' box), unkb8 / unkc4 are boundsA.c / .d (centre, radius), flags 0xcc is boundsA.flags.
 class Effect : public SceneNode {
 public:
     Effect();                          // 0x478e80

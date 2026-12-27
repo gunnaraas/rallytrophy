@@ -2,20 +2,10 @@
  * lights (12 per car, Car+0x1bd40 + 0x1c*i), 0x13c bytes, vtable 0x4e1f64. Map:
  * analysis/range-46d830.md section 5. Include after rallytrophy.h, race.h and
  * car_particles.h. */
-// Formerly include/unk_46e880.h.
 #ifndef CAR_LIGHT_H
 #define CAR_LIGHT_H
 
 #include "scene_object.h"
-
-// The culling sphere of an effect (0xb8..0xcf of the EffectBase layout; the engine reads the centre
-// as a float vector at 0xb8 and tests flags & 3, 0x4a7621). The setters are inline members of the
-// sub-object: through them VC6 keeps both flags byte stores and the z store ahead of the vptr store.
-// 2026-12-24 (iteration 335): the unused struct CullSphere is gone; the members are SceneNode::boundsA (SceneBounds). Previous lines: commit a23fb416.
-
-// 2026-12-15 (iteration 215): CarLight derives from SceneNode (the base ctor 0x4b2830 of EffectBase is SceneNode::SceneNode, scene_object.cpp):
-// unk4/unk8 are SceneNode::type/id, right..position are rows of SceneNode::world (0x60), `bounds` (0xb8..0xcc) is SceneNode::boundsA's
-// c / d / e / flags.
 
 class CarLight : public SceneNode {
 public:

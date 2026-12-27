@@ -1,18 +1,14 @@
 // Keyboard hook state and lifetime management.
-// 2026-12-14 (TU merge): input_mouse.cpp, input_static_init.cpp and input_deque.cpp merged in, markers in address order. Evidence: the mouse code 0x4b6d00-0x4b6d60 and the _$E stubs 0x4b6dc0-0x4b6e00 sit between this file's 0x4b6c10 and 0x4b6e10 (interleave); the key queue 0x57bc28 (g_keyboardCharacterQueue) is referenced from the initialisers, the hook 0x4b6f90 and the deque COMDATs 0x4b73c0-0x4b7490. `#pragma inline_depth(0)` is restored right after the queue definition (left on, it changes the constructors' inlining; in a file's last position the hook inlines differently); the _$E anchors were rebound with renum.py (E5->E28 by reloccheck after renum.py bound a look-alike stub, E2->E25, E4->E27) and E3->E26 by hand (the atexit thunk, same bytes; renum.py could not match it). Not merged: unk_4b7390.cpp (ClearKeys 0x4b7390 and 0x4b73b0 use the same input state, and the deque COMDATs sit between them and Timer 0x4b7520; the rest of that file is likely a separate TU, lead for a later split). All 16 functions exact, no byte changes.
-// 2026-12-14: ClearKeys 0x4b7390 and FUN_004b73b0 (former unk_4b7390.cpp) moved in: they use the same key-state objects 0x57ba28/0x57bc58 and sit between the hook 0x4b6f90 and the deque COMDATs 0x4b73c0.. (interleave with input.cpp).
 #include "rallytrophy.h"
 #include <queue>
 
-// 2026-12-25 (iteration 349): private to this file; were in include/rallytrophy.h. Previous lines: commit 136fa465.
 extern int g_keyRepeatEnabled;  // 0x57bc58
 // VC6 STL instances used by the keyboard character queue.
-// 2026-12-14 (TU split, iteration 172): the mouse code 0x4b6ac0..0x4b6d60 went to input_mouse.cpp (pair 0x4b6d90 ends that TU); this file is
-// the TU 0x4b6dc0..0x4b7490 (pair 0x4b7460; the deque destructor 0x4b7490 is a COMDAT placed after it).
+// This file is the translation unit 0x4b6dc0..0x4b7490 (pair 0x4b7460; the deque destructor 0x4b7490 is a COMDAT placed after
+// it). The mouse code is src/input_mouse.cpp.
 
-
-// 2026-12-24 (iteration 345): the definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
-// from the last to the first. Previous lines: commit e4b59d99.
+// The definitions without initialiser are in the original's order: with a precompiled header the compiler
+// lays them out from the last to the first.
 int g_keysDownCount;  // 0x57bc68
 HHOOK g_keyboardHook;  // 0x57bc64
 int g_keyboardHookUsers;  // 0x57bc60
@@ -29,15 +25,10 @@ inline assertion_error::assertion_error(const std::string& what)
 {
 }
 
-
-// 2026-12-25 (iteration 356): a std::queue, was a std::deque under `#pragma inline_depth(0)`: 0x4b73c0 and 0x4b7490 are queue's own constructor and destructor
-// with the deque's expanded in them. Previous lines: commit 6ddca828.
+// A std::queue: 0x4b73c0 and 0x4b7490 are queue's own constructor and destructor with the deque's expanded in them.
 std::queue<unsigned char> g_keyboardCharacterQueue;
 unsigned char g_keyStates[0x100];  // 0x57bb28
 unsigned char g_keyPressed[0x100];  // 0x57ba28
-
-// 2026-12-24 (iteration 344): the lines that forced every member of deque<unsigned char> are gone: the original's unit emits only what its own code uses. Previous lines: commit ae1c7ca7.
-
 
 // FUNCTION: RALLYTROPHY 0x4b6dc0
 // SYMBOL: _$E21
@@ -60,7 +51,6 @@ unsigned char g_keyPressed[0x100];  // 0x57ba28
 // Instruction evidence: ev_4af00e43c8acfb090bcde32cb6a3ad5464d09f8452ecd35462e52450cb12335e
 // and ev_55cbb4f10a232fff7b11b6bec8ddb367676f4a417a317686a1488fefe73541c5
 
-
 // FUNCTION: RALLYTROPHY 0x4b6e10
 // original: FUN_004b6e10
 KeyboardInput::KeyboardInput()
@@ -73,7 +63,7 @@ KeyboardInput::KeyboardInput()
         g_keyboardHook = SetWindowsHookExA(
             WH_KEYBOARD, KeyboardHookProc, 0, threadId);
         if (!g_keyboardHook) {
-            // 2026-12-24 (tools/linkcheck.py): the ThrowInfo behind every throw here names .?AVruntime_error@std@@; was assertion_error. Previous lines: commit acb60c81.
+            // The ThrowInfo behind every throw here names .?AVruntime_error@std@@.
             throw std::runtime_error("Unable to hook keyboard");
         }
         g_keysDownCount = 0;
@@ -152,7 +142,6 @@ LRESULT CALLBACK KeyboardHookProc(int code, WPARAM key, LPARAM flags)
     return CallNextHookEx(g_keyboardHook, code, key, flags);
 }
 
-
 // FUNCTION: RALLYTROPHY 0x4b7390
 void KeyboardInput::ClearKeys()
 {
@@ -173,4 +162,3 @@ void SetKeyRepeatEnabled(int value)
 
 // FUNCTION: RALLYTROPHY 0x4b7490
 // SYMBOL: ??1?$queue@EV?$deque@EV?$allocator@E@std@@@std@@@std@@QAE@XZ
-

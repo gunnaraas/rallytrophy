@@ -1,5 +1,4 @@
 // CarLight (0x46e880-0x46eebf): glow sprites of the car lights and their static quad.
-// Formerly src/unk_46e880.cpp.
 // Map: analysis/range-46d830.md section 5.
 #include "race.h"
 #include "net_session.h"
@@ -28,10 +27,8 @@ static SceneVertex s_quad[4];
 
 // FUNCTION: RALLYTROPHY 0x46e8e0
 // Also resets the shared glow quad (zero normals/second uv set, white colour).
-// Fields 0xb8..0xcc are a culling-sphere sub-object set via inline members (`bounds.SetSphere(1.0f)`); flags via a
-// BYTE& SetBitOn helper.
-// 2026-12-15 (iteration 215): CarLight is a SceneNode: the sub-object is SceneNode::boundsA (SetOriginSphere(1.0f), then a plain
-// `boundsA.flags |= 1` among the colour stores) and unk8 is SceneNode::id.
+// The culling sphere at 0xb8..0xcc is SceneNode::boundsA: SetOriginSphere(1.0f), then a plain `boundsA.flags |= 1`
+// among the colour stores.
 // History: analysis/history/car_light.md
 CarLight::CarLight()
 {
@@ -84,8 +81,6 @@ void CarLight::SetSize(float s)
     ownBounds.originRadius = ownBounds.radius = size = s;
 }
 
-// 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h; the old comment line follows.
-// Float to int with the x87 default rounding (inline assembler, as in the original).
 #include "float_to_int.h"
 
 
@@ -93,13 +88,9 @@ void CarLight::SetSize(float s)
 
 inline float Dot(const Vec3& a, const Vec3& b) { return (a.y * b.y + a.z * b.z) + b.x * a.x; }
 // FUNCTION: RALLYTROPHY 0x46ea20
-// Matches (steered): r through a local reference fixes the quad[0] y/z operand order, ta blocks fix the
-// `+= u` operand order, and a volatile quad[0].z store holds the quad[3].y int copy after it.
-// fakematch (resolved 2026-12-24, iteration 338): none of the three is needed any more; ScaleVec and SV3 are gone. Previous lines: commit 4b5812f9.
 // Draws the glow quad when the light is in front of the camera and faces it.
-// 2026-12-15 (iteration 215): on SceneNode the light's position is the world matrix row 3, read through SceneTransform::translation()
-// (as ModelObject::Draw 0x4a73d0's camera offset, src/model_triangle_cache.cpp); `world.m[12..14]` or Position() there flip the Dot x term
-// (`fld [eax]` before `[esi+0x80]`, 6 bytes; the term's own spelling never moved it).
+// The light's position is row 3 of the world matrix, read through SceneTransform::translation(); `world.m[12..14]`
+// or Position() there change the order of the Dot x term (6 bytes).
 // History: analysis/history/car_light.md
 void CarLight::Render(RenderDevice* device, Camera* camera)
 {
@@ -149,8 +140,7 @@ void CarLight::Render(RenderDevice* device, Camera* camera)
             if (*(int*)&depth <= *(int*)&n) {
                 depth = n;
             }
-            // 2026-12-24 (iteration 338): whole vectors, and the four corners start as one chained copy of the centre: exact only together, all the
-            // fakematch lines of this block are resolved (r by reference, k2, the ta blocks, the volatile store). Previous lines: commit 4b5812f9.
+            // Whole vectors, and the four corners start as one chained copy of the centre: exact only together.
             Vec3 r = Right();
             Vec3 u = Up();
             r *= size;

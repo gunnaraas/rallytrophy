@@ -1,6 +1,6 @@
 // Full layout of Stage (0x2534 bytes; ctor 0x40c9b0, dtor 0x40ebc0). The destructible members and their order come
 // from the unwind maps of both functions (states 0-41 = members in declaration order); the member types are chosen so
-// that VC6 generates the same destruction code as the original: see src/unk_40ebc0.cpp. Include this header first in
+// that VC6 generates the same destruction code as the original: see ~Stage. Include this header first in
 // the Stage TUs; it hides the partial declaration in race.h.
 #ifndef STAGE_H
 #define STAGE_H
@@ -20,43 +20,22 @@
 #include "mesh_set_loader.h"
 
 // Owned objects (only their destructors matter here).
-class SceneNode; class Sky; class WeatherEffect; class AiPath; class StageCell;   // real classes (2026-12-15, iteration 193)
-struct PaceNote; class File;   // 2026-12-15 (iteration 221): Stage::FindZone / Save
-#include "tri_collector.h"           // 2026-12-15 (iteration 234): TriCollector (Stage::CollectNearPoint / CollectInSphere)
-#include "sprite_list.h"           // 2026-12-15 (iteration 234): S414Sphere (the query sphere: Contains 0x414370)
-// 2026-12-15 (iteration 221): StCell and its two pointer-vector helpers moved here from src/unk_40c790.cpp (struct StCell was only forward-declared in this header).
-// 2026-12-15 (iteration 229): StPtrVecIns / StEntryVec moved to include/unk_40c280.h (the cell's members).
-// 2026-12-15 (iteration 229): StCell is StageLoader (include/unk_40c280.h: ctor 0x40c520, dtor 0x40c5e0; origin, TimedLists, entries, colModels).
-// 2026-12-24 (iteration 339): SVirtual, which nothing uses any more, is retired. Previous line: commit aa0cbe30.
-// 2026-12-23 (iteration 323): SBodyAttach, a destructor stand-in nothing uses any more, is retired. Previous line: commit 1a3dffb7.
-// 2026-12-15 (iteration 220): SOwner40A7B0 gets the handle word at 0x50 (U40A7B0Owner::m_target), read by Stage::CollectHandles.
-// 2026-12-15 (iteration 234): SOwner40A7B0 is U40A7B0Owner (include/unk_40a7b0.h: dtor 0x40a7b0, Sync / Set58; the handle is m_target): Stage::signs
-// holds U40A7B0Owner* (SyncElements / SetRace / StepElements, src/unk_40c790.cpp).
+class SceneNode; class Sky; class WeatherEffect; class AiPath; class StageCell;
+struct PaceNote; class File;
+#include "tri_collector.h"           // TriCollector (Stage::CollectNearPoint / CollectInSphere)
+#include "sprite_list.h"
 #include "stage_sign.h"
-// 2026-12-23 (iteration 323): SOwnedSet, a destructor stand-in nothing uses any more, is retired. Previous line: commit 1a3dffb7.
-// SSky (dtor 0x475a10) was the stand-in for Sky; Stage::sky is a Sky* since iteration 193.
-// SAiPath (dtor 0x49f9e0) was the stand-in for AiPath; Stage::aiPath is an AiPath* since iteration 193.
-// 2026-12-15 (iteration 237): StSoundSrc is SoundSource (0x70 bytes, dtor 0x49b6e0; Stage::ambientTrack) and StSound88 is AmbientSound (moved here
-// from include/unk_414fe0.h; its word at 0x70 is the event's loaded sample, the one ~Stage releases).
 // One ambient sound event of the stage (0x88 bytes, dtor 0x40f380): a SoundSource plus its sample and random timing.
 struct AmbientSound : public SoundSource {
-    Sample* eventSample;               // 0x70: loaded by StageSoundLoader::LoadSounds, released by ~Stage
+    Sample* eventSample;               // 0x70: loaded by Stage::LoadSounds, released by ~Stage
     int timer;                         // 0x74
     float minTime, maxTime;            // 0x78, 0x7c
     float minVol, maxVol;              // 0x80, 0x84
 };
 struct PlaceObj;
-// 2026-12-15 (iteration 234): StSign2c is the .npf speech record NpfRec (moved here from src/unk_414fe0.cpp; Stage::LoadSoundFiles fills it).
-// 2026-12-24 (iteration 336): NpfRec is SurfaceZone (include/surface_zone.h). Previous lines: commit f36ec135.
 #include "surface_zone.h"
 
 // Empty-destructor value members (unwind through 0x402c90; arrays through the EH vector iterators with 0x490ad0).
-// 2026-12-23 (iteration 323): StVec3 retired: Vec3. Previous lines: commit 1a3dffb7.
-// 2026-12-24 (iteration 341): StVec2 retired: Vec2. Previous lines: commit 14e29c31.
-// 2026-12-25 (iteration 350): AVec retired: the roaming animal uses Vec3. Previous lines: commit 136fa465.
-// 2026-12-24 (iteration 339): AnimVec, which nothing uses any more, is retired. Previous line: commit aa0cbe30.
-// 2026-12-15 (iteration 237): StE48 is the split / checkpoint gate record PlaceRec (moved here from src/unk_414fe0.cpp, where Stage::AddSplit
-// 0x4150b0 fills it; Stage::LoadReset 0x414b20 reads the checkpoint array of the same records).
 
 // One 0x48-byte placed record: a segment from start to end, its frame and radius (empty ctor / dtor: the Stage's EH states).
 struct PlaceRec {
@@ -70,34 +49,10 @@ struct PlaceRec {
     float length;                      // 0x3c
     float radius, radius2;             // 0x40, 0x44
 };
-// 2026-12-23 (iteration 322): StStart retired: the start positions are Vec3. Previous line: commit 0ef44b3d.
-// Records with a virtual destructor: the inlined vector destructor calls their scalar deleting dtor (0x4147a0) directly.
-// 2026-12-25 (iteration 357): the notes on the unused StRecord24 are in analysis/history/stage.md.
-// 2026-12-15 (iteration 234): StRecord48 is TrackPoint (include/unk_414750.h; Stage::trackPoints at 0x9f0, Stage::AddPoint 0x4149d0).
-// Sound sample holder (0x2c bytes; ctor 0x40c6f0, dtor 0x40c700 = SampleHolder's).
-// 2026-12-15 (iteration 229): StSample is SampleHolder (include/unk_40c280.h: ctor 0x40c6f0, dtor 0x40c700, 0x2c bytes).
-
-// Collision query block: only its constructor (mode = 0x11) shows in Stage's constructor.
-// 2026-12-23 (iteration 323): StQuery retired (unused since groundTrace). Previous lines: commit 1a3dffb7.
-
-// 2026-12-15 (iteration 193): obj18 SceneNode*, cells19c StCell*, sky Sky*, obj6b0 WeatherEffect* (Rain/Snow), aiPath AiPath* now use the real classes (forward-declared above; the stand-ins SVirtual/SSky/SAiPath stay for the other members). StString stays: a `struct StString : TmpString` (base dtor does the Tidy) raised Stage::Stage 4909 -> 6505 differing bytes.
-// std::string layout whose destructor is the out-of-line _Tidy(true) (0x402700).
-// 2026-12-23 (iteration 323): StString retired: the Stage members are std::string. Previous lines: commit 1a3dffb7.
-
-// 2026-12-23 (iteration 323): StVecBase, StPtrVecOut, StPtrVec, StHitVec, StVecD, StRecVec and TrackPointVec retired: the Stage members are std::vector. Previous lines: commit 1a3dffb7.
-// 2026-12-23 (iteration 319): the collector at Stage + 0x13b8 is one object (was StPtrVec<void> ptrs13b8 + StQuery query13c8): the layout of TriCollector
-// (include/unk_40b560.h). 2026-12-25 (iteration 357): the tag line of StHitVec is in analysis/history/stage.md.
-
-// 2026-12-15 (iteration 234): the track point records (0x48 bytes, TrackPoint of include/unk_414750.h): the vector's destructor destroys them through
-// their scalar deleting destructor 0x4147a0 (as StRecord48 did); the insert is the out-of-line 0x416a40 (TrackVec::Insert, retired with TrackOwner).
 #include "stage_base.h"
 
 // The game's intrusive list (0x14 bytes). A node with a user destructor is deleted through its scalar deleting
 // destructor (0x49ada0, list at 0x98); plain nodes go to operator delete (lists at 0xac, 0xc0).
-// 2026-12-23 (iteration 323): StNode, StNodeD and StList retired: the Stage members are SpriteList. Previous lines: commit 1a3dffb7.
-
-// 2026-12-15 (iteration 229): StCell is StageLoader and StSample is SampleHolder.
-// 2026-12-24 (iteration 340): SpriteList moved to include/unk_414330.h, whose S414List was this class. Previous lines: commit a8c87605.
 
 class Stage {
 public:
@@ -110,8 +65,7 @@ public:
     void SetRace(class RaceMode* race);
     void LoadSaveBlock(void* data);     // 0x416ec0
     void SetReplayMode(int mode);       // 0x416ef0
-    int GetReplayMode() const { return replayMode; }   // 2026-12-22 (iteration 312)
-    // 2026-12-18 (iteration 271): FUN_00417540 is UpdateAnimal (previous line `void FUN_00417540(class Player* player, int time, int dt); // 0x417540`: commit da8e196).
+    int GetReplayMode() const { return replayMode; }
     void UpdateAnimal(class Player* player, int time, int dt); // 0x417540: the roaming animal (spawn near the player, walk its path record)
     ResetPoint* NearestResetPoint(Vec3* position, int flag); // nearest reset point
     void StepElements(int dt);
@@ -122,37 +76,30 @@ public:
     void RenderSky(class RenderDevice* device, class Camera* view); // 0x411350
     void UpdateWeather(class RenderDevice* device, class Camera* view, class DrawContext* context, float dt); // 0x411460
     void UpdateSky(class RenderDevice* device, class Camera* view, class DrawContext* context, float dt); // 0x411490
-    // 2026-12-15 (iteration 220): these five were StageScene / StageView members; their `this` is the Stage (callers: Stage::Stage 0x40c9b0 calls Scan at 0x40e6a2 and the cell lookup,
-    // CollectVisible 0x411170 calls Cell then CollectHandles with the cell).
+    // Stage::Stage 0x40c9b0 calls ScanEffects at 0x40e6a2 and the cell lookup; CollectVisible 0x411170 calls Cell, then CollectHandles
+    // with the cell.
     void Build();                          // 0x40fcc0: the scene objects, reset points and zones into the grid cells
     void FillCells();                      // 0x40f390: each cell's list of the objects near it
     void ScanEffects();                    // 0x410380: LoadEffect for every mesh effect of the block and type-1 scene objects
-    void LoadEffect(MeshChunk* mesh);               // 0x410720: river / waterfall / water effect of one mesh chunk (2026-12-24, iteration 343: was int*)
+    void LoadEffect(MeshChunk* mesh);               // 0x410720: river / waterfall / water effect of one mesh chunk
     void CollectHandles(StageCell* cell, class DrawContext* out); // 0x410f70: the cell's timed lists, then the handles of the signs
     StageCell* Cell(float* pos);              // 0x411080: the grid cell holding pos
     void CellCoords(float* pos, int* x, int* z); // 0x4110c0: grid column / row of pos, clamped
     SampleHolder* GetAccelerationSound(int i); // 0x416240: surface sound slot i (0..15) or null
     PaceNote* FindPaceNote(float* p);       // 0x416980: nearest zone to p in its cell (XZ distance < 1000)
     void Save(File* f);                    // 0x416e70: version, saveHead and saveBlock
-    // 2026-12-15 (iteration 228): not declared in the partial Stage of unk_481390.h (no other TU calls them): three more declarations there flip LoadConfig 0x411600 (6 bytes).
-    // 2026-12-15 (iteration 228): the PropStage view is retired: these were its methods; `this` is the Stage (Load / Reset / NearSphere, src/unk_416f30.cpp).
     void Load();                           // 0x416f30: stage<N>.apf path records and the roaming animal
     void Reset();                          // 0x417430
     int NearSphere(const float* p, float r); // 0x417e60
-    // 2026-12-15 (iteration 234): the RaceScene view (include/unk_411170.h) is retired: these are its methods, `this` is the Stage (src/unk_40c790.cpp).
     void CollectNearPoint(TriCollector* out, SceneSphere* pos);  // 0x4114c0: collision meshes of pos's cell whose sphere contains pos
     void CollectInSphere(TriCollector* out, SceneSphere* sph);   // 0x411520: collision meshes of the cell whose sphere touches sph (XZ)
     void AddPoint();                       // 0x4149d0: appends a track point when the recorded body moved > 10 units
-    Camera* FindCameraZone(const float* p); // 0x414870: the camera zone whose view cone holds p (ZoneStage::FindZone, view retired)
-    void LoadConfig(const char* path);     // 0x411600: the stage ini, then the CPU split times (2026-12-24, iteration 341: was StageConfigLoader::LoadConfig)
-    void LoadReset();                      // 0x414b20: data/reset<N>.bin into the reset points (StageResetLoader view retired)
-    void LoadSoundFiles();                 // 0x416260: stage<N>.npf speech records and stage<N>.spf positional sounds (StageSoundLoader view retired)
-    void LoadSounds();                     // 0x415370: ambient / event sounds and the surface sound sets (2026-12-15, iteration 240: was StageSoundLoader::LoadSounds)
-    // 2026-12-21 (iteration 286): StPath (texDir's type) instead of FlareString -- the cast at Stage::Stage's call is retired; all 42 functions of src/unk_40c790.cpp and the 110 in the other stage.h TUs identical. Old line (commit b870862):
-    // void InitEnvironment(const class FlareString& dir);
-    // 2026-12-23 (iteration 323): std::string. Previous line: commit 1a3dffb7.
-    void InitEnvironment(const std::string& dir); // 0x4137c0: flares / sky, weather effect, skid sprite, car environment map (SceneSetup view retired)
-    // 2026-12-15 (iteration 237): the StageSounds view (include/unk_414fe0.h) is retired: these were its methods (src/unk_414fe0.cpp), `this` is the Stage.
+    Camera* FindCameraZone(const float* p); // 0x414870: the camera zone whose view cone holds p
+    void LoadConfig(const char* path);     // 0x411600: the stage ini, then the CPU split times
+    void LoadReset();                      // 0x414b20: data/reset<N>.bin into the reset points
+    void LoadSoundFiles();                 // 0x416260: stage<N>.npf speech records and stage<N>.spf positional sounds
+    void LoadSounds();                     // 0x415370: ambient / event sounds and the surface sound sets
+    void InitEnvironment(const std::string& dir); // 0x4137c0: flares / sky, weather effect, skid sprite, car environment map
     void AddStart(PlaceObj* o);            // 0x414fe0: a "start" object's position into starts[digit]
     void AddSplit(PlaceObj* o);            // 0x4150b0: a "split" object's gate into splits[number]
     SampleHolder* GetRollSound(int i);     // 0x4161c0: samples1608[i] (i in 0..15) or null
@@ -167,8 +114,6 @@ public:
     Vec3 sunPosition;                       // 0x01c
     std::vector<SceneNode*> sceneObjs;          // 0x028: scene objects (model parts of type 1, lights, ...); ScanEffects reads the type-1 ones as ModelObject
     std::vector<ModelObject*> blockObjs;        // 0x038: the track block models (mf1.v38 parts; placed, SetFlag04(1), triangle cache rebuilt in Stage::Stage)
-    // 2026-12-15 (iteration 220): both were StPtrVecOut<SVirtual>.
-    // 2026-12-23 (iteration 319): typed elements for 0x048..0x068, 0x134..0x154. Previous lines: commit 73a3db46.
     std::vector<SceneNode*> colObjects;         // 0x048
     std::vector<ModelObject*> colBlocks;            // 0x058
     std::vector<SceneNode*> preloadObjs;                  // 0x068
@@ -191,8 +136,8 @@ public:
     int gridRows;                             // 0x198
     StageCell* gridCells;                    // 0x19c: grid cells (0xb0 bytes each)
     StageScene scene;                       // 0x1a0 (0x19c bytes; its destructor is inlined here)
-    int reset[20];                          // 0x33c: Reset per surface (2026-12-24, iteration 341: CarSub::surface; a car on such a surface is stuck, > 1 = at once)
-    Vec2 forceRange[20];                    // 0x38c: ForceRange per surface (StageConfigLoader; the x and y of Wheel::params)
+    int reset[20];                          // 0x33c: Reset per surface (a car on such a surface is stuck, > 1 = at once)
+    Vec2 forceRange[20];                    // 0x38c: ForceRange per surface (LoadConfig; the x and y of Wheel::params)
     float bodyFriction[20];                 // 0x42c: BodyFriction per surface (R0-R4, T0-T9, S0-S4)
     float roughness[20];                    // 0x47c: Roughness per surface
     int sparks[20];                         // 0x4cc: Sparks per surface (friction sparks on)
@@ -206,7 +151,7 @@ public:
     WeatherEffect* weatherEffect;                // 0x6b0
     Sprite cityGlowSprite;                  // 0x6b4
     Sprite cityFlareSprite;                 // 0x788
-    int waterfallLoaded;                    // 0x85c: waterfall_1/2.tga loaded (StageScene::LoadEffect)
+    int waterfallLoaded;                    // 0x85c: waterfall_1/2.tga loaded (LoadEffect)
     Texture* waterfallTex[2];               // 0x860
     int river1Loaded;                       // 0x868
     Texture* river1Tex[2];                  // 0x86c
@@ -216,46 +161,42 @@ public:
     Texture* lakeFrames[0x20];              // 0x884: water_loop frames
     Texture* lakeTex;                       // 0x904: the first frame, the lake material's texture
     Sprite skidSprites[1];                  // 0x908
-    // 2026-12-24 (iteration 344): was sprite9dc, sprite9e0. Previous lines: commit dcdc8784.
     Sprite* particleSprites[2];            // 0x9dc: the car dust, [0] dirt, [1] smoke (Car::AttachStage reads them)
-    Texture* carEnvTex;                     // 0x9e4: CarBodyEnv<stage>.tga (SceneSetup)
-    // 2026-12-15 (iteration 234): the track recorder (TrackOwner view retired, include/unk_414750.h): CollectVisible 0x411170 calls AddPoint 0x4149d0 while
-    // 0x9e8 is set; AddPoint reads the body of the object at 0x9ec and appends to the TrackPoint vector at 0x9f0.
+    Texture* carEnvTex;                     // 0x9e4: CarBodyEnv<stage>.tga (InitEnvironment)
+    // The track recorder: CollectVisible 0x411170 calls AddPoint 0x4149d0 while 0x9e8 is set; AddPoint reads the body of the object
+    // at 0x9ec and appends to the TrackPoint vector at 0x9f0.
     int trackRecording;                     // 0x9e8: CollectVisible adds a track point each frame while set
-    // 2026-12-25 (iteration 361): the Car (was the view TrackObj: AddPoint reads its body 0x24 and the matrix 0x60 of that).
     class Car* trackObj;                    // 0x9ec: the recorded car
+    // The vector destroys the 0x48-byte records through their scalar deleting destructor 0x4147a0; the insert is the out-of-line 0x416a40.
     std::vector<TrackPoint> trackPoints;              // 0x9f0
-    float trackLength;                      // 0xa00  2026-12-24 (iteration 342): was an int holding a float's bits
+    float trackLength;                      // 0xa00
     int resetPointCount;                             // 0xa04
-    // 2026-12-24 (iteration 341): the reset places are Checkpoints (were PlaceRec* arra08, the split gates' class). Previous lines: commit 14e29c31.
     ResetPoint* resetPoints;                // 0xa08: data/reset<N>.bin
     PlaceRec splits[32];                    // 0xa0c: split gates, indexed by the number in the "splitNN" name
     int splitsPerLap;                            // 0x130c: splits per section
     Vec3 starts[7];                         // 0x1310
-    class LoadScreen* loadingLabel;         // 0x1364: loading label (2026-12-24, iteration 343: was int)
+    class LoadScreen* loadingLabel;         // 0x1364: loading label
     AiPath* aiPath;                           // 0x1368
     int animalRecord;                       // 0x136c: index of the path record (recs13a8) the animal walks, -1 = none
     int animalTime;                         // 0x1370: ms since the walk started
     int animalActive;                       // 0x1374: drawn (CollectVisible) and walking
     Vec3 animalPosition;              // 0x1378: the roaming animal's centre (Stage::Load / Reset / NearSphere)
-    // 2026-12-22 (iteration 310): Vec3 (AnimVec was a leftover; previous lines: commit 5acfd786)
     Vec3    animalSide;                     // 0x1384: up x animalDir (the model's first row)
     Vec3    animalDir;                      // 0x1390: unit direction of the walked record
     float animalDistance;                   // 0x139c: distance walked along the record
     float animalPhase;                      // 0x13a0: animation phase (0..1, MeshSet::Interp)
-    MeshSet* animalMesh;                    // 0x13a4: the roaming animal (PropStage::Load); was an SOwnedSet, whose destructor 0x401c30 is MeshSet's
+    MeshSet* animalMesh;                    // 0x13a4: the roaming animal (Load); its destructor 0x401c30 is MeshSet's
     std::vector<AnimalPath> animalPaths;       // 0x13a8
-    TriCollector groundTrace;              // 0x13b8: 2026-12-23 (iteration 319): was `StPtrVec<void> ptrs13b8;` (0x13b8) and the next line
-    // StQuery query13c8;                      // 0x13c8: its constructor stores mode 0x11 at 0x13e8
-    // 2026-12-15 (iteration 221): the save block of Stage::Save / LoadSaveBlock (S10Stage view retired).
-    int replayMode;                         // 0x13ec: Stage::SetReplayMode (was query13c8.unk24)
-    int animalLogCount;                     // 0x13f0: saved first (4 bytes) (was query13c8.unk28)
+    TriCollector groundTrace;              // 0x13b8: the constructor stores mode 0x11 at 0x13e8
+    // The save block of Stage::Save / LoadSaveBlock.
+    int replayMode;                         // 0x13ec: Stage::SetReplayMode
+    int animalLogCount;                     // 0x13f0: saved first (4 bytes)
     int animalLogCursor;                    // 0x13f4
     int animalLog[0x80];                    // 0x13f8: saved second, 0x200 bytes: 64 pairs {index into animalPaths, time}
     SoundSource* ambientTrack;              // 0x15f8: the stage's looping background sound
     AmbientSound* ambient;                  // 0x15fc: array of ambientCount events
     int ambientCount;                       // 0x1600
-    // 2026-12-25 (iteration 355): only cleared (Stage::LoadSounds), never read.
+    // Only cleared (Stage::LoadSounds), never read.
     int unk1604;                            // 0x1604
     SampleHolder rollSounds[16];                // 0x1608
     SampleHolder groundSounds[16];              // 0x18c8
@@ -271,7 +212,7 @@ public:
     int aiBaseTimes[10];                        // 0x24e4
     int aiTimeSpread[10];                        // 0x250c
 };
-// 2026-12-14 (iteration 191): the named blob at 0x85c..0x908 keeps every offset (compile-time check).
+// Compile-time check of the offsets.
 #include <stddef.h>
 #ifdef RT_LAYOUT_CHECKS
 typedef char StageOffsetCheck[(offsetof(Stage, waterfallLoaded) == 0x85c && offsetof(Stage, lakeFrames) == 0x884

@@ -12870,3 +12870,4 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 
 - The `#if 0` blocks are gone from src and include: 923 blocks, 8,502 lines of replaced text. The last commit that has them is d9bfddc1. Comments that only pointed at such a block ("Old lines:") are shortened. No live code line changed.
 - analysis/leads keeps only the leads of Stage::InitEnvironment; see its README for the removed ones. The mentions of a separate port are gone.
+- The dated work notes in src and include are gone or are now short comments about the code as it is: about 5,770 lines fewer. The last commit that has them is 6e9653da. Kept with their dates: `fakematch:`, `asm-kept:`, open leads, and the attempts on Stage::InitEnvironment. Found on the way: in car.h the comments of aeroDragLoc and downForceCenter were swapped.

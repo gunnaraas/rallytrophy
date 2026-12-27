@@ -90,16 +90,11 @@ extern "C" __declspec(dllimport) int __stdcall BinkSetSoundSystem(void* open, un
 
 extern "C" int SoundStaticInitializer();   // 0x4a4ae0: registers the AIL_shutdown exit handler
 struct SoundSource;
-// 2026-12-24 (iteration 343): g_priorityBias is declared in its only user, src/sound.cpp.
-// 2026-12-24 (iteration 344): g_speakerTypes and g_speechFiles are only used where they are defined (src/sound.cpp). Previous lines: commit 8124cf5a.
-
 // A 3D sound provider offered by Miles (8 bytes; m_devices[0] is "No Sound").
 struct DeviceInfo {
     char* name;         // 0x0
     HPROVIDER provider; // 0x4
 };
-
-// 2026-12-25 (iteration 355): Vector3 was the Vec3 and Matrix the SceneTransform (with Transpose3x3). Previous lines: commit de751bd2.
 
 // A loaded sample, shared by reference count (0x2c bytes).
 // original: FUN_00498ec0 (allocation, fields), FUN_00499340 (release)
@@ -137,7 +132,7 @@ struct Voice {
     // 0x4, 0x8: written on the Miles thread (OnSampleEnd clears active, PlayNextSpeech(1) from it sets both). volatile:
     // each store stays in source order (PlayNextSpeech's active/unk4 before the start push, Play3D's active before the
     // handle load, AllocateVoices' template init) and Stop/Stop3D test a fresh load.
-    // 2026-12-25 (iteration 355): only cleared, never read.
+    // Only cleared, never read.
     volatile int unk4;   // 0x4
     volatile int active; // 0x8
     SoundSource* owner;  // 0xc
@@ -201,12 +196,11 @@ struct SpeechItem { // queued speech sample (8 bytes)
 };
 
 #include "list.h"
-// 2026-12-24 (iteration 343): ObjectList was the List (include/list.h). Previous lines: commit 8124cf5a.
 
 // m_devices: a std::vector<DeviceInfo> in a derived class with a destructor body. The original's ~vector keeps
 // its (empty) _Destroy as an out-of-line call (0x403130); the compiler only does that for the base destructor
 // when it is reached through a derived destructor that has a body (no-op hook below). Identical layout to the
-// plain vector. 2026-12-14: replaces the SOUND_DEVICELIST_TWIN layout twin; one layout for the whole sound TU.
+// plain vector.
 class DeviceList : public std::vector<DeviceInfo> {
 public:
     ~DeviceList() { Destroy(begin(), end()); }
@@ -279,8 +273,8 @@ public:
     // 0x258: guarded by m_lock, which PlayNextSpeech takes on the Miles thread. volatile: StopSpeech's clear stays
     // after the queue flush, before the unlock's push (a plain store is scheduled below it).
     volatile int m_speechPriority;
-    // 2026-12-25 (iteration 356): a std::queue, was a std::deque. 0x4985b0 stands directly behind the constructor, the place of the implicit ~queue (a ~deque is a
-    // template member and comes behind the last function), and pop_front 0x49b000 and _Buyback 0x49b380 stand where queue::pop asks for them. Previous lines: commit 6ddca828.
+    // A std::queue: 0x4985b0 stands directly behind the constructor, the place of the implicit ~queue (a ~deque is a template
+    // member and comes behind the last function), and pop_front 0x49b000 and _Buyback 0x49b380 stand where queue::pop asks for them.
     std::queue<SpeechItem> m_speechQueue; // 0x25c
     int m_volume;                        // 0x28c
     int m_volumeDirty;                   // 0x290

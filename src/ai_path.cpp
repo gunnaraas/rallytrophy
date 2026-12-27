@@ -1,5 +1,4 @@
 // AiPath (module 0x49f910-0x49fedf): the AI racing line of a stage, loaded from "<stage>.ai".
-// Formerly src/unk_49f910.cpp.
 #include "race.h"
 #include "net_session.h"
 #include "rallytrophy.h"
@@ -32,8 +31,6 @@ void AiPath::Load(const char* path)
     file->Read(&nodeCount, 4);
     for (i = 0; i < nodeCount; i++) {
         AiNode* node = new AiNode;
-        // 2026-12-21 (iteration 284): the 12 bytes are the node's Vec3 position (include/unk_481390.h). Previous line (commit f1e7bcc):
-        // `file->Read(node, 12);`.
         file->Read(&node->position, 12);
         node->index = i;
         file->Read(&node->halfWidth, 4);
@@ -98,5 +95,5 @@ AiSegment* AiPath::At(int i)
 // FUNCTION: RALLYTROPHY 0x49fed0
 // SYMBOL: _$E22
 
-// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
+// Empty or one-line members the linker folded with an identical function of another class.
 AiNode::~AiNode() {}

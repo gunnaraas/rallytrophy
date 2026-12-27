@@ -1,11 +1,10 @@
 // ViewManager camera file (0x4563e0-0x4581ef, module end 0x4581c0): the camera preset table, the ViewManager
 // constructor/destructor and its per-frame helpers, the camera step, the camera offsets, the preset loader. Map:
-// Formerly src/unk_4563e0.cpp.
 // analysis/range-4563e0.md section 1; layout: ViewManager and MirrorView in include/race.h, CameraPreset in
 // include/camera_preset.h.
 // Work groups: G1/G1b (statics, 0x456490-0x4569e0), G2 (0x456b10; helpers G2_), G3 (0x4578c0, 0x457b10, 0x458150, module
 // end; helpers G3).
-// 2026-12-15 (iteration 234): the full Stage first (Stage::FindCameraZone / CollectInSphere; the G1_Stage / G2_Grid views are retired).
+// The full Stage first (Stage::FindCameraZone / CollectInSphere).
 #include "net_session.h"   // before rallytrophy.h (stage.h includes it): the full NetSession
 #include "stage.h"
 #include <string>
@@ -27,18 +26,12 @@
 CameraPreset CameraTable::presets[9];
 
 // The configured in-car look-at. As a Vec3 it has an empty constructor and an empty destructor: 0x456460 and 0x456480.
-// 2026-12-24 (iteration 338): was a CameraOffset struct beside an invented empty object (CameraEmpty). Previous lines: commit 4b5812f9.
 Vec3 g_inCarCameraLookAt;  // 0x508c98
 
 // ---- G1 helpers ----
 
-// 2026-12-15 (iteration 229): G1_Car / G1_Body retired: the camera code uses the real Car (target->SetCockpitView 0x4691e0,
-// target->body) and CarBody::position (SceneNode).
-// 2026-12-15 (iteration 234): G1_Zone is ZoneInfo (include/unk_414750.h, value at 0x130) and G1_Stage::FindZone is Stage::FindCameraZone.
-
 // The std::vector<Car*> of the ViewManager as the constructor expands vector::reserve inline: _Construct (0x403140)
 // stays a call.
-// 2026-12-24 (iteration 343): G1_PtrVec is retired (nothing uses it). Previous lines: commit 8124cf5a.
 void G1_ConstructPtr(Car** p, Car* const& v); // 0x403140 (std::_Construct, cdecl)
 
 // Compiler-generated pieces of the two file-scope statics (four per static: init-table wrapper, constructor,
@@ -68,8 +61,8 @@ void G1_ConstructPtr(Car** p, Car* const& v); // 0x403140 (std::_Construct, cdec
 // FUNCTION: RALLYTROPHY 0x456480
 // SYMBOL: _$E26
 
-// 2026-12-24 (iteration 344): G1_IntVec (and G1_ConstructInt) was std::vector<int>: hits.reserve is expanded as in the original when two inline calls
-// follow it, here the look-at point and its setter (inferred, the names are ours). Previous lines: commit 8124cf5a.
+// hits.reserve is expanded as in the original when two inline calls follow it, here the look-at point and its setter (inferred, the
+// names are ours).
 // fakematch: 2026-12-25 (iteration 361, untagged until now): both helpers are ours and used once, for the count of inline calls; a plain assignment gives 316 bytes instead of 329.
 static inline Vec3& GetInCarLookAt() { return g_inCarCameraLookAt; }
 static inline void SetPoint(Vec3& point, float x, float y, float z)
@@ -135,7 +128,6 @@ void ViewManager::PlaceCamera()
     G1_Set(smoothLook, look - body->position);
     G1_Set(smoothEye, eye - body->position);
     reset = 1;
-    // 2026-12-18 (iteration 270): was FUN_00456b10(0) (previous text: commit d47d37b).
     UpdatePose(0);
 }
 
@@ -230,31 +222,6 @@ void ViewManager::UpdateZone()
 
 // ---- G2: camera step ----
 
-// A plain float triple (no ctor/dtor, so it adds no unwind state).
-// 2026-12-25 (iteration 355): G2_P3 was the RawVec3. Previous lines: commit de751bd2.
-
-// 2026-12-18 (iteration 270): G2_Body / G2_Car retired: UpdatePose reads the real Car (target, body, vec20b8) and CarBody (SceneNode
-// position / local, boundsA: unka4 / unka8 = boundsA.a.y / .z, unkb0 / unkb4 = boundsA.b.y / .z, unkb8 = boundsA.c, size = boundsA.d, as
-// Car::SunFactor reads boundsA.c / d).
-
-// 2026-12-15 (iteration 236): G2_Zone is the Camera (the stage camera zones; ZoneInfo retired too).
-
-// The stage's collision grid (ViewManager+0x1d0): collects the triangles near a sphere.
-// 2026-12-15 (iteration 233): the query buffer is TriCollector (ViewManager::buffer); G2_Sphere is the SceneSphere the query points
-// at, with the empty constructor / destructor of the original's local (its EH state).
-// 2026-12-25 (iteration 355): G2_Sphere was the SceneSphere. Previous lines: commit de751bd2.
-// A corner of the query box from a Vec3 (inline, the Vec3 copy's member order).
-// 2026-12-15 (iteration 234): G2_Grid is the Stage (G2_View::stage is ViewManager::stage; CollectNear is Stage::CollectInSphere).
-
-// 2026-12-15 (iteration 233): G2_Trace is TriCollector (include/unk_418570.h; Erase / Cast are TriVector::Erase and TriCollector::Cast).
-
-// 2026-12-15 (iteration 236): G2_Matrix is SceneTransform (Concat = SceneTransform::Multiply 0x4b55e0, the camera's local rows) and
-// G2_View is the ViewManager itself (its Camera base: pos = position, matrix = local, savedPos / prevMatrix / flag134 / dt =
-// previousPosition / previous / hasPrevious / frameTime, flag130 = autoFov, target / camPos = eye / look, trace = buffer).
-// The followed Car as the camera step reads it: the G2_Car view of ViewManager::target (Car is not restructured; lead). A macro, not an
-// inline function: an inline accessor moves FUN_00456b10 2068 -> 2108 differing bytes.
-// 2026-12-18 (iteration 270): retired with G2_Car (UpdatePose reads `target` directly).
-
 // out = point * mtx (rotation rows 0x10 apart) + trans; inline assembler in the original.
 // asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
 #define G2_TRANSFORM_ADD() \
@@ -326,7 +293,7 @@ void ViewManager::UpdateZone()
     __asm fstp dword ptr [eax+8]
 
 #define G2_CROSS() G2_CROSS_OF(dst, b, a)
-// 2026-12-22 (iteration 306): the crosses of view 6 and the look-at tail as an inline function, as ColCross in src/unk_419f00.cpp.
+// The crosses of view 6 and the look-at tail as an inline function, as ColCross in src/col_model.cpp.
 // View 8 keeps the block form: its two crosses through the function cost about 20 bytes (operand store order).
 // A temporary passed to it lives through the call (view 6's third branch), so the operator's returned address is used directly.
 inline void G2_Cross(const float* ca, const float* cb, float* cresult)
@@ -342,12 +309,10 @@ inline void G2_Cross(const Vec3& ca, const float* cb, float* cresult)
 static const float G2_kNearRigid = 0.1f;   // 0x4e1b48
 static const float G2_kNearCockpit = 0.15f; // 0x4e1b4c
 static const float G2_kNearMount = 0.3f;   // 0x4e1b50
-static const float kDegToRad = 0.017453292f; // 0x4e1b54 (2026-12-24, iteration 348: named, the literal is at 0x4e1e84)
-static const char kCameraConfigFile[] = "data/settings/camera.txt";  // 0x4e1b58: a constant array, in .rdata (2026-12-24, iteration 344)
+static const float kDegToRad = 0.017453292f; // 0x4e1b54 (named; the literal is at 0x4e1e84)
+static const char kCameraConfigFile[] = "data/settings/camera.txt";  // 0x4e1b58: a constant array, in .rdata
 
-// 2026-12-17 (iteration 255): retired; the zone's field of view is read through the real accessor Camera::Fov() (identical bytes).
-
-// 2026-12-22 (iteration 307): sqrtf here and in G2_Normalize as in G2_UnitDir (same bytes; G2_NormLen keeps sqrt, sqrtf costs it one swap).
+// sqrtf here and in G2_Normalize as in G2_UnitDir (same bytes; G2_NormLen keeps sqrt, sqrtf costs it one swap).
 // fakematch: 2026-12-25 (iteration 361, untagged until now): the order of the sum is for the bytes only; with G2_Normalize 112 bytes of UpdatePose differ.
 inline void G2_NormalizeZXY(float* p)
 {
@@ -363,10 +328,9 @@ inline void G2_NormalizeZXY(float* p)
     p[2] *= inv;
 }
 
-// 2026-12-22 (iteration 291): written as the exact sibling Car::PhysicsStep 0x45bc20 (src/unk_45ad10.cpp) normalises its velocity
-// (`vel.x *= (inv = 1.0f / (float)sqrt(..)); vel.y = vel.y * inv; vel.z = vel.z * inv;`): both expansions in UpdatePose now keep inv in
-// st0 for the x multiply as the original does (view 6 `fst inv; fmulp`, look-at `fst inv; fmul st,st(1)`). Same values. Old lines
-// (commit b6b52a8).
+// Written as the exact sibling Car::PhysicsStep 0x45bc20 normalises its velocity
+// (`vel.x *= (inv = 1.0f / (float)sqrt(..)); vel.y = vel.y * inv; vel.z = vel.z * inv;`): both expansions in UpdatePose keep inv in
+// st0 for the x multiply as the original does (view 6 `fst inv; fmulp`, look-at `fst inv; fmul st,st(1)`).
 inline void G2_Normalize(float* p)
 {
     float inv = 1.0f / sqrtf(p[0] * p[0] + p[1] * p[1] + p[2] * p[2]);
@@ -375,14 +339,13 @@ inline void G2_Normalize(float* p)
     p[2] *= inv;
 }
 
-// 2026-12-22 (iteration 290): the unit direction from `to` towards `from` written into a matrix row (row = from - to, then
-// G2_Normalize). View 6 and the look-at tail both build their forward row this way (row2 = eye - position, normalised); as one
-// shared inline function the two expansions give the original's frame: the this home at [ebp-0x1c] (was -0x10) and the three
-// asm-operand slot groups at -0x10 / -0x14 / -0x18 (raw insdiff 294 -> 152 lines). NOTES iteration 290.
-// 2026-12-22 (iteration 307): each component of the difference is a local that is stored and then used for the length, and the
-// normalisation is written out here. Named locals sort after inv, temps before it (key 0x10000 + 32 * number against 64 * number), so
-// this gives the original's `fld inv; fmul y` and its -0x10 / -0x20 slots. sqrtf as Normalize of the exact Sky::Update
-// (src/unk_4758b0.cpp): one x87 copy entry more, which places the load of `position` in view 6. Previous lines: commit 75f23497.
+// The unit direction from `to` towards `from` written into a matrix row (row = from - to, normalised). View 6 and the look-at tail
+// both build their forward row this way (row2 = eye - position): as one shared inline function the two expansions give the
+// frame of the original (the this home at [ebp-0x1c], the three asm-operand slot groups at -0x10 / -0x14 / -0x18).
+// Each component of the difference is a local that is stored and then used for the length, and the normalisation is written out
+// here: named locals sort after inv, temps before it (key 0x10000 + 32 * number against 64 * number), which gives the original's
+// `fld inv; fmul y` and its -0x10 / -0x20 slots. sqrtf as Normalize of the exact Sky::Update: one x87 copy entry more, which
+// places the load of `position` in view 6.
 inline void G2_UnitDir(float* row, const Vec3& from, const Vec3& to)
 {
     row[0] = from.x;
@@ -401,17 +364,6 @@ inline void G2_UnitDir(float* row, const Vec3& from, const Vec3& to)
     row[2] *= inv;
 }
 
-// Field of view of a camera zone.
-// (tag removed 2026-12-24, iteration 344: the tagged code is gone) 2026-12-22 (iteration 307) one-site helper: a value returned through two inline levels stays a float copy (the original's
-// fld / fstp); one level (zone->Fov() or zone->fov) becomes an integer move. A local copy inside Camera::Fov() itself gives the same
-// bytes here but costs StageConfigLoader::LoadConfig 0x411600 3 bytes.
-// 2026-12-22 (iteration 308): retired, no fakematch left here: Camera::Fov() has the local copy and LoadConfig is settled again.
-
-// Sets the sphere of a collision query.
-// (tag removed 2026-12-24, iteration 344: the tagged code is gone) 2026-12-22 (iteration 307) one-site helper: the store through the pointer parameter gets alias edges from the query's other
-// stores (traced); they place `limit = 0x11` and the box corners before the call's pushes as in the original.
-// 2026-12-22 (iteration 308): retired, no fakematch left here: TriCollector::SetSphere and SetBox.
-
 inline float G2_NormLen(float* p)
 {
     float len = (float)sqrt(p[0] * p[0] + p[1] * p[1] + p[2] * p[2]);
@@ -423,16 +375,14 @@ inline float G2_NormLen(float* p)
 }
 
 // FUNCTION: RALLYTROPHY 0x456b10
-// 2026-12-22 (iteration 307): 154 -> 0 differing, exact. The changes are described at G2_UnitDir, G2_ZoneFov, G2_SetSphere, the rows
-// and the collision query. Previous lines: commit 75f23497.
+// What makes it match is described at G2_UnitDir, the rows and the collision query.
 // History: analysis/history/view_manager.md
 void ViewManager::UpdatePose(float dt)
 {
     float* matrix = local.m;
     frameTime = dt;
     float* pos = &position.x;
-    // 2026-12-17 (iteration 255): stored x, y, z (was x, z, y: `previousPosition[0] = pos[0]; previousPosition[2] = pos[2];
-    // previousPosition[1] = pos[1];`). The scheduler then loads pos.y early and stores z first, as the original.
+    // Stored x, y, z: the scheduler then loads pos.y early and stores z first, as the original.
     previousPosition.x = pos[0];
     previousPosition.y = pos[1];
     previousPosition.z = pos[2];
@@ -471,8 +421,8 @@ void ViewManager::UpdatePose(float dt)
         eye.x = zone->position.x;
         eye.y = zone->position.y;
         eye.z = zone->position.z;
-        float zoneFov = zone->Fov(); // 2026-12-17 (iteration 255): was G2_PassFloat(zone->fov)
-        // 2026-12-22 (iteration 307): read after the look copy (was before it: commit 75f23497).
+        float zoneFov = zone->Fov();
+        // Read after the look copy.
         fov = zoneFov;
         if (autoFov) {
             Vec3 d(look);
@@ -510,12 +460,10 @@ void ViewManager::UpdatePose(float dt)
                 float* result = (float*)&p0;
                 G2_TRANSFORM_ADD();
             }
-            // 2026-12-22 (iteration 294): d subtracts p0 per field, as the exact sibling SweepSphereEdge 0x4b4090 (src/unk_4b3470.cpp:
-            // `e = *b; e.x -= va.x; e.y -= va.y; e.z -= va.z;`). p0's fields are then named before c's, so in `c += p0` c is the newer
-            // leaf and is loaded first (`fld c.y; fadd p0.y`), as the original (VC6 x87 operand-order rule, NOTES iteration 293).
-            // Same values. Old lines (commit c36370d):
-            // 2026-12-22 (iteration 306): d, lo, hi and hit are declared first and assigned after (fewer differing bytes; probably because
-            // constructor markers are scheduling barriers, not traced). Previous lines: commit b939dcff.
+            // d subtracts p0 per field, as the exact sibling SweepSphereEdge 0x4b4090 (`e = *b; e.x -= va.x; e.y -= va.y; e.z -= va.z;`).
+            // p0's fields are then named before c's, so in `c += p0` c is the newer leaf and is loaded first (`fld c.y; fadd p0.y`),
+            // as the original. d, lo, hi and hit are declared first and assigned after (fewer differing bytes; probably because
+            // constructor markers are scheduling barriers, not traced).
             Vec3 d;
             d = eye;
             d.x -= p0.x;
@@ -558,10 +506,7 @@ void ViewManager::UpdatePose(float dt)
                 }
             }
             TriCollector* trace = &buffer;
-            // 2026-12-23 (iteration 324): TriCollector::Reset (was hits.Erase(begin, end) and the limit store). Previous lines: commit 56a4a7e1.
             trace->Reset();
-            // 2026-12-22 (iteration 307): the limit first, the sphere through G2_SetSphere. Previous lines: commit 75f23497.
-            // 2026-12-22 (iteration 308): the box and the sphere through the query's own setters (include/unk_418570.h). Previous lines: commit a913c86d.
             trace->SetBox(lo, hi);
             buffer.SetSphere(&sph);
             stage->CollectInSphere(trace, &sph);
@@ -604,8 +549,8 @@ void ViewManager::UpdatePose(float dt)
             n.z = n.z * 0.05f + 0.02f;
             G2_NormLen(&n.x);
             SceneTransform rows;
-            // 2026-12-22 (iteration 291): f is scoped to the cross that reads it: it then shares the [ebp-0x48] slot with the chase
-            // block's c, view 7's q and the look-at's worldUp as in the original (was [ebp-0x54], hi's).
+            // f is scoped to the cross that reads it: it then shares the [ebp-0x48] slot with the chase
+            // block's c, view 7's q and the look-at's worldUp as in the original.
             {
                 float f[3];
                 f[0] = 0.0f;
@@ -650,14 +595,10 @@ void ViewManager::UpdatePose(float dt)
             const float* point = (const float*)&CameraTable::presets[6].position;
             float* result = pos;
             G2_TRANSFORM_ADD();
-            // 2026-12-22 (iteration 290): the forward row through G2_UnitDir (shared with the look-at tail), the rows declared in
-            // the order they are built (row2, row0, row1: 152 -> 132 raw insdiff lines; row0 first 152).
-            // 2026-12-22 (iteration 291): nearPlane stored before the rows, the rows declared row1, row2, row0 (the original's lea
-            // order: row1, then row2, row0 = the matrix CSE), and the first branch's cross operand is its own `a` like the other two
-            // branches (the original keeps the up-row pointer of the dot in ecx and stores it into the [ebp+8] operand only inside
-            // the branch).
+            // The forward row through G2_UnitDir (shared with the look-at tail). nearPlane is stored before the rows, and the first
+            // branch's cross operand is its own `a` like the other two branches (the original keeps the up-row pointer of the dot
+            // in ecx and stores it into the [ebp+8] operand only inside the branch).
             nearPlane = G2_kNearRigid;
-            // 2026-12-22 (iteration 307): the rows in memory order (were row1, row2, row0: commit 75f23497).
             float* row0 = &local.m[0];
             float* row1 = &local.m[4];
             float* row2 = &local.m[8];
@@ -670,7 +611,6 @@ void ViewManager::UpdatePose(float dt)
             } else if (dot < 0.0f) {
                 G2_Cross(&body->local.m[8], row2, row0);
             } else {
-                // 2026-12-20 (iteration 281): the forward row through CarBody::Forward() (was `-*(Vec3*)&body->local.m[8]`, commit 6c4453f).
                 G2_Cross(-body->Forward(), row2, row0);
             }
             G2_Cross(row2, row0, row1);
@@ -682,12 +622,10 @@ void ViewManager::UpdatePose(float dt)
         pos[0] = eye.x;
         pos[1] = eye.y;
         pos[2] = eye.z;
-        // 2026-12-22 (iteration 291): the rows declared row1, row2, row0 as in view 6.
-        // 2026-12-22 (iteration 307): the rows in memory order (were row1, row2, row0: commit 75f23497).
         float* row0 = &local.m[0];
         float* row1 = &local.m[4];
         float* row2 = &local.m[8];
-        // 2026-12-22 (iteration 290): the forward row through G2_UnitDir (shared with view 6).
+        // The forward row through G2_UnitDir (shared with view 6).
         float worldUp[3];
         worldUp[0] = 0.0f;
         worldUp[1] = 1.0f;
@@ -700,12 +638,9 @@ void ViewManager::UpdatePose(float dt)
 finish:
     nearPlane = G2_kNearMount;
 }
-// 2026-12-18 (iteration 270): STEP_CAR retired.
-
 
 // ---- G3: camera offsets, camera.txt loader, fixed camera, module end ----
 
-// 2026-12-24 (iteration 343): G3Vec3 is retired (nothing uses it; it was a partial copy of Vec3). Previous lines: commit 8124cf5a.
 // Keys of camera.txt (0x4fa8f0, 9 cameras x 4 keys).
 ConfigKey G3CameraKeys[36] = {
     { "Camera1LookAt", CONFIG_VECTOR3 },
@@ -745,12 +680,6 @@ ConfigKey G3CameraKeys[36] = {
     { "Camera9Stiffness", CONFIG_FLOAT },
     { "Camera9Fov", CONFIG_FLOAT },
 };
-
-// The Car body as the camera reads it (Car+0x24): position at +0x14, matrix rows at +0x20 (stride 0x10),
-// heading at +0x30/+0x38 and velocity at +0x40/+0x44/+0x48.
-// 2026-12-24 (iteration 343): G3CameraBody / G3CameraCar were the CarBody and the Car. Previous lines: commit 8124cf5a.
-
-// 2026-12-15 (iteration 236): G3CameraView is the ViewManager (target 0x1cc, view 0x1d4).
 
 // Transforms *point by the three rows at *matrix and adds *trans (as the original's inline assembler).
 #define G3_TRANSFORM(point, matrix, result, trans) \
@@ -796,9 +725,8 @@ ConfigKey G3CameraKeys[36] = {
     __asm fstp dword ptr [eax+4]
 
 // FUNCTION: RALLYTROPHY 0x4578c0
-// 2026-12-25 (iteration 358): the forward vector is a Vec3 (the matrix row with its y cleared) normalised by the member operator. With that the local alias
-// of `this`, the two volatile reads and the steered statement orders are gone. The first test needs the X() / Z() accessors (their results are values of
-// their own, as in the original). Previous lines: commit 0f928b69.
+// The forward vector is a Vec3 (the matrix row with its y cleared) normalised by the member operator. The first test needs the
+// X() / Z() accessors (their results are values of their own, as in the original).
 // Each G3_TRANSFORM sits in its own inner block with its own locals.
 // History: analysis/history/view_manager.md
 void ViewManager::GetPresetPosition(float* look, float* eye)
@@ -856,8 +784,7 @@ void ViewManager::GetPresetPosition(float* look, float* eye)
 }
 
 // FUNCTION: RALLYTROPHY 0x457b10
-// 2026-12-24 (iteration 340): std::string, and SetVector (include/unk_4666a0.h) for the 18 vectors: the inline sites that 14 discarded
-// G3InlineBalance calls stood for (with the stand-ins PathString and TmpString: commit 14e29c31).
+// std::string, and SetVector for the 18 vectors (inline call sites the original spends).
 // original: FUN_00457b10 (stdcall; ViewManager camera.txt loader)
 void LoadCameraPresets()
 {
@@ -888,22 +815,15 @@ void LoadCameraPresets()
 }
 
 // FUNCTION: RALLYTROPHY 0x458150
-// Matches with the x look-at read through the global (see the fakematch below); bytes and relocation targets equal.
-// built 77 vs original 100 bytes: the original loads pos.x onto the FP stack first (fld [eax]; fadd st,st(1); fstp st(0) later),
-// copies y/z through edx/ecx and re-reads 6c/70 from memory for the += offset; ours folds x into the add. Tried Vec3 and float locals.
-// 2026-12-03: ~25 more forms (float x local kept for the add + separate dat_74 = pos->x, chained y/z stores, Vec3 copy, double x): best 85 bytes/17 differ (x local + chained y/z, x stored last); none reproduce the fstp st(0) pop.
-// 2026-12-05 rung 10 (~4000 bench compiles): 77 -> 100 bytes (= orig), 29 -> 9 differing. The six globals are preset 7
 // original: FUN_00458150 (thiscall that never reads this; the fixed in-car camera, preset 7)
 // Camera7 (presets[6], hood view) follows the car's hood position: position = pos, look-at = pos + Camera7 look-at from the config.
 // History: analysis/history/view_manager.md
 void ViewManager::SetInCarCamera(void* hoodPosition)
 {
     const Vec3* pos = (const Vec3*)hoodPosition;
-    // 2026-12-24 (iteration 337): whole vectors, every access through the table (fakematch resolved; exact with reloccheck, member by member it is not). The casts go once
-    // CameraPreset::lookAt / position and the offset are Vec3 in include/unk_4563e0.h (done in iteration 338). Previous lines: commit f36ec135.
+    // Whole vectors, every access through the table (exact with reloccheck, member by member it is not).
     CameraTable::presets[6].position = *pos;
     CameraTable::presets[6].lookAt = *pos;
-    // fakematch (resolved 2026-12-24): x reads the look-at through the global, not p: ranks it below the offset so x is offset-first (fld DAT_00508c98.x; fadd st,st(1)) while y/z stay look-at-first
     CameraTable::presets[6].lookAt += g_inCarCameraLookAt;
 }
 

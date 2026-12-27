@@ -1,13 +1,12 @@
 // ParallelShadow (0x46fdf0-0x472c8f): the car shadow renderer, its software scan converter and the
 // file statics. Map: analysis/range-46fdf0.md.
-// Formerly src/unk_46fdf0.cpp.
 #include "race.h"
 #include "net_session.h"
 #include "rallytrophy.h"
 #include "car_particles.h"
 #include "car_debris.h"
-// 2026-12-24 (iteration 345): the classes from here on are outside the precompiled part: their inline and implicit members stand behind the first
-// function that needs them, as in the original (0x472c90, 0x4732a0), not behind the ctype guard.
+// The classes from here on are outside the precompiled part: their inline and implicit members stand behind the first function that needs them, as in the original
+// (0x472c90, 0x4732a0), not behind the ctype guard.
 #pragma hdrstop
 #include "snow_fall.h"
 #include "parallel_shadow.h"
@@ -18,12 +17,10 @@
 #include "scene_object.h"
 
 
-// 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h; the old comment line follows.
-// Float to int with the x87 default rounding (inline assembler, as in the original).
 #include "float_to_int.h"
 
 
-// 2026-12-14 (iteration 189): ShadowInterface is StageAnimator (stage_animator.h); the names below keep the old spelling.
+// The class below is named after ShadowInterface, which is StageAnimator (stage_animator.h).
 // The abstract base's out-of-line destructor (0x46fe80, no callers) and scalar deleting destructor (0x46fe90).
 // fakematch: the classes deriving from ShadowInterface are not in this module's code, so a throwaway derived class
 // emits the vtable and the deleting destructor, and a call with inlining off keeps the destructor out of line.
@@ -45,15 +42,13 @@ void ReleaseShadowInterface(StageAnimator* p) { p->StageAnimator::~StageAnimator
 // File-scope objects (original: 11 static initialiser groups at 0x46feb0-0x4701af; each group is a
 // wrapper, the initialiser, the atexit registration and the destructor thunk).
 
-// 2026-12-24 (iteration 340): the shadow pass's statics under their own names, in the order of the initialisers, which is also the order of their
-// addresses from high to low (previous lines, with stand-ins s_mat0..4 and s_empty1..10: commit aa0cbe30).
-// 2026-12-24 (iteration 345): the definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
-// from the last to the first. Previous lines: commit e4b59d99.
+// The shadow pass's statics, in the order of the initialisers, which is also the order of their addresses from high to low.
+// Defined without initialiser in the original's order: with a precompiled header the compiler lays them out from the last to the first.
 ShadowLight g_shadowLight;            // 0x561af8
 BYTE g_shadowLutR[256];               // 0x5619f8
 BYTE g_shadowLutG[256];               // 0x5618f8
 BYTE g_shadowLutB[256];               // 0x5617f8
-BYTE g_shadowLutA[256];               // 0x5616f8: nothing uses it (2026-12-24 (iteration 345))
+BYTE g_shadowLutA[256];               // 0x5616f8: nothing uses it
 WORD g_shadowRemap[0x4000];           // 0x5596f8
 ProjVertex g_proj[0x4000];            // 0x5096f8
 Vec3 g_shadowCentre;                  // 0x5096e8
@@ -221,13 +216,12 @@ FrustumPlane g_shadowPlanes[3];        // 0x509500
 // Builds the three 256-entry colour tables (B, G, R) from the light colour.
 // Each table is the light-falloff curve of one channel (dim = 0.9 * channel) sampled at i / 255, zero beyond 1 - channel; a black channel clears it.
 // `c` and the loop counter are function-scope locals shared by the three loops; only `limit` is per-loop.
-// 2026-12-25 (iteration 358): three written-out loops (was the helper BuildLut with c and i by reference, tagged; text in analysis/history/parallel_shadow.md).
 // History: analysis/history/parallel_shadow.md
 void BuildColourLuts(const Vec3* light)
 {
     g_shadowLight.r = light->x;
     g_shadowLight.g = light->y;
-    // 2026-12-24 (iteration 345): the original divides (the constant has its own place in .rdata, 0x4e1fc4: VC6 names an unrounded reciprocal differently). Previous lines: commit e4b59d99.
+    // The original divides (the constant has its own place in .rdata, 0x4e1fc4: VC6 names an unrounded reciprocal differently).
     g_shadowLight.average = (light->y + light->y + light->x) / 3.0f;
     g_shadowLight.b = light->z;
     Vec3 dim;
@@ -286,7 +280,7 @@ ParallelShadow::ParallelShadow()
 {
     sysTexture = 0;
     SetBaked(1);
-    ownBounds.flags &= 0xfc; // 2026-12-15 (iteration 237): SceneNode::boundsA.flags (was flagsCC)
+    ownBounds.flags &= 0xfc;
     flags |= 1;
     ready = 0;
     MeshChunk* m = new MeshChunk;
@@ -306,7 +300,7 @@ ParallelShadow::ParallelShadow()
     }
     for (int i = 0; i < 4; ++i)
         casters[i] = 0;
-    lightMask = 1; // 2026-12-15 (iteration 237): SceneNode::id (was unk8)
+    lightMask = 1;
 }
 
 // original: FUN_00470540
@@ -322,12 +316,9 @@ ParallelShadow::~ParallelShadow()
     delete shadowMaterial.texture;
 }
 
-// 2026-12-18 (iteration 264): the colour setter is the shared Sprite::SetColor (include/sprite.h).
-
 // original: FUN_00470610
 // FUNCTION: RALLYTROPHY 0x470610
 // The four colour quads go through an inline setter with float parameters (SetColour); no volatile stores.
-// 2026-12-18 (iteration 264): SetColour is the shared Sprite::SetColor (include/sprite.h).
 // unk18/unk24 = 1 are written before the first quad. Allocates the shadow texture: a render target when the device
 // can draw into textures, else a texture filled by the software rasteriser through a system-memory copy.
 // History: analysis/history/parallel_shadow.md
@@ -399,27 +390,22 @@ void ParallelShadow::Render(RenderDevice* device, Camera* camera)
     }
 }
 
-// 2026-12-25 (iteration 361): CrossInto, Dot are gone, nothing called them (same bytes). Previous lines: commit a957b479.
-
-
 struct Quad4 { float a, b, c, d; };
-// 2026-12-19 (iteration 272): row `row` of a node's world matrix (right, up, forward), the shape of Camera::Right / Up / Forward.
 
-// 2026-12-23 (iteration 331): inline in this file (was an ordinary function in src/unk_472c90.cpp, commit 76852f8d): the original expands it in
-// the tail of Prepare and calls it at the other two places, and its copy at 0x472c90 stands after this file's initialiser pair
-// (0x472c60 / 0x472c80), where the linker puts the inline functions of a file.
+// SetInverseOf is inline: the original expands it in the tail of Prepare and calls it at the other two places, and its copy at 0x472c90 stands after this
+// file's initialiser pair (0x472c60 / 0x472c80), where the linker puts the inline functions of a file.
 // FUNCTION: RALLYTROPHY 0x472c90
 // SYMBOL: ?SetInverseOf@SceneTransform@@QAEXABU1@@Z
-// 2026-12-25 (iteration 356): the inline definition is in include/parallel_shadow.h: it stands behind the guard, so a header of the precompiled part held it. Previous lines: commit 6ddca828.
+// The inline definition is in include/parallel_shadow.h: it stands behind the guard, so a header of the precompiled part held it.
 
-// 2026-12-23 (iteration 317): dot product summed (x + z) + y, the original's association in the plane-0 distance and the light
-// matrix's two sets of translation sums (its other sums are z, y, x: DotFromZ).
+// Dot product summed (x + z) + y, the original's association in the plane-0 distance and the light matrix's two sets of translation sums (its other
+// sums are z, y, x: DotFromZ).
 static inline float DotXZY(const Vec3& a, const Vec3& b)
 {
     return (a.x * b.x + a.z * b.z) + a.y * b.y;
 }
 
-// 2026-12-22 (iteration 307): dot product summed from the z term down; ParallelShadow::Prepare's three light tests and three plane distances.
+// Dot product summed from the z term down: Prepare's three light tests and three plane distances.
 static inline float DotFromZ(const Vec3& a, const Vec3& b)
 {
     float d = a.z * b.z;
@@ -427,11 +413,10 @@ static inline float DotFromZ(const Vec3& a, const Vec3& b)
     d += a.x * b.x;
     return d;
 }
-// 2026-12-23 (iteration 331): moved up from RasteriseObject, forced inline: VC6 regroups the sum to (x + z) + y in Prepare and keeps
-// (z + y) + x in RasteriseObject, as the original in both.
+// Forced inline: VC6 regroups the sum to (x + z) + y in Prepare and keeps (z + y) + x in RasteriseObject, as the original in both.
 // fakematch: 2026-12-25 (iteration 361, untagged until now): as plain inline 1009 bytes of Prepare and 707 of RasteriseObject differ.
 static __forceinline float DotZYX(const Vec3& a, const Vec3& b) { return a.z * b.z + a.y * b.y + a.x * b.x; }
-// 2026-12-23 (iteration 331, form of iteration 330): the inverse of a rigid transform: transposed rotation, and minus the translation dotted with each row.
+// The inverse of a rigid transform: transposed rotation, and minus the translation dotted with each row.
 static inline void SetInverse(SceneTransform& out, const SceneTransform& m)
 {
     out.SetInverseOf(m);
@@ -439,7 +424,7 @@ static inline void SetInverse(SceneTransform& out, const SceneTransform& m)
     out.m[13] = -DotZYX(m.Row(1), m.Row(3));
     out.m[14] = -DotZYX(m.Row(2), m.Row(3));
 }
-// 2026-12-23 (iteration 331): the last column (0, 0, 0, 1) of a rigid transform, for both light matrices below.
+// The last column (0, 0, 0, 1) of a rigid transform, for both light matrices below.
 static inline void SetAffineColumn(SceneTransform& out)
 {
     out.m[3] = out.m[7] = out.m[11] = 0.0f;
@@ -450,16 +435,11 @@ static inline void SetAffineColumn(SceneTransform& out)
 // of the binary, and no fsubp st(5) anywhere else in it. VC6 compiles the plain C++ differences one at a time (fsubp st(1) only; control compile 2026-12-24, iteration 344).
 // FUNCTION: RALLYTROPHY 0x470940
 // Sets up the shadow volume of a caster for this frame: the three box sides that face the light, the light-space matrices and extents, and the side planes.
-// 2026-12-23 (iteration 332): 15 -> EXACT (3336 bytes, x87check 0 of 54). Traced and computed: (1) light tests 1 and 2: exactly six symbols between dir (9) and fwd
-// (16), four of them with an address expression (dir.z's number is then 1242, mod 4 = 2, and up->z's is 1338). References declared there cost no
-// code: LightRow(0), the right row, the box minimum and maximum (expressions), the box itself and the named 0.01f (symbols only). (2) Test 3: no set
-// of references makes its z term right; reading LightRow(2) there directly, not through dir, gives it an address of its own that sorts first. (3) Plane 0:
-// x before z needs number(c.z) + 2 * number(DAT_00509508) >= 2048; the numbers come in blocks of 32 in the order the pools run out, five more
-// symbols pushed the sum to 1960. fakematch: 2026-12-23 (iteration 332): what repairs (3) was found by a grid of 256 readable forms: the caster loop reads
+// What makes it match: with the rows read directly, the two arguments of a light test are the last number of one symbol block and the first of the next,
+// which is the original's order of tests 1 and 2 with nothing declared. Test 3 needs the light row numbered after the caster's row: only `right` is named.
+// Plane 0, x before z, needs number(c.z) + 2 * number(DAT_00509508) >= 2048; the numbers come in blocks of 32 in the order the pools run out.
+// fakematch: 2026-12-23 (iteration 332): what repairs (3) was found by a grid of 256 readable forms: the caster loop reads
 // casters[i] without a local. The six names are a computed set, not evidence of the authors' declarations.
-// 2026-12-24 (iteration 340): one storage for the planes (g_shadowPlanes) and for centre and radius, still EXACT; five of the six names above and the named dir
-// are gone. Traced: with the rows read directly, the two arguments of a light test are the last number of one symbol block and the first of the next, which is
-// the original's order of tests 1 and 2 with nothing declared. Test 3 needs the light row numbered after the caster's row: only `right` is named.
 // History: analysis/history/parallel_shadow.md
 void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* context, ModelObject* lead, int unused2)
 {
@@ -471,7 +451,6 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         g_shadowVertexCount = 0;
         g_shadowTriangleCount = 0;
         Vec3 c;
-        // 2026-12-24 (iteration 340): no named rows, box corners or margin here (previous lines: commit 14e29c31).
         // Keep the source products in the target's observed z/y/x accumulator order.
         if (DotFromZ(lead->world.Row(2), LightRow(2)) <= 0.0f) {
             g_shadowPlanes[0].normal = lead->world.Row(2);
@@ -482,10 +461,8 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
             c = lead->position;
             c += lead->world.Row(2) * (lead->ownBounds.min.z - 0.01f);
         }
-        // 2026-12-20 (iteration 278): explicit parentheses keep the original's association (c.x * n.x + c.z * n.z) + c.y * n.y; written
-        // without them VC6 re-associates the chain to (z + y) + x (a different rounding; match.py and insdiff mask the global operands, so
-        // only the resolved listing shows it). The same holds for the six translation sums below and two sums in ProjectMeshes.
-        // 2026-12-23 (iteration 317): plane 0 and the translation sums through DotXZY (199 -> 167 differing) (previous lines: commit ee7ce195).
+        // Plane 0 and the translation sums go through DotXZY to keep the original's association; written as a chain VC6 re-associates it to (z + y) + x
+        // (a different rounding; match.py and insdiff mask the global operands, so only the resolved listing shows it).
         g_shadowPlanes[0].d = DotXZY(g_shadowPlanes[0].normal, c);
 
         if (DotFromZ(lead->world.Row(1), LightRow(2)) <= 0.0f) {
@@ -535,8 +512,8 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         g_shadowView.up = LightRow(1);
         g_shadowView.forward = LightRow(2);
         g_shadowView.position = g_shadowCentre;
-        // 2026-12-20 (iteration 278): the zero column as one chained assignment (stores m[11], m[7], m[3], the original's order, as
-        // SceneTransform::Identity writes its rows) and the translation sums with the original's association (see the plane-0 sum).
+        // The zero column as one chained assignment (stores m[11], m[7], m[3], the original's order, as SceneTransform::Identity writes its rows) and
+        // the translation sums with the original's association (see the plane-0 sum).
         SetAffineColumn(g_shadowView);
         SetInverse(g_shadowViewInverse, g_shadowView);
         g_shadowObjectToLight.Multiply(&lead->world, &g_shadowViewInverse);
@@ -568,8 +545,6 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         g_shadowAxes.u = g_shadowAxisX * g_shadowScaleX;
         g_shadowAxes.v = g_shadowAxisY * g_shadowScaleY;
 
-        // 2026-12-18 (iteration 266): the context's scene roots (were `views`, ViewManager*).
-        // 2026-12-24 (iteration 340): no local for the count (identical code, one symbol less; previous lines: commit 14e29c31).
         for (int v = 0; v < context->roots.m_count; v++) {
             ModelObject* o = (ModelObject*)context->roots.m_data[v];
             if (o->IsCurrent() && o->type == 1 && (o->flags & 4) && o->triangleCache != 0) {
@@ -577,8 +552,6 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
                 const Vec3& centre = g_shadowCentre;
                 Vec3 d; d.x = centre.x - o->ownBounds.center.x; d.y = centre.y - o->ownBounds.center.y; d.z = centre.z - o->ownBounds.center.z;
                 float r = g_shadowRadius + o->ownBounds.radius;
-                // 2026-12-23 (iteration 320): the same z, y, x dot helper as the other six (identical bytes; previous lines, chained: commit
-                // ec81b350).
                 float dist = DotFromZ(d, LightRow(2));
                 if (dist >= -r) {
                     d -= dist * LightRow(2);
@@ -587,8 +560,7 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
                 }
             }
         }
-        // 2026-12-20 (iteration 278): the tail is an early return when no triangle was projected (was `if (g_shadowTriangleCount != 0) { ... }`
-        // around the same statements, one indent deeper; previous text: d3332be). The return reaches the function exit, which is why the
+        // An early return when no triangle was projected: the return reaches the function exit, which is why the
         // original saves edi at entry (before the ready test) and restores esi right after the roots loop.
         if (g_shadowTriangleCount == 0)
             return;
@@ -622,10 +594,8 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
             fstp dword ptr [eax+4]
             fstp dword ptr [eax+8]
         }
-        // 2026-12-20 (iteration 278): the light matrix's last column / translation and its inverse written row by row (the zero column
-        // chained as above): VC6 then stores every integer word in the original's order. The translation sums keep the original's
-        // association (x + z) + y (see the plane-0 sum). The old statements (store order found by a hill climb on the other association), one
-        // indent deeper inside.
+        // The light matrix's last column / translation and its inverse written row by row (the zero column chained as above): VC6 then stores every
+        // integer word in the original's order. The translation sums keep the original's association (x + z) + y (see the plane-0 sum).
         SetAffineColumn(g_shadowView);
         g_shadowView.position = g_shadowCentre;
         SetInverse(g_shadowViewInverse, g_shadowView);
@@ -766,7 +736,7 @@ void ParallelShadow::RenderToTexture(ModelObject* lead)
 
 
 // Adds a caster vertex to the output mesh unless its remap slot already holds an index.
-// 2026-12-23 (iteration 330): one exit, __forceinline (plain inline: the budget refuses calls inside it). Previous lines: commit 0acd26a1.
+// One exit, __forceinline (plain inline: the budget refuses calls inside it).
 // fakematch: 2026-12-25 (iteration 361, untagged until now): as plain inline 1176 bytes of ProjectMeshes differ.
 __forceinline WORD EmitVertex(WORD vi, SceneVertex* src)
 {
@@ -794,7 +764,6 @@ __forceinline WORD EmitVertex(WORD vi, SceneVertex* src)
 }
 
 // Signed distance of a point from one of the planes that bound the shadow.
-// 2026-12-25 (iteration 361): plain inline, __forceinline was not needed. Previous lines: commit a957b479.
 static inline float PlaneDistance(const FrustumPlane& plane, const Vec3& p)
 {
     return p.x * plane.normal.x + p.y * plane.normal.y + p.z * plane.normal.z - plane.d;
@@ -802,9 +771,8 @@ static inline float PlaneDistance(const FrustumPlane& plane, const Vec3& p)
 
 // FUNCTION: RALLYTROPHY 0x471ab0
 // Projects a model along the light: collects the triangles that face away from it and lie inside the shadow volume, with their colours and texture coordinates.
-// 2026-12-24 (iteration 346): exact with MeshModel::chunks as a plain std::vector and without the fakematch forms of iterations 330 and 340 (planes
-// pointer, radius by reference, `d` in three steps): `outside` is declared ahead of the three vertices, both light distances go through DotFromZ and
-// the shadow centre is read through one reference. Operand order still goes by the number (mod 4) of a shared expression. Previous lines: commit 0a468f49.
+// What makes it match: `outside` is declared ahead of the three vertices, both light distances go through DotFromZ and the shadow centre is read
+// through one reference. Operand order goes by the number (mod 4) of a shared expression.
 // History: analysis/history/parallel_shadow.md
 void ParallelShadow::ProjectMeshes(ModelObject* obj)
 {
@@ -812,8 +780,6 @@ void ParallelShadow::ProjectMeshes(ModelObject* obj)
     obj->meshes.At(i);
     MeshTriangleCache* table = obj->triangleCache;
     MeshNode* node = obj->meshes.At(i);
-    // 2026-12-22 (iteration 310): vector::size() (the written-out test is its body): raw insdiff -/+ 324 -> 317, --norm 236 -> 213, 1788 -> 1787
-    // bytes (original 1788), 1080 -> 1134 differing positionally. Previous line: commit 5acfd786.
     unsigned count = node->chunks.size();
     for (i = 0; i < count; i++) {
         MeshChunk* mesh = node->chunks[i];
@@ -823,22 +789,16 @@ void ParallelShadow::ProjectMeshes(ModelObject* obj)
         TriangleRecord* f = table->records[i];
         unsigned nv = mesh->vertexCount;
         unsigned nf = mesh->triangleCount;
-        // 2026-12-23 (iteration 320): mesh->count named at both uses, as in the exact RasteriseObject (no `nv` local). Previous lines:
-        // commit ec81b350.
         if (nv > 0x4000) {
             continue;
         }
         memset(g_shadowRemap, 0xff, nv * 2);
         WORD* idx = mesh->indices;
         SceneVertex* verts = mesh->vertices;
-        // 2026-12-19 (iteration 274): the circle is the SceneSphere (previous line `float* cp = &table->records[i]->circle.center_radius[2];`: commit 893319e).
-        // 2026-12-22 (iteration 312): one record pointer stepped with j, the circle by reference (was a hand-written `cp` cursor beside
-        // `faces[j]`): VC6 makes the second pointer itself, as in the original.
+        // One record pointer stepped with j, the circle by reference: VC6 makes the second pointer itself, as in the original.
         for (unsigned j = 0; j < nf; j++, f++, idx += 3) {
-            // 2026-12-20 (iteration 278): parentheses keep the original's association (z + y) + x here and (x + y) + z in the v0 plane test
-            // below (unparenthesised VC6 re-associated them to (x + z) + y and (z + y) + x).
-            // 2026-12-23 (iteration 320): the light row is named once per face: the original takes its address one time (`lea ecx,[this+0x230]`
-            // after the first product) and reads dn, d through ecx and passes it to the operator*. Previous lines: commit ec81b350.
+            // The light row is named once per face: the original takes its address one time (`lea ecx,[this+0x230]` after the first product),
+            // reads dn and d through ecx and passes it to the operator*.
             const TriangleRecord& face = *f;
             const Vec3& light = LightRow(2);
             float dn = DotFromZ(face.normal, light);
@@ -862,7 +822,7 @@ void ParallelShadow::ProjectMeshes(ModelObject* obj)
             if ((o.z * o.z + o.y * o.y) + o.x * o.x > s * s) {
                 continue;
             }
-            // 2026-12-23 (iteration 330): the first test is (x + y) + z in the original, the other two (z + y) + x. Previous lines: commit 0acd26a1.
+            // The first plane test is summed (x + y) + z in the original, the other two (z + y) + x.
             bool outside = false;
             SceneVertex* v0 = verts + idx[0];
             SceneVertex* v1 = verts + idx[1];
@@ -906,17 +866,12 @@ static const float kInvFixed = 1.0f / 65536.0f; // 0x4e1fc0
 #define kFixedOne 65536.0f // 0x4e1ff4
 #define kTwo 2.0f          // 0x4e1b44
 
-// 2026-12-22 (iteration 296): a dot product summed z, y, x, the spelling of the exact sibling 0x41a890's PlaneD
-// (src/unk_419f00.cpp: `return a.z * n.z + a.y * n.y + a.x * n.x;`). RasteriseObject's g_origin is minus the
-// translation row dotted with each rotation row.
-
 // original: FUN_004721b0
 // FUNCTION: RALLYTROPHY 0x4721b0
 // Projects the back-facing triangles of a caster's meshes into the shadow plane (16.16 fixed point) and
 // fills them into the locked shadow surface.
-// Exact 2026-12-22 (iteration 296, NOTES "Iteration 296 (RasteriseObject, Sky::Update)"): g_origin is minus the translation row
-// dotted with each rotation row through the inline DotZYX, and the scale / shift block names the matrix entries directly
-// (DAT_00509600.m[k]). By the operand-order rule (NOTES iterations 293 / 295) the entries reached only through the inline
+// g_origin is minus the translation row dotted with each rotation row through the inline DotZYX, and the scale / shift block names the matrix entries directly
+// (DAT_00509600.m[k]). By the operand-order rule (NOTES) the entries reached only through the inline
 // helper rank above the directly named ones, which gives the original's g_origin loads (translation first, m[6] / m[10]
 // before m[14]); written out with `float* m` the sums load the row element first (with the helper too: other orders). The
 // same IL also moves the At() call's `push 0` / `lea ecx` to the original's place after the m[12] store: VC6 schedules
@@ -926,15 +881,12 @@ static const float kInvFixed = 1.0f / 65536.0f; // 0x4e1fc0
 void ParallelShadow::RasteriseObject(ModelObject* obj)
 {
     g_shadowObjectToLight.Multiply(&obj->world, &g_shadowViewInverse);
-    // 2026-12-23 (iteration 331): g_origin 0x5095b0 is row 3 of DAT_00509580, so SetInverse writes it (previous lines: commit 76852f8d).
+    // g_origin 0x5095b0 is row 3 of g_shadowLightToObject (0x509580), so SetInverse writes it.
     SetInverse(g_shadowLightToObject, g_shadowObjectToLight);
     VidImage* surf = surface;
     int half = surf->width >> 1;
-    // 2026-12-22 (iteration 296): `float* m = DAT_00509600.m;` stood here (commit 130df80); it is now declared after the scale /
-    // shift block, for the projections in the triangle loop that read the scaled matrix.
-    // 2026-12-20 (iteration 279 merge): behaviour fix -- the original keeps (a + b) + c in the g_origin sums and the v2 projection;
-    // VC6 re-associated ours (found with insdiff --resolve / x87check --resolve, iteration 279 sweep). Previous lines without the inner
-    // parentheses: commit d8a61fb.
+    // The original keeps (a + b) + c in the g_origin sums and the v2 projection; VC6 re-associates them without the inner parentheses (found with
+    // insdiff --resolve / x87check --resolve).
     float h = (float)half;
     float t = (float)half - kTwo;
     float a = t / g_shadowHalfWidth;
@@ -965,9 +917,8 @@ void ParallelShadow::RasteriseObject(ModelObject* obj)
             const Vec3* v0 = &verts[idx[0]].position;
             const Vec3* v1 = &verts[idx[1]].position;
             const Vec3* v2 = &verts[idx[2]].position;
-            // 2026-12-21 (iteration 284): e1 / e2 renamed edge1 / edge2 (the two triangle edges from v0); previous lines: commit f1e7bcc.
-            // The two edges have equal reference counts, and VC6 breaks that frame-slot tie by the names (as Sky::Update's sun / wide /
-            // high, NOTES iteration 257): edge1 / edge2 (and edgeA / edgeB) give the original's e1 -0x58 / e2 -0x64.
+            // The two edges have equal reference counts, and VC6 breaks that frame-slot tie by the names (as Sky::Update's sun / wide / high):
+            // edge1 / edge2 (and edgeA / edgeB) give the original's e1 -0x58 / e2 -0x64.
             Vec3 edge1 = *v1;
             edge1 -= *v0;
             Vec3 edge2 = *v2;
@@ -1023,7 +974,6 @@ void ParallelShadow::RasteriseObject(ModelObject* obj)
 
 // original: FUN_00472710
 // FUNCTION: RALLYTROPHY 0x472710
-// 2026-12-24 (iteration 341): plain read of g_fillColor16. Previous lines: commit a8c87605.
 // Fill a triangle with the 16-bit colour: scan the two edges row by row (16.16 fixed point).
 void FillTriangle(ProjVertex** tri)
 {

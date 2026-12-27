@@ -1,5 +1,4 @@
 #include "quat_includes.h"
-// Formerly src/unk_4b5140.cpp.
 #include <math.h>
 
 // Constants verified in the executable: 0x4e1348 = 1, 0x4e134c = 0,
@@ -8,7 +7,6 @@ int g_nextAxis[3] = {1, 2, 0};  // 0x502430
 
 
 // FUNCTION: RALLYTROPHY 0x4b5140
-// 2026-12-15 (iteration 218): Mat4Src (int v[4]) is the body's orientation Quat (x, y, z, w); the old head was `void Mat4Src::Init(...)` with `float* q = (float*)v;`.
 void Quat::Init(const SceneTransform* rot)
 {
     const float* m = rot->m;
@@ -63,5 +61,5 @@ void Quat::ToMatrix(float* m)
     m[10] = 1.0f - xx - yy;
 }
 
-// 2026-12-14 (TU boundary map): the matrix helpers from 0x4b5360 on moved to unk_4b5360.cpp; the original has a ctype<wchar_t>::id initialiser pair
+// The matrix helpers from 0x4b5360 on are in scene_transform.cpp: the original has a ctype<wchar_t>::id initialiser pair
 // at 0x4b5320/0x4b5340 between 0x4b5240 and 0x4b5360, so they are two TUs (one pair per TU).

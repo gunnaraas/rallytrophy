@@ -1,5 +1,4 @@
-// 2026-12-14 (iteration 173): IntVec::Resize 0x4b83a0 is a vector<int>::resize instance (COMDAT) sitting in the previous TU's segment 0x4b79f1..0x4b85b0 (pair 0x4b8590); the SceneEntry code 0x4b8640.. is the TU of unk_4b8b10.cpp (pair 0x4b9af0); not split.
-// Formerly src/unk_4b8b10.cpp.
+// IntVec::Resize 0x4b83a0 is a vector<int>::resize instance (COMDAT) sitting in the previous TU's segment 0x4b79f1..0x4b85b0 (pair 0x4b8590); the SceneEntry code 0x4b8640.. is in the TU of the MeshModel code below (pair 0x4b9af0); not split.
 // Scene entry (0x4b83a0-0x4b8b10).
 #include "int_vec.h"
 #include <string.h>
@@ -29,7 +28,6 @@ MeshModel::MeshModel()
     triangles = 0;
 }
 
-// 2026-12-24 (iteration 336): Resize0M / Resize0 were the std::vector::resize. Previous lines: commit f36ec135.
 // FUNCTION: RALLYTROPHY 0x4b8680
 // SYMBOL: ??4MeshModel@@QAEXABU0@@Z
 // Deep-copy assignment; the original leaks the copied sets, then calls LinkDeformVertices 0x4b9170 and returns its
@@ -58,7 +56,7 @@ void MeshModel::operator=(const MeshModel& o)
     vertexCount = o.vertexCount;
     triangleCount = o.triangleCount;
     if (vertexCount != 0 || triangleCount != 0) {
-        // 2026-12-25 (iteration 350): polys is a ColSrcTri array; the counts are read from o. Previous lines: commit 136fa465.
+        // The counts are read from o.
         vertices = new Vec3[o.vertexCount];
         triangles = new ColSrcTri[o.triangleCount];
         memcpy(vertices, o.vertices, vertexCount * sizeof(Vec3));
@@ -90,14 +88,11 @@ MeshModel::~MeshModel()
 }
 
 
-// 2026-12-24 (units): from here on the former src/unk_4b8b10.cpp, the same object of the original (no ctype guard between them).
-// 2026-12-14 (iteration 173): this file is the MeshModel part of the 0x4b85b1..0x4b9b10 segment (pair 0x4b9af0), shared with SceneEntry of unk_4b83a0.cpp. ChunkList
-// (0x4b9b20/0x4b9b50, after that pair) moved to unk_4b9b20.cpp.
+// The MeshModel part of the 0x4b85b1..0x4b9b10 segment (pair 0x4b9af0), shared with SceneEntry above.
 // Mesh container / deformation model (0x4b8b10-0x4b9b50). Map: analysis/range-4b7a40.md
 
 extern unsigned int g_reciprocalSqrtTable[4096];  // 0x573bc0
 
-// 2026-12-25 (iteration 350): PointCopy is retired: the deltas of Find and Push are Vec3. Previous lines: commit 136fa465.
 // LEAD (2026-12-25, iteration 350): Find and Push take a const Vec3&: every caller (src/car.cpp, src/car_damage.cpp) passes the x of a Vec3.
 
 // FUNCTION: RALLYTROPHY 0x4b8b10
@@ -310,24 +305,16 @@ void MeshModel::LinkDeformVertices()
     }
 }
 
-// 2026-12-24 (iteration 336): ChunkVec was the std::vector. Previous lines: commit f36ec135.
-
-// 2026-12-24 (iteration 346): with MeshModel::chunks a real std::vector SetDeformSource needs no BudgetId call. Previous lines: commit 0a468f49.
-
-
 // FUNCTION: RALLYTROPHY 0x4b91c0
 // original: FUN_004b91c0
-// The first throw's string copy stays out of line and the second expands (2026-12-24, iteration 346: by the inline budget alone, now that the chunks
-// are a real std::vector; no BudgetId call); ScenePoint operator= copies for posA/posB/nrmA/nrmB; d read before sa/sb;
-// loop counter incremented last in the for-increment list.
+// The first throw's string copy stays out of line and the second expands (by the inline budget alone); Vec3 operator=
+// copies for posA/posB/nrmA/nrmB; d read before sa/sb; loop counter incremented last in the for-increment list.
 // History: analysis/history/mesh_model.md
 void MeshModel::SetDeformSource(MeshModel* other)
 {
     if (!other) return;
     unsigned mine = chunks.size();
     unsigned theirs = other->chunks.size();
-    // 2026-12-17 (iteration 262): both messages are real std::string temporaries (were `*(std::string*)&DefStr(...)`, casts between
-    // unrelated types; the second through DefStr's hand-expanded constructor): bytes unchanged.
     if (mine != theirs) throw std::runtime_error(std::string("deformation and visual model batch size doesn't match"));
     for (unsigned i = 0; i < chunks.size(); i++) {
         MeshChunk* a = chunks[i];
@@ -387,17 +374,10 @@ void MeshModel::Repair()
     dirtyCount = 0;
 }
 
-// 2026-12-15 (iteration 230): RfDir / RfPod kept. Measured: the Vec3 form (`position = posA * iw; position += posB * w; normal = nrmA * iw;
-// normal += nrmB * w;`, no volatile snapshot, in-body temporaries) is 479 = 479 bytes with 8 differing: the first `+=` emits
-// `fld [eax]; fadd [ecx]` (temp first) where the original has `fld [ecx]; fadd [eax]`. Tried with no change: a SceneVertex* local (477 bytes,
-// 345 differing), a Vec3& position local (480), `d->dirty = 1` moved around the weight / iw lines (8 or 54), `1.0f - w` inline,
-// `* d->weight` (468), `position = position + t` (534, calls 0x419f00). The normal `+=` already matches.
-// 2026-12-24 (iteration 337): RfV / RfPod / RfDir retired: Refresh is written on the Vec3 members, and exact. Previous lines: commit f36ec135.
 // FUNCTION: RALLYTROPHY 0x4b95b0
 // original: FUN_004b95b0
-// Independent deform[i] reads defer the slot LEA until after the dirty test; the n[0] snapshot restores the
+// Independent deform[i] reads defer the slot LEA until after the dirty test; the Vec3 operators with `normal *= inv` give the
 // original x87 load order.
-// 2026-12-24 (iteration 337): no snapshot any more: the operators of Vec3 with `normal *= inv` give that order.
 // History: analysis/history/mesh_model.md
 void MeshModel::Refresh()
 {
@@ -412,7 +392,7 @@ void MeshModel::Refresh()
                     float w = d->weight;
                     float iw = 1.0f - w;
                     d->dirty = 1;
-                    // 2026-12-24 (iteration 337): whole-vector operators; the volatile snapshot (fakematch) is gone, exact together with `normal *= inv`. Previous lines: commit f36ec135.
+                    // Whole-vector operators, exact together with `normal *= inv`.
                     d->vertex->position = d->position * iw;
                     d->vertex->position += d->deformedPosition * w;
                     d->vertex->normal = d->normal * iw;
@@ -532,5 +512,5 @@ void MeshModel::Load(const float* src, int count)
     }
 }
 
-// The linker folded this copy with the identical function of another class (2026-12-24, iteration 340).
+// The linker folded this copy with the identical function of another class.
 ChunkList::ChunkList() {} // 0x405580

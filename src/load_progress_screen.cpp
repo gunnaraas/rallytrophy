@@ -1,6 +1,4 @@
-// 2026-12-14 (TU split, iteration 172): third TU of the former unk_404ba0.cpp (0x403230..0x403ba0, pair 0x403c60): the loading screen. std::string::append 0x403ba0 is the
-// 2026-12-14 (TU split, iteration 172): instance the replay TU (unk_403c90.cpp) calls too.
-// Formerly src/unk_403230.cpp.
+// The loading screen TU (0x403230..0x403ba0, pair 0x403c60). std::string::append 0x403ba0 is the instance the replay TU calls too.
 // Loading screen object (0x403270-0x403ca0): background quads, "LoadingT<n>.tga" textures, progress bar,
 // plus the replay file code of 0x403ca0-0x404b9f (loader, SaveReplay/SaveChamp/Write/WriteState/Load; one TU) and the std::string::append(const char*, size_t) instantiation.
 #include <windows.h>
@@ -12,18 +10,12 @@
 
 #include "vec2.h"
 extern const char* GetText(int index);   // text by index
-// 2026-12-24 (iteration 345): the definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
-// from the last to the first. Previous lines: commit e4b59d99.
+// Defined without initialiser in the original's order: with a precompiled header the compiler lays them out from the last to the first.
 static Vec2 g_loadTextPosition(32.0f, 600.0f);     // loading screen: text position in the 1024x768 design space [0x5070d8]
 
 class Game; // the one definition is include/game.h
 extern Game* g_game;  // 0x56b0c8
-// 2026-12-15 (iteration 241): GameView is retired in include/unk_481390.h (it is Game; 0x432c00 is Game::Update). This TU cannot
-// include unk_481390.h / unk_4303e0.h: include/loading_replay.h's own NetRace copy (with `session`, read below) is a redefinition of
-// unk_481390.h's NetRace (C2011). The one-method view stays until that NetRace copy is merged.
-// 2026-12-15 (iteration 244): loading_replay.h's NetRace copy is gone, so this TU includes unk_481390.h / unk_4303e0.h and calls Game::Update.
 
-// 2026-12-25 (iteration 361): plain inline, __forceinline was not needed. Previous lines: commit a957b479.
 static inline int RoundF(float v)
 {
     int r;
@@ -32,9 +24,7 @@ static inline int RoundF(float v)
     return r;
 }
 
-// 2026-12-24: the _$E block is the initialiser of this global (ctor thunk 0x403230, atexit registration 0x403250, empty
-// destructor 0x403260, wrapper 0x403220); the hand-written InitDat5070d8 / Register403260 are gone.
-// Previous lines: commit 0d22901a.
+// The _$E block is the initialiser of g_loadTextPosition (ctor thunk 0x403230, atexit registration 0x403250, empty destructor 0x403260, wrapper 0x403220).
 char g_loadLevelText[32];  // 0x5070b8: _itoa scratch buffer
 
 // FUNCTION: RALLYTROPHY 0x403220
@@ -50,8 +40,8 @@ char g_loadLevelText[32];  // 0x5070b8: _itoa scratch buffer
 // SYMBOL: _$E19
 
 #include "loading_replay.h"
-#include "race.h"             // 2026-12-15 (iteration 244): NetRace (its one definition; loading_replay.h's copy is retired)
-// 2026-12-15 (iteration 244): Game (include/unk_4303e0.h) and the headers it needs first: LoadScreen::Draw calls Game::Update 0x432c00.
+#include "race.h"             // NetRace
+// Game and the headers it needs first: LoadScreen::Draw calls Game::Update 0x432c00.
 #include "net_session.h"
 #include "menu_screen.h"
 #include "service_menu.h"
@@ -87,8 +77,6 @@ LoadScreen::~LoadScreen()
 }
 
 // FUNCTION: RALLYTROPHY 0x4033f0
-// 2026-12-24 (iteration 341): the quad's own members and Sprite::SetColor (was a volatile store). Previous lines: commit a8c87605.
-// 2026-12-24 (iteration 340): real std::string; the colours through Sprite::SetColor (the volatile store: commit 14e29c31).
 void LoadScreen::Init(int level)
 {
     itoa(level, g_loadLevelText, 10);
@@ -102,7 +90,6 @@ void LoadScreen::Init(int level)
     path += "C.tga";
     front = new LoadingScreen(g_renderDevice, path.c_str(), 1, 1);
     front->SetBlend(5, 6);
-    // 2026-12-24 (iteration 336): the real Sprite and Texture. Previous lines (views SpriteA / Res403): commit f36ec135.
     quad = new Sprite;
     quad->texture = new Texture("data/menu/loadpattern.tga", 0x841, 1);
     quad->texture->Upload(g_renderDevice);
@@ -140,10 +127,6 @@ void LoadScreen::SetText(const char* s)
 {
     text = s;
 }
-
-// 2026-12-15 (iteration 238): Col403 is Color (include/color.h, through loading_replay.h).
-
-// 2026-12-24 (iteration 343): Pt403, with its own out-of-line empty constructor and destructor, was Vec2. Previous lines: commit 34835ac4.
 
 // FUNCTION: RALLYTROPHY 0x403890
 void LoadScreen::Draw(float t)
@@ -197,11 +180,7 @@ void LoadScreen::Draw(float t)
                 ((float*)front)[0xf] = t * scale + offset;
                 front->Draw(g_renderDevice, 0);
                 g_renderDevice->SetMaterial(quad);
-                // 2026-12-19 (iteration 277): the RenderDevice (previous line `DAT_0056b0ac->vf66((HudPoint*)pos, (HudPoint*)uv, white.value, 1.0f, 1.0f);`: commit f85f30c).
                 g_renderDevice->DrawTexturedQuad(pos, uv, white, 1.0f, 1.0f);
-                // 2026-12-15 (iteration 238): was `TextRenderer* tr = (TextRenderer*)font;` (font is WrappedGlyphFont*).
-                // fakematch (resolved 2026-12-24, iteration 338: with SetScale no local is needed. Previous lines: commit 4b5812f9): 2026-12-15 (iteration 238): the local font pointer (the former cast's alias) keeps the text-pointer load ahead of
-                // sx / sy; writing font-> directly is 7 bytes off (one load moved).
                 font->color = white;
                 font->SetScale(sx, sy);
                 font->Print(g_renderDevice, g_loadTextPosition.x * sx, g_loadTextPosition.y * sy, text.c_str(), 0, 1.0f, 1.0f);
@@ -215,4 +194,3 @@ void LoadScreen::Draw(float t)
 // FUNCTION: RALLYTROPHY 0x403ba0
 // SYMBOL: ?append@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@PBDI@Z
 // std::string::append(const char*, size_t)
-

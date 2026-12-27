@@ -3,11 +3,10 @@
  * Members from the ctor (labels: the only unwind state of FuncInfo 0x4e7670) and the record reads of 0x42ec70 /
  * 0x42f5c0 (kind at +0x1a8, count2 at +0x1cc). Include after race.h, rallytrophy.h, menu_screen.h (MenuScreen,
  * MenuLabel, UIRect, Game) and slot_menu.h (SlotRecord). */
-// Formerly include/unk_42e930.h.
 #ifndef LOAD_GAME_MENU_H
 #define LOAD_GAME_MENU_H
 
-// 2026-12-24 (iteration 348): was GameScreen24FC (the list of save slots; calls SaveGame::LoadSlot). Previous lines: commit 136fa465.
+// The list of save slots; calls SaveGame::LoadSlot.
 class LoadGameMenu : public MenuScreen {
 public:
     LoadGameMenu();                  // 0x42e930

@@ -1,8 +1,7 @@
 // Race session (in-race game loop object, 0x491fb0-0x4952af): the small
 // functions. Types are in include/race.h.
-// Formerly src/unk_491fb0.cpp.
 #include "color_f.h"
-#include "stage.h"               // 2026-12-16 (iteration 247): the one Stage (was the compact view of unk_481390.h)
+#include "stage.h"
 #include <string>
 #include "car.h"
 #include "race.h"
@@ -11,9 +10,8 @@
 #include "model_triangle_cache.h"
 #include "menu_screen.h"
 #include "slot_menu.h"
-#include "save_game.h"                 // 2026-12-15 (iteration 239): SaveGame (SaveStats)
+#include "save_game.h"                 // SaveGame (SaveStats)
 #include "replay_files.h"
-// 2026-12-15 (iteration 241): DAT_0056b0c8 is the Game (was the GameView view): the Game class and its remaining prerequisite headers.
 #include "service_menu.h"
 #include "race_options_menu.h"
 #include "network_options_menu.h"
@@ -33,10 +31,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-// 2026-12-24 (iteration 345): the tables stand behind the precompiled part: with /Yu the compiler drops unread statics of precompiled headers,
+// The tables stand behind the precompiled part: with /Yu the compiler drops unread statics of precompiled headers,
 // and the original has every copy (0x4f52c8, 0x4ff918, 0x500180).
 #pragma hdrstop
-#include "editor_stage_icons.h" // 2026-12-24 (iteration 343): this unit's copy at 0x4ff918, behind it g_nextScreenshot
+#include "editor_stage_icons.h" // this unit's copy at 0x4ff918, behind it g_nextScreenshot
 int g_nextScreenshot = 1;  // 0x4ffaac
 ConfigKey g_videoKeys[1] = {   // 0x4ffab0
     { "VideoOutFps", CONFIG_INT },
@@ -104,32 +102,20 @@ void RaceSession::DestroyCountdown()
     }
 }
 
-// 2026-12-22 (iteration 314): definitions put in address order (Run, RunAttract, RaceLoop, RecordStageProgress,
-// HandleCameraKeys, UpdateViewport, PickBestPlayer, DrawCountdown), the order of the original source.
+// Definitions are in address order (Run, RunAttract, RaceLoop, RecordStageProgress, HandleCameraKeys, UpdateViewport,
+// PickBestPlayer, DrawCountdown), the order of the original source.
 
+// The accessors of game_state.h, LoadScreen, Player, RaceMode and Camera are the inline sites that make the compiler call
+// std::string::append out of line in Run and RunAttract (inferred with tools/c2trace; their names are ours).
 
-// A std::string whose append(s, n) the original calls out of line (0x403ba0) at every site.
-// 2026-12-24 (iteration 340): Run 0x4921d0 and RunAttract 0x492e40 with std::string (ReplayName too) are 4238 / 3171 and 2890 / 2050 bytes: every
-// append is expanded, so many inline sites are missing in both; not found.
-// 2026-12-24 (iteration 343): found: TitleString and ReplayName are gone, both functions are exact with std::string. Measured with tools/c2trace (inlsim.py): Run needs
-// 19 to 24 inline sites after the second title, RunAttract 3 or more between its two loading texts; the accessors of game_state.h, LoadScreen, Player, RaceMode and
-// Camera are those sites (inferred; their names are ours). Previous lines: commit 34835ac4.
-
-// 2026-12-24 (iteration 343): SceneName was the std::string. Previous lines: commit 8124cf5a.
-// 2026-12-15 (iteration 236): CameraName is SceneName (the camera's SceneNode::name).
-
-
-
-// 2026-12-24 (iteration 345): the definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
-// from the last to the first. Previous lines: commit e4b59d99.
+// The definitions without initialiser are in the original's order: with a precompiled header the compiler
+// lays them out from the last to the first.
 int g_gameOverVariant;  // 0x565508
 int g_cameraKeyLocked;  // 0x565504
 int g_lastLocalPlayer;  // 0x565500
 int g_finalStageOfRally;  // 0x5654fc
 extern int g_gameOverVariant, g_lastLocalPlayer, g_finalStageOfRally;  // 0x565508 [0x565500, 0x5654fc]
 void BuildColourLuts(const Vec3* light);  // 0x4701b0 (include/parallel_shadow.h)
-// 2026-12-15 (iteration 245): ObjA and GameCacheView retired: the caches are Game::textures1 / textures2 (TextureCacheState) and Game::models
-// (ModelCacheState, Reload 0x4ae1f0; DAT_0056b0c8 is the Game).
 
 // FUNCTION: RALLYTROPHY 0x4921d0
 // demo != 0: replays data/replay/demomode<N>.rep; else one pass per local player. Returns the last loop result.
@@ -139,7 +125,7 @@ void BuildColourLuts(const Vec3* light);  // 0x4701b0 (include/parallel_shadow.h
 // History: analysis/history/race_session.md
 int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
 {
-    // fakematch (resolved 2026-12-24, iteration 340): the frame has 16 bytes whose address goes to CarInput and nothing else uses; RunAttract has the same block. Previous lines: commit 2e8ec187.
+    // The frame has 16 bytes whose address goes to CarInput and nothing else uses; RunAttract has the same block.
     int inputArgument[4];
     int result;
     m_demo = demo;
@@ -150,7 +136,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
     LoadScreen* label = new LoadScreen;
     std::string text;
     std::string title;
-    char number[5]; // fakematch (resolved 2026-12-24, iteration 340): an ordinary buffer; RunAttract is exact with the same size
+    char number[5]; // an ordinary buffer; RunAttract is exact with the same size
     int rally = mode->GetRally();
     title += GetText(rally + 0xb4);
     title += " - ";
@@ -190,7 +176,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
     view->SetFarPlane(cameraDistance);
     view->SetNearPlane(0.2f);
     view->SetFov(1.3508849f);
-    mode->SetCamera(view);   // 2026-12-15 (iteration 236): was `(RaceCamera*)view` (m_camera is the ViewManager)
+    mode->SetCamera(view);
     mode->SetDrawContext(helper);
     DEBUG_LOG("load track");
     mode->CreateStage((int)label, IsArcadeMode());
@@ -200,7 +186,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
     BuildColourLuts(&stage->scene.ambientColor);
     DEBUG_LOG("upload textures");
     {
-    TextureCacheState* tasks[8]; // fakematch (resolved 2026-12-24, iteration 340): only 3 used, but both Run and RunAttract have 32 bytes for it
+    TextureCacheState* tasks[8]; // only 3 used, but both Run and RunAttract have 32 bytes for it
     tasks[0] = &stage->texCache;
     tasks[1] = &g_game->textures1;
     tasks[2] = &g_game->textures2;
@@ -212,7 +198,6 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
     text += GetText(0x138);
     label->SetMode(50);
     label->SetText(text.c_str());
-    // fakematch (resolved 2026-12-24, iteration 340): two plain stores, as at the first screen. Previous lines: commit 2e8ec187.
     label->SetOffset(0.5f);
     label->SetScale(0.5f);
     int done = 1;
@@ -229,7 +214,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
     delete label;
     CreateCountdown();
     mode->ReloadModels((int)g_renderDevice);
-    g_game->models.Reload(g_renderDevice); // 2026-12-15 (iteration 245): was `((GameCacheView*)DAT_0056b0c8)->models.FUN_004ae1f0(DAT_0056b0ac);`
+    g_game->models.Reload(g_renderDevice);
     if (g_soundSystem) {
         for (int i = 0x20; i < 0x44; i++) {
             g_soundSystem->LoadSpeech(i);
@@ -249,7 +234,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
         g_game->SwitchMusic(1, 1);
         {
         std::string name;
-        char digits[32]; // fakematch (resolved 2026-12-24, iteration 340): an ordinary buffer; the original's frame has 32 bytes here
+        char digits[32]; // an ordinary buffer; the original's frame has 32 bytes here
         _itoa(m_demo, digits, 10);
         name = "data/replay/demomode";
         name += digits;
@@ -324,7 +309,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
             }
             for (int idx = 0; idx < (int)mode->m_localPlayers.size();) {
                 if (idx + 1 == (int)mode->m_localPlayers.size()) {
-                    // 2026-12-25 (iteration 357): through the accessor (name ours), which keeps the value in a register of its own. Previous lines: analysis/history/race_session.md.
+                    // Through the accessor (name ours), which keeps the value in a register of its own.
                     g_finalStageOfRally = mode->IsFinalStage();
                     g_lastLocalPlayer = 1;
                 } else {
@@ -344,7 +329,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
                     mode->SaveSnapshots(1, 0);
                     if (g_race.relayRace) {
                         g_game->replayStore->SaveChamp();
-                        g_game->save->SaveStats(); // 2026-12-15 (iteration 239): SaveGame::SaveStats (was through the SlotStore view)
+                        g_game->save->SaveStats();
                     }
                     mode->SubmitRecords(0);
                     mode->SubmitRally();
@@ -363,18 +348,15 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
             }
         }
     }
-    g_game->StopMusic();   // 2026-12-15 (iteration 241): was FUN_00432b00 (GameView)
+    g_game->StopMusic();
     if (g_soundSystem) {
         for (int i = 0x20; i < 0x44; i++) {
             g_soundSystem->ReleaseSpeech(i);
         }
     }
     {
-        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->Clear(RectArg(0.0f, 0.0f, 0.0f, 0.0f));`: commit f85f30c).
         g_renderDevice->SetClearColor(ColorF(0.0f, 0.0f, 0.0f, 0.0f));
-        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->Slot24(1);`: commit f85f30c).
         g_renderDevice->Clear(CLEAR_COLOR);
-        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->Present();`: commit f85f30c).
         g_renderDevice->Present();
     }
     delete m_input;
@@ -394,7 +376,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
 // History: analysis/history/race_session.md
 int RaceSession::RunAttract(RaceMode* mode)
 {
-    // fakematch (resolved 2026-12-24, iteration 340): the filler and the function-scope block are gone: the same 16-byte argument and tasks[8] as in Run. Previous lines: commit 2e8ec187.
+    // The same 16-byte argument and tasks[8] as in Run.
     int inputArgument[4];
     g_race.demoMode = 1;
     m_demo = 0;
@@ -444,7 +426,7 @@ int RaceSession::RunAttract(RaceMode* mode)
     float cameraDistance = g_renderOptions.drawDistance;
     view->SetFarPlane(cameraDistance);
     view->SetFov(1.3508849f);
-    mode->SetCamera(view);   // 2026-12-15 (iteration 236): was `(RaceCamera*)view` (m_camera is the ViewManager)
+    mode->SetCamera(view);
     mode->SetDrawContext(helper);
     mode->CreateStage((int)label, IsArcadeMode());
     Stage* stage = mode->m_stage;
@@ -479,7 +461,7 @@ int RaceSession::RunAttract(RaceMode* mode)
     delete label;
     CreateCountdown();
     mode->ReloadModels((int)g_renderDevice);
-    g_game->models.Reload(g_renderDevice); // 2026-12-15 (iteration 245): was `((GameCacheView*)DAT_0056b0c8)->models.FUN_004ae1f0(DAT_0056b0ac);`
+    g_game->models.Reload(g_renderDevice);
     if (g_soundSystem) {
         for (int i = 0x20; i < 0x44; i++) {
             g_soundSystem->LoadSpeech(i);
@@ -503,18 +485,15 @@ int RaceSession::RunAttract(RaceMode* mode)
     mode->SaveSnapshots(0, 0);
     g_game->SwitchMusic(step, 1);
     RaceLoop(1);
-    g_game->StopMusic();   // 2026-12-15 (iteration 241): was FUN_00432b00 (GameView)
+    g_game->StopMusic();
     if (g_soundSystem) {
         for (int i = 0x20; i < 0x44; i++) {
             g_soundSystem->ReleaseSpeech(i);
         }
     }
     {
-        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->Clear(RectArg(0.0f, 0.0f, 0.0f, 0.0f));`: commit f85f30c).
         g_renderDevice->SetClearColor(ColorF(0.0f, 0.0f, 0.0f, 0.0f));
-        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->Slot24(1);`: commit f85f30c).
         g_renderDevice->Clear(CLEAR_COLOR);
-        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->Present();`: commit f85f30c).
         g_renderDevice->Present();
     }
     delete m_input;
@@ -528,50 +507,34 @@ int RaceSession::RunAttract(RaceMode* mode)
     return 1;
 }
 
-// The 4x4 identity matrix the session passes to the car placement (0x45cc30);
-// built inline, with an empty destructor (EH state 0 of the loop).
-// 2026-12-24 (iteration 340): IdentityMatrix was the SceneTransform (include/scene_object.h). Previous lines: commit a8c87605.
-
-// 2026-12-15 (iteration 236): VirtualObject was the ViewManager seen through its slot 1 (SceneNode::Slot1 of the Camera).
-
 // The folded empty function 0x48e660 called without an object, and the empty
-// debug overlay at DAT_0056aeb0.
+// debug overlay at 0x56aeb0.
 void EmptyFunction();
-// 2026-12-19 (iteration 275): DebugOverlay is the class of DAT_0056aeb0 (include/unk_402d70.h, was Zeroed403190 there).
 #include "hash_map.h"
 extern DebugOverlay g_debugOverlay;  // 0x56aeb0
 
-// Sets the viewport clear/fog colour from a view (inlined at both draw passes).
-// 2026-12-19 (iteration 275): on the RenderDevice (slot 51 = the view's SetClear).
+// Sets the projection from a view (inlined at both draw passes).
 inline void SetViewPerspective(RenderDevice* device, float z, float x, float y)
 {
     device->SetPerspective(z, 1.0f, x, y, 1);
 }
 
-// 2026-12-23 (iteration 320): accessors of RaceMode and Player as RaceLoop reads them. In the original each of these values has a register
-// web of its own (it does not take a turn of the eax / ecx / edx rotor), which is what an inlined accessor leaves behind and a plain
-// member read does not. Used for every read of the member through m_mode / local in RaceLoop. Header wish: members of RaceMode / Player.
-// 2026-12-25 (iteration 357): all four are members now: RaceMode::IsFrozen, Player::GetCar, GetAutomaticGears and HasFinished. Previous lines: analysis/history/race_session.md.
-
-// 2026-12-24 (iteration 341): AsVec3 and SetFogColor (both fakematch) are retired: DrawContext and StageScene hold Color and Vec3 members. Previous lines: commit 14e29c31.
-
 // FUNCTION: RALLYTROPHY 0x493650
-// 2026-12-19 (iteration 273): FUN_00493650 is RaceSession::RaceLoop (Run logs "enter loop" before each call) (previous line `int RaceSession::FUN_00493650(int demo)`: commit bf7c959).
+// RaceSession::RaceLoop (Run logs "enter loop" before each call).
 // Evidence: Run 0x4921d0 calls it for the drive and for the replay after it (its first branch logs "enter loop" before both calls)
 // and for the demo-mode replay, RunAttract 0x492e40 for the attract replay; it is the race's frame loop: PumpMessages until quit or phase 2, 4 ms steps (16 ms at the replay's quarter speed, x4 at its fast
 // forward) of RaceMode::Update, the camera / draw passes, the per-state menus (7 waiting, 2 replay bar, 1 in-game menu,
 // 9 pause, 3-6 results, 8 awards, 10 too far behind, 11 name entry) and the F12 screenshot; it returns the menus' result (1 go on,
 // -1 / -2 restart / leave). demo = 1 plays the car's recorded replay instead of driving.
-// 2026-12-25 (iteration 350): state 10 is game over (not qualified, or the game over confirmed), 11 the slot for saving the replay.
-// 2026-12-23 (iteration 320): EXACT (3512 -> 0, 5668 -> 5672 bytes). Previous lines: commit ec81b350. What did it:
-// - Scratch rotor: the time test, the `frozen` argument, SetRetired's arguments, `local->car` and the `unk54 = 1` store used one rotor turn
-//   that the original does not; read through accessors they become webs (raw 156 -> 21 lines, jump targets masked). LocalPlayer() at
-//   SetRetired is also the original's `mov ecx,eax` (2 of the 4 missing bytes).
-// - m_unk34->unk0 is stored before phase / accum / timer, its value read through an accessor: demo is loaded and the zero is in eax.
-// - Light and fog block: the registers follow the rotor in source order, so the order is x, y, z, colour, near, far, density; the store
-//   order needs the alias edges of three class assignments.
-// - The `this` reload in the latch (original: once, before the loop test): back edge and exit edge must both start with it, and reloads on
-//   an edge go in ascending web number. unk54 read through the accessor gives that order.
+// State 10 is game over (not qualified, or the game over confirmed), 11 the slot for saving the replay.
+// What makes it exact:
+// - Scratch rotor: the time test, the `frozen` argument, SetRetired's arguments, the car and the store of 1 are read through
+//   accessors, which makes them register webs. LocalPlayer() at SetRetired is also the original's `mov ecx,eax`.
+// - The value stored before phase / accum / timer is read through an accessor: demo is loaded and the zero is in eax.
+// - Light and fog block: the registers follow the rotor in source order, so the order is x, y, z, colour, near, far, density;
+//   the store order needs the alias edges of three class assignments.
+// - The `this` reload in the latch (original: once, before the loop test): back edge and exit edge must both start with it,
+//   and reloads on an edge go in ascending web number. The accessor read gives that order.
 // History: analysis/history/race_session.md
 int RaceSession::RaceLoop(int demo)
 {
@@ -606,17 +569,11 @@ int RaceSession::RaceLoop(int demo)
     UpdateViewport(1);
     m_view->SelectView(view);
     m_view->PlaceCamera();
-    // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->SetRenderState(1, 2);`: commit 495f1c4).
     g_renderDevice->SetRenderState(RS_CULL_MODE, CULL_COUNTERCLOCKWISE);
-    // 2026-12-19 (iteration 275): the RenderDevice (previous line `SetViewColor(DEVICE, m_view->fov, m_view->nearPlane, m_view->farPlane);`: commit 495f1c4).
     SetViewPerspective(g_renderDevice, m_view->fov, m_view->nearPlane, m_view->farPlane);
-    // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Slot41(5, 0.04f, 0.49f);`: commit 495f1c4).
     g_renderDevice->SetAlphaTest(5, 0.04f, 0.49f);
-    // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->SetRenderState(5, 1);`: commit 495f1c4).
     g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 1);
-    // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Slot42(4);`: commit 495f1c4).
     g_renderDevice->SetDepthFunc(DEPTH_LESS_EQUAL);
-    // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Slot23(1.0f);`: commit 495f1c4).
     g_renderDevice->SetClearDepth(1.0f);
 
     int ringIndex = 0;
@@ -676,7 +633,7 @@ int RaceSession::RaceLoop(int demo)
                 m_mode->Reset(demo);
                 startPending = 0;
             }
-            g_game->Update();      // 2026-12-15 (iteration 241): was FUN_00432c00 (GameView)
+            g_game->Update();
             if (!g_renderDevice->m_active) {
                 m_paused = 1;
                 g_soundSystem->SetVolume(0);
@@ -764,7 +721,7 @@ int RaceSession::RaceLoop(int demo)
                 dt = total;
             }
             g_raceLoopTime += dt;
-            // 2026-12-24 (iteration 345): the original divides (the constant has its own place in .rdata, 0x4e1400: VC6 names an unrounded reciprocal differently). Previous lines: commit e4b59d99.
+            // The original divides (the constant has its own place in .rdata, 0x4e1400: VC6 names an unrounded reciprocal differently).
             float dtSec = (float)total / 1000.0f;
             m_stage->UpdateAmbient(dt);
             if (demo) {
@@ -778,9 +735,7 @@ int RaceSession::RaceLoop(int demo)
                     }
                 }
             }
-            // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->SetRenderState(0xd, 0);`: commit 495f1c4).
             g_renderDevice->SetRenderState(RS_FOG, 0);
-            // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Slot24(2);`: commit 495f1c4).
             g_renderDevice->Clear(CLEAR_DEPTH);
             if (state != 0xb) {
                 HandleCameraKeys(m_view, demo);
@@ -821,11 +776,9 @@ int RaceSession::RaceLoop(int demo)
                 }
             }
             ViewManager* v = m_view;
-            v->UpdateWorldTransforms(0);   // 2026-12-15 (iteration 236): was `((VirtualObject*)v)->Slot1(0);` (SceneNode slot 1 of the camera)
+            v->UpdateWorldTransforms(0);
             v->UpdateBasis();
-            // 2026-12-19 (iteration 275): the RenderDevice (previous line `SetViewColor(DEVICE, v->fov, v->nearPlane, v->farPlane);`: commit 495f1c4).
             SetViewPerspective(g_renderDevice, v->fov, v->nearPlane, v->farPlane);
-            // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->SetMatrix(v->world.m, 1);`: commit 495f1c4).
             g_renderDevice->SetCameraMatrix(v->world.m, 1);
             DrawContext* ctx = m_drawContext;
             ctx->ClearViews();
@@ -833,63 +786,37 @@ int RaceSession::RaceLoop(int demo)
             Stage* stage = m_stage;
             g_drawContext = ctx;
             stage->CollectVisible(v, ctx);
-            // 2026-12-16 (iteration 247): the light and fog settings are the full Stage's scene members.
-            // 2026-12-23 (iteration 320): whole assignments (previous lines, member by member: commit ec81b350)
             ctx->ambient = stage->scene.ambientColor;
             ctx->fogColor = stage->scene.fogColor;
             ctx->fog = stage->scene.fog;
             ctx->fogMode = g_detail.fog ? stage->scene.fogMode : 0;
-            // 2026-12-18 (iteration 266): the scene roots (was `ctx->views.Add(v)`)
             ctx->roots.Add(v);
             RaceMode* mode = m_mode;
-            // 2026-12-18 (iteration 267): the context is passed as the DrawContext (was `(int)ctx`).
             mode->DrawSetup(ctx, v);
             ctx->UpdateWorldTransforms(v);
-            // 2026-12-19 (iteration 276): the RenderDevice (previous line `ctx->FUN_004b7c80(DEVICE, v);`: commit bed2c18).
             ctx->CullViews(g_renderDevice, v);
             car->SetupMirrorCamera(v);
-            // 2026-12-18 (iteration 267): the context and the camera are passed typed.
             mode->DrawCars(ctx, v, dt);
-            // 2026-12-19 (iteration 275): the RenderDevice (previous line `if (DEVICE->BeginScene()) {`: commit 495f1c4).
             if (g_renderDevice->BeginScene()) {
-                // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->SetMatrix(v->world.m, 1);`: commit 495f1c4).
                 g_renderDevice->SetCameraMatrix(v->world.m, 1);
-                // 2026-12-19 (iteration 275): the RenderDevice (previous line `SetViewColor(DEVICE, v->fov, v->nearPlane, v->farPlane);`: commit 495f1c4).
                 SetViewPerspective(g_renderDevice, v->fov, v->nearPlane, v->farPlane);
-                // 2026-12-19 (iteration 276): the RenderDevice (previous line `m_stage->RenderSky(DEVICE, v);`: commit bed2c18).
                 m_stage->RenderSky(g_renderDevice, v);
                 mode->UpdateSounds(dt);
-                // 2026-12-18 (iteration 265): the view is passed as the Camera (was `(int)v`).
-                // 2026-12-18 (iteration 266): the context is passed as the DrawContext (was `(int)ctx`).
                 mode->UpdateCarLighting(ctx, v);
-                // 2026-12-19 (iteration 276): the RenderDevice (previous line `ctx->FUN_004b8160(DEVICE, v);`: commit bed2c18).
                 ctx->DrawViews(g_renderDevice, v);
-                // 2026-12-18 (iteration 267): the context and the camera are passed typed.
                 mode->DrawCarShadows(ctx, v);
-                mode->DrawNameTags(v);   // 2026-12-15 (iteration 236): was `(Camera*)v`
-                // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Slot44(1);`: commit 495f1c4).
+                mode->DrawNameTags(v);
                 g_renderDevice->ResetWorldMatrix(1);
-                // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Slot32(3);`: commit 495f1c4).
                 g_renderDevice->Flush(3);
-                // 2026-12-19 (iteration 276): the RenderDevice (previous line `m_stage->UpdateWeather(DEVICE, v, ctx, dtSec);`: commit bed2c18).
                 m_stage->UpdateWeather(g_renderDevice, v, ctx, dtSec);
-                // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->SetRenderState(5, 1);`: commit 495f1c4).
                 g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 1);
-                // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Slot42(4);`: commit 495f1c4).
                 g_renderDevice->SetDepthFunc(DEPTH_LESS_EQUAL);
-                // 2026-12-19 (iteration 276): the RenderDevice (previous line `ctx->FUN_004b82f0(DEVICE, v);`: commit bed2c18).
                 ctx->FlushDrawLast(g_renderDevice, v);
-                // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Slot32(3);`: commit 495f1c4).
                 g_renderDevice->Flush(3);
-                // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->SetRenderState(5, 0);`: commit 495f1c4).
                 g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 0);
-                // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Slot42(8);`: commit 495f1c4).
                 g_renderDevice->SetDepthFunc(DEPTH_ALWAYS);
-                // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->SetRenderState(0xd, 0);`: commit 495f1c4).
                 g_renderDevice->SetRenderState(RS_FOG, 0);
-                // 2026-12-19 (iteration 276): the RenderDevice (previous line `m_stage->UpdateSky(DEVICE, v, ctx, dtSec);`: commit bed2c18).
                 m_stage->UpdateSky(g_renderDevice, v, ctx, dtSec);
-                // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Slot32(3);`: commit 495f1c4).
                 g_renderDevice->Flush(3);
                 if (!demo && !m_raceOver) {
                     car->DrawMirror(dtSec);
@@ -900,9 +827,7 @@ int RaceSession::RaceLoop(int demo)
                     }
                     mode->DrawCarMessage();
                 }
-                // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Slot32(3);`: commit 495f1c4).
                 g_renderDevice->Flush(3);
-                // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Slot38(0);`: commit 495f1c4).
                 g_renderDevice->EnableLights(0);
                 float sum = 0.0f;
                 for (int i = 0; i < 8; i++) {
@@ -923,7 +848,6 @@ int RaceSession::RaceLoop(int demo)
                 g_debugOverlay.EmptyStub();
                 g_debugOverlay.DrawDebugText(text, 0, 0);
                 g_debugOverlay.EmptyStub();
-                // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Slot4();`: commit 495f1c4).
                 g_renderDevice->GetStatistics();
                 if (state) {
                     switch (state) {
@@ -1251,11 +1175,8 @@ int RaceSession::RaceLoop(int demo)
                     }
                     }
                 }
-                // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->EndScene();`: commit 495f1c4).
                 g_renderDevice->EndScene();
                 if (g_keyPressed[VK_F12]) {
-                    // 2026-12-15 (iteration 245): SessionObject is VidImage (frame, image and the new were SessionObject).
-                    // 2026-12-19 (iteration 275): the RenderDevice (previous line `VidImage* frame = DEVICE->GrabFrame();`: commit 495f1c4).
                     VidImage* frame = g_renderDevice->GrabFrame();
                     if (frame) {
                         char name[0x100];
@@ -1265,11 +1186,9 @@ int RaceSession::RaceLoop(int demo)
                             g_nextScreenshot++;
                         }
                         delete image;
-                        // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->ReleaseFrame();`: commit 495f1c4).
                         g_renderDevice->ReleaseFrame();
                     }
                 }
-                // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Present();`: commit 495f1c4).
                 g_renderDevice->Present();
             }
             if (g_soundSystem) {
@@ -1294,7 +1213,7 @@ int RaceSession::RaceLoop(int demo)
                         int speechId;
                         int splitTime = local->splitTimes[10];
                         phase = 1;
-                        const Vec3& limits = m_stage->commentTimes;   // 2026-12-23 (iteration 323): was StVec3*
+                        const Vec3& limits = m_stage->commentTimes;
                         if ((rand() & 0xff) < 0x5c) {
                             speechId = 0x21;
                         } else {
@@ -1359,19 +1278,6 @@ int RaceSession::RaceLoop(int demo)
     }
     return result;
 }
-
-// 2026-12-15 (iteration 206): StageProgress and GameProgressView are gone (StageRecord / StageRecordGameView, include/stage_record.h). Old text:
-// struct StageProgress {                 // DAT_0056b0c8 + 0x3680, 0x5e8 bytes each
-//     int best;
-//     BYTE unk4[0x5e8 - 4];
-// };
-// 
-// 2026-12-15 (iteration 205): file-local view of the two GameView regions that are BYTE padding in the header
-// (GameView::unk2dd4 holds the StageProgress records at 0x3680; textures1/textures2/models are BYTE arrays).
-// struct GameProgressView {
-//     BYTE pad0[0x3680];
-//     StageProgress stages[1];           // 0x3680
-// };
 
 // FUNCTION: RALLYTROPHY 0x494c80
 void RaceSession::RecordStageProgress()
@@ -1545,7 +1451,7 @@ void RaceSession::DrawCountdown(RaceMode* mode)
             uv[0].x = uv[3].x = u;
             uv[1].x = uv[2].x = u + 0.5f;
             uv[2].y = uv[3].y = v + 0.5f;
-            float t = fraction / 1000.0f; // 2026-12-24 (iteration 345): a division, as in Frame. Previous lines: commit e4b59d99.
+            float t = fraction / 1000.0f; // a division, as the original
             float g = t * 320.0f;
             float h = t * 320.0f;
             position[0].x = position[3].x = 480.0f - g;
@@ -1562,9 +1468,7 @@ void RaceSession::DrawCountdown(RaceMode* mode)
             float scaled = t * 255.5f;
             int alpha = FloatToInt(scaled);
             color.a = 255 - (BYTE)alpha;
-            // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(m_countdown);`: commit f85f30c).
             g_renderDevice->SetMaterial(m_countdown);
-            // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(position, uv, color, 1.0f, 1.0f);`: commit f85f30c).
             g_renderDevice->DrawTexturedQuad(position, uv, color, 1.0f, 1.0f);
         }
     }
@@ -1580,6 +1484,5 @@ void RaceSession::DrawCountdown(RaceMode* mode)
 // FUNCTION: RALLYTROPHY 0x4952d0
 // SYMBOL: _$E23
 
-// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
+// Empty or one-line members the linker folded with an identical function of another class.
 void DebugOverlay::EmptyStub() {}
-

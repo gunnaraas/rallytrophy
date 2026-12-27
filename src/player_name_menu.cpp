@@ -1,6 +1,5 @@
 // PlayerNameMenu (0x43d770-0x43f9df): the "Enter your name" screen. Map: analysis/range-43d770.md section 1; classes in
 // include/player_name_menu.h.
-// Formerly src/unk_43d770.cpp.
 // Work groups: A1 (lifecycle: ctor/dtors/SpriteCell/Release/Open, module-end stubs; prefix A1_), A2 (Setup, SetupLabels,
 // CheckCheatName, DrawTextCursor, DrawPlate), A3 (BuildRects), A4 (Run).
 #include <string>
@@ -11,7 +10,6 @@
 #include "menu_screen.h"
 #include "hud_prims.h"
 #include "player_name_menu.h"
-// 2026-12-15 (iteration 241): m_game is read as the Game (was the GameView view): the Game class and its remaining prerequisite headers.
 #include "service_menu.h"
 #include "race_options_menu.h"
 #include "network_options_menu.h"
@@ -29,9 +27,8 @@
 #include <string.h>
 #include <vector>
 
-// ---- Group A1 ----
 // Layout constants of the constructor (the original reads each from .rdata; sums are not folded).
-// 2026-12-24 (iteration 345): the constants of this file in the order the original has them in .rdata (0x4e17d8..0x4e17fc). Previous lines: commit e4b59d99.
+// The constants of this file in the order the original has them in .rdata (0x4e17d8..0x4e17fc).
 static const float kFirstRowY = 262.0f;          // 0x4e17d8: first row y
 static const float kRowStep = 42.0f;         // 0x4e17dc: row pitch
 static const float kTitleX = 54.0f;   // 0x4e17e0
@@ -42,35 +39,16 @@ static const float A1_NameX = 381.0f;      // 0x4e17f0
 static const float kArrowX = 762.0f;       // 0x4e17f4: arrow column x
 static const float kFlagCount = 64.0f;   // icon cells (the grid is 4 x 16) (0x4e17f8)
 #define A1_NameXAdd 58.0f    // 0x4e14c4
-// A1_RowY is A3_TOP: one static serves both groups (iteration 188).
-// A1_RowStep is A3_PITCH: one static serves both groups (iteration 188).
-// A1_Up (8.0f) is the pooled literal 0x4e1644 in the original: written as the literal (iteration 188).
-// A1_LabelX is A3_X: one static serves both groups (iteration 188).
+// 8.0f is the pooled literal 0x4e1644 in the original: written as the literal.
 
-
-// ---- from group draft X2 ----
-// 2026-12-24 (iteration 345): three texts; nothing reads the first one. Previous line: commit 2ab26e6c.
+// Three texts; nothing reads the first one.
 int g_continueBackTextIds[3] = {148, 23, 24};  // 0x4f8f18: ?, Continue, Back
 
-
-// ---- from group draft X3 ----
-// 2026-12-15 (iteration 203): A3_Point is HudPointOut in include/hud_prims.h.
-// 2026-12-15 (iteration 203): A3_Rect is HudRectNew in include/hud_prims.h.
-
-
-// ---- from group draft X4 ----
-// 2026-12-24 (iteration 341): A4_Device was the RenderDevice (m_textInput, m_charCount). Previous lines: commit 14e29c31.
-// The mouse-warp temporary: inline constructor and empty destructor (see SME_WarpPoint in service_menu.cpp).
-// 2026-12-15 (iteration 203): A4_WarpPoint is WarpPoint in include/hud_prims.h.
-// 2026-12-24 (iteration 340): the std::string stand-in A4_Str is gone (Run uses std::string). Previous lines: commit 1742f9c1.
 // Constants the original reads from .rdata as separate objects.
 #define A4_ONE 1.0f
-// A4_ARROW_X is A3_ARROWX: one static serves both groups (iteration 188).
-// The player profile global DAT_00501300: the six default names are 30-byte slots at +0x38 (0x501338), the six icon
+// The player profile global g_options (0x501300): the six default names are 30-byte slots at +0x38 (0x501338), the six icon
 // indices follow at +0xec (0x5013ec) and the row count is the dword at +0x34. Run writes names and icons back through
 // this one array (separate externs let VC6 turn the icon copy into a rep movs).
-
-// 2026-12-15 (iteration 199): ProfileNamesView moved to include/profile_names.h (it was duplicated in unk_420490.cpp and unk_43d770.cpp).
 
 // FUNCTION: RALLYTROPHY 0x43d770
 // Copies the six default names and icon indices from the profile and lays out the "Player n:" captions and name
@@ -81,7 +59,7 @@ PlayerNameMenu::PlayerNameMenu()
     m_state = 0;
     for (int i = 0; i < 6; i++) {
         name[i] = g_options.playerNames[i];
-        // 2026-12-24 (tools/linkcheck.py): operands in the original's order (its first load is the constant named second before). Previous lines: commit acb60c81.
+        // Operands in the original's order.
         positions[i].x = (A1_NameXAdd + A1_NameX) * g_screenScale.x;
         positions[i].y = ((float)i * kRowStep + kFirstRowY - 8.0f) * g_screenScale.y;
         labels[i].text = GetText(0x94);
@@ -329,16 +307,13 @@ int PlayerNameMenu::Run()
                        (m_items[m_selected]->GetBottomRight().x - m_items[m_selected]->GetTopLeft().x) * 0.5f;
             float cy = m_items[m_selected]->GetTopLeft().y +
                        (m_items[m_selected]->GetBottomRight().y - m_items[m_selected]->GetTopLeft().y) * 0.5f;
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             g_mouseInput->SetPosition(&Vec2(cx * sx, cy * sy));
         }
         if (GetLeftPressed()) {
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             if (m_items[7]->Contains(*g_mouseInput->GetPosition())) {
                 done = 1;
                 continue;
             }
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             if (m_items[6]->Contains(*g_mouseInput->GetPosition())) {
                 m_game->Play(1);
                 picked = 1;
@@ -400,7 +375,6 @@ int PlayerNameMenu::Run()
             text->SetScale(g_screenScale.x, g_screenScale.y);
             DrawPlate(433.0f, 242.0f);
             int rows = rowCount + 1;
-            // 2026-12-15 (iteration 241): was `((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, rows, 1, 1, 1, -1.0f);` (DAT_0056b0c8 is the Game; the view cast is gone).
             g_game->DrawMenuFrame(1, rows, 1, 1, 1, -1.0f);
             for (int i = 0; i < 8; i++) {
                 if (i < 6 && i >= rowCount) {
@@ -560,7 +534,6 @@ void PlayerNameMenu::DrawTextCursor(RenderDevice* device, float x, float y, Colo
     pos[3].y = pos[2].y = g_screenScale.y * 24.0f + y;
     pos[3].x = x;
     device->SetMaterial((Sprite*)material);
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)device)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
     device->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
 }
 
@@ -598,7 +571,6 @@ void PlayerNameMenu::DrawPlate(float x, float y)
     pos[1].x = pos[2].x = (x + 512.0f) * g_screenScale.x;
     pos[2].y = pos[3].y = (y + 256.0f) * g_screenScale.y;
     g_renderDevice->SetMaterial(plate);
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
 }
 
@@ -633,5 +605,5 @@ int PlayerNameMenu::CheckCheatName(const char* name)
 // FUNCTION: RALLYTROPHY 0x43f9d0
 // SYMBOL: _$E33
 
-// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
-// 2026-12-24 (iteration 343): PlayerNameMenu::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).
+// Empty or one-line members the linker folded with an identical function of another class.
+// PlayerNameMenu::Draw is defined in the class (0x4414c0 is the inline copy).

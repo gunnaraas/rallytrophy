@@ -2,7 +2,6 @@
  * Back), a MenuScreen subclass embedded in the Game object at +0x14cc (0x9d0 bytes, vtable 0x4e17fc). Map:
  * analysis/range-43d770.md section 1. Include after race.h, rallytrophy.h and menu_screen.h (MenuScreen,
  * MenuLabel, Game). */
-// Formerly include/unk_43d770.h.
 #ifndef PLAYER_NAME_MENU_H
 #define PLAYER_NAME_MENU_H
 
@@ -19,7 +18,6 @@ public:
 // Default player names: six 30-byte slots (0x501338) and the icon index of each (0x5013ec); the row count (0x501334,
 // initially 1) and the career flag (0x501458).
 
-// 2026-12-15 (iteration 227): HitPoint is Pair (0x424300) of include/hud_pair.h.
 #include "hud_pair.h"
 
 class PlayerNameMenu : public MenuScreen {
@@ -33,21 +31,17 @@ public:
     int Run();                         // 0x43df70
     void BuildRects();                 // 0x43ee70
     void DrawTextCursor(RenderDevice* device, float x, float y, Color color); // 0x43f400 (ret 0x10; Color by value)
-    // MenuScreen methods, declared here like the sibling screens do
-// 2026-12-25 (iteration 357): the declaration below is out; its tag line is in analysis/history/player_name_menu.md.
-// 2026-12-15 (iteration 232): the phantom declarations of MenuScreen::HitTest, AdjustValue, DeleteItemRects, DrawIconCell removed; calls resolve to MenuScreen (include/unk_450ee0.h). Removing every MenuScreen-method phantom of the
-// screen headers winmain.cpp includes (-61 symbols) keeps FUN_004a2440 0x4a2440 exact (NOTES iteration 232).
     void SetupLabels();                // 0x43f570
     void DrawPlate(float x, float y);  // 0x43f740 (ret 8)
     int CheckCheatName(const char* name); // 0x43f8b0 (ret 4; this unused)
-    // 2026-12-24 (iteration 340): accessors; the string operations of Run need their inline call sites (see include/input_state.h).
+    // Accessors; the string operations of Run need their inline call sites (see include/input_state.h).
     const std::string& GetName(int row) const { return name[row]; }
     int GetNationality(int row) const { return nationality[row]; }
 
     MenuLabel labels[8];               // 0x20: [0..5] "Player n:", [6] Continue (text 0x17), [7] Back (text 0x18)
     MenuLabel positions[6];            // 0x140: only x/y written by the constructor
     int nationality[6];                // 0x218: copy of the global 0x5013ec
-    // 2026-12-24 (iteration 342): 1 while the row still holds the name it opened with: the first edit empties it.
+    // 1 while the row still holds the name it opened with: the first edit empties it.
     int clearOnEdit[6];                // 0x230: set to 1 by Run
     SpriteCell cells[64];              // 0x248
     int rowCount;                      // 0x948: = DAT_00501334

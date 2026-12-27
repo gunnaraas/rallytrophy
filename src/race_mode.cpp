@@ -2,15 +2,6 @@
 // abstract race mode the single-player and network modes derive from. See
 // analysis/racemode-base.md for the function map. Types are in
 // include/race.h (shared with the network race module).
-// Formerly src/unk_4856e0.cpp.
-// LapString (0x487b50) calls std::string internals that VC6 declares private.
-// 2026-12-14 (iteration 158): the private->public hack covers only <xstring> (the std::string members LapString needs).
-// <string> is then included normally: its <istream>/<xlocale> chain instantiates std::ctype<unsigned short>::id, which
-// gives the module-end guard-bit + atexit(empty dtor 0x402c90) pair at 0x48f100/0x48f120. With the hack around the
-// whole of <string> that instantiation was suppressed, which is why the pair used to be kept as assembly.
-// 2026-12-14 (iteration 185): hack kept; no public std::string call reproduces the out-of-line _Grow/_Eos/_Split calls (see analysis/NOTES.md).
-// 2026-12-24 (iteration 343): the hack is gone with LapString: it gave the private members other decorated names, so _Grow, _Copy and _Split
-// (0x402980, 0x402ab0, 0x402bd0) were linked twice (tools/link.py). Previous lines: commit 34835ac4.
 #include <string>
 #include "car.h"
 #include "stage.h"
@@ -21,7 +12,6 @@
 #include "replay_files.h"
 #include "menu_screen.h"
 #include "slot_menu.h"
-// 2026-12-15 (iteration 241): DAT_0056b0c8 is the Game (was the GameView view): the Game class and its remaining prerequisite headers.
 #include "service_menu.h"
 #include "race_options_menu.h"
 #include "network_options_menu.h"
@@ -41,7 +31,6 @@
 #include <string.h>
 #include <stdlib.h>
 
-// 2026-12-25 (iteration 349): private to this file; were in include/race.h. Previous lines: commit 136fa465.
 int FormatHudText(const char* format, ...);
 void FormatSplitTime(int time, char* text);   // 0x4885a0
 void FormatSessionTime(int time, char* text); // 0x486be0
@@ -76,9 +65,8 @@ int g_stageDriveLights[5][10] = {   // 0x4ff15c
 // File-scope screen positions (original: 11 init/atexit pairs at
 // 0x4856e0-0x485a2b). A pair is a wrapper (_$E), the initialiser, the atexit
 // registration and an empty destructor thunk.
-// 2026-12-25 (iteration 350): ScreenPoint was Vec2 (include/race.h: the same constructor and empty destructor). Previous lines: commit 136fa465.
-// 2026-12-24 (iteration 345): the definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
-// from the last to the first. Previous lines: commit e4b59d99.
+// The definitions without initialiser are in the original's order: with a precompiled header the compiler
+// lays them out from the last to the first.
 Player* g_sortedPlayers[21];  // 0x565494: sorted by stage time
 int g_sortedPlayerCount;  // 0x565490
 Vec2 g_stageTimePos(710.0f, 10.0f);  // 0x565488
@@ -161,28 +149,6 @@ int CompareBy1a54(const void* a, const void* b)
     return strcmp(left->name, right->name);
 }
 
-// HudPoint (2D point with copy constructor and empty destructor) is in race.h.
-
-// A HUD rectangle (0x14 bytes): corners and an enabled flag.
-// 2026-12-15 (iteration 206): the file-local UIRect is gone (the same class is in include/unk_450ee0.h). Old text:
-// class UIRect {
-// public:
-//     UIRect(HudPoint topLeft, HudPoint bottomRight)   // 0x4390a0
-//     {
-//         left = topLeft.x;
-//         top = topLeft.y;
-//         right = bottomRight.x;
-//         bottom = bottomRight.y;
-//         enabled = 1;
-//     }
-//     ~UIRect();                                     // 0x48e660 (empty, called out of line)
-//     HudPoint GetTopLeft();                         // 0x4243d0 (returns through a hidden pointer)
-//     HudPoint GetBottomRight();                     // 0x4243f0
-//     int Contains(HudPoint point);                  // 0x4390d0: point in screen pixels
-//     float left, top, right, bottom;
-//     int enabled;
-// };
-
 // FUNCTION: RALLYTROPHY 0x485bb0
 // The volatile running store preserves the target's LoadOverlays receiver setup order; exact 456-byte match.
 RaceMode::RaceMode()
@@ -248,10 +214,6 @@ RaceMode::~RaceMode()
     m_ui.resize(0);
 }
 
-// Cursor position temporary of the race options menu: HudPoint with an inline (x, y) constructor. Kept local to
-// this file: adding the constructor to HudPoint itself changes SnowFall::SnowFall (0x474c50) by 4 bytes.
-// 2026-12-19 (iteration 275): HudPoint is Vec2, whose (x, y) constructor this is: RM_Pt retired (OptionsMenu builds a Vec2).
-
 // FUNCTION: RALLYTROPHY 0x485f60
 // Adds a player to the race; a local player is also entered in the local list.
 void RaceMode::AddPlayer(Player* player)
@@ -292,7 +254,6 @@ void RaceMode::StopRecorders()
     }
 }
 UIRect::~UIRect() {}
-
 
 // FUNCTION: RALLYTROPHY 0x486240
 // The colour/scale quads are an inline four-store helper (as in G4_Quad); that is what hoists the next `push` of the allocation size.
@@ -343,7 +304,7 @@ void RaceMode::LoadOverlays()
     m_replaySprite.alphaOp = 2;
     m_replaySprite.colorOp = 2;
 
-    m_image = new LoadingScreen(g_renderDevice, "data/extras/ImageInGame.tga", 1, 1); // 2026-12-16 (iteration 246): was OverlayImage / SetGrid
+    m_image = new LoadingScreen(g_renderDevice, "data/extras/ImageInGame.tga", 1, 1);
     m_image->SetBlend(5, 6);
 }
 
@@ -388,9 +349,6 @@ void RaceMode::ReloadModels(int a)
 }
 
 #define RECORDS (&g_game->records)
-
-// A std::string whose append(const char*, n) the original calls out of line (0x403ba0) at every site.
-// 2026-12-24 (iteration 343): retired, LoadReplay and SaveReplay are exact with std::string and the accessors of Player and ReplayHeader. Previous lines: commit 34835ac4.
 
 // FUNCTION: RALLYTROPHY 0x4866b0
 // Enters the finished stage in the record tables (local and, with /s, remote at game+0x139074) and fills the
@@ -505,7 +463,8 @@ void RaceMode::SubmitRecords(BYTE finished)
 // FUNCTION: RALLYTROPHY 0x486be0
 // A two-digit clamp placed after its only use gives q = minutes / 10 a second use that keeps it in a register
 // ahead of the ones idiv.
-// 2026-12-09 (iteration 114, ~16 compiles): tried replacing the dead clamp with tens = minutes / 10 % 10 (either order, one-use q local, ones = minutes - q * 10, div(), ternary mod, shared helper idea): all leave q recomputed after ones (277 differing bytes vs 0); the clamp stays.
+// The dead clamp stays: without it (tens = minutes / 10 % 10, a q local, div(), ternary mod) q is recomputed after ones
+// (277 differing bytes).
 // History: analysis/history/race_mode.md
 void FormatSessionTime(int time, char* text)
 {
@@ -544,13 +503,6 @@ void FormatSessionTime(int time, char* text)
     text[i++] = thousandths + '0';
     text[i] = 0;
 }
-// File-local views of the Game singleton (DAT_0056b0c8): the stage table at +0x3aec (Game::trackSelect) and the
-// per-stage record array at +0x3680 (the +0x367c base used elsewhere is the same array minus one int).
-// 2026-12-15 (iteration 200): the stage table member of the former StageTableGameView now lives in GameView (include/unk_481390.h,
-// read through GetStageTable()):
-//     StageTable stages;                 // 0x3aec
-// (StageRecordGameView is defined with the other views near the top of the file, iteration 205.)
-// 2026-12-15 (iteration 241): was `#define STAGES (DAT_0056b0c8->GetStageTable())` (StageTable is Game::trackSelect, FUN_00443620 = GetStageCount).
 #define STAGES (&g_game->trackSelect)
 
 // FUNCTION: RALLYTROPHY 0x486d20
@@ -701,9 +653,7 @@ void RaceMode::DrawBars()
     position[3].x = x; position[3].y = y + h;
     SetQuad(uv, 0.0f, 0.0f, 1.0f, 1.0f);
     Color color(0xffffffff);
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(m_bars);`: commit f85f30c).
     g_renderDevice->SetMaterial(m_bars);
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(position, uv, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad(position, uv, color, 1.0f, 1.0f);
 }
 
@@ -722,12 +672,9 @@ void RaceMode::DrawBarsLeft()
     position[3].x = x; position[3].y = y + h;
     SetQuad(uv, 0.0f, 0.0f, 1.0f, 1.0f);
     Color color(0xffffffff);
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(m_barsLeft);`: commit f85f30c).
     g_renderDevice->SetMaterial(m_barsLeft);
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(position, uv, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad(position, uv, color, 1.0f, 1.0f);
 }
-
 
 // FUNCTION: RALLYTROPHY 0x487560
 // Draws the standings table: rank, player name and time per line.
@@ -778,7 +725,6 @@ void RaceMode::DrawStandings()
     text->SetScale(g_screenScale.x, g_screenScale.y);
 }
 
-
 // FUNCTION: RALLYTROPHY 0x4877a0
 // Draws the race time "MM:SS:hh" with the large font.
 void RaceMode::DrawRaceTime()
@@ -804,10 +750,8 @@ void RaceMode::DrawRaceTime()
     text->SetScale(g_screenScale.x, g_screenScale.y);
 }
 
-
 // FUNCTION: RALLYTROPHY 0x487920
-// Draws the driven distance ("12.3" with a unit label) with the large font.
-// 2026-12-24 (iteration 342): it is the distance that is left to the finish (Car::distanceToFinish).
+// Draws the distance left to the finish (Car::distanceToFinish; "12.3" with a unit label) with the large font.
 void RaceMode::DrawDistance()
 {
     WrappedGlyphFont* text = g_game->GetBigText();
@@ -848,14 +792,6 @@ int FormatHudText(const char* format, ...)
     va_start(args, format);
     return vsprintf(g_hudText, format, args);
 }
-
-
-// std::string whose _Grow, _Eos and append(s, n) the original calls out of line
-// (0x402980, 0x402960, 0x403ba0) while it inlines the copy between them.
-// 2026-12-24 (iteration 340): two users left. DrawLapCounter 0x487b50: with std::string and MenuPoint 25 bytes differ (one call expanded inline).
-// PauseMenu 0x48cf80: 569 bytes (2120 instead of 2145); about two inline sites are missing after the lap time texts (site 42 and up).
-// 2026-12-24 (iteration 343): retired, both are exact with std::string: DrawLapCounter with LimitTo (two inline sites after the last append), PauseMenu
-// with the accessors of game_state.h. Previous lines: commit 34835ac4.
 
 // fakematch: 2026-12-25 (iteration 363, untagged until now): the helper is ours and serves DrawLapCounter only (two inline sites); the ifs written out give 748 bytes instead of 674.
 inline void LimitTo(float& value, float limit)
@@ -1065,8 +1001,6 @@ void RaceMode::UpdateSplit()
     DrawSplitDelta(m_splitDelta);
 }
 
-// 2026-12-15 (iteration 241): was `extern char DAT_0057ba35;` (declared unsigned char in include/unk_43a390.h, now included).
-
 // FUNCTION: RALLYTROPHY 0x4884e0
 // Draws a split difference ("+MM:SS:hh"), coloured by its sign.
 // History: analysis/history/race_mode.md
@@ -1163,9 +1097,6 @@ void RaceMode::DrawPlayerStatus()
     text->SetScale(g_screenScale.x, g_screenScale.y);
 }
 
-// A 4x4 matrix of row vectors (translation in row 3).
-// 2026-12-24 (iteration 343): Matrix4 is retired (nothing uses it; it was a partial copy of SceneTransform). Previous lines: commit 8124cf5a.
-
 // Hand-written x87 blocks (inline assembler in the original; the pointers live in stack locals).
 // Point times a 4x4 row-vector matrix, translation in row 3.
 inline void RmXform(float* o, const float* p, const float* m)
@@ -1216,14 +1147,12 @@ inline void RmXform(float* o, const float* p, const float* m)
 // FUNCTION: RALLYTROPHY 0x488880
 // The transform is the inline-asm Xform block, as in the original; the local declaration order sets the frame layout.
 // Draws name tags over the other players' cars.
-// 2026-12-15 (iteration 235): DrawNameTag is the font's (camera, position, name): the tag text is the player's name (Player::name at 0).
 void RaceMode::DrawNameTags(Camera* camera)
 {
     if (g_options.nameTagsEnabled) {
         Player* tagged[6];
         WrappedGlyphFont* text = g_game->text;
         int count = 0;
-        // 2026-12-22 (iteration 288): the tag positions are Vec3 (DrawNameTag takes Vec3*). Previous line (commit 616d4ef): `Vec3Slot positions[6];`.
         Vec3 positions[6];
         for (unsigned int i = 0; i < m_players.size(); i++) {
             Player* player = m_players[i];
@@ -1250,12 +1179,10 @@ void RaceMode::DrawNameTags(Camera* camera)
     }
 }
 
-
 // FUNCTION: RALLYTROPHY 0x488aa0
 // Per-car setup pass; also fades the ghost car with its distance to the view.
-// One FUN_00468c70 call after the if/else (VC6 duplicates it); the volatile reads and the volatile store of r stay.
+// One FUN_00468c70 call after the if/else (VC6 duplicates it).
 // History: analysis/history/race_mode.md
-// 2026-12-18 (iteration 267): `a` is the DrawContext (BuildVisibleParts adds the bodies to its roots).
 void RaceMode::DrawSetup(DrawContext* context, Camera* view)
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
@@ -1282,11 +1209,10 @@ void RaceMode::DrawSetup(DrawContext* context, Camera* view)
             d -= car->body->position;
             // fakematch: 2026-12-25 (iteration 363, untagged until now): a double only for the bytes; as a float 14 bytes differ.
             double range = g_renderOptions.drawDistance * 1.5;
-            // 2026-12-24 (iteration 340): Vec3::SquaredLength and Length (were xx, y, z with volatile reads and a written-out sum). Previous lines: commit 2e8ec187.
             float S = d.SquaredLength();
             if (range * range > S && S > 100.0f) {
                 // fakematch: 2026-12-24 (iteration 341): the reference gives the alpha a memory home, as in the original; a plain float is pushed straight
-                // from the x87 stack (5 bytes shorter, 11 instructions differ; 13 forms tried). Previous lines (volatile store): commit a8c87605.
+                // from the x87 stack (5 bytes shorter, 11 instructions differ; 13 forms tried).
                 const float& r = ((float)(int)d.Length() - 10.0f) * 0.02f;
                 car->SetBodyAlpha(r);
                 m_ghostVisible = 1;
@@ -1298,7 +1224,6 @@ void RaceMode::DrawSetup(DrawContext* context, Camera* view)
 
 // FUNCTION: RALLYTROPHY 0x488c70
 // DrawSetup, skipping one car. Same form as 0x488aa0.
-// 2026-12-18 (iteration 267): `a` is the DrawContext.
 void RaceMode::DrawSetupExcept(DrawContext* context, Camera* view, Car* skip)
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
@@ -1325,7 +1250,6 @@ void RaceMode::DrawSetupExcept(DrawContext* context, Camera* view, Car* skip)
             d -= car->body->position;
             // fakematch: 2026-12-25 (iteration 363, untagged until now): a double only for the bytes; as a float 14 bytes differ.
             double range = g_renderOptions.drawDistance * 1.5;
-            // 2026-12-24 (iteration 340): Vec3::SquaredLength and Length (were xx, y, z with volatile reads and a written-out sum). Previous lines: commit 2e8ec187.
             float S = d.SquaredLength();
             if (range * range > S && S > 100.0f) {
                 // fakematch: 2026-12-24 (iteration 341): a reference for the memory home, as in 0x488aa0.
@@ -1339,7 +1263,6 @@ void RaceMode::DrawSetupExcept(DrawContext* context, Camera* view, Car* skip)
 }
 
 // FUNCTION: RALLYTROPHY 0x488e50
-// 2026-12-18 (iteration 267): `a` is the DrawContext, `b` the Camera and `c` the frame time; the cars take (view, context, dt).
 void RaceMode::DrawCars(DrawContext* context, Camera* view, int dt)
 {
     Car* viewer = m_localPlayer->car;
@@ -1361,8 +1284,6 @@ void RaceMode::DrawCars(DrawContext* context, Camera* view, int dt)
 
 // FUNCTION: RALLYTROPHY 0x488ef0
 // SYMBOL: ?UpdateCarLighting@RaceMode@@UAEXPAVDrawContext@@PAVCamera@@@Z
-// 2026-12-18 (iteration 265): the view is the Camera `view` (was `int b`); the cars' UpdateLighting takes it.
-// 2026-12-18 (iteration 266): the context `a` is the DrawContext (Car::SunFactor reads its roots).
 void RaceMode::UpdateCarLighting(DrawContext* context, Camera* view)
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
@@ -1380,7 +1301,6 @@ void RaceMode::UpdateCarLighting(DrawContext* context, Camera* view)
 
 // FUNCTION: RALLYTROPHY 0x488f70
 // SYMBOL: ?DrawCarShadows@RaceMode@@UAEXPAVDrawContext@@PAVCamera@@@Z
-// 2026-12-18 (iteration 267): `a` is the DrawContext and `b` the Camera; the cars take (view, context).
 void RaceMode::DrawCarShadows(DrawContext* context, Camera* view)
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
@@ -1395,7 +1315,6 @@ void RaceMode::DrawCarShadows(DrawContext* context, Camera* view)
 
 // FUNCTION: RALLYTROPHY 0x488fd0
 // SYMBOL: ?DrawCarShadowsExcept@RaceMode@@UAEXPAVDrawContext@@PAVCamera@@PAVCar@@@Z
-// 2026-12-18 (iteration 267): `a` is the DrawContext and `b` the Camera.
 void RaceMode::DrawCarShadowsExcept(DrawContext* context, Camera* view, Car* skip)
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
@@ -1410,8 +1329,6 @@ void RaceMode::DrawCarShadowsExcept(DrawContext* context, Camera* view, Car* ski
 
 // FUNCTION: RALLYTROPHY 0x489030
 // SYMBOL: ?UpdateCarLightingExcept@RaceMode@@UAEXPAVDrawContext@@PAVCamera@@PAVCar@@@Z
-// 2026-12-18 (iteration 265): the view is the Camera `view` (was `int b`).
-// 2026-12-18 (iteration 266): the context `a` is the DrawContext.
 void RaceMode::UpdateCarLightingExcept(DrawContext* context, Camera* view, Car* skip)
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
@@ -1445,7 +1362,6 @@ void RaceMode::SendStartTimes()
 {
     startReady = 1;
 }
-
 
 // FUNCTION: RALLYTROPHY 0x4890e0
 // The read of the volatile running keeps the cdecl stack pop ahead of the load.
@@ -1497,43 +1413,7 @@ int RaceMode::WaitingScreen(int unused)
 }
 
 extern unsigned char g_keyPressed[0x100];  // 0x57ba28
-// Views of objects from other modules, spelled out as far as the menus below use them.
-// 2026-12-19 (iteration 274): MouseView retired onto the shared MouseInput (include/unk_481390.h, the same 0x4243c0 / 0x4b6d00 accessors, used by
-// unk_450ee0.cpp / unk_43f9e0.cpp / unk_441370.cpp); GetPosition returns the HudPoint, so the `*(HudPoint*)` casts at the cursor
-// draws are gone. Bytes identical.
-// 2026-12-15 (iteration 206): StageRecord and the two views moved to include/stage_record.h (one copy shared with src/unk_491fb0.cpp). Old text:
-// struct StageRecord {                   // DAT_0056b0c8 + 0x367c, 0x5e8 bytes each
-//     int best;                          // +0x00 (the start time is read as the int at +0x04)
-//     BYTE unk4[0x5e8 - 4];
-// };
-// 2026-12-15 (iteration 205): the +0x367c base is a second, one-int-earlier view of the per-stage record array that
-// StageRecordGameView (below) places at +0x3680. Both are BYTE padding in GameView (unk2dd4), so they stay file-local.
-// struct StageRecordGameView {
-//     BYTE unk0[0x3680];
-//     StageRecord records[1];            // 0x3680
-// };
-// struct StageRecordBaseView {
-//     BYTE unk0[0x367c];
-//     StageRecord records[1];            // 0x367c
-// };
-// 2026-12-15 (iteration 206): the file-local MenuGame is gone (include/unk_450ee0.h declares the class; ConfirmDialog 0x437220 is GameView::ConfirmDialog, FUN_00437770 is declared
-// on the header MenuGame). Old text:
-// class MenuGame {                       // DAT_0056b0c8
-// public:
-//     int ConfirmDialog(int a);           // confirmation dialog result (-1 = still open)
-//     int FUN_00437770(int a);
-// };
-// 2026-12-15 (iteration 206): ReplayFilesView is gone (Game+0x2dd0 is ReplayFiles, include/unk_404100.h; FUN_00404100 is SaveReplay,
-// FUN_00404930 is Load(int, ReplayRecord*)). Old text:
-// class ReplayFilesView {                // DAT_0056b0c8 + 0x2dd0
-// public:
-//     void FUN_00404100(int index, const char* name);
-//     void FUN_00404930(int index, void* slot);
-// };
-// 2026-12-15 (iteration 228): CaretDrawer / NameMenuGame are gone: the caret is drawn by the real SlotMenu::DrawCaret (0x450a70, include/unk_44ea60.h)
-// through GameView::GetSlotMenu().
 extern int g_leftButtonPressed, g_rightButtonPressed;     // left / right button pressed [0x57ba20, 0x57ba24]
-
 
 // FUNCTION: RALLYTROPHY 0x489300
 // The pause menu: resume, options, restart, quit; sub-states in unk244/unk240. Returns 1 resume, -1 restart, -2
@@ -1552,7 +1432,6 @@ int RaceMode::InGameMenu(int reset)
         m_selectedItem = 0;
         position.x = g_screenScale.x * 512.0f;
         position.y = g_screenScale.y * 280.0f;
-        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (MouseHud retired) (previous line: commit 495f1c4).
         g_mouseInput->SetPosition(&position);
     }
     smallText->scaleX = g_screenScale.x * 2.0f;
@@ -1607,7 +1486,6 @@ int RaceMode::InGameMenu(int reset)
             }
             break;
         }
-        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (MouseHud retired) (previous line: commit 495f1c4).
         g_mouseInput->SetPosition(&position);
     moved:
         if (g_keyPressed[0x0d]) {
@@ -1699,7 +1577,6 @@ done:
             }
         }
     }
-    // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (MouseHud retired) (previous line: commit 495f1c4).
     Vec2* mouse = g_mouseInput->GetPosition();
     DrawCursor(*mouse);
     return result;
@@ -1806,10 +1683,6 @@ int RaceMode::RallySummary(int unused)
     return result;
 }
 
-// 2026-12-24 (iteration 340): the result tables use std::string and the accessors of Player and the font (the stand-in LapText: commit 14e29c31).
-
-// A per-stage record of the game object (0x5e8 bytes each, from +0x3680).
-
 // Localised name of a player's car type (strings 0x138 onward; index = Player::unk2c).
 static inline const char* CarTypeName(int type)
 {
@@ -1899,7 +1772,6 @@ draw:
     float x234 = sx * 234.0f;
     float x510 = sx * 510.0f;
     float x894 = sx * 894.0f;
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->Slot32(3);`: commit f85f30c).
     g_renderDevice->Flush(3);
     int refTime;
     if (g_sortedPlayerCount) {
@@ -1927,7 +1799,7 @@ draw:
                 FormatSessionTime(g_sortedPlayers[i]->GetStageTime() - refTime, timeText);
                 g_sortedPlayers[i]->SetSplitTime(100, g_sortedPlayers[i]->GetStageTime() - refTime);
             }
-            char rank[32]; // 2026-11-11: sized to the original frame (was 12; 165 -> 154 insns)
+            char rank[32]; // sized to the original frame
             _itoa(i + 1, rank, 10);
             text->Print(g_renderDevice, x184 - text->GetWidth(rank, 0), y, rank, 0, 1.0f, 1.0f);
             text->Print(g_renderDevice, x510, y, CarTypeName(g_sortedPlayers[i]->GetCarModel()), 0, 1.0f, 1.0f);
@@ -1942,7 +1814,6 @@ draw:
             text->SetScaleX(sx85);
             g_game->DrawFlag(g_screenScale.x * 194.0f, sy * 6.0f + y, 32.0f, 16.0f, g_sortedPlayers[i]->GetNationality());
             y += sy * 28.0f;
-            // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->Slot32(3);`: commit f85f30c).
             g_renderDevice->Flush(3);
             i++;
         } while (i < g_sortedPlayerCount);
@@ -2051,7 +1922,7 @@ int RaceMode::DrawTotalResults(int sort)
             } else {
                 FormatSessionTime(total - best, timeText);
             }
-            char rank[32]; // 2026-11-11: sized to the original frame (was 12; 1088 -> 605 bytes differ)
+            char rank[32]; // sized to the original frame
             _itoa(i + 1, rank, 10);
             text->Print(g_renderDevice, x184 - text->GetWidth(rank, 0), y, rank, 0, 1.0f, 1.0f);
             text->Print(g_renderDevice, x510, y, CarTypeName(g_sortedPlayers[i]->GetCarModel()), 0, 1.0f, 1.0f);
@@ -2066,7 +1937,6 @@ int RaceMode::DrawTotalResults(int sort)
             text->SetScaleX(sx85);
             g_game->DrawFlag(g_screenScale.x * 194.0f, sy * 6.0f + y, 32.0f, 16.0f, g_sortedPlayers[i]->GetNationality());
             y += sy * 28.0f;
-            // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->Slot32(3);`: commit f85f30c).
             g_renderDevice->Flush(3);
             i++;
         } while (i < g_sortedPlayerCount);
@@ -2090,13 +1960,11 @@ int RaceMode::DrawTotalResults(int sort)
 // ---- big draw functions ----
 
 // FUNCTION: RALLYTROPHY 0x48b080
-// 2026-12-23 (iteration 314): EXACT (766 -> 0). Traced (colouring, stack slots): with `this` unallocated the award loop keeps p, the old total
-// and the bonus in registers; the zero web holds ebp through the three header Prints only if `row` is declared before the `if`; `points` below 4
-// bytes sorts first and takes the dead `award` slot, so sy / sx get their own slots; with no iw / ih locals and `done` declared before sx, both
-// fild temporaries share the yHead / xName slot. CarTypeName (above) gives the row loop's scratch registers. The `this` note above is superseded.
-// Previous lines: commit e92556f4.
+// Exact through register colouring and stack slots: `row` is declared before the `if`, `points` is below 4 bytes (it takes the
+// dead `award` slot), there are no iw / ih locals and `done` is declared before sx. CarTypeName (above) gives the row loop's
+// scratch registers.
 // Draws the championship points table after a race. With `award` set, the first six players of
-// DAT_00565494 are scored (DAT_004ff054 = 10, 6, 4, 3, 2, 1) and ranked first. Returns 1 when a key
+// g_sortedPlayers are scored (g_championshipPoints = 10, 6, 4, 3, 2, 1) and ranked first. Returns 1 when a key
 // press ends the screen.
 // History: analysis/history/race_mode.md
 int RaceMode::PointsScreen(int award)
@@ -2108,11 +1976,10 @@ int RaceMode::PointsScreen(int award)
         for (int i = 0; i < scored; i++) {
             Player* p = g_sortedPlayers[i];
             int old = p->GetPoints();
-            p->SetPoints(old + g_championshipPoints[i]); // 2026-12-24 (iteration 344): through the accessor. Previous lines: commit fe3d8011.
+            p->SetPoints(old + g_championshipPoints[i]);
         }
         qsort(g_sortedPlayers, count, 4, CompareBy1a54);
         for (int k = 0; k < g_sortedPlayerCount; k++) {
-            // fakematch (resolved 2026-12-24, iteration 340: the player by reference; previous lines: commit 2e8ec187): 2026-12-23: the named player; `DAT_00565494[k]->rank = k + 1;` swaps edx / edi in the rank loop (5 bytes).
             Player& p = *g_sortedPlayers[k];
             p.rank = k + 1;
         }
@@ -2146,7 +2013,7 @@ int RaceMode::PointsScreen(int award)
         float room = xCar - xName - 10.0f;
         Player** pp = g_sortedPlayers;
         do {
-            // 2026-12-23: 3 bytes (two digits). Below 4 it takes the dead `award` slot first, as in the original; the slot itself is 4 bytes.
+            // 3 bytes (two digits). Below 4 it takes the dead `award` slot first, as in the original; the slot itself is 4 bytes.
             char points[3];
             char rank[32];
             color.value = *pp == local ? TextColors::localPlayer.value : 0xffffffff;
@@ -2167,7 +2034,6 @@ int RaceMode::PointsScreen(int award)
             text->scaleX = sxs;
             g_game->DrawFlag(g_screenScale.x * 194.0f, y + sy * 6.0f, 32.0f, 16.0f, (*pp)->nationality);
             y += sy * 28.0f;
-            // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->Slot32(3);`: commit f85f30c).
             g_renderDevice->Flush(3);
             pp++;
         } while (row < g_sortedPlayerCount);
@@ -2234,7 +2100,6 @@ int RaceMode::ReplayBar(int reset)
         m_selectedItem = 6;
     } else if (step) {
         mouse.x = (g_replayButtonColumns[m_selectedItem] * 32.0f + 726.0f) * g_screenScale.x;
-        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
         g_mouseInput->SetPosition(&mouse);
     }
     int result = 0;
@@ -2273,9 +2138,7 @@ int RaceMode::ReplayBar(int reset)
     position[0].y = position[1].y = g_screenScale.y * 704.0f;
     position[2].y = position[3].y = g_screenScale.y * 768.0f;
     position[0].x = position[3].x = g_screenScale.x * 1024.0f * 0.0f;
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(&m_sprite254);`: commit f85f30c).
     g_renderDevice->SetMaterial(&m_replayBarMaterial);
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawRect(position, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawRect(position, color, 1.0f, 1.0f);
     color.value = 0xffffffff;
     Car* car = m_camera->target;
@@ -2308,7 +2171,6 @@ int RaceMode::ReplayBar(int reset)
     Vec2 uv[4];
     position[0].y = position[1].y = g_screenScale.y * 720.0f;
     position[2].y = position[3].y = g_screenScale.y * 752.0f;
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(&m_replaySprite);`: commit f85f30c).
     g_renderDevice->SetMaterial(&m_replaySprite);
     for (int i = 0; i < 7; i++) {
         float v = i == m_selectedItem ? 0.5f : 0.0f;
@@ -2319,20 +2181,16 @@ int RaceMode::ReplayBar(int reset)
         float x = g_replayButtonColumns[i] * 32.0f;
         position[0].x = position[3].x = (x + 710.0f) * g_screenScale.x;
         position[1].x = position[2].x = (x + 742.0f) * g_screenScale.x;
-        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(position, uv, color, 1.0f, 1.0f);`: commit f85f30c).
         g_renderDevice->DrawTexturedQuad(position, uv, color, 1.0f, 1.0f);
     }
-    // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
     Vec2* cursor = g_mouseInput->GetPosition();
     DrawCursor(*cursor);
     return result;
 }
-// 2026-12-24 (iteration 341): TextDevice was the RenderDevice (ReadChar, FlushChars, m_textInput, m_charCount). Previous lines: commit 14e29c31.
 // FUNCTION: RALLYTROPHY 0x48bd10
 // Name menu: two buttons and eight name slots, chosen by mouse or keys; a filled slot opens a confirmation dialog.
 // mouse is a HudPoint copy-constructed from the global; slot name is an if/else of two Print calls, empty arm first.
-// Enter branch clears m_editing/textInput BEFORE fetching the profile list; 2026-12-24 (iteration 340): m_text is a std::string.
-// 2026-12-25 (iteration 350): the list fetched there is the replay list (ReplayFiles), not a profile list.
+// Enter branch clears m_editing/textInput BEFORE fetching the replay list (ReplayFiles).
 // History: analysis/history/race_mode.md
 int RaceMode::NameMenu(int reset)
 {
@@ -2425,8 +2283,6 @@ int RaceMode::NameMenu(int reset)
                     mouse.y = ((float)(m_selectedItem - 2) * 38.0f + 221.0f) * g_screenScale.y;
                     break;
                 }
-                // 2026-12-19 (iteration 274): MouseInput (was the MouseView view; previous line: commit 893319e)
-                // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput and the HudPoint is a Vec2 (previous line: commit 495f1c4).
                 g_mouseInput->SetPosition(&mouse);
             }
         }
@@ -2445,8 +2301,6 @@ int RaceMode::NameMenu(int reset)
                     mouse.x = g_screenScale.x * 256.0f;
                 }
                 mouse.y = g_screenScale.y * 166.0f;
-                // 2026-12-19 (iteration 274): MouseInput (was the MouseView view; previous line: commit 893319e)
-                // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput and the HudPoint is a Vec2 (previous line: commit 495f1c4).
                 g_mouseInput->SetPosition(&mouse);
             }
         } else if (GetKeyPressed(VK_RETURN)) {
@@ -2482,8 +2336,6 @@ int RaceMode::NameMenu(int reset)
                     mouse.x = g_screenScale.x * 540.0f;
                 }
                 mouse.y = g_screenScale.y * 221.0f;
-                // 2026-12-19 (iteration 274): MouseInput (was the MouseView view; previous line: commit 893319e)
-                // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput and the HudPoint is a Vec2 (previous line: commit 495f1c4).
                 g_mouseInput->SetPosition(&mouse);
                 break;
             case 1:
@@ -2513,7 +2365,6 @@ int RaceMode::NameMenu(int reset)
                         m_text.resize(length);
                     }
                 } else {
-                    // 2026-12-24 (iteration 345): kNameCharacters was a static of this block (it stands in front of kRecordLeft in .rdata). Previous lines: commit e4b59d99.
                     for (unsigned int i = 0; i < strlen(kNameCharacters); i++) {
                         if (kNameCharacters[i] == ch) {
                             if (m_text.size() == 0x16) {
@@ -2570,7 +2421,7 @@ int RaceMode::NameMenu(int reset)
         }
     }
     if (m_confirming) {
-        int answer = g_game->FrameConfirmDialog(0); // 2026-12-15 (iteration 241): was through `((MenuGame*)DAT_0056b0c8)`
+        int answer = g_game->FrameConfirmDialog(0);
         if (answer > -1) {
             m_confirming = 0;
             if (answer == 0) {
@@ -2583,13 +2434,8 @@ int RaceMode::NameMenu(int reset)
             SetRightPressed(0);
         }
     }
-    // 2026-12-19 (iteration 274): MouseInput's HudPoint (was `float* position` from the MouseView view and `DrawCursor(*(HudPoint*)position)`; commit 893319e)
-    // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
     Vec2* position = g_mouseInput->GetPosition();
     DrawCursor(*position);
-    // fakematch (resolved 2026-12-24, iteration 340): the six discarded M_TEXT.size() calls stood in for real inline calls: two right-aligned
-    // labels (PrintRightAligned), StartTextInput twice, ClearInput, SetColorObj. Previous lines: commit 2e8ec187.
-    // 2026-12-24 (iteration 341): with std::string and the accessors of input_state.h the plain statements are exact, the helpers are gone. Previous lines: commit ef2689f8.
     return result;
 }
 
@@ -2710,8 +2556,7 @@ int RaceMode::DrawGameOver(int unused, int variant)
 // In-game pause menu: three entries (continue, restart, quit) navigated with the arrow keys or the
 // mouse. Returns 1 for the first entry, -1 for the second, -2 when the quit dialog was confirmed.
 // `enter` and `y` are real locals that VC6 packs into the dead `reset` parameter slot (no pun on `reset`); the
-// delta chain tests 1 before -1. LapString (not std::string) keeps _Tidy out of line; the row copies are the inlined assign.
-// 2026-12-24 (iteration 343): std::string with the accessors of game_state.h and SetColorObj gives the original's calls; LapString is gone. Previous lines: commit 34835ac4.
+// delta chain tests 1 before -1.
 // History: analysis/history/race_mode.md
 int RaceMode::PauseMenu(int reset, int noRestart)
 {
@@ -2725,8 +2570,6 @@ int RaceMode::PauseMenu(int reset, int noRestart)
         m_selectedItem = 0;
         pos.x = g_screenScale.x * 512.0f;
         pos.y = g_screenScale.y * 280.0f;
-        // 2026-12-19 (iteration 274): MouseInput (was the MouseView view; previous line: commit 893319e)
-        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
         g_mouseInput->SetPosition(&pos);
     }
     if (GetGameMode() == MODE_SINGLE_RALLY || GetGameMode() == MODE_CHAMPIONSHIP) {
@@ -2799,8 +2642,6 @@ int RaceMode::PauseMenu(int reset, int noRestart)
                 pos.y = g_screenScale.y * 364.0f;
                 break;
             }
-            // 2026-12-19 (iteration 274): MouseInput (was the MouseView view; previous line: commit 893319e)
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             g_mouseInput->SetPosition(&pos);
         }
         if (g_keyPressed[VK_RETURN]) {
@@ -2923,21 +2764,10 @@ done:
             }
         }
     }
-    // 2026-12-19 (iteration 274): MouseInput's HudPoint (was `float* mouse` from the MouseView view and `DrawCursor(*(HudPoint*)mouse)`; commit 893319e)
-    // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
     Vec2* mouse = g_mouseInput->GetPosition();
     DrawCursor(*mouse);
     return result;
 }
-
-// The mouse object DAT_0056b0c0 (input hooks): its accessors are tiny
-// functions at 0x4243c0 (position) and 0x4b6d00 (set the cursor position).
-// 2026-12-19 (iteration 275): MouseHud retired: DAT_0056b0c0 is the MouseInput (rallytrophy.h, was T_56b0c0) with these two
-// members, and HudPoint is Vec2.
-// A sound object inside the game object (offset from DAT_0056b0c8).
-// 2026-12-14: tried GameView members for these (0x139294 lies inside sounds[0], whose size is 0x150): any added declaration in unk_481390.h flips the LoadConfig reactor, so the macro stays.
-// 2026-12-15 (iteration 199): GameView has soundMove/soundSelect/soundBack/soundLimit now (Game's names); the SOUND_AT macro is gone.
-
 
 // FUNCTION: RALLYTROPHY 0x48d7f0
 // The race options menu: five entries (four volume sliders with +/- arrows, and "back"), driven by the keyboard
@@ -2958,7 +2788,6 @@ int RaceMode::OptionsMenu(bool init)
         g_leftButtonPressed = 0;
         g_rightButtonPressed = 0;
         for (i = 0; i < 5; i++) {
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (MouseHud retired) (previous line: commit 495f1c4).
             if (m_ui[i]->Contains(*g_mouseInput->GetPosition())) {
                 m_selectedItem = i;
             }
@@ -2990,13 +2819,10 @@ int RaceMode::OptionsMenu(bool init)
         }
         int x = (int)(m_ui[m_selectedItem]->GetTopLeft().x + (m_ui[m_selectedItem]->GetBottomRight().x - m_ui[m_selectedItem]->GetTopLeft().x) * 0.5f);
         int y = (int)(m_ui[m_selectedItem]->GetTopLeft().y + (m_ui[m_selectedItem]->GetBottomRight().y - m_ui[m_selectedItem]->GetTopLeft().y) * 0.5f);
-        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (MouseHud retired) (previous line: commit 495f1c4).
-        // 2026-12-19 (iteration 275): the Vec2 temporary (previous line `DAT_0056b0c0->SetPosition(&RM_Pt(x * scaleX, y * scaleY));`, this iteration).
         g_mouseInput->SetPosition(&Vec2(x * scaleX, y * scaleY));
     }
     for (i = 0; i < 5; i++) {
         if (m_selectedItem != i) {
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (MouseHud retired) (previous line: commit 495f1c4).
             if (m_ui[i]->Contains(*g_mouseInput->GetPosition())) {
                 m_selectedItem = i;
                 g_game->soundMove.Play();
@@ -3150,8 +2976,7 @@ void RaceMode::LoadReplay()
 ReplayHeader g_replayHeaderOut;  // 0x565370
 
 // FUNCTION: RALLYTROPHY 0x48e1f0
-// Each header value goes through its own block-scoped temp; that keeps the loads from being hoisted over stores.
-// 2026-12-24 (iteration 343): the temps were the parameters of the header's setters.
+// Each header value goes through a parameter of its setter; that keeps the loads from being hoisted over stores.
 // Saves the ghost of a player: data/replay/replay<rally>_<stage>.ini holds the header (the car's
 // five setup values), .rep the recorded car data (Car 0x465550).
 void RaceMode::SaveReplay(Player* player)
@@ -3191,7 +3016,6 @@ void RaceMode::SaveReplay(Player* player)
 void RaceMode::DrawCursor(Vec2 mouse)
 {
     Vec2 uv[4]; Vec2 position[4]; Color color;
-    // 2026-12-19 (iteration 275): HudPoint is Vec2 (previous line `Vec2* p = (Vec2*)&mouse;`: commit 495f1c4).
     Vec2* p = &mouse;
     SetQuad(uv, 0.01f, 0.01f, 0.99f, 0.99f);
     position[0] = *p;
@@ -3200,9 +3024,7 @@ void RaceMode::DrawCursor(Vec2 mouse)
     position[3].y = position[2].y = p->y + g_screenScale.y * 32.0f;
     position[3].x = p->x;
     color.value = 0xffffffff;
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(m_cursor);`: commit f85f30c).
     g_renderDevice->SetMaterial(m_cursor);
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(position, uv, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad(position, uv, color, 1.0f, 1.0f);
 }
 
@@ -3299,7 +3121,6 @@ void RaceMode::UpdateSounds(int a)
 }
 
 // FUNCTION: RALLYTROPHY 0x48e800
-// 2026-12-15 (iteration 240): was the free `int __stdcall GetTyreDynamicsId(int a, int b)`; the callers pass the RaceMode in ecx.
 int RaceMode::GetTyreDynamicsId(int rally, int stage)
 {
     return g_tyreDynamicsIds[rally - 1][stage - 1];
@@ -3330,9 +3151,7 @@ void RaceMode::DrawSliderLeft(float x, float y, float w, float h, Color color, i
     position[2].x = position[1].x = p->x + w;
     position[3].x = p->x;
     position[3].y = position[2].y = p->y + h;
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(DAT_0056b0c8->GetMenuItems());`: commit f85f30c).
     g_renderDevice->SetMaterial(g_game->GetMenuItems());
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(position, uv, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad(position, uv, color, 1.0f, 1.0f);
 }
 
@@ -3353,9 +3172,7 @@ void RaceMode::DrawSliderRight(float x, float y, float w, float h, Color color, 
     position[2].x = position[1].x = p->x + w;
     position[3].x = p->x;
     position[3].y = position[2].y = p->y + h;
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(DAT_0056b0c8->GetMenuItems());`: commit f85f30c).
     g_renderDevice->SetMaterial(g_game->GetMenuItems());
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(position, uv, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad(position, uv, color, 1.0f, 1.0f);
 }
 
@@ -3374,16 +3191,13 @@ void RaceMode::DrawSliderBar(float x, float y, float w, float h, int n)
     position[3].y = position[2].y = p->y + h;
     position[3].x = p->x;
     color.value = 0xffffffff;
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(DAT_0056b0c8->GetMenuItems());`: commit f85f30c).
     g_renderDevice->SetMaterial(g_game->GetMenuItems());
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(position, uv, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad(position, uv, color, 1.0f, 1.0f);
     uv[0].y = uv[1].y = 0.25f;
     uv[2].y = uv[3].y = 0.5f;
     float t = (n * 2.24f + 16.0f) * 0.00390625f;
     uv[1].x = uv[2].x = t;
     position[1].x = position[2].x = t * w + x;
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(position, uv, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad(position, uv, color, 1.0f, 1.0f);
 }
 
@@ -3564,7 +3378,6 @@ void RaceMode::BuildHud()
 // SYMBOL: ??_GRaceMode@@UAEPAXI@Z
 // RaceMode scalar deleting destructor
 
-
 #pragma warning(disable: 4800)
 // Destructor thunks of the function-local statics (the atexit callbacks): the empty ~ScreenPoint/~Vec2,
 // one per static in declaration order; the linker lays them out in reverse order after each function.
@@ -3593,7 +3406,6 @@ void RaceMode::BuildHud()
 // SYMBOL: _$E98
 // Empty destructor thunk the function-local static `title` of 0x48b080 registers with atexit.
 
-
 // Module-end STL static initialiser pair: guard bit 0 of 0x5826d5, then atexit(0x402c90), the empty destructor of
 // std::ctype<unsigned short>::id (see the include note at the top of this file).
 
@@ -3603,7 +3415,7 @@ void RaceMode::BuildHud()
 // FUNCTION: RALLYTROPHY 0x48f120
 // SYMBOL: _$E103
 
-// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
+// Empty or one-line members the linker folded with an identical function of another class.
 void RaceMode::Unlock() {}
 void RaceMode::FinishRace() {}  // 0x18
 void RaceMode::SimulateStageTimes() {}  // 0x20
@@ -3617,4 +3429,4 @@ void RaceMode::SendState(int) {}
 
 // FUNCTION: RALLYTROPHY 0x4243b0
 // SYMBOL: ?SetColor@WrappedGlyphFont@@QAEXVColorArg@@@Z
-// WrappedGlyphFont::SetColor(ColorArg), an inline member of include/glyph_font.h (2026-12-24, iteration 340: was defined here and in unk_4243b0.cpp).
+// WrappedGlyphFont::SetColor(ColorArg), an inline member of include/glyph_font.h.

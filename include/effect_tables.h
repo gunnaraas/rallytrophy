@@ -6,7 +6,6 @@
  * because their destructor thunks carry guard bits, which only static data
  * members of a class produce. The owning class is unknown; Effect::InitTables
  * (0x478f50) fills them. */
-// Formerly include/unk_478be0.h.
 #ifndef EFFECT_TABLES_H
 #define EFFECT_TABLES_H
 

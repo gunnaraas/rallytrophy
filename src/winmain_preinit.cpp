@@ -1,9 +1,7 @@
 // Winmain module, first translation unit: static initialisers (0x4a1760..0x4a1810) and two helpers.
-// 2026-12-14 (TU split, iteration 172): the merged winmain.cpp held three original TUs, cut at the ctype<wchar_t>::id initialiser pairs
-// (tools/tu/boundary_map.py): 0x4a1760..0x4a19b0 (pair 0x4a19b0: winmain_preinit.cpp), 0x4a19f0..0x4a49b0 (pair 0x4a4a80: this file) and 0x4a4ae0
-// (winmain_init.cpp, same segment as file.cpp/import_thunks.cpp, after the empty pair 0x4a4ab0). The interleave that justified the merge was only
-// the static-initialiser stubs, which the linker places per TU: the globals they initialise (Zeroed403190, ScenePoint, ParticlePool) belong to
-// the first TU, the iostream statics and the adapter array to the second.
+// One of the three translation units of the WinMain code, cut at the ctype<wchar_t>::id initialiser pairs: this one
+// 0x4a1760..0x4a19b0 (pair 0x4a19b0), winmain.cpp 0x4a19f0..0x4a49b0 and winmain_init.c 0x4a4ae0. The globals initialised here
+// (the debug overlay, the screen scale, the particle pool) belong to this one.
 // Compiler-generated static initialisers of the WinMain module (0x4a1760-0x4a1ac0): each global with a constructor
 // and destructor gives a wrapper (ctor call + atexit registration), the constructor thunk, the atexit registration
 // and the destructor thunk. The functions are bound to the generated symbols below.
@@ -15,9 +13,8 @@
 #include "car_particles.h"
 #include "car_input.h"           // InputExponents
 
-// 2026-12-19 (iteration 275): Zeroed403190 is DebugOverlay (previous line `Zeroed403190 DAT_0056aeb0;`: commit 495f1c4).
-// 2026-12-24 (iteration 345): the definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
-// from the last to the first. Previous lines: commit e4b59d99.
+// The definitions without initialiser are in the original's order: with a precompiled header the compiler
+// lays them out from the last to the first.
 int g_frameLimiterReady;  // 0x56b0f4
 int g_frameLimitOvershoot;  // 0x56b0f0
 int g_frameLimitDebt;  // 0x56b0ec
@@ -34,8 +31,8 @@ SoundSystem* g_soundSystem;  // 0x56b0b0
 RenderDevice* g_renderDevice;  // 0x56b0ac
 HKEY g_registryKey;  // 0x56b0a8
 DebugOverlay g_debugOverlay;  // 0x56aeb0
-// 2026-12-24 (iteration 347): the screen scale is one Vec2 (iteration 345 had the evidence: in .bss it lies between the pool and the overlay, whose
-// initialisers stand on both sides of this one). The stand-in g_unusedPoint and the two floats g_screenScaleX / Y are gone. Previous lines: commit eb74bfbf.
+// The screen scale is one Vec2: in .bss it lies between the pool and the overlay, whose initialisers stand on both sides of
+// this one.
 Vec2 g_screenScale;  // 0x56aea8: owns the empty initialiser between the overlay's and the pool's
 ParticlePool g_particlePool;  // 0x56ae90
 char g_productKey[20];  // 0x56ae78
@@ -58,8 +55,7 @@ char g_productKey[20];  // 0x56ae78
 // (Evidence `ev_49873fac4d43975b3306764fba9078e2d2cc7113517defca195fd7daf764fbb8`).
 // FUNCTION: RALLYTROPHY 0x4a17b0
 // SYMBOL: _$E23
-// original: FUN_004a17b0. 2026-12-24 (iteration 342): the compiler's initialiser of g_screenScale (g_unusedPoint until iteration 347) (0x4a17a0 calls it, then 0x4a17c0). Previous lines: commit 5498de5a.
-
+// original: FUN_004a17b0. 2026-12-24 (iteration 342): the compiler's initialiser of g_screenScale (g_unusedPoint until iteration 347) (0x4a17a0 calls it, then 0x4a17c0).
 
 // FUNCTION: RALLYTROPHY 0x4a17c0
 // SYMBOL: _$E25
@@ -79,7 +75,7 @@ char g_productKey[20];  // 0x56ae78
 // FUNCTION: RALLYTROPHY 0x4a1810
 // SYMBOL: _$E29
 
-// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
+// Empty or one-line members the linker folded with an identical function of another class.
 DebugOverlay::~DebugOverlay() {}
 
 // The game's globals. That they belong to this unit: the last item, g_performanceFrequency, is used only here, and the texts of the pointers

@@ -1,10 +1,6 @@
-/* Networking T_56b0b8 (0x4843e0-0x4856ef): DirectPlay 8 peer sessions and
- * lobby launches. Only src/net_session.cpp includes this, before
- * rallytrophy.h; other files use the opaque declaration there (see the
- * controller module for why). */
-// Formerly include/unk_4843e0.h.
-// 2026-12-15 (iteration 244): rallytrophy.h's opaque NetSession is retired (a forward declaration there now): this is the one definition, and
-// it may be included before or after rallytrophy.h.
+/* Networking (0x4843e0-0x4856ef): DirectPlay 8 peer sessions and
+ * lobby launches. rallytrophy.h only declares NetSession; this header may be
+ * included before or after it. */
 #ifndef NET_SESSION_H
 #define NET_SESSION_H
 
@@ -15,7 +11,7 @@ struct IDirectPlay8LobbiedApplication;
 
 class NetRace; // the network race mode (include/race.h)
 
-// 2026-12-15 (iteration 196): renamed from T_56b0b8: the DirectPlay 8 peer/lobby session (host or join, session description, settings message, +connect/+host command line).
+// The DirectPlay 8 peer/lobby session (host or join, session description, settings message, +connect/+host command line).
 class NetSession { // 0x4a0 bytes
 public:
     NetSession();  // 0x4843e0
@@ -39,7 +35,7 @@ public:
     void ResendSettings();           // 0x485610: host: resend the settings when flagged
     void EmptyStub();           // 0x48e660 (another module)
     IDirectPlay8Peer* GetPeer() const { return m_peer; }
-    // 2026-12-24 (iteration 344): inferred from LobbyScreen::Draw, which reads the settings through accessors (names ours).
+    // Inferred from LobbyScreen::Draw, which reads the settings through accessors (names ours).
     int IsJoined() const { return m_joined; }
     int GetGhostMode() const { return m_ghostMode; }
     int GetDamage() const { return m_damage; }
@@ -53,7 +49,7 @@ public:
     DWORD m_asyncOperation;                    // 0x00c
     LONG settingsChanged;                      // 0x010: set when the session settings must be resent
     int m_lobbied;                             // 0x014
-    // 2026-12-25 (iteration 355): set to 1 with m_lobbied when the lobby gives an address; nothing reads it.
+    // Set to 1 with m_lobbied when the lobby gives an address; nothing reads it.
     int unk18;                                 // 0x018
     int m_providerFound;                       // 0x01c
     int m_connected;                           // 0x020

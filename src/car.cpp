@@ -1,6 +1,5 @@
-// 2026-12-14 (iteration 173): 0x4649f0..0x464aa0 (CarEventQueue dtor, ResetMessage, LightRec ctor, SoundLayer ctor/dtor) are compiler-generated or inline members the Car constructor uses (COMDATs the linker placed after pair 0x4649c0); not split.
-// Formerly src/unk_45e480.cpp.
-// Car constructor file (0x45e480-0x464aaf): CarObject (the original Car::Car / Car::~Car), the car.ini, tire.ini and
+// 0x4649f0..0x464aa0 (CarEventQueue dtor, ResetMessage, LightRec ctor, SoundLayer ctor/dtor) are compiler-generated or inline members the Car constructor uses (COMDATs the linker placed after pair 0x4649c0).
+// Car constructor file (0x45e480-0x464aaf): Car::Car and Car::~Car, the car.ini, tire.ini and
 // texture loaders and the small helpers. Map: analysis/range-45e480.md. Layout: include/car.h.
 #define LIST_DESTRUCTOR_KEEPS_NEXT       // include/list.h: for ~Car
 #include "stage.h"
@@ -8,7 +7,7 @@
 #include "net_session.h"
 #include "rallytrophy.h"
 #include "car.h"
-#include "model_file.h"             // ModelFile (2026-12-15, iteration 244: its one definition)
+#include "model_file.h"             // ModelFile
 #include "drivetrain.h"
 #include "car_sounds.h"
 #include "car_setup.h"
@@ -29,20 +28,16 @@
 // ---- declarations for the constructor 0x45e480 ----
 //
 // Conventions of this file (details in the notes of the constructor):
-//  - CF(T, off) reads/writes a car.ini field of the Car by byte offset (the fields that no module names yet).
 //  - VC6 spends a small inline budget per function: the later call sites get expanded, the earlier ones stay calls.
 //    The constructor is so large that its early std::string / std::vector calls (0x402700 _Tidy, 0x402980 _Grow,
 //    0x402960 _Eos, 0x403ba0 append, 0x4bcf30 reserve, 0x409130 operator+) are out of line while the late ones are
-//    expanded. 2026-12-24 (iteration 346): the source is plain std::string and std::vector; the shares are given above the constructor.
+//    expanded. The inline shares are given above the constructor.
 
 int g_carsCreated;  // 0x508f60: number of cars created so far (1 << n marks the parts of a car)
-// 2026-12-23 (iteration 320): the material change shared by the four "#E1" lamp arms and the "#E" arm of the constructor. The original loads
-// all operands into registers before the stores, as for an inline function's arguments; the function itself is inferred, not proved.
-// 2026-12-23 (iteration 324): SetLampMaterial is replaced by one setter per field (SetOpacity, SetBlend, SetAlpha, Flags) above the constructor; the
-// original's store order comes out of those. Previous lines: commit 56a4a7e1.
+// The lamp material changes of the constructor are one setter per field (SetOpacity, SetBlend, SetAlpha, Flags) above it; the
+// original's store order comes out of those.
 static const float kGlowSize = 0.008f;   // 0x004e1c38
-// 2026-12-24 (iteration 344): the names of the parts of the car model: constant arrays of this unit, which lie in .rdata in the order below (a string literal lies in .data).
-// The names are ours. Previous lines, with the literals in place: commit ae1c7ca7.
+// The names of the parts of the car model: constant arrays of this unit, which lie in .rdata in the order below (a string literal lies in .data). The names are ours.
 static const char kBodyName[] = "body";  // 0x4e1c3c
 static const char kBodyLodName[] = "body_lod";  // 0x4e1c44
 static const char kTrunkName[] = "trunk";  // 0x4e1c50
@@ -96,22 +91,6 @@ inline float PassFloat(float v)
 }
 
 
-// 2026-12-24 (iteration 346): CarString, CtorPathString (JoinPath, CarPath, CarCopy) were std::string, its operator+ and std::char_traits<char>::copy.
-// Previous lines: commit 0a468f49.
-
-// Byte-offset access to the car.ini fields of the car that no other module names yet.
-
-// Methods of objects the constructor wires together (all out of line in the original).
-// 2026-12-15 (iteration 237): EffectView::SetParent is SceneNode::AttachTo 0x4b2b30 (the wheels, skid marks and emitters derive SceneNode).
-// 2026-12-24 (iteration 346): PtrVec and ConstructPtr were std::vector<Sprite*>::push_back. Previous lines: commit 0a468f49.
-// 2026-12-24 (iteration 336): PtrVectorOps (unused) is retired. Previous lines: commit f36ec135.
-// 2026-12-15 (iteration 237): MeshView::Link is MeshModel::SetDeformSource 0x4b91c0 (include/unk_4b8b10.h).
-// 2026-12-15 (iteration 218): BodyView (SetCollision 0x41c920) and BodyObject (the car body, ctor 0x41bab0, 0x284 bytes) are the CarBody (include/unk_41b9e0.h).
-// 2026-12-15 (iteration 226): the drive-light caster is ShadowCaster of include/unk_4ba440.h (ShadowCaster : ShadowObject : SceneNode, ctor 0x4ba5a0, 0x178 bytes;
-// the members ShadowView named are SceneNode::id / position / local / boundsA.d / name and ShadowObject::q128 / f158..f174).
-// The reflection renderer (Car+0x20ec, 0x330 bytes, ctor 0x4703c0).
-// 2026-12-15 (iteration 226): GlowObject is ModelObject (include/model_object.h, the glow-copy overload 0x4a6ac0).
-// A material of the model (node data of the three material lists).
 // fakematch: 2026-12-25 (iteration 363, untagged until now): Set2f, Set3f, SetSpringC and SetBumper are ours and serve the constructor only; with plain member stores for any of them it is 13809 to 13821 bytes long instead of 13705; Set4f likewise (13663 with Light::SetColor and colorAlpha).
 static inline void Set2f(float* d, float a, float b) { d[0] = a; d[1] = b; }
 static inline void Set3f(float* d, float a, float b, float c) { d[0] = a; d[1] = b; d[2] = c; }
@@ -122,17 +101,12 @@ static inline void SetSpringC(CarSpring* spring, int k, float v) { spring[k].spr
 // A store through a wheel reference: VC6 keeps the later `|=` on the flags word as a read-modify-write.
 static inline void SetDriven(Wheel& w) { w.driven = 1; }
 // The damper mode and rate of one spring block (+0x2c, +0x30).
-// 2026-12-23 (iteration 322): was SetSpringDamp(CarSpring*, int mode, float rate) with the bumper length passed as int bits; it is the
-// bumper length and rate, both floats. Previous lines: commit 0ef44b3d.
 static inline void SetBumper(CarSpring& spring, float length, float stiffness)
 {
     spring.limit = length;
     spring.bumperConst = stiffness;
 }
-// 2026-12-24 (iteration 343): MaterialIter was the List node itself (Next, Data; include/list.h). Previous lines: commit 8124cf5a.
-// 2026-12-15 (iteration 225): TexView retired: MatView::texture is the real Texture* (alphaBoost +0x60, EnableAlpha 0x4a82b0).
 
-// 2026-12-24 (iteration 346): FirstMeshNode was ModelObject::FirstMesh (0x4649b0, include/model_object.h). Previous lines: commit 0a468f49.
 // fakematch: 2026-12-25 (iteration 363, untagged until now): the setters from here to SetPosition, SetDriven above and IsNamed are ours and serve the constructor only (inline budget); written out, each of them
 // changes its length by 80 to 130 bytes (SetPosition: 3 differing bytes).
 // The material slot of a lamp and its unlit texture.
@@ -149,8 +123,6 @@ static inline void SetFollower(SpringFollower& f, float stiffness, float damping
 static inline void SetZero(Vec3& v) { v.x = v.y = v.z = 0; }
 static inline void SetInertia(Wheel& w, float inertia) { w.inertia = inertia; w.invInertia = 1.0f / inertia; }
 static inline void SetEffect(Sprite* m, int v) { m->effect = v; }
-// 2026-12-24 (iteration 346): SetOpacity, Flags, SetAlpha, SetSource and SetDest are plain stores again; Node::NextCall, DataCall and List::AddTailCall
-// were Next, Data and AddTail. Previous lines: commit 0a468f49.
 // Three helpers of the constructor; they and their names are inferred from the inline budget, not read from the original.
 static inline bool IsNamed(const char* name, const char* other) { return !stricmp(name, other); }
 static inline void SetTexture(CarLight* light, void* texture) { light->texture = texture; }
@@ -159,20 +131,18 @@ static inline void SetPosition(SceneNode* node, const Vec3& p) { node->position.
 static inline void AddText(std::string& s, const char* text, int length) { s.append(text, length); }
 
 // FUNCTION: RALLYTROPHY 0x45e480
-// 2026-12-24 (iteration 341): renamed members (steering, interior). Previous lines: commit a8c87605.
 // Sets up a car: default values, the car and part models with their names, springs, lamp and window materials, lights, shadow, textures and the driver.
-// 2026-12-23 (iteration 325): EXACT (13702 / 1214 -> 13705 / 0), x87check 0 of 74 before and after. Previous lines: commit f872774b.
 // - number: the slots of a frame above 0x80 bytes go through an unstable quicksort (c2 0x10761bf0) on references * 1000 / size. number has 7 references (3 uses, 4 from
 //   the two inline-asm blocks of FloatToInt), the slot that tyreLod shares with the three CarPath temporaries has 15 / 16: number comes first only with a size of 5, 6 or 7.
-//   The same sort placed the five locals of the material loop: they needed no change of their own (they are the window* locals now).
-// 2026-12-24 (iteration 346): EXACT with std::string, std::vector::push_back, List::Next / Data and ModelObject::FirstMesh. Previous lines: commit 0a468f49.
+//   The same sort places the five locals of the material loop (the window* locals).
+// - Exact with std::string, std::vector::push_back, List::Next / Data and ModelObject::FirstMesh.
 // - Every inline decision follows from the share budget / sites left (tools/c2trace/plan.py): first `+=` at most 110 and the second at least 111, "drive light" at
 //   most 369, "rearlights left" 416 to 493, the last push_back 1320 to 1431, the path copy 1370 to 1389 or 1416 to 1533, total before the path append 34110 to 34355.
 //   Here: 110, 111, 334, 425, 1350, 1377, 34338. Braces count (2 nodes each), so a brace around a single statement can move a share. No DEBUG_LOG lines: with the
 //   29 of 1.00 the total is 35545, past the limit of 35000, and the first `+=` gets 116.
 // - The operands of the window flags: the load goes first when the number of the temporary that holds &m->flags is 2 or 3 modulo 4 (key: number << 14).
-// 2026-12-24 (iteration 348): MatrixRow has a constructor and destructor now, so each of the three SceneTransform members costs 80 nodes for 20 (total before the
-//   path append 34354). The one-use local `mc` of the model cache is gone: with it, two operand orders of the path append flip (3 bytes). Previous lines: commit 136fa465.
+// - MatrixRow has a constructor and destructor, so each of the three SceneTransform members costs 80 nodes (total before the path append 34354). A one-use
+//   local for the model cache flips two operand orders of the path append (3 bytes).
 // Several other combinations of the same neutral spellings are exact too, so the helpers above are one consistent choice, not a proof.
 // History: analysis/history/car.md
 Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g)
@@ -192,7 +162,7 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
         ownsCaches = 1;
         modelCache = new ModelCacheState;
         textureCache = new TextureCacheState;
-        modelCache->grouped = 1;               // 2026-12-15 (iteration 239): was mc->flag0 (ModelCacheState::grouped)
+        modelCache->grouped = 1;
     }
     int detail = g_carDetailLevels[c].textureDetail;
     if (detail >= 2 && !(g & 1))
@@ -290,15 +260,14 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
 
     // ---- phase D: file names, the loaders, the model files ----
     std::string dir("data/cars/car_");
-    char number[7]; // 2026-12-23 (iteration 325): was [8]; the frame slot order needs a size of 5 to 7 (see above)
+    char number[7]; // a size of 5 to 7: the frame slot order needs it (see above)
     _itoa(b, number, 10);
     dir += number;
     // fakematch: 2026-12-24 (iteration 346): `dir += "/";`, which gives every byte but one operand order (`lea eax, [ecx+edi]` in the inline append): there the
     // length must have a lower symbol number modulo 2048 than dir's length field, that is, be a symbol of the constructor itself. About 256 more symbols
     // in front would do the same.
-    // 2026-12-24 (iteration 348): with the row constructors `dir += "/";` needs 154 nodes less elsewhere (at most 34355 before the path append). Tried with helpers simplified:
-    // the calls and sizes are then right, but this operand order and two in the path append are not (4 bytes, all 139 combinations of the simpler helpers).
-    // 2026-12-25 (iteration 357): with Light::SetColor below, `dir += "/";` runs over the inline total instead (13626 bytes).
+    // With the row constructors `dir += "/";` needs 154 nodes less elsewhere (at most 34355 before the path append); with Light::SetColor below it runs over
+    // the inline total (13626 bytes).
     int slash = strlen("/");
     AddText(dir, "/", slash);
     LoadCarIni((dir + "car.ini").c_str(), g_carIniChecksums[b - 1]);
@@ -312,14 +281,10 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
     int loadFlag = 0;
     if (g_renderOptions.loadCarEnvMaps)
         loadFlag = 1;
-    // 2026-12-15 (iteration 244): interim view cast: ModelFile is the one class of include/unk_4af950.h, whose constructor takes the List<Sprite*>
-    // the loader fills; Car::materials (CarList<MaterialSprite*>, 0xfac) is that list (same layout, AddTail 0x4aecf0) until CarList is List.
     ModelFile modelFile(modelPath.c_str(), dir.c_str(), textureCache, &materials, loadFlag);
     ModelFile collisionFile(collisionPath.c_str(), dir.c_str(), textureCache, &materials, 0);
 
     // ---- phase E: sort the parts of the model by name ----
-    // 2026-12-15 (iteration 245): ModelFilePart is ModelObject (ModelFile::parts are the root nodes): the part locals are ModelObject*, bits is
-    // SceneNode::id, pivot position, matrix local, name name.ptr; the `(const ModelObject*)part` / `(ModelObject*)part` casts are gone (old text: 7eb8e30).
     ModelObject* tyre[4];
     ModelObject* tyreLod[4];
     ModelObject* bodyPart = 0;
@@ -438,7 +403,7 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
         ModelObject* o = new ModelObject(interiorHiPart);
         o->flags |= 8;
         interiorHi = o;
-        o->RebuildTriangleCache(); // 2026-12-15 (iteration 208): was FUN_004a6d30()
+        o->RebuildTriangleCache();
     }
     if (row->useTyreLod) {
         for (i = 0; i < 4; i++) {
@@ -448,14 +413,12 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
     }
     if (row->useBodyLod != row->shadowBodyLod && bodyLod)
         shadowBody = new ModelObject(bodyLod);
-    // 2026-12-15 (iteration 218): the body is a CarBody (was `BodyObject* bo = new BodyObject(bodyPart, bodyParam, &bodyVecA, &bodyVecB); body = (CarBody*)bo;`
-    // and `((SceneNode*)bo)->name`)
     body = new CarBody(bodyPart, bodyMass, (const Vec3*)&momentOfInertia, (const Vec3*)&centerOfMass);
     body->name = "Rigidbody of the car";
     {
         for (i = 0; i < 4; i++) {
             ModelObject* t = tyre[i];
-            MeshNode* mesh = t->FirstMesh(); // 2026-12-15 (iteration 237): was SnapMesh*
+            MeshNode* mesh = t->FirstMesh();
             // fakematch: 2026-12-25 (iteration 363, untagged until now): the reference is there for its number of symbols; with spring[i].anchor.x and so on 18 bytes differ, with a whole assignment Car::Car is 13679 bytes long instead of 13705.
             Vec3& anchor = spring[i].anchor;
             anchor.x = t->position.x;
@@ -463,7 +426,7 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
             anchor.z = t->position.z;
             wheel[i].position = t->position;
             wheel[i].suspensionTop = t->position;
-            wheel[i].LoadModel(mesh); // 2026-12-15 (iteration 237): the tyre mesh (was `(const char*)mesh`)
+            wheel[i].LoadModel(mesh); // the tyre mesh
         }
     }
     for (i = 0; i < (int)collisionFile.parts.size(); i++) {
@@ -472,8 +435,6 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
             body->SetCollision(part);
     }
     if (crashPart && !row->useBodyLod && g_race.damageEnabled) {
-        // 2026-12-15 (iteration 237): MeshModel::SetDeformSource on the body's first mesh; the view lines were
-        // `SnapObject* bodyObject = (SnapObject*)body; SnapMesh* m = bodyObject->meshes.At(0); ((MeshView*)m)->Link(...)`
         body->FirstMesh()->SetDeformSource(crashPart->FirstMesh());
     }
     if (!row->useBodyLod) {
@@ -520,8 +481,6 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
     SetInertia(wheel[1], frontTireMomentOfInertia);
     SetInertia(wheel[3], rearTireMomentOfInertia);
     SetInertia(wheel[2], rearTireMomentOfInertia);
-    // Iteration 192: the CF() reads below (bump/rebound sources, damper pairs 0, 2, 3) stay raw: typing them moves the
-    // constructor from 8622 to 8629/8623 differing bytes (VC6 reschedules the copies); the same members are named in the header.
     Set2f(&spring[0].bump, frontBump[setup[2]], frontRebound[setup[2]]);
     Set2f(&spring[1].bump, frontBump[setup[2]], frontRebound[setup[2]]);
     Set2f(&spring[3].bump, rearBump[setup[2]], rearRebound[setup[2]]);
@@ -535,8 +494,6 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
     Set3f(&spring[1].rest, frontRest[level], frontSuspMin, frontSuspMax);
     Set3f(&spring[3].rest, rearRest[level], rearSuspMin, rearSuspMax);
     Set3f(&spring[2].rest, rearRest[level], rearSuspMin, rearSuspMax);
-    // Iteration 193: the bumper lengths are floats (GetFloat) but the original copies them to the damper mode by mov; a
-    // float mode (value or reference) costs +4..+110 differing bytes. The rate reads at 0x11b4/0x1278 stay raw (typed: +7).
     SetBumper(spring[0], frontBumperLength, frontBumperConst);
     SetBumper(spring[1], frontBumperLength, frontBumperConst);
     SetBumper(spring[3], rearBumperLength, rearBumperConst);
@@ -548,13 +505,13 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
     SetZero(coDriverBodyPosition);
     SetZero(coDriverHeadPosition);
     if (row->hasInterior || (flags & 1)) {
-        LoadDriver(driverDir); // 2026-12-15 (iteration 208): was FUN_00455070(driverDir) (CarObject has no such method); 2026-12-15 (iteration 210): was ((Car*)this)->LoadDriver(driverDir) (one Car class now)
+        LoadDriver(driverDir);
         if (row->hasInterior) {
             LoadWipers(dir);
             LoadRainDrops(dir);
         }
     }
-    SetCockpitView(0); // 2026-12-15 (iteration 208): was SetCockpit(0); 2026-12-15 (iteration 210): was ((Car*)this)->SetCockpitView(0)
+    SetCockpitView(0);
     AttachLights();
 
     // ---- phase G: free the owned objects of both model files ----
@@ -565,7 +522,6 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
 
     // ---- phase H: attach effects and shadow to the body, kind-dependent lamp setup ----
     for (i = 0; i < 4; i++) {
-        // 2026-12-15 (iteration 237): SceneNode::AttachTo (was `((EffectView*)&x)->SetParent(body)`)
         wheel[i].AttachTo(body);
         skid[i].AttachTo(body);
         skid[i].SetQuality(effectDetail);
@@ -576,7 +532,7 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
     so->intensity = 1.0f;
     so->lightMask = ~(1 << g_carsCreated) & 0x7f;
     driveLight = so;
-    // 2026-12-25 (iteration 357): a plain member store, with the first colour set by Light::SetColor (name ours). Previous lines: analysis/history/car.md.
+    // The first colour is set by Light::SetColor (name ours).
     so->colorAlpha = 0;
     so->range = 150.0f;
     so->theta = 0.08726646751f;
@@ -590,13 +546,10 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
     so->position.y = driveLightPos.y;
     so->position.z = driveLightPos.z;
     so->ownBounds.radius = 150.0f;
-    // RawMatrix is the SceneTransform (include/wheel.h has the 0x4b5760 method)
-    // 2026-12-15 (iteration 232): was `RawMatrix& lm = *(RawMatrix*)&so->local;` (RawMatrix is SceneTransform now).
     so->local.SetIdentity();
     so->local.FromAxisAngle(Vec3(1.0f, 0.0f, 0.0f), driveLightAngle * -0.0174532924f);
     if (detailLevel != 0 || (flags & 1))
         so->AttachTo(body);
-    // 2026-12-15 (iteration 237): SceneNode::AttachTo (was `((EffectView*)&x)->SetParent(body)`)
     dust.AttachTo(body);
     sparks.AttachTo(body);
     exhaust.AttachTo(body);
@@ -623,10 +576,7 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
         skid[i].fullWidth = skidWidth;
         skid[i].width = skidWidth * 0.5f;
     }
-    // Iteration 193: alphaA/alphaB are floats (LoadCarIni GetFloat); the original copies them into the material's f4c by
-    // plain mov through int locals. Float locals give fld/fstp copies (8622 -> 8759 differing bytes), so the bits are copied.
-    // 2026-12-23 (iteration 320): float locals after all: written to Sprite::unk40[3] they give the original's mov copies, and lampA keeps
-    // a stack slot of its own, which lets `number` have 8 bytes. Previous lines: commit ec81b350.
+    // Float locals written to Sprite::unk40[3] give the original's mov copies, and lampA keeps a stack slot of its own.
     float lampA = reflectivity;
     float lampOpacity = opacityBias;
     float lampB = reflectivity;
@@ -835,8 +785,6 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
     }
 
     // ---- phase J: the mesh list, texture release, default setups ----
-    // 2026-12-15 (iteration 245): FirstMesh 0x4649b0 is a ModelObject member (ModelFilePart is ModelObject); the lines were
-    // `meshes.AddFlagged(((ModelFilePart*)body)->FirstMesh());` and the same cast on trunkCrash / hoodCrash.
     meshes.AddFlagged(body->FirstMesh());
     if (trunkCrash)
         meshes.AddFlagged(trunkCrash->FirstMesh());
@@ -851,7 +799,7 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
             modelCache->Release(hoodCrash);
     }
     for (i = 0; i < 4; i++) {
-        modelCache->Release((ModelObject*)wheel[i].firstChild); // 2026-12-23 (iteration 322): was &wheel[i].tire; the original loads the pointer at Wheel+0x108 // 2026-12-15 (iteration 239): Release takes the ModelObject (was *(void**))
+        modelCache->Release((ModelObject*)wheel[i].firstChild); // the original loads the pointer at Wheel+0x108
         modelCache->Release(shadowTyre[i]);
     }
     if (driverBody)
@@ -882,13 +830,12 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
     SetSuspensionPreset(2);
     SetBalancePreset(2);
     SetSteeringPreset(2);
-    ResetState(); // 2026-12-15 (iteration 208): was Reset(); 2026-12-15 (iteration 210): was ((Car*)this)->ResetState()
+    ResetState();
     EmptyStub();
     RepairAll();
-    // 2026-12-16 (iteration 246): was `for (CarList<MaterialSprite*>::Node* node = ((CarList<MaterialSprite*>::Node*)&materials)->Next(); ...` with `MaterialSprite* orig`.
     for (List<Sprite*>::Node* node = materials.Head(); node; node = node->Next()) {
         Sprite* orig = node->Data();
-        Sprite* copy = new Sprite; // 2026-12-23 (iteration 322): was the MaterialSprite stand-in
+        Sprite* copy = new Sprite;
         copy->Assign(orig);
         savedMaterials.AddTail(copy);
     }
@@ -902,7 +849,6 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
 
 // FUNCTION: RALLYTROPHY 0x461a40
 // SYMBOL: ??1Car@@QAE@XZ
-// 2026-12-15 (iteration 210): the SYMBOL was ??1CarObject@@QAE@XZ (CarObject is renamed Car).
 // Matches with the null checks on the two glow deletes in the first light loop: the glow array then has more
 // accesses in the loop than the light arrays, which makes VC6 copy &lightFrontRight[0] (`lea eax; mov ebp,eax`).
 // History: analysis/history/car.md
@@ -954,7 +900,6 @@ Car::~Car()
     delete body;
     delete parallelShadow;
     delete cubeMap;
-    // 2026-12-24 (iteration 343): List::DeleteAll (was three loops through the MaterialSprite view). Previous lines: commit 8124cf5a.
     materials.DeleteAll();
     materials2.DeleteAll();
     savedMaterials.DeleteAll();
@@ -968,14 +913,12 @@ Car::~Car()
 }
 
 // FUNCTION: RALLYTROPHY 0x462330
-// 2026-12-24 (iteration 341): the base destructor by name (was a cast of `this`). Previous lines: commit a8c87605.
 // SYMBOL: ??_GSprite@@QAEPAXI@Z
-// 2026-12-25 (iteration 356): the deleting destructor of Sprite, which this file emits for its `delete`s; the stand-in MaterialSprite::ScalarDelete is gone. Previous lines: commit 6ddca828.
+// The deleting destructor of Sprite, which this file emits for its `delete`s.
 
 
 // ===== LoadCarIni (0x462350) =====
 
-// 2026-12-24 (iteration 345): the data in the order of the original. Previous place: commit 2ab26e6c.
 // Keys of tire.ini (0x4fac70, 5 tyre sets x 9 keys).
 ConfigKey TireKeys[45] = {
     { "Tire0RollingResistance", CONFIG_FLOAT },
@@ -1154,9 +1097,6 @@ unsigned int g_tiresIniChecksums[22] = {   // 0x4fb1e4, car models 1..22
     0x57b0, 0x57b0, 0x6d5d, 0x6d5d, 0x1a7b, 0x1a7b,
 };
 
-// The Car fields LoadCarIni writes (0xfe8..0x1f14); the rest of Car is not touched.
-// 2026-12-24 (iteration 341): LoadCarIni writes the Car members; the view CarIniView is gone. Previous lines: commit a8c87605.
-
 inline void Copy2(Vec2& dst, const Vec2& c)
 {
     dst.x = c.x;
@@ -1185,7 +1125,7 @@ inline void Copy2(float* dst, const Vec2& c)
 #define COPY3(dst, src) Copy3(dst, src)
 
 
-// 2026-12-24 (iteration 348): a literal: 0x4e1e84 lies among the literals of this file. Previous lines: commit 136fa465.
+// A literal: 0x4e1e84 lies among the literals of this file.
 #define DEG_TO_RAD 0.017453292f
 
 // The two hinge axes of the hood/trunk: rotation by `angle` (radians) about x.
@@ -1220,7 +1160,6 @@ static inline void HingeAxes(Vec3& a, Vec3& b, float angle)
 
 // original: FUN_00462350
 // FUNCTION: RALLYTROPHY 0x462350
-// 2026-12-24 (iteration 341): on the Car's own members (was the view CarIniView). Previous lines: commit a8c87605.
 // HingeAxes uses math.h cosf/sinf. Error path is a real `throw std::runtime_error((std::string(...) +
 // path).c_str())`; LOAD3/LOAD2 are inline Copy3/Copy2 calls. Trailing discarded Bal calls spend the inliner budget so
 // the runtime_error copy keeps its out-of-line _Tidy.
@@ -1267,13 +1206,12 @@ void Car::LoadCarIni(const char* path, unsigned int checksum)
     ffCenteringOffset = config.GetFloat("FFCenteringOffset");
     float mass = config.GetFloat("Mass");
     bodyMass = mass;
-    // mass held as a double across the copy keeps it on the x87 stack (fld st(0) per axis); was a volatile read
+    // mass held as a double across the copy keeps it on the x87 stack (fld st(0) per axis)
     // fakematch: 2026-12-25 (iteration 363, untagged until now): that double; with `*= mass` or `*= bodyMass` LoadCarIni is 4488 bytes long instead of 4484.
     const Vec3& r_ = config.GetVector3("MomentOfInertia");
     double kd = mass;
     float k = (float)kd;
     Copy3(momentOfInertia, r_);
-    // 2026-12-24 (iteration 337): Vec3::operator*= (Scale3 is gone). Previous lines: commit f36ec135.
     (Vec3&)momentOfInertia *= k;
     COPY3(centerOfMass, config.GetVector3("CenterOfMass"));
     COPY3(aero, config.GetVector3("AeroDrag"));
@@ -1382,8 +1320,8 @@ void Car::LoadCarIni(const char* path, unsigned int checksum)
     COPY3(wiper1Pivot, config.GetVector3("Wiper1Pivot"));
     COPY3(wiper2Pivot, config.GetVector3("Wiper2Pivot"));
     float* w = wiper1Angle;
-    // 2026-12-24 (iteration 345): the wiper angles read 0x4e1e80, neither kDegToRad's 0x4e1e84 nor the literal 0x4e1b54; a division gives a constant of its own (a guess). Previous lines: commit e4b59d99.
-    // 0x4e1e84 lies among the literals too: `* 3.1415927f / 180.0f` gives such a third constant, but then 174 bytes differ here (not solved).
+    // The wiper angles read 0x4e1e80, neither kDegToRad's 0x4e1e84 nor the literal 0x4e1b54: a division gives a constant of its own (a guess).
+    // `* 3.1415927f / 180.0f` gives such a third constant too, but then 174 bytes differ here (not solved).
     w[0] /= 57.29578f;
     w[1] /= 57.29578f;
     w = wiper2Angle;
@@ -1395,13 +1333,10 @@ void Car::LoadCarIni(const char* path, unsigned int checksum)
 // ===== LoadTiresIni (0x4634e0) =====
 
 
-// 2026-12-24 (iteration 341): the raw offset macro CAR_AT is gone. Previous lines: commit a8c87605.
-
-// 2026-12-24 (iteration 340): the message is a std::string and the records are filled through TyreF2 / TyreF3::operator= (the stand-ins
-// PathString and TmpString, the byte cursor and the discarded TireInlineBalance calls: commit 14e29c31).
+// The message is a std::string and the records are filled through TyreF2 / TyreF3::operator=.
 // original: FUN_004634e0
 // FUNCTION: RALLYTROPHY 0x4634e0
-// 2026-12-24 (iteration 341): the surface records are TyreSurface, copied as vectors (was a float cursor with raw offsets). Previous lines: commit a8c87605.
+// The surface records are TyreSurface, copied as vectors.
 // Probe history and relocation audit: docs/analysis/tire-config-loader.md.
 void Car::LoadTiresIni(const char* path, unsigned int checksum)
 {
@@ -1447,36 +1382,20 @@ void Car::LoadTiresIni(const char* path, unsigned int checksum)
 
 // ===== LoadTextures (0x463940) =====
 
-// The Sprite of race.h (0xd4 bytes, ctor 0x4a8580) as the texture loader fills it in.
-// 2026-12-24 (iteration 344): SpriteName was std::string: `name = "flare brake"` has the original's calls when the flare and light sprites get their
-// texture through an inline setter (inferred, the name is ours; the two meter sprites are written directly). Previous lines: commit 8124cf5a.
+// `name = "flare brake"` has the original's calls when the flare and light sprites get their texture through an inline setter (inferred, the name is ours;
+// the two meter sprites are written directly).
 // fakematch: 2026-12-25 (iteration 363, untagged until now): the setter is ours and serves LoadTextures only; with plain stores that is 2953 bytes long instead of 2926.
 static inline void SetSpriteTexture(Sprite* sprite, Texture* texture) { sprite->texture = texture; }
 
-// 2026-12-23 (iteration 334): the FlareSprite / FlareBlend / FlareMaterial / FlareState views of Sprite are retired, LoadTextures uses the real
-// Sprite (sprite.h). Previous lines: commit 64e2ee8e
-
-// 2026-12-24 (iteration 341): CarClock / CarEnvironment were the RenderDevice and its VidDevice (include/texture.h). Previous lines: commit 14e29c31.
-
-// The Texture's alpha boost (Texture::alphaBoost, texture.h, needs TEXTURE_FULL_LAYOUT).
-// The Car as LoadTextures sees it (a view; Car itself is in race.h).
-// 2026-12-24 (iteration 343): CarTextureView was the Car. Previous lines: commit 8124cf5a.
-
-// Sub-objects of a sprite through inline accessors. The original keeps most of the sprite stores in source order;
-// VC6 does that for a store through an inline function's returned pointer plus a non-zero offset (as in Sky::AddLayer)
-// and lets plain member stores move. The stores below that go through these are the ones the original holds in place
-// (which fields, found by experiment; the real Sprite interface is unknown).
-// 2026-12-23 (iteration 334): BlendOf / MaterialOf / StateOf are retired: with the real Sprite and Sprite::SetColor the scheduler gives the
-// original order for every store of LoadTextures. Previous lines: commit 64e2ee8e
+// With the real Sprite and Sprite::SetColor the scheduler gives the
+// original order for every store of LoadTextures.
 
 // FUNCTION: RALLYTROPHY 0x463940
 // Loads the car's flare, light, window and meter textures from its directory and sets up their sprites.
-// 2026-12-23 (iteration 334): exact, with the real Sprite class, Sprite::SetColor for every colour group and each sprite written through its member (as
-// sprite9dc / sprite9e0 in the exact Stage constructor). This replaces the conditions of 329 - 333: no use of 1.0f without code is needed. SetColor(unk60)
-// stands before the state words of the light sprite and the scheduler moves its stores down. Overwritten 1.0f stores were checked (8 forms): they are
-// removed before the registers are chosen. The rest was the inline budget (computed from the trace): the first ten ~string calls must stay calls to
-// _Tidy and the last five must be expanded. Writing through the members and the lamp / light records, with one store statement per lamp and light,
-// makes the body large enough; it is 3 nodes above the lower limit and 340 below the upper one. Previous lines: commit 64e2ee8e
+// Exact with the real Sprite class, Sprite::SetColor for every colour group and each sprite written through its member. SetColor(unk60) stands before the
+// state words of the light sprite and the scheduler moves its stores down.
+// Inline budget: the first ten ~string calls must stay calls to _Tidy and the last five must be expanded. Writing through the members and the lamp / light
+// records, with one store statement per lamp and light, makes the body large enough (3 nodes above the lower limit, 340 below the upper one).
 // fakematch: 2026-12-24 (iteration 343): on the Car's own members (CarTextureView is gone) the body was 20 nodes under that lower limit (2411, needs 2431);
 // the arrays meters / lightTex, the locals `braking` and `interior` (as `lit` before them) and the `!= 0` tests supply them.
 // fakematch: 2026-12-23 (iteration 334): the separate stores of `damaged` and `windows` (previously chained assignments) were chosen because they supply the
@@ -1624,8 +1543,6 @@ void Car::LoadTextures(const std::string& dir)
 }
 
 // ===== wiring helpers (0x4644b0 - 0x464940) =====
-// 2026-12-15 (iteration 217): AttachLights reads the Car's LightRec lights and calls SceneNode::AttachTo(body) (CarBody is a ModelObject): the light views
-// below are unused.
 
 // original: FUN_004644b0
 // FUNCTION: RALLYTROPHY 0x4644b0
@@ -1642,8 +1559,6 @@ void Car::SetLightIntensity(float level)
     }
 }
 
-// 2026-12-24 (iteration 341): AttachStage uses the real Car and Stage: StageWiring (Stage::scene and its sprites), StageCarView (the Car), StageShadow
-// (ShadowCaster::f174), StagePart (WindowRain / CarRain) and StageMarker (the "windows" sprite) were views. Previous lines: commit 14e29c31.
 // Each emitter's texture is set through its Effect base, as the original does (the derived member
 // spelling lets VC6 hoist the debris store above the others).
 // fakematch: 2026-12-25 (iteration 363, untagged until now): the helper is ours; `dust.texture = smoke` and so on give 26 differing bytes in AttachStage.
@@ -1654,7 +1569,6 @@ static inline void SetEffectTexture(Effect* e, void* tex)
 
 // original: FUN_00464530
 // FUNCTION: RALLYTROPHY 0x464530
-// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 // Store the five emitter textures through an Effect* (SetEffectTexture); a derived-member store schedules
 // differently.
 // History: analysis/history/car.md
@@ -1805,7 +1719,6 @@ void Car::ResetState()
 
 // original: FUN_00464940
 // FUNCTION: RALLYTROPHY 0x464940
-// 2026-12-24 (iteration 341): the elements are Sprites and the field their second texture (ObjectField was the view). Previous lines: commit 14e29c31.
 void Car::SetEnvironmentMap(Texture* texture)
 {
     for (unsigned int i = 0; i < reflectiveMaterials.size(); i++) {
@@ -1814,24 +1727,17 @@ void Car::SetEnvironmentMap(Texture* texture)
 }
 
 
-// 2026-12-16 (iteration 246): was `typedef CarList<MaterialSprite*>::Node MaterialNode;` (the material lists are CarList<Sprite*>)
-// 2026-12-16 (iteration 246): the typedef moved to include/unk_45e480.h as CarMaterialNode (see the fakematch line there); was `typedef CarList<Sprite*>::Node MaterialNode;` here.
-
 // FUNCTION: RALLYTROPHY 0x464980
 // SYMBOL: ?c_str@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QBEPBDXZ
 // std::string::c_str(), out of line: the constructor calls it for the late dirt.tga path (0x4616e4).
 
 // FUNCTION: RALLYTROPHY 0x464990
-// 2026-12-16 (iteration 246): the list is CarList<Sprite*>; old line: // SYMBOL: ?Next@Node@?$CarList@PAVMaterialSprite@@@@QAEPAU12@XZ
 // SYMBOL: ?Next@Node@?$List@PAVSprite@@@@QBEPAU12@XZ
-// 2026-12-24 (iteration 343): List<Sprite*>::Node (include/list.h). Previous lines: commit 8124cf5a.
 
 // FUNCTION: RALLYTROPHY 0x4649a0
-// 2026-12-16 (iteration 246): the list is CarList<Sprite*>, Data returns Sprite* (was MaterialSprite*); old line: // SYMBOL: ?Data@Node@?$CarList@PAVMaterialSprite@@@@QAEPAVMaterialSprite@@XZ
 // SYMBOL: ?Data@Node@?$List@PAVSprite@@@@QBEPAVSprite@@XZ
 
 // FUNCTION: RALLYTROPHY 0x4649b0
-// 2026-12-15 (iteration 245): ModelObject::FirstMesh (ModelFilePart is ModelObject); was `MeshNode* ModelFilePart::FirstMesh()`
 // SYMBOL: ?FirstMesh@ModelObject@@QAEPAUMeshNode@@XZ
 
 // Module-end guard pair VC6 emits for files that include the STL headers:
@@ -1853,7 +1759,7 @@ void Car::SetEnvironmentMap(Texture* texture)
 
 // FUNCTION: RALLYTROPHY 0x464a70
 // SYMBOL: ??0LightRec@@QAE@XZ
-// 2026-12-25 (iteration 356): inline in include/car.h. Previous lines: commit 6ddca828.
+// Inline in include/car.h.
 
 // FUNCTION: RALLYTROPHY 0x464a90
 // SYMBOL: ??0SoundLayer@@QAE@XZ
@@ -1863,9 +1769,7 @@ void Car::SetEnvironmentMap(Texture* texture)
 // SYMBOL: ??1SoundLayer@@QAE@XZ
 // Compiler-generated: the SoundLayer destructor the EH vector destructor iterator calls (jumps to ~SoundSource at +4).
 
-// 2026-12-15 (iteration 211): Car's empty method called as car->FUN_0048e660() (src/unk_48f130, 481390, 4807d0, 48f670, 491fb0 and the
-// constructor). It is defined here so the class has no declaration without a Car:: definition; the linker folds this empty body into
-// 0x48e660 (RaceMode::Lock in unk_4856e0.cpp holds the FUNCTION marker), so there is none here.
+// Car's empty method. The linker folds this body into 0x48e660 (RaceMode::Lock in race_mode.cpp holds the FUNCTION marker), so there is none here.
 void Car::EmptyStub()
 {
 }

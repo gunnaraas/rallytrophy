@@ -1,9 +1,5 @@
-// 2026-12-04: rung 4 readability: unk130 -> carClass (item 3 "class" selector, 0 = all, 1..22 = car class filter); DrawRanking reads the record table and text renderer through the shared GameView (include/unk_481390.h) instead of a local H4d_Game view.
-// Formerly src/unk_42c2b0.cpp.
-// GameScreen1E9C (0x42c2b0-0x42e92f): the screen embedded in the Game object at +0x1e9c. Map: analysis/range-4266c0.md
+// HighScoreMenu (0x42c2b0-0x42e92f): the screen embedded in the Game object at +0x1e9c. Map: analysis/range-4266c0.md
 // module 4; class in include/high_score_menu.h.
-// Work groups: H4a (lifecycle, Setup, Release, Run, DrawFlag, module-end stubs; prefix H4a_), H4b (0x42c8e0),
-// H4c (0x42d710), H4d (0x42ddc0).
 #include <string>
 #include "race.h"
 #include "net_session.h"
@@ -30,30 +26,13 @@
 #include "mouse_cursor.h"
 #include "input_state.h"
 
-// ---- Group H4a ----
-// The Game object as Setup reads it: the TrackSelectMenu (+0x3aec) count blocks (+0x148, 0x5e8 bytes each) and the
-// flag sheet.
-// 2026-12-15 (iteration 203): H4a_Rally/H4a_Game are gone: the Game object is include/unk_4303e0.h (flags, trackSelect.rally[i].numExpert/numArcade).
-// struct H4a_Rally {
-//     BYTE unk0[0x2c];
-//     int limitA;                     // 0x2c
-//     int limitB;                     // 0x30
-//     BYTE unk34[0x5e8 - 0x34];
-// };
-// struct H4a_Game {
-//     BYTE unk0[0x3aec + 0x148];
-//     H4a_Rally count[5];                // 0x3c34
-//     BYTE unk5ccc[0x1390f8 - (0x3aec + 0x148 + 5 * 0x5e8)];
-//     Sprite* flags;                     // 0x1390f8
-// };
-// 2026-12-24 (iteration 344): H4a_Str (and H4a_OUT / H4a_IN) was std::string: `text = GetText(id)` has the original's calls (the first four _Eos out of
-// line, the last three inline) with six inline calls after the last text: the two Sprite::SetColor, the two existing TrackSelectMenu accessors and these
-// two (inferred, the names are ours). Previous lines: commit 8124cf5a.
+// `text = GetText(id)` has the original's calls (the first four _Eos out of line, the last three inline) with six inline calls after
+// the last text: the two Sprite::SetColor, the two TrackSelectMenu accessors and these two (inferred, the names are ours).
 // fakematch: 2026-12-25 (iteration 361, untagged until now): both helpers are ours and used once, for the count of inline calls; without either 721 bytes of Setup differ.
 static inline void UploadTexture(Texture* texture) { texture->Upload(g_renderDevice); }
 static inline Sprite* GetFlagSprite(Game* game) { return game->flags; }
 // Layout constants (the original reads each as a separate .rdata object: fld const; fmul scale).
-// 2026-12-24 (iteration 345): the constants of this file in the order the original has them in .rdata (0x4e15cc..0x4e1630). Previous lines: commit e4b59d99.
+// The constants of this file in the order the original has them in .rdata (0x4e15cc..0x4e1630).
 static const float kRowStep = 42.0f;         // 0x4e15cc
 static const float kRankingRowStep = 32.0f;   // 0x004e15d0
 static const float kBackY = 684.0f;       // 0x4e15d4
@@ -80,35 +59,20 @@ static const float kStageTitleY = 293.0f;   // 0x004e1624
 static const float kValueWidth = 270.0f;      // 0x4e1628
 static const float kToggleWidth = 320.0f;     // 0x4e162c
 
-
-// ---- from group draft H4b ----
-// 2026-12-24 (iteration 345): H4b_String was a stand-in of std::string for Frame. Previous lines: commit 21096e23.
-// 2026-12-24 (iteration 348): the invented helpers ClearInput and LimitTo are gone: with the inline getters of UIRect the plain lines and the accessors of
-// include/input_state.h give the original's std::string calls. Previous lines: commit 136fa465.
-
-// 2026-12-15 (iteration 203): H4b_Game is gone: Game::DrawMenuFrameLong (include/unk_4303e0.h).
-// class H4b_Game {
-// public:
-//     void DrawMenuFrameLong(int a, int b, int c, int d, int e, float f); // 0x435ca0
-// };
-
 int g_rowValueTextIds[3] = {9, 10, 11};  // 0x4f7548: text ids of the value row's first three entries (index stage - 1)
 
 // Layout constants (the original multiplies const * scale: fld const; fmul mem).
 
 
 // ---- from group draft H4d ----
-// 2026-12-24 (iteration 342): no row counts: car index by filter 1..22. The filter starts at 1, so the symbol lies one int before the real table (0x4f7554).
+// The filter starts at 1, so the symbol lies one int before the real table (0x4f7554).
 // Car index per car class filter 1..22 (the values of g_carOrder).
 int g_carByRankingFilter[22] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 13, 14, 15, 16, 17, 10, 11, 18, 19, 20, 21};  // 0x4f7554
 
-// 2026-12-24 (iteration 340): DrawRanking uses std::string (its stand-in H4D_Str: commit 14e29c31). 2026-12-24 (iteration 345): Setup and Frame
-// use std::string too, no stand-in is left in this file. Previous lines: commit 21096e23.
-
 // The layout constants stay variables (the original does not fold sums like 212 + 1024).
 // Screen-layout constants the original reads from .rdata (not literals), scaled by the screen size.
-// 2026-12-24 (iteration 339): constants of this file (0x4e15e4, 0x4e1614); the size 1024 x 512 reads the program's shared literals. Previous line: commit 49036c08.
-// H4D_TIMEOFS (73.0f, 0x4e165c) and H4D_DATEOFS (64.0f, 0x4e1658) are pooled float literals in the original: written as the literals (iteration 188).
+// Constants of this file (0x4e15e4, 0x4e1614); the size 1024 x 512 reads the program's shared literals.
+// 73.0f (0x4e165c) and 64.0f (0x4e1658) are pooled float literals in the original: written as the literals.
 
 // FUNCTION: RALLYTROPHY 0x42c2b0
 HighScoreMenu::HighScoreMenu()
@@ -142,7 +106,7 @@ void HighScoreMenu::Setup(Game* game)
     m_game = game;
     m_state = 1;
     float x = g_screenScale.x * 54.0f;
-    // 2026-12-24 (iteration 348): the original reads H4c_base (0x4e1610) here; with that name the inline budget changes and 506 bytes differ, so the
+    // The original reads kFirstRowY (0x4e1610) here; with that name the inline budget changes and 506 bytes differ, so the
     // literal stays (its constant then stands 4 bytes away from the original place).
     float y = g_screenScale.y * 166.0f;
     items[0].SetText(GetText(0xb1));
@@ -211,7 +175,7 @@ void HighScoreMenu::Run(Game* game)
 // original: Frame (thiscall; GameScreen1E9C::Frame)
 // Title colour goes through the inline SetColorObj(Color(...)) setter (see NOTES).
 // History: analysis/history/high_score_menu.md
-// 2026-12-25 (iteration 357): all three clamps are written out; the note on the first (iterations 345, 348) is in analysis/history/high_score_menu.md.
+// All three clamps are written out.
 int HighScoreMenu::Frame()
 {
     Vec2 mouse;
@@ -288,22 +252,16 @@ int HighScoreMenu::Frame()
         }
         if (GetLeftPressed()) {
             Vec2 click = GetMouseCursor();
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             m_items[6]->Contains(*g_mouseInput->GetPosition());
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             m_items[7]->Contains(*g_mouseInput->GetPosition());
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             if (m_items[4]->Contains(*g_mouseInput->GetPosition())) {
                 done = 1;
                 continue;
             }
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             if (m_items[5]->Contains(*g_mouseInput->GetPosition())) {
                 dx++;
             }
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             if (m_items[6]->Contains(*g_mouseInput->GetPosition()) ||
-                // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
                 m_items[7]->Contains(*g_mouseInput->GetPosition())) {
                 dx--;
             }
@@ -411,7 +369,6 @@ int HighScoreMenu::Frame()
                     break;
                 }
             }
-            // 2026-12-15 (iteration 241): was `((Game*)DAT_0056b0c8)->DrawMenuFrameLong(-1, 4, 0, 1, 1, 678.0f);` (DAT_0056b0c8 is the Game; the view cast is gone).
             g_game->DrawMenuFrameLong(-1, 4, 0, 1, 1, 678.0f);
             DrawCursor(mouse);
             g_renderDevice->EndScene();
@@ -434,25 +391,14 @@ int HighScoreMenu::Frame()
     return r;
 }
 
-// ---- Group H4c ----
-// 2026-12-15 (iteration 203): H4c_Point is HudPointOut in include/hud_prims.h.
-// 2026-12-15 (iteration 203): H4c_Rect is HudRectNew in include/hud_prims.h.
 #define H4c_w 720.0f       // 0x4e1650
-// H4c_mid (300.0f, 0x4e1608) is H4b_valueX: one static serves both functions (iteration 188).
-// H4c_gap (8.0f) is the pooled literal 0x4e1644 in the original: written as the literal (iteration 188).
+// 300.0f (0x4e1608) is kValueX: one static serves both functions.
 #define H4c_btn 42.0f      // 0x4e1640
-// H4c_back (200.0f, 0x4e1648) is a pooled float literal in the original: written as the literal (iteration 187).
-// H4c_margin (10.0f) is the pooled literal 0x4e1330 in the original: written as the literal (iteration 188).
-// H4c_three (3.0f, 0x4e13dc) is a pooled float literal in the original: written as the literal (iteration 187).
-// H4c_four (4.0f, 0x4e164c) is a pooled float literal in the original: written as the literal (iteration 187).
-// H4c_trim (20.0f) is the pooled literal 0x4e1654 in the original: written as the literal (iteration 188).
+// 200.0f, 10.0f, 3.0f, 4.0f, 20.0f and 8.0f are pooled float literals in the original (0x4e1648, 0x4e1330, 0x4e13dc, 0x4e164c,
+// 0x4e1654, 0x4e1644): written as the literals.
 
-// 2026-12-24 (iteration 344): H4c_Vec was std::vector<UIRect*>. All eight rectangles are added with insert(end(), rect), which has one
-// more inline call site than push_back: exact without the stand-in. Previous lines: commit 8124cf5a.
+// All eight rectangles are added with insert(end(), rect), which has one more inline call site than push_back.
 // original: FUN_0042d710 (creates the hit rectangles)
-// 2026-12-14 (iteration 187, reloccheck): x+w, x+back and step*3 / step*4 operand order flipped to the original's fld/fadd
-// and fld/fmul operands (same bytes, the constants were read from the wrong addresses before); step*3, step*4 and
-// x+200 use the pooled float literals (0x4e13dc, 0x4e164c, 0x4e1648), so H4c_back/H4c_three/H4c_four are now unused.
 // FUNCTION: RALLYTROPHY 0x42d710
 // The `items` reference is taken after the first new.
 // History: analysis/history/high_score_menu.md
@@ -523,20 +469,18 @@ void HighScoreMenu::DrawRanking()
     Color color;
     char timeBuf[0x20];
     char buf[0x20];
-    WrappedGlyphFont* text = m_game->rankText; // 2026-12-15 (iteration 241): was `((GameView*)m_game)->rankText` (MenuGame names 0x1390bc too)
+    WrappedGlyphFont* text = m_game->rankText;
     pos[0].x = pos[3].x = kBoxX * g_screenScale.x;
     uv[0].x = uv[3].x = 0.0f;
     uv[0].y = uv[1].y = 0.0f;
     uv[1].x = uv[2].x = 1.0f;
     uv[2].y = uv[3].y = 1.0f;
     pos[0].y = pos[1].y = kBoxY * g_screenScale.y;
-    // 2026-12-24 (tools/linkcheck.py): operands in the original's order (its first load is the constant named second before). Previous lines: commit acb60c81.
+    // Operands in the original's order (its first load is the constant named second).
     pos[1].x = pos[2].x = (kBoxX + 1024.0f) * g_screenScale.x;
     pos[2].y = pos[3].y = (kBoxY + 512.0f) * g_screenScale.y;
     color = 0xffffffff;
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(box);`: commit f85f30c).
     g_renderDevice->SetMaterial(box);
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(pos, uv, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad(pos, uv, color, 1.0f, 1.0f);
     text->SetColorObj(color);
     float y = kHeadingY * g_screenScale.y;
@@ -577,8 +521,6 @@ void HighScoreMenu::DrawRanking()
     color.value = TextColors::item.value;
     text->SetColorObj(color);
     y = kRankingFirstRowY * g_screenScale.y;
-    // 2026-12-15 (iteration 241): the three record reads go through `((Game*)m_game)` (interim view cast: MenuGame (m_game) is a view of the Game; was `(GameView*)`).
-    // 2026-12-16 (iteration 248): MenuGame is Game: the interim view cast is gone (`m_game->records`).
     for (int i = 0; i < 10; i++) {
         RecordEntry* rec;
         if (mode == 0) {
@@ -632,9 +574,7 @@ void HighScoreMenu::DrawFlag(float x, float y, int flag)
     pos[0].y = pos[1].y = y;
     pos[2].x = pos[1].x = g_screenScale.x * 32.0f + x;
     pos[2].y = pos[3].y = g_screenScale.y * 16.0f + y;
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(flags);`: commit f85f30c).
     g_renderDevice->SetMaterial(flags);
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(pos, uv, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad(pos, uv, color, 1.0f, 1.0f);
 }
 
@@ -644,5 +584,4 @@ void HighScoreMenu::DrawFlag(float x, float y, int flag)
 // FUNCTION: RALLYTROPHY 0x42e920
 // SYMBOL: _$E33
 
-// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
-// 2026-12-24 (iteration 343): GameScreen1E9C::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).
+// Empty or one-line members the linker folded with an identical function of another class.

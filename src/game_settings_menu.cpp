@@ -1,5 +1,4 @@
 // GameScreen11A4 (0x427600-0x4295bf): the menu screen embedded in the Game object at +0x11a4. Map:
-// Formerly src/unk_427600.cpp.
 // analysis/range-4266c0.md module 2; class in include/game_settings_menu.h.
 // Work groups: H2a (ctor/dtors, Setup, Release, Run, vector insert 0x4293c0, module-end stubs; prefix H2a_).
 #include <string>
@@ -37,7 +36,7 @@
 int g_arcadeLapCounts[3] = {3, 6, 9};  // 0x4f6af8
 int g_gameSettingsTextIds[6] = {150, 151, 152, 153, 23, 24};            // text ids of the six items [0x4f6b04]
 // Screen-layout constants the original reads from .rdata (not literals), scaled by the screen size.
-// 2026-12-24 (iteration 345): the constants of this file in the order the original has them in .rdata (0x4e155c..0x4e157c). Previous lines: commit e4b59d99.
+// The constants of this file in the order the original has them in .rdata (0x4e155c..0x4e157c).
 static const float kFirstRowY = 262.0f;      // 0x4e155c (.rdata in the original: read as constants)
 static const float kRowStep = 42.0f;         // 0x4e1560
 static const float kBackY = 610.0f;       // 0x4e1564
@@ -47,12 +46,6 @@ static const float kToggleWidth = 64.0f;      // 0x4e1570
 static const float kListWidth = 350.0f;       // 0x4e1574
 static const float kListX = 520.0f;   // 0x004e1578
 
-// 2026-12-15 (iteration 204): H2b_Game is gone: Game::FUN_00437e20 (include/unk_4303e0.h).
-// class H2b_Game {
-// public:
-//     void FUN_00437e20(float a, float b, float c, float d, int e); // 0x437e20 (ret 0x14)
-// };
-
 static float g_settingsToggleX = kListWidth - kToggleWidth + kListX; // 0x508bd8: the toggles end where the list does
 
 // FUNCTION: RALLYTROPHY 0x427600
@@ -61,28 +54,7 @@ static float g_settingsToggleX = kListWidth - kToggleWidth + kListX; // 0x508bd8
 // FUNCTION: RALLYTROPHY 0x427610
 // SYMBOL: _$E29
 
-// The mouse warp temporary: inline ctor, empty dtor (as ServiceMenu::Frame).
-// 2026-12-15 (iteration 203): H2b_WarpPoint is WarpPoint in include/hud_prims.h.
-
-
-// ---- from group draft H2c ----
-// 2026-12-15 (iteration 203): H2c_Point is HudPointOut in include/hud_prims.h.
-// The HUD rectangle constructor (0x4390a0) as the loader calls it.
-// 2026-12-15 (iteration 203): H2c_Rect is HudRectNew in include/hud_prims.h.
-// A corner passed by value to the out-of-line UIRect setters.
-// UIRect as the loader moves it: getters 0x4243d0/0x4243f0, out-of-line setters 0x4295c0/0x4295d0.
-// 2026-12-15 (iteration 229): the getters are the real UIRect::GetTopLeft / GetBottomRight (include/unk_450ee0.h) through the base
-// class. The setters 0x4295c0 / 0x4295d0 are phantoms until UIRect gets SetTopLeft / SetBottomRight (header change: they take the
-// corner by value with a copy ctor and an empty dtor, see H2c_Corner).
-// 2026-12-24 (iteration 336): H2c_UIRect was the UIRect, H2c_Corner the HudPoint. Previous lines: commit f36ec135.
-// A std::string (same layout) whose assign(const char*, n) (0x404ba0) stays out of line, as in the original.
-// 2026-12-25 (iteration 357): the tag lines of the retired std::string stand-ins are in analysis/history/game_settings_menu.md.
-// 2026-12-24 (iteration 343): H2c_String was the std::string. Previous lines: commit 8124cf5a.
-// 2026-12-24 (iteration 346): H2c_Vector (a view of std::vector<UIRect*> whose insert stayed out of line), H2c_NEW, H2c_ADD, H2c_PUSH, H2c_ITEM
-// and H2c_RAISE are gone: LoadLayout is twelve plain push_backs on the real vector. push_back expands insert (64 nodes) only from the eleventh
-// rectangle on, because the inline budget left per remaining site first reaches 64 there; that needs the mode accessors and the list accessor
-// MenuScreen::GetItems in the ten Disable lines (146 sites, 3897 nodes). Previous lines and the attempts: commit 0a468f49.
-// Moves item n up by 42 design pixels. 2026-12-24 (iteration 348): the original reads H2b_step (0x4e1560) here; with that name the inline budget
+// Moves item n up by 42 design pixels. The original reads kRowStep (0x4e1560) here; with that name the inline budget
 // changes and LoadLayout is one byte longer, so the literal stays (one constant too many in this object).
 #define RAISE_ITEM(n) \
     m_items[n]->SetTopLeft(Vec2(m_items[n]->GetTopLeft().x, m_items[n]->GetTopLeft().y - 42.0f)); \
@@ -305,22 +277,18 @@ int GameSettingsMenu::Frame()
                            (m_items[m_selected]->GetBottomRight().x - m_items[m_selected]->GetTopLeft().x) * 0.5f);
             int cy = (int)(m_items[m_selected]->GetTopLeft().y +
                            (m_items[m_selected]->GetBottomRight().y - m_items[m_selected]->GetTopLeft().y) * 0.5f);
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             g_mouseInput->SetPosition(&Vec2(cx * sx, cy * sy));
         }
         if (g_leftButtonPressed) {
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             if (m_items[5]->Contains(*g_mouseInput->GetPosition())) {
                 done = 1;
                 continue;
             }
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             if (m_items[3]->Contains(*g_mouseInput->GetPosition()) && m_items[3]->enabled) {
                 m_game->Play(1);
                 clicked = 1;
                 continue;
             }
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             if (m_items[4]->Contains(*g_mouseInput->GetPosition())) {
                 m_game->Play(1);
                 clicked = 1;
@@ -431,9 +399,7 @@ int GameSettingsMenu::Frame()
             } else if (g_race.gameMode == MODE_SINGLE_STAGE) {
                 n = 3;
             }
-            // 2026-12-15 (iteration 241): was `((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, n, 1, 1, 1, -1.0f);` (DAT_0056b0c8 is the Game; the view cast is gone).
             g_game->DrawMenuFrame(1, n, 1, 1, 1, -1.0f);
-            // 2026-12-15 (iteration 241): was `((Game*)DAT_0056b0c8)->FUN_00437e20(DAT_004e1578 * DAT_0056aea8, H2b_firstY * DAT_0056aeac,` (DAT_0056b0c8 is the Game; the view cast is gone).
             g_game->DrawBarSteps(kListX * g_screenScale.x, kFirstRowY * g_screenScale.y,
                                                     (kListWidth + 24.0f) * g_screenScale.x, (kRowStep - 6.0f) * g_screenScale.y, 2);
             DrawCursor(mouse);
@@ -528,7 +494,6 @@ void GameSettingsMenu::LoadLayout()
 // FUNCTION: RALLYTROPHY 0x4293c0
 // SYMBOL: ?insert@?$vector@PAVUIRect@@V?$allocator@PAVUIRect@@@std@@@std@@QAEPAPAVUIRect@@PAPAV3@ABQAV3@@Z
 // std::vector<UIRect*>::insert(it, x), instantiated by the rect pushes of 0x4286d0.
-// 2026-12-24 (iteration 346): the explicit instantiation is gone, LoadLayout uses the real vector. Previous lines: commit 0a468f49.
 
 // ---- module end (H2a): the STL header statics' guard initialiser and atexit registration ----
 
@@ -538,5 +503,4 @@ void GameSettingsMenu::LoadLayout()
 // FUNCTION: RALLYTROPHY 0x4295b0
 // SYMBOL: _$E36
 
-// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
-// 2026-12-24 (iteration 343): GameScreen11A4::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).
+// Empty or one-line members the linker folded with an identical function of another class.

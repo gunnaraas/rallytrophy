@@ -1,5 +1,4 @@
 // Network race mode (0x481390-0x4843df): race-mode class for network games.
-// Formerly src/unk_481390.cpp.
 #include "car.h"
 #include "stage.h"
 #include "race.h"
@@ -8,7 +7,6 @@
 #include "gamespy.h"
 #include "net_session.h"
 #include "rallytrophy.h"
-// 2026-12-15 (iteration 241): DAT_0056b0c8 is the Game (was the GameView view): the Game class and its remaining prerequisite headers.
 #include "menu_screen.h"
 #include "service_menu.h"
 #include "race_options_menu.h"
@@ -23,36 +21,31 @@
 #include "dplay8.h"
 #include <stdlib.h>
 #include <string.h>
-// 2026-12-14: ComparePlayersTotal (0x482850, former qsort_comparator.cpp) sits between 0x4825d0 and 0x4828d0 of this
-// file in the original, so it is the same TU.
+// ComparePlayersTotal (0x482850) sits between 0x4825d0 and 0x4828d0 of this file in the original.
 #include "debug_log.h"
 
-// 2026-12-25 (iteration 349): private to this file; were in include/race.h. Previous lines: commit 136fa465.
 extern char g_randomName[];            // RandomName buffer [0x564718]
 extern int g_compareSplitColumn;               // column compared by ComparePlayers1884 [0x564754]
 extern Player* g_gridPlayers[];         // grid order buffer [0x56473c]
 extern const int g_kickoutLimits[7];       // lag limit (ms) per GameOptions::kickoutTime 0..6 [0x4e2424]
 void ServiceCallback(int, int status, const char*, void* instance); // 0x483980 (gcd_authenticate_user callback; instance is the Player)
 
-// 2026-12-24 (iteration 345): nothing reads it.
+// Nothing reads it.
 int g_unusedNetworkRace = 1;  // 0x4fe6a0
 
-// 2026-12-24 (iteration 343): inline: the original keeps this body beside the identical out-of-line one at 0x485ad0, which the linker would fold otherwise (was declared in unk_481390.h).
+// Inline: the original keeps this body beside the identical out-of-line one at 0x485ad0, which the linker would fold otherwise.
 inline int ComparePlayersTotal(const void* a, const void* b);
 int ComparePlayers1884(const void* a, const void* b);      // these two are only used here as well
 int ComparePlayersStanding(const void* a, const void* b);
 
 const char* DXErrorString(HRESULT hr);  // 0x49e390 in the 1.00 build
 
-// 2026-12-24 (iteration 343): this file uses the real push_back / erase / resize; the out-of-line members of PlayerVector and IntVector that stood in for vector's own are gone
-// (the accessors of Player and NetRace::IsHost are the inline call sites that make the compiler call insert, size and erase here).
-// Previous lines: commit 34835ac4.
+// This file uses the real push_back / erase / resize; the accessors of Player and NetRace::IsHost are the inline call sites
+// that make the compiler call insert, size and erase here.
 // FUNCTION: RALLYTROPHY 0x484380
 // SYMBOL: ?erase@?$vector@PAVPlayer@@V?$allocator@PAVPlayer@@@std@@@std@@QAEPAPAVPlayer@@PAPAV3@0@Z
 
 // FUNCTION: RALLYTROPHY 0x481390
-// (2026-12-24, iteration 343: it is the plain resize(0) now.) EraseY keeps the (dead for n == 0) insert branch so the default-argument temporary stays.
-// The store to the volatile unk844 orders `mov ecx,esi` before ClearMessages.
 // History: analysis/history/net_race.md
 NetRace::NetRace()
 {
@@ -120,7 +113,6 @@ void NetRace::PlaceAtStart(int mode)  // 0x10
     lastClockSend = -4000;
     intro = 0;
     running = 0;
-    // 2026-12-24 (iteration 340): plain stores and reads in this file (lastStateSend, held, startPending, kind); the volatile casts had no effect. Previous lines: commit 2e8ec187.
     held = mode;
     frozen = 1;
     startTimesSent = 0;
@@ -246,7 +238,7 @@ void NetRace::Update(int dt)
             }
             bool local = m_players[i] == m_localPlayer;
             Car* car = m_players[i]->car;
-            ViewManager* camera = m_camera;   // 2026-12-15 (iteration 236): was RaceCamera* (the ViewManager)
+            ViewManager* camera = m_camera;
             if (camera->target != car) {
                 camera = 0;
             }
@@ -352,7 +344,7 @@ void NetRace::Update(int dt)
 // FUNCTION: RALLYTROPHY 0x481e20
 // Flagged players are reset by FUN_00491110: at once for a remote player (DAT_00501314), else when flagged long
 // enough and not in contact.
-// 2026-12-24 (iteration 342): "flagged" is Player::ghosted; the ghost state ends here, nobody retires.
+// "Flagged" is Player::ghosted; the ghost state ends here, nobody retires.
 // A while loop with i++ at the label (a for loop enregisters the outer index in edi).
 // History: analysis/history/net_race.md
 void NetRace::UpdateGhostedPlayers()
@@ -491,7 +483,8 @@ void FormatTime(int time, char* text)
 
 // FUNCTION: RALLYTROPHY 0x4822b0
 // Same shape as FormatSessionTime 0x486be0: q, ones, tens; dead clamp; started = 1 first in each digit block.
-// 2026-12-09 (iteration 114, ~16 compiles): tried replacing the dead clamp with tens = minutes / 10 % 10 (either order, one-use q local, ones = minutes - q * 10, div(), ternary mod, shared helper idea): all leave q recomputed after ones (277 differing bytes vs 0); the clamp stays.
+// The dead clamp stays: without it (tens = minutes / 10 % 10, a q local, div(), ternary mod) q is recomputed after ones
+// (277 differing bytes).
 // History: analysis/history/net_race.md
 void FormatTimeDelta(int time, char* text)
 {
@@ -864,7 +857,6 @@ void NetRace::OnReceive(Player* sender, const BYTE* data, DWORD size)
 }
 
 // FUNCTION: RALLYTROPHY 0x482ce0
-// 2026-12-24 (iteration 341): the message structs of include/net_messages.h (were raw offsets). Previous lines: commit a8c87605.
 // Handles one race message; returns its size.
 // `length` is set at the top of cases 5 and 6 (the original's mov ebp,K positions); case 2 reads data[2] in the
 // loop condition.
@@ -1058,8 +1050,7 @@ int NetRace::GetHostState()
 // FUNCTION: RALLYTROPHY 0x4831c0
 // Per-frame network service: removes dropped players, sends the answer of the player check,
 // the host's player list, state, clock corrections and player check challenges.
-// 2026-12-25 (iteration 361): the removal test is one condition (`removalAllowed && m_removed.size() > 0`). With it the player check is a plain `if`; the
-// do/while(0) around it only supplied a block boundary that the nested form lacks. Previous lines: commit a957b479.
+// The removal test is one condition (`removalAllowed && m_removed.size() > 0`), so the player check is a plain `if`.
 // History: analysis/history/net_race.md
 void NetRace::ServiceNetwork()
 {
@@ -1568,9 +1559,7 @@ void NetRace::DrawEntry(float x, float y, int kind)
     position[0].y = position[1].y = y;
     position[1].x = position[2].x = x + w;
     position[2].y = position[3].y = y + h;
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetTexture(m_pingSprite);`: commit f85f30c).
     g_renderDevice->SetMaterial(m_pingSprite);
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(position, uv, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad(position, uv, color, 1.0f, 1.0f);
 }
 
@@ -1590,7 +1579,7 @@ void NetRace::DrawEntry(float x, float y, int kind)
 // FUNCTION: RALLYTROPHY 0x4843d0
 // SYMBOL: _$E23
 
-// 2026-12-24 (iteration 345): seven entries: 60000 at 0x4e2424 belongs to kickoutTime 0, and the index is kickoutTime itself. Previous lines: commit e4b59d99.
+// Seven entries: 60000 at 0x4e2424 belongs to kickoutTime 0, and the index is kickoutTime itself.
 extern const int g_kickoutLimits[7] = {60000, 500, 1000, 1500, 2000, 2500, 3000};  // 0x4e2424
 char g_randomName[36];  // 0x564718
 Player* g_gridPlayers[6];  // 0x56473c: grid order buffer

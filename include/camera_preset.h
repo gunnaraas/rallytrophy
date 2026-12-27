@@ -1,6 +1,5 @@
 /* ViewManager camera file (0x4563e0-0x4581ef): the camera preset table and the statics of the chase/replay camera.
  * Map: analysis/range-4563e0.md section 1. Include after race.h and rallytrophy.h. */
-// Formerly include/unk_4563e0.h.
 #ifndef CAMERA_PRESET_H
 #define CAMERA_PRESET_H
 
@@ -9,7 +8,6 @@
 struct CameraPreset {
     CameraPreset() {}
     ~CameraPreset() {}
-    // 2026-12-24 (iteration 338): the two vectors are Vec3 (were float[3]). Previous lines: commit 4b5812f9.
     Vec3 lookAt;                       // 0x00: CameraNLookAt
     Vec3 position;                     // 0x0c: CameraNPosition
     float stiffness;                   // 0x18: CameraNStiffness
@@ -25,8 +23,7 @@ public:
 
 // The Vec3 {0, -0.1, 10} the ViewManager constructor stores into three globals on every construction; the loader
 // 0x457b10 overwrites them with the Camera7 vector.
-// 2026-12-24 (iteration 338): a Vec3 like the vectors it is added to; its empty constructor and destructor are the static initialiser 0x456450 behind the
-// preset table's (it was a struct CameraOffset beside an empty stand-in object). Previous lines: commit 4b5812f9.
+// Its empty constructor and destructor are the static initialiser 0x456450 behind the preset table's.
 extern Vec3 g_inCarCameraLookAt;  // 0x508c98
 
 #endif

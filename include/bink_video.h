@@ -1,11 +1,8 @@
 // Types for src/bink_video.cpp.
-// Formerly include/unk_409690.h.
 #ifndef BINK_VIDEO_H
 #define BINK_VIDEO_H
 #include <string>
 #include <windows.h>
-
-// 2026-12-24 (iteration 343): NamedBase, NamedHolder and NamedDerived were ConfigEntry and ConfigValue<std::string> (src/config.cpp). Previous lines: commit 34835ac4.
 
 // The head of a Bink video handle (binkw32): size and playback position.
 struct BinkHandle {
@@ -27,7 +24,6 @@ class Texture;
 class Sprite;
 
 // Bink video player (0xac bytes).
-// 2026-12-25 (iteration 350): one class with its members: was opaque in rallytrophy.h (char m_data[0xac]) beside the view BinkVideoLayout here. Previous lines: commit 136fa465.
 class BinkVideo {
 public:
     BinkVideo(const char* name, RenderDevice* device, int flags); // 0x4097a0
@@ -50,12 +46,4 @@ private:
     void* buffer;             // 0xa8
 };
 
-// Polymorphic part owned by a video quad holder; the holder's dtor 0x4a86d0 is called out of line.
-// 2026-12-24 (iteration 341): VidPoly retired (no user left). Previous lines: commit 14e29c31.
-// Texture slice target (CopyFrom 0x4a8490, dirty flag at 0x50).
-// 2026-12-24 (iteration 336): VidTex, VidSurface and VidHolder were the Texture and the Sprite (include/texture.h, include/sprite.h). Previous lines: commit f36ec135.
-// 2026-12-24 (iteration 342): VidEmpty::Empty was a member of BinkVideo (BinkVideo::EmptyStub). Previous lines: commit 1c250117.
-
-// 2026-12-15 (iteration 240): SceneXform is U40A7B0Owner (include/unk_40a7b0.h: its constructor 0x40a680; pos / m / unk4c / unk50 are
-// pos / mat / unk4c / m_target, ScenePoint / SceneTransform with the same empty destructors).
 #endif
