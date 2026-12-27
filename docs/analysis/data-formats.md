@@ -3,8 +3,8 @@
 2026-12-24: superseded by [docs/formats](../formats/README.md), which also answers the open questions of section 6 (except 7).
 
 Analysis date: 2026-10-22. Analyst: subagent shell-only analysis (xxd/python3/file/strings + web research).
-All findings below were verified by decrypting and parsing **all 52 .bzf archives / 2933 entries** with
-`../Rally-Trophy-Rust/tools/bzf_parse.py`; zero parse/decompression failures. Facts are tagged **[observed]** (verified on
+All findings below were verified by decrypting and parsing **all 52 .bzf archives / 2933 entries**
+(reader now: `tools/formats/bzf.py`); zero parse/decompression failures. Facts are tagged **[observed]** (verified on
 bytes), **[inferred]** (strong circumstantial evidence), or **[external]** (from referenced sources).
 
 ## 1. Inventory
@@ -74,8 +74,7 @@ see 2.3/2.5).
 * Payload: at each entry's `data_offset` the key-stream position restarts at **12 (0x0C)** —
   i.e. payload byte `i` of an entry is XORed with `KEY[(12 + i) % 256]`. (bfstool's model restarts
   at 0; Rally Trophy data restarts at 0x0C. Verified on all 2933 entries.)
-* KEY is a fixed 256-byte table, identical for every archive in the game. It is embedded in
-  `../Rally-Trophy-Rust/tools/bzf_parse.py`. It was recovered by known-plaintext analysis: name fields are NUL-padded,
+* KEY is a fixed 256-byte table, identical for every archive in the game. It was recovered by known-plaintext analysis: name fields are NUL-padded,
   so most directory bytes are known-plaintext zero; per-key-position majority voting over all 52
   archives yields the full table, self-validated by clean parses of every archive.
 * KEY visibly contains header-shaped fragments (e.g. `46 42 18 25 80 ... 6d 1d 78 e6`), i.e. it
@@ -152,7 +151,7 @@ entire gameplay/physics tuning surface:
 Chunked binary; written by "3ds Max R3 Exporter" (string present in INFO chunk). Layout:
 repeating `[u32 size][tag, chars + NUL][payload]`; `size` covers the u32, tag and payload, i.e.
 it is the total chunk size measured from the u32 field. Chunks nest. Confirmed tree (all 236
-shipped files parse clean, 2026-10-24; `../Rally-Trophy-Rust/crates/rt-assets/tests/bmf_sweep.rs`):
+shipped files parse clean, 2026-10-24):
 
 ```text
 MAIN
@@ -185,7 +184,7 @@ MAIN
 First u32 of MAIN equals the remaining file size. MATERIAL payloads contain float32 quad(s)
 (0x3F800000 = 1.0f) — diffuse/specular colors **[inferred]**. Used for car bodies
 (`model.BMF`), collision meshes (`collision.BMF`), wipers, rain drops, driver body parts,
-and all track geometry. Reader semantics ported from RallyTrophy.exe 0x4af950 (MAIN loop),
+and all track geometry. Reader semantics from RallyTrophy.exe 0x4af950 (MAIN loop),
 0x4b0cd0 (HIERARCHY), 0x4b0920 (TRACK), 0x4b0e90 (MESH), 0x4b13c0 (MODEL),
 0x4b2290/0x4b2330 (VERTEXLIST/POLYLIST), 0x4b1af0/0x4b1ec0 (BATCH/BATCH2). Open questions §6.
 
@@ -239,22 +238,8 @@ opponents presumably come from `settings.bzf` `cpuNN.ini` (to be confirmed, open
 
 ## 5. Parser
 
-`../Rally-Trophy-Rust/tools/bzf_parse.py` (stdlib only):
-
-```
-python3 ../Rally-Trophy-Rust/tools/bzf_parse.py list   <file.bzf>           # list entries
-python3 ../Rally-Trophy-Rust/tools/bzf_parse.py extract <file.bzf> <outdir> # decrypt + unpack all entries
-python3 ../Rally-Trophy-Rust/tools/bzf_parse.py dump   <file.bzf> <name>    # print one entry
-```
-
-Extracted files retain the 43-byte copyright prefix (strip with `tail -c +44`); the parser enforces
-the `unpacked_size + 43` and zlib-integrity checks. It can also be imported (`parse_headers`,
-`extract_entry`, `KEY`) for further tooling. Validated over all 52 archives / 2933 entries.
-
-**Rust port:** `../Rally-Trophy-Rust/crates/rt-assets/src/bzf.rs` (`rt_assets::bzf`, `flate2`/`miniz_oxide` for zlib)
-with the same semantics, plus `rally-trophy bzf list|extract|dump`. Verified 2026-10-22:
-identical listing output for all 52 archives and byte-identical extracted payloads
-against the Python reference.
+`tools/formats/bzf.py` reads the archives; `tools/formats/check.py` runs all readers over the game files. See
+[docs/formats](../formats/README.md).
 
 ## 6. Confidence summary & open questions
 

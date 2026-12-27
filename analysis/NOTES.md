@@ -6021,8 +6021,8 @@ Note for the counter: attempts per note are better counted by "compiles" than da
   Judgement accepted: 0x432c00 is defined as Game::Update; the MenuGame::Update declaration on the view stays (18 callers) and
   replaces an equivalent phantom row — it goes with MenuGame = Game (next), as do the five tagged `((Game*)m_game)` interim casts.
   Steering kept, tagged: LoadConfig +2 typed Stage words in StageConfigLoader's pad; SnowFall's loop spelling (the recurring tie).
-- 2026-12-15 (after iteration 241, user direction): the user's goal is 100% byte-exact as the base for a cross-platform Rust
-  rewrite. The loop now aims directly at the 61 NONMATCHING functions: type/structure work in their own TUs and classes (real types
+- 2026-12-15 (after iteration 241, user direction): the user's goal is 100% byte-exact.
+  The loop now aims directly at the 61 NONMATCHING functions: type/structure work in their own TUs and classes (real types
   move codegen — Vec3 operator=, Stage types), size-cause functions first (35 of 61; most likely to hide logic differences), one or
   two Opus agents per round each owning one or two functions. Global phantom/stand-in cleanup only where it serves those functions.
   tools/patch_exe.py (hooks our compiled copies into a runnable exe) is the later functional check — never launched visibly.
@@ -7162,7 +7162,7 @@ Untouched by this sweep: floor sites (445e80 tried before, worse), `double`-valu
   line of the main repo's versions of both files is present. ~105 single-file compiles + 1 full run.
 - Merge review (iteration 259): both accepted. LoadSoundFiles 807 -> 10 at the original size (one do { } while (0) around both
   phases; char_traits::copy in the SndPath stand-in; `char num[4]` accepted: the original's frame leaves exactly 4 bytes, the overflow
-  for stage numbers >= 1000 is the original's and is documented at the declaration for the port — same ruling as 0x487b50 and
+  for stage numbers >= 1000 is the original's and is documented at the declaration — same ruling as 0x487b50 and
   iteration 252's InitEnvironment). SetProjection is one inline in rallytrophy.h; reactors settled with real vf23/vf24/vf41
   parameters (tagged). ShadowUpdater::Update: BEHAVIOUR FIX — av/up/d/eye are the four rows of one Mat4Local `axes` (SetInverseOf
   read rows 1-2 from unrelated stack floats; invAxes m[13]/m[14] paired wrong components); frame and EH states now the original's;
@@ -11708,7 +11708,7 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - CarBody::ResolveContacts 0x41fc60: EXACT (4 -> 0). Computed, not scanned: the sort key of a field read through an address temporary depends on that temporary's number mod 4, the key of a row pointer on its number mod 8.
   Needed: c->n.x 3 mod 4, c->n.y odd, c->n.z even, ln.x's row 4 or 5 mod 8. Four spellings together give it (w weighted in place, Scale() for t and j, one counter for both loops, no `imp` local); one fakematch: Scale(w, c->imp).
 - Stage::UpdateAnimal 0x417540: EXACT (7 -> 0). Scheduler rule: priority = height, then the number of out-edges, then the lower input position. The stores of a named array whose address is passed on get possible-alias edges from
-  loads through a pointer; a Vec3 temporary does not. PORTING NOTE: the source line `animalDir.y = 0.0f` reads as flattening the direction, but the original binary keeps y = r->b.y - r->a.y (/Oa); a port must keep that y.
+  loads through a pointer; a Vec3 temporary does not. NOTE: the source line `animalDir.y = 0.0f` reads as flattening the direction, but the original binary keeps y = r->b.y - r->a.y (/Oa).
 - ShadowUpdater::Update 0x4b9d30 (16, body unchanged): both conditions confirmed with dummy variables: +2 symbols before prod's sums (first field at 24, m[12] = (z + x) + y, m[13] = (y + x) + z, translation first in the x
   term), and 22 more in all before `axes.Row(3) = cam->position` (or 10 fewer than now, computed). Then the vertex loop needs a third shift. Tried: one Normalize helper (180 forms), Dot by reference, no bw / cw: none.
 
@@ -11776,7 +11776,7 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - x87check --sym --resolve over the 31 NONMATCHING functions: 24 have 0 differing events. Read by hand, not real differences: StageGrid::FillCells (2: only the address form of the cell, equal after replacing it), TraceNodeSweep (7: the
   original keeps the plane pointer in a local, same sums), ParallelShadow::ProjectMeshes (1: y * y + z * z against z * z + y * y, same value; the tool calls its result unreliable), ReplayFiles::Load (1 event against 0: a float
   copied by fld / fstp against by int).
-- Open, to be read by hand before a port relies on them: AIDriver::UpdatePathTarget 0x49c130 (39, 118 against 125 events), LobbyScreen::Draw 0x43b1d0 (14, 38 against 37), Wheel::UpdateForces 0x46c790 (8 of 80).
+- Open, to be read by hand: AIDriver::UpdatePathTarget 0x49c130 (39, 118 against 125 events), LobbyScreen::Draw 0x43b1d0 (14, 38 against 37), Wheel::UpdateForces 0x46c790 (8 of 80).
 
 ## Iteration 317, fourth part (AIDriver::UpdatePredictedTarget exact) (2026-12-23)
 
@@ -12869,3 +12869,4 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 ## Cleanup (2026-12-27)
 
 - The `#if 0` blocks are gone from src and include: 923 blocks, 8,502 lines of replaced text. The last commit that has them is d9bfddc1. Comments that only pointed at such a block ("Old lines:") are shortened. No live code line changed.
+- analysis/leads keeps only the leads of Stage::InitEnvironment; see its README for the removed ones. The mentions of a separate port are gone.

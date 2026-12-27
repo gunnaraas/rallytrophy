@@ -8,8 +8,7 @@ REA Evidence; they corroborate analysis findings.
 - Requires **DirectX 8.0** installed (confirms the D3D8 renderer stack
   discovered via `bbdx8.dll` → `d3d8.dll` import analysis).
 - Genre self-description: "Rally Simulation", "handling and behaviour of a
-  car is very realistic" — supports a careful physics port over an
-  arcade approximation.
+  car is very realistic".
 
 ## Default controls (ReadMe.txt)
 

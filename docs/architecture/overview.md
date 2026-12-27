@@ -27,5 +27,4 @@ third-party Miles, Bink, and GameSpy SDK implementations are excluded.
 5. Run the full matcher, refresh the progress report, then commit only the
    verified files owned by the iteration.
 
-Read `analysis/NOTES.md` for compiler and source conventions. The
-separate Rust behavior port is in `../Rally-Trophy-Rust`.
+Read `analysis/NOTES.md` for compiler and source conventions.

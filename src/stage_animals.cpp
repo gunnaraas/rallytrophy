@@ -304,7 +304,7 @@ void Stage::UpdateAnimal(Player* player, int time, int dt)
             animalDistance = 0.0f;
             animalPhase = 0.0f;
             // (tag removed 2026-12-24, iteration 344: this is the author's plain line; the note is about what the compiler made of it) 2026-12-23 (iteration 315): reads as "flatten the direction", probably the author's line, but the binary does NOT do it: /Oa lets the y of `animalDir -= r->a`
-            // above be stored after this zero (fsub at 0x417775, zero at 0x41777e, fstp at 0x417787), so y ends as r->b.y - r->a.y. A port must keep that y.
+            // above be stored after this zero (fsub at 0x417775, zero at 0x41777e, fstp at 0x417787), so y ends as r->b.y - r->a.y.
             animalDir.y = 0.0f;
             animalRecord = idx;
             animalActive = 1;
