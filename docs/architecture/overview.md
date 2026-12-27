@@ -17,7 +17,7 @@ third-party Miles, Bink, and GameSpy SDK implementations are excluded.
 
 ## Iteration
 
-1. Pick an unclaimed function or range from `analysis/PROGRESS.md`.
+1. Pick one of the open items in `analysis/LOOP.md`.
 2. Inspect the shipped binary and record REA Evidence IDs for non-trivial
    findings.
 3. Make the smallest source change that expresses the observed behavior and

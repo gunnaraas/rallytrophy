@@ -2,7 +2,7 @@
 
 This directory tracks the byte-matching reconstruction. The generated
 [progress report](PROGRESS-REPORT.md) and the root project README provide the overview;
-the [active queue and work log](PROGRESS.md) record current status.
+the [work log](PROGRESS.md) records what was done when.
 
 ## Inventories and workflow
 
@@ -12,8 +12,10 @@ the [active queue and work log](PROGRESS.md) record current status.
 - [`modules.csv`](modules.csv): address ranges grouped by subsystem.
 - [`file_names.csv`](file_names.csv): the old and new name of every source file that was called `unk_<address>`,
   and what the new name rests on. Remarks with a date keep the old names; look them up there.
-- [`NOTES.md`](NOTES.md): target executable, compiler, matching environment,
-  and code-generation conventions.
+- [`NOTES.md`](NOTES.md): the guide: target executable, how the compiler decides,
+  what to do with a function that does not match, the open items.
+- [`NOTES-log.md`](NOTES-log.md): the working diary behind the guide.
+- [`LOOP.md`](LOOP.md): what is left to do and the checks before a merge.
 - `COORDINATION.md`: local, untracked board for agents sharing one checkout.
 
 ## Range maps
@@ -32,8 +34,8 @@ Topic-specific analysis in this directory includes
 [`fpu-control.md`](fpu-control.md), and
 [`list-helpers.md`](list-helpers.md).
 
-`NOTES-archive.md` and `PROGRESS-archive.md` preserve historical snapshots;
-the un-suffixed files are the current notes and queue.
+`NOTES-log.md`, `NOTES-archive.md`, `PROGRESS.md` and `PROGRESS-archive.md` are history;
+`NOTES.md` and `LOOP.md` are current.
 
 ## Local analysis artifacts
 

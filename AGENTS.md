@@ -2,9 +2,9 @@
 
 Project: byte-exact C++ reconstruction of Rally Trophy 1.01 (2001) from its
 shipped binary, built with the original Visual C++ 6.0 SP5 toolchain. Read
-`README.md`, `CONTRIBUTING.md`, `analysis/NOTES.md` (compiler flags, codegen
-conventions) and `docs/architecture/overview.md` first. The active queue is
-`analysis/PROGRESS.md`. When several local agents share one checkout, claim your
+`README.md`, `CONTRIBUTING.md`, `analysis/NOTES.md` (guide to the target and the
+compiler) and `docs/architecture/overview.md` first. What is left to do and the
+checks before a merge are in `analysis/LOOP.md`. When several local agents share one checkout, claim your
 range in the local, untracked `analysis/COORDINATION.md` before editing.
 
 Source and tooling are GPL-3.0 (`LICENSE`).

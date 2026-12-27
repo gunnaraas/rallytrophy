@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Search the declaration order of locals that feed an inline-asm macro.
 
-VC6 gives locals read by `__asm` stack slots in declaration order within their block (analysis/NOTES.md, "Locals read
+VC6 gives locals read by `__asm` stack slots in declaration order within their block (analysis/NOTES-log.md, "Locals read
 by inline asm"), so a group of consecutive declarations ahead of a `..._TRANSFORM...` macro use has one right order.
 For each NONMATCHING function this finds those groups and tries every permutation, greedily per group, scoring with
 try_variants.py. It prints the best order; the body goes to build/declorder/<addr>.cpp. Behaviour is unchanged as

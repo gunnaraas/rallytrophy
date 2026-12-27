@@ -3,7 +3,7 @@
 The tools here compile C/C++ source with the project's local VC6 toolchain,
 compare object code with the reference executable, and generate progress views.
 They expect locally supplied game files and toolchain components; see
-[`analysis/NOTES.md`](../analysis/NOTES.md) and the root [README](../README.md).
+[`analysis/NOTES-log.md`](../analysis/NOTES-log.md) and the root [README](../README.md).
 
 ## Matching
 
@@ -26,6 +26,9 @@ They expect locally supplied game files and toolchain components; see
   definite finding. NONMATCHING functions pair fields through runs of equal bytes; the rest are skipped.
   Commutative swaps (`fld a; fmul b` vs `fld b; fmul a`) show up too: same result, other operand order.
 - [`phantoms.py`](phantoms.py): phantom-declaration audit (a member declared on a class the original defines it on another class). Text evidence from address comments in include/ and src/, object evidence from reloccheck's resolution of undefined `?Name@Class@@` call targets; writes `analysis/phantom-findings.txt`, exit 1 on definite findings. `phantoms.py [--quiet] [--no-objs] [--no-write]`; run `match.py` first for the object evidence.
+- [`ehcheck.py`](ehcheck.py): compares the exception data of exact functions (unwind table, cleanup code, try blocks) with the original's; match.py does not see it. `ehcheck.py [--quiet] [--nonmatching]`.
+- [`localslots.py`](localslots.py): computes the stack slots of unused local objects from the names of the locals.
+- [`issues_refresh.py`](issues_refresh.py): updates the GitHub module issues from the markers in `src/`; a dry run unless `--apply` is given.
 - [`linkcheck.py`](linkcheck.py): whole-program link audit over all objects in build/obj (run `match.py` first; about 10 s): undefined symbols by group with original addresses, duplicates, inline copies that differ, data contents, vtable slots, original code no list covers, and the C++ initializer table against our objects. `--list GROUP[,GROUP]|all` prints members; `--with-data` counts what is left with the output of `mkdata.py` and `mkimplib.py`; `--link DIR` does that and runs LINK.EXE with /FORCE and a map file (the resulting `*.image` holds the game's data: never run it, delete it afterwards).
 - [`link.py`](link.py): links the whole program with the VC6 linker into `build/link/RallyTrophy.exe` (all objects, `mkdata.py`'s data, the import libraries, the resources from your own exe; never run it or commit it)
   and compares it with the original: header settings, imports, section sizes, functions at their address, function and initializer order, variables with two storages. `build/link/stubs.txt` lists every
@@ -138,7 +141,7 @@ They expect locally supplied game files and toolchain components; see
 - [`slotmap.py`](slotmap.py): stack-slot map of one function. Labels each of the original's
   `[esp+X]` slots with the source local that lands there in our build (from a `/FAs` listing),
   with reference counts on both sides, and flags locals in a different slot. Use it on
-  "frame/slot order differs" near misses together with the reference-count rule in NOTES.md.
+  "frame/slot order differs" near misses together with the reference-count rule in NOTES-log.md.
 - [`twins.py`](twins.py): whole-function twins. Ranks, for every NONMATCHING function, the most similar functions of
   the original exe by instruction shape (registers and numbers masked): a matched twin (`M`) is a worked example of
   the source form to port, a NONMATCHING twin (`N`) is a sibling the same fix should carry. `--diff A B` prints the
@@ -155,7 +158,7 @@ They expect locally supplied game files and toolchain components; see
   two contexts (0x41b270: matrix as a member in 1.00, a local in 1.01).
 - [`v100log.py`](v100log.py): 1.00 debug-log sites (calls to the 1.00 logger 0x470cf0) per 1.01 function, with
   status, file and format strings. 1.01 compiles the calls out, but the dead statements still change VC6's inlining;
-  restore them with `DEBUG_LOG(...)` from include/debug_log.h (analysis/NOTES.md, iteration 38).
+  restore them with `DEBUG_LOG(...)` from include/debug_log.h (analysis/NOTES-log.md, iteration 38).
 - [`triage.py`](triage.py): classify every NONMATCHING function by its first differences (size, order,
   registers, EH state) after a full `match.py` run; a full run rewrites `analysis/nonmatching-triage.md`.
   `original_size()` gives the original function size exactly as the matcher compares it.

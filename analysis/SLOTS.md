@@ -1,3 +1,5 @@
+Replaced: these rules were measured from outside. The rules read from the compiler are in [NOTES.md](NOTES.md), section 2.7.
+
 ## How VC6 assigns stack slots to locals (iteration 130 study, 2026-12-13)
 
 These results come from about 30 `cl /O2 /Oa /G6 /GX /FAs` runs covering about 260 synthetic probe functions

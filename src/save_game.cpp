@@ -307,7 +307,7 @@ fail:
 // FUNCTION: RALLYTROPHY 0x44deb0
 // The target deletes the file (dtor 0x4a4d90 + operator delete, no Close call) on bad headers; it Closes only on success.
 // Scope decides the stack layout: the size/read/close/delete/decrypt steps and the cipher share one block, and the
-// stats temp `tmp` is declared in the else block, so the stage==1 loop temp reuses the cipher's slot (NOTES.md).
+// stats temp `tmp` is declared in the else block, so the stage==1 loop temp reuses the cipher's slot (NOTES-log.md).
 // History: analysis/history/save_game.md
 int SaveGame::LoadRelay()
 {

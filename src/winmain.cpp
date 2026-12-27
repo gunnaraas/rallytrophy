@@ -1,6 +1,6 @@
 // The WinMain module (0x4a19f0..0x4a49b0, ctype pair 0x4a4a80). The static initialisers at 0x4a1760..0x4a19b0 are in
 // winmain_preinit.cpp, the unit at 0x4a4ae0 in winmain_init.c.
-// The symbol count before the setup dialog FUN_004a2440 has mattered for its bytes (NOTES.md "declared in rallytrophy.h"):
+// The symbol count before the setup dialog FUN_004a2440 has mattered for its bytes (NOTES-log.md "declared in rallytrophy.h"):
 // the globals stay `extern` in rallytrophy.h.
 #define _WIN32_DCOM // CoInitializeEx (before the first <windows.h>, as in rallytrophy.h)
 #include "race.h"

@@ -132,7 +132,7 @@ void AIDriver::ScanObstacles()
     }
 }
 
-// v *= k on all three components, including a zeroed y (the original's normalise-all-components form, NOTES.md: VC6 then keeps the y
+// v *= k on all three components, including a zeroed y (the original's normalise-all-components form, NOTES-log.md: VC6 then keeps the y
 // terms of later dot products).
 static inline void ScaleVec(Vec3& v, float k)
 {
@@ -389,7 +389,7 @@ void AIDriver::AvoidObstacles()
 // FUNCTION: RALLYTROPHY 0x4a0e60
 // The second parameter is unused (a Vec3* the caller passes). lat is normalised on all three components
 // (`lat.x *= inv; lat.y *= inv; lat.z *= inv;`), including the zeroed y: VC6 only folds lat.y * inv to 0 later, so the
-// y terms of the dot products below stay (NOTES.md, zero-fold). A plain full-vector scale, no steering.
+// y terms of the dot products below stay (NOTES-log.md, zero-fold). A plain full-vector scale, no steering.
 // History: analysis/history/ai_obstacles.md
 float AIDriver::ObstacleDistance(Obstacle* ob, Vec3* unused)
 {

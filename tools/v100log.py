@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Debug-log sites of the 1.00 build, per 1.01 function.
 1.00 calls a printf-style logger (0x470cf0) that the 1.01 build compiles out. The dead log statements still change
-VC6's inlining decisions in 1.01 (analysis/NOTES.md, iteration 38), so restoring them can fix STL inline/call
+VC6's inlining decisions in 1.01 (analysis/NOTES-log.md, iteration 38), so restoring them can fix STL inline/call
 differences and replace "inline budget" pads.
 usage: v100log.py              every 1.01 function where 1.01 dropped some of the 1.00 log calls: status, dropped/total,
                                format strings (calls that survive in 1.01, e.g. file_error's, are not restorable)

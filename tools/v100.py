@@ -12,7 +12,7 @@ usage: v100.py --build         classify every function -> build/v100.json (about
        v100.py --selftest      check three known function starts against build/v100.json
        v100.py --list          class of every NONMATCHING function
        v100.py 0xADDR...       normalised instruction diff 1.00 -> 1.01 of one function
-Why it matters: see analysis/NOTES.md, "Global-cause audit".
+Why it matters: see analysis/NOTES-log.md, "Global-cause audit".
 """
 import bisect
 import csv

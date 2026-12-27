@@ -8,8 +8,7 @@ Please read the project [README](README.md),
 
 ## Matching changes
 
-1. Check `analysis/PROGRESS.md` for current priorities and existing
-   work. Open an issue or draft PR early for a larger range so work does
+1. Check `analysis/LOOP.md` for what is left to do. Open an issue or draft PR early for a larger range so work does
    not overlap. (`analysis/COORDINATION.md` is a local, untracked board for
    agents sharing one checkout.)
 2. Use the original function address as its stable identifier. Put REA Evidence
