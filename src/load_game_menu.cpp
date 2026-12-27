@@ -241,9 +241,6 @@ int LoadGameMenu::Frame()
                 }
             }
         }
-#if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:
-        Slot3(0);
-#endif
         Draw(0);
         g_keyboardInput->ClearKeys();
         g_leftButtonPressed = 0;

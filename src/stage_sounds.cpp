@@ -96,10 +96,7 @@ Camera* Stage::FindCameraZone(const float* p)
 }
 
 // Vector with an empty destructor and the out-of-line operator- (0x414330); the live copies give the original its EH frame.
-// 2026-12-15 (iteration 230): TrkVec retired; AddPoint uses Vec3 (operator- 0x414330; `Vec3 pos(*(Vec3*)&body->m[12])` copies as ints like the original, the three-float constructor gives fld/fstp: 32 bytes differ). Exact:
-#if 0
-struct TrkVec { float x, y, z; ~TrkVec() {} TrkVec operator-(const TrkVec& o) const; };
-#endif
+// 2026-12-15 (iteration 230): TrkVec retired; AddPoint uses Vec3 (operator- 0x414330; `Vec3 pos(*(Vec3*)&body->m[12])` copies as ints like the original, the three-float constructor gives fld/fstp: 32 bytes differ). Exact.
 
 // Appends a track point at the body's current position once it is more than 10 units from the last one.
 // FUNCTION: RALLYTROPHY 0x4149d0
@@ -125,10 +122,7 @@ void Stage::AddPoint()
 }
 
 char g_resetStageNumberText[16];  // 0x5084e4: _itoa scratch buffer
-// 2026-12-15 (iteration 234): ResetRec is Stage's StE48 (same empty ctor / dtor, 0x48 bytes); old line:
-#if 0
-struct ResetRec { char b[0x48]; ResetRec() {} ~ResetRec() {} };   // ctor/dtor are the folded empty 0x402c90
-#endif
+// 2026-12-15 (iteration 234): ResetRec is Stage's StE48 (same empty ctor / dtor, 0x48 bytes).
 
 // FUNCTION: RALLYTROPHY 0x414b20
 // 2026-12-15 (iteration 234): Stage member (was StageResetLoader::LoadReset on raw offsets: 8 = name, 4 = stageCount, 0xa08 = arra08,
@@ -385,40 +379,7 @@ inline void PlaceCross(const float* ca, const float* cb, float* cresult)
 
 // 2026-12-24 (iteration 341): AddSplit's two plain locals (no destructor, so no unwind state); the gate's members are Vec3 now. Previous lines: commit 14e29c31.
 // 2026-12-25 (iteration 355): PlaceVec was the Vec3. Previous lines: commit de751bd2.
-// 2026-12-15 (iteration 237): PlaceVec and PlaceRec moved to include/stage.h (Stage::splits / arra08). Old text:
-#if 0
-struct PlaceVec {
-    float x, y, z;
-    void operator-=(const PlaceVec& v)
-    {
-        x -= v.x;
-        y -= v.y;
-        z -= v.z;
-    }
-    void operator*=(float k)
-    {
-        x = k * x;
-        y = k * y;
-        z = k * z;
-    }
-    float Length() const
-    {
-        float c = z, b = y, a = x;
-        return (float)sqrt(a * a + b * b + c * c);
-    }
-};
-
-// One 0x48-byte placed record: a segment from start to end, its frame and radius.
-struct PlaceRec {
-    PlaceVec start;                    // 0x00
-    PlaceVec end;                      // 0x0c
-    PlaceVec pos;                      // 0x18
-    PlaceVec side;                     // 0x24
-    PlaceVec dir;                      // 0x30
-    float length;                      // 0x3c
-    float radius, radius2;             // 0x40, 0x44
-};
-#endif
+// 2026-12-15 (iteration 237): PlaceVec and PlaceRec moved to include/stage.h (Stage::splits / arra08).
 
 // FUNCTION: RALLYTROPHY 0x4150b0
 // pd is declared after the scale; `double inv = 1.0f / len; rec->dir *= (float)inv;` places the store one gap later.
@@ -617,13 +578,7 @@ void Stage::UpdateAmbient(int dt)
 // The four 16-entry sound tables of the stage (0x2c bytes each) inside the header's unk1604 gap.
 // 2026-12-15 (iteration 199): StageSoundSlot and the four tables are members of StageSounds now (unk_414fe0.h);
 // the StageSoundTables view struct is gone.
-// 2026-12-15 (iteration 237): the tables are Stage's SampleHolder arrays (samples1608 / 18c8 / 1b88 / 1e48); old lines:
-#if 0
-#ifdef RT_LAYOUT_CHECKS
-typedef char StageSoundSlot_size_check[sizeof(StageSoundSlot) == 0x2c ? 1 : -1];
-typedef char StageSounds_brake_check[offsetof(StageSounds, brake) == 0x1e48 ? 1 : -1];
-#endif
-#endif
+// 2026-12-15 (iteration 237): the tables are Stage's SampleHolder arrays (samples1608 / 18c8 / 1b88 / 1e48).
 #ifdef RT_LAYOUT_CHECKS
 typedef char SampleHolder_size_check[sizeof(SampleHolder) == 0x2c ? 1 : -1];
 typedef char Stage_brake_check[offsetof(Stage, brakeSounds) == 0x1e48 ? 1 : -1];
@@ -678,17 +633,7 @@ extern void* __cdecl S10Alloc(int bytes);   // 0x4c1276
 extern void __cdecl S10Free(void* p);       // 0x4bd000
 
 
-// 2026-12-15 (iteration 234): NpfRec moved to include/stage.h (Stage::npfRecs). Old text:
-#if 0
-struct NpfRec {            // 0x2c bytes: 4 speech ids, two Vector3 at 0x14 and 0x20 (array through the EH iterators)
-    char id[4];
-    char pad4[0x10];
-    float pointA[3];       // 0x14
-    float pointB[3];       // 0x20
-    NpfRec() {}
-    ~NpfRec();             // 0x40b480
-};
-#endif
+// 2026-12-15 (iteration 234): NpfRec moved to include/stage.h (Stage::npfRecs).
 // 2026-12-24 (iteration 336): the size check is in include/surface_zone.h.
 // 2026-12-25 (iteration 355): SfxRec was the SfxRecord of Game::sfx. Previous lines: commit de751bd2.
 extern char g_stageNumberText[];   // _itoa scratch buffer [0x508440]

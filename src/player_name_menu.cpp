@@ -546,9 +546,6 @@ void PlayerNameMenu::BuildRects()
 // original: FUN_0043f400 (thiscall that reads only this->game; the by-value Color parameter gives EH state 0)
 void PlayerNameMenu::DrawTextCursor(RenderDevice* device, float x, float y, Color color)
 {
-#if 0 // 2026-12-16 (iteration 248): MenuGame is Game: the interim view cast is gone
-    void* material = ((Game*)m_game)->GetMenuItems(); // 2026-12-15 (iteration 241): interim view cast: MenuGame (m_game) is a view of the Game; was `(GameView*)`
-#endif
     void* material = m_game->GetMenuItems();
     Vec2 uv[4];
     Vec2 pos[4];

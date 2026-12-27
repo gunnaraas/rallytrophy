@@ -22,10 +22,7 @@ public:
     int Save(const char* name);                   // 0x4ac730: writes a .tga, nonzero on success (2026-12-15, iteration 245: was SaveImageTga / SessionObject::Save)
 
     // 2026-12-18 (iteration 268): Sub4abf30 is the Targa loader 0x4abf30, a thiscall member: Init1 calls it with the image in ecx and
-    // the file name pushed, edx untouched (a fastcall callee would take its second argument in edx). Old line:
-#if 0
-    void Sub4abf30(int a);
-#endif
+    // the file name pushed, edx untouched (a fastcall callee would take its second argument in edx).
     int LoadTga(const char* name);                // 0x4abf30: reads a .tga, 0 for an unsupported image type
     void Base();                                  // 0x48e660 (empty, folded)
     // 2026-12-24 (iteration 340): Init0, Init1, Create, Copy and Free were the constructors and the destructor; ConvertImageFormat was Convert.

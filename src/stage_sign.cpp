@@ -17,9 +17,6 @@
 // Prop-vs-cars physics step (0x40a850).
 #include "shared_tri_collector.h"
 
-#if 0 // 2026-12-19 (iteration 274): Step's sphere is the SceneSphere (centre + radius; its ScenePoint keeps the EH state). Old line:
-struct USph { float x, y, z, r; USph() {} ~USph() {} };
-#endif
 // 2026-12-23 (iteration 319): the UPod / UV3 / FUN_0040b0c0 stand-ins are retired (Step's vectors are Vec3, the call is Vec3::operator*).
 // Previous lines: commit 73a3db46.
 
@@ -81,10 +78,7 @@ static inline void ExtendAxis(const float& e, float& mn, float& mx)
 // Scales v by s (as in src/car_collision.cpp).
 // 2026-12-24 (iteration 335): Scale() is retired, Step uses Vec3::operator*=. Previous lines: commit e8b2e06c.
 
-// 2026-12-19 (iteration 272): SetFi is unused (U40A850Prop::Fn adds gravity with `c->force += g`). Old line:
-#if 0
-inline void SetFi(float* f, int x, float y, int z) { *(int*)&f[0] = x; f[1] = y; *(int*)&f[2] = z; }
-#endif
+// 2026-12-19 (iteration 272): SetFi is unused (U40A850Prop::Fn adds gravity with `c->force += g`).
 
 // FUNCTION: RALLYTROPHY 0x40a640
 // SYMBOL: _$E19
@@ -95,9 +89,6 @@ inline void SetFi(float* f, int x, float y, int z) { *(int*)&f[0] = x; f[1] = y;
 
 // Shared free list (vector at +0), reserved to 0x200 entries on first use; ctor 0x40b0f0.
 // Compiler-generated $E initialiser, atexit registration and guarded destructor.
-#if 0 // 2026-12-19 (iteration 274): the shared query is the TriCollector (include/unk_40a850.h). Old line:
-U40A850Query U40A850Pool::Shared;
-#endif
 TriCollector SharedTriCollector::Shared;
 
 // FUNCTION: RALLYTROPHY 0x40b0f0
@@ -106,19 +97,7 @@ TriCollector SharedTriCollector::Shared;
 // U40A850Query::U40A850Query in src/unk_40b0c0.cpp).
 
 // Inline free helpers pin their stores at source position (a flat store sinks below the EH-state store).
-// 2026-12-15 (iteration 240): on U40A7B0Owner's ScenePoint / SceneTransform (were XformVec / XformMat of SceneXform). Old text:
-#if 0
-static inline void SetX0(XformVec& v) { v.v[0] = 0; }
-static inline void SetZY(XformVec& v) { v.v[2] = 0; v.v[1] = 0; }
-static inline void Diag(XformMat& m) { m.m[0][0] = m.m[1][1] = m.m[2][2] = m.m[3][3] = 1.0f; }
-static inline void Rest(XformMat& m)
-{
-    m.m[0][3] = 0; m.m[0][2] = 0; m.m[0][1] = 0;
-    m.m[1][3] = 0; m.m[1][2] = 0; m.m[1][0] = 0;
-    m.m[2][3] = 0; m.m[2][1] = 0; m.m[2][0] = 0;
-    m.m[3][2] = 0; m.m[3][1] = 0; m.m[3][0] = 0;
-}
-#endif
+// 2026-12-15 (iteration 240): on U40A7B0Owner's ScenePoint / SceneTransform (were XformVec / XformMat of SceneXform).
 // 2026-12-25 (iteration 361): SetX0 / SetZY / Diag / Rest is gone, the constructor clears pos and calls SceneTransform::SetIdentity (same bytes). Previous lines: commit a957b479.
 
 // FUNCTION: RALLYTROPHY 0x40a680
@@ -222,26 +201,12 @@ void StageSign::Step(int dt)
         CarBody* a = body;
         Vec3 v0 = a->GetVelocity();
         Vec3 w0 = a->GetAngularVelocity();
-#if 0 // 2026-12-19 (iteration 274): the box is the holder's SceneBounds (U40A850Box retired, include/unk_40a850.h). Old lines:
-        U40A850Box* bx = (U40A850Box*)a->attach;
-        float* m = a->local.m;
-        Vec3 lo = *(Vec3*)bx->lo;
-        Vec3 hi = *(Vec3*)bx->hi;
-#endif
-#if 0 // 2026-12-20 (iteration 282): the body matrix as its SceneTransform (rows through SceneTransform::Row; bytes identical). Old line (f3876b9):
-        float* m = a->local.m;
-#endif
         ColHolder* bx = a->GetAttach();
         SceneTransform& m = a->local;
         Vec3 lo = bx->box.min;
         Vec3 hi = bx->box.max;
         lo.x -= 0.1f; lo.y -= 0.1f; lo.z -= 0.1f;
         hi.x += 0.1f; hi.y += 0.1f; hi.z += 0.1f;
-#if 0 // 2026-12-20 (iteration 282): the box axes are the matrix rows 0 / 1 / 2 (SceneTransform::Row). Old lines (f3876b9):
-        Vec3 ax = *(Vec3*)m;
-        Vec3 ay = *(Vec3*)(m + 4);
-        Vec3 az = *(Vec3*)(m + 8);
-#endif
         Vec3 ax = m.Row(0);
         Vec3 ay = m.Row(1);
         Vec3 az = m.Row(2);
@@ -255,9 +220,6 @@ void StageSign::Step(int dt)
         az[0] *= hi.z - lo.z;
         az[1] *= hi.z - lo.z;
         az[2] *= hi.z - lo.z;
-#if 0 // 2026-12-20 (iteration 282): m is the SceneTransform. Old line (f3876b9):
-        XformT(&mn.x, &lo.x, m, &a->position.x);
-#endif
         XformT(&mn.x, &lo.x, m.m, &a->GetPosition().x);
         mx = mn;
         ExtendAxis(ax.x, mn.x, mx.x);
@@ -277,40 +239,12 @@ void StageSign::Step(int dt)
         // fakematch: 2026-12-24 (iteration 338, replaces an older steered form; the parentheses mean nothing to a reader): one expression; the parentheses around x's square leave the entry. Previous lines: commit 4b5812f9.
         // Was: 2026-12-24 (iteration 335): x's square is a step of its own: it leaves one x87 copy entry, so that the scheduling window
         // ends between the load and the store of force.x below (comment above Step). Previous lines: commit e8b2e06c.
-#if 0 // 2026-12-17 (iteration 256, math-level sweep): sqrtf (one inline level) 1657 -> 1656 differing. Old line:
-        float rad = (float)sqrt(rq);
-#endif
         float rad = (float)sqrt((s.x * s.x) + s.z * s.z + s.y * s.y);
         s += mn;
-#if 0 // 2026-12-19 (iteration 274): the query is the TriCollector, the sphere the SceneSphere, the call Stage::CollectNearPoint. Old lines:
-        USph sp; sp.x = s.x; sp.y = s.y; sp.z = s.z; sp.r = rad;
-        U40A850Pool::Shared.v.Erase(U40A850Pool::Shared.v.begin(), U40A850Pool::Shared.v.end());
-        U40A850Stage* st = (U40A850Stage*)stage; // the Stage through the 0x4114c0 view (U40A850Query / USph, include/shared_tri_collector.h)
-        U40A850Pool::Shared.sphere = &sp;
-        U40A850Pool::Shared.maxX = mx.x;
-        U40A850Pool::Shared.minY = mn.y;
-        U40A850Pool::Shared.minZ = mn.z;
-        U40A850Pool::Shared.mode = 0x11;
-        U40A850Pool::Shared.minX = mn.x;
-        U40A850Pool::Shared.maxY = mx.y;
-        U40A850Pool::Shared.maxZ = mx.z;
-        st->Collect(&U40A850Pool::Shared, &sp.x);
-#endif
         SceneSphere sp; sp.center = s; sp.radius = rad;
         // 2026-12-23 (iteration 324): TriCollector::Reset (was hits.Erase(begin, end) here and the limit store after SetSphere). Previous lines: commit 56a4a7e1.
         SharedTriCollector::Shared.Reset();
         Stage* st = stage;
-#if 0 // 2026-12-22 (iteration 292): the box corners stored mn[0..2] then mx[0..2] (the original's store order: --resolve --hidden
-      // showed mn[0] / mx[0] swapped). Old lines (ed21027):
-        U40A850Pool::Shared.sphere = &sp;
-        U40A850Pool::Shared.mx[0] = mx.x;
-        U40A850Pool::Shared.mn[1] = mn.y;
-        U40A850Pool::Shared.mn[2] = mn.z;
-        U40A850Pool::Shared.limit = 0x11;
-        U40A850Pool::Shared.mn[0] = mn.x;
-        U40A850Pool::Shared.mx[1] = mx.y;
-        U40A850Pool::Shared.mx[2] = mx.z;
-#endif
         // 2026-12-22 (iteration 308): the query's setters, limit first as in Car::CollectNearbyGeometry (same score). Previous lines: commit a913c86d.
         SharedTriCollector::Shared.SetSphere(&sp);
         // 2026-12-22 (iteration 310): assigned here as in Car::CollectNearbyGeometry (through SetBox the second copy is an out-of-line call). Previous line: commit f0aa4e88.
@@ -322,17 +256,11 @@ void StageSign::Step(int dt)
         c->SetTimeStep((float)dt * 0.001f);
         // 2026-12-24 (iteration 335): the gravity vector is built with its y (was zero, then g.y assigned). Previous lines: commit e8b2e06c.
         Vec3 g(0.0f, c->Mass() * -14.715f, 0.0f);
-#if 0 // 2026-12-19 (iteration 272): the gravity add is the Vec3 operator+= (VC6 folds the zero x / z terms to the original's int self-copies). Old line:
-        SetFi(&c->force.x, *(int*)&c->force.x, c->force.y + g.y, *(int*)&c->force.z);
-#endif
         c->force += g;
         Vec3 dir = c->GetVelocity();
         float speedSq = dir.SquaredLength();
         if (speedSq > 0.1f) {
             dir *= 1.0f / dir.Length(); // 2026-12-24 (iteration 335): the member operator (was the free helper Scale).
-#if 0 // 2026-12-19 (iteration 273): k is StageSign::drag. Old line:
-            ScenePoint r = dir * -(speedSq * k); // ScenePoint operator* (0x40b0c0); Vec3 and ScenePoint are the original's one vector class
-#endif
             c->force += dir * -(speedSq * drag); // ScenePoint operator* (0x40b0c0); Vec3 and ScenePoint are the original's one vector class
         }
         c->Integrate();

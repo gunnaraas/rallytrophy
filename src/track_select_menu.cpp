@@ -196,13 +196,7 @@ static const float kSlideTime = 400.0f;  // 0x4e18b0
 // 2026-12-15 (iteration 222): kept: DrawDetails passes a Color (no copy constructor, so no temporary EH state);
 // TextRenderer::SetColor (include/race.h) takes ColorArg, whose copy constructor adds that state (DIFF 1184/1176).
 // Needs a TextRenderer::SetColor(Color) overload in the header.
-// 2026-12-15 (iteration 235): TF_Text retired: DrawDetails calls WrappedGlyphFont::SetColor(DWORD) (include/glyph_font.h). Old text:
-#if 0
-class TF_Text {
-public:
-    void SetColor(Color color);        // 0x4243b0
-};
-#endif
+// 2026-12-15 (iteration 235): TF_Text retired: DrawDetails calls WrappedGlyphFont::SetColor(DWORD) (include/glyph_font.h).
 
 // Float to int with the x87 default rounding (the same inline assembler as FloatToInt in car_tyre_smoke.h).
 inline int TF_FloatToInt(float f)
@@ -221,64 +215,16 @@ inline int TF_FloatToInt(float f)
 
 
 // ---- from group draft W7 ----
-#if 0
-// 2026-12-15 (iteration 222): the text renderer's own fields and methods come from TextRenderer (include/unk_481390.h);
-// TSG_Font below only adds the wrapping fields.
-struct TSG_Font_Old {
-    BYTE unk0[0x1c];
-    float scaleX;                      // 0x1c
-    float scaleY;                      // 0x20
-    BYTE unk24[8];
-    int lineHeight;                    // 0x2c
-    BYTE unk30[0x120 - 0x30];
-    DWORD color;                       // 0x120
-    BYTE unk124[0x130 - 0x124];
-    BYTE wrap;                         // 0x130
-    BYTE unk131[3];
-    float wrapY;                       // 0x134
-    float wrapW;                       // 0x138
-    void SetColor(DWORD c);           // 0x4243b0
-    void Print(RenderDevice* device, float x, float y, const char* text, int flags, float sx, float sy); // 0x4a97a0
-};
-#endif
 // 2026-12-15 (iteration 235): TSG_Font retired: wrap / wrapY / wrapW are WrappedGlyphFont::wrapping / wrapWidth / wrapLineHeight
-// (0x134 is the width PrintWrapped 0x4aa690 reads), and its SetColor(DWORD) is the font's DWORD overload. Old text:
-#if 0
-struct TSG_Font : TextRenderer {
-    // Still a phantom: the original takes the colour as a plain dword (no ColorArg copy constructor, DrawDescription
-    // 218/210 bytes with TextRenderer::SetColor(ColorArg)). Needs TextRenderer::SetColor(DWORD) in the header.
-    void SetColor(DWORD c);           // 0x4243b0
-    BYTE unk124[0x130 - 0x124];
-    BYTE wrap;                         // 0x130
-    BYTE unk131[3];
-    float wrapY;                       // 0x134
-    float wrapW;                       // 0x138
-};
-#endif
+// (0x134 is the width PrintWrapped 0x4aa690 reads), and its SetColor(DWORD) is the font's DWORD overload.
 
 // Rect/point/string helpers of the rallymenu.ini loader (same shapes as the soundmenu.ini loader in sound_menu.cpp).
 #include "hud_pair.h"
-#if 0   // 2026-12-15 (iteration 227): Pair / A_Rect of include/hud_pair.h
-struct TSG_Point {
-    TSG_Point(const TSG_Point& other);     // 0x424300
-    ~TSG_Point() {}
-    float x, y;
-};
-#endif
-#if 0   // 2026-12-15 (iteration 227): Pair / A_Rect of include/hud_pair.h
-class TSG_Rect {
-public:
-    TSG_Rect(TSG_Point topLeft, HudPoint bottomRight);   // 0x4390a0
-    float f[5];
-};
-#endif
 // 2026-12-25 (iteration 357): the tag lines of the retired std::string stand-ins are in analysis/history/track_select_menu.md.
 // 2026-12-24 (iteration 336): TSG_String is retired: the real std::string (include/hit_rects.h). Previous lines: commit f36ec135.
 // VC6 vector layout with each call/inline boundary pinned to the target loader.
 // 2026-12-24 (iteration 336): TSG_RectVector is retired: the real std::vector (include/hit_rects.h). Previous lines: commit f36ec135.
     // 2026-12-15 (iteration 222): retired: the rect adds go through the real std::vector<UIRect*>::push_back (0x4bc680).
-#if 0
-#endif
 #include "hit_rects.h"
 #include "game_options.h"
 #include "rec_pool.h"

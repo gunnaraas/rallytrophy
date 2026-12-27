@@ -174,13 +174,6 @@ void CarSelectMenu::Setup(Game* game)
 }
 
 // 2026-12-15 (iteration 225): CarTex retired: its ctor / Bind (0x4a8030 / 0x4a8350) are Texture::Texture / Texture::Upload (texture.h).
-#if 0
-struct CarTex {
-    BYTE pad[0x68];
-    CarTex(const char* name, int flags, int zero); // 0x4a8030
-    void Bind(int dev);                            // 0x4a8350
-};
-#endif
 // 2026-12-24 (iteration 346): SetQuad4 and the UiItem view (LoadCars was 1 byte off with the Sprite until every item was written through its member:
 // e->h1, carBookNo and carNo without locals, the wire photo through one pointer after its textures) were Sprite::SetColor and the Sprite. Previous lines: commit 0a468f49.
 static inline void SetItem(Sprite* sprite)
@@ -235,43 +228,7 @@ void CarSelectMenu::LoadCars()
 
         // 2026-12-17 (iteration 262): StageEntry's strings are real std::string members (include/unk_420490.h), so the fields are
         // assigned directly; was the S(f) cast view `*(std::string*)&e->f` of the StrT / OutStr / FullStr stand-ins. Bytes
-        // unchanged (all 22 functions of the file, StageEntry's constructor and destructor included). Old lines:
-#if 0
-#define S(f) (*(std::string*)&e->f)
-        S(s0) = ini.GetStr("Name");
-        S(s1) = ini.GetStr("FullName");
-        _itoa(ini.Find("Year"), buf, 10);
-        S(s2) = buf;
-        _itoa(ini.Find("EngineCyl"), buf, 10);
-        S(s3) = buf;
-        S(s3) += GetText(0x6f);
-        S(s3) += " ";
-        _itoa(ini.Find("EngineCC"), buf, 10);
-        S(s3) += buf;
-        S(s3) += GetText(0x70);
-        _itoa(ini.Find("Power"), buf, 10);
-        S(s4) = buf;
-        S(s4) += " ";
-        S(s4) += GetText(0x14);
-        if (ini.Find("Transmission") == 0) {
-            S(s5) = GetText(0x6d);
-        } else {
-            S(s5) = GetText(0x6e);
-        }
-        _itoa(ini.Find("Length"), buf, 10);
-        S(a) = buf;
-        S(a) += " mm";
-        _itoa(ini.Find("Width"), buf, 10);
-        S(b) = buf;
-        S(b) += " mm";
-        _itoa(ini.Find("Height"), buf, 10);
-        S(c) = buf;
-        S(c) += " mm";
-        _itoa(ini.Find("Weight"), buf, 10);
-        S(d) = buf;
-        S(d) += " Kg";
-#undef S
-#endif
+        // unchanged (all 22 functions of the file, StageEntry's constructor and destructor included).
         e->name = ini.GetString("Name");
         e->fullName = ini.GetString("FullName");
         _itoa(ini.GetInt("Year"), buf, 10);
@@ -721,12 +678,7 @@ int CarSelectMenu::Frame()
             float ib = text->scaleY;
             text->SetScaleX(ia * 0.85f);
             text->SetScaleY(ib * 0.85f);
-            // 2026-12-17 (iteration 262): entry->s1 is a real std::string: c_str() (the same `ptr ? ptr : _Nullstr()` code). Old lines:
-#if 0
-            if (avail) {
-                text->Print(DAT_0056b0ac, K576 * sx, K424 * sy, entry->s1.ptr ? entry->s1.ptr : NullStr::Get(), 0, 1.0f, 1.0f);
-            }
-#endif
+            // 2026-12-17 (iteration 262): entry->s1 is a real std::string: c_str() (the same `ptr ? ptr : _Nullstr()` code).
             if (avail) {
                 text->Print(g_renderDevice, kCarNameX * sx, kCarNameY * sy, entry->fullName.c_str(), 0, 1.0f, 1.0f);
             }
@@ -742,11 +694,7 @@ int CarSelectMenu::Frame()
             float sb = ib * 1.25f;
             for (r4 = 0; r4 < 4; r4++) {
                 // 2026-12-17 (iteration 262): the entry strings are real std::string members (the `(OutStr*)&entry->c` cast and the
-                // `ptr ? ptr : NullStr::Get()` reads below became c_str()); bytes unchanged. Old lines:
-#if 0
-                StrT* v;
-                OutStr* u;
-#endif
+                // `ptr ? ptr : NullStr::Get()` reads below became c_str()); bytes unchanged.
                 std::string* v;
                 std::string* u;
                 x = kInfoLeftX * sx;
@@ -756,9 +704,6 @@ int CarSelectMenu::Frame()
                 switch (r4) {
                 case 0: v = &entry->year; u = &entry->length; break;
                 case 1: v = &entry->engine; u = &entry->width; break;
-#if 0 // 2026-12-17 (iteration 262): old line
-                case 2: v = &entry->s4; u = (OutStr*)&entry->c; break;
-#endif
                 case 2: v = &entry->power; u = &entry->height; break;
                 case 3: v = &entry->transmission; u = &entry->weight; break;
                 }
@@ -766,11 +711,6 @@ int CarSelectMenu::Frame()
                 text2->SetScaleY(sb);
                 float y2 = kInfoLineStep * sy + y;
                 x = (kInfoIndent + kInfoLeftX) * sx;
-#if 0 // 2026-12-17 (iteration 262): old lines
-                text2->Print(DAT_0056b0ac, x, y2, v->ptr ? v->ptr : NullStr::Get(), 0, 1.0f, 1.0f);
-                x = (K25 + K798) * sx;
-                text2->Print(DAT_0056b0ac, x, y2, u->ptr ? u->ptr : NullStr::Get(), 0, 1.0f, 1.0f);
-#endif
                 text2->Print(g_renderDevice, x, y2, v->c_str(), 0, 1.0f, 1.0f);
                 x = (kInfoIndent + kInfoRightX) * sx;
                 text2->Print(g_renderDevice, x, y2, u->c_str(), 0, 1.0f, 1.0f);
@@ -839,20 +779,6 @@ int CarSelectMenu::Frame()
 #include <windows.h>
 #include <mmsystem.h>
 
-#if 0   // 2026-12-15 (iteration 227): Pair / A_Rect of include/hud_pair.h
-struct C_Point {
-    C_Point(const C_Point& other);     // 0x424300
-    ~C_Point() {}
-    float x, y;
-};
-#endif
-#if 0   // 2026-12-15 (iteration 227): Pair / A_Rect of include/hud_pair.h
-class C_Rect {
-public:
-    C_Rect(C_Point topLeft, HudPoint bottomRight);   // 0x4390a0
-    float f[5];
-};
-#endif
 // 2026-12-25 (iteration 357): the tag lines of the retired std::string stand-ins are in analysis/history/car_select_menu.md.
 // 2026-12-24 (iteration 336): C_String is retired: the real std::string (include/hit_rects.h). Previous lines: commit f36ec135.
 // 2026-12-24 (iteration 336): StageInsert / LLVec (unused) are retired. Previous lines: commit f36ec135.
@@ -1012,23 +938,7 @@ void CarSelectMenu::RefreshUnits()
         std::string path(dir);
         path += "/info.ini";
         ini.Load(path.c_str(), true, false, 0);
-        // 2026-12-17 (iteration 262): e->field is a real std::string (include/unk_420490.h); was the S(f) cast view. Old lines:
-#if 0
-#define S(f) (*(std::string*)&e->f)
-#define UNIT(field, key, metric, imperial, K)                  \
-        { v = ini.Find(key);                                  \
-        if (DAT_00501300[0] != 0) v = (int)((float)v * K);    \
-        _itoa(v, buf, 10);                             \
-        SetText(S(field), buf);                               \
-        if (DAT_00501300[0] != 0) { AddText(S(field), " "); AddText(S(field), GetText(imperial)); } \
-        else AddText(S(field), GetText(metric)); }
-        UNIT(a, "Length", 0x12, 0x13, 0.0393701f)
-        UNIT(b, "Width", 0x12, 0x13, 0.0393701f)
-        UNIT(c, "Height", 0x12, 0x13, 0.0393701f)
-        UNIT(d, "Weight", 0x10, 0x11, 2.2046225f)
-#undef UNIT
-#undef S
-#endif
+        // 2026-12-17 (iteration 262): e->field is a real std::string (include/unk_420490.h); was the S(f) cast view.
 #define UNIT(field, key, metric, imperial, K)                  \
         { v = ini.GetInt(key);                                  \
         if (g_options.imperialUnits != 0) v = (int)((float)v * K);    \

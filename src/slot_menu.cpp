@@ -30,22 +30,7 @@
 
 // ---- Group A ----
 // A 2D point whose copy constructor is out of line (0x424300).
-#if 0   // 2026-12-15 (iteration 227): Pair / A_Rect of include/hud_pair.h
-struct A_Point {
-    A_Point() {}
-    A_Point(const A_Point& other);     // 0x424300
-    ~A_Point() {}
-    float x, y;
-};
-#endif
 // The HUD rectangle as BuildRects calls it: constructor 0x4390a0 out of line.
-#if 0   // 2026-12-15 (iteration 227): Pair / A_Rect of include/hud_pair.h
-class A_Rect {
-public:
-    A_Rect(A_Point topLeft, HudPoint bottomRight);   // 0x4390a0
-    float f[5];
-};
-#endif
 
 // Layout constants of the 1024x768 design space (kept as named constants: the original does not fold them).
 // 2026-12-24 (iteration 345): the constants of this file in the order the original has them in .rdata (0x4e19d4..0x4e19f8). Previous lines: commit e4b59d99.
@@ -121,7 +106,7 @@ int SlotMenu::Run(Game* game)
 // ---- Group C: Frame ----
 // 2026-12-24 (iteration 341): C_Device was the RenderDevice (m_textInput, m_charCount). Previous lines: commit 14e29c31.
 // The game object's confirmation dialog (0x436250), and the profile object at +0x2dcc.
-// 2026-12-15 (iteration 204): C_Game is gone: Game::FUN_00436250 (include/unk_4303e0.h); the old text follows.
+// 2026-12-15 (iteration 204): C_Game is gone: Game::FUN_00436250 (include/unk_4303e0.h).
 // class C_Game : public MenuGame {
 // public:
 //     int FUN_00436250(MenuScreen* screen);
@@ -337,9 +322,6 @@ int SlotMenu::Frame()
                 }
             }
         }
-#if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:
-        Slot3(0);
-#endif
         Draw(0);
         g_keyboardInput->ClearKeys();
         SetLeftPressed(0);

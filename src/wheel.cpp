@@ -264,14 +264,7 @@ void Wheel::UpdateForces()
     slipAngle = 0.0f;
     lonSlipSpeed = 0.0f;
     latSlipSpeed = 0.0f;
-#if 0 // 2026-12-17 (iteration 257): the load test reads the bits through FloatBits (its by-value parameter home is the original's [ebp-0x24] store and `mov ecx,edx` copy). Old lines:
-    int ld;
-    if (active != 0 && (ld = *(const int*)&load) > *(const int*)&kMinLoad) {
-#endif
     if (active != 0 && FloatBits(Load()) > *(const int*)&kMinLoad) {
-#if 0 // 2026-12-17 (iteration 257): contact is declared after localPos (ehcheck: the original's EH state 2 is localPos at -0xc0, state 3 contact at -0x98). Old line:
-        Vec3 lat, lon, contact;
-#endif
         Vec3 lat, lon;
 
         // Contact point and its velocity in world space.
@@ -296,9 +289,6 @@ void Wheel::UpdateForces()
         if (LengthSq(lon) < kMinLengthSq) {
             lon = forwardW;
         } else {
-#if 0 // 2026-12-17 (iteration 256, math-level sweep): back to (float)sqrt at the seven sqrtf sites (iteration 43 had sqrtf): 3532 -> 3536 B (orig 3573), 2870 -> 2845 differing. Old line:
-            float inv = 1.0f / sqrtf(lon.y * lon.y + lon.z * lon.z + lx2);
-#endif
             float lonLen2 = lon.z * lon.z + lon.y * lon.y + lon.x * lon.x;
             float inv = 1.0f / sqrtf(lonLen2);
             lon.x = inv * lon.x;
@@ -310,9 +300,6 @@ void Wheel::UpdateForces()
         if (latLen2 < kMinLengthSq) {
             lat = local.Row(1) * body->local;
         } else {
-#if 0 // 2026-12-17 (iteration 256, math-level sweep): back to (float)sqrt at the seven sqrtf sites (iteration 43 had sqrtf): 3532 -> 3536 B (orig 3573), 2870 -> 2845 differing. Old line:
-            float inv = 1.0f / sqrtf(latLen2);
-#endif
             float inv = 1.0f / sqrtf(latLen2);
             lat.x = inv * lat.x;
             lat.y = inv * lat.y;
@@ -325,9 +312,6 @@ void Wheel::UpdateForces()
         if (!(c < 1.0f)) {
             c = 1.0f;
         }
-#if 0 // 2026-12-17 (iteration 256, math-level sweep): back to (float)sqrt at the seven sqrtf sites (iteration 43 had sqrtf): 3532 -> 3536 B (orig 3573), 2870 -> 2845 differing. Old line:
-        float camber = sqrtf(1.0f - c * c);
-#endif
         float camber = sqrtf(1.0f - c * c);
         if (Dot(axleW, normal) > 0.0f) {
             camber = -camber;
@@ -410,9 +394,6 @@ void Wheel::UpdateForces()
         fy = Load() * S->pneumaticTrail * fy * frictionLat;
 
         // Combined slip, friction circle.
-#if 0 // 2026-12-17 (iteration 256, math-level sweep): back to (float)sqrt at the seven sqrtf sites (iteration 43 had sqrtf): 3532 -> 3536 B (orig 3573), 2870 -> 2845 differing. Old line:
-        float comb = sqrtf(latSlip * latSlip + slipRatioN * slipRatioN);
-#endif
         float comb = sqrtf(latSlip * latSlip + slipRatioN * slipRatioN);
         combinedSlip = comb;
         float blend;
@@ -422,9 +403,6 @@ void Wheel::UpdateForces()
             blend = (float)((ratio + 1.0f) * 0.5f - (0.5f - ratio * 0.5f) * cos(comb * 0.5f));
         }
         float g = Pacejka(comb, 0.714f, 1.4f, 1.0f, -0.2f);
-#if 0 // 2026-12-17 (iteration 256, math-level sweep): back to (float)sqrt at the seven sqrtf sites (iteration 43 had sqrtf): 3532 -> 3536 B (orig 3573), 2870 -> 2845 differing. Old line:
-        float h = sqrtf(blend * blend * slipTan * slipTan + slipRatio * slipRatio);
-#endif
         float h = sqrtf(blend * blend * slipTan * slipTan + slipRatio * slipRatio);
         if (h < 0.001f) {
             h = 0.001f;
@@ -436,9 +414,6 @@ void Wheel::UpdateForces()
         if ((*(int*)&latForce & 0x80000000) != 0) {
             latForce = 0.0f;
         } else {
-#if 0 // 2026-12-17 (iteration 256, math-level sweep): back to (float)sqrt at the seven sqrtf sites (iteration 43 had sqrtf): 3532 -> 3536 B (orig 3573), 2870 -> 2845 differing. Old line:
-            latN = sqrtf(rest);
-#endif
             latForce = sqrtf(latForce);
         }
         if (!(alpha < 0.0f)) {
@@ -460,9 +435,6 @@ void Wheel::UpdateForces()
         ffCentering = (Load() * invFfCenteringLoad) * ffCentering * frictionLat;
         ffFriction = roughness * invFfFrictionLoad * Load() * frictionLon;
         dragForce.z = (float)fabs(sin(alpha) * latForce) * S->inducedDrag;
-#if 0 // 2026-12-17 (iteration 257): sign test through FloatBits like the load test (the original's [ebp-0x44] home and `mov eax,edx` copy, now exact). Old line:
-        if ((*(int*)&spin & 0x80000000) != 0) {
-#endif
         if ((FloatBits(spin) & 0x80000000) != 0) {
             dragForce.z = -dragForce.z;
         }
@@ -478,21 +450,6 @@ void Wheel::UpdateForces()
                 Vec3 slip, dir;
                 slip = latVel * lat;
                 slip += slipSpeed0 * lon;
-#if 0 // 2026-12-17 (iteration 257): length and scaling through the file-local Normalize (the original holds inv until after the z store and
-      // loads dir.y/dir.z before multiplying, as the inline helper does). Old lines:
-                float lq = slip.z * slip.z; lq = slip.y * slip.y + lq; lq = slip.x * slip.x + lq;
-                dir = slip;
-#if 0 // 2026-12-17 (iteration 256, math-level sweep): back to (float)sqrt at the seven sqrtf sites (iteration 43 had sqrtf): 3532 -> 3536 B (orig 3573), 2870 -> 2845 differing. Old line:
-                float len = sqrtf(lq);
-#endif
-                float len = (float)sqrt(lq);
-                if (len > 0.00001f) {
-                    float inv = 1.0f / len;
-                    dir.x *= inv;
-                    dir.y *= inv;
-                    dir.z *= inv;
-                }
-#endif
                 float len = NormalizeTo(dir, slip);
                 Vec3 r, axis, tmp;
                 r = contact - body->centre;
@@ -518,17 +475,6 @@ void Wheel::UpdateForces()
         tireForce.z = lonForce;
         Vec3 F;
         Combine(F, lat, latForce, lon, lonForce);
-#if 0 // 2026-12-17 (iteration 257): the body force/torque update is WheelAddForceAt (arm is the helper's local, so it shares the original's
-      // -0xcc slot with the call temporaries and tmp; frame 0xf0 -> 0xe4 as the original). Old lines:
-        Vec3 arm;
-        body->force[0] = F.x + body->force[0];
-        body->force[1] = F.y + body->force[1];
-        body->force[2] = F.z + body->force[2];
-        arm.x = contact.x - body->centre[0];
-        arm.y = contact.y - body->centre[1];
-        arm.z = contact.z - body->centre[2];
-        WheelAddTorque(body->torque, CrossProduct(F, arm));
-#endif
         WheelAddForceAt(body, F, contact);
         rollingResistance = Load() * S->rollingResistance;
     } else {

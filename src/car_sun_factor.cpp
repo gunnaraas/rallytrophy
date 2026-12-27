@@ -11,13 +11,6 @@
 #include "triangle_math.h"
 
 // 2026-12-15 (iteration 211): the SunCar view is gone, Car::body is the CarBody (world matrix at +0x60, boxC at +0xb8).
-#if 0
-// The Car as SunFactor sees it: the body at +0x24 (second matrix at +0x60, reference point at +0xb8).
-struct SunCar {
-    BYTE unk0[0x24];
-    BYTE* body;                        // 0x24
-};
-#endif
 
 
 // Transforms *point by *matrix (row vectors, translation at +0x30) into *result.
@@ -63,10 +56,7 @@ struct SunCar {
     __asm fstp dword ptr [eax+8] \
     __asm fstp dword ptr [eax+4]
 
-// 2026-12-15 (iteration 224): SunMesh (include/unk_45dac0.h) holds the parts vector; this view of it is gone:
-#if 0
-struct SunMeshV { BYTE unk0[0x30]; std::vector<SunPart*> parts; };
-#endif
+// 2026-12-15 (iteration 224): SunMesh (include/unk_45dac0.h) holds the parts vector; this view of it is gone.
 // False when p is more than r below the centre c, or outside the vertical cylinder of radius r around it.
 static inline bool SphereHit(const Vec3& c, float r, const Vec3& p)
 {
@@ -82,10 +72,7 @@ static inline bool SphereHit(const Vec3& c, float r, const Vec3& p)
 // The sphere test reads cx/cy/cz through one centre pointer in inline SphereHit; `Vec3 cand(p); cand.y -= t;`.
 // 2026-12-15 (iteration 224): hit is copied field-wise (fakematch, see the copy).
 // History: analysis/history/car_sun_factor.md
-// 2026-12-18 (iteration 266): the parameter is the DrawContext (RaceMode::DrawShadows -> Car::UpdateLighting). Old line:
-#if 0
-float Car::SunFactor(void* models)
-#endif
+// 2026-12-18 (iteration 266): the parameter is the DrawContext (RaceMode::DrawShadows -> Car::UpdateLighting).
 // 2026-12-24 (iteration 346): exact on the real classes: the roots of type 1 are ModelObjects; the triangle records are walked by one pointer and read
 // through it everywhere, and the hit point is a plain Vec3 assignment. Every spelling tried around that is exact too (sum in steps or at once, nested
 // tests or `continue`). The views SunTri, SunVertex, SunPart, SunMesh, SunMeshList, SunModel and SunModels (include/unk_45dac0.h) are gone; so are the

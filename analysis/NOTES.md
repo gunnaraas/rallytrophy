@@ -12865,3 +12865,7 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - SetTint in stage.cpp keeps `__forceinline`: as plain inline 776 bytes of Stage::InitEnvironment change.
 - Judged natural although the bytes depend on them: references to array elements or long paths used two or three times, operands of inline assembly, one-use locals that hold a value.
 - Normal link: 2060 functions in the original's order; the runtime part is 16 bytes short again (the effect described in linking.md, iteration 358), so 10.41 % of the bytes stand at their address and 98.35 % are right anywhere (24.52 % and 98.62 % before).
+
+## Cleanup (2026-12-27)
+
+- The `#if 0` blocks are gone from src and include: 923 blocks, 8,502 lines of replaced text. The last commit that has them is d9bfddc1. Comments that only pointed at such a block ("Old lines:") are shortened. No live code line changed.

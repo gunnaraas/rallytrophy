@@ -51,62 +51,13 @@ class ReplayFiles;                     // include/replay_files.h
 // read Game members (scale, unk139890, video, background), and every member of the view sits at Game's offset (slots 0x2008, save
 // 0x2dcc, replayStore 0x2dd0, rankText 0x1390bc, text 0x1390c4 = Game::smallText, flags 0x1390f8, the four SoundSource members from
 // 0x139224 0x70 apart); its other methods were already declared on Game. The screens keep the MenuGame name for the game they are
-// set up with; the TUs that read its members include unk_4303e0.h. The view follows in `#if 0`.
+// set up with; the TUs that read its members include unk_4303e0.h.
 // 2026-12-24 (iteration 348): the screens say Game now; the typedef MenuGame is gone. Previous lines: commit 136fa465.
-#if 0
-class MenuGame {
-public:
-    void Update();                     // 0x432c00: per-frame update
-    void UpdateVideo();                // 0x432a10: advance the background video
-    void RenderVideo();               // 0x432a40: draw the background video frame (if one is loaded)
-    void DrawVideo(int flag);          // 0x432a60
-    HudPoint* GetScale();              // 0x4329e0: sets and returns the (1, 1) pair at +0x1390cc
-    void DrawLineBox(float a, float b); // 0x435de0
-    void DrawLineLoadSave(float a, float b); // 0x435f50
-    void DrawMenuFrame(int a, int b, int c, int d, int e, float f); // 0x435b60 (on DAT_0056b0c8)
-    void DrawCursor(HudPoint position); // 0x435430: draw the cursor at a point
-    // 2026-12-15 (iteration 206 merge): stand-in: the body is Game::FUN_00437770; this MenuGame declaration (carried over from the old
-    // file-local MenuGame in unk_4856e0.cpp) names no function of its own. Lead: call it through Game once unk_4856e0.cpp includes unk_4303e0.h.
-    // 2026-12-15 (iteration 241): its one caller (src/unk_4856e0.cpp) calls Game::FUN_00437770 now (that TU includes unk_4303e0.h). Old line:
-#if 0
-    int FUN_00437770(int a);           // 0x437770: second confirmation dialog (Game::FUN_00437770; ConfirmDialog 0x437220 is on GameView)
-#endif
-    SlotMenu* GetSlotMenu() { return (SlotMenu*)slotMenu; }
-    BYTE unk0[0x2008];
-    BYTE slotMenu[0x2dcc - 0x2008];    // 0x2008: SlotMenu (Game::slots)
-    SaveGame* save;                    // 0x2dcc: the 0x614-byte save object
-    // 2026-12-15 (iteration 206): was `ReplayStore* replayStore;          // 0x2dd0: the 0x70-byte replay store`
-    ReplayFiles* replayStore;          // 0x2dd0: the 0x70-byte replay store
-    BYTE unk2dd4[0x1390bc - 0x2dd4];
-    // 2026-12-15 (iteration 235): the font members here and the Draw* text parameters below were TextRenderer* (the same class,
-    // WrappedGlyphFont, include/glyph_font.h).
-    WrappedGlyphFont* rankText;        // 0x1390bc: ranking / name text
-    BYTE unk1390c0[4];
-    // 2026-12-15: the Game ctor (0x430cf0) creates 0x1390c4 from fonts/mpFont32 (GameView / Game call it smallText) and
-    // 0x1390c8 from mpfont32ariel; the menu screens' `text` is the mpFont32 one. A union with smallText and a named
-    // 0x1390c8 member flipped SaveGame::LoadSlot (0x44d6a0), so the name stays `text` here.
-    WrappedGlyphFont* text;            // 0x1390c4
-    BYTE unk1390c8[0x1390f8 - 0x1390c8];
-    Sprite* flags;                     // 0x1390f8: the flag sheet
-    // The sound sources start at +0x139224 with a stride of 0x70: [0] move, [1] select, [2] back, [3] limit.
-    void Play(int index) { ((GameSound*)((BYTE*)this + 0x139224 + index * 0x70))->FUN_0049b730(); }
-};
-#endif
 
 class SpriteCell;                      // include/player_name_menu.h
 
 // 2026-12-15 (iteration 227): HitPoint is Pair (0x424300) of include/hud_pair.h.
 #include "hud_pair.h"
-#if 0
-#ifndef HITPOINT_DEFINED
-#define HITPOINT_DEFINED
-class HitPoint {
-public:
-    HitPoint(const HudPoint& other);   // 0x424300
-    float x, y;
-};
-#endif
-#endif
 
 // Menu screen base class (0x20 bytes; ctor 0x4381c0, dtor 0x438210, vtable 0x4e16dc, 17 derived screens). Only the
 // members and helpers the SoundMenu reads are named.
@@ -116,9 +67,6 @@ public:
     virtual ~MenuScreen();             // 0x438210 (deleting form 0x4381f0)
     virtual void Setup(Game* game) = 0;  // slot 1
     virtual void Release() = 0;        // slot 2
-#if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:
-    virtual void Slot3(int unused) = 0; // slot 3 (ret 4)
-#endif
     virtual void Draw(int unused) = 0; // slot 3 (ret 4)
     void AdjustVolume(int* value, int delta); // 0x438be0: add delta, clamp to 0..100, play a sound
     void Toggle(int* value, int delta); // 0x438ca0
@@ -137,9 +85,6 @@ public:
     void DeleteItemRects();               // 0x438d00: clear and delete the item rectangles
     void DrawSelector(WrappedGlyphFont* text, std::string* value, float x, float y, float w, int selected, int current,
                       int lo, int hi); // 0x438dc0 (ret 0x24): value centred between the two arrows
-#if 0
-    int HitTest(HitPoint position, int first, int last); // 0x438f90
-#endif
     int HitTest(Vec2 position, int first, int last); // 0x438f90
     void Begin(Game* game) { m_state = 1; m_game = game; }
     // 2026-12-24 (iteration 348): name ours; inferred from GameScreen11A4::LoadLayout: ten calls of a member around UIRect::Disable, with no other accessor in
@@ -158,9 +103,6 @@ public:
     virtual ~SoundMenu();              // 0x450f90 (deleting form 0x450f70)
     virtual void Setup(Game* game); // 0x451040
     virtual void Release();            // 0x43ff80 (folded with the other screens' copies)
-#if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:
-    virtual void Slot3(int unused);    // 0x4414c0 (folded)
-#endif
     virtual void Draw(int unused) {}    // 0x4414c0 (folded)
     int Run(Game* game, NetRace* net); // 0x451430
     int Frame();                       // 0x451460

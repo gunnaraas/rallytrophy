@@ -45,7 +45,7 @@ struct ParentMatrix : public SceneTransform {
 };
 
 // 2026-12-19 (iteration 276): fakematch: the CityLight's store groups as inline helpers (the inline-helper lever), as the
-// exact constructor had them through the Point3 / CullSphere members of the old view (include/unk_46eec0.h `#if 0`). Measured
+// exact constructor had them through the Point3 / CullSphere members of the old view. Measured
 // on SceneNode: plain stores, Vec3::operator=, SceneBounds::SetOriginSphere (an out-of-line Vec3 assignment here) or a helper
 // on the SceneBounds alone move the y store of the position copy or the first flags store (2-38 B); the culling helper needs
 // the centre as its own reference (the old CullSphere sub-object began at the centre, 0xb8), the translation copy reads the
@@ -126,15 +126,6 @@ CityLight::~CityLight()
 {
 }
 
-#if 0 // 2026-12-22 (iteration 293): no user left (Render scales U in place). Old lines (commit 9d51646):
-inline void ScaleVec(Vec3& v, float k)
-{
-    v.x = k * v.x;
-    v.y = v.y * k;
-    v.z = v.z * k;
-}
-#endif
-
 // 2026-12-22 (iteration 310): scales R and U in Render (`R.x *= (s = size)` left an x87 copy entry in the scheduling window for each).
 
 inline float Dot(const Vec3& a, const Vec3& b)
@@ -144,15 +135,6 @@ inline float Dot(const Vec3& a, const Vec3& b)
 
 // 2026-12-22 (iteration 293): the length summed x, z, y as statements (the original's order and association in Render's normalise;
 // the squared sum is the exact sibling 0x4a0420's `float sq = dir.x * dir.x; sq += dir.z * dir.z; sq += dir.y * dir.y;`, src/ai_obstacles.cpp).
-#if 0 // 2026-12-22 (iteration 294): no user left (Render's normalise takes the sqrt of SquaredLengthXZY). Old lines (commit c36370d):
-inline float LengthXZY(const Vec3& v)
-{
-    float sq = v.x * v.x;
-    sq += v.z * v.z;
-    sq += v.y * v.y;
-    return (float)sqrt(sq);
-}
-#endif
 
 // 2026-12-22 (iteration 294): the squared length in the spelling of the exact sibling Car::PhysicsStep 0x45bc20 (src/unk_45ad10.cpp,
 // W5_LengthSqN: x and z squared into locals, then y * y + (x + z)); the same sum, (x + z) + y, as LengthXZY above (x87check: 0 regrouped).
@@ -166,10 +148,7 @@ inline float SquaredLengthXZY(const Vec3& v)
 
 // Rotated texture coordinates of the flare quad: the unit square turned by (c, s) about its centre.
 // 2026-12-19 (iteration 275): ms by const reference: both calls pass the same caller variable, so `0.5f - ms` is one
-// expression (one CSE temp, one slot: the original's [ebp-0x38] in both calls). Old line:
-#if 0
-inline void FlareUV(EffectVertex* v, float c, const float& s, float ms)
-#endif
+// expression (one CSE temp, one slot: the original's [ebp-0x38] in both calls).
 inline void FlareUV(SceneVertex* v, float c, const float& s, const float& ms)
 {
     v[0].u = 0.5f - c - s;
@@ -197,22 +176,6 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
 {
     Vec3 d;
     // 2026-12-19 (iteration 276): Position() / Forward() are the SceneNode world translation / row 2 (were the view's position / axis).
-#if 0 // old lines (previous commit bed2c18):
-    d.x = position.x;
-    d.y = position.y;
-    d.z = position.z;
-#endif
-#if 0 // 2026-12-22 (iteration 293): d is built and tested through Vec3 operations, so its fields are first named at the normalise
-      // (NOTES "Iteration 293 (VC6 x87 operand order)"). Old lines (commit 9d51646):
-    d.x = Position().x;
-    d.y = Position().y;
-    d.z = Position().z;
-    d -= camera->world.translation();
-    float nearF = camera->nearPlane;
-    if (d.x * camera->Forward().x + d.y * camera->Forward().y + d.z * camera->Forward().z <= nearF) {
-        return;
-    }
-#endif
     d = Position();
     d -= camera->world.translation();
     float nearF = camera->nearPlane;
@@ -221,38 +184,12 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
     }
     const float* m = device->GetViewMatrix();
     // 2026-12-19 (iteration 276): Position() / Forward() are the SceneNode world translation / row 2 (were the view's position / axis).
-#if 0 // old lines (previous commit bed2c18):
-    float depth = ViewDepth(m, *(Vec3*)&position) - size;
-#endif
     float depth = ViewDepth(m, Position()) - size;
     float n = camera->nearPlane;
     if (*(int*)&depth <= *(int*)&n) {
         depth = n;
     }
-#if 0 // 2026-12-18 (iteration 263): ls was a one-use temp. Old lines:
-    float ls = (d.x * d.x + d.z * d.z) + d.y * d.y;
-    float inv = 1.0f / (float)sqrt(ls);
-#endif
-#if 0 // 2026-12-19 (iteration 275): the squared length as statements, the spelling of the exact sibling 0x4a0420
-      // (src/unk_49fee0.cpp: `float sq = dir.x * dir.x; sq += dir.z * dir.z; sq += dir.y * dir.y;`); it loads x, z, y as
-      // the original. Old line:
-    float inv = 1.0f / (float)sqrt((d.x * d.x + d.z * d.z) + d.y * d.y);
-#endif
-#if 0 // 2026-12-22 (iteration 293): the normalise in the exact sibling Car::PhysicsStep 0x45bc20's spelling (src/unk_45ad10.cpp,
-      // `vel.x *= (inv = 1.0f / ..); vel.y = vel.y * inv; vel.z = vel.z * inv;`) over LengthXZY(d). Old lines (commit 9d51646):
-    float sq = d.x * d.x;
-    sq += d.z * d.z;
-    sq += d.y * d.y;
-    float inv = 1.0f / (float)sqrt(sq);
-    d.x = inv * d.x;
-    d.y = d.y * inv;
-    d.z = d.z * inv;
-#endif
     float inv;
-#if 0 // 2026-12-22 (iteration 294): the normalise line of the exact sibling Car::PhysicsStep 0x45bc20 (`vel.x *= (inv = 1.0f / (float)sqrt(
-      // W5_LengthSqN(vel)));`): the sq sum's faddp now sits after the quad constructor's last push as in the original. Old line (commit c36370d):
-    d.x *= (inv = 1.0f / LengthXZY(d));
-#endif
     // 2026-12-22 (iteration 309): sqrtf, and Dot(Forward(), -d) at the flare test below (together 68 -> 48 differing, 1767 B; neither
     // alone). Previous lines: commit ce65cf7e.
     // fakematch: 2026-12-25 (iteration 361, untagged until now): the assignment inside the product; `inv = ..; d *= inv` gives 20 differing bytes.
@@ -261,18 +198,10 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
     d.z = d.z * inv;
     SceneVertex quad[4];
     // 2026-12-19 (iteration 276): Position() / Forward() are the SceneNode world translation / row 2 (were the view's position / axis).
-#if 0 // old lines (previous commit bed2c18):
-    Vec3 c = *(Vec3*)&position;
-#endif
     Vec3 c = Position();
     c -= d * 1.0f;
     for (int i = 0; i < 4; i++) {
         // 2026-12-19 (iteration 276): Position() / Forward() are the SceneNode world translation / row 2 (were the view's position / axis).
-#if 0 // old lines (previous commit bed2c18):
-        quad[i].normal.x = axis.x;
-        quad[i].normal.y = axis.y;
-        quad[i].normal.z = axis.z;
-#endif
         quad[i].normal = Forward();
         quad[i].v2 = quad[i].u2 = 0;
         quad[i].position = c;
@@ -282,24 +211,8 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
     quad[1].u = quad[2].u = quad[2].v = quad[3].v = 1.0f;
     // 2026-12-15 (iteration 236): interim view: the axes as direct Vec3 members of the camera (CameraAxes, include/view_object.h: with
     // camera->Right() / Up() 1209 instead of 1208 differing bytes); was `camera->right` / `camera->up` of the retired Camera field view.
-#if 0 // 2026-12-20 (iteration 283): the camera's own row accessors (Camera::Right / Up, SceneTransform::Row); CameraAxes is retired.
-      // Old lines (6fad110):
-    Vec3 R = ((CameraAxes*)camera)->right;
-    Vec3 U = ((CameraAxes*)camera)->up;
-#endif
     Vec3 R = camera->Right();
     Vec3 U = camera->Up();
-#if 0 // 2026-12-22 (iteration 293): the scale in the same spelling as the normalise above (Car::PhysicsStep 0x45bc20's). Old lines
-      // (commit 9d51646):
-    float s = size;
-    R.x = s * R.x;
-    R.y *= s;
-    R.z *= s;
-#endif
-#if 0 // 2026-12-22 (iteration 293): U scaled in the same spelling as R (its own `size` read, held on the x87 stack as in the original).
-      // Old line (commit 9d51646):
-    ScaleVec(U, size);
-#endif
     // 2026-12-22 (iteration 310): both through ScaleVec. Previous lines: commit 5acfd786.
     // 2026-12-24 (iteration 337): Vec3::operator*= (ScaleVec is gone). Previous lines: commit f36ec135.
     R *= size;
@@ -314,13 +227,6 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
     quad[3].position -= U;
     device->DrawQuad(quad, glow, depth);
     // 2026-12-19 (iteration 276): Position() / Forward() are the SceneNode world translation / row 2 (were the view's position / axis).
-#if 0 // old lines (previous commit bed2c18):
-    float f = Dot(*(Vec3*)&axis, -d);
-#endif
-#if 0 // 2026-12-22 (iteration 294): the arguments in the order of the exact sibling CarLight::Render 0x46ea20 (`float t = Dot(-v, Forward());`,
-      // src/car_light.cpp): the x term now loads the -d temporary first as in the original. Old line (commit c36370d):
-    float f = Dot(Forward(), -d);
-#endif
     // 2026-12-22 (iteration 310): CarLight's argument order again.
     float f = Dot(-d, Forward());
     if (*(unsigned*)&f & 0x80000000) {
@@ -333,17 +239,6 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
     }
     float e = exponent;
     float a = (float)pow(f, e) * scale + bias;
-#if 0 // 2026-12-22 (iteration 294): a clamped as f is (the same two tests), then one return below 0.001: in the original a < 0 jumps
-      // straight to that return's cleanup block (VC6 threads the stored 0 into the 0.001 test), not to the function end; the same
-      // behaviour (a < 0 and a <= 0.001 return, a > 1 becomes 1). The block below was nested under this if, one level deeper.
-      // Old lines (commit c36370d):
-    if (*(int*)&a >= 0) {
-        if (*(int*)&a > 0x3f800000) {
-            a = 1.0f;
-        } else if (a <= 0.001f) {
-        return;
-        }
-#endif
     if (*(int*)&a < 0) {
         a = 0;
     } else if (*(int*)&a > 0x3f800000) {
@@ -353,20 +248,11 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
         return;
     }
         // 2026-12-19 (iteration 276): Position() / Forward() are the SceneNode world translation / row 2 (were the view's position / axis).
-#if 0 // old lines (previous commit bed2c18):
-        c = *(Vec3*)&position;
-#endif
     c = Position();
     int v = FloatToInt(a * 255.0f) & 0xff;
     DWORD col = (v << 8) | v;
     col = col | (col << 16);
     for (int j = 0; j < 4; j++) {
-#if 0 // 2026-12-22 (iteration 294): the centre copied as one Vec3 (operator=): the loop's corner fld now follows the x store as in
-      // the original. Old lines (commit c36370d):
-        quad[j].position.x = c.x;
-        quad[j].position.y = c.y;
-        quad[j].position.z = c.z;
-#endif
         quad[j].position = c;
         quad[j].position += corner[j];
     }
@@ -377,9 +263,6 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
     float rightAngle = (d.z * camera->Right().z + d.y * camera->Right().y + d.x * camera->Right().x) * 0.7f;
     float upAngle = (d.z * camera->Up().z + d.y * camera->Up().y + d.x * camera->Up().x) * 0.7f;
     float ang = (rightAngle + upAngle) * 3.1415927f;
-#if 0 // 2026-12-17 (iteration 256, math-level sweep): cosf 1208 -> 1204 differing. Old line:
-        float cs = (float)cos(ang) * 0.5f;
-#endif
     // 2026-12-22 (iteration 308): cos in the spelling of sin below (82 -> 68 differing, 1767 B). Previous line (`float cs = cosf(ang) * 0.5f;`):
     // commit a913c86d.
     float cs = (float)cos(ang) * 0.5f;
@@ -387,10 +270,6 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
     float nsn = -sn;
     FlareUV(quad, cs, sn, nsn);
     device->DrawQuad(quad, flare, depth);
-#if 0 // 2026-12-19 (iteration 275): the second flare turns the other way through the same two variables (the original
-      // spills -sn twice before the first DrawQuad: A = the new sn, B = nsn, and negates B for the second call). Old line:
-        FlareUV(quad, cs, -sn, -nsn);
-#endif
     sn = -sn;
     nsn = -nsn;
     FlareUV(quad, cs, sn, nsn);

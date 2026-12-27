@@ -46,10 +46,7 @@ extern BYTE g_shadowLutR[256];         // 0x5619f8
 extern BYTE g_shadowLutG[256];         // 0x5618f8
 extern BYTE g_shadowLutB[256];         // 0x5617f8
 
-// 2026-12-15 (iteration 224): operator*(float, const Vec3&) 0x420430 is declared once, in include/vec3.h. Old line:
-#if 0
-Vec3 operator*(float k, const Vec3& v); // 0x420430 (cdecl, hidden return pointer)
-#endif
+// 2026-12-15 (iteration 224): operator*(float, const Vec3&) 0x420430 is declared once, in include/vec3.h.
 
 // A clear colour passed by value to the renderer (empty ctor/dtor: gives its users an EH state).
 // 2026-12-24 (iteration 341): ShadowColor is ColorF. Previous lines: commit 14e29c31.
@@ -75,92 +72,11 @@ struct ShadowMesh;
 // 2026-12-15 (iteration 226): the caster is a ModelObject (include/model_object.h: SceneNode, mesh list at +0x124, triangle cache at +0x128),
 // its mesh list nodes are MeshNode, its meshes MeshChunk (material at +0, SceneVertex array, WORD index triples, lightState at +0x24, 0x38 bytes),
 // the material's kind1c is the old ShadowMeshInfo::type and the face table is MeshTriangleCache::records (TriangleRecord per triangle). The
-// partial classes ShadowCaster / ShadowMesh / ShadowMeshInfo / ShadowMeshNode / ShadowMeshList / ShadowFaceTable / ShadowFace follow, disabled
+// partial classes ShadowCaster / ShadowMesh / ShadowMeshInfo / ShadowMeshNode / ShadowMeshList / ShadowFaceTable / ShadowFace are gone
 // (ShadowCaster is now only the light class of include/unk_4ba440.h). ShadowMeshNodeRaw stays as the raw view RasteriseObject reads.
 // 2026-12-17 (iteration 251): ShadowMeshNodeRaw is retired too (no users since RasteriseObject reads the typed MeshNode, iteration 250).
-#if 0
-// A face record of the caster: normal, bounding sphere (0x20 bytes).
-struct ShadowFace {
-    float nx, ny, nz;                  // 0x00
-    float unkc;                        // 0x0c
-    float cx, cy, cz;                  // 0x10: sphere centre
-    float radius;                      // 0x1c
-};
-
-// A mesh of the caster (the Mesh layout of snow_fall.h with the caster's vertex type): vertex and
-// triangle-index arrays.
-struct ShadowMeshInfo {
-    BYTE unk0[0x1c];
-    int type;                          // 0x1c: 1 = drawn into the shadow
-};
-struct ShadowMesh {
-    ShadowMeshInfo* info;              // 0x00
-    CasterVertex* vertices;            // 0x04
-    WORD* indices;                     // 0x08: 3 WORDs per triangle
-    WORD vertexCount;                  // 0x0c
-    WORD faceCount;                    // 0x0e: triangles
-    BYTE unk10[0x24 - 0x10];
-    int unk24;                         // 0x24: cleared while the mesh is drawn into the shadow
-    BYTE unk28[0x38 - 0x28];
-};
-
-// A node of the caster's mesh list (linked through +0x6c; 0x4a6800 returns the node of an index).
-struct ShadowMeshNode {
-    BYTE unk0[0x30];
-    std::vector<ShadowMesh*> meshes;   // 0x30 (first at 0x34, last at 0x38)
-    BYTE unk40[0x6c - 0x40];
-    ShadowMeshNode* next;              // 0x6c
-};
-// The same node seen through the raw mesh vector pointers (RasteriseObject reads it this way; the
-// std::vector accessors of ShadowMeshNode compile differently there).
-struct ShadowMeshNodeRaw {
-    BYTE unk0[0x34];
-    ShadowMesh** begin;                // 0x34
-    ShadowMesh** end;                  // 0x38
-    unsigned Size() const { return begin ? end - begin : 0; }
-};
-class ShadowMeshList {
-public:
-    ShadowMeshNode* At(int index);     // 0x4a6800 (thiscall; the list head is the first member)
-    ShadowMeshNode* head;
-};
-struct ShadowFaceTable {
-    BYTE unk0[4];
-    ShadowFace** faces;                // 0x04: one face array per mesh
-};
-
-// An object that casts a shadow (a car, a Stage scene object; also the "lead" object the module is
-// handed the camera as): position, world matrix, bounding sphere, mesh list and face table.
-class ShadowCaster {
-public:
-    int IsCurrent();                   // 0x4b3030: [this+0x10] == DAT_00502470
-    BYTE unk0[4];
-    int type;                          // 0x04
-    BYTE unk8[4];
-    BYTE flags;                        // 0x0c: bit 2 = visible
-    BYTE unkd[0x14 - 0xd];
-    Vec3 position;                     // 0x14
-    BYTE unk20[0x60 - 0x20];
-    ViewMat world;                     // 0x60
-    BYTE unka0[0xb8 - 0xa0];
-    Vec3 center;                       // 0xb8
-    float radius;                      // 0xc4
-    BYTE unkc8[0x124 - 0xc8];
-    ShadowMeshList meshList;           // 0x124
-    ShadowFaceTable* faceTable;        // 0x128
-};
-
-#endif
 // 2026-12-17 (iteration 251): retired: RasteriseObject reads the typed MeshNode since iteration 250 and nothing else used this
-// raw view of the mesh list node. Old definition:
-#if 0
-struct ShadowMeshNodeRaw {
-    BYTE unk0[0x34];
-    MeshChunk** begin;                 // 0x34
-    MeshChunk** end;                   // 0x38
-    unsigned Size() const { return begin ? end - begin : 0; }
-};
-#endif
+// raw view of the mesh list node.
 
 // The shadow plane state written by Prepare (0x470940) and read by the back ends and ProjectMeshes
 // (original statics at 0x509500-0x5096f8).
@@ -223,10 +139,7 @@ extern SceneTransform g_shadowLightToObject;  // 0x509580
 extern ProjVertex g_proj[0x4000];      // 0x5096f8
 
 // 2026-12-15 (iteration 237): the base is SceneNode (EffectBase was its stand-in): unk8 is SceneNode::id, flags 0x0c is SceneNode::flags,
-// flagsCC 0xcc is boundsA.flags. Old line:
-#if 0
-class ParallelShadow : public EffectBase {
-#endif
+// flagsCC 0xcc is boundsA.flags.
 class ParallelShadow : public SceneNode {
 public:
     ParallelShadow();                  // 0x4703c0
@@ -234,21 +147,9 @@ public:
     void Create(RenderDevice* device, int size); // 0x470610: allocate the shadow texture (hardware target or system memory)
     virtual void Render(RenderDevice* device, Camera* camera); // 0x4708e0 (slot 5)
     // 2026-12-19 (iteration 272): the fourth parameter is the lead caster (Car::DrawCar passes the car body or its caster copy; Prepare
-    // hands it on to RenderToTexture / RasteriseSoftware as their lead), not a camera. Old line:
-#if 0
-    void Prepare(RenderDevice* device, void* unused, DrawContext* context, Camera* camera, int unused2); // 0x470940
-#endif
+    // hands it on to RenderToTexture / RasteriseSoftware as their lead), not a camera.
     void Prepare(RenderDevice* device, void* unused, DrawContext* context, ModelObject* lead, int unused2); // 0x470940
-    // 2026-12-15 (iteration 226): the casters are ModelObjects (the partial ShadowCaster class is gone); old lines:
-#if 0
-    void RasteriseSoftware(ShadowCaster* lead);   // 0x471650: software back end
-    void RenderToTexture(ShadowCaster* lead);     // 0x4717e0: hardware back end
-    void ProjectMeshes(ShadowCaster* caster);     // 0x471ab0
-    void RasteriseObject(ShadowCaster* obj);      // 0x4721b0
-    void DrawCaster(ShadowCaster* caster);        // 0x472bb0
-    void SetCaster(ShadowCaster* caster, int index); // 0x472c40
-    ShadowCaster* casters[4];          // 0x124
-#endif
+    // 2026-12-15 (iteration 226): the casters are ModelObjects (the partial ShadowCaster class is gone).
     void RasteriseSoftware(ModelObject* lead);   // 0x471650: software back end
     void RenderToTexture(ModelObject* lead);     // 0x4717e0: hardware back end
     void ProjectMeshes(ModelObject* caster);     // 0x471ab0
@@ -257,21 +158,10 @@ public:
     void SetLightMatrix(const float* m);          // 0x472c20
     void SetCaster(ModelObject* caster, int index); // 0x472c40
 
-#if 0 // 2026-12-15 (iteration 237): SceneNode members (id, flags, boundsA.flags)
-    BYTE unk4[4];                      // 0x04
-    int unk8;                          // 0x08: 1
-    BYTE flags;                        // 0x0c: bit 0 set by the constructor and Update
-    BYTE unkd[0xcc - 0xd];
-    BYTE flagsCC;                      // 0xcc: engine base flags (low two bits cleared by the constructor)
-    BYTE unkcd[0x124 - 0xcd];
-#endif
     ModelObject* casters[4];           // 0x124
     Sprite shadowMaterial;             // 0x134: the shadow texture ("ParallelShadow") as a material
     VidImage* surface;            // 0x208: locked system texture (software back end)
     Texture* sysTexture;               // 0x20c: system-memory texture ("sys")
-#if 0 // 2026-12-15 (iteration 233): ViewMat is SceneTransform
-    ViewMat lightMatrix;               // 0x210: SetLightMatrix copy (rows right/up/forward)
-#endif
     SceneTransform lightMatrix;               // 0x210: SetLightMatrix copy (rows right/up/forward)
     MeshChunk* mesh;                        // 0x250
     int format;                        // 0x254: texture format 1..6, 7
@@ -280,9 +170,6 @@ public:
     BYTE ready;                        // 0x32d: Create succeeded
     BYTE unk32e[2];
 
-#if 0 // 2026-12-20 (iteration 281): the rows through SceneTransform::Row (include/scene_object.h). Old lines:
-    Vec3& LightRow(int i) { return *(Vec3*)&lightMatrix.m[i * 4]; } // rows right/up/forward (row 2 = light direction)
-#endif
     Vec3& LightRow(int i) { return lightMatrix.Row(i); } // rows right/up/forward (row 2 = light direction)
 };
 

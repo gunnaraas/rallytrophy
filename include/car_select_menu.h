@@ -11,27 +11,11 @@
 // 2026-12-24 (iteration 346): F3 (a local vector struct nothing used) removed. Previous lines: commit 0a468f49.
 
 // 2026-12-19 (iteration 275): BodyAxis is the CarBody (include/unk_41b9e0.h): axis = CarBody::angVel (0x1d8), pos =
-// CarBody::centre (0x224); 0x4204f0 is CarBody::PointVel (src/unk_420490.cpp). Old text:
-#if 0
-// Body fields read by 0x4204f0 (same object as BodyObject of race.h).
-struct BodyAxis {
-    BYTE unk0[0x1d8];
-    ScenePoint axis;                           // 0x1d8
-    BYTE unk1e4[0x224 - 0x1e4];
-    ScenePoint pos;                            // 0x224
-    ScenePoint PointVel(const ScenePoint& point); // 0x4204f0
-};
-#endif
+// CarBody::centre (0x224); 0x4204f0 is CarBody::PointVel (src/unk_420490.cpp).
 
 
 // 2026-12-15 (iteration 227): Pair is include/hud_pair.h (the point with the out-of-line copy, floats x / y).
 #include "hud_pair.h"
-#if 0
-struct Pair {                          // 0x424300: copy two dwords
-    DWORD a, b;
-    Pair* Assign(const Pair* o);
-};
-#endif
 
 // 2026-12-24 (iteration 340): the title and the four labels are std::string (their stand-ins StrT and InlStr: commit 14e29c31).
 
@@ -47,24 +31,7 @@ struct Pair {                          // 0x424300: copy two dwords
 // textures, then the holder itself (`delete` runs the out-of-line sprite destructor 0x4a86d0).
 // 2026-12-20 (iteration 278): retired: the holders are the Sprite (include/sprite.h; `new` 0xd4 bytes with ctor 0x4a8580, dtor
 // 0x4a86d0), Holder1::a / Holder2::a is Sprite::texture, Holder2::b Sprite::texture2 (both Texture: its virtual destructor is the
-// `push 1; call [edx]` Poly stood for). Old text:
-#if 0
-class Poly {
-public:
-    virtual ~Poly();
-};
-class Holder1 {
-public:
-    ~Holder1();                        // 0x4a86d0
-    Poly* a;
-};
-class Holder2 {
-public:
-    ~Holder2();                        // 0x4a86d0
-    Poly* a;
-    Poly* b;
-};
-#endif
+// `push 1; call [edx]` Poly stood for).
 
 #include "menu_point.h"
 // One stage entry (0xa8 bytes; ctor 0x421a80, dtor 0x421b80), elements of StageScreen::entries.
@@ -75,25 +42,14 @@ public:
     ~CarMenuEntry();                     // 0x421b80
     // 2026-12-17 (iteration 262): the ten strings are real std::string members (were the StrT / OutStr / FullStr stand-ins, read
     // through `*(std::string*)&e->f` casts in StageScreen::LoadCars / RefreshUnits); every function of src/unk_420490.cpp keeps its
-    // bytes (StageEntry's constructor 0x421a80 and destructor 0x421b80 included). Old lines:
-#if 0
-    StrT s0, s1, s2, s3, s4, s5;       // 0x00..0x50
-    OutStr a;                          // 0x60
-    OutStr b;                          // 0x70
-    FullStr c;                         // 0x80
-    OutStr d;                          // 0x90
-#endif
+    // bytes (StageEntry's constructor 0x421a80 and destructor 0x421b80 included).
     std::string name, fullName, year, engine, power, transmission; // 0x00..0x50
     std::string length;                // 0x60
     std::string width;                 // 0x70
     std::string height;                // 0x80
     std::string weight;                // 0x90
     // 2026-12-20 (iteration 278): the two photos are Sprites (InfoPhotoWire / InfoPhotoFull and carbook.tga, built in LoadCars and
-    // selected with RenderDevice::vf35 in DrawPhoto / DrawBook). Old lines:
-#if 0
-    Holder2* h0;                       // 0xa0
-    Holder1* h1;                       // 0xa4
-#endif
+    // selected with RenderDevice::vf35 in DrawPhoto / DrawBook).
     Sprite* photo;                     // 0xa0: InfoPhotoWire.tga (texture2 InfoPhotoFull.tga)
     Sprite* book;                      // 0xa4: carbook.tga
 };
@@ -106,14 +62,7 @@ public:
     virtual ~CarSelectMenu();             // 0x420730 (deleting form 0x420710)
     virtual void Setup(Game* game);
     virtual void Release();             // 0x421d00: release the stage entries and the item rectangles
-#if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:
-    virtual void Slot3(int unused);
-#endif
     virtual void Draw(int unused) {}
-#if 0 // 2026-12-16 (iteration 246): Start ends in a tail call to Layout (`call 0x421fa0; pop esi; pop ebp; ret 0xc`), so it returns Layout()'s result;
-      // Game::FUN_00433bc0 / RunNetworkGame pass the game, the player index and the network race (0 in the single-player front end)
-    void Start(DWORD game, int a, int b); // 0x421e30: build the car list, then lay it out
-#endif
     int Run(Game* game, int index, NetRace* race);   // 0x421e30: build the car list, then lay it out; -1 on back (Frame's result)
     int Frame();                       // 0x421fa0: 1 once a car is chosen, -1 on back/quit
     int IsOddCar(int car);              // 0x4242a0 (reads only its stack argument)
@@ -138,11 +87,7 @@ public:
     struct { int car; int available; } cars[32]; // 0x12c: car id and availability flag
 
     int automaticGears;                // 0x22c: index into pair[] (two-valued option of the chosen car)
-    // 2026-12-20 (iteration 278): Sprites (see StageEntry::h0). Old lines:
-#if 0
-    Holder1* carBookNo;                // 0x230: carbook_no.tga item
-    Holder1* carNo;                    // 0x234: car_no.tga item
-#endif
+    // 2026-12-20 (iteration 278): Sprites (see StageEntry::h0).
     Sprite* carBookNo;                 // 0x230: carbook_no.tga item
     Sprite* carNo;                     // 0x234: car_no.tga item
     // 2026-12-16 (iteration 246): was `int unk238;` (Start's player index; Layout prints "%s %i: %s" with it)

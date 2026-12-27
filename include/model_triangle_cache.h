@@ -33,9 +33,6 @@ struct MeshNode : public MeshModel {
 struct TriangleRecord {
     Vec3 normal;                       // 0x00: unit face normal
     float offset;                      // 0x0c: plane offset
-#if 0 // 2026-12-19 (iteration 274): the SceneSphere (TriangleCircumcircle retired, include/scene_object.h). Old line:
-    TriangleCircumcircle circle;       // 0x10: centre and radius of the circumcircle
-#endif
     SceneSphere circle;                // 0x10: centre and radius of the circumcircle (SceneSphere::SetTriple)
     TriangleRecord() {}
     ~TriangleRecord() {}
@@ -46,26 +43,7 @@ struct MeshTriangleCache {
     std::vector<TriangleRecord*> records;
 };
 
-// 2026-12-15 (iteration 217): ModelObject moved to include/model_object.h (CarBody, include/unk_41b9e0.h, derives from it). Old text:
-#if 0
-class ModelObject : public SceneNode {
-public:
-    ModelObject();                                   // 0x4a6890
-    ModelObject(const ModelObject* source);          // 0x4a6910: copy of a model-file part
-    ModelObject(ModelObject* source, const MeshMaterial* material, float size); // 0x4a6ac0: glow copy
-    virtual ~ModelObject();                          // 0x4a6cb0 (scalar deleting dtor 0x4a68f0)
-    void RebuildTriangleCache();                     // 0x4a6d30
-    void UpdateBoundsFromMesh();                     // 0x4a6dc0
-    void CopyModel(const ModelObject* source);       // 0x4a7560
-    int GetLightState();                             // 0x4b3050 (SceneNode)
-    void Draw(RenderDevice* device, Camera* camera); // 0x4a73d0
-    void SetBaked(int baked);                        // 0x4a75a0
-    int CheckTriangles();                            // 0x4a7920
-    void TintVertices(const float* rgb);             // 0x4a7b80
-    MeshList meshes;                                 // 0x124
-    MeshTriangleCache* triangleCache;                // 0x128
-};
-#endif
+// 2026-12-15 (iteration 217): ModelObject moved to include/model_object.h (CarBody, include/unk_41b9e0.h, derives from it).
 #include "model_object.h"
 
 #endif

@@ -32,40 +32,19 @@
 
 // 2026-12-15 (iteration 235): 0x4243b0 is the font's colour setter, not a MenuScreen8DC method: every caller passes a font
 // (Game's font pointers; its body stores the argb at WrappedGlyphFont::color 0x120) and no code calls SetValue120. The copy
-// here is the one the linker kept for the folded SetColor overloads (include/glyph_font.h). Old text:
-#if 0
-// The int at +0x120 of the screen (inside the label array in the header; its use is not known).
-struct MenuScreen8DCValueView {
-    BYTE unk0[0x120];
-    int value;                         // 0x120
-};
-#ifdef RT_LAYOUT_CHECKS
-typedef char MenuScreen8DCValueView_check[offsetof(MenuScreen8DCValueView, value) == 0x120 ? 1 : -1];
-#endif
-
-void MenuScreen8DC::SetValue120(int v)
-{
-    ((MenuScreen8DCValueView*)this)->value = v;
-}
-#endif
+// here is the one the linker kept for the folded SetColor overloads (include/glyph_font.h).
 
 // 0x4243b0, WrappedGlyphFont::SetColor(ColorArg), is an inline member of include/glyph_font.h; its marker is in race_mode.cpp, which emits it.
 
 // FUNCTION: RALLYTROPHY 0x4243c0
 // 2026-12-19 (iteration 275): MouseInput::GetPosition (its callers load ecx = DAT_0056b0c0: a thiscall member, declared in
 // rallytrophy.h); the cursor 0x57ba00 is MouseInput's static cursor (declared in src/input_mouse.cpp's TU only, see there; its
-// first float is DAT_0057ba00). Old text below the function.
+// first float is DAT_0057ba00).
 // 2026-12-24 (iteration 343): the cursor itself, include/mouse_cursor.h. Previous lines: commit 34835ac4.
 Vec2* MouseInput::GetPosition()
 {
     return &MouseState::cursor;
 }
-#if 0
-HudPoint* __stdcall GetMousePosition()
-{
-    return (HudPoint*)&DAT_0057ba00;
-}
-#endif
 
 // FUNCTION: RALLYTROPHY 0x424410
 ControlMenu::ControlMenu()
@@ -144,20 +123,6 @@ int ControlMenu::Run(Game* game, NetRace* net)
 // config vector.
 // A 2D point whose copy constructor is out of line (0x424300) and whose destructor is empty.
 #include "hud_pair.h"
-#if 0   // 2026-12-15 (iteration 227): Pair / A_Rect of include/hud_pair.h
-struct C_Point {
-    C_Point(const C_Point& other);     // 0x424300
-    ~C_Point() {}
-    float x, y;
-};
-#endif
-#if 0   // 2026-12-15 (iteration 227): Pair / A_Rect of include/hud_pair.h
-class C_Rect {
-public:
-    C_Rect(C_Point topLeft, HudPoint bottomRight);   // 0x4390a0
-    float f[5];
-};
-#endif
 // A std::string (same layout) whose _Grow (0x402980) and _Eos (0x402960) stay out of line, as in the original.
 // 2026-12-24 (iteration 336): C_String is retired: the real std::string (include/hit_rects.h). Previous lines: commit f36ec135.
 // std::vector<UIRect*> (same layout) whose insert(pos, 1, x) stays an out-of-line call for the first four rectangles:

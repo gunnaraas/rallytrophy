@@ -322,17 +322,7 @@ ParallelShadow::~ParallelShadow()
     delete shadowMaterial.texture;
 }
 
-// 2026-12-18 (iteration 264): the colour setter is the shared Sprite::SetColor (include/sprite.h). Old text:
-#if 0
-// A Sprite colour (r, g, b, a) set through float arguments, as the engine's inline setter would.
-static inline void SetColour(float* c, float r, float g, float b, float a)
-{
-    c[0] = r;
-    c[1] = g;
-    c[2] = b;
-    c[3] = a;
-}
-#endif
+// 2026-12-18 (iteration 264): the colour setter is the shared Sprite::SetColor (include/sprite.h).
 
 // original: FUN_00470610
 // FUNCTION: RALLYTROPHY 0x470610
@@ -414,9 +404,6 @@ void ParallelShadow::Render(RenderDevice* device, Camera* camera)
 
 struct Quad4 { float a, b, c, d; };
 // 2026-12-19 (iteration 272): row `row` of a node's world matrix (right, up, forward), the shape of Camera::Right / Up / Forward.
-#if 0 // 2026-12-20 (iteration 281): SceneTransform::Row (include/scene_object.h) is this accessor; Prepare reads lead->world.Row(n). Old line:
-static inline Vec3& WorldRow(ModelObject* node, int row) { return *(Vec3*)&node->world.m[row * 4]; }
-#endif
 
 // 2026-12-23 (iteration 331): inline in this file (was an ordinary function in src/unk_472c90.cpp, commit 76852f8d): the original expands it in
 // the tail of Prepare and calls it at the other two places, and its copy at 0x472c90 stands after this file's initialiser pair
@@ -497,10 +484,7 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         }
         // 2026-12-20 (iteration 278): explicit parentheses keep the original's association (c.x * n.x + c.z * n.z) + c.y * n.y; written
         // without them VC6 re-associates the chain to (z + y) + x (a different rounding; match.py and insdiff mask the global operands, so
-        // only the resolved listing shows it). The same holds for the six translation sums below and two sums in ProjectMeshes. Old line:
-#if 0
-        DAT_0050950c = c.x * DAT_00509500.x + c.z * DAT_00509500.z + c.y * DAT_00509500.y;
-#endif
+        // only the resolved listing shows it). The same holds for the six translation sums below and two sums in ProjectMeshes.
         // 2026-12-23 (iteration 317): plane 0 and the translation sums through DotXZY (199 -> 167 differing) (previous lines: commit ee7ce195).
         g_shadowPlanes[0].d = DotXZY(g_shadowPlanes[0].normal, c);
 
@@ -552,17 +536,7 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         g_shadowView.forward = LightRow(2);
         g_shadowView.position = g_shadowCentre;
         // 2026-12-20 (iteration 278): the zero column as one chained assignment (stores m[11], m[7], m[3], the original's order, as
-        // SceneTransform::Identity writes its rows) and the translation sums with the original's association (see the plane-0 sum). Old lines:
-#if 0
-        DAT_00509680.m[3] = 0.0f;
-        DAT_00509680.m[7] = 0.0f;
-        DAT_00509680.m[11] = 0.0f;
-        DAT_00509680.m[15] = 1.0f;
-        DAT_00509640.SetInverseOf(DAT_00509680);
-        DAT_00509640.m[12] = -(DAT_00509680.m[12] * DAT_00509680.m[0] + DAT_00509680.m[14] * DAT_00509680.m[2] + DAT_00509680.m[13] * DAT_00509680.m[1]);
-        DAT_00509640.m[13] = -(DAT_00509680.m[12] * DAT_00509680.m[4] + DAT_00509680.m[14] * DAT_00509680.m[6] + DAT_00509680.m[13] * DAT_00509680.m[5]);
-        DAT_00509640.m[14] = -(DAT_00509680.m[12] * DAT_00509680.m[8] + DAT_00509680.m[14] * DAT_00509680.m[10] + DAT_00509680.m[13] * DAT_00509680.m[9]);
-#endif
+        // SceneTransform::Identity writes its rows) and the translation sums with the original's association (see the plane-0 sum).
         SetAffineColumn(g_shadowView);
         SetInverse(g_shadowViewInverse, g_shadowView);
         g_shadowObjectToLight.Multiply(&lead->world, &g_shadowViewInverse);
@@ -594,12 +568,7 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         g_shadowAxes.u = g_shadowAxisX * g_shadowScaleX;
         g_shadowAxes.v = g_shadowAxisY * g_shadowScaleY;
 
-        // 2026-12-18 (iteration 266): the context's scene roots (were `views`, ViewManager*). Old lines:
-#if 0
-        int n = context->views.m_count;
-        for (int v = 0; v < n; v++) {
-            ModelObject* o = (ModelObject*)context->views.m_data[v];
-#endif
+        // 2026-12-18 (iteration 266): the context's scene roots (were `views`, ViewManager*).
         // 2026-12-24 (iteration 340): no local for the count (identical code, one symbol less; previous lines: commit 14e29c31).
         for (int v = 0; v < context->roots.m_count; v++) {
             ModelObject* o = (ModelObject*)context->roots.m_data[v];
@@ -656,32 +625,7 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         // 2026-12-20 (iteration 278): the light matrix's last column / translation and its inverse written row by row (the zero column
         // chained as above): VC6 then stores every integer word in the original's order. The translation sums keep the original's
         // association (x + z) + y (see the plane-0 sum). The old statements (store order found by a hill climb on the other association), one
-        // indent deeper inside the old `if (g_shadowTriangleCount != 0)`:
-#if 0
-            DAT_00509640.m[8] = DAT_00509680.m[2];
-            DAT_00509680.m[7] = 0.0f;
-            DAT_00509640.m[12] = -(g_shadowCentre.x * DAT_00509680.m[0] + g_shadowCentre.z * DAT_00509680.m[2] + g_shadowCentre.y * DAT_00509680.m[1]);
-            DAT_00509680.m[11] = 0.0f;
-            DAT_00509680.m[15] = 1.0f;
-            DAT_00509680.m[12] = origin.x;
-            DAT_00509640.m[1] = DAT_00509680.m[4];
-            DAT_00509680.m[14] = origin.z;
-            DAT_00509680.m[13] = origin.y;
-            DAT_00509640.m[4] = DAT_00509680.m[1];
-            DAT_00509640.m[3] = 0.0f;
-            DAT_00509640.m[6] = DAT_00509680.m[9];
-            DAT_00509640.m[2] = DAT_00509680.m[8];
-            DAT_00509640.m[5] = DAT_00509680.m[5];
-            DAT_00509680.m[3] = 0.0f;
-            DAT_00509640.m[0] = DAT_00509680.m[0];
-            DAT_00509640.m[9] = DAT_00509680.m[6];
-            DAT_00509640.m[7] = 0.0f;
-            DAT_00509640.m[10] = DAT_00509680.m[10];
-            DAT_00509640.m[13] = -(g_shadowCentre.x * DAT_00509680.m[4] + g_shadowCentre.z * DAT_00509680.m[6] + g_shadowCentre.y * DAT_00509680.m[5]);
-            DAT_00509640.m[14] = -(g_shadowCentre.x * DAT_00509680.m[8] + g_shadowCentre.z * DAT_00509680.m[10] + g_shadowCentre.y * DAT_00509680.m[9]);
-            DAT_00509640.m[11] = 0.0f;
-            DAT_00509640.m[15] = 1.0f;
-#endif
+        // indent deeper inside.
         SetAffineColumn(g_shadowView);
         g_shadowView.position = g_shadowCentre;
         SetInverse(g_shadowViewInverse, g_shadowView);
@@ -892,11 +836,7 @@ void ParallelShadow::ProjectMeshes(ModelObject* obj)
         // `faces[j]`): VC6 makes the second pointer itself, as in the original.
         for (unsigned j = 0; j < nf; j++, f++, idx += 3) {
             // 2026-12-20 (iteration 278): parentheses keep the original's association (z + y) + x here and (x + y) + z in the v0 plane test
-            // below (unparenthesised VC6 re-associated them to (x + z) + y and (z + y) + x). Old lines:
-#if 0
-            float dn = f->normal[2] * LightRow(2).z + f->normal[1] * LightRow(2).y + f->normal[0] * LightRow(2).x;
-                if (pl->nx * v0->position.x + v0->position.y * pl->ny + v0->position.z * pl->nz - pl->d > 0.0f
-#endif
+            // below (unparenthesised VC6 re-associated them to (x + z) + y and (z + y) + x).
             // 2026-12-23 (iteration 320): the light row is named once per face: the original takes its address one time (`lea ecx,[this+0x230]`
             // after the first product) and reads dn, d through ecx and passes it to the operator*. Previous lines: commit ec81b350.
             const TriangleRecord& face = *f;
@@ -995,26 +935,10 @@ void ParallelShadow::RasteriseObject(ModelObject* obj)
     // 2026-12-20 (iteration 279 merge): behaviour fix -- the original keeps (a + b) + c in the g_origin sums and the v2 projection;
     // VC6 re-associated ours (found with insdiff --resolve / x87check --resolve, iteration 279 sweep). Previous lines without the inner
     // parentheses: commit d8a61fb.
-#if 0 // 2026-12-22 (iteration 296): g_origin through DotZYX (same (z + y) + x sums, x87check 0 regrouped; the original's operand
-      // loads and the At() call placement, see the notes above the function). Old lines (commit 130df80):
-    g_origin.x = -((m[14] * m[2] + m[13] * m[1]) + m[12] * m[0]);
-    g_origin.y = -((m[6] * m[14] + m[5] * m[13]) + m[4] * m[12]);
-    g_origin.z = -((m[10] * m[14] + m[9] * m[13]) + m[8] * m[12]);
-#endif
     float h = (float)half;
     float t = (float)half - kTwo;
     float a = t / g_shadowHalfWidth;
     float b = t / g_shadowHalfHeight;
-#if 0 // 2026-12-22 (iteration 296): the scale / shift block names the global matrix's entries directly (same operations). Old lines
-      // (commit 130df80), the first seven:
-    m[0] *= a;
-    m[4] *= a;
-    m[8] *= a;
-    m[12] *= a;
-    m[1] *= b;
-    m[5] *= b;
-    m[9] *= b;
-#endif
     g_shadowObjectToLight.m[0] *= a;
     g_shadowObjectToLight.m[4] *= a;
     g_shadowObjectToLight.m[8] *= a;
@@ -1022,17 +946,6 @@ void ParallelShadow::RasteriseObject(ModelObject* obj)
     g_shadowObjectToLight.m[1] *= b;
     g_shadowObjectToLight.m[5] *= b;
     g_shadowObjectToLight.m[9] *= b;
-#if 0 // 2026-12-21 (iteration 285): the one-use temp m13Scaled dropped; the y row scale and the translation are written as the
-      // scale-then-shift they are (identical bytes: VC6 forwards the m[13] store into the `+= h`). Old lines (commit 58c078a):
-    float m13Scaled = -(b * m[13]);
-    m[12] += h;
-    m[13] = m13Scaled + h;
-#endif
-#if 0 // 2026-12-22 (iteration 296): as above, the last three (commit 130df80):
-    m[13] = -(b * m[13]);
-    m[12] += h;
-    m[13] += h;
-#endif
     g_shadowObjectToLight.m[13] = -(b * g_shadowObjectToLight.m[13]);
     g_shadowObjectToLight.m[12] += h;
     g_shadowObjectToLight.m[13] += h;
@@ -1091,16 +1004,9 @@ void ParallelShadow::RasteriseObject(ModelObject* obj)
             ProjVertex* p2 = &g_proj[idx[2]];
             if (p2->visited == 0) {
                 p2->visited = 1;
-#if 0 // 2026-12-21 (iteration 284): the v2 projection as the accumulator chains of the v0 / v1 blocks above (qa..qd), in the
-      // original's load order (m[4] * y first); the same (a + b) + c trees (x87check --sym --resolve --locals 0 regrouped). Old line:
-                float x = (m[4] * v2->y + m[0] * v2->x) + m[8] * v2->z + m[12];
-#endif
                 float qe = m[4] * v2->y; qe = m[0] * v2->x + qe; qe = m[8] * v2->z + qe; float x = qe + m[12];
                 p2->x = x;
                 p2->fx = FloatToInt(x * kFixedOne);
-#if 0 // 2026-12-21 (iteration 284): as x above. Old line:
-                float y = m[13] - ((m[5] * v2->y + m[1] * v2->x) + m[9] * v2->z);
-#endif
                 float qf = m[5] * v2->y; qf = m[1] * v2->x + qf; qf = m[9] * v2->z + qf; float y = m[13] - qf;
                 p2->y = y;
                 p2->fy = FloatToInt(y * kFixedOne);

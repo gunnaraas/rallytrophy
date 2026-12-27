@@ -88,23 +88,12 @@ static float g_unreadHalf = 0.5f;
 // 2026-12-18 (iteration 267): `a` is the Camera and `b` the DrawContext (RaceMode::DrawCars passes (view, context); Draw459270 reads the
 // first as the camera and calls DrawContext 0x4b8340 on the second; ParallelShadow::Prepare takes the context third). The light matrix
 // is the world matrix of the context's first light (DrawContext::specials at 0x160, was RenderView::camera->lead); Draw459270 is called
-// on this (the CarRenderView::Draw459270 phantom is retired). Old lines:
-#if 0
-void Car::DrawCar(int a, int b, int c, Car* viewer)
-    v->timerA -= c;
-    v->timerB -= c;
-        v->shadow->SetLightMatrix(((RenderView*)b)->camera->lead->world);
-        v->shadow->Prepare(DAT_0056b0ac, a, (void*)b, target, 1);
-        v->Draw459270(a, (void*)b);
-#endif
+// on this (the CarRenderView::Draw459270 phantom is retired).
 void Car::DrawCar(Camera* view, DrawContext* context, int dt, Car* viewer)
 {
     CarBody* body = this->body; // 2026-12-15 (iteration 237): CarBody (was the RenderBody view)
     int visible = body->IsCurrent();
     if (!visible && viewer && viewer != this) {
-#if 0 // 2026-12-20 (iteration 282): Car::CanSee (the CarRenderView::CanSee phantom is retired). Old line (f3876b9):
-        if (((CarRenderView*)viewer)->CanSee(body)) {
-#endif
         if (viewer->CanSee(body)) {
             visible = 1;
         }
@@ -149,17 +138,9 @@ void Car::DrawCar(Camera* view, DrawContext* context, int dt, Car* viewer)
 
 // FUNCTION: RALLYTROPHY 0x4697c0
 // 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
-// 2026-12-18 (iteration 265): the view is the Camera (was `int a`). Old line:
-#if 0
-void Car::UpdateLighting(int a, int b)
-#endif
+// 2026-12-18 (iteration 265): the view is the Camera (was `int a`).
 // 2026-12-18 (iteration 266): the context `b` is the DrawContext, read by SunFactor (Car's own member, called on this; the CarRenderView::SunFactor
-// phantom is retired). Old lines:
-#if 0
-void Car::UpdateLighting(Camera* view, int b)
-        float t = (v->SunFactor(b) - range1.x) / (range1.y - range1.x);
-        UpdateShadowTarget(view, b);
-#endif
+// phantom is retired).
 void Car::UpdateLighting(Camera* view, DrawContext* context)
 {
     CarBody* body = this->body; // 2026-12-15 (iteration 237): CarBody (was the RenderBody view); MeshModel::Refresh on MeshList::At
@@ -226,15 +207,7 @@ void Car::UpdateLighting(Camera* view, DrawContext* context)
 // FUNCTION: RALLYTROPHY 0x4699d0
 // 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 // 2026-12-18 (iteration 265): the view is the Camera (was `int a`) and the member at 0x20f0 the ShadowUpdater (was the CarShadowTarget view).
-// Old lines:
-#if 0
-void Car::UpdateShadowTarget(int a, int b)
-        v->shadowTarget.Update(body, a, &body->boundsA.c.x, body->boundsA.d);
-#endif
-// 2026-12-18 (iteration 266): the unused context is the DrawContext (was `int b`). Old line:
-#if 0
-void Car::UpdateShadowTarget(Camera* view, int b)
-#endif
+// 2026-12-18 (iteration 266): the unused context is the DrawContext (was `int b`).
 void Car::UpdateShadowTarget(Camera* view, DrawContext* context)
 {
     if (reflectionDetail == 1) {
@@ -246,11 +219,7 @@ void Car::UpdateShadowTarget(Camera* view, DrawContext* context)
 
 // FUNCTION: RALLYTROPHY 0x469a00
 // 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
-// 2026-12-18 (iteration 267): (view, context) as DrawCar; the view goes to the shadow's render slot (SceneNode::Render's Camera). Old lines:
-#if 0
-void Car::RenderShadow(int a, int b)
-        v->shadow->Render(DAT_0056b0ac, a);
-#endif
+// 2026-12-18 (iteration 267): (view, context) as DrawCar; the view goes to the shadow's render slot (SceneNode::Render's Camera).
 void Car::RenderShadow(Camera* view, DrawContext* context)
 {
     if (((ParallelShadow*)parallelShadow)) {
@@ -423,20 +392,7 @@ void Car::UpdateTyreTracks()
 void Car::DrawGauges()
 {
     // 2026-12-20 (iteration 278): the three textures are the Game's overlay Sprites (indicators 0x1390fc, gearFonts 0x139100, meters
-    // 0x139104: the GaugeTextures view of DAT_0056b0c8) and the Car's metersKmh / metersMph Sprites; vf35 selects them. Old lines:
-#if 0
-#define TEX ((GaugeTextures*)DAT_0056b0c8)
-    int base;
-    if (!DAT_00501310) {
-        base = TEX->plain;
-    } else if (DAT_00501300[0]) {
-        base = metersMph;
-    } else {
-        base = metersKmh;
-    }
-    int needles = TEX->needles;
-    int gear = TEX->gear;
-#endif
+    // 0x139104: the GaugeTextures view of DAT_0056b0c8) and the Car's metersKmh / metersMph Sprites; vf35 selects them.
     Sprite* base;
     if (!g_options.gaugesEnabled) {
         base = g_game->meters;

@@ -65,14 +65,7 @@ static float s_toggleX = kListWidth - kToggleWidth + kListX; // 0x508c10
 // ---- from group draft Z7 ----
 
 // ---- from group draft Z8 ----
-// 2026-12-19 (iteration 273): C4_Icon was a view of SpriteCell (include/unk_43d770.h; LobbyScreen::Draw reads Game::playerName.cells). Old text:
-#if 0
-struct C4_Icon {
-    Sprite* sprite;                    // 0x00
-    float left, top, right, bottom;    // 0x04: texture rectangle
-    float width, height;               // 0x14: size in 1024x768 pixels
-};
-#endif
+// 2026-12-19 (iteration 273): C4_Icon was a view of SpriteCell (include/unk_43d770.h; LobbyScreen::Draw reads Game::playerName.cells).
 
 int g_rallyOptionTextIds[4] = {53, 54, 55, 56};             // text ids by m_rallyInfo[3] [0x4f8d14]
 int g_ghostModeTextIds[2] = {2, 1};             // by m_ghostMode [0x4f8d24]
@@ -89,75 +82,7 @@ const char* g_kickoutTexts[7] = {   // 0x4f8d44
 };
 // ": " (": ", 0x4f75c8) and " " (" ", 0x4f2e40) are pooled string literals in the original: written as the literals (iteration 188).
 // 2026-12-23 (iteration 321): the std::string stand-ins below are gone: LobbyScreen::Draw uses std::string itself, and VC6 then makes the
-// original's inline / call choice at every row. Old text:
-#if 0
-// 2026-12-25 (iteration 357): the tag lines of the retired std::string stand-ins are in analysis/history/lobby_screen.md.
-class C4_LineCall {
-public:
-    void Append(const char* text, unsigned int length); // std::string::append(const char*, size_t), target call 0x403ba0
-};
-class C4_LineLayout {
-public:
-    bool Grow(unsigned int length, bool trim); // std::string::_Grow, target call 0x402980
-    void Eos(unsigned int length);             // std::string::_Eos, target call 0x402960
-    std::allocator<char> alloc;
-    char* ptr;
-    unsigned int len;
-    unsigned int reserve;
-};
-static __forceinline void C4_AssignEos(std::string& line, const char* text)
-{
-    C4_LineLayout& s = (C4_LineLayout&)line;
-    unsigned int length = strlen(text);
-    if (s.Grow(length, true)) {
-        memcpy(s.ptr, text, length);
-        s.Eos(length);
-    }
-}
-static __forceinline void C4_AssignInline(std::string& line, const char* text)
-{
-    C4_LineLayout& s = (C4_LineLayout&)line;
-    unsigned int length = strlen(text);
-    if (s.Grow(length, true)) {
-        memcpy(s.ptr, text, length);
-        s.len = length;
-        s.ptr[length] = 0;
-    }
-}
-// 2026-12-23 (iteration 314): `total` as in C4_AppendInline and <xstring>'s append(s, n) (_N = _Len + n, passed to
-// _Grow and _Eos): the eight string rows of LobbyScreen::Draw lose their 6 extra bytes each. Previous lines: commit e92556f4.
-static __forceinline void C4_AppendEos(std::string& line, const char* text)
-{
-    C4_LineLayout& s = (C4_LineLayout&)line;
-    unsigned int length = strlen(text);
-    if (std::string::npos - s.len <= length) {
-        std::_Xlen();
-    }
-    if (length > 0) {
-        unsigned int total = s.len + length;
-        if (s.Grow(total, false)) {
-            std::char_traits<char>::copy(s.ptr + s.len, text, length);
-            s.Eos(total);
-        }
-    }
-}
-static __forceinline void C4_AppendInline(std::string& line, const char* text)
-{
-    C4_LineLayout& s = (C4_LineLayout&)line;
-    unsigned int length = strlen(text);
-    if (std::string::npos - s.len <= length) {
-        std::_Xlen();
-    }
-    if (length > 0) {
-        unsigned int total = s.len + length;
-        if (s.Grow(total, false)) {
-            std::char_traits<char>::copy(s.ptr + s.len, text, length);
-            s.len = total;
-            s.ptr[total] = 0;
-        }
-    }
-}
-#endif
+// original's inline / call choice at every row.
 
 // FUNCTION: RALLYTROPHY 0x43a3c0
 // 2026-12-19 (iteration 273): Screen1378 is LobbyScreen (Game::lobby, the network lobby) (previous line `Screen1378::Screen1378()`: commit bf7c959).
@@ -443,9 +368,6 @@ int LobbyScreen::Frame()
         g_keyboardInput->ClearKeys();
         g_leftButtonPressed = 0;
         g_rightButtonPressed = 0;
-#if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:
-        Slot3(0);
-#endif
         Draw(0);
     }
     DeleteItemRects();
@@ -495,21 +417,6 @@ void LobbyScreen::BuildRects()
 }
 
 #include "hud_pair.h"
-#if 0   // 2026-12-15 (iteration 227): Pair / A_Rect of include/hud_pair.h
-struct LL_Point {
-    LL_Point() {}
-    LL_Point(const LL_Point& other);
-    ~LL_Point() {}
-    float x, y;
-};
-#endif
-#if 0   // 2026-12-15 (iteration 227): Pair / A_Rect of include/hud_pair.h
-class LL_Rect {
-public:
-    LL_Rect(LL_Point upper, HudPoint lower);
-    float fields[5];
-};
-#endif
 // 2026-12-23 (iteration 318): Draw's title position, 0x4e1740 / 0x4e1744, directly before LL_Y (0x4e1748), LL_Step and LL_BackY
 // (0x4e1750); Draw loads them from memory with the constant first, as it does LL_BackY for the third button.
 #define LL_Margin 20.0f
@@ -629,26 +536,11 @@ void LobbyScreen::Draw(int noPresent)
             big->scaleY = g_screenScale.y * 1.5f;
             for (int k = 0; k < count; k++) {
                 LobbyEntry* e = &entries[k];
-#if 0 // 2026-12-19 (iteration 273): the icon is the player-name screen's cell (Game::playerName.cells at Game + 0x14cc + 0x248 = 0x1714 =
-      // 0xd3 * 0x1c; C4_Icon was a view of SpriteCell: sprite = texture, left / top / right / bottom = uv[0] / uv[1]). Old lines:
-                C4_Icon* icon = &((C4_Icon*)DAT_0056b0c8)[e->unk20 + 0xd3];
-                DAT_0056b0ac->vf35(icon->sprite);
-#endif
                 SpriteCell* icon = &g_game->playerName.cells[e->nationality];
                 g_renderDevice->SetMaterial(icon->texture);
                 Vec2 uv[4];
                 Vec2 pos[4];
                 Color col(0xffffffff);
-#if 0 // 2026-12-19 (iteration 273): SpriteCell's uv corners (see above). Old lines:
-                uv[0].x = icon->left;
-                uv[0].y = icon->top;
-                uv[2].x = icon->right;
-                uv[2].y = icon->bottom;
-                uv[1].x = icon->right;
-                uv[1].y = icon->top;
-                uv[3].x = icon->left;
-                uv[3].y = icon->bottom;
-#endif
                 uv[0] = icon->uv[0];
                 uv[2] = icon->uv[1];
                 uv[1].x = icon->uv[1].x;

@@ -43,9 +43,6 @@ public:
     virtual ~TrackSelectMenu();        // 0x441760 (deleting form 0x4414d0)
     virtual void Setup(Game* game); // 0x4418d0
     virtual void Release();            // 0x443480 (own implementation)
-#if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:
-    virtual void Slot3(int unused);    // 0x4414c0 (empty, folded with the other screens' copies)
-#endif
     virtual void Draw(int unused) {}    // 0x4414c0 (empty, folded with the other screens' copies)
     void LoadRallyData();              // 0x442b20
     int GetRallyCount();               // 0x443580
@@ -69,13 +66,7 @@ public:
     void DrawTrackBook();              // 0x445c90
     // MenuScreen methods, declared here like the sibling screens do
 // 2026-12-15 (iteration 232): the phantom declarations of MenuScreen::DrawSelector, AdjustValue (FUN_00438c40), DeleteItemRects removed; calls resolve to MenuScreen (include/unk_450ee0.h). Removing every MenuScreen-method phantom of the
-// screen headers winmain.cpp includes (-61 symbols) keeps FUN_004a2440 0x4a2440 exact (NOTES iteration 232). Old lines:
-#if 0
-    void DrawSelector(TextRenderer* text, std::string* value, float x, float y, float width, int selected, int current,
-                      int lo, int hi); // 0x438dc0
-    void FUN_00438c40(int* value, int delta, int lo, int hi); // 0x438c40
-    void DeleteItemRects();               // 0x438d00
-#endif
+// screen headers winmain.cpp includes (-61 symbols) keeps FUN_004a2440 0x4a2440 exact (NOTES iteration 232).
 
     std::string title;                 // 0x20: text 0x101 "Select Track"
     // 2026-12-24 (iteration 340): points, see MenuPoint.

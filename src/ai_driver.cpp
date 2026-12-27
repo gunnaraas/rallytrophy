@@ -292,17 +292,7 @@ float AIDriver::ComputeSteer()
 
 // unk134 as the spline parameter block: x, y, z = t, t^2, t^3 for Vec3Slot::Spline.
 // 2026-12-21 (iteration 284): a free helper on the real Vec3Slot replaces the AiSpline view (a derived struct reached through
-// `(AiSpline*)&unk134` casts); identical bytes in UpdatePathTarget / UpdatePredictedTarget. Old lines (commit f1e7bcc):
-#if 0
-struct AiSpline : Vec3Slot {
-    void Set(float t)
-    {
-        x = t;
-        y = t * t;
-        z = y * t;
-    }
-};
-#endif
+// `(AiSpline*)&unk134` casts); identical bytes in UpdatePathTarget / UpdatePredictedTarget.
 // 2026-12-23 (iteration 317): z as t * t * t: same bytes at every site, but one shared expression less each, which UpdatePredictedTarget
 // needs. Previous line: commit ee7ce195.
 static inline void SetSpline(Vec3Slot& s, float t)
@@ -334,9 +324,6 @@ struct AiVec3 : Vec3 {
     float LengthXZYGrouped() const { return (float)sqrt((x * x + z * z) + y * y); }
     // 2026-12-22 (iteration 291): the vector scale (the inline `operator*=(float)` of the original's other vector classes: ColVec,
     // stage.h, unk_46d830.h), used by UpdatePredictedTarget's speed cap.
-#if 0 // 2026-12-22 (iteration 294): no user left (the cap is the PhysicsStep spelling). Old line (commit c36370d):
-    void operator*=(float k) { x *= k; y *= k; z *= k; }
-#endif
 };
 #define POS (&car->body->position)
 // FUNCTION: RALLYTROPHY 0x49c130
@@ -397,14 +384,6 @@ float AIDriver::UpdatePathTarget()
     float len3 = D.Length();
     float total = len2 + len1 + len0;
 
-#if 0 // 2026-12-20 (iteration 282): the edge distances as repeated Length() calls (one CSE each: the original's `fld st(0)` copy of
-      // |A|, `fst` of |B| and `fxch; fcomp st(1)`; see the attempt line above the function). Old lines (and the `else if` line below):
-    double dA = A.Length();
-    float dB = B.Length();
-    float t;
-    if (dA < dB && (float)sqrt(C.z * C.z + C.x * C.x) > dA) {
-    } else if ((float)sqrt(C.z * C.z + C.x * C.x) > dB) {
-#endif
     // 2026-12-23 (iteration 318): C.Length() too, the shorter one on the left in both tests: the original keeps |A| / |B| in a slot of their own.
     if (A.Length() < B.Length() && A.Length() < C.Length()) {
         // Nearest to the first edge (node a to the first corner point).
@@ -651,31 +630,14 @@ float AIDriver::UpdatePathTarget()
 // Cubic basis powers (t, t^2, t^3) of the path spline; Eval is 0x4a7f30 (thiscall, ret 0x10) and returns the
 // spline value for four control values.
 // 2026-12-18 (iteration 271): PathSpline was a view of the Vec3Slot unk134 (Eval = Vec3Slot::Spline 0x4a7f30); UpdateLookAheadTarget
-// uses the real class, so the view is retired. Old lines:
-#if 0
-struct PathSpline {
-    float t, t2, t3;
-    float Eval(float a, float b, float c, float d);
-};
-#endif
+// uses the real class, so the view is retired.
 // 2026-12-24 (iteration 343): DriverVelocity is retired (nothing uses it; it was a partial copy of Vec3). Previous lines: commit 8124cf5a.
 
 
 // 2026-12-15 (iteration 218): CarBodyV (position at 0x14) and CarBodyVelocity (velocity at 0x1cc) were views of the CarBody (SceneNode::position, CarBody::vel).
 // The AI code works in Vec3, the original's one vector class that this decomp also spells ScenePoint (same operators 0x419f00 / 0x414330 / 0x40b0c0, same
-// layout): AsVec3 is the single place that names the two as one. Old text:
-#if 0
-// The same body seen with its velocity as a Vec3.
-struct CarBodyVelocity {
-    BYTE unk0[0x1cc];
-    Vec3 velocity;                     // 0x1cc
-};
-
-#endif
-// 2026-12-15 (iteration 224): ScenePoint is a typedef of Vec3, so AsVec3 is an identity and is gone (its users name the members directly):
-#if 0
-static inline Vec3& AsVec3(ScenePoint& p) { return p; }
-#endif
+// layout): AsVec3 is the single place that names the two as one.
+// 2026-12-15 (iteration 224): ScenePoint is a typedef of Vec3, so AsVec3 is an identity and is gone (its users name the members directly).
 
 // FUNCTION: RALLYTROPHY 0x49d060
 // 2026-12-24 (iteration 341): AiSegment::curve is a float. Previous lines: commit a8c87605.
@@ -896,9 +858,6 @@ float AIDriver::ProportionalSteer(float unused)
 
 // 2026-12-25 (iteration 361): CopyXZ is gone, the callers copy whole vectors (same bytes). Previous lines: commit a957b479.
 // 2026-12-15 (iteration 223): ScenePoint is a typedef of Vec3, so the ScenePoint overload below is the Vec3 one above.
-#if 0
-__forceinline static void CopyXZ(ScenePoint& d, const ScenePoint& s) { d.x = s.x; d.z = s.z; }
-#endif
 
 // 2026-12-20 (iteration 281): UpdateLookAheadTarget's vector helpers. LenZXY is the length in this code's term order ((z*z + x*x) +
 // y*y, the original's loads and association at all four of its sites: dir, dir2, lateral, sideways; a zero y is folded at the last
@@ -1105,30 +1064,6 @@ float AIDriver::UpdateLookAheadTarget()
     float f1 = g_aiPathStep / LenZXY(dir);
     float len2 = LenZXY(dir2);
     float f2 = g_aiPathStep / len2;
-#if 0 // 2026-12-18 (iteration 271): the PathSpline view of unk134 is retired (unk134 is a Vec3Slot, whose Spline is 0x4a7f30: x, y, z = t, t^2, t^3). Old lines:
-    unk134.x = t;
-    PathSpline* spline = (PathSpline*)&unk134;
-    spline->t2 = t * t;
-    spline->t3 = t * t * t;
-    pathWidth = spline->Eval(w[0], w[1], w[2], w[3]);
-    unk140.x = spline->Eval(pts[0].x, pts[1].x, pts[2].x, pts[3].x);
-    unk140.z = spline->Eval(pts[0].y, pts[1].y, pts[2].y, pts[3].y);
-    float u = t + f1;
-    if (u <= 1.0f) {
-        spline->t = u;
-        spline->t2 = u * u;
-        spline->t3 = u * u * u;
-        unk14c.x = spline->Eval(pts[0].x, pts[1].x, pts[2].x, pts[3].x);
-        unk14c.z = spline->Eval(pts[0].y, pts[1].y, pts[2].y, pts[3].y);
-    } else {
-        float u2 = (u - 1.0f) * segLen * f2;
-        spline->t = u2;
-        spline->t2 = u2 * u2;
-        spline->t3 = u2 * u2 * u2;
-        unk14c.x = spline->Eval(pts[1].x, pts[2].x, pts[3].x, pts[4].x);
-        unk14c.z = spline->Eval(pts[1].y, pts[2].y, pts[3].y, pts[4].y);
-    }
-#endif
     Vec3Slot* spline = &splineParams;        // the original keeps &unk134 in a register for the stores and the Spline calls
     SetSpline(splineParams, t);
     targetLineOffset = spline->Spline(w[0], w[1], w[2], w[3]);
@@ -1169,9 +1104,6 @@ float AIDriver::UpdateLookAheadTarget()
     steerTarget.y = 0;
     lateral.x = targetDirection.z;
     lateral.z = -targetDirection.x;
-#if 0 // 2026-12-17 (iteration 256, math-level sweep): sqrtf at the two lateral/sideways lengths 1319 -> 1318 differing. Old line:
-    float len1 = (float)sqrt(lateral.z * lateral.z + lateral.x * lateral.x);
-#endif
     // 2026-12-20 (iteration 281): LenZXY (lateral.y is 0: the y term folds; the z, x order is the original's). Previous line
     // `float len1 = sqrtf(lateral.z * lateral.z + lateral.x * lateral.x);` (commit 6c4453f).
     float inv = 1.0f / lateral.Length();
@@ -1193,9 +1125,6 @@ float AIDriver::UpdateLookAheadTarget()
     toTarget -= car->body->position;
     float sx = toTarget.x; toTarget.x = toTarget.z; toTarget.z = -sx;
     toTarget.y = 0; // 2026-12-22 (iteration 304): after the rotation (it was before the copy: commit f290d75b)
-#if 0 // 2026-12-17 (iteration 256, math-level sweep): sqrtf at the two lateral/sideways lengths 1319 -> 1318 differing. Old line:
-    float inv2 = 1.0f / (float)sqrt(sideways.z * sideways.z + sideways.x * sideways.x);
-#endif
     // 2026-12-20 (iteration 281): LenZXY. Previous line `float inv2 = 1.0f / sqrtf(sideways.z * sideways.z + sideways.x * sideways.x);`
     // (commit 6c4453f).
     toTarget *= 1.0f / toTarget.Length();
@@ -1246,34 +1175,10 @@ float AIDriver::UpdatePredictedTarget()
 
     // Where the car will be in 1.43 seconds (horizontal speed capped at 15).
     CarBody* body = car->body;
-#if 0 // 2026-12-22 (iteration 294): the velocity copied whole (Vec3::operator=, the original's int copies) from the named body, as the
-      // exact sibling AIDriver 0x49fee0 does (src/unk_49fee0.cpp: `CarBody* body = car->body; .. Vec3 v(body->vel); v.y = 0;`; without
-      // the local the copy goes through a base pointer, 3591 / 2965), its horizontal length through HorizontalLength (x * x first as in
-      // the original, without the one-use xx). Old lines (commit c36370d):
-    p.x = body->vel.x;
-    float xx = p.x * p.x;
-    p.y = body->vel.y;
-    p.z = body->vel.z;
-    p.y = 0;
-    float speed = (float)sqrt(xx + p.z * p.z);
-#endif
     p = body->vel;
     p.y = 0;
     float speed = p.Length();
     if (speed > g_aiMaxPredictionSpeed) {
-#if 0 // 2026-12-22 (iteration 291): the cap as one vector scale (`p *= cap / speed`, no named k): 3590 / 1519 -> 3592 / 1339 (size
-      // exact); the arm itself is unchanged, the n normalise squares and the SetSpline t * t loads now come out as the original's.
-      // The scaled p.y (0) is still stored as in the original. Old lines (commit b6b52a8):
-        float k = DAT_00500d08 / speed;
-        p.x = p.x * k;
-        p.y = p.y * k; // p.y is 0: VC6 folds the product after propagation, so it stores 0 but no longer knows p.y
-        p.z = p.z * k;
-#endif
-#if 0 // 2026-12-22 (iteration 294): the cap in the spelling of the exact sibling Car::PhysicsStep 0x45bc20 (src/unk_45ad10.cpp, `vel.x *=
-      // (inv = ..); vel.y = vel.y * inv; vel.z = vel.z * inv;`): k held for x (`fld st(0); fmul p.x`), p.z loaded first, k popped
-      // at the merge, as in the original. Old line (commit c36370d):
-        p *= DAT_00500d08 / speed;
-#endif
 
         // 2026-12-23 (iteration 317): through Vec3::operator[] (x, y, z of p stay unnamed, so the arm adds below load p first). Previous lines: commit ee7ce195.
         p *= g_aiMaxPredictionSpeed / speed;
@@ -1541,27 +1446,15 @@ int AIDriver::CanOvertake(Player* other)
     if (closeness < 1.0f) {
         closeness = 1.0f;
     }
-#if 0 // 2026-12-22 (iteration 295): a.z named before a.y (operand-order rule: q1's a.y * a.y, now the newer leaf, is loaded first as in
-      // the original; also the original's load order x, z, y). Old line (commit e19f143):
-    float ax = va.x; AiVelocity a; a.y = va.y; a.z = va.z;
-#endif
     // 2026-12-23 (iteration 316): a.x is a field like the others (the ax local before). Previous lines: commit 75ebb745.
     // 2026-12-23 (iteration 333): a and b by the constructor. Previous lines: commit 4063a3db.
     Vec3 a(me->car->body->vel);
     Vec3 b(theirs->body->vel);
-#if 0 // 2026-12-22 (iteration 295): speed1 from a constructed AiVelocity (x = ax, y / z = a.y / a.z: the values of the old
-      // copy-then-override t, which also copied the never-written a.x; the one-use t is gone). Old line (commit e19f143):
-    AiVelocity t = a; t.x = ax; t.y = a.y; float speed1 = Len(t);
-#endif
     float speed1 = sqrtf(a.SquaredLength());
     float speed2 = sqrtf(b.SquaredLength());
     float ratio = speed1 / speed2;
     // 2026-12-23 (iteration 333): q1 is spelled as q2. Previous line: commit 4063a3db.
     float q1 = a.z * a.z + a.y * a.y + a.x * a.x;
-#if 0 // 2026-12-22 (iteration 295): b.z named before b.y (rule: b.y * b.y loaded first as in the original; same (y + z) + x sum,
-      // the pair commuted). Old line (commit e19f143):
-    float q2 = b.y * b.y + b.z * b.z + b.x * b.x;
-#endif
     float q2 = b.z * b.z + b.y * b.y + b.x * b.x;
     if (q1 * 2.5f > q2 || other->local && distance < 12.0f && q1 * 1.5f > q2) {
         result = 1;

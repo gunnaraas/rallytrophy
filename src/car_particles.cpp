@@ -13,11 +13,6 @@
 #include <stdlib.h>
 
 // Statics set by Spawn and read by the spawn cores.
-#if 0 // 2026-12-20 (iteration 280): the Wheel (position 0x14, tireRadius 0x264, slipA / slipB 0x288 / 0x28c, the wheel index side 0x2a8;
-      // EmitEffects passes the Car's wheel) and the CarBody (position 0x14, local 0x20, vel 0x1cc, PointVel 0x4204f0). Old lines:
-static ParticleWheel* s_car; // 0x563fdc
-static ParticleBody* s_body; // 0x563fd8
-#endif
 static Wheel* s_wheel; // 0x563fdc
 static CarBody* s_body; // 0x563fd8
 
@@ -189,21 +184,8 @@ inline void AddTo(Vec3& a, const Vec3& b)
 // 2026-12-25 (iteration 361): BodyTransform is gone, nothing called it (same bytes). Previous lines: commit a957b479.
 
 // Cores A-C were drafted against these views of the two file statics.
-#if 0 // 2026-12-20 (iteration 280): the statics are the Wheel / CarBody themselves (no views). Old lines:
-#define PCAR ((ParticleCar*)s_car)
-#define PBODY ((CarBody*)s_body)
-#endif
 
 // Body-relative vectors: right axis (0x20), forward axis (0x40), velocity (0x1cc).
-#if 0 // 2026-12-20 (iteration 280): through s_body (PBODY retired). Old lines:
-#define BODY_RIGHT (*(Vec3*)PBODY->local.m)
-#define BODY_FORWARD (*(Vec3*)&PBODY->local.m[8])
-#define BODY_VELOCITY (PBODY->vel)
-#endif
-#if 0 // 2026-12-20 (iteration 281): the rows through SceneTransform::Row (include/scene_object.h). Old lines:
-#define BODY_RIGHT (*(Vec3*)s_body->local.m)
-#define BODY_FORWARD (*(Vec3*)&s_body->local.m[8])
-#endif
 #define BODY_RIGHT (s_body->local.Row(0))
 #define BODY_FORWARD (s_body->local.Row(2))
 #define BODY_VELOCITY (s_body->vel)
@@ -313,12 +295,6 @@ void CarParticles::Update(float dt)
     }
 }
 
-#if 0 // 2026-12-20 (iteration 280): the fourth argument is the wheel (Car::EmitEffects passes the Car's wheel). Old lines:
-void CarParticles::Spawn(int type, float a, float b, Car* car, CarBody* body)
-{
-    s_car = (ParticleWheel*)car;
-    s_body = (ParticleBody*)body;
-#endif
 // FUNCTION: RALLYTROPHY 0x47c790
 // Emits particles of the given kind (4 and 5 emit nothing).
 void CarParticles::Spawn(int type, float a, float b, Wheel* wheel, CarBody* body)

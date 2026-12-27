@@ -16,23 +16,8 @@
 
 // The stage loader object: base vectors at 0x0c, own vectors at 0x60..0xa0 (ctor 0x40c520, dtor 0x40c5e0).
 // The head at 0x00 has an empty dtor (EH state 0); the own vectors are real std::vector<int> (no unwind states).
-#if 0
-struct StageHead { BYTE b[0xc]; ~StageHead() {} };
-class StageLoader {
-public:
-    StageHead unk0;
-    StageVecs5 base;                       // 0x0c
-    BYTE unk5c[4];
-    std::vector<int> w0, w1, w2, w3, w4;     // 0x60, 0x70, 0x80, 0x90, 0xa0
-    StageLoader();                         // 0x40c520
-    ~StageLoader();                        // 0x40c5e0
-};
-#endif
 // 2026-12-15 (iteration 229): StageLoader is the grid cell (Stage::cells19c, was the StCell view of stage.h): origin x / y / z, the five timed lists (TimedLists, the base of
-// the cell's checkpoint / handle lists), the track-block entries at 0x60 and the collision models at 0x80. Old text above.
-#if 0 // 2026-12-15 (iteration 240): the track-block entries are StageDerived (include/unk_414750.h; StGridEntry retired)
-struct StGridEntry;
-#endif
+// the cell's checkpoint / handle lists), the track-block entries at 0x60 and the collision models at 0x80.
 // 2026-12-23 (iteration 319): StPtrVecIns / StEntryVec retired, StageLoader's five lists are typed vectors (GridCell of include/unk_40fcc0.h is this
 // struct now). Previous lines: commit 73a3db46.
 class StageBase; class StageDerived; class SceneNode;   // include/stage_base.h
@@ -55,10 +40,7 @@ public:
 };
 
 // Holder of one sound sample, released through DAT_0056b0b0 (0x40c6f0 ctor, 0x40c700 dtor).
-// 2026-12-15 (iteration 219): 8 bytes each (the original destroys members at +4, +0xc, +0x14, +0x1c, +0x24; StSample is 0x2c bytes). Old line:
-#if 0
-struct SampleDt { ~SampleDt() {} };   // empty-destructor members only reproduce the original unwind state 4
-#endif
+// 2026-12-15 (iteration 219): 8 bytes each (the original destroys members at +4, +0xc, +0x14, +0x1c, +0x24; StSample is 0x2c bytes).
 // 2026-12-24 (iteration 336): the five members are the pairs of the surface sound (SurfaceSound of include/unk_4666a0.h, SurfSlot of
 // src/unk_414fe0.cpp). Previous lines: commit f36ec135.
 // 2026-12-25 (iteration 355): SoundPair was the Vec2. Previous lines: commit de751bd2.

@@ -210,14 +210,7 @@ G2_cleanup:
 extern RenderDevice* g_renderDevice;  // 0x56b0ac
 
 // TextRenderer allocation layout (constructor at 0x4a9520).
-// 2026-12-15 (iteration 231): GameFont retired; the fonts are WrappedGlyphFont (include/unk_4acd60.h, ctor 0x4a9520, 0x150 bytes). Old text:
-#if 0
-class GameFont {
-public:
-    GameFont(RenderDevice* device, const char* name, float sx, float sy);
-    BYTE data[0x150];
-};
-#endif
+// 2026-12-15 (iteration 231): GameFont retired; the fonts are WrappedGlyphFont (include/unk_4acd60.h, ctor 0x4a9520, 0x150 bytes).
 
 // FUNCTION: RALLYTROPHY 0x430cf0
 // 2026-12-15 (iteration 219, EH findings C): tools/ehcheck.py: the original's FuncInfo has maxState 11 (states 0-4 = the five `new` expressions with operator delete cleanups,
@@ -928,18 +921,7 @@ void Game::DrawVideo(int flag)
     background->SetBlend(a, b);
     background->Draw(g_renderDevice, 0);
 }
-// 2026-12-16 (iteration 248): defined on Game (MenuGame is Game); the MenuGame form was:
-#if 0
-void MenuGame::DrawVideo(volatile int flag)
-{
-    int f = flag;
-    int a = 2, b = 1;
-    if (f) { a = 5; b = 6; }
-    LoadingScreen* renderer = ((Game*)this)->background; // 2026-12-16 (iteration 246): was OverlayImage / SetGrid
-    renderer->SetBlend(a, b);
-    renderer->Draw(DAT_0056b0ac, 0);
-}
-#endif
+// 2026-12-16 (iteration 248): defined on Game (MenuGame is Game).
 
 // FUNCTION: RALLYTROPHY 0x432aa0
 // History: analysis/history/game.md
@@ -1180,7 +1162,7 @@ int Game::RunMainMenu()
 // ---- Group G7 ----
 
 // Embedded screens whose modules are not reconstructed yet (size-correct placeholders).
-// 2026-12-15 (iteration 204): G7_Screen11A4/24FC/2DD4/59E4 and GameG7 are gone: Game::StartRace (include/unk_4303e0.h) uses the real screens; the old text follows.
+// 2026-12-15 (iteration 204): G7_Screen11A4/24FC/2DD4/59E4 and GameG7 are gone: Game::StartRace (include/unk_4303e0.h) uses the real screens.
 // class G7_Screen11A4 {                 // 0x1d4 bytes at +0x11a4 (ctor 0x427630, dtor 0x427a70)
 // public:
 //     G7_Screen11A4();
@@ -1248,31 +1230,12 @@ int Game::RunMainMenu()
 extern int g_carsCreated;               // number of cars created so far [0x508f60]
 
 // Members called with this in ecx whose declarations elsewhere say otherwise.
-// 2026-12-15 (iteration 240): G7_RaceMode is retired: 0x48e800 is RaceMode::GetTyreDynamicsId (include/unk_481390.h). Old text:
-#if 0
-class G7_RaceMode {
-public:
-    int GetTyreDynamicsId(int rally, int stage); // 0x48e800 (never reads this)
-};
-#endif
-// 2026-12-15 (iteration 239): G7_SlotStore is retired: LoadRelay / SaveRelay are SaveGame members (include/unk_44d260.h). Old text:
-#if 0
-class G7_SlotStore {
-public:
-    int LoadRelay();                   // 0x44deb0 (returns int: test eax,eax)
-    void SaveRelay(int level, int advance); // 0x44e3e0 (int arguments: the level is pushed from an int)
-};
-#endif
+// 2026-12-15 (iteration 240): G7_RaceMode is retired: 0x48e800 is RaceMode::GetTyreDynamicsId (include/unk_481390.h).
+// 2026-12-15 (iteration 239): G7_SlotStore is retired: LoadRelay / SaveRelay are SaveGame members (include/unk_44d260.h).
 // 2026-12-24 (iteration 344): G7_Player is retired: Player has the three setters itself. Previous lines: commit fe3d8011.
 // The victory video is the free function PlayVictoryVideo() (front_end_videos.cpp, 0x452530) but the original calls it with
 // the Game in ecx (this is never read).
-// 2026-12-15 (iteration 240): it is Game::PlayVictoryVideo (include/unk_4303e0.h, defined in unk_452530.cpp). Old text:
-#if 0
-class G7_VideoCaller {
-public:
-    void PlayVictoryVideo();           // 0x452530
-};
-#endif
+// 2026-12-15 (iteration 240): it is Game::PlayVictoryVideo (include/unk_4303e0.h, defined in unk_452530.cpp).
 // 2026-12-24 (iteration 345): G7_Session is gone: EmptyStub is a RaceSession member (defined at the end of this file). Previous lines: commit 21096e23.
 
 // 2026-12-23 (iteration 321): the menu's choice read through accessors (header wish: TrackSelectMenu members). A value from an accessor is a register
@@ -1586,7 +1549,7 @@ int Game::StartRace()
 
 // ---- Group G8 ----
 
-// 2026-12-15 (iteration 204): Screen11A4/24FC/2DD4, CareerData, G8_Session and GameG8 are gone: Game::FUN_00433bc0 uses the real screens (CareerData is GameScreen59E4); the old text follows.
+// 2026-12-15 (iteration 204): Screen11A4/24FC/2DD4, CareerData, G8_Session and GameG8 are gone: Game::FUN_00433bc0 uses the real screens (CareerData is GameScreen59E4).
 // class GameG8;
 //
 // Embedded screens whose modules are not reconstructed yet (size-correct placeholders).
@@ -1733,10 +1696,6 @@ int Game::RunArcade()
             if (trackSelect.Open(this, 1) == -1) {
                 state = 3;
             } else {
-#if 0 // 2026-12-17 (iteration 255): one-use temp dropped (identical bytes). Old lines:
-                int cr = trackSelect.curRally;
-                rally = cr + 1;
-#endif
                 rally = SelectedRally(trackSelect) + 1;
                 state = 5;
                 if (g_race.gameMode == MODE_SINGLE_STAGE) {
@@ -1902,7 +1861,7 @@ int Game::RunArcade()
 // ---- Group G9 ----
 
 // The screens whose modules are not reconstructed: size-correct placeholders (ctor/dtor + the methods called here).
-// 2026-12-15 (iteration 204): Screen1E9C, StageData, SoundObject20 and SoundObject3C are gone: Game::RunNetworkGame / RunHighscores use GameScreen1E9C, GameScreen59E4 and the FUN_004af120 / FUN_004adf50 calls Game::Run makes; the old text follows.
+// 2026-12-15 (iteration 204): Screen1E9C, StageData, SoundObject20 and SoundObject3C are gone: Game::RunNetworkGame / RunHighscores use GameScreen1E9C, GameScreen59E4 and the FUN_004af120 / FUN_004adf50 calls Game::Run makes.
 // class Screen1E9C {                      // 0x42c2b0, dtor 0x42c380
 // public:
 //     int Run(MenuGame* game);            // 0x42c8c0
@@ -1920,33 +1879,27 @@ int Game::RunArcade()
 //     void FUN_004adf50();
 // };
 // The input object at DAT_0056b0b4 (include/controller_input.h has the full class; rallytrophy.h only an opaque one).
-// 2026-12-15 (iteration 225): G9_Input retired: Refresh / Unacquire are T_56b0b4's own (0x497010 / 0x497060); the old text follows.
+// 2026-12-15 (iteration 225): G9_Input retired: Refresh / Unacquire are T_56b0b4's own (0x497010 / 0x497060).
 // class G9_Input {
 // public:
 //     void Refresh();                     // 0x497010
 //     void Unacquire();                   // 0x497060
 // };
 // The race session at Game+0x139080 (RaceSession): 0x48e660 is an empty method it is called with.
-// 2026-12-15 (iteration 204): G9_Session is G7_Session (one empty 0x48e660 view of RaceSession); the old text follows.
+// 2026-12-15 (iteration 204): G9_Session is G7_Session (one empty 0x48e660 view of RaceSession).
 // class G9_Session : public RaceSession {
 // public:
 //     void FUN_0048e660();
 // };
 // The network race as the setup code sees it: 0x48e800 is a thiscall that never reads this.
-// 2026-12-15 (iteration 240): G9_NetRace is retired: 0x48e800 is RaceMode::GetTyreDynamicsId, NetRace's base. Old text:
-#if 0
-class G9_NetRace : public NetRace {
-public:
-    int GetTyreDynamicsId(int a, int b);     // 0x48e800 (ret 8)
-};
-#endif
-// 2026-12-15 (iteration 204): G9_EmptyObject is gone: the video object is called as ((RaceMode*)video)->RaceMode::Lock() like Game::Run; the old text follows.
+// 2026-12-15 (iteration 240): G9_NetRace is retired: 0x48e800 is RaceMode::GetTyreDynamicsId, NetRace's base.
+// 2026-12-15 (iteration 204): G9_EmptyObject is gone: the video object is called as ((RaceMode*)video)->RaceMode::Lock() like Game::Run.
 // class G9_EmptyObject {                  // *(Game + 0x13910c)
 // public:
 //     void FUN_0048e660();
 // };
 //
-// 2026-12-15 (iteration 204): G9_Game is gone: RunNetworkGame, RunReplays, RunDemo, RunOptionsMenu and RunHighscores are Game members (include/unk_4303e0.h); the old text follows.
+// 2026-12-15 (iteration 204): G9_Game is gone: RunNetworkGame, RunReplays, RunDemo, RunOptionsMenu and RunHighscores are Game members (include/unk_4303e0.h).
 // class G9_Game {
 // public:
 //     void CreateTextRenderers();                // 0x430cf0: create the text renderers
@@ -2550,7 +2503,7 @@ void Game::DrawFlag(float x, float y, float w, float h, int flag)
 // ---- Group G13 (draft GD) ----
 
 // Private stand-in for Game (rallytrophy.h declares a stub Game).
-// 2026-12-15 (iteration 204): GameObj is gone: Game::FUN_00436250 (include/unk_4303e0.h; Update is MenuGame::Update, text is Game::smallText); the old text follows.
+// 2026-12-15 (iteration 204): GameObj is gone: Game::FUN_00436250 (include/unk_4303e0.h; Update is MenuGame::Update, text is Game::smallText).
 // class GameObj : public MenuGame {
 // public:
 //     int FUN_00436250(MenuScreen* screen); // 0x436250: yes/no confirmation dialog, 1 = confirmed
@@ -2634,9 +2587,6 @@ int Game::RunConfirmDialog(MenuScreen* screen)
             break;
         }
         if (screen) {
-#if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:
-            screen->Slot3(1);
-#endif
             screen->Draw(1);
         } else {
             DrawMainMenu(1);
@@ -2775,9 +2725,6 @@ int Game::ConfirmExit(MenuScreen* screen)
             break;
         }
         if (screen) {
-#if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:
-            screen->Slot3(1);
-#endif
             screen->Draw(1);
         } else {
             DrawMainMenu(1);

@@ -33,17 +33,8 @@ void ChunkList::AddFlagged(MeshModel* model)
 // RenderBody::Update (0x4b9d30): fpatan-based shadow UV projection over a mesh list.
 
 
-// 2026-12-15 (iteration 230): V3D (tmp) and V3Sub retired: `Vec3 r = *(Vec3*)&w - *(Vec3*)cam->pos;` is Vec3::operator- 0x414330 (ShadowUpdater::Update stays NONMATCHING, 1723 bytes as before, differing 1096 -> 945):
-#if 0
-struct V3D { float x, y, z; V3D() {} };
-#endif
-// 2026-12-15 (iteration 231): V3E is Vec3 (w / av below). Old line:
-#if 0
-struct V3E { float x, y, z; V3E() {} ~V3E() {} };
-#endif
-#if 0
-struct V3Sub { float x, y, z; float* Sub(float* out, const float* o) const; }; // 0x414330
-#endif
+// 2026-12-15 (iteration 230): V3D (tmp) and V3Sub retired: `Vec3 r = *(Vec3*)&w - *(Vec3*)cam->pos;` is Vec3::operator- 0x414330 (ShadowUpdater::Update stays NONMATCHING, 1723 bytes as.
+// 2026-12-15 (iteration 231): V3E is Vec3 (w / av below).
 
 // 2026-12-24 (iteration 348): the helpers of the exact form. Previous lines (DotZYX and two retired Set3 texts): commit 136fa465.
 // fakematch: 2026-12-25 (iteration 363, untagged until now): __forceinline of Dot and SetInverseTranslation: as plain inline Update is 1670 and 1494 bytes long instead of 1750.

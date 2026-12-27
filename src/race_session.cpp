@@ -129,29 +129,7 @@ int g_finalStageOfRally;  // 0x5654fc
 extern int g_gameOverVariant, g_lastLocalPlayer, g_finalStageOfRally;  // 0x565508 [0x565500, 0x5654fc]
 void BuildColourLuts(const Vec3* light);  // 0x4701b0 (include/parallel_shadow.h)
 // 2026-12-15 (iteration 245): ObjA and GameCacheView retired: the caches are Game::textures1 / textures2 (TextureCacheState) and Game::models
-// (ModelCacheState, Reload 0x4ae1f0; DAT_0056b0c8 is the Game). Old text:
-#if 0
-class ObjA {
-public:
-    void FUN_004ae1f0(RenderDevice* device);
-};
-// 2026-12-15 (iteration 245): LoadTask is TextureCacheState (include/texture_cache.h, 0x20 bytes: Count 0x4af1b0, Step 0x4af1c0); in this TU
-// the task locals below are TextureCacheState* (were LoadTask*). Old lines:
-#if 0
-struct GameCacheView {
-    BYTE pad0[0x1393e4];
-    LoadTask textures1;                // 0x1393e4: CarTextureCache
-    BYTE data1[0x1f];
-    LoadTask textures2;                // 0x139404: CarTextureCache
-    BYTE data2[0x1f];
-#endif
-struct GameCacheView {
-    BYTE pad0[0x1393e4];
-    TextureCacheState textures1;       // 0x1393e4: CarTextureCache
-    TextureCacheState textures2;       // 0x139404: CarTextureCache
-    ObjA models;                       // 0x139424: CarModelCache
-};
-#endif
+// (ModelCacheState, Reload 0x4ae1f0; DAT_0056b0c8 is the Game).
 
 // FUNCTION: RALLYTROPHY 0x4921d0
 // demo != 0: replays data/replay/demomode<N>.rep; else one pass per local player. Returns the last loop result.
@@ -219,16 +197,10 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
     Stage* stage = mode->m_stage;
     m_stage = stage;
     DEBUG_LOG("setup shadows");
-#if 0 // 2026-12-16 (iteration 247): the full Stage
-    FUN_004701b0(&stage->unk1c4);
-#endif
     BuildColourLuts(&stage->scene.ambientColor);
     DEBUG_LOG("upload textures");
     {
     TextureCacheState* tasks[8]; // fakematch (resolved 2026-12-24, iteration 340): only 3 used, but both Run and RunAttract have 32 bytes for it
-#if 0 // 2026-12-16 (iteration 247): Stage::texCache (the full Stage)
-    tasks[0] = (TextureCacheState*)((char*)stage + 0xd4);
-#endif
     tasks[0] = &stage->texCache;
     tasks[1] = &g_game->textures1;
     tasks[2] = &g_game->textures2;
@@ -240,9 +212,6 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
     text += GetText(0x138);
     label->SetMode(50);
     label->SetText(text.c_str());
-#if 0 // 2026-12-15 (iteration 238): LoadingLabel is LoadScreen (include/load_screen.h; y / x are scale / offset)
-    label->y = label->x = 0.5f;
-#endif
     // fakematch (resolved 2026-12-24, iteration 340): two plain stores, as at the first screen. Previous lines: commit 2e8ec187.
     label->SetOffset(0.5f);
     label->SetScale(0.5f);
@@ -286,9 +255,6 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
         name += digits;
         name += ".rep";
         car->LoadReplay(name.c_str());
-#if 0 // 2026-12-19 (iteration 273): FUN_00493650 is RaceSession::RaceLoop (Run logs "enter loop" before each call). Old line:
-        FUN_00493650(1);
-#endif
         RaceLoop(1);
         }
     } else {
@@ -323,9 +289,6 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
                     mode->SaveSnapshots(0, 0);
                     g_game->SwitchMusic(step, 1);
                     DEBUG_LOG("enter loop");
-#if 0 // 2026-12-19 (iteration 273): FUN_00493650 is RaceSession::RaceLoop (Run logs "enter loop" before each call). Old line:
-                    int r = FUN_00493650(0);
-#endif
                     int r = RaceLoop(0);
                     mode->SendState(3);
                     again = 0;
@@ -337,9 +300,6 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
                         DEBUG_LOG("set replay music");
                         g_game->SwitchMusic(1, 1);
                         DEBUG_LOG("enter loop");
-#if 0 // 2026-12-19 (iteration 273): FUN_00493650 is RaceSession::RaceLoop (Run logs "enter loop" before each call). Old line:
-                        r = FUN_00493650(1);
-#endif
                         r = RaceLoop(1);
                         p->SetActive(0);
                     }
@@ -378,9 +338,6 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
                 mode->SetLocalPlayer(p);
                 mode->SaveSnapshots(0, 0);
                 g_game->SwitchMusic(step, 1);
-#if 0 // 2026-12-19 (iteration 273): FUN_00493650 is RaceSession::RaceLoop (Run logs "enter loop" before each call). Old line:
-                int r = FUN_00493650(0);
-#endif
                 int r = RaceLoop(0);
                 mode->SendState(3);
                 if (r > 0) {
@@ -394,9 +351,6 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
                     m_car->EmptyStub();
                     mode->RestoreSnapshots(0, 0);
                     g_game->SwitchMusic(1, 1);
-#if 0 // 2026-12-19 (iteration 273): FUN_00493650 is RaceSession::RaceLoop (Run logs "enter loop" before each call). Old line:
-                    result = FUN_00493650(1);
-#endif
                     result = RaceLoop(1);
                     p->SetActive(0);
                 } else {
@@ -495,15 +449,9 @@ int RaceSession::RunAttract(RaceMode* mode)
     mode->CreateStage((int)label, IsArcadeMode());
     Stage* stage = mode->m_stage;
     m_stage = stage;
-#if 0 // 2026-12-16 (iteration 247): the full Stage
-    FUN_004701b0(&stage->unk1c4);
-#endif
     BuildColourLuts(&stage->scene.ambientColor);
     {
     TextureCacheState* tasks[8];
-#if 0 // 2026-12-16 (iteration 247): Stage::texCache (the full Stage)
-    tasks[0] = (TextureCacheState*)((char*)stage + 0xd4);
-#endif
     tasks[0] = &stage->texCache;
     tasks[1] = &g_game->textures1;
     tasks[2] = &g_game->textures2;
@@ -554,9 +502,6 @@ int RaceSession::RunAttract(RaceMode* mode)
     g_lastLocalPlayer = 0;
     mode->SaveSnapshots(0, 0);
     g_game->SwitchMusic(step, 1);
-#if 0 // 2026-12-19 (iteration 273): FUN_00493650 is RaceSession::RaceLoop (Run logs "enter loop" before each call). Old line:
-    FUN_00493650(1);
-#endif
     RaceLoop(1);
     g_game->StopMusic();   // 2026-12-15 (iteration 241): was FUN_00432b00 (GameView)
     if (g_soundSystem) {
@@ -587,46 +532,21 @@ int RaceSession::RunAttract(RaceMode* mode)
 // built inline, with an empty destructor (EH state 0 of the loop).
 // 2026-12-24 (iteration 340): IdentityMatrix was the SceneTransform (include/scene_object.h). Previous lines: commit a8c87605.
 
-// 2026-12-15 (iteration 236): VirtualObject was the ViewManager seen through its slot 1 (SceneNode::Slot1 of the Camera). Old text:
-#if 0
-// A virtual object seen only through its slot 1 (the view manager and the draw
-// context have a vtable that the module-local views above hide in unk0).
-struct VirtualObject {
-    virtual void Slot0();
-    virtual void Slot1(void* argument);
-};
-#endif
+// 2026-12-15 (iteration 236): VirtualObject was the ViewManager seen through its slot 1 (SceneNode::Slot1 of the Camera).
 
 // The folded empty function 0x48e660 called without an object, and the empty
 // debug overlay at DAT_0056aeb0.
 void EmptyFunction();
-// 2026-12-19 (iteration 275): DebugOverlay is the class of DAT_0056aeb0 (include/unk_402d70.h, was Zeroed403190 there). Old text:
-#if 0
-class DebugOverlay {
-public:
-    void FUN_0048e660();               // 0x48e660 (empty)
-    void FUN_004031e0(WrappedGlyphFont* text, int a, int b); // 0x4031e0 (empty, ret 0xc)
-};
-#endif
+// 2026-12-19 (iteration 275): DebugOverlay is the class of DAT_0056aeb0 (include/unk_402d70.h, was Zeroed403190 there).
 #include "hash_map.h"
 extern DebugOverlay g_debugOverlay;  // 0x56aeb0
 
 // Sets the viewport clear/fog colour from a view (inlined at both draw passes).
-// 2026-12-19 (iteration 275): on the RenderDevice (slot 51 = the view's SetClear). Old text:
-#if 0
-inline void SetViewColor(RaceDeviceSlots* device, float z, float x, float y)
-{
-    device->SetClear(z, 1.0f, x, y, 1);
-}
-#endif
+// 2026-12-19 (iteration 275): on the RenderDevice (slot 51 = the view's SetClear).
 inline void SetViewPerspective(RenderDevice* device, float z, float x, float y)
 {
     device->SetPerspective(z, 1.0f, x, y, 1);
 }
-
-#if 0 // 2026-12-19 (iteration 276): no user left (every DEVICE call goes through the RenderDevice DAT_0056b0ac). Old line:
-#define DEVICE ((RaceDeviceSlots*)DAT_0056b0ac)
-#endif
 
 // 2026-12-23 (iteration 320): accessors of RaceMode and Player as RaceLoop reads them. In the original each of these values has a register
 // web of its own (it does not take a turn of the eax / ecx / edx rotor), which is what an inlined accessor leaves behind and a plain
@@ -913,17 +833,7 @@ int RaceSession::RaceLoop(int demo)
             Stage* stage = m_stage;
             g_drawContext = ctx;
             stage->CollectVisible(v, ctx);
-            // 2026-12-16 (iteration 247): the light and fog settings are the full Stage's scene members; old lines:
-#if 0
-            ctx->unk188 = stage->unk1c4;
-            ctx->unk190 = stage->unk1cc;
-            ctx->unk18c = stage->unk1c8;
-            ctx->unk174 = stage->unk1a8;
-            ctx->unk17c = stage->unk1b0;
-            ctx->unk178 = stage->unk1ac;
-            ctx->unk180 = stage->unk1b4;
-            ctx->unk184 = DAT_00501434 ? stage->unk1a4 : 0;
-#endif
+            // 2026-12-16 (iteration 247): the light and fog settings are the full Stage's scene members.
             // 2026-12-23 (iteration 320): whole assignments (previous lines, member by member: commit ec81b350)
             ctx->ambient = stage->scene.ambientColor;
             ctx->fogColor = stage->scene.fogColor;
@@ -932,19 +842,13 @@ int RaceSession::RaceLoop(int demo)
             // 2026-12-18 (iteration 266): the scene roots (was `ctx->views.Add(v)`)
             ctx->roots.Add(v);
             RaceMode* mode = m_mode;
-            // 2026-12-18 (iteration 267): the context is passed as the DrawContext (was `(int)ctx`). Old line:
-#if 0
-            mode->DrawSetup((int)ctx, v);   // 2026-12-15 (iteration 236): was `(ViewPoint*)v` (the ViewManager is a Camera)
-#endif
+            // 2026-12-18 (iteration 267): the context is passed as the DrawContext (was `(int)ctx`).
             mode->DrawSetup(ctx, v);
             ctx->UpdateWorldTransforms(v);
             // 2026-12-19 (iteration 276): the RenderDevice (previous line `ctx->FUN_004b7c80(DEVICE, v);`: commit bed2c18).
             ctx->CullViews(g_renderDevice, v);
             car->SetupMirrorCamera(v);
-            // 2026-12-18 (iteration 267): the context and the camera are passed typed. Old line:
-#if 0
-            mode->DrawCars((int)ctx, (int)v, dt);
-#endif
+            // 2026-12-18 (iteration 267): the context and the camera are passed typed.
             mode->DrawCars(ctx, v, dt);
             // 2026-12-19 (iteration 275): the RenderDevice (previous line `if (DEVICE->BeginScene()) {`: commit 495f1c4).
             if (g_renderDevice->BeginScene()) {
@@ -955,21 +859,12 @@ int RaceSession::RaceLoop(int demo)
                 // 2026-12-19 (iteration 276): the RenderDevice (previous line `m_stage->RenderSky(DEVICE, v);`: commit bed2c18).
                 m_stage->RenderSky(g_renderDevice, v);
                 mode->UpdateSounds(dt);
-                // 2026-12-18 (iteration 265): the view is passed as the Camera (was `(int)v`). Old line:
-#if 0
-                mode->DrawShadows((int)ctx, (int)v);
-#endif
-                // 2026-12-18 (iteration 266): the context is passed as the DrawContext (was `(int)ctx`). Old line:
-#if 0
-                mode->DrawShadows((int)ctx, v);
-#endif
+                // 2026-12-18 (iteration 265): the view is passed as the Camera (was `(int)v`).
+                // 2026-12-18 (iteration 266): the context is passed as the DrawContext (was `(int)ctx`).
                 mode->UpdateCarLighting(ctx, v);
                 // 2026-12-19 (iteration 276): the RenderDevice (previous line `ctx->FUN_004b8160(DEVICE, v);`: commit bed2c18).
                 ctx->DrawViews(g_renderDevice, v);
-                // 2026-12-18 (iteration 267): the context and the camera are passed typed. Old line:
-#if 0
-                mode->DrawLights((int)ctx, (int)v);
-#endif
+                // 2026-12-18 (iteration 267): the context and the camera are passed typed.
                 mode->DrawCarShadows(ctx, v);
                 mode->DrawNameTags(v);   // 2026-12-15 (iteration 236): was `(Camera*)v`
                 // 2026-12-19 (iteration 275): the RenderDevice (previous line `DEVICE->Slot44(1);`: commit 495f1c4).
@@ -1399,9 +1294,6 @@ int RaceSession::RaceLoop(int demo)
                         int speechId;
                         int splitTime = local->splitTimes[10];
                         phase = 1;
-#if 0 // 2026-12-16 (iteration 247): the full Stage's thresholds member is vec24d8
-                        float* limits = m_stage->unk24d8;
-#endif
                         const Vec3& limits = m_stage->commentTimes;   // 2026-12-23 (iteration 323): was StVec3*
                         if ((rand() & 0xff) < 0x5c) {
                             speechId = 0x21;

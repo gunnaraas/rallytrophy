@@ -15,10 +15,6 @@ public:
     void Clear();                      // 0x40b560
     void Push(int corner, int time);   // 0x40b580
     void Draw(int now);                // 0x40b600
-#if 0 // 2026-12-19 (iteration 277): the colours are Color (the queue is Car::queue, CarEventQueue of include/unk_45e480.h: its four 4-byte
-      // elements at 0x00 have the empty ctor / dtor (QueueId), and Draw passes them by value to the device's textured quad 0x108). Old line:
-    DWORD color[4];                    // 0x00: alpha is the top byte
-#endif
     Color color[4];                    // 0x00: alpha is the top byte (Color::a)
     // 2026-12-24 (iteration 336): Vec2 (the constructor builds 16 eight-byte elements). Previous lines: commit f36ec135.
     Vec2 quad[4][4];                   // 0x10: the four corners of each slot

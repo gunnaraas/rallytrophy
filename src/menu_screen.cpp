@@ -8,15 +8,6 @@
 #include "text_colors.h"
 #include "hud_pair.h"
 // HitTest destroys its by-value point, as well as the point passed to Contains.
-#if 0
-#define HITPOINT_DEFINED
-class HitPoint {
-public:
-    HitPoint(const HudPoint& other);
-    ~HitPoint() {}
-    float x, y;
-};
-#endif
 #include "menu_screen.h"
 #include <math.h>
 #include <stdlib.h>
@@ -234,9 +225,6 @@ void MenuScreen::DrawCellA(float x, float y, float w, float h, Color color, int 
     pos[1].x = x + w; pos[1].y = y;
     pos[2].x = x + w; pos[2].y = y + h;
     pos[3].x = x; pos[3].y = y + h;
-#if 0 // 2026-12-16 (iteration 248): MenuGame is Game: the interim view cast is gone
-    DAT_0056b0ac->vf35((Sprite*)((Game*)m_game)->GetMenuItems()); // 2026-12-15 (iteration 241): interim view cast: MenuGame (m_game) is a view of the Game; was `(GameView*)`
-#endif
     g_renderDevice->SetMaterial((Sprite*)m_game->GetMenuItems());
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
@@ -260,9 +248,6 @@ void MenuScreen::DrawCellB(float x, float y, float w, float h, Color color, int 
     pos[1].x = x + w; pos[1].y = y;
     pos[2].x = x + w; pos[2].y = y + h;
     pos[3].x = x; pos[3].y = y + h;
-#if 0 // 2026-12-16 (iteration 248): MenuGame is Game: the interim view cast is gone
-    DAT_0056b0ac->vf35((Sprite*)((Game*)m_game)->GetMenuItems()); // 2026-12-15 (iteration 241): interim view cast: MenuGame (m_game) is a view of the Game; was `(GameView*)`
-#endif
     g_renderDevice->SetMaterial((Sprite*)m_game->GetMenuItems());
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
@@ -286,9 +271,6 @@ void MenuScreen::DrawBar(float x, float y, float w, float h, int value)
     pos[2].x = x + w; pos[2].y = y + h;
     pos[3].x = x; pos[3].y = y + h;
     color.value = -1;
-#if 0 // 2026-12-16 (iteration 248): MenuGame is Game: the interim view cast is gone
-    DAT_0056b0ac->vf35((Sprite*)((Game*)m_game)->GetMenuItems()); // 2026-12-15 (iteration 241): interim view cast: MenuGame (m_game) is a view of the Game; was `(GameView*)`
-#endif
     g_renderDevice->SetMaterial((Sprite*)m_game->GetMenuItems());
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
@@ -359,9 +341,6 @@ void MenuScreen::DrawIconCell(WrappedGlyphFont* text, SpriteCell* cell, float x,
     uv[0].y = uv[1].y = cell->uv[0].y;
     uv[1].x = uv[2].x = cell->uv[1].x;
     uv[2].y = uv[3].y = cell->uv[1].y;
-#if 0 // 2026-12-19 (iteration 273): SpriteCell::texture is a Sprite* (include/unk_43d770.h). Old line:
-    DAT_0056b0ac->vf35((Sprite*)cell->texture);
-#endif
     g_renderDevice->SetMaterial(cell->texture);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);

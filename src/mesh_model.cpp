@@ -94,9 +94,6 @@ MeshModel::~MeshModel()
 // 2026-12-14 (iteration 173): this file is the MeshModel part of the 0x4b85b1..0x4b9b10 segment (pair 0x4b9af0), shared with SceneEntry of unk_4b83a0.cpp. ChunkList
 // (0x4b9b20/0x4b9b50, after that pair) moved to unk_4b9b20.cpp.
 // Mesh container / deformation model (0x4b8b10-0x4b9b50). Map: analysis/range-4b7a40.md
-#if 0 // 2026-12-17 (iteration 262): DefStr is retired and nothing else here uses XStringRep (bytes unchanged without it)
-#include "xstring_rep.h"         // 2026-12-17 (iteration 261): DefStr's shared std::string part
-#endif
 
 extern unsigned int g_reciprocalSqrtTable[4096];  // 0x573bc0
 
@@ -330,12 +327,7 @@ void MeshModel::SetDeformSource(MeshModel* other)
     unsigned mine = chunks.size();
     unsigned theirs = other->chunks.size();
     // 2026-12-17 (iteration 262): both messages are real std::string temporaries (were `*(std::string*)&DefStr(...)`, casts between
-    // unrelated types; the second through DefStr's hand-expanded constructor): bytes unchanged. Old lines:
-#if 0
-    // 2026-12-24 (tools/linkcheck.py): the ThrowInfo behind every throw here names .?AVruntime_error@std@@; was std::logic_error. Previous lines: commit acb60c81.
-    if (mine != theirs) throw std::runtime_error(*(std::string*)&DefStr("deformation and visual model batch size doesn't match"));
-        if (a->count != b->count) throw std::runtime_error(*(std::string*)&DefStr("deformation model has invalid vertex count", 'B'));
-#endif
+    // unrelated types; the second through DefStr's hand-expanded constructor): bytes unchanged.
     if (mine != theirs) throw std::runtime_error(std::string("deformation and visual model batch size doesn't match"));
     for (unsigned i = 0; i < chunks.size(); i++) {
         MeshChunk* a = chunks[i];

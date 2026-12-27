@@ -17,23 +17,9 @@ float g_aiAvoidDistance = 0.28f;  // 0x500e98: base avoidance distance
 // `for (i = 0; i < 8; i++)` with `Vec3* pos = &src->position;` read after the transform (VC6 makes the ebx=8
 // down-counter; the pos local gives the original's fld p / fadd pos operand order, += vs written-out adds no effect).
 
-// 2026-12-15 (iteration 231): RotMatrix retired: 0x4b5760 is RawMatrix::FromAxisAngle (include/unk_46c2c0.h; RawMatrix derives from SceneTransform, so `unkd4 * rot` is Vec3::operator*(const SceneTransform&) without a cast). Old text:
-#if 0
-// A rotation about an axis (0x4b5760); applied to a Vec3 by Vec3::operator* (0x4b5850).
-struct RotMatrix {
-    RotMatrix() {}
-    void Set(const Vec3* axis, float angle); // 0x4b5760
-    ~RotMatrix() {}
-    float m[16];
-};
-#endif
+// 2026-12-15 (iteration 231): RotMatrix retired: 0x4b5760 is RawMatrix::FromAxisAngle (include/unk_46c2c0.h; RawMatrix derives from SceneTransform, so `unkd4 * rot` is Vec3::operator*(const SceneTransform&) without a cast).
 // 2026-12-15 (iteration 230): MulPod / MulThis retired: 0x4b5850 is the real Vec3::operator*(const SceneTransform&); FUN_004a0420 writes
-// `dir = (const Vec3&)unkd4 * (const SceneTransform&)rot;` (exact, EH map identical). Old text:
-#if 0
-// Result of the out-of-line 0x4b5850 Vec3 * RotMatrix (plain struct: no unwind state) and its thiscall view.
-struct MulPod { float x, y, z; };
-struct MulThis { MulPod* Mul(MulPod* out, const RotMatrix* m) const; };
-#endif
+// `dir = (const Vec3&)unkd4 * (const SceneTransform&)rot;` (exact, EH map identical).
 
 
 // FUNCTION: RALLYTROPHY 0x49fee0
@@ -63,12 +49,7 @@ void AIDriver::CheckObstacles()
 // Plain result of the out-of-line 0x414330 subtraction (no destructor, so no unwind state) and a thiscall view of it.
 // 2026-12-15 (iteration 230): SubPod / SubThis retired: 0x414330 is the real Vec3::operator-. FUN_004a0420 writes
 // `Vec3 rs = (const Vec3&)obstacles[i].unk0 - car->body->position;` (a named loop-local Vec3, no call while it is alive: exact, ehcheck
-// identical), so the plain result struct was never needed there; ScanObstacles already used the Vec3 operators. Old text:
-#if 0
-// SubPod rs; // loop-local: shares its frame slot with the `up` axes below (old FUN_004a0420 line, 2026-12-15 iteration 230)
-struct SubPod { float x, y, z; };
-struct SubThis { SubPod* Sub(SubPod* out, const SubThis* o) const; }; // 0x414330, returns out
-#endif
+// identical), so the plain result struct was never needed there; ScanObstacles already used the Vec3 operators.
 
 // A Vec3 with a field-wise assignment (the original's Vec3 assignment: VC6 drops a dead component copy).
 // 2026-12-24 (iteration 343): AVec3 is retired (nothing uses it; it was a partial copy of Vec3). Previous lines: commit 8124cf5a.
@@ -151,29 +132,9 @@ void AIDriver::ScanObstacles()
         otherFwd.x = ocb->local.m[8];
         otherFwd.z = ocb->local.m[10];
         otherFwd.y = ocb->local.m[9];
-#if 0 // 2026-12-19 (iteration 277): the speed tests are ForwardSpeed() calls (the helper above this function). Old text (commit f85f30c):
-        float ownSpeed = 0;
-        if (ownBody->vel.x * ownBody->vel.x + ownBody->vel.y * ownBody->vel.y + ownBody->vel.z * ownBody->vel.z > 0.0f) {
-            ownSpeed = ownFwd.y * ownBody->vel.y;
-            ownSpeed = ownFwd.z * ownBody->vel.z + ownSpeed;
-            ownSpeed = ownFwd.x * ownBody->vel.x + ownSpeed;
-        }
-#endif
         float ownSpeed = ForwardSpeed(ownFwd, ownCar->body);
         forwardSpeed = ownSpeed;
-#if 0 // 2026-12-19 (iteration 277): ForwardSpeed() call. Old text (commit f85f30c):
-        float otherSpeed = 0;
-        if (ocb->vel.x * ocb->vel.x + ocb->vel.y * ocb->vel.y + ocb->vel.z * ocb->vel.z > 0.0f) {
-            otherSpeed = otherFwd.y * ocb->vel.y;
-            otherSpeed = otherFwd.z * ocb->vel.z + otherSpeed;
-            otherSpeed = otherFwd.x * ocb->vel.x + otherSpeed;
-        }
-#endif
         float otherSpeed = ForwardSpeed(otherFwd, oc->body);
-#if 0 // 2026-12-18 (iteration 269): the distance is the CSE of two rel.Length() calls (the line after the #endif). Old text:
-        float distance;
-        if (along > 0.0f && ((distance = rel.Length()) < 30.0f || (distance < 40.0f && unk164 == 1))) {
-#endif
         if (along > 0.0f && (rel.Length() < 30.0f || (rel.Length() < 40.0f && unk164 == 1))) {
             if (ownSpeed > otherSpeed || unk164 == 1) {
                 // 2026-12-23 (iteration 333): every store through obstacles[i], the vectors as whole assignments. Previous lines: commit 4063a3db.

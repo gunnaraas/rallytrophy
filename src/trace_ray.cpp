@@ -72,10 +72,7 @@ static SegmentInfo g_segment;  // 0x581de8
 #include "triangle_math.h"
 
 extern const float g_floatZero;  // 0x4e134c
-// 2026-12-18 (iteration 267): 0x4b3470 is named BarycentricWeights (src/unk_4b3470.cpp; the calls below were FUN_004b3470). Old line:
-#if 0
-void FUN_004b3470(float* a, float* b, float* c, float* p, Vec3Slot* out); // 0x4b3470
-#endif
+// 2026-12-18 (iteration 267): 0x4b3470 is named BarycentricWeights (src/unk_4b3470.cpp; the calls below were FUN_004b3470).
 // 2026-12-22 (iteration 288): the weights are a Vec3. Previous line (commit 616d4ef):
 // `void BarycentricWeights(float* a, float* b, float* c, float* p, Vec3Slot* out); // 0x4b3470`.
 
@@ -131,26 +128,10 @@ float TraceRay(DrawContext* world, const Vec3* from, const Vec3* to)
 }
 
 // 2026-12-20 (iteration 279): TraceMat was a view of SceneTransform (include/scene_object.h: the same empty ctor / dtor, SetInverseOf
-// 0x472c90); TraceNodeSweep's inverse is a SceneTransform. Old text:
-#if 0
-class TraceMat {
-public:
-    TraceMat() {}
-    ~TraceMat() {}
-    void SetInverseOf(const float* src);   // original: FUN_00472c90
-    float m[16];
-};
-#endif
-// 2026-12-20 (iteration 279): the corners are the vertex positions (float*, as the definition fun_004b3ee0 in src/unk_4b3470.cpp). Old line:
-#if 0
-char __cdecl PointInTri(float* pt, float* n, char* a, char* b, char* c);   // original: FUN_004b3ee0
-#endif
+// 0x472c90); TraceNodeSweep's inverse is a SceneTransform.
+// 2026-12-20 (iteration 279): the corners are the vertex positions (float*, as the definition fun_004b3ee0 in src/unk_4b3470.cpp).
 // 2026-12-20 (iteration 280): TriTestA / TriTestB were this file's SkySampleBit / SkySampleBilinear (0x4bba10 / 0x4bbb30) declared
-// a second time; the sweep calls them with the chunk's material and vertices (include/unk_4bb260.h). Old lines:
-#if 0
-int __cdecl TriTestA(void* model, unsigned short* tri, void* verts, float* pt);   // original: FUN_004bba10
-float __cdecl TriTestB(void* model, unsigned short* tri, void* verts, float* pt); // original: FUN_004bbb30
-#endif
+// a second time; the sweep calls them with the chunk's material and vertices (include/unk_4bb260.h).
 
 // 2026-12-22 (iteration 298): the sweep's dot products in z, y, x order ((z + y) + x, the sums the chains computed; x87check 0
 // regrouped), the spelling of the exact siblings ParallelShadow::RasteriseObject 0x4721b0's DotZYX (src/unk_46fdf0.cpp) and
@@ -158,17 +139,11 @@ float __cdecl TriTestB(void* model, unsigned short* tri, void* verts, float* pt)
 // SegmentInfo vectors). 2026-12-25 (iteration 358): all are Vec3 now, one function (above SegmentInfo).
 // 2026-12-24 (iteration 344): FloatBits as in the collision units (was NotPositive, tagged for its symbol count): the original compares the bits. Previous lines: commit fe3d8011.
 static inline int FloatBits(const float& f) { return *(const int*)&f; }
-#if 0 // 2026-12-18 (iteration 263): df / ef are Vec3 now (named members give the original x, z, y order of the squared sums)
-struct GV3 { float v[3]; GV3() {} ~GV3() {} };
-#endif
 // 2026-12-15 (iteration 220): `struct TraceGuard { ~TraceGuard() {} };` (an empty stand-in for EH state 0) retired: state 0 is the SegmentInfo local itself.
 // The local SegmentInfo has an empty constructor and destructor (state 0 at the lowest frame slot, 0x38 bytes).
 // 2026-12-18 (iteration 263): one 0x20-byte triangle record of TraceNode::triData[i] (was read as raw float offsets tv[k] / p[k]).
 // Lead (header, not done here): triData is std::vector<TraceTri*>* and the record belongs in include/trace_node_sweep.h; then the cast at the use goes.
-// 2026-12-18 (iteration 264): done: TraceTri is in include/unk_4bb3a0.h and triData is std::vector<TraceTri*>*. Old line:
-#if 0
-struct TraceTri { float normal[3]; float plane; float centre[3]; float radius; };
-#endif
+// 2026-12-18 (iteration 264): done: TraceTri is in include/unk_4bb3a0.h and triData is std::vector<TraceTri*>*.
 extern const float g_floatZero;  // 0x4e134c
 // FUNCTION: RALLYTROPHY 0x4bb3a0
 // Sweeps a segment against the triangles of a model and its children; returns the nearest hit as a fraction of the segment.

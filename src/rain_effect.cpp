@@ -201,21 +201,8 @@ void RainEffect::InitDrops()
 // 2026-12-24 (iteration 335): Set(a, b) is Vec3::operator=. Previous lines: commit a23fb416.
 
 // The original has one vector class (ScenePoint); the decomp's Vec3 members are viewed as it here.
-// 2026-12-15 (iteration 224): ScenePoint is a typedef of Vec3, so SP is an identity and is gone:
-#if 0
-inline const ScenePoint& SP(const Vec3& v) { return (const ScenePoint&)v; }
-#endif
+// 2026-12-15 (iteration 224): ScenePoint is a typedef of Vec3, so SP is an identity and is gone.
 // 2026-12-15 (iteration 223): ScenePoint is a typedef of Vec3, so the three ScenePoint overloads below are Set(Vec3&, const Vec3&) above.
-#if 0
-inline void Set(ScenePoint& a, const ScenePoint& b)
-{
-    a.x = b.x;
-    a.y = b.y;
-    a.z = b.z;
-}
-inline void Set(Vec3& a, const ScenePoint& b) { Set((ScenePoint&)a, b); }
-inline void Set(ScenePoint& a, const Vec3& b) { Set(a, SP(b)); }
-#endif
 
 
 #include "x87_cross.h"
@@ -238,13 +225,7 @@ static inline void Normalize(Vec3& v)
 // Programs the projection (field of view, aspect 1, near, far). The same inline as car_mirror.cpp's SetProjection: the
 // original stores the three float parameters to homes ([ebp-0x28], dead dt and camera parameter slots) and pushes them
 // from registers, which a direct vf51 call does not do (2026-12-17, iteration 258).
-// 2026-12-17 (iteration 259): now the shared inline of include/rallytrophy.h. Old text:
-#if 0
-static inline void SetProjection(RenderDevice* device, float fov, float nearPlane, float farPlane)
-{
-    device->vf51(fov, 1.0f, nearPlane, farPlane, 1);
-}
-#endif
+// 2026-12-17 (iteration 259): now the shared inline of include/rallytrophy.h.
 
 // 2026-12-22 (iteration 309): sum in the order z, y, x, as the original adds it.
 static inline float Dot(const Vec3& a, const Vec3& b) { return a.z * b.z + a.y * b.y + a.x * b.x; }

@@ -28,17 +28,7 @@ struct HashMap {
 // 2026-12-19 (iteration 275): Zeroed403190 is the debug overlay of RaceSession::RaceLoop 0x493650 (the DebugOverlay view of
 // src/unk_491fb0.cpp): the race loop calls 0x48e660, 0x4031e0 (with the race's text renderer) and 0x48e660 again with
 // `mov ecx, 0x56aeb0`, so both are thiscall members of this object, empty in this build; 0x4031e0 follows the constructor in
-// its TU (src/unk_403190.cpp). Old text:
-#if 0
-struct Zeroed403190 {
-    int a;
-    int b[8];
-    int c[13];
-    int d[8][13];
-    Zeroed403190();                      // 0x403190
-    ~Zeroed403190();                     // 0x48e660 (empty, folded)
-};
-#endif
+// its TU (src/unk_403190.cpp).
 class WrappedGlyphFont;
 struct DebugOverlay {
     int a;

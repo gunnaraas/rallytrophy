@@ -21,13 +21,7 @@ extern Game* g_game;  // 0x56b0c8
 // 2026-12-15 (iteration 241): GameView is retired in include/unk_481390.h (it is Game; 0x432c00 is Game::Update). This TU cannot
 // include unk_481390.h / unk_4303e0.h: include/loading_replay.h's own NetRace copy (with `session`, read below) is a redefinition of
 // unk_481390.h's NetRace (C2011). The one-method view stays until that NetRace copy is merged.
-// 2026-12-15 (iteration 244): loading_replay.h's NetRace copy is gone, so this TU includes unk_481390.h / unk_4303e0.h and calls Game::Update. Old text:
-#if 0
-class GameView {                              // the game object seen as its view; see include/race.h
-public:
-    void FUN_00432c00();                      // 0x432c00: per-frame update
-};
-#endif
+// 2026-12-15 (iteration 244): loading_replay.h's NetRace copy is gone, so this TU includes unk_481390.h / unk_4303e0.h and calls Game::Update.
 
 // 2026-12-25 (iteration 361): plain inline, __forceinline was not needed. Previous lines: commit a957b479.
 static inline int RoundF(float v)
@@ -147,14 +141,7 @@ void LoadScreen::SetText(const char* s)
     text = s;
 }
 
-// 2026-12-15 (iteration 238): Col403 is Color (include/color.h, through loading_replay.h). Old text:
-#if 0
-struct Col403 {                                      // packed ARGB colour with an empty destructor
-    DWORD argb;
-    Col403(DWORD c) : argb(c) {}
-    ~Col403() {}
-};
-#endif
+// 2026-12-15 (iteration 238): Col403 is Color (include/color.h, through loading_replay.h).
 
 // 2026-12-24 (iteration 343): Pt403, with its own out-of-line empty constructor and destructor, was Vec2. Previous lines: commit 34835ac4.
 
@@ -170,17 +157,11 @@ void LoadScreen::Draw(float t)
                     v = 0;
                 else if (v > 100)
                     v = 100;
-#if 0 // 2026-12-15 (iteration 244): session is RaceMode::m_localPlayer, +0x17ec its Player::unk17ec
-                *(int*)(DAT_00501450->session + 0x17ec) = v;
-#endif
                 g_race.netRace->m_localPlayer->loadProgress = v;
                 g_race.netRace->SendLoadProgress((BYTE)v);
             }
             lastSendTime = now;
         }
-#if 0 // 2026-12-15 (iteration 244): GameView retired (Game::Update)
-        ((GameView*)DAT_0056b0c8)->FUN_00432c00();
-#endif
         g_game->Update();
         lastDraw = now;
         if ((char)g_renderDevice->m_active) {

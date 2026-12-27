@@ -9,23 +9,6 @@
 
 // 2026-12-15 (iteration 227): HudPointOut / HudRectNew are Pair / A_Rect of include/hud_pair.h (0x424300 / 0x4390a0).
 #include "hud_pair.h"
-#if 0
-// A 2D point whose copy constructor is out of line (0x424300) and whose destructor is empty.
-struct HudPointOut {
-    HudPointOut() {}
-    HudPointOut(const HudPointOut& other);   // 0x424300
-    ~HudPointOut() {}
-    float x, y;
-};
-// The HUD rectangle constructor (0x4390a0) taking the upper left corner as HudPointOut.
-class HudRectNew {
-public:
-    HudRectNew(HudPointOut topLeft, HudPoint bottomRight);   // 0x4390a0
-    float f[5];
-};
-#pragma comment(linker, "/alternatename:??0HudPointOut@@QAE@ABU0@@Z=?Assign@Pair@@QAEPAU1@PBU1@@Z")
-#pragma comment(linker, "/alternatename:??0HudRectNew@@QAE@UHudPointOut@@VHudPoint@@@Z=??0A_Rect@@QAE@VHudPoint@@0@Z")
-#endif
 
 // 2026-12-24 (iteration 348): WarpPoint was the Vec2 (its constructor and empty destructor). Previous lines: commit 136fa465.
 

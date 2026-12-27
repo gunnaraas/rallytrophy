@@ -51,14 +51,7 @@ struct CarWearData {
 // A wheel (Car+0x28 + n*0x330) as the state code sees it (the Wheel class is in wheel.h).
 // 2026-12-24 (iteration 343): StateWheel was the Wheel. Previous lines: commit 8124cf5a.
 
-// 2026-12-15 (iteration 233): StateQuery is TriCollector (include/unk_418570.h; FUN_00419770 is TriCollector::Contact). Old text:
-#if 0
-// Terrain query object at Car+0x1464.
-class StateQuery {
-public:
-    int FUN_00419770(float height, float* pos, float* normal, float* depth, float* point, int* surface); // 0x419770
-};
-#endif
+// 2026-12-15 (iteration 233): StateQuery is TriCollector (include/unk_418570.h; FUN_00419770 is TriCollector::Contact).
 
 // The terrain surface arrays of the stage (Car+0x14fc).
 // 2026-12-24 (iteration 343): StateStage was the Stage (scene.dynamics, forceRange, roughness). Previous lines: commit 8124cf5a.

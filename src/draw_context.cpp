@@ -15,10 +15,6 @@ int g_drawStamp = 1;  // 0x502470: number of the current draw pass
 
 // 2026-12-24 (iteration 341): DrawItem (unused) is retired. Previous lines: commit 14e29c31.
 
-#if 0 // 2026-12-20 (iteration 283): the destructor thunk is compiler-generated (s_cullFrustum below). Old line (6fad110):
-extern "C" void __cdecl Thunk_004b7c70();
-#endif
-
 // FUNCTION: RALLYTROPHY 0x4b7a10
 // SYMBOL: _$E18
 
@@ -53,18 +49,7 @@ DrawContext::~DrawContext()
 
 // 2026-12-20 (iteration 283): the frustum at 0x57bc88 is a file-scope ViewFrustum: 0x4b7c40 (init-table entry), 0x4b7c50 (constructor
 // call), 0x4b7c60 (atexit registration) and 0x4b7c70 (destructor thunk) are its compiler-generated pieces, as for the queue above. The
-// hand-written stand-ins called the DrawFrustum view's Construct (the implicit constructor 0x4653f0). Old lines (6fad110):
-#if 0
-void __stdcall InitDrawFrustum()
-{
-    DAT_0057bc88.Construct();
-}
-
-void __stdcall RegisterDrawFrustumExit()
-{
-    atexit((void(__cdecl*)())Thunk_004b7c70);
-}
-#endif
+// hand-written stand-ins called the DrawFrustum view's Construct (the implicit constructor 0x4653f0).
 static ViewFrustum s_cullFrustum;   // 0x57bc88
 
 // FUNCTION: RALLYTROPHY 0x4b7c50

@@ -24,27 +24,6 @@
 
 // Embedded screens whose modules are not reconstructed yet (all MenuScreen subclasses: their ctors call 0x4381c0).
 // Only ctor/dtor are named; the rest is padding of the right size.
-#if 0 // 2026-12-16 (iteration 246): StageScreen (include/unk_420490.h)
-class GameScreen59E4 : public MenuScreen {  // 0x24c bytes at Game+0x59e4 (the StageTable view of race.h)
-public:
-    GameScreen59E4();                  // 0x4205e0
-    virtual ~GameScreen59E4();         // 0x420730
-    virtual void Setup(MenuGame* game);
-    virtual void Release();
-    virtual void Slot3(int unused);
-    int Run(MenuGame* game, int player, NetRace* net); // 0x421e30: -1 on back (net is 0 in the single-player front end)
-    BYTE unk20[0x124 - 0x20];
-    int selected;                      // 0x124: selected entry
-    BYTE unk128[4];
-    struct { int carClass; int value; } entries[32]; // 0x12c
-    int value;                         // 0x22c
-    BYTE unk230[0x23c - 0x230];
-    int numCars;                       // 0x23c: game.ini NumberOfCars
-    BYTE unk240[0x24c - 0x240];
-    int SelectedClass() { return entries[selected].carClass; }
-    int SelectedValue() { return value; }
-};
-#endif
 
 // The two heap objects at Game+0x2dcc / +0x2dd0 (SaveGame / ReplayStore views elsewhere). Both have an empty
 // out-of-line ctor (folded to 0x403c90) and dtor (folded to 0x48e660).
@@ -116,20 +95,14 @@ public:
     int RunConfirmDialog(MenuScreen* screen); // 0x436250: question / Yes / No dialog (1 = Yes; the profile screen's)
     void DrawBarSteps(float x, float y, float size, float step, int count); // 0x437e20: FUN_00437cc0 cells down a column
     int StartRace();                   // 0x433220: front-end race start (single player, career, championship)
-    // 2026-12-18 (iteration 269): FUN_00433bc0 is RunArcade, the main menu's arcade entry (src/unk_4303e0.cpp, evidence at the definition). Old line:
-#if 0
-    int FUN_00433bc0();                // 0x433bc0: career / championship continuation
-#endif
+    // 2026-12-18 (iteration 269): FUN_00433bc0 is RunArcade, the main menu's arcade entry (src/unk_4303e0.cpp, evidence at the definition).
     int RunArcade();                   // 0x433bc0: arcade mode: mode / settings / name / car / track screens, then the stages against five AI cars
     int RunReplays();                  // 0x434a50: replay (attract) race from the front end
     int RunDemo();                     // 0x434ba0: demo ghost race
     int RunOptionsMenu();              // 0x434dd0
     int RunHighscores();               // 0x434df0
     void PlayVictoryVideo();           // 0x452530: front_end_videos.cpp (2026-12-15, iteration 240: was the free PlayVictoryVideo())
-    // 2026-12-15 (iteration 241): the GameView view of include/unk_481390.h is this class; its methods are Game's:
-#if 0 // 2026-12-19 (iteration 277): returns the Sprite member (its callers select it as the device material, RenderDevice::vf35). Old line:
-    void* GetMenuItems();              // 0x432a00: returns menuItems
-#endif
+    // 2026-12-15 (iteration 241): the GameView view of include/unk_481390.h is this class; its methods are Game's.
     Sprite* GetMenuItems();            // 0x432a00: returns menuItems
     void StartMusic();                 // 0x432aa0: starts music set 0 (was the free G5_beginFrame / FUN_00432aa0 stand-in)
     void SwitchMusic(int mode, int value); // 0x432b30
@@ -154,9 +127,6 @@ public:
     int unk0;                          // 0x00
     ServiceMenu service;               // 0x04 (state 0x00)
     GameSettingsMenu gameSettings;       // 0x11a4 (0x01)
-#if 0 // 2026-12-19 (iteration 273): Screen1378 is LobbyScreen (Game::lobby, the network lobby). Old line:
-    Screen1378 lobby;                  // 0x1378 (0x02)
-#endif
     LobbyScreen lobby;                  // 0x1378 (0x02)
     PlayerNameMenu playerName;         // 0x14cc (0x03)
     HighScoreMenu highScores;         // 0x1e9c (0x04)

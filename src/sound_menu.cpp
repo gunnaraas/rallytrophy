@@ -36,25 +36,8 @@
 #include "hud_prims.h"
 // 2026-12-15 (iteration 227 merge): HudPointOut / HudRectNew were retired the same round; the rects are built with the real Pair / A_Rect (include/hud_pair.h).
 #include "hud_pair.h"
-#if 0
-// A 2D point whose copy constructor is out of line (0x424300) and whose destructor is empty.
-struct C_Point {
-    C_Point(const C_Point& other);     // 0x424300
-    ~C_Point() {}
-    float x, y;
-};
-class C_Rect {
-public:
-    C_Rect(C_Point topLeft, HudPoint bottomRight);   // 0x4390a0
-    float f[5];
-};
-#endif
 // A std::string (same layout) whose _Grow (0x402980) and _Eos (0x402960) stay out of line, as in the original.
 // 2026-12-24 (iteration 336): C_String is retired: the real std::string (include/hit_rects.h). Previous lines: commit f36ec135.
-#if 0
-#pragma comment(linker, "/alternatename:??0C_Point@@QAE@ABU0@@Z=?Assign@Pair@@QAEPAU1@PBU1@@Z")
-#pragma comment(linker, "/alternatename:??0C_Rect@@QAE@UC_Point@@VHudPoint@@@Z=??0A_Rect@@QAE@VHudPoint@@0@Z")
-#endif
 // VC6 vector layout with each call/inline boundary pinned to the target loader.
 // 2026-12-24 (iteration 336): C_RectVector is retired: the real std::vector (include/hit_rects.h). Previous lines: commit f36ec135.
 #include "hit_rects.h"

@@ -206,12 +206,6 @@ void CarSparks::Render(RenderDevice* device, Camera* camera)
     const float* viewB = device->GetCameraToWorldMatrix();
     SceneTransform cam;
     float scale;
-#if 0 // 2026-12-15 (iteration 233): ViewMat is SceneTransform
-    float k = 0.03f / (camera->hasLens ? (scale = LensView(camera, cam)) : (cam = *(const ViewMat*)view, scale = 1.0f));
-#endif
-#if 0 // 2026-12-15 (iteration 236): the camera class names hasLens hasPrevious (include/view_object.h)
-    float k = 0.03f / (camera->hasLens ? (scale = LensView(camera, cam)) : (cam = *(const SceneTransform*)view, scale = 1.0f));
-#endif
     float k = 0.03f / (camera->hasPrevious ? (scale = PreviousCameraView(camera, cam)) : (cam = *(const SceneTransform*)view, scale = 1.0f)); // fakematch: scale assigned inside ?: arms
     int nearZ = *(int*)&camera->nearPlane;
     int farZ = *(int*)&camera->farPlane;

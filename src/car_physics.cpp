@@ -180,23 +180,7 @@ static float g_inverseGravity = 1.0f / W3_kGravity;  // 0x508f5c
 //     void Push(Car* car, int clock);    // 0x4013c0
 // };
 
-// 2026-12-15 (iteration 215): W4_Body is the real CarBody (include/unk_41b9e0.h: vel 0x1cc, force/torque/force2/torque2 0x1e4.., rot 0x20, d240, d268). Its old text:
-#if 0
-// The car body (Car+0x24) as these two functions see it.
-struct W4_Body {
-    BYTE unk0[0x14];
-    W4_Vec3 pos;                       // 0x14
-    float m[3][4];                     // 0x20: rotation rows
-    BYTE unk50[0x1cc - 0x50];
-    W4_Vec3 velocity;                  // 0x1cc
-    BYTE unk1d8[0x1e4 - 0x1d8];
-    W4_Vec3 accum[4];                  // 0x1e4: force/torque accumulators, cleared every step
-    BYTE unk214[0x240 - 0x214];
-    int unk240;                        // 0x240
-    BYTE unk244[0x268 - 0x244];
-    int unk268;                        // 0x268
-};
-#endif
+// 2026-12-15 (iteration 215): W4_Body is the real CarBody (include/unk_41b9e0.h: vel 0x1cc, force/torque/force2/torque2 0x1e4.., rot 0x20, d240, d268).
 
 // The shadow caster at Car+0x1f18.
 // 2026-12-24 (iteration 343): W4_Shadow was the ShadowCaster (SceneNode::position). Previous lines: commit 8124cf5a.
@@ -232,97 +216,14 @@ static inline void W4_Zero(Vec3& p)
 // to Car::Update); not steering.
 // 2026-12-15 (iteration 230): W4_SubBits retired; Car::Update writes `ctrl2 = body->vel - ctrl2;` in its body (the real
 // Vec3::operator- 0x414330 as a full-expression temporary, no EH state).
-#if 0
-static __forceinline void W4_SubBits(Car* c)
-{
-    ((W4_Vec3&)c->ctrl2).SetBits((const W4_Vec3&)c->body->vel - (const W4_Vec3&)c->ctrl2);
-}
-#endif
 // 2026-12-25 (iteration 361): W4_CopyBits is gone, a plain assignment (same bytes). Previous lines: commit a957b479.
 
 // 2026-12-15 (iteration 215): BeginFrame / EndFrame / Update read the real Car members. The only view left is the int at Car+0x1bca8
 // (padding BYTE unk1bca8[4] in include/unk_45e480.h: the "no tracks drawn this step" flag), which needs a header member.
 // 2026-12-15 (iteration 216): gone, the flag is Car::noTracks (include/unk_45e480.h).
-#if 0
-struct W4_CarView {
-    BYTE unk0[0x1bca8];
-    int unk1bca8;                      // 0x1bca8
-};
-#endif
 
 // 2026-12-15 (iteration 215): the full old view (every member is a Car member now except 0x1bca8; shadow at 0x1f18 is PolyObject*,
-// which has no pos). Its old text:
-#if 0
-struct W4_CarView {
-    BYTE unk0[0x20];
-    ViewManager* camera;               // 0x20
-    W4_Body* body;                     // 0x24
-    Wheel wheel[4];                    // 0x28
-    BYTE unkce8[0x1090 - 0xce8];
-    W4_Vec3 shadowOffset;              // 0x1090
-    BYTE unk109c[0x134c - 0x109c];
-    float steer;                       // 0x134c
-    BYTE unk1350[4];
-    float steerHist[8];                // 0x1354
-    int steerIndex;                    // 0x1374
-    int steerCount;                    // 0x1378
-    float dtSec;                       // 0x137c
-    float invDt;                       // 0x1380
-    W4_Vec3 accel;                     // 0x1384
-    W4_Vec3 prevVel;                   // 0x1390
-    W4_Vec3 vel;                       // 0x139c
-    BYTE unk13a8[0x1414 - 0x13a8];
-    float timer1414;                   // 0x1414
-    float timer1418;                   // 0x1418
-    float timer141c;                   // 0x141c
-    BYTE unk1420[0x14f8 - 0x1420];
-    int applied;                       // 0x14f8: contacts already applied to the body
-    Stage* stage;                      // 0x14fc
-    BYTE unk1500[0x1eb8 - 0x1500];
-    int damaged;                       // 0x1eb8
-    BYTE unk1ebc[4];
-    int slot;                          // 0x1ec0
-    BYTE unk1ec4[0x1f18 - 0x1ec4];
-    W4_Shadow* shadow;                 // 0x1f18
-    BYTE unk1f1c[0x2100 - 0x1f1c];
-    WheelSpray spray;                  // 0x2100
-    CarEmitterB smokeB;                // 0x222c
-    CarParticles dust;                 // 0x2358
-    CarEmitterC debris;                // 0x2488
-    ExhaustSmoke exhaust;              // 0x25e8
-    BYTE unk2714[0x1bca8 - 0x2714];
-    int unk1bca8;                      // 0x1bca8
-    BYTE unk1bcac[0x1becc - 0x1bcac];
-    Player* player;                 // 0x1becc
-    RecPool recorder;                  // 0x1bed0 (0x2c bytes)
-    int replayMode;                    // 0x1befc
-    BYTE unk1bf00[0x1c74c - 0x1bf00];
-    float damageBody;                  // 0x1c74c
-    float damageZone2;                 // 0x1c750
-    float damageZone3;                 // 0x1c754
-    float damageZone1;                 // 0x1c758
-    BYTE unk1c75c[0x1c900 - 0x1c75c];
-    BYTE latch[8];                     // 0x1c900
-    int messageId;                     // 0x1c908
-    int messageTime;                   // 0x1c90c
-    float maxStrength;                 // 0x1c910: strongest contact of the step
-    BYTE unk1c914[0x1f114 - 0x1c914];
-    int contactCount;                  // 0x1f114
-    BYTE unk1f118[0x1f120 - 0x1f118];
-    int stageSlice;                    // 0x1f120
-    int ring[4];                       // 0x1f124
-    int ringIndex;                     // 0x1f134
-    int ringMonotonic;                 // 0x1f138
-    float maxSpeed2;                   // 0x1f13c
-    float stageDistance;               // 0x1f140
-    BYTE unk1f144[4];
-    int clock;                         // 0x1f148
-    int dtMs;                          // 0x1f14c
-    float dtClock;                     // 0x1f150
-    int prevClock;                     // 0x1f154
-    BYTE noVisual;                     // 0x1f158
-};
-#endif
+// which has no pos).
 
 // Stage+0xa00 as a float (rally length used for the stage distance); include/race.h's Stage does not declare it.
 // 2026-12-24 (iteration 342): it does now, as Stage::trackLength (float); the view W4_StageLength is gone (before: commit 68af928a).
@@ -344,34 +245,7 @@ extern float g_physicsRate;             // 0x509418: Car+0x1380
 // };
 
 // 2026-12-15 (iteration 228): PhysicsStep uses the real CarBody (include/unk_41b9e0.h: Integrate 0x41c010, FUN_0041c540, UpdateDerived 0x41c390,
-// Damp 0x41c220, FUN_0041ca70 / FUN_0041ef60 = ColBody::Collide / RespBody::Respond; position / local / vel / force / torque / centre / src14c). The view's old text:
-#if 0
-// The car body (Car+0x24) as PhysicsStep sees it; the methods are the rigid body integrator.
-struct W5_Body {
-    BYTE unk0[0x14];
-    float position[3];                 // 0x14
-    float rot[16];                     // 0x20: rows 0x10 apart
-    BYTE unk60[0x12c - 0x60];
-    float mass;                        // 0x12c
-    BYTE unk130[0x14c - 0x130];
-    int in14c[4];                      // 0x14c
-    BYTE unk15c[0x1cc - 0x15c];
-    float velocity[3];                 // 0x1cc
-    BYTE unk1d8[0x1e4 - 0x1d8];
-    float force[3];                    // 0x1e4
-    float torque[3];                   // 0x1f0
-    BYTE unk1fc[0x214 - 0x1fc];
-    float dt;                          // 0x214
-    BYTE unk218[0x224 - 0x218];
-    Vec3 centre;                       // 0x224: centre of mass
-    void FUN_0041c010();               // 0x41c010: integrate / clear forces
-    void FUN_0041c540();               // 0x41c540
-    void UpdateDerived();               // 0x41c390
-    void FUN_0041c220(float a, float b); // 0x41c220
-    int FUN_0041ca70(void* query, int flag); // 0x41ca70: collide with the stage
-    void FUN_0041ef60(void* car, void* stage, int flag); // 0x41ef60
-};
-#endif
+// Damp 0x41c220, FUN_0041ca70 / FUN_0041ef60 = ColBody::Collide / RespBody::Respond; position / local / vel / force / torque / centre / src14c). The view's.
 
 // The Car as PhysicsStep sees it (view; the real class is Car in race.h).
 // 2026-12-15 (iteration 205): W5_Car is the real CarObject (include/unk_45e480.h; rate = invDt, saved = blk1498.saved, savedMat =
@@ -563,34 +437,7 @@ struct W5_Body {
 // };
 
 // 2026-12-15 (iteration 215): W6_Wheel is the real Wheel (include/unk_46c2c0.h: vec124 = pos, position[1] = prevLen 0x18, active 0x298, friction 0x328).
-// UpdateWheelContact still walks the wheel/spring records with float* induction variables (see the function). Its old text:
-#if 0
-// The wheel as the contact code sees it (Wheel is 0x330 bytes).
-struct W6_Wheel {
-    BYTE unk0[0x18];
-    float prevLen;                     // 0x18 (previous ride length)
-    BYTE unk1c[0x30 - 0x1c];
-    float up[3];                       // 0x30
-    BYTE unk3c[0x124 - 0x3c];
-    float pos[3];                      // 0x124
-    BYTE unk130[0x260 - 0x130];
-    float compress;                    // 0x260
-    BYTE unk264[0x280 - 0x264];
-    float brakeTorque;                 // 0x280
-    BYTE unk284[0x298 - 0x284];
-    int contact;                       // 0x298
-    BYTE unk29c[0x2a0 - 0x29c];
-    float brakeDamage;                 // 0x2a0
-    BYTE unk2a4[0x2ac - 0x2a4];
-    float load;                        // 0x2ac
-    void* surface;                     // 0x2b0
-    float normal[3];                   // 0x2b4
-    int params[2];                     // 0x2c0
-    BYTE unk2c8[0x328 - 0x2c8];
-    float grip;                        // 0x328
-    BYTE unk32c[4];
-};
-#endif
+// UpdateWheelContact still walks the wheel/spring records with float* induction variables (see the function).
 
 // 2026-12-15 (iteration 216): CarBody::depth is the float contact depth at 0x230. The read goes through a free inline accessor (lever q of
 // iteration 146: without it UpdateWheelContact is 1136 bytes / 684 differing); a CarBody::Depth() member moved LoadConfig / SnowFall.
@@ -602,76 +449,13 @@ static inline float W6_Depth(const CarBody* b)
 
 // The body at Car+0x24 (the part the suspension reads; the rest is WheelBody).
 // 2026-12-15 (iteration 216): gone, depth is CarBody::depth (Depth()); the ApplySuspensionForces reads stay on WheelBody.
-#if 0
-struct W6_Body : public WheelBody {
-    float depth;                       // 0x230
-    float Depth() const { return depth; }
-};
-#endif
 
 // 2026-12-24 (iteration 341): W6_Stage was the Stage (scene.dynamics, forceRange, roughness). Previous lines: commit 14e29c31.
 
-// 2026-12-15 (iteration 233): W6_Query is TriCollector (Car::vec1464; Cast 0x418b90, ContactList 0x419be0). Old text:
-#if 0
-// The terrain query at Car+0x1464 (object of the stage collision code; only the two entry points the wheels use).
-struct W6_Query {
-    float Trace(float radius, const void* origin, const void* dir, int a, int b); // 0x418b90 (thiscall)
-    int Surface(float radius, const void* point, void* normal, void* depth, void* hit, int* surface); // 0x419be0
-};
-#endif
+// 2026-12-15 (iteration 233): W6_Query is TriCollector (Car::vec1464; Cast 0x418b90, ContactList 0x419be0).
 
 // 2026-12-15 (iteration 215): W6_Car is Car (tireWidth 0x10f8, tireRadius 0x10fc, tireMass 0x1100, invTireMass 0x1104, dt, invDt, vec1464 = query,
-// stageRef.stage, tyreSurface, hitNormal / hitDepth / hitPoint, wheelSurface). Its old text:
-#if 0
-struct W6_Car {
-    int setup[3];                      // 0x00 (setup[2] = 0x08)
-    BYTE unkc[8];
-    float brakeBalance;                // 0x14
-    BYTE unk18[0x24 - 0x18];
-    W6_Body* body;                     // 0x24
-    W6_Wheel wheel[4];                 // 0x28 (stride 0x330)
-    CarSpring spring[4];               // 0xce8
-    BYTE unkdb8[0x10f8 - 0xdb8];
-    float wheelRadius;                 // 0x10f8
-    float rideHeight;                  // 0x10fc
-    float loadScale;                   // 0x1100
-    float invMass;                     // 0x1104
-    BYTE unk1108[0x1114 - 0x1108];
-    float brakeFront;                  // 0x1114
-    float brakeRear;                   // 0x1118
-    BYTE unk111c[0x119c - 0x111c];
-    float rateFront[5];                // 0x119c
-    BYTE unk11b0[0x1260 - 0x11b0];
-    float rateRear[5];                 // 0x1260
-    BYTE unk1274[0x133c - 0x1274];
-    float brakeFrontIn;                // 0x133c
-    float brakeRearIn;                 // 0x1340
-    BYTE unk1344[0x137c - 0x1344];
-    float dt;                          // 0x137c
-    float invDt;                       // 0x1380
-    BYTE unk1384[0x1464 - 0x1384];
-    W6_Query query;                    // 0x1464 (empty class, 1 byte)
-    BYTE unk1465[0x14fc - 0x1465];
-    W6_Stage* stage;                   // 0x14fc
-    BYTE unk1500[0x1680 - 0x1500];
-    BYTE tyreMat[30][0x40];            // 0x1680
-    BYTE unk1e00[4];
-    ScenePoint hitNormal[4];           // 0x1e04
-    float lastLoad[4];                 // 0x1e34
-    int wheelSurface[4];               // 0x1e44
-    float hitPoint[4][3];              // 0x1e54
-    float hitDepth[4][3];              // 0x1e84
-};
-#ifdef RT_LAYOUT_CHECKS
-typedef char W6_AssertWheel[offsetof(W6_Car, wheel) == 0x28 ? 1 : -1];
-typedef char W6_AssertSpring[offsetof(W6_Car, spring) == 0xce8 ? 1 : -1];
-typedef char W6_AssertStage[offsetof(W6_Car, stage) == 0x14fc ? 1 : -1];
-typedef char W6_AssertQuery[offsetof(W6_Car, query) == 0x1464 ? 1 : -1];
-typedef char W6_AssertHitDepth[offsetof(W6_Car, hitDepth) == 0x1e84 ? 1 : -1];
-typedef char W6_AssertWheelSize[sizeof(W6_Wheel) == 0x330 ? 1 : -1];
-typedef char W6_AssertSpringSize[sizeof(CarSpring) == 0x34 ? 1 : -1];
-#endif
-#endif
+// stageRef.stage, tyreSurface, hitNormal / hitDepth / hitPoint, wheelSurface).
 
 // fakematch: 2026-12-25 (iteration 361, untagged until now): the helper is ours; the plain copy of the roughness gives 4 differing bytes in UpdateWheelContact.
 static inline float W6_PassFloat(float v)
@@ -762,24 +546,7 @@ static inline void W6_AddTo(float* dst, const Vec3& v)
 // 2026-12-15 (iteration 203): the file-local SceneSphere (ScenePoint center; float radius) is SceneSphere (scene_object.h).
 
 // 2026-12-15 (iteration 216): the terrain query object at Car+0x1430 is CarTrace (include/unk_45e480.h: vector, box, sphere, limit); the
-// sweep calls go through W6_Query (0x418b90 / 0x419be0). Its old text:
-#if 0
-// The terrain query object at Car+0x1430.
-class W7_Query {
-public:
-    void Erase(void* first, void* last);                                        // 0x484380
-    float Cast(float r, Vec3* from, Vec3* dir, int a, int b);                   // 0x418b90
-    int Probe(float r, Vec3* at, Vec3* normal, Vec3* p, Vec3* q, int* surface); // 0x419be0
-    int unk0;
-    void* first;                       // 0x04
-    void* last;                        // 0x08
-    BYTE unkc[0x14 - 0xc];
-    float minX, minY, minZ;            // 0x14
-    float maxX, maxY, maxZ;            // 0x20
-    SceneSphere* sphere;                 // 0x2c
-    int mode;                          // 0x30
-};
-#endif
+// sweep calls go through W6_Query (0x418b90 / 0x419be0).
 
 // 2026-12-24 (iteration 343): W7_Pair was Vec2. Previous lines: commit 8124cf5a.
 
@@ -924,76 +691,7 @@ inline void W7_Normalize(float* p)
 // where the code needs ScenePoint (the iteration-145 lever), CarBody's rotation rows / margin 0xc4 / d230 as floats, CarTrace at 0x1430 is the
 // query class W7_Query, Stage has no tables at 0x24c / 0x38c / 0x47c, hitNormal is Vec3). Everything else is a Car member now: the preamble
 // clears (with W7_Zero on the Vec3 members), emitters, spring, skid, follower, drivetrain, frontStatic / rearStatic, tireWidth / tireRadius,
-// hitPoint / hitDepth, lastLoad, wheelSurface, dt / invDt. The full old view:
-#if 0
-struct W7_Car {
-    BYTE unk0[8];
-    int setup2;                        // 0x08
-    BYTE unkc[0x24 - 0xc];
-    W7_Body* body;                     // 0x24
-    W7_Wheel wheel[4];                 // 0x28
-    CarSpring spring[4];               // 0xce8
-    Drivetrain drivetrain;               // 0xdb8
-    BYTE unkdb8[0x10f8 - 0xdb8 - sizeof(Drivetrain)];
-    float tyreRadius;                  // 0x10f8
-    float rideHeight;                  // 0x10fc
-    BYTE unk1100[0x1160 - 0x1100];
-    float frontOffset[49];             // 0x1160
-    float rearOffset[1];               // 0x1224
-    BYTE unk1228[0x1334 - 0x1228];
-    int z1334, z1338, z133c, z1340, z1344, z1348, z134c; // 0x1334
-    BYTE unk1350[4];
-    int z1354[8];                      // 0x1354
-    int z1374, z1378;                  // 0x1374
-    float step;                        // 0x137c
-    float stepMax;                     // 0x1380
-    float v1384[3];                    // 0x1384
-    BYTE unk1390[0x13d8 - 0x1390];
-    float v13d8[3], v13e4[3], v13f0[3], v13fc[3], v1408[3]; // 0x13d8
-    float k1414[3];                    // 0x1414
-    int z1420, z1424, z1428, z142c;    // 0x1420
-    W7_Query query;                    // 0x1430
-    BYTE unk1464[0x14f4 - 0x1464];
-    int z14f4;                         // 0x14f4
-    BYTE unk14f8[4];
-    W7_Stage* stage;                   // 0x14fc
-    BYTE unk1500[0x1e04 - 0x1500];
-    ScenePoint hitNormal[4];           // 0x1e04
-    int z1e34[4];                      // 0x1e34
-    int wheelSurface[4];               // 0x1e44
-    Vec3 hitA[4];                      // 0x1e54
-    Vec3 hitB[4];                      // 0x1e84
-    BYTE unk1eb4[0x1f30 - 0x1eb4];
-    SpringFollower follower0;             // 0x1f30
-    SpringFollower follower1;             // 0x1f4c
-    BYTE unk1f68[0x2098 - 0x1f68];
-    float steerHalf, armLevel;                  // 0x2098
-    int z20a0, z20a4;                  // 0x20a0
-    int z20a8;                         // 0x20a8
-    float z20ac[3];                    // 0x20ac
-    float z20b8[3];                    // 0x20b8
-    BYTE unk20c4[0x2100 - 0x20c4];
-    WheelSpray emitter0;               // 0x2100
-    CarEmitterB emitter1;              // 0x222c
-    CarParticles emitter2;             // 0x2358
-    CarEmitterC emitter3;              // 0x2488
-    ExhaustSmoke emitter4;             // 0x25e8
-    BYTE emitter4Tail[0x160 - sizeof(ExhaustSmoke)];
-    SkidMarks skid[4];                   // 0x2748
-    BYTE unk1bca8[0x1c910 - 0x1bca8];
-    int z1c910;                        // 0x1c910
-    BYTE unk1c914[0x1f114 - 0x1c914];
-    int z1f114, z1f118, z1f11c;        // 0x1f114
-    BYTE unk1f120[4];
-    int z1f124[4];                     // 0x1f124
-    int z1f134, z1f138;                // 0x1f134
-    BYTE unk1f13c[0x1f15c - 0x1f13c];
-    int z1f15c;                        // 0x1f15c
-    TrailQueue queue;                    // 0x1f160
-    int ring[16];                      // 0x1f208
-    int z1f248;                        // 0x1f248
-};
-#endif
+// hitPoint / hitDepth, lastLoad, wheelSurface, dt / invDt. The full.
 // 2026-12-24 (iteration 343): W7_Car is retired (nothing uses it; it was a partial copy of the Car). Previous lines: commit 8124cf5a.
 
 
@@ -1735,9 +1433,6 @@ static inline void W7_ScaleNegated(Vec3& d, const float& length)
 // casts, loadForce through body->Up().y, as a `*= 9.81f` chain or with inner parentheses (84-94).
 // 2026-12-15 (iteration 215): the world -= up * dist line below was spelled over the W6_Car view; its old text:
 // 2026-12-17 (iteration 256, math-level sweep): fabsf: no change.
-#if 0
-            world -= c->body->rotation[4] * dist; // original's vector class is ScenePoint (0x40b0c0)
-#endif
 // FUNCTION: RALLYTROPHY 0x45c700
 // Wheel contact of the four wheels: spring travel and force, the surface under each wheel, its friction and tyre parameters.
 // 2026-12-23 (iteration 328): EXACT (77 -> 0), traced. (1) Base registers: the loop pass merges the field addresses of one object into the one with the
@@ -1843,9 +1538,6 @@ void Car::UpdateWheelContact()
         rate = vel;
         height = t2;
         if (active) {
-#if 0 // 2026-12-15 (iteration 217): SceneNode::local (was CarBody::rot); the old line:
-            world -= body->rot.m[4] * dist; // original's vector class is ScenePoint (0x40b0c0)
-#endif
             world -= body->local.Row(1) * dist; // original's vector class is ScenePoint (0x40b0c0)
             // 2026-12-18 (iteration 265): the hit branch first and the range copied element by element (previous text at commit 2bc50c0:
             // `if (!ContactList(...)) contact = 0; else { ...; *(W6_Pair*)&wp[0x194 / 4] = st->pair[...]; }`): 1144 bytes (the original's size)
@@ -2123,12 +1815,6 @@ void Car::PlaceAt(const Vec3& start, const SceneTransform& world)
                 e = 0.0f;
         }
         float f = w->suspensionTop.y - e;
-#if 0 // 2026-12-17 (iteration 260): the clamp reads the minimum length through CarSpring::MinLength() (include/unk_45e480.h). Old lines:
-        float top = spring[i].suspMin;
-        float g = w->vec124.y - top;
-        if (f > g)
-            f = g;
-#endif
         if (f > w->suspensionTop.y - spring[i].MinLength())
             f = w->suspensionTop.y - spring[i].MinLength();
         spring[i].length = w->suspensionTop.y - f;

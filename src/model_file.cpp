@@ -30,26 +30,13 @@ inline const std::string& Name(File* f) { return f->GetName(); }
 static inline void Zero3(Vec3& v) { v.x = v.y = v.z = 0; }
 
 // 2026-12-15 (iteration 227): NegSrc retired (unused; the real Vec3::operator-() 0x4203b0 is in include/unk_481390.h).
-#if 0
-struct NegSrc { float* Negate(float* out) const; }; // 0x4203b0 Vec3::operator-
-#endif
 
 // Layout view of File: stream pointer then name.
 
 // 2026-12-15 (iteration 242): BmfVertex, TriBuf and TmpN retired: the batch readers allocate EffectVertex (include/unk_47c460.h,
 // the same 0x2c-byte vertex with the empty ctor/dtor the EH vector constructor gets), read each vertex record into a typed record
 // temp (EffectVertex / Batch2Vertex below, the EH state the original has for it) and the triangle record into a plain
-// `unsigned short tri[4]` (no EH state, as in the original's unwind map). Old text:
-#if 0
-struct BmfVertex { // 0x2c bytes, empty ctor/dtor (eh vector ctor 0x4c11f4)
-    BmfVertex() {}
-    ~BmfVertex() {}
-    char b[0x2c];
-};
-
-struct TriBuf { TriBuf() {} ~TriBuf() {} unsigned short s[4]; };
-template<int N> struct TmpN { TmpN() {} ~TmpN() {} unsigned int r[N]; };
-#endif
+// `unsigned short tri[4]` (no EH state, as in the original's unwind map).
 // FUNCTION: RALLYTROPHY 0x4af230
 int __cdecl ReadModelInt(File* file)
 {
@@ -397,9 +384,6 @@ void ModelFile::ReadMesh(File* file)
     object->position = record->position;
     memcpy(&object->local, &record->transform, sizeof(object->local));
     // As in ModelLoader::ReadLight: the translation clear through a reference is issued ahead of the copy.
-#if 0 // 2026-12-20 (iteration 282): the translation row through SceneTransform::Row (bytes identical). Old line (f3876b9):
-    ScenePoint& translation = *(ScenePoint*)&object->local.m[12];
-#endif
     Vec3& translation = object->local.Row(3);
     translation.x = translation.y = translation.z = 0;
     object->position.x = record->position.x;
@@ -425,14 +409,7 @@ void ModelFile::ReadMesh(File* file)
     int start = file->Tell();
     // 2026-12-17 (iteration 262): tag as a real ModelNamedValue copy tested through tag.name (was BmfTag through a cast): bytes
     // unchanged. Measured, not kept: the message as a real `std::string message(...)` 1282 B / 395 differing (orig 1328): _Tidy()
-    // expands inline and assign(s, n) is called, the original calls _Tidy and expands assign (BStr's shape). Old lines:
-#if 0
-    BmfTag tag(*chunk);
-    if ((*(std::string*)&tag) != "MODEL") {
-        std::string message("BMF mesh chunk read failed");
-        throw file_error(Name(file), message);
-    }
-#endif
+    // expands inline and assign(s, n) is called, the original calls _Tidy and expands assign (BStr's shape).
     ModelNamedValue tag(*ReadModelNamedValue(file));
     if (tag.name != "MODEL") {
         std::string message("BMF mesh chunk read failed");
@@ -537,9 +514,6 @@ void ModelFile::ReadLight(File* file)
     memcpy(&o->local, &rec->transform, sizeof(SceneTransform));
     // The translation row is cleared through a reference: under /Oa VC6 does not see it overlap the copy and
     // issues the clear first, as the 1.01 code does, so the copied translation survives (1.00 cleared it after).
-#if 0 // 2026-12-20 (iteration 282): the translation row through SceneTransform::Row (bytes identical). Old line (f3876b9):
-    ScenePoint& translation = *(ScenePoint*)&o->local.m[12];
-#endif
     Vec3& translation = o->local.Row(3);
     translation.x = translation.y = translation.z = 0;
     o->ownBounds.center = rec->position;
@@ -573,9 +547,6 @@ void ModelFile::ReadCamera(File* file)
     view->position = rec->position;
     memcpy(&view->local, &rec->transform, sizeof(view->local));
     // As in ReadLight: the translation clear goes through a reference so VC6 issues it ahead of the copy.
-#if 0 // 2026-12-20 (iteration 282): the translation row through SceneTransform::Row (bytes identical). Old line (f3876b9):
-    ScenePoint& translation = *(ScenePoint*)&view->local.m[12];
-#endif
     Zero3(view->local.Row(3)); // the site keeps the string assignment below its budget share (2026-12-24, iteration 343)
     view->position.x = rec->position.x;
     view->position.y = rec->position.y;
@@ -594,12 +565,6 @@ void ModelFile::ReadCamera2(File* file)
     view->flag = ReadModelInt(file) != 0;
     view->name = rec->name;
     view->position = rec->position;
-#if 0 // 2026-12-20 (iteration 282): the camera's rows through SceneTransform::Row (bytes identical; the record's rows stay casts:
-// ModelPartRecord::transform is the 2-D Matrix of include/sound.h, which has no row accessor). Old lines (f3876b9):
-    *(ScenePoint*)&view->local.m[0] = rec->transform.Row(0);
-    *(ScenePoint*)&view->local.m[4] = rec->transform.Row(2);
-    *(ScenePoint*)&view->local.m[8] = (ScenePoint&)-rec->transform.Row(1);
-#endif
     view->local.Row(0) = rec->transform.Row(0);
     view->local.Row(1) = rec->transform.Row(2);
     view->local.Row(2) = -rec->transform.Row(1);
@@ -646,9 +611,6 @@ void ModelFile::ReadBatch(File* file, MeshModel* out)
         idx[n++] = tri[0];
         idx[n++] = tri[1];
         idx[n++] = tri[2];
-#if 0 // 2026-12-17 (iteration 261): replaced throw (BatchStr stand-in)
-            throw file_error(Name(file), *(std::string*)&BatchStr("BMF batch chunk failed due to illegal vertex index"));
-#endif
         if (tri[0] >= nverts || tri[1] >= nverts || tri[2] >= nverts)
             throw file_error(Name(file), std::string("BMF batch chunk failed due to illegal vertex index"));
     }
@@ -732,13 +694,7 @@ void ModelFile::ReadPolylist(File* file, MeshModel* out)
     for (int i = 0; i < n; i++) {
         unsigned int k = (unsigned int)p[i].obj;
         // 2026-12-17 (iteration 262): the message is a real std::string (was the PStr stand-in passed through a cast): bytes
-        // unchanged. Old lines:
-#if 0
-        if (k >= materialRefs.size()) {
-            PStr msg("BMF polylist chunk failed: illegal material index");
-            throw file_error(Name(file), *(std::string*)&msg);
-        }
-#endif
+        // unchanged.
         if (k >= materialRefs.size()) {
             std::string msg("BMF polylist chunk failed: illegal material index");
             throw file_error(Name(file), msg);

@@ -5,17 +5,9 @@
 #define MESH_SET_H
 #include "model_object.h"
 // Interpolated mesh set (0x20 bytes): ctor 0x401c10, dtor 0x401c30, loader 0x401cf0, SetAngle 0x4021b0.
-// 2026-12-15 (iteration 228): was named MeshVec, which unk_4b83a0.h (include/unk_4af950.h) uses for a std::vector<EntryMesh*>; renamed. Old lines:
-#if 0
-struct MeshVec { float f[3]; ~MeshVec() {} };      // empty dtor 0x402c90
-struct MeshElem { float* dst; MeshVec* a; MeshVec* b; }; // dst: 6 floats (position, normal) written by the spline
-#endif
+// 2026-12-15 (iteration 228): was named MeshVec, which unk_4b83a0.h (include/unk_4af950.h) uses for a std::vector<EntryMesh*>; renamed.
 // 2026-12-17 (iteration 254): MeshPoint is Vec3 (12 bytes x / y / z with the empty destructor 0x402c90; MeshSet::Load allocates the keys
-// with `new Vec3[frames]` and copies vertex positions / normals with Vec3::operator=). Old lines:
-#if 0
-struct MeshPoint { float f[3]; ~MeshPoint() {} };  // empty dtor 0x402c90
-struct MeshElem { float* dst; MeshPoint* a; MeshPoint* b; }; // dst: 6 floats (position, normal) written by the spline
-#endif
+// with `new Vec3[frames]` and copies vertex positions / normals with Vec3::operator=).
 struct MeshElem; // 2026-12-25 (iteration 358): defined in its only user, src/mesh_set.cpp. Previous line: commit 0f928b69.
 class MeshSet {
 public:
@@ -29,17 +21,8 @@ public:
     int count;                         // 0x08
     // 2026-12-15 (iteration 228): owner is the animation's model-part object (MeshSetLoader::Load copies the first frame part; PropStage::Load sets its id and
     // flags its materials; Interp writes its position at +0x14); was `struct Owner { virtual ~Owner(); }* owner;`.
-#if 0
-    struct Owner { virtual ~Owner(); }* owner; // 0x0c
-#endif
     ModelObject* owner;                // 0x0c
     MeshElem* elems;                   // 0x10
-#if 0
-    MeshVec tint;                      // 0x14
-#endif
-#if 0 // 2026-12-17 (iteration 254): MeshPoint is Vec3
-    MeshPoint tint;                      // 0x14
-#endif
     Vec3 position;                     // 0x14
 };
 #endif

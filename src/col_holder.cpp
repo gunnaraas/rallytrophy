@@ -8,9 +8,6 @@
 
 #include "mesh_model.h"            // 2026-12-19 (iteration 274): MeshModel (the bounds the ColHolder copies)
 #include "model_triangle_cache.h"  // MeshNode
-#if 0 // 2026-12-19 (iteration 274): the source is the mesh node's SceneBounds (MeshModel::bounds). Old line:
-struct ColSrc { int f[11]; char flag; };
-#endif
 
 // FUNCTION: RALLYTROPHY 0x41b7f0
 // ColHolder derives from ColPtr, whose inline constructor clears the flag: the flag store then precedes the
@@ -48,15 +45,7 @@ ColHolder::~ColHolder()
 }
 
 
-// 2026-12-15 (iteration 239): BodyAttachRef was a view of ColHolder (its p is the ColModel, whose 0x41b530 is FreeVerts); old text:
-#if 0
-void BodyAttachRef::Update()   // (its FUNCTION marker line is the one above ColHolder::Update below)
-{
-    if (p != 0) {
-        p->Update();
-    }
-}
-#endif
+// 2026-12-15 (iteration 239): BodyAttachRef was a view of ColHolder (its p is the ColModel, whose 0x41b530 is FreeVerts).
 
 // FUNCTION: RALLYTROPHY 0x41b9e0
 void ColHolder::Update()

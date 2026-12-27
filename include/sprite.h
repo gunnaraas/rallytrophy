@@ -41,12 +41,7 @@ public:
     Sprite(const char* name);          // 0x4a85e0
     ~Sprite();                         // 0x4a86d0
     // 2026-12-18 (iteration 264): InitDefaults is declared for every user, like Assign (it was under SPRITE_EH_LAYOUT; the one real
-    // Sprite member left out of the shared declaration). Old text:
-#if 0
-#ifdef SPRITE_EH_LAYOUT
-    void InitDefaults();               // 0x4a8710
-#endif
-#endif
+    // Sprite member left out of the shared declaration).
     void InitDefaults();               // 0x4a8710
     // 2026-12-15 (iteration 239): Assign is declared for every user (the Car's material copy loop calls it; was MaterialSprite::Assign);
     // it was under SPRITE_EH_LAYOUT with InitDefaults.
@@ -59,10 +54,7 @@ public:
     Texture* texture;                  // 0x00
     // 2026-12-20 (iteration 278): 0x04 is the second texture: ModelFile's material reader stores the BMF material's texture2 there
     // (src/unk_4af230.cpp), the car and rally info photos keep InfoPhotoFull.tga there and free it with the first
-    // (StageScreen::LoadCars / Free, TrackSelectMenu), WaterAnimator::Update writes its animation frame there. Old line:
-#if 0
-    int unk04;                         // 0x04
-#endif
+    // (StageScreen::LoadCars / Free, TrackSelectMenu), WaterAnimator::Update writes its animation frame there.
     Texture* texture2;                 // 0x04
     Texture* texture3;                 // 0x08
     // 2026-12-24 (iteration 342): 0x0c, 0x10 and 0x14 come from the .bmf file (0x10 is 1 or 2, 0x14 is 0 or 2); SetMaterial of bbdx8.dll does not read them.

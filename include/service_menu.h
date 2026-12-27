@@ -9,16 +9,6 @@ class Car;
 
 // 2026-12-15 (iteration 227): HitPoint is Pair (0x424300) of include/hud_pair.h.
 #include "hud_pair.h"
-#if 0
-#ifndef HITPOINT_DEFINED
-#define HITPOINT_DEFINED
-class HitPoint {
-public:
-    HitPoint(const HudPoint& other);   // 0x424300
-    float x, y;
-};
-#endif
-#endif
 
 class ServiceMenu : public MenuScreen {
 public:
@@ -26,9 +16,6 @@ public:
     virtual ~ServiceMenu();            // 0x4464f0 (deleting form 0x4464d0)
     virtual void Setup(Game* game); // 0x4466b0
     virtual void Release();            // 0x446a90 (own implementation)
-#if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:
-    virtual void Slot3(int skipPresent); // 0x44b510: Draw
-#endif
     virtual void Draw(int skipPresent); // 0x44b510: Draw
     void LoadTextures(Game* game); // 0x446b00 (argument unused; ret 4)
     void UnloadTextures();             // 0x446fc0
@@ -44,16 +31,8 @@ public:
     void DrawSavePage();               // 0x44acf0: page 3
     void DrawContinuePage();           // 0x44ae60: page 4
     void BuildRects();                 // 0x44afd0
-#if 0
-    int HitTest(HitPoint position, int first, int last); // 0x438f90 (MenuScreen method)
-#endif
 // 2026-12-15 (iteration 232): the phantom declarations of MenuScreen::HitTest, AdjustValue (FUN_00438c40), DeleteItemRects removed; calls resolve to MenuScreen (include/unk_450ee0.h). Removing every MenuScreen-method phantom of the
-// screen headers winmain.cpp includes (-61 symbols) keeps FUN_004a2440 0x4a2440 exact (NOTES iteration 232). Old lines:
-#if 0
-    int HitTest(Pair position, int first, int last); // 0x438f90 (MenuScreen method)
-    void FUN_00438c40(int* value, int delta, int lo, int hi); // 0x438c40 (MenuScreen method)
-    void DeleteItemRects();               // 0x438d00 (MenuScreen method)
-#endif
+// screen headers winmain.cpp includes (-61 symbols) keeps FUN_004a2440 0x4a2440 exact (NOTES iteration 232).
 
     int mode;                          // 0x20: right-hand panel sub-state
     int stageRow;                      // 0x24: selected row / stage index

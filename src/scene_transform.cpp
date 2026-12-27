@@ -114,10 +114,7 @@ void SceneTransform::Mul(const SceneTransform& o)
     }
 }
 
-// 2026-12-17 (iteration 260): Mat4Local is SceneTransform (include/unk_4b9d30.h); a and b below are SceneTransform pointers. Old line:
-#if 0
-void Mat4Local::Multiply(const float* a, const Mat4Local& b)
-#endif
+// 2026-12-17 (iteration 260): Mat4Local is SceneTransform (include/unk_4b9d30.h); a and b below are SceneTransform pointers.
 // asm-kept: the original's hand-written inline assembly: asm-body frame (push ecx; push ebx; mov [ebp-4],ecx), a dec/jne
 // row loop counted in ebx and an fxch/faddp st(4) x87 schedule VC6 does not emit from C or C++.
 // FUNCTION: RALLYTROPHY 0x4b5540
@@ -305,9 +302,6 @@ void SceneTransform::FromAxisAngle(const Vec3& axis, float angle)
 // 2026-12-15 (iteration 224): 0x4b5850 is Vec3::operator*(const SceneTransform&) (PtRot retired). With the reference parameter
 // `lea edx, mat` is the natural spelling of the bug above: in inline asm a reference parameter names its pointer slot.
 // SYMBOL: ??DVec3@@QBE?AV0@ABUSceneTransform@@@Z
-#if 0
-ScenePoint PtRot::Rot(const SceneTransform* mat)
-#endif
 Vec3 Vec3::operator*(const SceneTransform& mat) const
 {
     Vec3 r;

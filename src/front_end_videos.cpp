@@ -71,31 +71,7 @@ void Game::PlayVictoryVideo()
 }
 
 // 2026-12-15 (iteration 235): CaptionFont was a view of the font (WrappedGlyphFont, include/glyph_font.h): shadow / shadowX / shadowY
-// are its wrapping / wrapWidth / wrapLineHeight (0x130 / 0x134 / 0x138; PrintWrapped 0x4aa690 reads wrapWidth). Old text:
-#if 0
-// The caption fonts at GameView+0x1390c4 / +0x1390c0 as this file uses them.
-struct CaptionFont {
-    BYTE unk0[0x1c];
-    float scaleX;                      // 0x1c
-    float scaleY;                      // 0x20
-    BYTE unk24[8];
-    int lineHeight;                    // 0x2c
-    BYTE unk30[0x120 - 0x30];
-    DWORD color;                       // 0x120
-    BYTE unk124[0x130 - 0x124];
-    BYTE shadow;                       // 0x130
-    BYTE unk131[3];
-    float shadowX;                     // 0x134
-    float shadowY;                     // 0x138
-    void SetScale(float x, float y)
-    {
-        scaleX = x;
-        scaleY = y;
-    }
-    float GetWidth(const char* text, int flags); // 0x4aa430
-    void Print(RenderDevice* device, float x, float y, const char* text, int flags, float sx, float sy); // 0x4a97a0
-};
-#endif
+// are its wrapping / wrapWidth / wrapLineHeight (0x130 / 0x134 / 0x138; PrintWrapped 0x4aa690 reads wrapWidth).
 
 // FUNCTION: RALLYTROPHY 0x4526e0
 // Exact 1,040-byte match / 78 relocations. A volatile store through y2's address keeps the final caption-coordinate

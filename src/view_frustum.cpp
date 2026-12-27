@@ -21,35 +21,6 @@ struct FrW { float x, y, z; FrW(float a, float b, float c) { x = a; y = b; z = c
 // FrW (ctor z=1.0f, inline operator*=, Len() = y*y + z*z, then + x*x), then f = sqrt(w.Len()); radius = f.
 // History: analysis/history/light.md
 // 2026-12-20 (iteration 283): the planes are FrustumPlane (normal, d) and the device the RenderDevice (SetupFrustum 0xd0, GetMatrixB 0xe8).
-// Old lines (6fad110):
-#if 0
-void ViewFrustum::Init(FrustumDevice* device)
-{
-    ViewFrustum* self = this;
-    device->SetupFrustum(this);
-    camera = device->GetCameraMatrix();
-    for (int i = 0; i < 6; i++) {
-        ScenePoint t = *(ScenePoint*)&planes[4*i] * planes[4*i+3];
-        XformSelf(&t.x, &t.x, self->camera);
-        float* P = &planes[4*i]; float* T = &tplanes[4*i];
-        Rot(&tplanes[4*i], &planes[4*i], self->camera);
-        float q = t.y * T[1];
-        q = t.z * T[2] + q;
-        q = t.x * T[0] + q;
-        T[3] = q;
-        if (T[0] < DAT_004e134c) idx[i] = 0; else idx[i] = 3;
-        if (T[1] < DAT_004e134c) idx[i+6] = 1; else idx[i+6] = 4;
-        if (T[2] < DAT_004e134c) idx[i+12] = 2; else idx[i+12] = 5;
-    }
-    farD = -planes[7];
-    nearD = planes[3];
-    FrW w(planes[10], planes[18], 1.0f);
-    float f = farD;
-    w *= f;
-    f = (float)sqrt(w.Len());
-    radius = f;
-}
-#endif
 void ViewFrustum::Init(RenderDevice* device)
 {
     // fakematch: 2026-12-25 (iteration 361, untagged until now): a second name for this, used for the camera only; without it 525 bytes instead of 523.
@@ -81,10 +52,7 @@ void ViewFrustum::Init(RenderDevice* device)
 
 // A vector with an empty destructor and the out-of-line operator- (0x414330): the live copy gives the original its EH frame.
 // 2026-12-25 (iteration 355): FrVec was the Vec3. Previous lines: commit de751bd2.
-// 2026-12-15 (iteration 230): FrVec::operator- retired (it was 0x414330, Vec3::operator-); TestSphereMargin uses `Vec3 pt(b->c); ... Vec3 dv = pt - *(const Vec3*)(cam + 12);`, exact (a three-float Vec3 constructor for pt is 19 bytes off). Old line:
-#if 0
-struct FrVec { float x, y, z; ~FrVec() {} FrVec operator-(const FrVec& o) const; };
-#endif
+// 2026-12-15 (iteration 230): FrVec::operator- retired (it was 0x414330, Vec3::operator-); TestSphereMargin uses `Vec3 pt(b->c); ... Vec3 dv = pt - *(const Vec3*)(cam + 12);`, exact (a three-float Vec3 constructor for pt is 19 bytes off).
 
 // FUNCTION: RALLYTROPHY 0x4ba830
 int ViewFrustum::TestSphere(const SceneBounds* b, const float* m)

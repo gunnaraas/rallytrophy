@@ -19,14 +19,7 @@
 // which TrackQuery below is a view (CollTri a view of Tri). Old line: class TriVector : public std::vector<CollTri*> {
 // 2026-12-24 (iteration 343): the class is gone, TrackQuery::Reset calls the real clear(). Previous lines: commit 34835ac4.
 
-// 2026-12-15 (iteration 233): QuerySphere is SceneSphere (include/scene_object.h: the same Vec3 center and float radius). Old text:
-#if 0
-// A sphere (centre + radius) handed to the track query.
-struct QuerySphere {
-    Vec3 center;                       // 0x00
-    float radius;                      // 0x0c
-};
-#endif
+// 2026-12-15 (iteration 233): QuerySphere is SceneSphere (include/scene_object.h: the same Vec3 center and float radius).
 
 // The track's cell grid (the Update argument b): collects the surface triangles near a point
 // into a vector (0x411520, thiscall, ret 8).
