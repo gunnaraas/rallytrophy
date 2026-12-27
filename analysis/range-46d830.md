@@ -238,7 +238,7 @@ Header first (one pass by whoever does group G1): a new `include/car_rain.h` hol
 - EH vector constructor/destructor iterator calls (0x4c11f4 / 0x4c1116) come from `new T[n]` / `delete[]` with non-trivial (empty user-declared) ctors/dtors: `Drop`, `Vec3`, `EffectVertex`, `Vec2` elements all need empty user-declared ctor/dtor to produce the calls to `0x490ad0`/`0x402c90`.
 - The tiny `0x46e9f0` (`mov [ecx],vptr; jmp base_dtor`) is the real `~CarLight` with an empty body; it is only separate because the scalar deleting dtor calls it, not inlined.
 
-### Unknowns / things to verify in a port
+### Unknowns / things to verify
 - `Render` third argument of `DrawSprite` ([0x114]) and the semantics of `[device+0xb0](1)`; both are shared with the other effect classes.
 - Whether `CarRain` (Viewport+0x2008) draws on the car body of the *viewed* car or on a windshield-like plane; the name is from the three `rain_*` meshes it searches in the car model (strings 0x4fe460-0x4fe478).
 - The exact role of the object kind at `+0x04` (C sets 5) and of the `0x4203b0` Vec3 (light/sun direction, many other callers).

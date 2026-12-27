@@ -145,7 +145,7 @@ void Config::Close()
 // The original calls std::string::erase out of line here; inline expansion would use up the inline budget
 // that the second throw below needs. A layout-free twin whose member is bound to the real erase keeps it a call.
 // fakematch (resolved 2026-12-24, iteration 340; was 2026-12-15, iteration 223): std::string stand-in — pins VC6's inline/call choice for basic_string
-// members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
+// members in its users; convert per function once the rest of the function is real.
 // `entry->m_value.resize(0)` on the real std::string calls erase out of line by itself, so the ConfigStringErase twin is gone. Previous lines: commit 2e8ec187.
 
 // FUNCTION: RALLYTROPHY 0x405670
