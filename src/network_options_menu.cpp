@@ -43,21 +43,6 @@ static const float kBackY = 610.0f;  // 0x4e1720
 
 #include "hud_pair.h"
 #include "mouse_cursor.h"
-#if 0   // 2026-12-15 (iteration 227): Pair / A_Rect of include/hud_pair.h
-struct NR_Point {
-    NR_Point() {}
-    NR_Point(const NR_Point& other);
-    ~NR_Point() {}
-    float x, y;
-};
-#endif
-#if 0   // 2026-12-15 (iteration 227): Pair / A_Rect of include/hud_pair.h
-class NR_Rect {
-public:
-    NR_Rect(NR_Point upper, HudPoint lower);
-    float fields[5];
-};
-#endif
 // NR_Margin (10.0f) is the pooled literal 0x4e1330 in the original: written as the literal (iteration 188).
 
 // FUNCTION: RALLYTROPHY 0x439170

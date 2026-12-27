@@ -77,10 +77,7 @@ public:
     float shiftTimerDown;              // 0x58
     int timerA;                        // 0x5c: force-feedback timers (ms), 100 ms period
     int timerB;                        // 0x60: starts at -50
-// 2026-12-18 (iteration 269): renamed to ControllerInput. Old line:
-#if 0
-    T_56b0b4* device;                  // 0x64: deleted by the destructor (never assigned here)
-#endif
+// 2026-12-18 (iteration 269): renamed to ControllerInput.
     ControllerInput* device;                  // 0x64: deleted by the destructor (never assigned here)
     float feedback;                    // 0x68: force-feedback intensity 0..1
     ForceEffect* springEffect;         // 0x6c

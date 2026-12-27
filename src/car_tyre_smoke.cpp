@@ -12,11 +12,6 @@
 #include <stdlib.h>
 
 // Statics set by Spawn and read by the spawn cores.
-#if 0 // 2026-12-20 (iteration 280): the Wheel (position 0x14, slipA / slipB 0x288 / 0x28c, tireRadius 0x264; EmitEffects passes the Car's wheel)
-      // and the CarBody (position 0x14, local 0x20, vel 0x1cc, PointVel 0x4204f0). Old lines:
-static ParticleCar* s_car;   // 0x563f40
-static ParticleBody* s_body; // 0x563f3c
-#endif
 // 2026-12-24 (iteration 345): the definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
 // from the last to the first. Previous lines: commit e4b59d99.
 static int s_tablesReady;  // 0x563f44
@@ -122,12 +117,6 @@ void TyreSmoke::Update(float dt)
     }
 }
 
-#if 0 // 2026-12-20 (iteration 280): the fourth argument is the wheel (Car::EmitEffects passes the Car's wheel). Old lines:
-float CarEmitterB::Spawn(int type, float scale, float age, Car* car, CarBody* body)
-{
-    s_car = (ParticleCar*)car;
-    s_body = (ParticleBody*)body;
-#endif
 // FUNCTION: RALLYTROPHY 0x479490
 // Emits particles of the given kind (0..4); returns the emission ratio of the core.
 float TyreSmoke::Spawn(int type, float scale, float age, Wheel* wheel, CarBody* body)
@@ -633,9 +622,6 @@ float TyreSmoke::SpawnCore3(float a, float b)
 }
 
 // Cores 4 and 5 were drafted against the ParticleWheel view of the car state.
-#if 0 // 2026-12-20 (iteration 280): s_wheel is the Wheel itself. Old line:
-#define WCAR ((ParticleWheel*)s_car)
-#endif
 
 
 // 2026-12-14 (iteration 187, reloccheck): inv1 is initialised before inv2 (0x4e21dc 5.0 comes ahead of 0x4e21e4 2.0).

@@ -5,41 +5,6 @@
 #include <string>
 #include "vec3.h"
 // 2026-12-24 (iteration 343): the alias ScenePoint is gone, the code says Vec3.
-#if 0
-struct ScenePoint {
-    ScenePoint() {}
-    ScenePoint(float x_, float y_, float z_) { x = x_; y = y_; z = z_; }
-    ScenePoint(const ScenePoint& other) { x = other.x; y = other.y; z = other.z; }
-    ~ScenePoint() {}
-    ScenePoint operator+(const ScenePoint& other) const; // original: FUN_00419f00
-    ScenePoint operator*(float scale) const; // original: FUN_0040b0c0
-    ScenePoint operator-(const ScenePoint& other) const; // original: FUN_00414330
-    ScenePoint& operator=(const ScenePoint& other)
-    {
-        x = other.x;
-        y = other.y;
-        z = other.z;
-        return *this;
-    }
-    ScenePoint& operator+=(const ScenePoint& other)
-    {
-        x += other.x;
-        y += other.y;
-        z += other.z;
-        return *this;
-    }
-    ScenePoint& operator-=(const ScenePoint& other)
-    {
-        x -= other.x;
-        y -= other.y;
-        z -= other.z;
-        return *this;
-    }
-    float SquaredLength() const { return x * x + y * y + z * z; }
-    float& operator[](int axis) { return (&x)[axis]; } // 2026-12-15 (iteration 219): BoundsNode's min/max are indexed by axis
-    float x, y, z;
-};
-#endif
 
 // 2026-12-23 (iteration 331): the vector part of one row of the 4x4 matrix. Not a Vec3: VC6 accepts Vec3 rows beside m[], but Vec3's own
 // operator= then turns every matrix copy into a copy member by member, where the original copies 64 bytes as a block (measured: 21 functions
@@ -202,10 +167,7 @@ public:
     virtual void UpdateBoundsFromMesh();   // slot 2: empty here
     virtual void UpdateBounds();  // 0xc
     virtual void AppendToSphere(struct SceneSphere* sphere);  // 0x10
-    // 2026-12-15 (iteration 215): slot 5 is the render hook (CarLight::Render overrides it); the old declaration follows, disabled.
-#if 0
-    virtual void Slot5(void* renderer, void* view);
-#endif
+    // 2026-12-15 (iteration 215): slot 5 is the render hook (CarLight::Render overrides it).
     virtual void Render(class RenderDevice* device, class Camera* camera);
     virtual void Draw(class RenderDevice* device, class Camera* camera, class DrawQueue* queue); // vtable +0x18
     virtual void SetBaked(int baked);      // slot 7: flag bit 4, the node is already in world space
@@ -238,12 +200,6 @@ public:
 
 // 2026-12-19 (iteration 274): TriangleCircumcircle is the SceneSphere: its Calculate 0x4b4cd0 is SceneSphere::SetTriple (the Welzl helper
 // SphereBoundary3 0x4b4bd0 calls it on the sphere it grows with SetPoint / SetPair / SetQuad, and it lies between SetPair 0x4b4c60 and
-// SetQuad 0x4b4e80); center_radius is centre + radius. TriangleRecord::circle is a SceneSphere. Old text:
-#if 0
-struct TriangleCircumcircle {
-    float center_radius[4];
-    void Calculate(const float* p0, const float* p1, const float* p2);
-};
-#endif
+// SetQuad 0x4b4e80); center_radius is centre + radius. TriangleRecord::circle is a SceneSphere.
 
 #endif

@@ -263,63 +263,6 @@ void CarInput::UpdateDemo()
 // i.e. spring[0..1] at +0xc/+0x18/+0x24/+0x2c/+0x30, and CarSpring is the opaque EmptyBlock<0x34> (a type question).
 // The Car as CarInput::FUN_00458b30 sees it (the real class is Car in race.h / CarObject).
 // 2026-12-15 (iteration 212): CarInput::Update reads Car members now (spring[0..1], wheel[n].steer / unk310 / unk314, maxStrength); IC_Car and IC_Body are gone.
-#if 0 // the views, kept for their comments
-struct IC_Body {
-    BYTE unk0[0x12c];
-    float mass;                        // 0x12c
-    BYTE unk130[0x1cc - 0x130];
-    float velocity[3];                 // 0x1cc
-};
-
-struct IC_Car {
-    BYTE unk0[0x24];
-    IC_Body* body;                     // 0x24
-    BYTE unk28[0x2cc - 0x28];
-    float f2cc;                        // 0x2cc
-    BYTE unk2d0[0x338 - 0x2d0];
-    float f338;                        // 0x338
-    float f33c;                        // 0x33c
-    BYTE unk340[0x5fc - 0x340];
-    float f5fc;                        // 0x5fc
-    BYTE unk600[0x668 - 0x600];
-    float f668;                        // 0x668
-    float f66c;                        // 0x66c
-    BYTE unk670[0x998 - 0x670];
-    float f998;                        // 0x998
-    BYTE unk99c[0xcc8 - 0x99c];
-    float fcc8;                        // 0xcc8
-    BYTE unkccc[0xcf4 - 0xccc];
-    float fcf4;                        // 0xcf4
-    BYTE unkcf8[0xd00 - 0xcf8];
-    float fd00;                        // 0xd00
-    BYTE unkd04[0xd0c - 0xd04];
-    float fd0c;                        // 0xd0c
-    BYTE unkd10[0xd14 - 0xd10];
-    float fd14;                        // 0xd14
-    float fd18;                        // 0xd18
-    BYTE unkd1c[0xd28 - 0xd1c];
-    float fd28;                        // 0xd28
-    BYTE unkd2c[0xd34 - 0xd2c];
-    float fd34;                        // 0xd34
-    BYTE unkd38[0xd40 - 0xd38];
-    float fd40;                        // 0xd40
-    BYTE unkd44[0xd48 - 0xd44];
-    float fd48;                        // 0xd48
-    float fd4c;                        // 0xd4c
-    BYTE unkd50[0xdb8 - 0xd50];
-    Drivetrain drive;                  // 0xdb8
-    BYTE unkdb8end[0x1338 - 0xdb8 - sizeof(Drivetrain)];
-    float throttle;                    // 0x1338
-    BYTE unk133c[0x1340 - 0x133c];
-    float handbrake;                   // 0x1340
-    float steerDigital;                // 0x1344
-    BYTE unk1348[0x134c - 0x1348];
-    float steerAnalog;                 // 0x134c
-    BYTE analog;                       // 0x1350
-    BYTE unk1351[0x1c910 - 0x1351];
-    float f1c910;
-};
-#endif
 
 
 // 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h.

@@ -22,16 +22,7 @@ struct MeshElem { float* dst; Vec3* positions; Vec3* normals; }; // dst: 6 float
 // expanded (_Grow 0x402980 as a call, _Eos inline); appends expanded the same way with _Xlen (0x4bd00b).
 // 2026-12-23 (iteration 322): MsgStr and MsgError are retired, Load uses std::string / std::logic_error. Previous lines: commit 0ef44b3d.
 
-// 2026-12-17 (iteration 254): MeshPoint is Vec3 (include/mesh_set.h); Load copies with Vec3::operator=, CopyPoint retired. Old text:
-#if 0
-// A MeshPoint gets a vertex position or normal component by component (the shape of Vec3::operator=).
-static __forceinline void CopyPoint(MeshPoint& p, const Vec3& v)
-{
-    p.f[0] = v.x;
-    p.f[1] = v.y;
-    p.f[2] = v.z;
-}
-#endif
+// 2026-12-17 (iteration 254): MeshPoint is Vec3 (include/mesh_set.h); Load copies with Vec3::operator=, CopyPoint retired.
 
 // FUNCTION: RALLYTROPHY 0x401c10
 MeshSet::MeshSet()
@@ -73,22 +64,6 @@ void MeshSet::Load(ModelFile* file)
         // Vec3::operator=, the original's copy shape (x and y loaded ahead of the stores, as at 0x401d62). The int* bit copies in
         // the original's store order (x, z, owner, y) were a fit to the register order, which follows from the same ecx / edx
         // choice as the ModelObject argument (see the attempt line): casts and placement retired, 6 -> 12 differing bytes.
-        // Old lines (commit b870862):
-#if 0
-        ModelObject* first = new ModelObject(file->parts[0]);
-        int* pv = (int*)&first->position;
-        int px = pv[0];
-        int py = pv[1];
-#if 0 // 2026-12-17 (iteration 254): tint is a Vec3
-        int* t = (int*)tint.f;
-#endif
-        int* t = (int*)&tint.x;
-        t[0] = px;
-        t[2] = pv[2];
-        owner = first;
-        t[1] = py;
-        MeshNode* sl = first->meshes.At(0);
-#endif
         owner = new ModelObject(Part(file, 0));
         position = owner->position;
         MeshNode* node = FirstMeshNode(owner);
@@ -100,10 +75,6 @@ void MeshSet::Load(ModelFile* file)
         if (count > 0) {
             MeshElem* q = el;
             for (int n = count; n != 0; n--) {
-#if 0 // 2026-12-17 (iteration 254): MeshPoint and MV are Vec3
-                q->a = (MeshPoint*)new MV[frames];
-                q->b = (MeshPoint*)new MV[frames];
-#endif
                 q->positions = new Vec3[frames];
                 q->normals = new Vec3[frames];
                 q++;
@@ -140,10 +111,6 @@ void MeshSet::Load(ModelFile* file)
                     SceneVertex* vp = sb->vertices;
                     int m = sb->vertexCount;
                     for (; m > 0; m--) {
-#if 0 // 2026-12-17 (iteration 254): MeshPoint is Vec3
-                        CopyPoint(d->a[idx], vp->position);
-                        CopyPoint(d->b[idx], vp->normal);
-#endif
                         d->positions[idx] = vp->position;
                         d->normals[idx] = vp->normal;
                         d++;

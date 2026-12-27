@@ -90,43 +90,12 @@ extern class Game* g_game;  // 0x56b0c8
 // 2026-12-24 (iteration 342): declarations nothing used removed here. Previous lines: commit 5498de5a.
 
 // Pointer vectors whose push_back stays the shared out-of-line insert(end(), 1, x) instance (0x4bc680).
-// 2026-12-15 (iteration 221): StPtrVecIns, StEntryVec and StCell moved to include/stage.h (the cell is shared with other TUs); old lines:
-#if 0
-struct StPtrVecIns : std::vector<void*> {
-    void Ins(iterator pos, unsigned int n, void* const& x);           // 0x4bc680
-    void PushBack(void* const& x) { Ins(end(), 1, x); }
-};
-#endif
+// 2026-12-15 (iteration 221): StPtrVecIns, StEntryVec and StCell moved to include/stage.h (the cell is shared with other TUs).
 // 2026-12-23 (iteration 319): VEC retired: the Stage members are typed. Previous lines: commit 73a3db46.
 // The sign/checkpoint list holds StSign*; its insert is the same folded instance (0x4bc680).
-#if 0   // 2026-12-15 (iteration 226): phantom Ins (0x4bc680 is the real std::vector insert); pushes are push_back on the real vector type below. Old lines:
-struct StSignVec : std::vector<StSign*> {
-    void Ins(iterator pos, unsigned int n, StSign* const& x);         // 0x4bc680
-    void PushBack(StSign* const& x) { Ins(end(), 1, x); }
-};
-struct StObjVec : std::vector<StSceneObj*> {
-    void Ins(iterator pos, unsigned int n, StSceneObj* const& x);     // 0x4bc680
-    void PushBack(StSceneObj* const& x) { Ins(end(), 1, x); }
-};
-#endif
-#if 0 // 2026-12-15 (iteration 240): the signs are U40A7B0Owner (StSign retired)
-typedef std::vector<StSign*> StSignVec;
-#endif
-// 2026-12-19 (iteration 273): U40A7B0Owner is StageSign (include/unk_40a7b0.h). Old line:
-#if 0
-typedef std::vector<U40A7B0Owner*> StSignVec;
-#endif
+// 2026-12-19 (iteration 273): U40A7B0Owner is StageSign (include/unk_40a7b0.h).
 // 2026-12-23 (iteration 319): StSignVec retired: the Stage member is typed. Previous lines: commit 73a3db46.
-#if 0 // 2026-12-15 (iteration 239): the camera parts are Cameras (Stage::cameraZones, StSceneObj retired)
-typedef std::vector<StSceneObj*> StObjVec;
-#endif
 // 2026-12-23 (iteration 319): StObjVec retired: the Stage member is typed. Previous lines: commit 73a3db46.
-#if 0   // iteration 221: moved to include/stage.h
-struct StEntryVec : std::vector<StGridEntry*> {
-    void Ins(iterator pos, unsigned int n, StGridEntry* const& x);    // 0x4bc680
-    void PushBack(StGridEntry* const& x) { Ins(end(), 1, x); }
-};
-#endif
 // 2026-12-23 (iteration 319): VECT retired: the Stage members are typed. Previous lines: commit 73a3db46.
 #include "config_type.h"
 // 2026-12-23 (iteration 319): StNetRaces retired: StageRecordGameView (include/stage_record.h), as RaceSession::Run. Previous lines: commit 73a3db46.
@@ -151,26 +120,7 @@ struct StEntryVec : std::vector<StGridEntry*> {
 // 2026-12-23 (iteration 319): StPathFull retired: the AI path is a std::string. Previous lines: commit 73a3db46.
 
 // 2026-12-23 (iteration 319): StMeshMats retired: MeshNode, its chunks and their material. Previous lines: commit 73a3db46.
-// 2026-12-15 (iteration 221): StCell moved to include/stage.h (Stage::Cell / CollectHandles are used from other TUs); old lines:
-#if 0
-struct StCell {                     // 0xb0 bytes, ctor 0x40c520, dtor 0x40c5e0
-    float x, y, z;                  // +0x00 (cell origin; FillCells reads x and z)
-    // 2026-12-15 (iteration 220): the cell's timed lists are a real member (Stage::CollectHandles reads them); old line:
-#if 0
-    BYTE d[0x60 - 12];              // +0x0c lists (TimedLists, five lists at 0x60..0xa0 are CellLists)
-#endif
-    TimedLists lists;               // +0x0c (0x50 bytes; five lists at 0x60..0xa0 are CellLists)
-    BYTE d5c[4];
-    StEntryVec entries;             // +0x60: grid entries of the track blocks that touch the cell
-    BYTE d70[0x80 - 0x70];
-    StPtrVecIns colModels;          // +0x80: collision models of the cell
-    BYTE d90[0xb0 - 0x90];
-    StCell(); ~StCell();
-};
-#ifdef RT_LAYOUT_CHECKS
-typedef char StCellOffsetCheck[(offsetof(StCell, entries) == 0x60 && offsetof(StCell, colModels) == 0x80 && sizeof(StCell) == 0xb0) ? 1 : -1];
-#endif
-#endif
+// 2026-12-15 (iteration 221): StCell moved to include/stage.h (Stage::Cell / CollectHandles are used from other TUs).
 // 2026-12-24 (iteration 343): StF3 is retired (nothing uses it; it was a partial copy of Vec3). Previous lines: commit 8124cf5a.
 // 2026-12-24 (iteration 343): StMix is retired (nothing uses it). Previous lines: commit 8124cf5a.
 
@@ -200,10 +150,6 @@ static inline float SpanAt(const LoadSpan& phase, float t) { return t * phase.sp
 // The scene-node subclasses of the stage models keep per-kind words behind the name (SceneNode ends at 0x124).
 // 2026-12-23 (iteration 319): StNodeKind retired: the lights are ShadowObject / CityLight, the parts Camera. Previous lines: commit 73a3db46.
 
-#if 0 // 2026-12-15 (iteration 237): the model-file object is ModelObject (its MeshList at +0x124, include/model_object.h)
-struct StModelNode : SceneNode { StMeshList meshes; };   // model-file object: mesh list at +0x124 (SceneNode ends there)
-#endif
-
 // 2026-12-23 (iteration 323): NameOf (node name or "") retired: Stage::Stage reads the name with std::string::c_str(). Previous lines: commit 1a3dffb7.
 
 static const int kTreeMinTriangles = 0x10;   // of ColModel::BuildTree, for the trees of the stage (2026-12-24, iteration 346; the name is ours)
@@ -219,27 +165,6 @@ static __forceinline int RoundF(float v)
 }
 
 
-#if 0 // 2026-12-23 (iteration 318): FillCells reads GridCell (include/unk_40fcc0.h), ColHolder::box, Checkpoint and NpfRec directly.
-// A grid cell (a StageLoader, 0xb0 bytes) seen through its five own lists at 0x60..0xa0 (StageLoader::w0..w4). The
-// original reads them with StageIntVec's inline Size(); std::vector's size() there stops the x/y strength reduction.
-struct StGridCircle { BYTE pad[0x1c]; float x, y, z, radius; };   // list 2 objects: centre (x, z) and radius
-struct StGridPoint30 { BYTE pad[0x30]; float x, y, z; };         // list 3 objects: position (x, z)
-// 2026-12-24 (iteration 342): moved here from include/unk_40c280.h: nothing else used it any more.
-struct StageIntVec {                       // std::vector<int> layout (0x10 bytes)
-    std::allocator<int> allocator;
-    int* first;                            // 0x04
-    int* last;                             // 0x08
-    int* end;                              // 0x0c
-    int* Ucopy(int* f, int* l, int* d);    // 0x424320 (member, args on stack)
-    void Ufill(int* d, unsigned int n, const int* x); // 0x424350
-    void Destroy(int* f, int* l);          // 0x403130
-    unsigned int Size() const { return first == 0 ? 0 : last - first; }
-    StageIntVec(const std::allocator<int>& a = std::allocator<int>()) : allocator(a), first(0), last(0), end(0) {}
-    ~StageIntVec() { operator delete(first); first = 0; last = 0; end = 0; }
-};
-struct CellLists { BYTE pad[0x60]; StageIntVec list[5]; };
-#endif
-
 // 2026-12-24 (iteration 345): defined behind LoadConfig, in the order of the original's data. Previous lines: commit 2ab26e6c.
 extern ConfigKey g_waterfallKeys[4];   // 0x4f3b50
 extern ConfigKey g_riverKeys[2];       // 0x4f3b70
@@ -248,20 +173,6 @@ extern char g_waterLoopPath[];         // 0x4f3ba0
 // 2026-12-24 (iteration 342): declarations nothing used removed here. Previous lines: commit 5498de5a.
 // 2026-12-24 (iteration 344): _stricmp is declared by <string.h>. Previous line: commit dcdc8784.
 
-
-#if 0 // 2026-12-22 (iteration 309): retired, LoadEffect reads Sprite::name. Old text:
-static __forceinline const char* MatName(int* m)
-{
-    const char* n = (const char*)m[0x2a];
-    if (!n) n = DAT_004e1344;
-    return n;
-}
-#endif
-
-#if 0 // 2026-12-22 (iteration 309): retired with LoadEffect's int* material (Sprite::SetColor). Old text:
-static __forceinline void S4(int* m, int a, int b, int c, int d, int v) { m[a] = v; m[b] = v; m[c] = v; m[d] = v; }
-static __forceinline void S2(int* m, int a, int b, int v) { m[a] = v; m[b] = v; }
-#endif
 
 // Compiler-generated $E initialisers and atexit registrations of these globals.
 static LoadSpan g_loadSpanObjects(0.0f, 0.05f);  // 0x508490
@@ -332,18 +243,10 @@ ConfigKey FlareKeys[51] = {
 // The skid sprite's vector is read straight from this+offset: any struct view of it makes VC6 share this+0x1a0 across the function (213 -> 982 differing).
 // fakematch: 2026-12-25 (iteration 363, untagged until now): integer copies of three floats; `sunPosition = p->position` gives 6251 differing bytes in Stage::Stage, plain inline 412.
 static __forceinline int& Bits(float& f) { return *(int*)&f; }   // the int bit pattern of a float member (the original copies them with integer moves)
-#if 0 // 2026-12-18 (iteration 263): Stage::InitEnvironment sets each sprite colour through SetColor4 and writes the int fields plainly
-static __forceinline void SetV3(float& x, float& y, float& z, float a, float b, float c) { x = a; y = b; z = c; }
-static __forceinline void SetI(int& d, int v) { d = v; }
-static __forceinline void SetF(float& d, float v) { d = v; }
-#endif
 // 2026-12-18 (iteration 263): a Sprite colour (r, g, b, a) through the engine's inline four-float setter, as Sprite::InitDefaults
 // (src/unk_4a8560.cpp SetColor) and ParallelShadow::Create (src/unk_46fdf0.cpp SetColour) write them; by-value floats, so the
 // arguments are loaded right to left (the original's fld 0x1c0 / 0x1bc / 0x1b8 order for the skid colour).
-// 2026-12-18 (iteration 264): SetColor4 is the shared Sprite::SetColor (include/sprite.h). Old text:
-#if 0
-static inline void SetColor4(float* c, float r, float g, float b, float a) { c[0] = r; c[1] = g; c[2] = b; c[3] = a; }
-#endif
+// 2026-12-18 (iteration 264): SetColor4 is the shared Sprite::SetColor (include/sprite.h).
 
 // FUNCTION: RALLYTROPHY 0x40c790
 // SYMBOL: _$E18
@@ -722,11 +625,6 @@ Stage::Stage(int a, int b, int c, int d)
     }
     for (n = 0; n < colBlocks.size(); n++) {
         ModelObject* o = colBlocks[n];
-#if 0 // 2026-12-15 (iteration 239): ColHolder / ColModel (StColModel / StColTree retired)
-        void* m = new StColModel(o, 0);         // the cell/collision lists hold the model pointer itself
-        ((StColModel*)m)->Update();
-        ((StColModel*)m)->tree->Build(0x10);
-#endif
         ColHolder* m = new ColHolder(o, 0); // the cell/collision lists hold the model pointer itself
         m->Update();
         m->model->BuildTree(kTreeMinTriangles);
@@ -1027,9 +925,6 @@ void Stage::FillCells()
     }
 }
 // Stage object-grid build (0x40fcc0).
-#if 0   // 2026-12-15 (iteration 226): phantom view of ModelObject (RebuildTriangleCache 0x4a6d30, include/model_object.h); the call goes through the real class
-struct ModelObj { void Refresh(); };               // original: FUN_004a6d30
-#endif
 
 // Hand-written x87 block (inline assembler in the original): c * 3x3 rows of m + t -> o.
 inline void XformT(float* o, const float* c, const float* m, const float* t)
@@ -1077,43 +972,6 @@ inline void XformT(float* o, const float* c, const float* m, const float* t)
         fstp dword ptr [eax+4]
     }
 }
-
-#if 0 // 2026-12-23 (iteration 318): unused since Build pushes with push_back; GridPtrVec retired.
-// VC6 std::vector<int>::insert(end(), 1, x) with the unreachable arms folded away (see StageInsert in unk_40c280.cpp).
-static __forceinline void GridInsert(GridPtrVec* v, int* P, const int& X)
-{
-    if ((unsigned int)(v->end - v->last) < 1) {
-        unsigned int s = v->Size();
-        int n = v->Size() + (1 < s ? v->Size() : 1);
-        int* b = v->allocator.allocate(n, (void*)0);
-        int* q = v->Ucopy(v->first, P, b);
-        v->Ufill(q, 1, &X);
-        v->Ucopy(P, v->last, q + 1);
-        v->Destroy(v->first, v->last);
-        GridFree(v->first);
-        v->end = b + n;
-        v->last = b + v->Size() + 1;
-        v->first = b;
-    } else if ((unsigned int)(v->last - P) < 1) {
-        v->Ucopy(P, P, P + 1);
-        v->Ufill(v->last, 1 - (v->last - P), &X);
-        int* e = v->last;
-        for (int* p = P; p != e; ++p)
-            *p = X;
-        v->last = e + 1;
-    } else {
-        v->Ucopy(v->last - 1, v->last, v->last);
-        int* f = v->last;
-        int* d = f;
-        f = f - 1;
-        for (; P != f; )
-            *--d = *--f;
-        for (int* p = P; p != P + 1; ++p)
-            *p = X;
-        v->last += 1;
-    }
-}
-#endif
 
 // FUNCTION: RALLYTROPHY 0x40fcc0
 // 2026-12-23 (iteration 324): 6 -> EXACT. One counter for all four loops, SpanAt() as in Stage::Stage for the bar, and the two progress values that
@@ -1178,77 +1036,6 @@ void Stage::Build()
         Cell(&rec->position.x)->paceNotes.push_back(rec);
     }
 }
-#if 0 // 2026-12-16 (iteration 249): the body before the for-loop cleanup (same bytes)
-void StageGrid::Build()
-{
-    unsigned int i = 0;
-    while (1) {
-        if (i >= objs.size())
-            break;
-        {
-        SceneNode* o = objs[i];
-        unsigned int fl = o->flags;
-        if ((fl & 0x10) == 0) {
-            if (o->type != 2 && o->type != 5)
-                o->SetBaked(1);
-            if (o->type == 1)
-                ((ModelObject*)o)->RebuildTriangleCache();
-        }
-        ScenePoint p;
-        XformT(&p.x, &o->boundsA.c.x, o->local.m, &o->position.x);
-        GridCell* cell = Cell(&p.x);
-        int attached = 0;
-        if ((fl & 0x20) == 0 && o->type != 2 && !cell->nodes.empty()) {
-            SceneNode* f = cell->nodes.front()->node;
-            ScenePoint d;
-            XformT(&d.x, &f->boundsA.c.x, f->local.m, &f->position.x);
-            d.x -= p.x;
-            d.y -= p.y;
-            d.z -= p.z;
-            float len = d.z * d.z + d.y * d.y + d.x * d.x;
-            float rr = f->boundsA.d + o->boundsA.d;
-            float r2 = rr * rr;
-            if (len < r2) {
-                o->AttachTo(f);
-                attached = 1;
-            }
-        }
-        if (!attached) {
-            StageBase* made = new StageBase(o);   // 2026-12-15 (iteration 240): was `GridRef* made = new GridRef(o);`
-            GridRefVec* r = &cell->refs;
-            r->Ins(r->end(), 1, made);
-            GridRefVec* a = &allRefs;
-            a->Ins(a->end(), 1, made);
-        }
-        label->Draw((float)(int)(i + 1) / (float)objs.size() * DAT_00508468.span + DAT_00508468.start);
-        }
-        i++;
-    }
-    unsigned int k;
-    i = 0;
-    while (1) {
-        if (i >= nodes.size())
-            break;
-        nodes[i]->node->Slot3();
-        unsigned int n = nodes.size();
-        label->Draw((float)(int)++i / (float)n * DAT_00508460.span + DAT_00508460.start);
-    }
-    for (k = 0; (int)k < count48; k++) {
-        BYTE* rec = records48 + k * 0x48;
-        int x = (int)rec;
-        GridCell* c = Cell((float*)(rec + 0x30));
-        GridPtrVec* v = &c->records48;
-        GridInsert(v, v->last, x);
-    }
-    for (k = 0; (int)k < count2c; k++) {
-        BYTE* rec = records2c + k * 0x2c;
-        int x = (int)rec;
-        GridCell* c = Cell((float*)(rec + 0x14));
-        GridPtrVec* v = &c->records2c;
-        GridInsert(v, v->last, x);
-    }
-}
-#endif
 // 2026-12-23 (iteration 317): the pragma pair around StageGrid::Build (optimize "a" off / on) is retired. Previous lines: commit ee7ce195.
 
 
@@ -1377,9 +1164,6 @@ void Stage::LoadEffect(MeshChunk* mesh)
 {
     Stage& st = *this;
     // 2026-12-15 (iteration 220): was `Stage& st = *(Stage*)this;                         // the effect loader is called on the whole Stage (this is its scene base's owner)`; Stage::LoadEffect now.
-#if 0
-    Stage& st = *(Stage*)this;                         // the effect loader is called on the whole Stage (this is its scene base's owner)
-#endif
     int kind = mesh->material->effectKind;
     if (stricmp("waterfall_1", mesh->material->name.c_str()) == 0) kind = 2;
     else if (stricmp("waterfall_2", mesh->material->name.c_str()) == 0) kind = 3;
@@ -1522,9 +1306,6 @@ void Stage::CollectHandles(StageCell* cell, DrawContext* out)
     // 2026-12-15 (iteration 234): signs holds U40A7B0Owner* (was SOwner40A7B0*, its `handle` is m_target).
     // 2026-12-19 (iteration 273): StageSign, m_target = body (previous line `U40A7B0Owner**& first = signs.first;`: commit bf7c959).
     for (unsigned int i = 0; i < signs.size(); i++) {
-#if 0 // 2026-12-19 (iteration 273): m_target is body. Old line:
-        CarBody* handle = first[i]->m_target;   // 2026-12-15 (iteration 240): was `U40A7B0Target* handle`
-#endif
         CarBody* handle = signs[i]->body;   // 2026-12-15 (iteration 240): was `U40A7B0Target* handle`
         if (handle != 0)
             out->roots.Add(handle);
@@ -1583,20 +1364,10 @@ static __forceinline void SetTint(float* c, float r, float g, float b, float a) 
 // 2026-12-15 (iteration 234): these are Stage members (the RaceScene view is retired, include/unk_411170.h): `this` is the
 // Stage built by 0x40c9b0 (obj18 at 0x18, signs at 0x88, texCache 0xd4, modelCache 0xf4, sky 0x6ac, the weather effect 0x6b0,
 // 0x9e8 / 0x1374 / 0x13a4 as in Stage::Stage and Stage::Reset), and the callers already call them as Stage:: (unk_464ab0,
-// unk_459230, unk_491fb0, the RaceMode files). Old include lines:
-#if 0
-#include <windows.h>
-#include <string.h>
-#pragma intrinsic(memcpy)
-#include "race.h"
-#include "race_scene.h"
-#endif
+// unk_459230, unk_491fb0, the RaceMode files).
 #pragma intrinsic(memcpy)
 // Sky
 // WeatherEffect
-#if 0 // 2026-12-19 (iteration 273): U40A850Prop is StageSign (include/unk_40a7b0.h, through stage.h); nothing else of the header is used here. Old line:
-#include "shared_tri_collector.h"             // U40A850Prop (Stage::StepElements)
-#endif
 
 
 // FUNCTION: RALLYTROPHY 0x411170
@@ -1639,34 +1410,23 @@ void Stage::SetRace(RaceMode* race)
 void Stage::StepElements(int a)
 {
     for (unsigned int i = 0; i < signs.size(); i++)
-#if 0 // 2026-12-19 (iteration 273): the view's Fn is StageSign::Step. Old line:
-        ((U40A850Prop*)signs.first[i])->Fn(a);   // 2026-12-15 (iteration 234): the prop view of the owner (was the S6Elem view)
-#endif
         signs[i]->Step(a);
 }
 
 // FUNCTION: RALLYTROPHY 0x411320
 void Stage::ReloadModels(int a)
 {
-#if 0 // 2026-12-15 (iteration 239): modelCache is the ModelCacheState itself
-    ((ModelRoot*)&modelCache)->Reload(a);  // 2026-12-15 (iteration 234): StModelCache / ModelRoot are both ModelCacheState stand-ins (Reload 0x4ae1f0)
-#endif
     modelCache.Reload((RenderDevice*)a);
     texCache.Upload((RenderDevice*)a);
 }
 
 // 2026-12-25 (iteration 357): the tag lines of the retired projection helpers are in analysis/history/stage.md.
 // 2026-12-15 (iteration 236): resolved: MirrorView is the Camera (include/view_object.h), whose NearPlane / FarPlane / Fov getters
-// RenderSky now calls; the file-static helpers are retired:
-#if 0
-static inline float NearPlane(MirrorView* v) { return v->nearPlane; }
-static inline float FarPlane(MirrorView* v) { return v->farPlane; }
-static inline float Fov(MirrorView* v) { return v->fov; }
-#endif
+// RenderSky now calls.
 
 // FUNCTION: RALLYTROPHY 0x411350
 // 2026-12-19 (iteration 276): the device is the RenderDevice (RaceDeviceSlots view): SetClear = vf51 (0xcc), Slot42 = vf42 (0xa8),
-// Slot32 = vf32 (0x80); the `device` casts are gone. The three old definitions follow, disabled (previous commit bed2c18).
+// Slot32 = vf32 (0x80); the `device` casts are gone.
 void Stage::RenderSky(RenderDevice* device, Camera* view)
 {
     skyObject->position.x = view->position.x;
@@ -1702,42 +1462,6 @@ void Stage::UpdateSky(RenderDevice* device, Camera* view, DrawContext* context, 
     if (sky != 0)
         sky->Update(device, view, context, dt);
 }
-
-#if 0 // 2026-12-19 (iteration 276): the RaceDeviceSlots definitions (markers dropped: they stay with the new definitions above)
-void Stage::RenderSky(RaceDeviceSlots* device, Camera* view)
-{
-    obj18->position.x = view->position.x;
-    obj18->position.y = view->position.y;
-    obj18->position.z = view->position.z;
-    float saved = view->farPlane;
-    view->farPlane = 3000.0f;
-    device->SetClear(view->Fov(), 1.0f, view->NearPlane(), view->FarPlane(), 1);
-    SceneNode* obj = obj18;
-    device->SetRenderState(RS_DEPTH_WRITE, 0);
-    device->Slot42(8);
-    obj->Slot1(0);
-    obj->Render(device, view);
-    if (sky != 0)
-        sky->Render(device, view);
-    device->Slot32(3);
-    view->farPlane = saved;
-    device->SetClear(view->Fov(), 1.0f, view->NearPlane(), view->FarPlane(), 1);
-    device->SetRenderState(RS_DEPTH_WRITE, 1);
-    device->Slot42(4);
-}
-
-void Stage::UpdateWeather(RaceDeviceSlots* device, Camera* view, DrawContext* context, float dt)
-{
-    if (obj6b0 != 0)
-        obj6b0->Update(device, view, (int)context, (int)this, dt);
-}
-
-void Stage::UpdateSky(RaceDeviceSlots* device, Camera* view, DrawContext* context, float dt)
-{
-    if (sky != 0)
-        sky->Update(device, view, context, dt);
-}
-#endif
 
 // FUNCTION: RALLYTROPHY 0x4114c0
 // S6Inner stays a std::vector<S6Item*>; changing it to avoid the volatile Item() would break 0x411520, which shares
@@ -1843,7 +1567,7 @@ enum StageSurface {
 // - inline budget: 7473 nodes, and 7456 to 7582 give the original's calls. Vec3's constructor and operator= cost more than the stand-in's; the colours are written
 //   with Set4 directly (was SetColor) and the four Vec2 values of the scene by component.
 // - the symbol-count tie: exact when the symbol number of the first string literal mod 64 is 15, 16, 30 or 35. Settled by real cleanup: SceneDt4, SceneDt8, S6Item,
-//   S6Inner and the declarations that only carry a marker or repeat a header. Taking one of the 42 marker declarations out of its `#if 0` adds one symbol.
+//   S6Inner and the declarations that only carry a marker or repeat a header.
 // 2026-12-24 (iteration 345): the water tables lie behind this function now, as in the original; exact with 7, 12, 56 or 57 more symbols in front (scan of 0..63).
 // 2026-12-25 (iteration 357): this body is exact at first-literal residues 8, 31 and 36.
 void Stage::LoadConfig(const char* path)
@@ -2417,9 +2141,6 @@ static const char kDigits[] = "0123456789";
 
 void Stage::InitEnvironment(const std::string& dir)
 {
-#if 0 // 2026-12-15 (iteration 234): `this` is the Stage
-    Stage& st = *(Stage*)this;                         // SceneSetup is Stage's own setup step (raw-offset view per iteration 175)
-#endif
     // 2026-12-18 (iteration 264): path, layer and the throw message are real std::string (were FlareString stand-ins; commit 26f2d14).
     if (scene.lensFlare) {
         char mapKey[10] = "Ring00Map";
@@ -2493,14 +2214,6 @@ void Stage::InitEnvironment(const std::string& dir)
 
     std::string env;
     env = dir + "CarBodyEnv";
-#if 0 // 2026-12-17 (iteration 252): num in its own block, 20 bytes (shared the msg/loc slot group, so the CarBodyEnv temporary
-      // went to the layer slot and the rings / statement-temporary slot groups swapped)
-    {
-        char num[20];
-        _itoa(stageCount, num, 10);
-        env.Add(num);
-    }
-#endif
     // 2026-12-17 (iteration 252): the original's frame has a 4-byte slot of its own for num ([esp+0x5c], between the msg/loc
     // group and layer): a 4-byte buffer at function scope (a block-local one joins another slot group).
     char num[4];
@@ -2957,23 +2670,3 @@ int SceneSphere::Contains(const Vec3& p, float extra) const
 // 2026-12-15 (iteration 222): was the FreezeStringData::Freeze copy below (a std::string view); now the <xstring> member itself.
 // Explicit instantiation, as in src/unk_4024f0.cpp: emits the out-of-line _Freeze (and the other members, as COMDATs).
 // 2026-12-24 (iteration 344): the lines that forced every member of std::string are gone: the original's unit emits only what its own code uses. Previous lines: commit ae1c7ca7.
-
-#if 0 // 2026-12-15 (iteration 222): replaced by the explicit instantiation of std::string::_Freeze above
-void FreezeStringData::Freeze()
-{
-    char* p = data;
-    if (p && p[-1] != 0 && p[-1] != -1) {
-        unsigned int n = length;
-        if (n > 0xfffffffd) Xlen();
-        if (n == 0) {
-            --p[-1];
-            data = (char*)n;
-            length = n;
-            capacity = n;
-        } else {
-            Copy(n);
-        }
-    }
-    if (data) data[-1] = -1;
-}
-#endif

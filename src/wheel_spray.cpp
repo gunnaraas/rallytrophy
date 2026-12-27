@@ -11,11 +11,6 @@
 #include <stdlib.h>
 
 // Statics set by Spawn and read by the spawn core.
-#if 0 // 2026-12-20 (iteration 280): the Wheel (position 0x14, slipA / slipB 0x288 / 0x28c; EmitEffects passes the Car's wheel) and the CarBody
-      // (position 0x14, local 0x20, vel 0x1cc). Old lines:
-static ParticleCar* s_car;   // 0x561b64
-static ParticleBody* s_body; // 0x561b60
-#endif
 static Wheel* s_wheel;   // 0x561b64
 static CarBody* s_body; // 0x561b60
 
@@ -202,12 +197,6 @@ void WheelSpray::Render(RenderDevice* device, Camera* camera)
     }
 }
 
-#if 0 // 2026-12-20 (iteration 280): the fourth argument is the wheel (Car::EmitEffects passes the Car's wheel). Old lines:
-void WheelSpray::Spawn(int type, float scale, float age, Car* car, CarBody* body)
-{
-    s_car = (ParticleCar*)car;
-    s_body = (ParticleBody*)body;
-#endif
 // FUNCTION: RALLYTROPHY 0x477b60
 // Emits spray for kind 0 only.
 void WheelSpray::Spawn(int type, float scale, float age, Wheel* wheel, CarBody* body)

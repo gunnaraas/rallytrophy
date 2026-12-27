@@ -23,10 +23,7 @@ public:
     float Z() const { return z; }
     Vec3 operator+(const Vec3& o) const; // 0x419f00 (out of line, hidden return pointer)
     // 2026-12-15 (iteration 224): 0x4b5850 is this member (it was defined as PtRot::Rot(const SceneTransform*), PtRot retired):
-    // v * m = v times m's 3x3 rotation plus its translation row; the matrix class is SceneTransform. Old line:
-#if 0
-    Vec3 operator*(const struct RotMatrix& m) const; // 0x4b5850 (out of line, returns through a hidden pointer)
-#endif
+    // v * m = v times m's 3x3 rotation plus its translation row; the matrix class is SceneTransform.
     Vec3 operator*(const SceneTransform& m) const; // 0x4b5850 (out of line, hand-written x87 block, hidden return pointer)
     Vec3 operator-(const Vec3& o) const; // 0x414330 (out of line, returns through a hidden pointer)
     Vec3 operator*(float k) const;     // 0x40b0c0 (out of line)

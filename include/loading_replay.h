@@ -11,33 +11,8 @@ class File;
 // includes unk_481390.h; src/unk_403c90.cpp keeps these lines as its TU-local view until its CarBody (= Car), ReplayCar (= Player) and
 // Stage views go. Old text:
 // 2026-12-16 (iteration 247): src/unk_403c90.cpp's copy is retired too (that TU includes stage.h / unk_481390.h; ReplayCar is Player, CarBody is Car).
-#if 0
-class NetRace {                               // see include/race.h
-public:
-    BYTE pad[0x24];
-    BYTE* session;                            // +0x24: progress percent at +0x17ec
-    int unk28, unk2c;                         // replay header +0x24, +0x28
-    void SendByte(BYTE value);                // 0x483040
-    void FUN_00485f60(class ReplayCar* car);
-#if 0   // 2026-12-15 (iteration 227): the replay file is File (rallytrophy.h)
-    void FUN_0048f600(class ReplayFile* f);
-#endif
-    void FUN_0048f600(File* f);
-};
-extern NetRace* DAT_00501450;
-#endif
 // 2026-12-15 (iteration 238): the loading screen's font is the game's WrappedGlyphFont (include/glyph_font.h, Print 0x4a97a0), now
-// that Sprite and Color / ColorArg have headers of their own. Old text:
-#if 0
-class TextRenderer {                          // see include/race.h
-public:
-    BYTE unk0[0x1c];
-    float scaleX, scaleY;                     // 0x1c, 0x20
-    BYTE unk24[0xfc];
-    int color;                                // 0x120
-    void Print(RenderDevice* device, float x, float y, const char* text, int flags, float sx, float sy); // 0x4a97a0
-};
-#endif
+// that Sprite and Color / ColorArg have headers of their own.
 #include "color.h"
 #include "sprite.h"
 #include "glyph_font.h"

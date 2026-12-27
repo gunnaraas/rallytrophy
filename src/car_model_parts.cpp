@@ -41,24 +41,7 @@ static inline void SetVisible(SceneNode* part, int visible) { if (visible) part-
 // Use direct list->data expressions so the old-buffer argument lands after the rep movs.
 // History: analysis/history/car_model_parts.md
 // 2026-12-18 (iteration 267): `a` is the DrawContext (RaceMode::DrawSetup passes it) and the list its roots (+0x124): the push_back is
-// NodeArray::Add, same bytes (the CarPtrArray view is retired). Old lines:
-#if 0
-void Car::BuildVisibleParts(int a)
-    CarPtrArray* list = (CarPtrArray*)a;
-    // inline push_back of the body
-    void* body = body;
-    if (list->count == list->capacity) {
-        void** p = (void**)operator new((list->grow + list->capacity) * 4);
-        memcpy(p, list->data, list->capacity * 4);
-        list->capacity += list->grow;
-        operator delete(list->data);
-        list->data = p;
-        list->end = p + list->count;
-    }
-    *list->end = body;
-    list->count++;
-    list->end++;
-#endif
+// NodeArray::Add, same bytes (the CarPtrArray view is retired).
 void Car::BuildVisibleParts(DrawContext* context)
 {
     if (transparent) {

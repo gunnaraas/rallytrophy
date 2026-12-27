@@ -250,13 +250,7 @@ RaceMode::~RaceMode()
 
 // Cursor position temporary of the race options menu: HudPoint with an inline (x, y) constructor. Kept local to
 // this file: adding the constructor to HudPoint itself changes SnowFall::SnowFall (0x474c50) by 4 bytes.
-// 2026-12-19 (iteration 275): HudPoint is Vec2, whose (x, y) constructor this is: RM_Pt retired (OptionsMenu builds a Vec2). Old text:
-#if 0
-class RM_Pt : public HudPoint {
-public:
-    RM_Pt(float a, float b) { x = a; y = b; }
-};
-#endif
+// 2026-12-19 (iteration 275): HudPoint is Vec2, whose (x, y) constructor this is: RM_Pt retired (OptionsMenu builds a Vec2).
 
 // FUNCTION: RALLYTROPHY 0x485f60
 // Adds a player to the race; a local player is also entered in the local list.
@@ -1261,11 +1255,7 @@ void RaceMode::DrawNameTags(Camera* camera)
 // Per-car setup pass; also fades the ghost car with its distance to the view.
 // One FUN_00468c70 call after the if/else (VC6 duplicates it); the volatile reads and the volatile store of r stay.
 // History: analysis/history/race_mode.md
-// 2026-12-18 (iteration 267): `a` is the DrawContext (BuildVisibleParts adds the bodies to its roots). Old lines:
-#if 0
-void RaceMode::DrawSetup(int a, Camera* view)   // 2026-12-15 (iteration 236): was ViewPoint* (the Camera)
-                car->BuildVisibleParts(a);
-#endif
+// 2026-12-18 (iteration 267): `a` is the DrawContext (BuildVisibleParts adds the bodies to its roots).
 void RaceMode::DrawSetup(DrawContext* context, Camera* view)
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
@@ -1308,11 +1298,7 @@ void RaceMode::DrawSetup(DrawContext* context, Camera* view)
 
 // FUNCTION: RALLYTROPHY 0x488c70
 // DrawSetup, skipping one car. Same form as 0x488aa0.
-// 2026-12-18 (iteration 267): `a` is the DrawContext. Old lines:
-#if 0
-void RaceMode::DrawSetupExcept(int a, Camera* view, Car* skip)   // 2026-12-15 (iteration 236): was ViewPoint* (the Camera)
-                car->BuildVisibleParts(a);
-#endif
+// 2026-12-18 (iteration 267): `a` is the DrawContext.
 void RaceMode::DrawSetupExcept(DrawContext* context, Camera* view, Car* skip)
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
@@ -1353,12 +1339,7 @@ void RaceMode::DrawSetupExcept(DrawContext* context, Camera* view, Car* skip)
 }
 
 // FUNCTION: RALLYTROPHY 0x488e50
-// 2026-12-18 (iteration 267): `a` is the DrawContext, `b` the Camera and `c` the frame time; the cars take (view, context, dt). Old lines:
-#if 0
-void RaceMode::DrawCars(int a, int b, int c)
-                car->DrawCar(b, a, c, viewer);
-        m_ghost->car->DrawCar(b, a, c, 0);
-#endif
+// 2026-12-18 (iteration 267): `a` is the DrawContext, `b` the Camera and `c` the frame time; the cars take (view, context, dt).
 void RaceMode::DrawCars(DrawContext* context, Camera* view, int dt)
 {
     Car* viewer = m_localPlayer->car;
@@ -1380,14 +1361,8 @@ void RaceMode::DrawCars(DrawContext* context, Camera* view, int dt)
 
 // FUNCTION: RALLYTROPHY 0x488ef0
 // SYMBOL: ?UpdateCarLighting@RaceMode@@UAEXPAVDrawContext@@PAVCamera@@@Z
-// 2026-12-18 (iteration 265): the view is the Camera `view` (was `int b`); the cars' UpdateLighting takes it. Old line:
-#if 0
-void RaceMode::DrawShadows(int a, int b)
-#endif
-// 2026-12-18 (iteration 266): the context `a` is the DrawContext (Car::SunFactor reads its roots). Old line:
-#if 0
-void RaceMode::DrawShadows(int a, Camera* view)
-#endif
+// 2026-12-18 (iteration 265): the view is the Camera `view` (was `int b`); the cars' UpdateLighting takes it.
+// 2026-12-18 (iteration 266): the context `a` is the DrawContext (Car::SunFactor reads its roots).
 void RaceMode::UpdateCarLighting(DrawContext* context, Camera* view)
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
@@ -1405,11 +1380,7 @@ void RaceMode::UpdateCarLighting(DrawContext* context, Camera* view)
 
 // FUNCTION: RALLYTROPHY 0x488f70
 // SYMBOL: ?DrawCarShadows@RaceMode@@UAEXPAVDrawContext@@PAVCamera@@@Z
-// 2026-12-18 (iteration 267): `a` is the DrawContext and `b` the Camera; the cars take (view, context). Old lines:
-#if 0
-void RaceMode::DrawLights(int a, int b)
-                car->RenderShadow(b, a);
-#endif
+// 2026-12-18 (iteration 267): `a` is the DrawContext and `b` the Camera; the cars take (view, context).
 void RaceMode::DrawCarShadows(DrawContext* context, Camera* view)
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
@@ -1424,11 +1395,7 @@ void RaceMode::DrawCarShadows(DrawContext* context, Camera* view)
 
 // FUNCTION: RALLYTROPHY 0x488fd0
 // SYMBOL: ?DrawCarShadowsExcept@RaceMode@@UAEXPAVDrawContext@@PAVCamera@@PAVCar@@@Z
-// 2026-12-18 (iteration 267): `a` is the DrawContext and `b` the Camera. Old lines:
-#if 0
-void RaceMode::DrawLightsExcept(int a, int b, Car* skip)
-                car->RenderShadow(b, a);
-#endif
+// 2026-12-18 (iteration 267): `a` is the DrawContext and `b` the Camera.
 void RaceMode::DrawCarShadowsExcept(DrawContext* context, Camera* view, Car* skip)
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
@@ -1443,14 +1410,8 @@ void RaceMode::DrawCarShadowsExcept(DrawContext* context, Camera* view, Car* ski
 
 // FUNCTION: RALLYTROPHY 0x489030
 // SYMBOL: ?UpdateCarLightingExcept@RaceMode@@UAEXPAVDrawContext@@PAVCamera@@PAVCar@@@Z
-// 2026-12-18 (iteration 265): the view is the Camera `view` (was `int b`). Old line:
-#if 0
-void RaceMode::DrawShadowsExcept(int a, int b, Car* skip)
-#endif
-// 2026-12-18 (iteration 266): the context `a` is the DrawContext. Old line:
-#if 0
-void RaceMode::DrawShadowsExcept(int a, Camera* view, Car* skip)
-#endif
+// 2026-12-18 (iteration 265): the view is the Camera `view` (was `int b`).
+// 2026-12-18 (iteration 266): the context `a` is the DrawContext.
 void RaceMode::UpdateCarLightingExcept(DrawContext* context, Camera* view, Car* skip)
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
@@ -1539,14 +1500,7 @@ extern unsigned char g_keyPressed[0x100];  // 0x57ba28
 // Views of objects from other modules, spelled out as far as the menus below use them.
 // 2026-12-19 (iteration 274): MouseView retired onto the shared MouseInput (include/unk_481390.h, the same 0x4243c0 / 0x4b6d00 accessors, used by
 // unk_450ee0.cpp / unk_43f9e0.cpp / unk_441370.cpp); GetPosition returns the HudPoint, so the `*(HudPoint*)` casts at the cursor
-// draws are gone. Bytes identical. Old text:
-#if 0
-class MouseView {                      // DAT_0056b0c0 (hook state: 0x57ba00 position)
-public:
-    float* GetPosition();              // 0x4243c0
-    void SetPosition(Vec2* position);  // 0x4b6d00
-};
-#endif
+// draws are gone. Bytes identical.
 // 2026-12-15 (iteration 206): StageRecord and the two views moved to include/stage_record.h (one copy shared with src/unk_491fb0.cpp). Old text:
 // struct StageRecord {                   // DAT_0056b0c8 + 0x367c, 0x5e8 bytes each
 //     int best;                          // +0x00 (the start time is read as the int at +0x04)
@@ -1577,22 +1531,7 @@ public:
 //     void FUN_00404930(int index, void* slot);
 // };
 // 2026-12-15 (iteration 228): CaretDrawer / NameMenuGame are gone: the caret is drawn by the real SlotMenu::DrawCaret (0x450a70, include/unk_44ea60.h)
-// through GameView::GetSlotMenu(). The old text:
-#if 0
-class CaretDrawer {                    // DAT_0056b0c8 + 0x2008
-public:
-    void DrawCaret(class RenderDevice* device, float x, float y, DWORD color);
-};
-// The two members of DAT_0056b0c8 the name menu uses (the global is a GameView elsewhere).
-// 2026-12-15 (iteration 200): the profiles member of the former NameMenuGame now lives in GameView (include/unk_481390.h,
-// as replayStore, read through ProfileList):
-//     ProfileList* profiles;             // 0x2dd0
-// GameView has no member for the SlotMenu's caret drawer (slotMenu is bytes; SlotMenu is not included here), so the view stays for it.
-struct NameMenuGame {
-    BYTE unk0[0x2008];
-    CaretDrawer caret;                 // 0x2008: SlotMenu, only its caret drawer is called
-};
-#endif
+// through GameView::GetSlotMenu().
 extern int g_leftButtonPressed, g_rightButtonPressed;     // left / right button pressed [0x57ba20, 0x57ba24]
 
 
@@ -2207,12 +2146,6 @@ int RaceMode::PointsScreen(int award)
         float room = xCar - xName - 10.0f;
         Player** pp = g_sortedPlayers;
         do {
-#if 0 // 2026-12-19 (iteration 274): the buffer sizes of the original frame (0x58): points is 4 bytes (the original keeps it in the dead `award`
-      // argument slot, which has 4 bytes; a points total of up to 999 fits), rank is 32 bytes as in DrawStageResults / DrawTotalResults
-      // (exact). Old lines:
-            char points[12];
-            char rank[28]; // 2026-11-11: sized to the original frame (was 12; +16 could equally be in points; 1398 -> 1413 of 1422 bytes)
-#endif
             // 2026-12-23: 3 bytes (two digits). Below 4 it takes the dead `award` slot first, as in the original; the slot itself is 4 bytes.
             char points[3];
             char rank[32];
@@ -3000,14 +2933,7 @@ done:
 // The mouse object DAT_0056b0c0 (input hooks): its accessors are tiny
 // functions at 0x4243c0 (position) and 0x4b6d00 (set the cursor position).
 // 2026-12-19 (iteration 275): MouseHud retired: DAT_0056b0c0 is the MouseInput (rallytrophy.h, was T_56b0c0) with these two
-// members, and HudPoint is Vec2. Old text:
-#if 0
-class MouseHud : public T_56b0c0 {
-public:
-    HudPoint* GetPosition();                       // 0x4243c0: &DAT_0057ba00
-    void SetPosition(HudPoint* position);          // 0x4b6d00
-};
-#endif
+// members, and HudPoint is Vec2.
 // A sound object inside the game object (offset from DAT_0056b0c8).
 // 2026-12-14: tried GameView members for these (0x139294 lies inside sounds[0], whose size is 0x150): any added declaration in unk_481390.h flips the LoadConfig reactor, so the macro stays.
 // 2026-12-15 (iteration 199): GameView has soundMove/soundSelect/soundBack/soundLimit now (Game's names); the SOUND_AT macro is gone.

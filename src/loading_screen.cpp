@@ -41,17 +41,7 @@ LoadingScreen::LoadingScreen(RenderDevice* screen, const char* image, int alphaT
         Load(image);
 }
 
-// 2026-12-18 (iteration 264): the colour setter is the shared Sprite::SetColor (include/sprite.h). Old text:
-#if 0
-// Same helper as in sprite.cpp (each TU's own copy).
-static __forceinline void SetColor(float* c, float r, float g, float b, float a)
-{
-    c[0] = r;
-    c[1] = g;
-    c[2] = b;
-    c[3] = a;
-}
-#endif
+// 2026-12-18 (iteration 264): the colour setter is the shared Sprite::SetColor (include/sprite.h).
 
 // FUNCTION: RALLYTROPHY 0x4a8bb0
 LoadingScreen::~LoadingScreen()

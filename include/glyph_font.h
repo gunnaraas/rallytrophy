@@ -16,14 +16,7 @@ class Vec2;
 class Vec3;
 struct FontGlyph;
 // 2026-12-15 (iteration 238): GlyphColor is Color (include/color.h: the same ARGB word with the empty out-of-line dtor 0x402c90; its
-// operator unsigned moved there). Old text:
-#if 0
-struct GlyphColor { // empty out-of-line dtor (0x402c90) gives the original's EH unwind states
-    unsigned value;
-    ~GlyphColor() {}
-    operator unsigned() const { return value; } // the font's own quads read the colour through it (PrintWide keeps 9 differing bytes)
-};
-#endif
+// operator unsigned moved there).
 struct GlyphTail { char pad[8]; ~GlyphTail() {} };
 class WrappedGlyphFont {
 public:
@@ -55,11 +48,6 @@ public:
     void CreateTexture(RenderDevice* device, VidImage* image);   // 0x4a9660
     void Printf(RenderDevice* device, float x, float y, const char* format, ...); // 0x4a9740 (cdecl)
     void Print(RenderDevice* device, float x, float y, const char* text, int flags, float sx, float sy); // 0x4a97a0
-#if 0 // 2026-12-22 (iteration 288): the position is a Vec3 (commit 616d4ef). Old lines:
-    void DrawNameTag(RenderDevice* device, Camera* camera, Vec3Slot* position, const char* name, float scale); // 0x4a9b00
-    void DrawNameTagWide(RenderDevice* device, Camera* camera, Vec3Slot* position,
-                         const unsigned short* text, float scale); // 0x4a9b40: camera-facing billboard text
-#endif
     void DrawNameTag(RenderDevice* device, Camera* camera, Vec3* position, const char* name, float scale); // 0x4a9b00
     void DrawNameTagWide(RenderDevice* device, Camera* camera, Vec3* position,
                          const unsigned short* text, float scale); // 0x4a9b40: camera-facing billboard text
@@ -86,10 +74,7 @@ public:
     void SetColor(Color c) { color.value = c.value; }
     // Inline colour setter taking a Color temporary; the menu frames' title blocks need this form (0x43cc50).
     void SetColorObj(const Color& c) { color.value = c.value; }
-    // 2026-12-15 (iteration 238): GlyphColor is Color; old text:
-#if 0
-    GlyphColor color;           // 0x120
-#endif
+    // 2026-12-15 (iteration 238): GlyphColor is Color.
     Color color;                // 0x120 (empty dtor: an EH unwind state of the ctor 0x4a9520)
     char unknown124[0xc];
     char wrapping;              // 0x130: Print goes through PrintWrapped (0x131..0x133 are alignment padding)

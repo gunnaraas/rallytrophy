@@ -15,41 +15,7 @@
 
 // 2026-12-15 (iteration 215): CarLight derives from SceneNode (the base ctor 0x4b2830 of EffectBase is SceneNode::SceneNode, scene_object.cpp):
 // unk4/unk8 are SceneNode::type/id, right..position are rows of SceneNode::world (0x60), `bounds` (0xb8..0xcc) is SceneNode::boundsA's
-// c / d / e / flags. The old declaration follows, disabled, with its member lines verbatim:
-#if 0
-class CarLight : public EffectBase {
-public:
-    CarLight();                        // 0x46e8e0
-    virtual ~CarLight();               // 0x46e9f0 (scalar deleting dtor 0x46e9d0)
-    void SetSize(float s);             // 0x46ea00
-    virtual void Render(RenderDevice* device, Camera* camera); // 0x46ea20 (slot 5)
-
-    Vec3& Right() { return *(Vec3*)right; }
-    Vec3& Up() { return *(Vec3*)up; }
-    Vec3& Forward() { return *(Vec3*)forward; }
-    Vec3& Position() { return *(Vec3*)position; }
-
-    BYTE unk4[4];
-    int unk8;                          // 0x08
-    BYTE unkc[0x60 - 0xc];
-    float right[3];                    // 0x60: the lamp's world axes (rows of its matrix)
-    BYTE unk6c[4];
-    float up[3];                       // 0x70
-    BYTE unk7c[4];
-    float forward[3];                  // 0x80: the lamp's axis
-    BYTE unk8c[4];
-    float position[3];                 // 0x90
-    BYTE unk9c[0xb8 - 0x9c];
-    CullSphere bounds;                 // 0xb8
-    BYTE unkd0[0x124 - 0xd0];
-    void* texture;                     // 0x124: glow texture of the light kind
-    float exponent;                    // 0x128: falloff exponent of the facing term
-    float size;                        // 0x12c: billboard half size
-    float scale;                       // 0x130: intensity scale
-    float bias;                        // 0x134: intensity bias
-    int mirror;                        // 0x138: 1 for the right-hand lights
-};
-#endif
+// c / d / e / flags.
 
 class CarLight : public SceneNode {
 public:
@@ -59,12 +25,6 @@ public:
     virtual void Render(RenderDevice* device, Camera* camera); // 0x46ea20 (slot 5, SceneNode::Render)
     virtual void Draw(RenderDevice* device, Camera* camera, class DrawQueue* queue) { Render(device, camera); } // slot 6 (0x477080, folded)
 
-#if 0 // 2026-12-20 (iteration 281): the rows through SceneTransform::Row (include/scene_object.h). Old lines:
-    Vec3& Right() { return *(Vec3*)&world.m[0]; }      // the lamp's world axes (rows of its matrix)
-    Vec3& Up() { return *(Vec3*)&world.m[4]; }
-    const Vec3& Forward() const { return *(const Vec3*)&world.m[8]; }    // the lamp's axis
-    Vec3& Position() { return *(Vec3*)&world.m[12]; }
-#endif
     Vec3& Right() { return world.Row(0); }      // the lamp's world axes (rows of its matrix)
     Vec3& Up() { return world.Row(1); }
     const Vec3& Forward() const { return world.Row(2); }    // the lamp's axis

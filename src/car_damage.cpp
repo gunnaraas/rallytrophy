@@ -24,55 +24,13 @@
 #include "x87_xform.h"
 static const float kHitScale = 1.0f / 30.0f;
 // 2026-12-15 (iteration 237): DentMesh is MeshModel (Dent = MeshModel::Push 0x4b9830, the same arguments) reached as the MeshNode of
-// MeshList::At 0x4a6800 (DentMeshList); the owners' mesh lists are MeshList. Old text:
-#if 0
-struct DentMesh {
-    void Dent(const float* point, float x, float y, float z); // 0x4b9830: x/y/z = the impulse (passed as a Vec3 by value)
-};
-struct DentMeshList {
-    DentMesh* At(int index);           // 0x4a6800
-};
-#endif
+// MeshList::At 0x4a6800 (DentMeshList); the owners' mesh lists are MeshList.
 // A scene object with a mesh list at +0x124 (the body, the hood and trunk parts).
-#if 0 // 2026-12-15 (iteration 237): MeshList
-    DentMeshList meshes;               // 0x124
-#endif
 // The Car body (Car+0x24).
-// 2026-12-22 (iteration 311): retired: the body is a ModelObject (CarBody derives from it): f0a4 / f0b4 / centre were boundsA.a.y / b.z / c. Old text:
-#if 0
-struct HitBody {
-    BYTE unk0[0x14];
-    float pos[3];                      // 0x14
-    float matrix[16];                  // 0x20
-    BYTE unk60[0xa4 - 0x60];
-    float f0a4;                        // 0xa4
-    BYTE unka8[0xb4 - 0xa8];
-    float f0b4;                        // 0xb4
-    Vec3 centre;                       // 0xb8 (2026-12-22, iteration 310: was float[3])
-    BYTE unkc4[0x124 - 0xc4];
-#if 0 // 2026-12-15 (iteration 237): MeshList
-    DentMeshList meshes;               // 0x124
-#endif
-    MeshList meshes;                   // 0x124
-    MeshNode* Mesh(int i) { return meshes.At(i); } // 2026-12-15 (iteration 237): was DentMesh*
-};
-#endif
+// 2026-12-22 (iteration 311): retired: the body is a ModelObject (CarBody derives from it): f0a4 / f0b4 / centre were boundsA.a.y / b.z / c.
 // The hood and trunk crash models (Car+0x1f68 / 0x1f6c).
 // 2026-12-19 (iteration 273): retired: the parts are the Car's ModelObjects (Car::hoodCrash / trunkCrash): position, local and meshes are
-// SceneNode / ModelObject members (same bytes). Old text:
-#if 0
-struct HitPart {
-    BYTE unk0[0x14];
-    float pos[3];                      // 0x14
-    float matrix[16];                  // 0x20
-    BYTE unk60[0x124 - 0x60];
-#if 0 // 2026-12-15 (iteration 237): MeshList
-    DentMeshList meshes;               // 0x124
-#endif
-    MeshList meshes;                   // 0x124
-    MeshNode* Mesh(int i) { return meshes.At(i); } // 2026-12-15 (iteration 237): was DentMesh*
-};
-#endif
+// SceneNode / ModelObject members (same bytes).
 // 2026-12-25 (iteration 350): HitRec was the record DmgContact of Car::contacts (include/car.h) and HitVec was Vec3. Previous lines: commit 136fa465.
 // Limits a factor to 0..1, comparing the bits as an integer (as ClampChannel in src/vid_image.cpp).
 // 2026-12-22 (iteration 309): replaces the eight written-out clamps of ProcessContacts. Previous lines: commit ce65cf7e.
@@ -89,28 +47,13 @@ inline void Clamp01(float& x)
     }
 }
     // 2026-12-22 (iteration 309): setters beside the getters, used at the end of ProcessContacts' wheel loop.
-#if 0 // 2026-12-19 (iteration 273): the Car's crash models are ModelObjects (Car::hoodCrash / trunkCrash, include/unk_45e480.h). Old lines:
-    HitPart* hood;                     // 0x1f68
-    HitPart* trunk;                    // 0x1f6c
-#endif
-#if 0 // 2026-12-18 (iteration 265): phantom declaration (the function is Car::ApplyWheel 0x45a7a0; ProcessContacts calls it on this). Old line:
-    void ApplyWheel(int n);            // 0x45a7a0
-#endif
 // Transforms the vector `in` by the 3x3 rows at `mat` and adds `trans` (body frame to world), as the inline
 // matrix multiply of the original does (same macro as car_render.cpp).
 // asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
 // The same multiply with the translation in the matrix itself (+0x30..0x38).
 // asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
 // A 4x4 matrix with an empty destructor (the part matrices below get EH states).
-// 2026-12-19 (iteration 273): retired: the part matrices are SceneTransform (the same empty ctor / dtor and EH states). Old text:
-#if 0
-class PartMatrix {
-public:
-    PartMatrix() {}
-    ~PartMatrix() {}
-    float m[16];
-};
-#endif
+// 2026-12-19 (iteration 273): retired: the part matrices are SceneTransform (the same empty ctor / dtor and EH states).
 // Inverts a rotation + translation matrix in place (inlined in the original).
 static inline void InvertRigid(float* m)
 {
@@ -255,16 +198,6 @@ void Car::ProcessContacts()
     Clamp01(damageGearbox);
 
     // dents in the trunk and hood parts, in their own frame
-#if 0 // 2026-12-19 (iteration 273): the parts are ModelObjects, inv2 a SceneTransform copied from the part's local matrix (same bytes). Old lines:
-    HitPart* part = trunkCrash;
-    if (part) {
-        PartMatrix inv2;
-        MeshNode* pm = part->Mesh(0); // 2026-12-15 (iteration 237): was DentMesh*
-        inv2 = *(PartMatrix*)part->matrix;
-        *(int*)&inv2.m[12] = *(int*)&part->pos[0];
-        *(int*)&inv2.m[13] = *(int*)&part->pos[1];
-        InvertRigid(inv2.m, part->pos[2]);
-#endif
     // 2026-12-22 (iteration 308): each block tests the member and has its own `part`; position copied as floats. Previous lines: commit a913c86d.
     if (trunkCrash) {
         ModelObject* part = trunkCrash;
@@ -287,15 +220,6 @@ void Car::ProcessContacts()
             mesh->Push(point, fx, fy, fz);
         }
     }
-#if 0 // 2026-12-19 (iteration 273): as the trunk block above. Old lines:
-    if (part) {
-        PartMatrix inv2;
-        MeshNode* pm = part->Mesh(0); // 2026-12-15 (iteration 237): was DentMesh*
-        inv2 = *(PartMatrix*)part->matrix;
-        *(int*)&inv2.m[12] = *(int*)&part->pos[0];
-        *(int*)&inv2.m[13] = *(int*)&part->pos[1];
-        InvertRigid(inv2.m, part->pos[2]);
-#endif
     if (hoodCrash) {
         ModelObject* part = hoodCrash;
         SceneTransform inv2;

@@ -352,34 +352,9 @@ void Car::UpdateSpringPoints(float dt)
 // A 4x4 matrix with an empty constructor and destructor (EH state per local).
 // 2026-12-15 (iteration 222): FromAxisAngle 0x4b5760 and Multiply 0x4b5540 are RawMatrix's (include/unk_46c2c0.h); H_Matrix derives from it.
 // Concat 0x4b55e0 is SceneTransform::Multiply (include/scene_object.h), a header change away (RawMatrix / SceneTransform as one matrix); it stays
-// declared here until then. Old text:
-#if 0
-struct H_Matrix {
-    H_Matrix() {}
-    ~H_Matrix() {}
-    void SetIdentity()
-    {
-        m[1] = m[2] = m[3] = 0.0f;
-        m[4] = m[6] = m[7] = 0.0f;
-        m[8] = m[9] = m[11] = 0.0f;
-        m[12] = m[13] = m[14] = 0.0f;
-        m[0] = m[5] = m[10] = m[15] = 1.0f;
-    }
-    void FromAxisAngle(const Vec3* axis, float angle); // 0x4b5760
-    void Concat(const H_Matrix* other);                // 0x4b55e0 (thiscall, ret 4)
-    void Multiply(const H_Matrix* a, const H_Matrix* b); // 0x4b5540: this = a * b
-    float m[16];
-};
-#endif
+// declared here until then.
 // 2026-12-15 (iteration 232): H_Matrix is retired: RawMatrix is SceneTransform (include/unk_46c2c0.h), and Concat 0x4b55e0 is
-// SceneTransform::Multiply(const SceneTransform*). The matrices below are SceneTransform. Old text:
-#if 0
-struct H_Matrix : RawMatrix {
-    H_Matrix() {}
-    ~H_Matrix() {}
-    void Concat(const H_Matrix* other);                // 0x4b55e0 (thiscall, ret 4)
-};
-#endif
+// SceneTransform::Multiply(const SceneTransform*). The matrices below are SceneTransform.
 
 // 2026-12-24 (iteration 347): H_V3, a plain vector without destructor (once the result type of Vec3 operator-, 0x414330), is gone: no user. Previous lines: commit eb74bfbf.
 // The Vec3 that UpdateVisuals copies from Car::ctrl10, moved as dwords.
@@ -403,44 +378,12 @@ struct H_Vec : Vec3 {
 // 2026-12-25 (iteration 350): H_Rgba was RawVec4 (include/car_render.h). Previous lines: commit 136fa465.
 // 2026-12-15 (iteration 240): H_Part is the ModelObject (0x12c bytes, include/model_object.h): pos / matrix / boxMin / boxMax are
 // SceneNode::position / local / boundsA.a.z / boundsA.b.z, Show 0x4b2b90 is SceneNode::Detach and SetParent 0x4b2b30 SceneNode::AttachTo
-// (the parent is the CarBody). Old text:
-#if 0
-struct H_Part {
-    void Show();                       // 0x4b2b90
-    void SetParent(void* parent);      // 0x4b2b30
-    BYTE unk0[0x14];
-    H_Vec pos;                         // 0x14
-    SceneTransform matrix;                   // 0x20
-    BYTE unk60[0xa8 - 0x60];
-    float boxMin;                      // 0xa8
-    BYTE unkac[0xb4 - 0xac];
-    float boxMax;                      // 0xb4
-};
-#endif
+// (the parent is the CarBody).
 
 
 // 2026-12-15 (iteration 222): the three one-method views below were phantoms (0x4021b0 is MeshSet::Interp, 0x476fa0 WindowRain::Update,
-// 0x46e2d0 CarRain::Update); the Car members at 0x1ff8 / 0x2004 / 0x2008 are the real classes. Old text:
-#if 0
-struct H_Wiper {
-    void SetAngle(float t);            // 0x4021b0
-};
-struct H_Emitter {
-    void Update(float dt, float xMin, float xMax, float yMin, float yMax); // 0x476fa0
-};
-struct H_Rain {
-    void Update(float dt);             // 0x46e2d0
-};
-#endif
-// 2026-12-15 (iteration 240): H_Body is the CarBody (include/unk_41b9e0.h): m is SceneNode::local, vel CarBody::vel. Old text:
-#if 0
-struct H_Body {
-    BYTE unk0[0x20];
-    float m[11];                       // 0x20: rows 0x20/0x30/0x40
-    BYTE unk4c[0x1cc - 0x4c];
-    Vec3 vel;                          // 0x1cc
-};
-#endif
+// 0x46e2d0 CarRain::Update); the Car members at 0x1ff8 / 0x2004 / 0x2008 are the real classes.
+// 2026-12-15 (iteration 240): H_Body is the CarBody (include/unk_41b9e0.h): m is SceneNode::local, vel CarBody::vel.
 
 // 2026-12-24 (iteration 341): H_Car, H_Slot, H_Flap, H_Colours, H_Lamp and H_PtrVec were the Car, MeshSet, ModelObject, Stage and Sprite. Previous lines: commit 14e29c31.
 
@@ -960,61 +903,11 @@ void Car::UpdateDriverTilt()
 // 2026-12-15 (iteration 222): LoadDriverPoly, LoadDriverPart and LoadDriverModelFile were views of PolyObject, ModelFilePart and ModelFile
 // (include/unk_45e480.h; the constructor and destructor 0x4af950 / 0x4afe20 are ModelFile's), so LoadDriver uses those. LoadDriverObject is
 // the model-part object ModelObject (SceneNode::AttachTo 0x4b2b30, position at +0x14); only its constructor 0x4a6910, which takes the
-// ModelFilePart, stays declared here (ModelObject's takes a ModelObject*; needs ModelFile::parts typed as ModelObject* in the header). Old text:
-#if 0
-// Anything the loaded model owns through a pointer and deletes virtually.
-class LoadDriverPoly {
-public:
-    virtual ~LoadDriverPoly();
-};
-// A part of a .bmf model (name pointer at +0x118).
-struct LoadDriverPart {
-    BYTE unk0[0x118];
-    char* name;                        // 0x118
-};
-// The loaded .bmf model (0x80 bytes, ctor 0x4af950, dtor 0x4afe20): parts at +0x28, owned objects at +0x48.
-class LoadDriverModelFile {
-public:
-    LoadDriverModelFile(const char* path, const char* dir, void* cache, void* materials, int flag); // 0x4af950
-    ~LoadDriverModelFile();            // 0x4afe20
-    BYTE unk0[0x28];
-    std::vector<LoadDriverPart*> parts; // 0x28
-    BYTE unk38[0x48 - 0x38];
-    std::vector<LoadDriverPoly*> objects; // 0x48
-    BYTE unk58[0x80 - 0x58];
-};
-// A model-part object (0x12c bytes, ctor 0x4a6910).
-class LoadDriverObject {
-public:
-    LoadDriverObject(LoadDriverPart* part); // 0x4a6910
-    void SetParent(void* parent);      // 0x4b2b30
-    BYTE unk0[0x14];
-    float pivot[3];                    // 0x14
-    BYTE unk20[0x12c - 0x20];
-};
-#endif
+// ModelFilePart, stays declared here (ModelObject's takes a ModelObject*; needs ModelFile::parts typed as ModelObject* in the header).
 // 2026-12-15 (iteration 245): LoadDriverObject is ModelObject (its constructor 0x4a6910 is ModelObject(const ModelObject*); ModelFilePart is
-// ModelObject). Old text:
-#if 0
-class LoadDriverObject : public ModelObject {
-public:
-    LoadDriverObject(ModelFilePart* part); // 0x4a6910
-};
-#endif
+// ModelObject).
 // 2026-12-15 (iteration 239): LoadDriverMeshSet is MeshSet (include/mesh_set.h: ctor 0x401c10, Load 0x401cf0); the arm / transmission
-// members are MeshSet*. Old text:
-#if 0
-// A mesh container (0x20 bytes, ctor 0x401c10, loader 0x401cf0).
-class LoadDriverMeshSet {
-public:
-    LoadDriverMeshSet();               // 0x401c10
-#if 0 // 2026-12-15 (iteration 222): superseded by the real type below
-    void Load(LoadDriverModelFile* file); // 0x401cf0
-#endif
-    void Load(ModelFile* file);        // 0x401cf0
-    BYTE unk0[0x20];
-};
-#endif
+// members are MeshSet*.
 // Car fields written by LoadDriver.
 // 2026-12-24 (iteration 343): LoadDriverView is retired (nothing uses it; it was a partial copy of the Car). Previous lines: commit 8124cf5a.
 
@@ -1151,28 +1044,8 @@ void Car::LoadDriver(const char* dir)
 // ---- J: wiper and rain loaders ----
 
 // A part node of a loaded wiper/rain set: flags at +0x0c, parent link 0x4b2b30.
-// 2026-12-15 (iteration 222): J_Node was a view of SceneNode (flags at +0x0c, SetParent is SceneNode::AttachTo 0x4b2b30); the node is a SceneNode. Old text:
-#if 0
-struct J_Node {
-    BYTE unk0[0x0c];
-    BYTE flags;                        // 0x0c
-    void SetParent(void* parent);      // 0x4b2b30
-};
-#endif
-// 2026-12-15 (iteration 239): J_WiperSet is MeshSet (include/mesh_set.h); its node at +0x0c is MeshSet::owner (a ModelObject). Old text:
-#if 0
-// The wiper set object (0x20 bytes, ctor 0x401c10 clears the first five dwords, load 0x401cf0).
-struct J_WiperSet {
-    J_WiperSet();                      // 0x401c10
-    void Load(ModelFile* file);        // 0x401cf0
-    BYTE unk0[0x0c];
-#if 0 // 2026-12-15 (iteration 222): superseded by the real type below
-    J_Node* node;                      // 0x0c
-#endif
-    SceneNode* node;                   // 0x0c
-    BYTE unk10[0x20 - 0x10];
-};
-#endif
+// 2026-12-15 (iteration 222): J_Node was a view of SceneNode (flags at +0x0c, SetParent is SceneNode::AttachTo 0x4b2b30); the node is a SceneNode.
+// 2026-12-15 (iteration 239): J_WiperSet is MeshSet (include/mesh_set.h); its node at +0x0c is MeshSet::owner (a ModelObject).
 // 2026-12-24 (iteration 341): J_CarView was the Car. Previous lines: commit 14e29c31.
 
 // 2026-12-24 (iteration 340): LoadWipers uses std::string (its stand-in J_Path: commit 14e29c31).
@@ -1194,9 +1067,6 @@ void Car::LoadWipers(const std::string& dir)
     }
     // 2026-12-15 (iteration 244): interim view cast: ModelFile is the one class of include/unk_4af950.h, whose constructor takes the List<Sprite*>
     // the loader fills; Car::materials (CarList<MaterialSprite*>, 0xfac) is that list (same layout, AddTail 0x4aecf0) until CarList is List.
-#if 0
-    ModelFile file(path.c_str(), dir.c_str(), textureCache, &materials, 0);
-#endif
     // 2026-12-16 (iteration 246): the interim cast is gone (ModelFile takes CarList<Sprite*>*, Car::materials is CarList<Sprite*>); was `(List<Sprite*>*)&materials`.
     ModelFile file(path.c_str(), dir.c_str(), textureCache, &materials, 0);
     MeshSet* wipers = new MeshSet;     // 2026-12-15 (iteration 239): was `J_WiperSet* wipers = new J_WiperSet; set1ff8 = (OwnedSet*)wipers;`
@@ -1235,9 +1105,6 @@ void Car::LoadRainDrops(const std::string& dir)
     {
         // 2026-12-15 (iteration 244): interim view cast: ModelFile is the one class of include/unk_4af950.h, whose constructor takes the List<Sprite*>
         // the loader fills; Car::materials (CarList<MaterialSprite*>, 0xfac) is that list (same layout, AddTail 0x4aecf0) until CarList is List.
-#if 0
-        ModelFile file(path.c_str(), dir.c_str(), textureCache, &materials, 0);
-#endif
         // 2026-12-16 (iteration 246): the interim cast is gone (ModelFile takes CarList<Sprite*>*, Car::materials is CarList<Sprite*>); was `(List<Sprite*>*)&materials`.
         ModelFile file(path.c_str(), dir.c_str(), textureCache, &materials, 0);
         WindowRain* rain = new WindowRain(0x80);

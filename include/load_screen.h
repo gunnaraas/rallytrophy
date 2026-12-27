@@ -16,10 +16,7 @@ public:
     int lastDraw;       // +0x0c
     int lastSendTime;   // +0x10
     std::string text;   // +0x14
-    // 2026-12-15 (iteration 238): the font is WrappedGlyphFont*; old text:
-#if 0
-    void* font;         // +0x24 text renderer
-#endif
+    // 2026-12-15 (iteration 238): the font is WrappedGlyphFont*.
     WrappedGlyphFont* font; // +0x24: the text font (include/glyph_font.h)
     float offset;       // +0x28
     float scale;        // +0x2c

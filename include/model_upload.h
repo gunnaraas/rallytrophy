@@ -2,9 +2,6 @@
 #define MODEL_UPLOAD_H
 // Formerly include/unk_4ae4b0.h.
 #include "rallytrophy.h"
-#if 0 // 2026-12-15 (iteration 239): the cache is ModelCacheState (include/model_cache.h; unk_4ade40.h was its CarModelCache view)
-#include "car_model_cache.h"
-#endif
 #include "model_cache.h"
 #include "shadow_updater.h"
 #include "xstring_rep.h"         // 2026-12-17 (iteration 261): ModelUploadCreateMessage's shared std::string part
@@ -22,17 +19,7 @@ public:
 // Adds operations to the existing cache layout without changing its storage.
 struct MeshChunk;
 // 2026-12-15 (iteration 240): ModelCacheUpload is retired: UploadVertices / UploadIndices are ModelCacheState members (include/model_cache.h;
-// ModelCacheState::Reload calls them with its batch of cache entries). Old text:
-#if 0
-#if 0 // 2026-12-15 (iteration 239)
-class ModelCacheUpload : public CarModelCache {
-#endif
-class ModelCacheUpload : public ModelCacheState {
-public:
-    void UploadVertices(int count, unsigned char flags, std::vector<Mesh*>* meshes);
-    void UploadIndices(int count, std::vector<Mesh*>* meshes);
-};
-#endif
+// ModelCacheState::Reload calls them with its batch of cache entries).
 // The two vertex formats of the uploaded buffers: a SceneVertex without and with the second texture's coordinates.
 struct ModelUploadVertex {
     Vec3 position;                     // 0x00
@@ -49,12 +36,7 @@ struct ModelUploadVertexUV {
 };
 // 2026-12-17 (iteration 261): the allocator/ptr/len/res members (were ptr, size, capacity) and the destructor's TidyIn are the
 // shared XStringRep (include/xstring_rep.h); the destructor is <xstring>'s `~basic_string() {_Tidy(true); }` shape instead of
-// the real destructor called through a cast. No function uses this stand-in at present (no bytes involved). Old lines:
-#if 0
-struct ModelUploadCreateMessage {
-    ModelUploadCreateMessage(const char* s, const std::allocator<char>& a = std::allocator<char>()) : alloc(a) { Tidy(false); Assign(s, strlen(s)); }
-    ~ModelUploadCreateMessage() { ((std::string*)this)->~basic_string(); }
-#endif
+// the real destructor called through a cast. No function uses this stand-in at present (no bytes involved).
 // 2026-12-24 (iteration 336): ModelUploadCreateMessage (unused) is retired. Previous lines: commit f36ec135.
 // 2026-12-24 (iteration 343): MeshBufferSlots was the end of the MeshChunk (include/mesh_chunk.h). Previous lines: commit 8124cf5a.
 #endif

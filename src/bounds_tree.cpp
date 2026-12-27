@@ -19,10 +19,7 @@
 int g_minSplitTriangles = 5;  // 0x4f6048
 
 extern Tri* g_walkTriangles;  // 0x508500
-// 2026-12-15 (iteration 230): V3Diff was declared and never used here (its Sub is Vec3::operator- 0x414330); retired:
-#if 0
-struct V3Diff { float x, y, z; float* Sub(float* out, const float* o) const; }; // 0x414330
-#endif
+// 2026-12-15 (iteration 230): V3Diff was declared and never used here (its Sub is Vec3::operator- 0x414330).
 
 // FUNCTION: RALLYTROPHY 0x4182e0
 BoundsNode::BoundsNode()

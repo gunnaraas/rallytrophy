@@ -6,65 +6,15 @@
 #define CAR_RAIN_H
 
 // 2026-12-17 (iteration 258): CarMatrix is SceneTransform (include/scene_object.h: the same empty ctor/dtor, each matrix member one
-// unwind state of CarRain; Multiply 0x4b55e0 is SceneTransform::Multiply). Old text:
-#if 0
-// A 4x4 float matrix (row vectors).
-struct CarMatrix {
-    CarMatrix() {}                     // empty ctor/dtor: each matrix member is one unwind state of CarRain
-    ~CarMatrix() {}
-    float m[16];
-    void Multiply(const CarMatrix* other); // 0x4b55e0 (thiscall, callee pops the argument)
-};
-#endif
+// unwind state of CarRain; Multiply 0x4b55e0 is SceneTransform::Multiply).
 
 // 2026-12-15 (iteration 237): CarBounds is SceneBounds (include/scene_object.h: min a, max b, centre c, radius d, e, flags; the same member-wise
-// operator=) and CarPoint its ScenePoint; CarRain's own copy is SceneNode::boundsA. Old text:
-#if 0
-// A point of the bounds block (ScenePoint's member-wise copy, plus an in-place scale).
-struct CarPoint {
-    CarPoint& operator=(const CarPoint& o)
-    {
-        x = o.x;
-        y = o.y;
-        z = o.z;
-        return *this;
-    }
-    void operator*=(float k)
-    {
-        x *= k;
-        y *= k;
-        z *= k;
-    }
-    float x, y, z;
-};
-
-// The bounds block at +0xa0 of a scene object (SceneBounds in scene_object.h, without its constructor: here it
-// belongs to the base class): box, centre, radius at +0x24, flags at +0x2c, copied member by member.
-struct CarBounds {
-    CarBounds& operator=(const CarBounds& o)
-    {
-        min = o.min;
-        max = o.max;
-        center = o.center;
-        radius = o.radius;
-        unk28 = o.unk28;
-        flags = o.flags;
-        return *this;
-    }
-    CarPoint min, max, center;         // 0x00, 0x0c, 0x18
-    float radius;                      // 0x24
-    float unk28;                       // 0x28
-    BYTE flags;                        // 0x2c
-};
-#endif
+// operator=) and CarPoint its ScenePoint; CarRain's own copy is SceneNode::boundsA.
 
 // A scene object as SetBounds and Render read it: the world matrix at +0x60, the bounds block at +0xa0.
 struct CarBodyObject {
     BYTE unk0[0x60];
     SceneTransform world;              // 0x60
-#if 0 // 2026-12-15 (iteration 237): SceneBounds
-    CarBounds bounds;                  // 0xa0
-#endif
     SceneBounds bounds;                // 0xa0
 };
 
@@ -79,10 +29,6 @@ struct CarDrop {
 };
 
 // 2026-12-15 (iteration 237): the base is SceneNode (EffectBase was its stand-in): unk8 is SceneNode::id, bounds (0xa0) is SceneNode::boundsA.
-// Old line:
-#if 0
-class CarRain : public EffectBase {
-#endif
 class CarRain : public SceneNode {
 public:
     CarRain(int dropCount);            // 0x46d830 (scalar deleting dtor 0x46dc50)
@@ -94,13 +40,6 @@ public:
     virtual void Draw(RenderDevice* device, Camera* camera, class DrawQueue* queue) { Render(device, camera); } // slot 6 (0x477080, folded)
     void Respawn(CarDrop* drop);       // inlined into Init and Update
 
-#if 0 // 2026-12-15 (iteration 237): SceneNode members (id; boundsA is copied from the body object by SetBounds, box x1.1)
-    BYTE unk4[4];
-    int unk8;                          // 0x08: zeroed by the ctor
-    BYTE unkc[0xa0 - 0x0c];
-    CarBounds bounds;                  // 0xa0: copied from the body object by SetBounds (box x1.1)
-    BYTE unkd0[0x124 - 0xd0];
-#endif
     Sprite* texture;                   // 0x124: set by the viewport (base setter 0x4b2b30)
     MeshChunk* mesh;                 // 0x128: 4 vertices and 6 indices per drop
     int dropCount;                     // 0x12c

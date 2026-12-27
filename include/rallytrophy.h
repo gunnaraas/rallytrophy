@@ -72,36 +72,21 @@ public:
     virtual void Present(); // 0x34
     // 2026-12-19 (iteration 275): slots with their parameters as the device views of the mirror (include/unk_464ab0.h MirrorDevice),
     // the environment map (include/unk_459230.h), the shadow (include/unk_46fdf0.h) and the race loop (include/unk_481390.h
-    // RaceDeviceSlots) call them: 0x38 / 0x3c here, Clear 0x58, SetOrtho 0xc8, DrawRect 0x10c below. Old lines in #if 0.
-#if 0
-    virtual void vf14();
-    virtual void vf15();
-#endif
+    // RaceDeviceSlots) call them: 0x38 / 0x3c here, Clear 0x58, SetOrtho 0xc8, DrawRect 0x10c below.
     virtual void SetViewport(int x, int y, int w, int h);       // 0x38
     virtual void GetViewport(int* x, int* y, int* w, int* h);   // 0x3c
     virtual void GetInverseAspect();
     virtual float GetAspect(); // 0x44: pixel aspect of the display mode
     // 2026-12-19 (iteration 275): slots 18 / 19 named from RaceSession::RaceLoop 0x493650's F12 screenshot (`call [eax+0x48]`, the
     // result wrapped in a new VidImage and saved as ScreenShots/rally_%i.tga, then `call [eax+0x4c]`), as the RaceDeviceSlots view
-    // (include/unk_481390.h) declares them. Old lines:
-#if 0
-    virtual void vf18();
-    virtual void vf19();
-#endif
+    // (include/unk_481390.h) declares them.
     virtual class VidImage* GrabFrame(); // 0x48: the back buffer as an image (0 if unavailable)
     virtual void ReleaseFrame();         // 0x4c
     virtual void SetPaused(int paused); // 0x50
     virtual void ShowCursor();
-#if 0 // 2026-12-19 (iteration 275): see SetViewport above. Old line:
-    virtual void vf22();
-#endif
     virtual void SetClearColor(class ColorF color); // 0x58: clear the target (the colour by value: r, g, b, a floats)
     // 2026-12-17 (iteration 259): vf23 / vf24 / vf41 with their parameters, as the RaceDeviceSlots view calls them (Slot23(1.0f),
-    // Slot24(2), Slot41(5, 0.04f, 0.49f): unk_491fb0.cpp, unk_464ab0.cpp). Old lines in #if 0.
-#if 0
-    virtual void vf23();
-    virtual void vf24();
-#endif
+    // Slot24(2), Slot41(5, 0.04f, 0.49f): unk_491fb0.cpp, unk_464ab0.cpp).
     virtual void SetClearDepth(float value); // 0x5c
     virtual void Clear(int flags);  // 0x60: ClearFlags
     virtual void Activate();
@@ -110,44 +95,20 @@ public:
     virtual void EndScene(); // 0x70
     virtual void PushRenderTarget();  // 0x74
     virtual void PopRenderTarget();  // 0x78
-#if 0 // 2026-12-19 (iteration 276): slot 31 (0x7c) is the render-target select: the shadow's `SetRenderTarget(spriteA.texture, 0, 0, 0)`
-      // (include/unk_46fdf0.h, src/unk_46fdf0.cpp) and the environment map's `BeginFace(car->target, face, 1, 1)` (include/unk_459230.h,
-      // src/unk_459230.cpp) call it through device views of DAT_0056b0ac with a texture and three ints. Old line:
-    virtual void vf31();
-#endif
     virtual void SetRenderTarget(class Texture* target, int face, int a, int b); // 0x7c
-#if 0 // 2026-12-19 (iteration 275): RaceLoop pushes the mode (`push 3; call [eax+0x80]`, five sites). Old line:
-    virtual void vf32();
-#endif
     virtual void Flush(int mode); // 0x80
     virtual void SetRenderState(int state, int value); // 0x84
     virtual int GetRenderState(int state); // 0x88
     virtual void SetMaterial(class Sprite* material); // 0x8c: select the material
     // 2026-12-20 (iteration 278): slot 36 (0x90) with its parameters: DrawContext::DrawViews 0x4b8160 calls it on the device it is given
     // (DAT_0056b0ac) with the fog mode, &its DrawWord 0x174 and the three floats at 0x178 (DrawDevice::Slot90, include/unk_4b7a40.h).
-    // Old line:
-#if 0
-    virtual void vf36();
-#endif
     virtual void SetFog(int mode, class Color* color, float a, float b, float c); // 0x90
     virtual void DisableLights();  // 0x94
     virtual void EnableLights(int value); // 0x98
     // 2026-12-20 (iteration 278): slot 39 (0x9c) with its parameters: DrawViews hands each type-2 node (the lights) with its index to
     // it (DrawDevice::Slot9c).
-    // Old line:
-#if 0
-    virtual void vf39();
-#endif
     virtual void SetLight(class SceneNode* light, int index); // 0x9c
-#if 0 // 2026-12-19 (iteration 276): DrawContext::DrawViews 0x4b8160 calls slot 40 (0xa0) on the device it is given (DAT_0056b0ac: RaceLoop,
-      // the mirror, the environment map) with the address of its ScenePoint at 0x188 (DrawDevice::Slota0, include/unk_4b7a40.h).
-      // Old line:
-    virtual void vf40();
-#endif
     virtual void SetAmbient(const class Vec3* value); // 0xa0
-#if 0 // 2026-12-17 (iteration 259): see vf23 above
-    virtual void vf41();
-#endif
     virtual void SetAlphaTest(int mode, float a, float b); // 0xa4
     virtual void SetDepthFunc(int value); // 0xa8
     virtual void vf43();
@@ -157,9 +118,6 @@ public:
     virtual void GetCameraMatrix();  // 0xbc
     virtual void SetCameraMatrix(const float* matrix, int flag); // 0xc0
     virtual void GetProjectionMatrix();  // 0xc4
-#if 0 // 2026-12-19 (iteration 275): see SetViewport above. Old line:
-    virtual void vf50();
-#endif
     virtual void SetOrtho(const float* m, float a, float b, float c, int flag); // 0xc8
     virtual void SetPerspective(float a, float b, float c, float d, int flag); // 0xcc
     virtual void SetupFrustum(class ViewFrustum* frustum); // 0xd0
@@ -174,11 +132,6 @@ public:
     virtual void GetViewToClipMatrix();
     // 2026-12-20 (iteration 278): slots 61 / 62 (0xf4 / 0xf8) with their parameters: the sky's lens flare projects a world point to clip space and
     // then to the screen through the device (SkyDevice::Project / ToScreen, include/unk_4758b0.h, src/unk_4758b0.cpp).
-    // Old line:
-#if 0
-    virtual void vf61();
-    virtual void vf62();
-#endif
     virtual void ProjectPoint(class Vec4* out, const class Vec3& point); // 0xf4: world point to clip space (x, y, z, w)
     virtual void ClipToScreen(class Vec4* point); // 0xf8: clip space to screen, in place
     virtual void ScreenToWorld();
@@ -186,16 +139,7 @@ public:
     virtual void DrawMesh(struct MeshChunk* mesh, int flags); // 0x104: draw a dynamic mesh
     // 2026-12-19 (iteration 275): HudPoint is Vec2 (previous line
     // `virtual void vf66(class HudPoint* positions, class HudPoint* uvs, DWORD color, float sx, float sy); // 0x108: textured quad`: commit 495f1c4).
-#if 0 // 2026-12-19 (iteration 277): named, and the colour is a Color by value: the race-mode / menu / HUD callers (the RaceDeviceSlots
-      // view's DrawQuad) copy a Color object into the argument (`or edi,-1; mov [color],edi; push edi`, Game::DrawMainLine 0x4355a0: a
-      // DWORD argument folds to `push -1`, 4 bytes off in ~20 functions); LoadScreen::Draw passes its Color `white`, TrailQueue::Draw its
-      // Color entries (the queue's four 4-byte elements have the empty ctor / dtor: CarEventQueue::ids, include/unk_45e480.h). Old line:
-    virtual void vf66(class Vec2* positions, class Vec2* uvs, DWORD color, float sx, float sy); // 0x108: textured quad
-#endif
     virtual void DrawTexturedQuad(class Vec2* positions, class Vec2* uvs, class Color color, float sx, float sy); // 0x108: textured quad
-#if 0 // 2026-12-19 (iteration 275): see SetViewport above. Old line:
-    virtual void vf67();
-#endif
     virtual void DrawRect(class Vec2* position, class Color color, float sx, float sy); // 0x10c: untextured quad
     virtual void DrawSpriteQuad(class SpriteQuad* quad); // 0x110: draw one textured rectangle
     virtual void DrawQuad(struct SceneVertex* quad, void* texture, float depth); // 0x114: sprite from 4 vertices
@@ -373,17 +317,10 @@ public:
 // opaque view, because the full declaration changes the setup dialog's code
 // generation in winmain.cpp.
 #ifndef CONTROLLER_INPUT_H
-// 2026-12-18 (iteration 269): T_56b0b4 is ControllerInput, the DirectInput 8 game-controller manager (NOTES iteration 268 near-miss section); opaque view and extern renamed. Old line:
-#if 0
-class T_56b0b4 { // 0x188 bytes
-#endif
+// 2026-12-18 (iteration 269): T_56b0b4 is ControllerInput, the DirectInput 8 game-controller manager (NOTES iteration 268 near-miss section); opaque view and extern renamed.
 class ControllerInput { // 0x188 bytes
 public:
-// 2026-12-18 (iteration 269): renamed to ControllerInput. Old lines:
-#if 0
-    T_56b0b4(HWND window, int unk); // 0x495650
-    ~T_56b0b4();                    // 0x4959a0
-#endif
+// 2026-12-18 (iteration 269): renamed to ControllerInput.
     ControllerInput(HWND window, int unk); // 0x495650
     ~ControllerInput();                    // 0x4959a0
 
@@ -394,21 +331,7 @@ private:
 // Networking (DirectPlay 8): src/net_session.cpp sees the full class from
 // include/net_session.h (same layout); other files see this opaque view.
 // 2026-12-15 (iteration 244): the one definition is include/unk_4843e0.h (every user of NetSession includes it); this opaque
-// copy made `rallytrophy.h` then `unk_4843e0.h` a C2011 redefinition (src/unk_416f30.cpp could not include unk_45e480.h). Old text:
-#if 0
-#ifndef NET_SESSION_H
-class NetSession { // 0x4a0 bytes
-public:
-    NetSession();           // 0x4843e0
-    ~NetSession();          // 0x4844a0
-    void FUN_0048e660();
-    int IsLobbied();   // non-zero: skip the front end and go straight to FUN_00434300
-
-private:
-    char m_data[0x4a0];
-};
-#endif
-#endif
+// copy made `rallytrophy.h` then `unk_4843e0.h` a C2011 redefinition (src/unk_416f30.cpp could not include unk_45e480.h).
 class NetSession; // include/net_session.h
 class KeyboardInput { // input
 public:
@@ -419,14 +342,7 @@ public:
 // 2026-12-19 (iteration 275): T_56b0c0 is the MouseInput (below): the class of DAT_0056b0c0 (WinMain's `new`), whose
 // GetPosition 0x4243c0 / SetPosition 0x4b6d00 the menus call with `mov ecx, [0x56b0c0]`, and whose static cursor (0x57ba00)
 // the mouse hook writes. The view MouseInput of include/unk_481390.h and the file-local ones (MouseView, MouseHud,
-// src/input_mouse.cpp's) are retired onto it. Old text:
-#if 0
-class T_56b0c0 {
-public:
-    T_56b0c0();  // 0x4b6ac0
-    ~T_56b0c0(); // 0x4b6bf0
-};
-#endif
+// src/input_mouse.cpp's) are retired onto it.
 class Vec2;
 // The mouse input (DAT_0056b0c0): a thread mouse hook (shared by every instance, counted) that keeps the cursor position
 // and the button edges.

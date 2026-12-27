@@ -3,13 +3,7 @@
 // S7 group 0x414330: small vector/sphere helpers.
 // 2026-12-24 (iteration 336): S414Vec3 (unused) was the Vec3. Previous lines: commit f36ec135.
 // 2026-12-19 (iteration 274): S414Sphere is the SceneSphere (include/scene_object.h; Contains 0x414370 is SceneSphere::Contains(const
-// float*, float)): the callers of Stage::CollectNearPoint / CollectInSphere passed their SceneSphere through `(S414Sphere*)` casts. Old text:
-#if 0
-struct S414Sphere {
-    float x, y, z, r;
-    int Contains(const float* p, float extra) const; // 0x414370
-};
-#endif
+// float*, float)): the callers of Stage::CollectNearPoint / CollectInSphere passed their SceneSphere through `(S414Sphere*)` casts.
 // 2026-12-24 (iteration 340): S414Node / S414List (the two counts swapped) were the SpriteList (moved here from include/stage.h). Previous lines: commit a8c87605.
 class Sprite;
 #include "list.h"

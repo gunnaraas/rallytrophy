@@ -10,10 +10,6 @@
 // constructor of the two HudPoints, empty ctor 0x490ad0 / dtor 0x402c90) and destructor 0x43db60.
 class SpriteCell {
 public:
-#if 0 // 2026-12-19 (iteration 273): the icon sheet is a Sprite (Game::flags, data/extras/Flags.tga; DrawIconCell and LobbyScreen::Draw pass it
-      // to RenderDevice::vf35(Sprite*)). Old line:
-    void* texture;                     // 0x00: Game+0x1390f8
-#endif
     Sprite* texture;                   // 0x00: Game+0x1390f8
     Vec2 uv[2];                    // 0x04: uv[0] top left, uv[1] bottom right (c * 0.25, r * 0.0625)
     float width;                       // 0x14: 64.0
@@ -25,16 +21,6 @@ public:
 
 // 2026-12-15 (iteration 227): HitPoint is Pair (0x424300) of include/hud_pair.h.
 #include "hud_pair.h"
-#if 0
-#ifndef HITPOINT_DEFINED
-#define HITPOINT_DEFINED
-class HitPoint {
-public:
-    HitPoint(const HudPoint& other);   // 0x424300
-    float x, y;
-};
-#endif
-#endif
 
 class PlayerNameMenu : public MenuScreen {
 public:
@@ -42,9 +28,6 @@ public:
     virtual ~PlayerNameMenu();         // 0x43db80 (deleting form 0x43db20)
     virtual void Setup(Game* game); // 0x43dc70
     virtual void Release();            // 0x43de10 (own implementation: frees the plate sprite)
-#if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:
-    virtual void Slot3(int unused);    // 0x4414c0 (empty, folded with the other screens' copies)
-#endif
     virtual void Draw(int unused) {}    // 0x4414c0 (empty, folded with the other screens' copies)
     int Open(Game* game, NetRace* net); // 0x43de50
     int Run();                         // 0x43df70
@@ -52,17 +35,8 @@ public:
     void DrawTextCursor(RenderDevice* device, float x, float y, Color color); // 0x43f400 (ret 0x10; Color by value)
     // MenuScreen methods, declared here like the sibling screens do
 // 2026-12-25 (iteration 357): the declaration below is out; its tag line is in analysis/history/player_name_menu.md.
-#if 0
-    int HitTest(HitPoint position, int first, int last); // 0x438f90
-#endif
 // 2026-12-15 (iteration 232): the phantom declarations of MenuScreen::HitTest, AdjustValue, DeleteItemRects, DrawIconCell removed; calls resolve to MenuScreen (include/unk_450ee0.h). Removing every MenuScreen-method phantom of the
-// screen headers winmain.cpp includes (-61 symbols) keeps FUN_004a2440 0x4a2440 exact (NOTES iteration 232). Old lines:
-#if 0
-    int HitTest(Pair position, int first, int last); // 0x438f90
-    void AdjustValue(int* value, int delta, int lo, int hi); // 0x438c40
-    void DeleteItemRects();               // 0x438d00: clear the item rectangles
-    void DrawIconCell(TextRenderer* text, SpriteCell* cell, float x, float y, int selected, int icon, int a, int b); // 0x438990
-#endif
+// screen headers winmain.cpp includes (-61 symbols) keeps FUN_004a2440 0x4a2440 exact (NOTES iteration 232).
     void SetupLabels();                // 0x43f570
     void DrawPlate(float x, float y);  // 0x43f740 (ret 8)
     int CheckCheatName(const char* name); // 0x43f8b0 (ret 4; this unused)
@@ -77,9 +51,6 @@ public:
     int clearOnEdit[6];                // 0x230: set to 1 by Run
     SpriteCell cells[64];              // 0x248
     int rowCount;                      // 0x948: = DAT_00501334
-#if 0 // 2026-12-19 (iteration 273): Game::flags is a Sprite* (Setup copies it here and into every cell). Old line:
-    void* iconTexture;                 // 0x94c: = game + 0x1390f8
-#endif
     Sprite* flagsTexture;              // 0x94c: = game + 0x1390f8
     Sprite* plate;                     // 0x950: data/menu/linename.tga
     DWORD blinkTick;                   // 0x954

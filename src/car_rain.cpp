@@ -70,16 +70,6 @@ static inline void SetDropVertex(DWORD& color, Vec3& normal, float& u, float& v,
 // History: analysis/history/car_rain.md
 CarRain::CarRain(int count)
 {
-#if 0 // 2026-12-17 (iteration 258): the identity / zero stores are ResetPart (SceneTransform::SetIdentity) below. Old text:
-    savedTrunk.m[5] = savedTrunk.m[10] = savedTrunk.m[15] = savedTrunk.m[0] = 1.0f;
-    savedTrunk.m[1] = savedTrunk.m[2] = 0.0f;
-    savedHood.m[5] = savedHood.m[10] = savedHood.m[15] = savedHood.m[0] = 1.0f;
-    savedHood.m[1] = savedHood.m[2] = 0.0f;
-    savedTrunk.m[4] = savedTrunk.m[6] = savedTrunk.m[7] = savedTrunk.m[3] = 0.0f;
-    savedTrunk.m[8] = savedTrunk.m[9] = savedTrunk.m[11] = 0.0f;
-    savedTrunk.m[12] = savedTrunk.m[13] = savedTrunk.m[14] = 0.0f;
-    trunkPos.x = trunkPos.y = trunkPos.z = 0.0f;
-#endif
     texture = 0;
     mesh = 0;
     drops = 0;
@@ -93,12 +83,6 @@ CarRain::CarRain(int count)
     hoodCount = 0;
     trunkCount = 0;
     dropCount = count;
-#if 0 // 2026-12-17 (iteration 258): ResetPart below. Old text:
-    savedHood.m[4] = savedHood.m[6] = savedHood.m[7] = savedHood.m[3] = 0.0f;
-    savedHood.m[8] = savedHood.m[9] = savedHood.m[11] = 0.0f;
-    savedHood.m[12] = savedHood.m[13] = savedHood.m[14] = 0.0f;
-    hoodPos.x = hoodPos.y = hoodPos.z = 0.0f;
-#endif
     savedTrunk.SetIdentity();
     savedHood.SetIdentity();
     SetZero(trunkPos);
@@ -348,9 +332,6 @@ void CarRain::Render(RenderDevice* device, Camera* camera)
         liveHood = hood->world;
     } else {
         liveHood = savedHood;
-#if 0 // 2026-12-20 (iteration 282): the translation row through SceneTransform::Row. Old line (f3876b9):
-        CopyBits((Vec3*)&liveHood.m[12], hoodPos);
-#endif
         liveHood.position = hoodPos;
         liveHood.Multiply(&liveBody);
     }
@@ -359,20 +340,12 @@ void CarRain::Render(RenderDevice* device, Camera* camera)
     } else {
         // The original builds the trunk matrix in the hood's matrix here (copy and paste slip).
         liveHood = savedTrunk;
-#if 0 // 2026-12-20 (iteration 282): as above. Old line (f3876b9):
-        CopyBits((Vec3*)&liveHood.m[12], trunkPos);
-#endif
         liveHood.position = trunkPos;
         liveHood.Multiply(&liveBody);
     }
     mesh->material = texture;
     // 2026-12-15 (iteration 236): interim view: the axes as direct Vec3 members of the camera (CameraAxes, include/view_object.h: with
     // camera->Right() / Up() 4 bytes differ); was `camera->right` / `camera->up` of the retired Camera field view.
-#if 0 // 2026-12-20 (iteration 282): the camera's own row accessors (Camera::Right / Up through SceneTransform::Row): exact together with
-// hoodTranslation (with the two `(Vec3*)&liveHood.m[12]` casts they flip the same AddRev x adds, 4 bytes). Old lines (f3876b9):
-    Vec3 right = ((CameraAxes*)camera)->right;
-    Vec3 up = ((CameraAxes*)camera)->up;
-#endif
     Vec3 right = camera->Right();
     Vec3 up = camera->Up();
     SceneVertex* v = mesh->vertices;

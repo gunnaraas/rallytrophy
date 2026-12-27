@@ -9,16 +9,6 @@
 // One replay slot (0x70 bytes): the 0x6c-byte header shape of the profile record plus an "empty" flag byte.
 // 2026-12-15 (iteration 227): HitPoint is Pair (0x424300) of include/hud_pair.h.
 #include "hud_pair.h"
-#if 0
-#ifndef HITPOINT_DEFINED
-#define HITPOINT_DEFINED
-class HitPoint {
-public:
-    HitPoint(const HudPoint& other);   // 0x424300
-    float x, y;
-};
-#endif
-#endif
 
 // 2026-12-15 (iteration 206): ReplayRecord and ReplayStore are gone (ReplayRecord / ReplayFiles in include/unk_404100.h are the
 // record and the store at Game+0x2dd0; ReplayStore::FUN_00403ca0 / IsUsable are ReplayFiles::Load(int), 0x403ca0). Old text:
@@ -50,9 +40,6 @@ public:
     virtual ~ReplayMenu();             // 0x44b9c0 (deleting form 0x44b9a0)
     virtual void Setup(Game* game); // 0x44ba30
     virtual void Release();            // 0x43ff80 (folded with the other screens' copies)
-#if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:
-    virtual void Slot3(int skipPresent); // 0x44cfb0: Draw
-#endif
     virtual void Draw(int skipPresent); // 0x44cfb0: Draw
     int Run(Game* game);           // 0x44bc00
     int Frame();                       // 0x44bc30: blocking screen loop
@@ -60,14 +47,8 @@ public:
     void DrawField(int k);             // 0x44c580
     void RefreshRecords();             // 0x44cf80
 // 2026-12-25 (iteration 357): the declaration below is out; its tag line is in analysis/history/replay_menu.md.
-#if 0
-    int HitTest(HitPoint position, int first, int last); // 0x438f90 (MenuScreen method)
-#endif
 // 2026-12-15 (iteration 232): the phantom declaration of MenuScreen::HitTest removed; calls resolve to MenuScreen (include/unk_450ee0.h). Removing every MenuScreen-method phantom of the
-// screen headers winmain.cpp includes (-61 symbols) keeps FUN_004a2440 0x4a2440 exact (NOTES iteration 232). Old lines:
-#if 0
-    int HitTest(Pair position, int first, int last); // 0x438f90 (MenuScreen method)
-#endif
+// screen headers winmain.cpp includes (-61 symbols) keeps FUN_004a2440 0x4a2440 exact (NOTES iteration 232).
 
     MenuLabel labels[2];               // 0x20: title (text 0x19f), back (text 0x18)
     ReplayRecord records[8];           // 0x68: stride 0x70

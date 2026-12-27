@@ -8,30 +8,9 @@
 #include "mesh_list.h"
 
 // 2026-12-15 (iteration 217): SaveSnapshot / RestoreSnapshot read the Car's LightRec lights and glow objects (SceneNode::Detach / AttachTo(body), CarBody is
-// a ModelObject): SnapEffect and SnapLight are unused. Old text:
-#if 0
-// The effect helpers the snapshot calls on the light sprites (original: 0x4b2b90 / 0x4b2b30).
-class SnapEffect {
-public:
-    void Show();                       // 0x4b2b90
-    void SetParent(void* parent);      // 0x4b2b30
-};
-
-#endif
+// a ModelObject): SnapEffect and SnapLight are unused.
 // 2026-12-15 (iteration 237): SnapMesh is MeshModel (include/unk_4b8b10.h: Save 0x4b99c0, Load 0x4b9a60) reached as the MeshNode that
-// MeshList::At 0x4a6800 returns, and SnapMeshList is MeshList (include/mesh_list.h). Old text:
-#if 0
-// A mesh container's mesh (0x4a6800 returns the one at an index; Save/Restore move its deformation data).
-class SnapMesh {
-public:
-    void Save(void** buffer, int* size);          // 0x4b99c0
-    void Restore(void* buffer, int size);         // 0x4b9a60
-};
-class SnapMeshList {
-public:
-    SnapMesh* At(int index);           // 0x4a6800
-};
-#endif
+// MeshList::At 0x4a6800 returns, and SnapMeshList is MeshList (include/mesh_list.h).
 struct CarSnapshot {
     CarSnapshot();                     // 0x46bb90
     ~CarSnapshot();                    // 0x46bbb0
@@ -53,9 +32,6 @@ struct CarSnapshot {
     BYTE reverseBroken[2];             // 0x72
     // 2026-12-24 (iteration 342): was size; the numbers count floats, not bytes.
     int floatCount[3];                 // 0x74: number of floats in each of the three deformation buffers
-#if 0 // 2026-12-15 (iteration 237): the buffers are MeshModel::Save's float arrays (the deformation weights; size[] counts floats)
-    BYTE* buffer[3];                   // 0x80
-#endif
     float* buffer[3];                  // 0x80
     float BrakeDamage(int i) const { return brakeDamage[i]; }
     float SteerDamage(int i) const { return steerDamage[i]; }

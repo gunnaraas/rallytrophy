@@ -33,30 +33,8 @@ Vec3 g_inCarCameraLookAt;  // 0x508c98
 // ---- G1 helpers ----
 
 // 2026-12-15 (iteration 229): G1_Car / G1_Body retired: the camera code uses the real Car (target->SetCockpitView 0x4691e0,
-// target->body) and CarBody::position (SceneNode). Old text:
-#if 0
-// The Car as the camera code sees it: the body at +0x24 with the position at +0x14.
-struct G1_Body {
-    BYTE unk0[0x14];
-    Vec3 position;                     // 0x14
-};
-struct G1_Car {
-    BYTE unk0[0x24];
-    G1_Body* body;                     // 0x24
-    void SetCockpit(int cockpit);      // 0x4691e0
-};
-#endif
-// 2026-12-15 (iteration 234): G1_Zone is ZoneInfo (include/unk_414750.h, value at 0x130) and G1_Stage::FindZone is Stage::FindCameraZone. Old text:
-#if 0
-// The Stage's camera-zone lookup (the zone object has the value copied into the view at +0x130).
-struct G1_Zone {
-    BYTE unk0[0x130];
-    int value;                         // 0x130
-};
-struct G1_Stage {
-    G1_Zone* FindZone(const Vec3* position); // 0x414870
-};
-#endif
+// target->body) and CarBody::position (SceneNode).
+// 2026-12-15 (iteration 234): G1_Zone is ZoneInfo (include/unk_414750.h, value at 0x130) and G1_Stage::FindZone is Stage::FindCameraZone.
 
 // The std::vector<Car*> of the ViewManager as the constructor expands vector::reserve inline: _Construct (0x403140)
 // stays a call.
@@ -257,152 +235,25 @@ void ViewManager::UpdateZone()
 
 // 2026-12-18 (iteration 270): G2_Body / G2_Car retired: UpdatePose reads the real Car (target, body, vec20b8) and CarBody (SceneNode
 // position / local, boundsA: unka4 / unka8 = boundsA.a.y / .z, unkb0 / unkb4 = boundsA.b.y / .z, unkb8 = boundsA.c, size = boundsA.d, as
-// Car::SunFactor reads boundsA.c / d). Old text:
-#if 0
-// The car body (Car+0x24) as the camera step reads it.
-struct G2_Body {
-    BYTE unk0[0x14];
-    G2_P3 pos;                         // 0x14
-    float matrix[16];                  // 0x20: rows 0x10 apart (up = row at 0x30, forward = row at 0x40)
-    BYTE unk60[0xa4 - 0x60];
-    float unka4;                       // 0xa4
-    float unka8;                       // 0xa8
-    BYTE unkac[0xb0 - 0xac];
-    float unkb0;                       // 0xb0
-    float unkb4;                       // 0xb4
-    G2_P3 unkb8;                       // 0xb8
-    float size;                        // 0xc4
-};
+// Car::SunFactor reads boundsA.c / d).
 
-struct G2_Car {
-    BYTE unk0[0x24];
-    G2_Body* body;                     // 0x24
-    BYTE unk28[0x20b8 - 0x28];
-    Vec3 vec20b8;                      // 0x20b8
-};
-#endif
-
-// 2026-12-15 (iteration 236): G2_Zone is the Camera (the stage camera zones; ZoneInfo retired too). Old text:
-#if 0
-// A camera zone of the stage (Stage zone lookup 0x414870).
-struct G2_Zone {
-    BYTE unk0[0x14];
-    G2_P3 pos;                         // 0x14
-    float matrix[16];                  // 0x20
-    BYTE unk60[0x12c - 0x60];
-    float fov;                         // 0x12c
-    int flag130;                       // 0x130
-    BYTE unk134[0x1c8 - 0x134];
-    BYTE flag1c8;                      // 0x1c8
-};
-#endif
+// 2026-12-15 (iteration 236): G2_Zone is the Camera (the stage camera zones; ZoneInfo retired too).
 
 // The stage's collision grid (ViewManager+0x1d0): collects the triangles near a sphere.
 // 2026-12-15 (iteration 233): the query buffer is TriCollector (ViewManager::buffer); G2_Sphere is the SceneSphere the query points
-// at, with the empty constructor / destructor of the original's local (its EH state). Old text:
-#if 0
-struct G2_Trace;
-struct G2_Sphere {
-    G2_Sphere() {}
-    ~G2_Sphere() {}
-    Vec3 center;
-    float radius;
-};
-#endif
+// at, with the empty constructor / destructor of the original's local (its EH state).
 // 2026-12-25 (iteration 355): G2_Sphere was the SceneSphere. Previous lines: commit de751bd2.
 // A corner of the query box from a Vec3 (inline, the Vec3 copy's member order).
-#if 0 // 2026-12-22 (iteration 308): retired, the box is set with TriCollector::SetBox. Old text:
-inline void G2_CopyCorner(float* corner, const Vec3& v)
-{
-    corner[0] = v.x;
-    corner[1] = v.y;
-    corner[2] = v.z;
-}
-#endif
-// 2026-12-15 (iteration 234): G2_Grid is the Stage (G2_View::stage is ViewManager::stage; CollectNear is Stage::CollectInSphere). Old text:
-#if 0
-class G2_Grid {
-public:
-#if 0 // 2026-12-15 (iteration 233): TriCollector
-    void CollectNear(G2_Trace* out, G2_Sphere* sphere); // 0x411520
-#endif
-    void CollectNear(TriCollector* out, G2_Sphere* sphere); // 0x411520
-};
-#endif
+// 2026-12-15 (iteration 234): G2_Grid is the Stage (G2_View::stage is ViewManager::stage; CollectNear is Stage::CollectInSphere).
 
-// 2026-12-15 (iteration 233): G2_Trace is TriCollector (include/unk_418570.h; Erase / Cast are TriVector::Erase and TriCollector::Cast). Old text:
-#if 0
-// The 0x34-byte query buffer at ViewManager+0x220 (a CarTrace: vector + box + sphere pointer + limit 0x11).
-struct G2_Trace {
-    void Erase(void* first, void* last); // 0x484380 (vector::erase)
-    float Cast(float radius, Vec3* from, Vec3* dir, int a, int b); // 0x418b90
-    BYTE alloc[4];                     // 0x00
-    void* first;                       // 0x04
-    void* last;                        // 0x08
-    BYTE unkc[0x14 - 0xc];
-    Vec3 boxMin;                       // 0x14
-    Vec3 boxMax;                       // 0x20
-    G2_Sphere* sphere;                 // 0x2c
-    int limit;                         // 0x30
-};
-#endif
+// 2026-12-15 (iteration 233): G2_Trace is TriCollector (include/unk_418570.h; Erase / Cast are TriVector::Erase and TriCollector::Cast).
 
 // 2026-12-15 (iteration 236): G2_Matrix is SceneTransform (Concat = SceneTransform::Multiply 0x4b55e0, the camera's local rows) and
 // G2_View is the ViewManager itself (its Camera base: pos = position, matrix = local, savedPos / prevMatrix / flag134 / dt =
-// previousPosition / previous / hasPrevious / frameTime, flag130 = autoFov, target / camPos = eye / look, trace = buffer). Old text:
-#if 0
-// A 4x4 float matrix with an (empty) destructor; the view matrix at ViewManager+0x20 composes with it:
-// this = this * m, the translation row of m added (0x4b55e0, thiscall, ret 4).
-class G2_Matrix {
-public:
-    G2_Matrix() {}
-    ~G2_Matrix() {}
-    void Concat(const G2_Matrix& m);   // 0x4b55e0
-    float m[16];
-};
-
-class G2_View {
-public:
-    BYTE unk0[0x14];
-    G2_P3 pos;                         // 0x14
-    float matrix[16];                  // 0x20: rows right/up/forward at 0x20/0x30/0x40
-    BYTE unk60[0x124 - 0x60];
-    float nearPlane;                   // 0x124
-    BYTE unk128[4];
-    float fov;                         // 0x12c
-    int flag130;                       // 0x130
-    int flag134;                       // 0x134
-    G2_P3 savedPos;                    // 0x138
-    float prevMatrix[16];              // 0x144
-    BYTE unk184[0x1c4 - 0x184];
-    float dt;                          // 0x1c4
-    BYTE unk1c8[4];
-    G2_Car* car;                       // 0x1cc
-#if 0 // 2026-12-15 (iteration 234): the Stage
-    G2_Grid* stage;                    // 0x1d0
-#endif
-    Stage* stage;                      // 0x1d0
-    int view;                          // 0x1d4
-    BYTE unk1d8[0x1e0 - 0x1d8];
-    int flag1e0;                       // 0x1e0
-    BYTE unk1e4[4];
-    G2_Zone* zone;                     // 0x1e8
-    BYTE unk1ec[4];
-    Vec3 target;                       // 0x1f0
-    Vec3 camPos;                       // 0x1fc
-    BYTE unk208[0x220 - 0x208];
-#if 0 // 2026-12-15 (iteration 233): TriCollector
-    G2_Trace trace;                    // 0x220
-#endif
-    TriCollector trace;                // 0x220
-};
-#endif
+// previousPosition / previous / hasPrevious / frameTime, flag130 = autoFov, target / camPos = eye / look, trace = buffer).
 // The followed Car as the camera step reads it: the G2_Car view of ViewManager::target (Car is not restructured; lead). A macro, not an
 // inline function: an inline accessor moves FUN_00456b10 2068 -> 2108 differing bytes.
-// 2026-12-18 (iteration 270): retired with G2_Car (UpdatePose reads `target` directly). Old line:
-#if 0
-#define STEP_CAR ((G2_Car*)target)
-#endif
+// 2026-12-18 (iteration 270): retired with G2_Car (UpdatePose reads `target` directly).
 
 // out = point * mtx (rotation rows 0x10 apart) + trans; inline assembler in the original.
 // asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
@@ -494,13 +345,7 @@ static const float G2_kNearMount = 0.3f;   // 0x4e1b50
 static const float kDegToRad = 0.017453292f; // 0x4e1b54 (2026-12-24, iteration 348: named, the literal is at 0x4e1e84)
 static const char kCameraConfigFile[] = "data/settings/camera.txt";  // 0x4e1b58: a constant array, in .rdata (2026-12-24, iteration 344)
 
-// 2026-12-17 (iteration 255): retired; the zone's field of view is read through the real accessor Camera::Fov() (identical bytes). Old text:
-#if 0
-inline float G2_PassFloat(float v)
-{
-    return v;
-}
-#endif
+// 2026-12-17 (iteration 255): retired; the zone's field of view is read through the real accessor Camera::Fov() (identical bytes).
 
 // 2026-12-22 (iteration 307): sqrtf here and in G2_Normalize as in G2_UnitDir (same bytes; G2_NormLen keeps sqrt, sqrtf costs it one swap).
 // fakematch: 2026-12-25 (iteration 361, untagged until now): the order of the sum is for the bytes only; with G2_Normalize 112 bytes of UpdatePose differ.
@@ -521,17 +366,7 @@ inline void G2_NormalizeZXY(float* p)
 // 2026-12-22 (iteration 291): written as the exact sibling Car::PhysicsStep 0x45bc20 (src/unk_45ad10.cpp) normalises its velocity
 // (`vel.x *= (inv = 1.0f / (float)sqrt(..)); vel.y = vel.y * inv; vel.z = vel.z * inv;`): both expansions in UpdatePose now keep inv in
 // st0 for the x multiply as the original does (view 6 `fst inv; fmulp`, look-at `fst inv; fmul st,st(1)`). Same values. Old lines
-// (commit b6b52a8):
-#if 0
-inline void G2_Normalize(float* p)
-{
-    float len = (float)sqrt(p[0] * p[0] + p[1] * p[1] + p[2] * p[2]);
-    float inv = 1.0f / len;
-    p[0] *= inv;
-    p[1] *= inv;
-    p[2] *= inv;
-}
-#endif
+// (commit b6b52a8).
 inline void G2_Normalize(float* p)
 {
     float inv = 1.0f / sqrtf(p[0] * p[0] + p[1] * p[1] + p[2] * p[2]);
@@ -570,24 +405,12 @@ inline void G2_UnitDir(float* row, const Vec3& from, const Vec3& to)
 // (tag removed 2026-12-24, iteration 344: the tagged code is gone) 2026-12-22 (iteration 307) one-site helper: a value returned through two inline levels stays a float copy (the original's
 // fld / fstp); one level (zone->Fov() or zone->fov) becomes an integer move. A local copy inside Camera::Fov() itself gives the same
 // bytes here but costs StageConfigLoader::LoadConfig 0x411600 3 bytes.
-// 2026-12-22 (iteration 308): retired, no fakematch left here: Camera::Fov() has the local copy and LoadConfig is settled again. Old text:
-#if 0
-inline float G2_ZoneFov(Camera* zone)
-{
-    return zone->Fov();
-}
-#endif
+// 2026-12-22 (iteration 308): retired, no fakematch left here: Camera::Fov() has the local copy and LoadConfig is settled again.
 
 // Sets the sphere of a collision query.
 // (tag removed 2026-12-24, iteration 344: the tagged code is gone) 2026-12-22 (iteration 307) one-site helper: the store through the pointer parameter gets alias edges from the query's other
 // stores (traced); they place `limit = 0x11` and the box corners before the call's pushes as in the original.
-// 2026-12-22 (iteration 308): retired, no fakematch left here: TriCollector::SetSphere and SetBox. Old text:
-#if 0
-inline void G2_SetSphere(TriCollector* query, SceneSphere* sphere)
-{
-    query->sphere = sphere;
-}
-#endif
+// 2026-12-22 (iteration 308): retired, no fakematch left here: TriCollector::SetSphere and SetBox.
 
 inline float G2_NormLen(float* p)
 {
@@ -694,10 +517,6 @@ void ViewManager::UpdatePose(float dt)
             // 2026-12-22 (iteration 306): d, lo, hi and hit are declared first and assigned after (fewer differing bytes; probably because
             // constructor markers are scheduling barriers, not traced). Previous lines: commit b939dcff.
             Vec3 d;
-#if 0
-            Vec3 d(look);
-            d -= p0;
-#endif
             d = eye;
             d.x -= p0.x;
             d.y -= p0.y;
@@ -745,12 +564,6 @@ void ViewManager::UpdatePose(float dt)
             // 2026-12-22 (iteration 308): the box and the sphere through the query's own setters (include/unk_418570.h). Previous lines: commit a913c86d.
             trace->SetBox(lo, hi);
             buffer.SetSphere(&sph);
-#if 0 // 2026-12-15 (iteration 236): V (the G2_View cast of this) retired, the members are ViewManager's
-            V->stage->CollectInSphere(trace, (S414Sphere*)&sph);   // 2026-12-15 (iteration 234): G2_Sphere (SceneSphere with the local's EH state) is the query sphere S414Sphere
-#endif
-#if 0 // 2026-12-19 (iteration 274): CollectInSphere takes the SceneSphere, G2_Sphere's base (S414Sphere retired). Old line:
-            stage->CollectInSphere(trace, (S414Sphere*)&sph);
-#endif
             stage->CollectInSphere(trace, &sph);
             float t = trace->Cast(0.1f, &p0, &d, 0, 0);
             if (t < 0.999f) {
@@ -792,15 +605,7 @@ void ViewManager::UpdatePose(float dt)
             G2_NormLen(&n.x);
             SceneTransform rows;
             // 2026-12-22 (iteration 291): f is scoped to the cross that reads it: it then shares the [ebp-0x48] slot with the chase
-            // block's c, view 7's q and the look-at's worldUp as in the original (was [ebp-0x54], hi's). Old lines (commit b6b52a8):
-#if 0
-            float f[3];
-            f[0] = 0.0f;
-            f[1] = 0.0f;
-            f[2] = 1.0f;
-            {
-                const float* b = f;
-#endif
+            // block's c, view 7's q and the look-at's worldUp as in the original (was [ebp-0x54], hi's).
             {
                 float f[3];
                 f[0] = 0.0f;
@@ -846,36 +651,11 @@ void ViewManager::UpdatePose(float dt)
             float* result = pos;
             G2_TRANSFORM_ADD();
             // 2026-12-22 (iteration 290): the forward row through G2_UnitDir (shared with the look-at tail), the rows declared in
-            // the order they are built (row2, row0, row1: 152 -> 132 raw insdiff lines; row0 first 152). Old lines (commit a82c2e9):
-#if 0
-            float* row0 = &local.m[0];
-            float* row1 = &local.m[4];
-            float* row2 = &local.m[8];
-            row2[0] = eye.x;
-            row2[1] = eye.y;
-            row2[2] = eye.z;
-            nearPlane = G2_kNearRigid;
-            row2[0] -= pos[0];
-            row2[1] -= pos[1];
-            row2[2] -= pos[2];
-            G2_Normalize(row2);
-#endif
+            // the order they are built (row2, row0, row1: 152 -> 132 raw insdiff lines; row0 first 152).
             // 2026-12-22 (iteration 291): nearPlane stored before the rows, the rows declared row1, row2, row0 (the original's lea
             // order: row1, then row2, row0 = the matrix CSE), and the first branch's cross operand is its own `a` like the other two
             // branches (the original keeps the up-row pointer of the dot in ecx and stores it into the [ebp+8] operand only inside
-            // the branch). Old lines (commit b6b52a8):
-#if 0
-            float* row2 = &local.m[8];
-            float* row0 = &local.m[0];
-            float* row1 = &local.m[4];
-            nearPlane = G2_kNearRigid;
-            G2_UnitDir(row2, eye, position);
-            const float* up = &body->local.m[4];
-            float dot = row2[0] * up[0] + row2[1] * up[1] + row2[2] * up[2];
-            if ((float)fabs(dot) < 0.9f) {
-                G2_CROSS_OF(row0, row2, up);
-                G2_Normalize(row0);
-#endif
+            // the branch).
             nearPlane = G2_kNearRigid;
             // 2026-12-22 (iteration 307): the rows in memory order (were row1, row2, row0: commit 75f23497).
             float* row0 = &local.m[0];
@@ -902,30 +682,12 @@ void ViewManager::UpdatePose(float dt)
         pos[0] = eye.x;
         pos[1] = eye.y;
         pos[2] = eye.z;
-        // 2026-12-22 (iteration 291): the rows declared row1, row2, row0 as in view 6. Old lines (commit b6b52a8):
-#if 0
-        float* row0 = &local.m[0];
-        float* row1 = &local.m[4];
-        float* row2 = &local.m[8];
-#endif
+        // 2026-12-22 (iteration 291): the rows declared row1, row2, row0 as in view 6.
         // 2026-12-22 (iteration 307): the rows in memory order (were row1, row2, row0: commit 75f23497).
         float* row0 = &local.m[0];
         float* row1 = &local.m[4];
         float* row2 = &local.m[8];
-        // 2026-12-22 (iteration 290): the forward row through G2_UnitDir (shared with view 6). Old lines (commit a82c2e9):
-#if 0
-        row2[0] = eye.x;
-        row2[1] = eye.y;
-        row2[2] = eye.z;
-        float worldUp[3];
-        worldUp[0] = 0.0f;
-        worldUp[1] = 1.0f;
-        worldUp[2] = 0.0f;
-        row2[0] -= pos[0];
-        row2[1] -= pos[1];
-        row2[2] -= pos[2];
-        G2_Normalize(row2);
-#endif
+        // 2026-12-22 (iteration 290): the forward row through G2_UnitDir (shared with view 6).
         float worldUp[3];
         worldUp[0] = 0.0f;
         worldUp[1] = 1.0f;
@@ -938,10 +700,7 @@ void ViewManager::UpdatePose(float dt)
 finish:
     nearPlane = G2_kNearMount;
 }
-// 2026-12-18 (iteration 270): STEP_CAR retired. Old line:
-#if 0
-#undef STEP_CAR
-#endif
+// 2026-12-18 (iteration 270): STEP_CAR retired.
 
 
 // ---- G3: camera offsets, camera.txt loader, fixed camera, module end ----
@@ -991,16 +750,7 @@ ConfigKey G3CameraKeys[36] = {
 // heading at +0x30/+0x38 and velocity at +0x40/+0x44/+0x48.
 // 2026-12-24 (iteration 343): G3CameraBody / G3CameraCar were the CarBody and the Car. Previous lines: commit 8124cf5a.
 
-// 2026-12-15 (iteration 236): G3CameraView is the ViewManager (target 0x1cc, view 0x1d4). Old text:
-#if 0
-// The ViewManager fields the camera functions read.
-struct G3CameraView {
-    BYTE unk0[0x1cc];
-    G3CameraCar* car;                  // 0x1cc
-    BYTE unk1d0[4];
-    int view;                          // 0x1d4
-};
-#endif
+// 2026-12-15 (iteration 236): G3CameraView is the ViewManager (target 0x1cc, view 0x1d4).
 
 // Transforms *point by the three rows at *matrix and adds *trans (as the original's inline assembler).
 #define G3_TRANSFORM(point, matrix, result, trans) \

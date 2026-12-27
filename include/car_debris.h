@@ -6,25 +6,7 @@
 #define CAR_DEBRIS_H
 
 // 2026-12-15 (iteration 233): ViewMat is SceneTransform (include/scene_object.h: SetInverseOf 0x472c90, Multiply(a, b) 0x4b5540; Transform
-// had no caller). Old text:
-#if 0
-// A 4x4 float matrix with an (empty) destructor; Render builds the view matrix of a camera
-// lens in one (unwind entries at ebp-0x1ec and ebp-0xe8).
-class ViewMat {
-public:
-    ViewMat() {}
-    ~ViewMat() {}
-    void SetInverseOf(const ViewMat& src); // 0x472c90: transposes the 3x3 part, copies the rest
-    void Multiply(const float* a, const ViewMat& b); // 0x4b5540: this = a * b
-    void Transform(const Vec3* v, Vec3* out) const // point * matrix (row vectors, translation in m[12..14])
-    {
-        *out = Vec3(v->x * m[0] + v->y * m[4] + v->z * m[8] + m[12],
-                    v->x * m[1] + v->y * m[5] + v->z * m[9] + m[13],
-                    v->x * m[2] + v->y * m[6] + v->z * m[10] + m[14]);
-    }
-    float m[16];
-};
-#endif
+// had no caller).
 
 // 2026-12-24 (iteration 348): was CarEmitterC; it emits only where the surface has the key Sparks.
 class CarSparks : public Effect {

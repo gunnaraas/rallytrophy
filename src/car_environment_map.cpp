@@ -76,10 +76,7 @@ static DrawContext s_context;       // 0x508dc8
 // FUNCTION: RALLYTROPHY 0x459270
 // SYMBOL: ?DrawEnvironmentMap@Car@@QAEXPAVCamera@@PAVDrawContext@@@Z
 // 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
-// 2026-12-18 (iteration 267): the view is the Camera Car::DrawCar passes (was ViewManager*; only local / world are read). Old line:
-#if 0
-void Car::Draw459270(ViewManager* view, DrawContext* context)
-#endif
+// 2026-12-18 (iteration 267): the view is the Camera Car::DrawCar passes (was ViewManager*; only local / world are read).
 void Car::DrawEnvironmentMap(Camera* view, DrawContext* context)
 {
     if (!cubeMap) {
@@ -111,9 +108,6 @@ void Car::DrawEnvironmentMap(Camera* view, DrawContext* context)
     Stage* stage = this->stage;
     stage->CollectVisible(&lv, &s_context);
     s_context.ambient = stage->scene.ambientColor;
-#if 0 // 2026-12-20 (iteration 282): 0x4b8310 is DrawContext::Slot1 (include/unk_4b7a40.h; MirrorContext's declaration retired). Old line (f3876b9):
-    ctx->FUN_004b8310(0);
-#endif
     s_context.UpdateWorldTransforms(0);
     int oldTarget = g_renderDevice->GetRenderState(RS_NO_BLENDING);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetRenderState(0xb, 1);`: commit f85f30c).
@@ -223,10 +217,7 @@ void Car::DrawEnvironmentMap(Camera* view, DrawContext* context)
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetRenderState(0xb, oldTarget);`: commit f85f30c).
     g_renderDevice->SetRenderState(RS_NO_BLENDING, oldTarget);
     g_renderDevice->SetViewport(vx, vy, vw, vh);
-    // 2026-12-18 (iteration 267): DrawContext::StampVisible on the context (was the EnvContext view). Old line:
-#if 0
-    ((EnvContext*)context)->FUN_004b8340();
-#endif
+    // 2026-12-18 (iteration 267): DrawContext::StampVisible on the context (was the EnvContext view).
     context->StampVisible();
 }
 

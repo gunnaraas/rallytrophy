@@ -19,78 +19,12 @@
 // The terrain/stage object at Car+0x14fc: collects the surface triangles inside a sphere.
 
 // 2026-12-15 (iteration 233): M2_Query is TriCollector (Car::vec1464, include/unk_418570.h; mode = limit) and the query sphere is SceneSphere
-// (QuerySphere has its members: Vec3 center, float radius). Old text:
-#if 0
-// The query object at Car+0x1464: an index vector followed by the world box and the sphere pointer.
-class M2_Query {
-public:
-    std::vector<int> v;                // 0x00: first at +4, last at +8
-    BYTE unk10[4];
-    float minX, minY, minZ;            // 0x14
-    float maxX, maxY, maxZ;            // 0x20
-    QuerySphere* sphere;                 // 0x2c
-    int mode;                          // 0x30
-};
-
-struct M2_Stage {
-    void Collect(M2_Query* query, QuerySphere* sphere); // 0x4114c0
-};
-#endif
-// 2026-12-15 (iteration 234): M2_Stage is the Stage (Collect = Stage::CollectNearPoint 0x4114c0). Old text:
-#if 0
-struct M2_Stage {
-    void Collect(TriCollector* query, SceneSphere* sphere); // 0x4114c0
-};
-#endif
+// (QuerySphere has its members: Vec3 center, float radius).
+// 2026-12-15 (iteration 234): M2_Stage is the Stage (Collect = Stage::CollectNearPoint 0x4114c0).
 
 // 2026-12-19 (iteration 274): retired: the box is the body's ColHolder SceneBounds (CarBody::attach->box: a / b at holder + 4 / + 0x10), the
 // body the CarBody (position, local, attach; CollideWith 0x41d7d0 is CarBody::CollideWith, the M2_Body declaration was a phantom), the car
-// the Car (body, stageRef.hits / applied / stage; vec1464 the query). Old text:
-#if 0
-// The local box of the body (body+0x234).
-struct M2_Box {
-    BYTE unk0[4];
-    float lo[3];                       // 0x04
-    float hi[3];                       // 0x10
-    BYTE unk1c[0x40 - 0x1c];
-};
-
-struct M2_Body {
-    BYTE unk0[0x14];
-    float pos[3];                      // 0x14
-    float mat[3][4];                   // 0x20 (rows 0x10 apart)
-    BYTE unk50[0x234 - 0x50];
-    M2_Box* box;                       // 0x234
-#if 0 // 2026-12-19 (iteration 272): CarBody::CollideWith (named at its definition). Old line:
-    int FUN_0041d7d0(M2_Body* other, int flag);     // 0x41d7d0: body collision
-#endif
-    int CollideWith(M2_Body* other, int flag);      // 0x41d7d0: body collision (CarBody::CollideWith)
-#if 0 // 2026-12-15 (iteration 229): ApplyCarCollisions calls the real CarBody::FUN_0041fc60 / Integrate (0x41c010)
-    void FUN_0041fc60(void* car, M2_Stage* stage);  // 0x41fc60
-    void FUN_0041c010();                            // 0x41c010
-#endif
-};
-
-// 2026-12-15 (iteration 211): M2_Car stays. body is a CarBody here, but the box at body+0x234 is `BodyAttach* attach` (opaque) where M2_Box has
-// lo/hi, CarBody has no FUN_0041d7d0 / FUN_0041fc60 declarations, and the query at Car+0x1464 is CarTrace (vec1464) where M2_Query has
-// the min/max box, sphere pointer and mode; hits/applied/stage are blk14e8.unk14f4/applied/stage.
-struct M2_Car {
-    BYTE unk0[0x24];
-    M2_Body* body;                     // 0x24
-    BYTE unk28[0x1464 - 0x28];
-#if 0 // 2026-12-15 (iteration 233): TriCollector
-    M2_Query query;                    // 0x1464
-#endif
-    TriCollector query;                // 0x1464
-    BYTE unk1498[0x14f4 - 0x1498];
-    int hits;                          // 0x14f4
-    int applied;                       // 0x14f8
-#if 0 // 2026-12-15 (iteration 234): the Stage
-    M2_Stage* stage;                   // 0x14fc
-#endif
-    Stage* stage;                      // 0x14fc
-};
-#endif
+// the Car (body, stageRef.hits / applied / stage; vec1464 the query).
 
 // Transforms *point by the rotation *matrix (rows 0x10 apart), adds *trans and stores the result in *result.
 // asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
@@ -140,19 +74,6 @@ struct M2_Car {
 // 2026-12-22 (iteration 298): each arm is the plain sum `a + corner` (same value: the old `t = a; t = t + corner` adds the same two
 // floats). The old t copy ranked the edge first in every sum (an inline local outranks the fields), also in the ax step whose
 // two arms VC6 merges into one hoisted sum (mx starts as a copy of mn); the original loads mn first there (NOTES iteration 298).
-// Old body (commit 10ee0b4):
-#if 0
-    unsigned int sign = 0x80000000;
-    unsigned int sx = *(unsigned int*)&e.x;
-    float a = e.x;
-    if (sign & sx) { float t = a; t = t + mn.x; mn.x = t; } else { float t = a; t = t + mx.x; mx.x = t; }
-    unsigned int sy = *(unsigned int*)&e.y;
-    float b = e.y;
-    if (sign & sy) { float t = b; t = t + mn.y; mn.y = t; } else { float t = b; t = t + mx.y; mx.y = t; }
-    unsigned int sz = *(unsigned int*)&e.z;
-    float c = e.z;
-    if (sign & sz) { float t = c; t = t + mn.z; mn.z = t; } else { float t = c; t = t + mx.z; mx.z = t; }
-#endif
 inline void Extend(const Vec3& e, Vec3& mn, Vec3& mx)
 {
     unsigned int sign = 0x80000000;
@@ -180,9 +101,6 @@ inline void Extend(const Vec3& e, Vec3& mn, Vec3& mx)
 void Car::CollectNearbyGeometry()
 {
     CarBody* body = this->body;
-#if 0 // 2026-12-20 (iteration 282): the matrix as its SceneTransform (rows through SceneTransform::Row). Old line (f3876b9):
-    const float* matrix = body->local.m;
-#endif
     const SceneTransform* matrix = &body->local;
     ColHolder* box = body->attach;
     Vec3 lo(box->box.min);
@@ -195,11 +113,6 @@ void Car::CollectNearbyGeometry()
     hi.x += 1.0f;
     hi.y += 1.0f;
     hi.z += 1.0f;
-#if 0 // 2026-12-20 (iteration 282): rows 0 / 1 / 2 through SceneTransform::Row. Old lines (f3876b9):
-    Vec3 ax(*(Vec3*)(matrix));
-    Vec3 ay(*(Vec3*)(matrix + 4));
-    Vec3 az(*(Vec3*)(matrix + 8));
-#endif
     Vec3 ax(matrix->Row(0));
     Vec3 ay(matrix->Row(1));
     Vec3 az(matrix->Row(2));
@@ -209,23 +122,6 @@ void Car::CollectNearbyGeometry()
     ax.x *= hi.x - lo.x;
     ax.y *= hi.x - lo.x;
     ax.z *= hi.x - lo.x;
-#if 0 // 2026-12-22 (iteration 298): ay / az scaled through Vec3::operator[], mn and mx declared together, mx assigned after the
-      // transform (NOTES iteration 298). Old lines (commit 10ee0b4):
-    ay.x *= hi.y - lo.y;
-    Vec3 mn;
-    const float* trans = &body->position.x;
-    ay.y *= hi.y - lo.y;
-    const float* point = (const float*)&lo;
-    float* result = (float*)&mn;
-    ay.z *= hi.y - lo.y;
-    az.x *= hi.z - lo.z;
-    az.y *= hi.z - lo.z;
-    az.z *= hi.z - lo.z;
-    {
-        M2_TRANSFORM_ADD();
-    }
-    Vec3 mx(mn);
-#endif
     ay[0] *= hi.y - lo.y;
     ay[1] *= hi.y - lo.y;
     ay[2] *= hi.y - lo.y;
@@ -247,25 +143,10 @@ void Car::CollectNearbyGeometry()
     h.z = mx.z - mn.z;
     h *= 0.5f;
     float r = h.Length();
-#if 0 // 2026-12-22 (iteration 298): the centre through Vec3::operator+= / operator= (same stores). Old lines (commit 10ee0b4):
-    h.x += mn.x;
-    h.y += mn.y;
-    h.z += mn.z;
-    SceneSphere sphere;
-    sphere.center.x = h.x;
-    sphere.center.y = h.y;
-    sphere.center.z = h.z;
-#endif
     h += mn;
     SceneSphere sphere;
     sphere.center = h;
     sphere.radius = (float)r;
-#if 0 // 2026-12-19 (iteration 273): the query and the stage are the Car's own members (Car::vec1464, stageRef.stage; same bytes). Old lines:
-    TriCollector* q = &v->query;
-    q->limit = 0x11;
-    q->hits.erase(q->hits.begin(), q->hits.end());
-    v->query.sphere = &sphere;
-#endif
     TriCollector* q = &nearbyQuery;
     // 2026-12-22 (iteration 308): the limit after the erase, sphere and box through the query's setters (include/unk_418570.h): 67 -> 24 differing
     // bytes, the whole query tail now equals the original. Previous lines: commit a913c86d.
@@ -275,12 +156,6 @@ void Car::CollectNearbyGeometry()
     // 2026-12-22 (iteration 309): the corners are Vec3 members now and assigned here (through SetBox: 911 bytes). Previous line: commit ce65cf7e.
     q->mn = mn;
     q->mx = mx;
-#if 0 // 2026-12-19 (iteration 273): Car::stageRef.stage. Old line:
-    v->stage->CollectNearPoint(q, (S414Sphere*)&sphere);   // 2026-12-15 (iteration 234): SceneSphere is the query sphere S414Sphere (Contains 0x414370)
-#endif
-#if 0 // 2026-12-19 (iteration 274): CollectNearPoint takes the SceneSphere (S414Sphere retired). Old line:
-    stageRef.stage->CollectNearPoint(q, (S414Sphere*)&sphere);
-#endif
     stage->CollectNearPoint(q, &sphere);
 }
 

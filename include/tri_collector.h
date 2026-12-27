@@ -7,19 +7,6 @@
 
 struct TVert { int pad; Vec3 position; }; // 2026-12-24 (iteration 340): was three floats
 // 2026-12-15 (iteration 233): Tri and CTri (include/unk_41ca70.h) are one triangle record; Tri now has CTri's fields (c / n / d / e).
-// Old text:
-#if 0
-struct Tri {                     // 0x40 bytes
-    float cx, cy, cz, r;         // bounding sphere
-    short id;                    // 0x10
-    unsigned short sel;          // 0x12: packed min/max vertex index per axis
-    Tri* next;                   // 0x14
-    float nx, ny, nz;            // 0x18 plane normal
-    char pad[0x28 - 0x24];
-    TVert* v[3];                 // 0x28
-    char pad2[0x40 - 0x34];
-};
-#endif
 struct Tri {                     // collision triangle, 0x40 bytes
     SceneSphere circle;          // 0x00: circumcircle of the corners as a sphere (2026-12-25, iteration 355: was float c[3], r; commit de751bd2)
     // 2026-12-24 (iteration 342): was id; the surface of the triangle's material (Sprite::surfaceId).
@@ -39,20 +26,12 @@ struct ColModel;                 // the collision model (include/col_model.h): v
 // class derived from it (Ctor, Dtor, Build). Previous lines: commit a8c87605.
 // 2026-12-15 (iteration 219, EH findings B): BoundsNode has no tag base: the original's unwind state 0 destroys the object at this+0 and state 1
 // the one at this+0xc, i.e. the box corners min / max (ScenePoint, empty destructor; the dtor's own cast `*(const ScenePoint*)max` shows the type).
-// The old class head and corner declarations:
-#if 0
-class BoundsNode : NodeTag {                         // 0x28 bytes: min/max box, two children, triangle index list
-#endif
 class BoundsNode {                         // 0x28 bytes: min/max box, two children, triangle index list
 public:
     BoundsNode();                          // 0x4182e0 (zeroes 0x18..0x27)
     ~BoundsNode();                         // 0x418300 (frees both children)
     int PartitionAxis(int axis, const ColModel* mesh); // 0x418370
     bool Split(const ColModel* mesh);               // 0x418430
-#if 0
-    float min[3];
-    float max[3];
-#endif
     Vec3 min;
     Vec3 max;
     void FitAll(const ColModel* mesh);      // 0x418570 (boxes and splits the whole subtree)
@@ -73,15 +52,6 @@ public:
 
 // 2026-12-15 (iteration 233): the one 0x34-byte sweep / collision query class: SweepQuery (include/unk_418b90.h, Cast 0x418b90),
 // CarTrace (Car::vec1430 / vec1464), ViewTrace (ViewManager::buffer) and the file-local W6_Query / G2_Trace were views of it.
-// Old member lines:
-#if 0
-struct TriCollector {
-    std::vector<Tri*> hits;      // 0x00 (pad,first,last,end)
-    Tri* head;                   // 0x10
-    float mn[3], mx[3];          // 0x14, 0x20
-    int pad2c;
-    int limit;                   // 0x30
-#endif
 // std::vector<Tri*> with the members the original calls out of line (the shared instances: erase 0x484380, reserve 0x4bcf30; as
 // IntVector in include/race.h). Defined at the end of src/tri_collector.cpp.
 // 2026-12-23 (iteration 324): TriVector (Erase, Reserve, Insert) is retired: hits is a plain std::vector<Tri*>, and the original's calls to the shared
@@ -120,9 +90,6 @@ struct TriCollector {
     // 2026-12-23 (iteration 324): one axis of the box test of Gather.
     bool Overlaps(const Tri* t, int axis) { return !(t->High(axis) < mn[axis]) && t->Low(axis) <= mx[axis]; }
     void Walk(BoundsNode* n);      // 0x418760
-#if 0 // 2026-12-19 (iteration 275): the insert is TriVector::Insert (called on hits, at offset 0 of the collector). Old line:
-    void InsN(Tri** pos, int n, Tri** x); // 0x4bc680: vector<Tri*>::_Insert_n (thiscall, out-of-line instantiation)
-#endif
     void Gather(ColModel* m);     // 0x418a70
     float Closest(float r, Vec3* pos, Vec3* out, Vec3* nrm);                              // 0x4193a0
     int Contact(float r, Vec3* pos, Vec3* direction, Vec3* point, Vec3* normal, int* surf);     // 0x419770

@@ -4,9 +4,6 @@
 #ifndef FRONT_END_VIDEOS_H
 #define FRONT_END_VIDEOS_H
 
-// 2026-12-15 (iteration 240): 0x452530 is Game::PlayVictoryVideo (include/unk_4303e0.h). Old text:
-#if 0
-void PlayVictoryVideo(); // 0x452530: plays data/video/victory.bik until it ends or a key/click skips it
-#endif
+// 2026-12-15 (iteration 240): 0x452530 is Game::PlayVictoryVideo (include/unk_4303e0.h).
 
 #endif

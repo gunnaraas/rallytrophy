@@ -1,31 +1,7 @@
 // CarModelCache (G9). Only the ctor is attempted exactly; the rest need VC6 std::list/vector EH instantiations.
 // Formerly src/unk_4ae4b0.cpp.
 // 2026-12-15 (iteration 239): the class is ModelCacheState (include/model_cache.h); the member constructors (List, the two vectors) are
-// the inline ones, so the stores are the compiler's. The old view (include/unk_4ade40.h) and body follow, disabled.
-#if 0
-#include "car_model_cache.h"
-
-/* FUNCTION (retired 2026-12-15, iteration 239: now ModelCacheState::ModelCacheState below): RALLYTROPHY 0x4ade40 */
-CarModelCache::CarModelCache()
-{
-    char u2, u; // original stores uninitialized bytes into the two flags
-    listHead = 0;
-    *(volatile char*)&b1c = u;
-    listTail = 0;
-    freeList = 0;
-    freeCnt = 0;
-    v20 = 0;
-    v24 = 0;
-    v28 = 0;
-    b2c = u2;
-    v30 = 0;
-    usedCnt = 0;
-    v34 = 0;
-    v38 = 0;
-    device = 0;
-    f0 = 0;
-}
-#endif
+// the inline ones, so the stores are the compiler's.
 #include "model_cache.h"
 #include "model_cache_includes.h"
 #include "model_upload.h"
@@ -191,13 +167,7 @@ void ModelCacheState::UploadVertices(int count, unsigned char flags, std::vector
         DebugLogStub("create vb: %i", count);
         // 2026-12-17 (iteration 262): the first message is a real std::string temporary (was `*(std::string*)&AStr(...)`, a cast
         // between unrelated types); the real constructor spends inline budget the AStr stand-in did not, so the first Bal group
-        // shrinks from five calls to one (1-4 are exact, 0 gives 1077 B / 851, 5 gives 1113 B / 829, 6 gives 1115 / 477). Old lines:
-#if 0
-        Bal(1); Bal(1); Bal(1); Bal(1); Bal(1);
-        ModelUploadBuffer* buffer = ((ModelUploadDevice*)device)->CreateVertices(format, count, 0, 2);
-        // 2026-12-24 (tools/linkcheck.py): the ThrowInfo behind every throw here names .?AVruntime_error@std@@; was std::logic_error. Previous lines: commit acb60c81.
-        if (!buffer) throw std::runtime_error(*(std::string*)&AStr("failed to create vertexbuffer"));
-#endif
+        // shrinks from five calls to one (1-4 are exact, 0 gives 1077 B / 851, 5 gives 1113 B / 829, 6 gives 1115 / 477).
         // 2026-12-24 (iteration 343): the vertices are copied member by member from the SceneVertex (were int words) and the buffer is appended by
         // push_back; the ballast is 5 calls (was 13). fakematch: 2026-12-24 (iteration 343): five to seven inline sites in front of the first throws
         // (0-2: 1077 bytes, 3-4: 1114 bytes, 131 differ); what they were is not known. Previous lines: commit 8124cf5a.

@@ -19,13 +19,7 @@ public:
     virtual ~ControlMenu();          // 0x4244d0
     virtual void Setup(Game* game);
     virtual void Release();
-#if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:
-    virtual void Slot3(int unused);
-#endif
     virtual void Draw(int unused) {}
-#if 0   // 2026-12-15 (iteration 235): 0x4243b0 is WrappedGlyphFont::SetColor (include/glyph_font.h); no caller used this name
-    void SetValue120(int v);           // 0x4243b0
-#endif
     int Run(Game* game, NetRace* net);   // 0x424920
     int Frame();                       // 0x424960
     void LoadLayout();                 // 0x425220
@@ -45,16 +39,10 @@ public:
     virtual ~MenuManager();            // 0x43c680
     virtual void Setup(Game* game); // 0x43c770
     virtual void Release();            // 0x43cae0
-#if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:
-    virtual void Slot3(int unused);    // 0x4414c0 (empty, folded with the other screens' copies)
-#endif
     virtual void Draw(int unused) {}    // 0x4414c0 (empty, folded with the other screens' copies)
     void ApplyDetailSettings(int arg);        // 0x43cb50: forwards to 0x42a210 with this + 0x2a8 (ret 4)
 // 2026-12-15 (iteration 232): the phantom declaration of MenuScreen::DeleteItemRects removed; calls resolve to MenuScreen (include/unk_450ee0.h). Removing every MenuScreen-method phantom of the
-// screen headers winmain.cpp includes (-61 symbols) keeps FUN_004a2440 0x4a2440 exact (NOTES iteration 232). Old lines:
-#if 0
-    void DeleteItemRects();               // 0x438d00 (MenuScreen method)
-#endif
+// screen headers winmain.cpp includes (-61 symbols) keeps FUN_004a2440 0x4a2440 exact (NOTES iteration 232).
     int Run(Game* game, NetRace* net_); // 0x43cb70
     int Frame();                       // 0x43cc50
     void BuildRects();                 // 0x43d1b0

@@ -102,70 +102,15 @@ inline float PassFloat(float v)
 // Byte-offset access to the car.ini fields of the car that no other module names yet.
 
 // Methods of objects the constructor wires together (all out of line in the original).
-// 2026-12-15 (iteration 237): EffectView::SetParent is SceneNode::AttachTo 0x4b2b30 (the wheels, skid marks and emitters derive SceneNode); old text:
-#if 0
-struct EffectView {
-    void SetParent(void* parent);      // 0x4b2b30: attach an effect to the car body
-};
-#endif
+// 2026-12-15 (iteration 237): EffectView::SetParent is SceneNode::AttachTo 0x4b2b30 (the wheels, skid marks and emitters derive SceneNode).
 // 2026-12-24 (iteration 346): PtrVec and ConstructPtr were std::vector<Sprite*>::push_back. Previous lines: commit 0a468f49.
 // 2026-12-24 (iteration 336): PtrVectorOps (unused) is retired. Previous lines: commit f36ec135.
-// 2026-12-15 (iteration 237): MeshView::Link is MeshModel::SetDeformSource 0x4b91c0 (include/unk_4b8b10.h); old text:
-#if 0
-struct MeshView {
-    void Link(SnapMesh* other);        // 0x4b91c0: join a mesh to the body mesh
-};
-#endif
-// 2026-12-15 (iteration 218): BodyView (SetCollision 0x41c920) and BodyObject (the car body, ctor 0x41bab0, 0x284 bytes) are the CarBody (include/unk_41b9e0.h). Old text:
-#if 0
-struct BodyView {
-    void SetCollision(ModelFilePart* part); // 0x41c920
-};
-
-// The car body (Car+0x24, 0x284 bytes, ctor 0x41bab0).
-class BodyObject : public PolyObject {
-public:
-    BodyObject(ModelFilePart* part, float mass, RawVec3* b, RawVec3* c); // 0x41bab0
-    BYTE data[0x280];
-};
-#endif
+// 2026-12-15 (iteration 237): MeshView::Link is MeshModel::SetDeformSource 0x4b91c0 (include/unk_4b8b10.h).
+// 2026-12-15 (iteration 218): BodyView (SetCollision 0x41c920) and BodyObject (the car body, ctor 0x41bab0, 0x284 bytes) are the CarBody (include/unk_41b9e0.h).
 // 2026-12-15 (iteration 226): the drive-light caster is ShadowCaster of include/unk_4ba440.h (ShadowCaster : ShadowObject : SceneNode, ctor 0x4ba5a0, 0x178 bytes;
-// the members ShadowView named are SceneNode::id / position / local / boundsA.d / name and ShadowObject::q128 / f158..f174). Stand-ins follow, disabled:
-#if 0
-// The drive-light caster (Car+0x1f18, 0x178 bytes, ctor 0x4ba5a0): only the fields the constructor sets.
-class ShadowObject : public PolyObject {
-public:
-    ShadowObject();                    // 0x4ba5a0
-    BYTE data[0x174];
-};
-struct ShadowView {
-    BYTE unk0[8];
-    int bits;                          // 0x08
-    BYTE unkc[0x14 - 0xc];
-    RawVec3 pos;                       // 0x14
-    RawMatrix matrix;                  // 0x20
-    BYTE unk60[0xc4 - 0x60];
-    float fc4;                         // 0xc4
-    BYTE unkc8[0x114 - 0xc8];
-    std::string name;                  // 0x114
-    BYTE unk124[4];
-    float f128, f12c, f130, f134;      // 0x128..
-    BYTE unk138[0x158 - 0x138];
-    float f158, f15c, f160, f164, f168, f16c, f170, f174;
-};
-#endif
+// the members ShadowView named are SceneNode::id / position / local / boundsA.d / name and ShadowObject::q128 / f158..f174).
 // The reflection renderer (Car+0x20ec, 0x330 bytes, ctor 0x4703c0).
-// 2026-12-15 (iteration 226): GlowObject is ModelObject (include/model_object.h, the glow-copy overload 0x4a6ac0); the stand-in follows, disabled:
-#if 0
-// The glow / window sprite objects (0x12c bytes, ctor 0x4a6ac0).
-class GlowObject : public EffectBase {
-public:
-    // 2026-12-15 (iteration 208): the parent parameter is the CarBody* member's type; old declaration line:
-    // GlowObject(PolyObject* body, MaterialSprite* material, float size); // 0x4a6ac0
-    GlowObject(CarBody* body, MaterialSprite* material, float size); // 0x4a6ac0
-    BYTE data[0x12c - 4];
-};
-#endif
+// 2026-12-15 (iteration 226): GlowObject is ModelObject (include/model_object.h, the glow-copy overload 0x4a6ac0).
 // A material of the model (node data of the three material lists).
 // fakematch: 2026-12-25 (iteration 363, untagged until now): Set2f, Set3f, SetSpringC and SetBumper are ours and serve the constructor only; with plain member stores for any of them it is 13809 to 13821 bytes long instead of 13705; Set4f likewise (13663 with Light::SetColor and colorAlpha).
 static inline void Set2f(float* d, float a, float b) { d[0] = a; d[1] = b; }
@@ -185,14 +130,7 @@ static inline void SetBumper(CarSpring& spring, float length, float stiffness)
     spring.bumperConst = stiffness;
 }
 // 2026-12-24 (iteration 343): MaterialIter was the List node itself (Next, Data; include/list.h). Previous lines: commit 8124cf5a.
-// 2026-12-15 (iteration 225): TexView retired: MatView::texture is the real Texture* (alphaBoost +0x60, EnableAlpha 0x4a82b0); old text:
-#if 0
-struct TexView {
-    BYTE unk0[0x60];
-    int f60;                           // 0x60
-    void FUN_004a82b0();               // 0x4a82b0
-};
-#endif
+// 2026-12-15 (iteration 225): TexView retired: MatView::texture is the real Texture* (alphaBoost +0x60, EnableAlpha 0x4a82b0).
 
 // 2026-12-24 (iteration 346): FirstMeshNode was ModelObject::FirstMesh (0x4649b0, include/model_object.h). Previous lines: commit 0a468f49.
 // fakematch: 2026-12-25 (iteration 363, untagged until now): the setters from here to SetPosition, SetDriven above and IsNamed are ours and serve the constructor only (inline budget); written out, each of them
@@ -376,14 +314,6 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
         loadFlag = 1;
     // 2026-12-15 (iteration 244): interim view cast: ModelFile is the one class of include/unk_4af950.h, whose constructor takes the List<Sprite*>
     // the loader fills; Car::materials (CarList<MaterialSprite*>, 0xfac) is that list (same layout, AddTail 0x4aecf0) until CarList is List.
-#if 0
-    ModelFile modelFile(modelPath.c_str(), dir.c_str(), textureCache, &materials, loadFlag);
-    ModelFile collisionFile(collisionPath.c_str(), dir.c_str(), textureCache, &materials, 0);
-#endif
-#if 0 // 2026-12-16 (iteration 246): the interim casts are gone: ModelFile takes CarList<Sprite*>* (include/unk_4af950.h), Car::materials is CarList<Sprite*>
-    ModelFile modelFile(modelPath.c_str(), dir.c_str(), textureCache, (List<Sprite*>*)&materials, loadFlag);
-    ModelFile collisionFile(collisionPath.c_str(), dir.c_str(), textureCache, (List<Sprite*>*)&materials, 0);
-#endif
     ModelFile modelFile(modelPath.c_str(), dir.c_str(), textureCache, &materials, loadFlag);
     ModelFile collisionFile(collisionPath.c_str(), dir.c_str(), textureCache, &materials, 0);
 
@@ -1695,36 +1625,7 @@ void Car::LoadTextures(const std::string& dir)
 
 // ===== wiring helpers (0x4644b0 - 0x464940) =====
 // 2026-12-15 (iteration 217): AttachLights reads the Car's LightRec lights and calls SceneNode::AttachTo(body) (CarBody is a ModelObject): the light views
-// below are unused. Old text:
-#if 0
-// Light slot of the car (0x1c bytes; Car+0x1bd40 .. +0x1be90, twelve in groups of 3, 3, 2, 2, 2).
-struct CarLightPart {
-    void SetParent(void* parent);      // 0x4b2b30
-    BYTE unk0[0x14];
-    BYTE name[1];                      // 0x14: mesh name
-    BYTE unk15[0x130 - 0x15];
-    float intensity;                   // 0x130
-};
-// 2026-12-15 (iteration 213): the Car's LightRec has the settled types (mesh float*, target Texture**, off, on Texture*; the view's `value` at +0x10 is `off`);
-// SetLightIntensity (CarLight::scale, 0x130) uses the members; AttachLights keeps this view for the CarLight SetParent 0x4b2b30 call.
-struct CarLightRec {
-    CarLightPart* light;               // 0x00: the CarLight (flag byte at +0xc, intensity float at +0x130)
-    BYTE flag;                         // 0x04
-    BYTE unk5[3];
-    struct LightMesh* mesh;            // 0x08: the mesh of the light's name (light+0x14) in the body
-    int* target;                       // 0x0c
-    int value;                         // 0x10
-    BYTE unk14[0x1c - 0x14];
-};
-
-// The twelve light slots of the Car (Car+0x1bd40): head/tail/brake/reverse groups A (0-2), B (3-5), C (6-7), D (8-9), E (10-11).
-struct CarLightsView {
-    BYTE unk0[0x24];
-    struct LightBody* body;            // 0x24
-    BYTE unk28[0x1bd40 - 0x28];
-    CarLightRec rec[12];               // 0x1bd40
-};
-#endif
+// below are unused.
 
 // original: FUN_004644b0
 // FUNCTION: RALLYTROPHY 0x4644b0
@@ -1815,20 +1716,6 @@ void Car::ResetControls()
     bodyContact = 0;
     replayMode = 0;
 }
-
-#if 0 // 2026-12-15 (iteration 217): AttachLights reads Car::body->meshes (ModelObject::meshes, MeshNode::Find)
-// The body's mesh container (Car+0x24 + 0x124): At returns the owner whose Find looks a mesh up by name.
-struct MeshOwner {
-    LightMesh* Find(const void* name); // 0x4b9790
-};
-struct BodyMeshList {
-    MeshOwner* At(int index);          // 0x4a6800
-};
-struct LightBody {
-    BYTE unk0[0x124];
-    BodyMeshList meshes;               // 0x124
-};
-#endif
 
 // original: FUN_004646c0
 // FUNCTION: RALLYTROPHY 0x4646c0

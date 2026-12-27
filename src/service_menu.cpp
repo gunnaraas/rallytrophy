@@ -185,22 +185,7 @@ ConfigKey SMA_Keys[12] = {
 #include "game_options.h"
 #include "game_state.h"
 #include "mouse_cursor.h"
-#if 0   // 2026-12-15 (iteration 227): Pair / A_Rect of include/hud_pair.h
-struct SMD_Point {
-    SMD_Point() {}
-    SMD_Point(const SMD_Point& other); // 0x424300
-    ~SMD_Point() {}
-    float x, y;
-};
-#endif
 // The HUD rectangle as BuildRects calls it: constructor 0x4390a0 out of line.
-#if 0   // 2026-12-15 (iteration 227): Pair / A_Rect of include/hud_pair.h
-class SMD_Rect {
-public:
-    SMD_Rect(SMD_Point topLeft, HudPoint bottomRight); // 0x4390a0
-    int f[5];
-};
-#endif
 
 
 
@@ -216,7 +201,7 @@ typedef char SME_SizeCheck[sizeof(ServiceMenu) == 0x11a0 ? 1 : -1];
 // Layout constants of the 1024x768 design space (the original does not fold the sum).
 // SME_ROWY (552.0f) and SME_COLX (598.0f) are the .data globals SMD_TUNEY / SMD_TUNEX (0x4f9fa0 / 0x4f9f9c): one definition serves both (iteration 188).
 // SME_ROWPAD (16.0f) and SME_COLW (400.0f, 0x4e15c4) are pooled float literals in the original: written as the literals (iteration 188).
-// 2026-12-15 (iteration 204): SME_Game is gone: Game::ConfirmExit (include/unk_4303e0.h); the old text follows.
+// 2026-12-15 (iteration 204): SME_Game is gone: Game::ConfirmExit (include/unk_4303e0.h).
 // class SME_Game : public MenuGame {
 // public:
 //     int ConfirmExit(MenuScreen* screen);
@@ -235,7 +220,7 @@ typedef char SME_SizeCheck[sizeof(ServiceMenu) == 0x11a0 ? 1 : -1];
 
 
 // ---- from group draft V9 ----
-// 2026-12-15 (iteration 204): SMI_Name is gone: DAT_00501338 is unk_43d770.h's char[6][30]; the old text follows.
+// 2026-12-15 (iteration 204): SMI_Name is gone: DAT_00501338 is unk_43d770.h's char[6][30].
 // struct SMI_Name {
 //     char text[30];
 // };
@@ -453,7 +438,7 @@ void ServiceMenu::UnloadTextures()
 // Module end: guard-bit initialiser of the STL header statics and its atexit registration.
 
 // Float to int with the x87 default rounding (inline assembler, as in the original).
-// 2026-12-15 (iteration 204): FloatToInt is the one in unk_479170.h (included through unk_45e480.h); the old text follows.
+// 2026-12-15 (iteration 204): FloatToInt is the one in unk_479170.h (included through unk_45e480.h).
 // inline int FloatToInt(float f)
 // {
 //     int i;
@@ -1029,9 +1014,6 @@ int ServiceMenu::Frame()
             g_mouseInput->SetPosition(&Vec2(x, y));
         }
         RecalcTimeLeft();
-#if 0 // 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1). Old line:
-        Slot3(0);
-#endif
         Draw(0);
         g_keyboardInput->ClearKeys();
         g_leftButtonPressed = 0;
@@ -1154,16 +1136,7 @@ void ServiceMenu::DrawInfo()
 }
 
 // 2026-12-15 (iteration 235): WrapTextView retired: wrap / wrapWidth / wrapLineHeight are WrappedGlyphFont::wrapping / wrapWidth /
-// wrapLineHeight (include/glyph_font.h). Old text:
-#if 0
-// File-local view of the wrapped-text fields of TextRenderer (+0x130..0x138) used by the tune description.
-struct WrapTextView : WrappedGlyphFont {
-    BYTE unk124[0x130 - 0x124];
-    BYTE wrap;                         // 0x130
-    float wrapWidth;                   // 0x134
-    float wrapLineHeight;              // 0x138
-};
-#endif
+// wrapLineHeight (include/glyph_font.h).
 
 // FUNCTION: RALLYTROPHY 0x449860
 // original: FUN_00449860 (page 1, the Tune tab)

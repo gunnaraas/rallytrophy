@@ -25,58 +25,19 @@ struct PaceNote; class File;   // 2026-12-15 (iteration 221): Stage::FindZone / 
 #include "tri_collector.h"           // 2026-12-15 (iteration 234): TriCollector (Stage::CollectNearPoint / CollectInSphere)
 #include "sprite_list.h"           // 2026-12-15 (iteration 234): S414Sphere (the query sphere: Contains 0x414370)
 // 2026-12-15 (iteration 221): StCell and its two pointer-vector helpers moved here from src/unk_40c790.cpp (struct StCell was only forward-declared in this header).
-// 2026-12-15 (iteration 229): StPtrVecIns / StEntryVec moved to include/unk_40c280.h (the cell's members); old text:
-#if 0
-struct StPtrVecIns : std::vector<void*> {
-    void Ins(iterator pos, unsigned int n, void* const& x);           // 0x4bc680
-    void PushBack(void* const& x) { Ins(end(), 1, x); }
-};
-struct StEntryVec : std::vector<StGridEntry*> {
-    void Ins(iterator pos, unsigned int n, StGridEntry* const& x);    // 0x4bc680
-    void PushBack(StGridEntry* const& x) { Ins(end(), 1, x); }
-};
-#endif
-// 2026-12-15 (iteration 229): StCell is StageLoader (include/unk_40c280.h: ctor 0x40c520, dtor 0x40c5e0; origin, TimedLists, entries, colModels); old text:
-#if 0
-struct StCell {                     // 0xb0 bytes, ctor 0x40c520, dtor 0x40c5e0
-    float x, y, z;                  // +0x00 (cell origin; FillCells reads x and z)
-    // 2026-12-15 (iteration 220): the cell's timed lists are a real member (Stage::CollectHandles reads them); old line:
-#if 0
-    BYTE d[0x60 - 12];              // +0x0c lists (TimedLists, five lists at 0x60..0xa0 are CellLists)
-#endif
-    TimedLists lists;               // +0x0c (0x50 bytes; five lists at 0x60..0xa0 are CellLists)
-    BYTE d5c[4];
-    StEntryVec entries;             // +0x60: grid entries of the track blocks that touch the cell
-    BYTE d70[0x80 - 0x70];
-    StPtrVecIns colModels;          // +0x80: collision models of the cell
-    BYTE d90[0xb0 - 0x90];
-    StCell(); ~StCell();
-};
-#ifdef RT_LAYOUT_CHECKS
-typedef char StCellOffsetCheck[(offsetof(StCell, entries) == 0x60 && offsetof(StCell, colModels) == 0x80 && sizeof(StCell) == 0xb0) ? 1 : -1];
-#endif
-#endif
+// 2026-12-15 (iteration 229): StPtrVecIns / StEntryVec moved to include/unk_40c280.h (the cell's members).
+// 2026-12-15 (iteration 229): StCell is StageLoader (include/unk_40c280.h: ctor 0x40c520, dtor 0x40c5e0; origin, TimedLists, entries, colModels).
 // 2026-12-24 (iteration 339): SVirtual, which nothing uses any more, is retired. Previous line: commit aa0cbe30.
 // 2026-12-23 (iteration 323): SBodyAttach, a destructor stand-in nothing uses any more, is retired. Previous line: commit 1a3dffb7.
-// 2026-12-15 (iteration 220): SOwner40A7B0 gets the handle word at 0x50 (U40A7B0Owner::m_target), read by Stage::CollectHandles; old line:
-#if 0
-class SOwner40A7B0 { public: ~SOwner40A7B0(); };   // 0x40a7b0
-#endif
+// 2026-12-15 (iteration 220): SOwner40A7B0 gets the handle word at 0x50 (U40A7B0Owner::m_target), read by Stage::CollectHandles.
 // 2026-12-15 (iteration 234): SOwner40A7B0 is U40A7B0Owner (include/unk_40a7b0.h: dtor 0x40a7b0, Sync / Set58; the handle is m_target): Stage::signs
-// holds U40A7B0Owner* (SyncElements / SetRace / StepElements, src/unk_40c790.cpp). Old line:
-#if 0
-class SOwner40A7B0 { public: ~SOwner40A7B0(); BYTE pad[0x50]; int handle; };   // 0x40a7b0 (U40A7B0Owner: 0x50 is its m_target)
-#endif
+// holds U40A7B0Owner* (SyncElements / SetRace / StepElements, src/unk_40c790.cpp).
 #include "stage_sign.h"
 // 2026-12-23 (iteration 323): SOwnedSet, a destructor stand-in nothing uses any more, is retired. Previous line: commit 1a3dffb7.
 // SSky (dtor 0x475a10) was the stand-in for Sky; Stage::sky is a Sky* since iteration 193.
 // SAiPath (dtor 0x49f9e0) was the stand-in for AiPath; Stage::aiPath is an AiPath* since iteration 193.
 // 2026-12-15 (iteration 237): StSoundSrc is SoundSource (0x70 bytes, dtor 0x49b6e0; Stage::ambientTrack) and StSound88 is AmbientSound (moved here
-// from include/unk_414fe0.h; its word at 0x70 is the event's loaded sample, the one ~Stage releases). Old lines:
-#if 0
-struct StSoundSrc { Sample* sample; BYTE b[0x6c]; ~StSoundSrc(); };            // 0x70 bytes, dtor 0x49b6e0
-struct StSound88 { BYTE b[0x70]; Sample* sample; BYTE c[0x14]; ~StSound88(); }; // 0x88 bytes, dtor 0x40f380
-#endif
+// from include/unk_414fe0.h; its word at 0x70 is the event's loaded sample, the one ~Stage releases).
 // One ambient sound event of the stage (0x88 bytes, dtor 0x40f380): a SoundSource plus its sample and random timing.
 struct AmbientSound : public SoundSource {
     Sample* eventSample;               // 0x70: loaded by StageSoundLoader::LoadSounds, released by ~Stage
@@ -85,10 +46,7 @@ struct AmbientSound : public SoundSource {
     float minVol, maxVol;              // 0x80, 0x84
 };
 struct PlaceObj;
-// 2026-12-15 (iteration 234): StSign2c is the .npf speech record NpfRec (moved here from src/unk_414fe0.cpp; Stage::LoadSoundFiles fills it). Old line:
-#if 0
-struct StSign2c { BYTE b[0x2c]; ~StSign2c(); };                                 // 0x2c bytes, dtor 0x40b480
-#endif
+// 2026-12-15 (iteration 234): StSign2c is the .npf speech record NpfRec (moved here from src/unk_414fe0.cpp; Stage::LoadSoundFiles fills it).
 // 2026-12-24 (iteration 336): NpfRec is SurfaceZone (include/surface_zone.h). Previous lines: commit f36ec135.
 #include "surface_zone.h"
 
@@ -98,10 +56,7 @@ struct StSign2c { BYTE b[0x2c]; ~StSign2c(); };                                 
 // 2026-12-25 (iteration 350): AVec retired: the roaming animal uses Vec3. Previous lines: commit 136fa465.
 // 2026-12-24 (iteration 339): AnimVec, which nothing uses any more, is retired. Previous line: commit aa0cbe30.
 // 2026-12-15 (iteration 237): StE48 is the split / checkpoint gate record PlaceRec (moved here from src/unk_414fe0.cpp, where Stage::AddSplit
-// 0x4150b0 fills it; Stage::LoadReset 0x414b20 reads the checkpoint array of the same records). Old line:
-#if 0
-struct StE48 { StE48() {} ~StE48() {} BYTE b[0x48]; };
-#endif
+// 0x4150b0 fills it; Stage::LoadReset 0x414b20 reads the checkpoint array of the same records).
 
 // One 0x48-byte placed record: a segment from start to end, its frame and radius (empty ctor / dtor: the Stage's EH states).
 struct PlaceRec {
@@ -118,18 +73,9 @@ struct PlaceRec {
 // 2026-12-23 (iteration 322): StStart retired: the start positions are Vec3. Previous line: commit 0ef44b3d.
 // Records with a virtual destructor: the inlined vector destructor calls their scalar deleting dtor (0x4147a0) directly.
 // 2026-12-25 (iteration 357): the notes on the unused StRecord24 are in analysis/history/stage.md.
-#if 0
-struct StRecord24 { void Destroy(int flag); BYTE b[0x24]; };
-#endif
-// 2026-12-15 (iteration 234): StRecord48 is TrackPoint (include/unk_414750.h; Stage::trackPoints at 0x9f0, Stage::AddPoint 0x4149d0); old line:
-#if 0
-struct StRecord48 { void Destroy(int flag); BYTE b[0x48]; };
-#endif
+// 2026-12-15 (iteration 234): StRecord48 is TrackPoint (include/unk_414750.h; Stage::trackPoints at 0x9f0, Stage::AddPoint 0x4149d0).
 // Sound sample holder (0x2c bytes; ctor 0x40c6f0, dtor 0x40c700 = SampleHolder's).
-// 2026-12-15 (iteration 229): StSample is SampleHolder (include/unk_40c280.h: ctor 0x40c6f0, dtor 0x40c700, 0x2c bytes); old line:
-#if 0
-struct StSample { StSample() : sample(0) {} ~StSample(); void* sample; BYTE pad[0x28]; };
-#endif
+// 2026-12-15 (iteration 229): StSample is SampleHolder (include/unk_40c280.h: ctor 0x40c6f0, dtor 0x40c700, 0x2c bytes).
 
 // Collision query block: only its constructor (mode = 0x11) shows in Stage's constructor.
 // 2026-12-23 (iteration 323): StQuery retired (unused since groundTrace). Previous lines: commit 1a3dffb7.
@@ -150,19 +96,7 @@ struct StSample { StSample() : sample(0) {} ~StSample(); void* sample; BYTE pad[
 // destructor (0x49ada0, list at 0x98); plain nodes go to operator delete (lists at 0xac, 0xc0).
 // 2026-12-23 (iteration 323): StNode, StNodeD and StList retired: the Stage members are SpriteList. Previous lines: commit 1a3dffb7.
 
-// 2026-12-15 (iteration 229): StCell is StageLoader and StSample is SampleHolder; the declarations that named them, old lines:
-#if 0
-class SceneNode; class Sky; class WeatherEffect; class AiPath; struct StCell;   // real classes (2026-12-15, iteration 193)
-    void CollectHandles(StCell* cell, GrowArray* out); // 0x410f70: the cell's timed lists, then the handles of the signs
-    StCell* Cell(float* pos);              // 0x411080: the grid cell holding pos
-    StSample* SoundForRoll(int i);         // 0x416240: surface sound slot i (0..15) or null
-    StCell* cells19c;                     // 0x19c: grid cells (0xb0 bytes each)
-    StSample samples1608[16];               // 0x1608
-    StSample samples18c8[16];               // 0x18c8
-    StSample samples1b88[16];               // 0x1b88
-    StSample samples1e48[16];               // 0x1e48
-    StSample samples2108[16];               // 0x2108
-#endif
+// 2026-12-15 (iteration 229): StCell is StageLoader and StSample is SampleHolder.
 // 2026-12-24 (iteration 340): SpriteList moved to include/unk_414330.h, whose S414List was this class. Previous lines: commit a8c87605.
 
 class Stage {
@@ -184,30 +118,9 @@ public:
     void UpdateAmbient(int dt);         // 0x4160c0: advance the stage by dt ms
     void PlayAll();               // 0x416010: begin the race loop
     void StopAll();               // 0x416050: end the race loop
-#if 0 // 2026-12-15 (iteration 236): the view is the Camera
-    void CollectVisible(class ViewManager* view, class DrawContext* context); // 0x411170
-#endif
     void CollectVisible(class Camera* view, class DrawContext* context); // 0x411170
-#if 0 // 2026-12-15 (iteration 236): the view is the Camera
-    void RenderSky(class RaceDeviceSlots* device, class ViewManager* view); // 0x411350
-#endif
-#if 0 // 2026-12-19 (iteration 276): the device is the RenderDevice (the RaceDeviceSlots view of include/unk_481390.h). Old line:
-    void RenderSky(class RaceDeviceSlots* device, class Camera* view); // 0x411350
-#endif
     void RenderSky(class RenderDevice* device, class Camera* view); // 0x411350
-#if 0 // 2026-12-15 (iteration 236): the view is the Camera
-    void UpdateWeather(class RaceDeviceSlots* device, class ViewManager* view, class DrawContext* context, float dt); // 0x411460
-#endif
-#if 0 // 2026-12-19 (iteration 276): the device is the RenderDevice (the RaceDeviceSlots view of include/unk_481390.h). Old line:
-    void UpdateWeather(class RaceDeviceSlots* device, class Camera* view, class DrawContext* context, float dt); // 0x411460
-#endif
     void UpdateWeather(class RenderDevice* device, class Camera* view, class DrawContext* context, float dt); // 0x411460
-#if 0 // 2026-12-15 (iteration 236): the view is the Camera
-    void UpdateSky(class RaceDeviceSlots* device, class ViewManager* view, class DrawContext* context, float dt); // 0x411490
-#endif
-#if 0 // 2026-12-19 (iteration 276): the device is the RenderDevice (the RaceDeviceSlots view of include/unk_481390.h). Old line:
-    void UpdateSky(class RaceDeviceSlots* device, class Camera* view, class DrawContext* context, float dt); // 0x411490
-#endif
     void UpdateSky(class RenderDevice* device, class Camera* view, class DrawContext* context, float dt); // 0x411490
     // 2026-12-15 (iteration 220): these five were StageScene / StageView members; their `this` is the Stage (callers: Stage::Stage 0x40c9b0 calls Scan at 0x40e6a2 and the cell lookup,
     // CollectVisible 0x411170 calls Cell then CollectHandles with the cell).
@@ -227,16 +140,9 @@ public:
     void Reset();                          // 0x417430
     int NearSphere(const float* p, float r); // 0x417e60
     // 2026-12-15 (iteration 234): the RaceScene view (include/unk_411170.h) is retired: these are its methods, `this` is the Stage (src/unk_40c790.cpp).
-#if 0 // 2026-12-19 (iteration 274): the sphere is the SceneSphere (S414Sphere retired, include/unk_414330.h). Old lines:
-    void CollectNearPoint(TriCollector* out, S414Sphere* pos);  // 0x4114c0: collision meshes of pos's cell whose sphere contains pos
-    void CollectInSphere(TriCollector* out, S414Sphere* sph);   // 0x411520: collision meshes of the cell whose sphere touches sph (XZ)
-#endif
     void CollectNearPoint(TriCollector* out, SceneSphere* pos);  // 0x4114c0: collision meshes of pos's cell whose sphere contains pos
     void CollectInSphere(TriCollector* out, SceneSphere* sph);   // 0x411520: collision meshes of the cell whose sphere touches sph (XZ)
     void AddPoint();                       // 0x4149d0: appends a track point when the recorded body moved > 10 units
-#if 0 // 2026-12-15 (iteration 236): ZoneInfo is the Camera
-    ZoneInfo* FindCameraZone(const float* p); // 0x414870: the camera zone whose view cone holds p (ZoneStage::FindZone, view retired)
-#endif
     Camera* FindCameraZone(const float* p); // 0x414870: the camera zone whose view cone holds p (ZoneStage::FindZone, view retired)
     void LoadConfig(const char* path);     // 0x411600: the stage ini, then the CPU split times (2026-12-24, iteration 341: was StageConfigLoader::LoadConfig)
     void LoadReset();                      // 0x414b20: data/reset<N>.bin into the reset points (StageResetLoader view retired)
@@ -261,28 +167,12 @@ public:
     Vec3 sunPosition;                       // 0x01c
     std::vector<SceneNode*> sceneObjs;          // 0x028: scene objects (model parts of type 1, lights, ...); ScanEffects reads the type-1 ones as ModelObject
     std::vector<ModelObject*> blockObjs;        // 0x038: the track block models (mf1.v38 parts; placed, SetFlag04(1), triangle cache rebuilt in Stage::Stage)
-    // 2026-12-15 (iteration 220): both were StPtrVecOut<SVirtual>; old lines:
-#if 0
-    std::vector<SVirtual*> sceneObjs;           // 0x028
-    std::vector<SVirtual*> blockObjs;           // 0x038
-#endif
+    // 2026-12-15 (iteration 220): both were StPtrVecOut<SVirtual>.
     // 2026-12-23 (iteration 319): typed elements for 0x048..0x068, 0x134..0x154. Previous lines: commit 73a3db46.
     std::vector<SceneNode*> colObjects;         // 0x048
     std::vector<ModelObject*> colBlocks;            // 0x058
     std::vector<SceneNode*> preloadObjs;                  // 0x068
-#if 0 // 2026-12-15 (iteration 234): the type-3 parts of model 1 are the camera zones (ZoneInfo, include/unk_414750.h; Stage::FindCameraZone 0x414870)
-    std::vector<int> partObjs;                     // 0x078
-#endif
-#if 0 // 2026-12-15 (iteration 236): ZoneInfo is the Camera
-    std::vector<ZoneInfo*> cameraZones;            // 0x078: the type-3 (camera) parts of model 1 (Stage::Stage), scanned by FindCameraZone
-#endif
     std::vector<Camera*> cameraZones;              // 0x078: the type-3 (camera) parts of model 1 (Stage::Stage), scanned by FindCameraZone
-#if 0 // 2026-12-15 (iteration 234): U40A7B0Owner (see SOwner40A7B0 above)
-    std::vector<SOwner40A7B0*> signs;         // 0x088
-#endif
-#if 0 // 2026-12-19 (iteration 273): U40A7B0Owner is StageSign (Set58 = SetRace, m_target = body; Step = the former U40A850Prop::Fn). Old line:
-    std::vector<U40A7B0Owner*> signs;         // 0x088: the props / signs (U40A7B0Owner: Sync, Set58, m_target = the handle CollectHandles adds)
-#endif
     std::vector<StageSign*> signs;            // 0x088: the signs and checkpoints (StageSign: Sync, SetRace, Step; body = the handle CollectHandles adds)
     SpriteList stageMaterials;         // 0x098
     SpriteList colMaterials;            // 0x0ac
@@ -303,10 +193,6 @@ public:
     StageScene scene;                       // 0x1a0 (0x19c bytes; its destructor is inlined here)
     int reset[20];                          // 0x33c: Reset per surface (2026-12-24, iteration 341: CarSub::surface; a car on such a surface is stuck, > 1 = at once)
     Vec2 forceRange[20];                    // 0x38c: ForceRange per surface (StageConfigLoader; the x and y of Wheel::params)
-#if 0 // 2026-12-19 (iteration 277): the stage ini's per-surface BodyFriction / Roughness / Sparks values (StageConfigLoader, include/unk_411600.h;
-      // CarBody::Respond 0x41ef60 reads bodyFriction[tri->id] as the contact grip and keeps the strongest friction work where sparks[] is set). Old line:
-    BYTE pad42c[0x65c - 0x42c];
-#endif
     float bodyFriction[20];                 // 0x42c: BodyFriction per surface (R0-R4, T0-T9, S0-S4)
     float roughness[20];                    // 0x47c: Roughness per surface
     int sparks[20];                         // 0x4cc: Sparks per surface (friction sparks on)
@@ -334,22 +220,13 @@ public:
     Sprite* particleSprites[2];            // 0x9dc: the car dust, [0] dirt, [1] smoke (Car::AttachStage reads them)
     Texture* carEnvTex;                     // 0x9e4: CarBodyEnv<stage>.tga (SceneSetup)
     // 2026-12-15 (iteration 234): the track recorder (TrackOwner view retired, include/unk_414750.h): CollectVisible 0x411170 calls AddPoint 0x4149d0 while
-    // 0x9e8 is set; AddPoint reads the body of the object at 0x9ec and appends to the TrackPoint vector at 0x9f0. Old lines:
-#if 0
-    int unk9e8;                             // 0x9e8
-    int unk9ec;                             // 0x9ec
-    StRecVec<StRecord48> recs9f0;           // 0x9f0
-#endif
+    // 0x9e8 is set; AddPoint reads the body of the object at 0x9ec and appends to the TrackPoint vector at 0x9f0.
     int trackRecording;                     // 0x9e8: CollectVisible adds a track point each frame while set
     // 2026-12-25 (iteration 361): the Car (was the view TrackObj: AddPoint reads its body 0x24 and the matrix 0x60 of that).
     class Car* trackObj;                    // 0x9ec: the recorded car
     std::vector<TrackPoint> trackPoints;              // 0x9f0
     float trackLength;                      // 0xa00  2026-12-24 (iteration 342): was an int holding a float's bits
     int resetPointCount;                             // 0xa04
-#if 0 // 2026-12-15 (iteration 237): the records are PlaceRec (Stage::AddSplit fills e48, Stage::LoadReset allocates arra08)
-    StE48* arra08;                          // 0xa08
-    StE48 e48[32];                          // 0xa0c
-#endif
     // 2026-12-24 (iteration 341): the reset places are Checkpoints (were PlaceRec* arra08, the split gates' class). Previous lines: commit 14e29c31.
     ResetPoint* resetPoints;                // 0xa08: data/reset<N>.bin
     PlaceRec splits[32];                    // 0xa0c: split gates, indexed by the number in the "splitNN" name
@@ -357,59 +234,24 @@ public:
     Vec3 starts[7];                         // 0x1310
     class LoadScreen* loadingLabel;         // 0x1364: loading label (2026-12-24, iteration 343: was int)
     AiPath* aiPath;                           // 0x1368
-#if 0 // 2026-12-18 (iteration 271): the roaming animal's state (Stage::UpdateAnimal 0x417540, Load, Reset, NearSphere, CollectVisible). Old lines:
-    int unk136c;                            // 0x136c
-    int unk1370;                            // 0x1370
-    int unk1374;                            // 0x1374
-#endif
     int animalRecord;                       // 0x136c: index of the path record (recs13a8) the animal walks, -1 = none
     int animalTime;                         // 0x1370: ms since the walk started
     int animalActive;                       // 0x1374: drawn (CollectVisible) and walking
-#if 0
-    StVec3 vec1378;                         // 0x1378
-#endif
     Vec3 animalPosition;              // 0x1378: the roaming animal's centre (Stage::Load / Reset / NearSphere)
-#if 0 // 2026-12-18 (iteration 271): the roaming animal's state (Stage::UpdateAnimal 0x417540). Old lines:
-    StVec3 vec1384;                         // 0x1384
-    StVec3 vec1390;                         // 0x1390
-    int unk139c;                            // 0x139c
-    int unk13a0;                            // 0x13a0
-#endif
-#if 0 // 2026-12-19 (iteration 272): AnimVec (UpdateAnimal's operators; empty destructor as StVec3's). Old lines:
-    StVec3 animalSide;                      // 0x1384: up x animalDir (the model's first row)
-    StVec3 animalDir;                       // 0x1390: unit direction of the walked record
-#endif
     // 2026-12-22 (iteration 310): Vec3 (AnimVec was a leftover; previous lines: commit 5acfd786)
     Vec3    animalSide;                     // 0x1384: up x animalDir (the model's first row)
     Vec3    animalDir;                      // 0x1390: unit direction of the walked record
     float animalDistance;                   // 0x139c: distance walked along the record
     float animalPhase;                      // 0x13a0: animation phase (0..1, MeshSet::Interp)
-#if 0
-    SOwnedSet* owned13a4;                   // 0x13a4
-#endif
     MeshSet* animalMesh;                    // 0x13a4: the roaming animal (PropStage::Load); was an SOwnedSet, whose destructor 0x401c30 is MeshSet's
-#if 0
-    StRecVec<StRecord24> recs13a8;          // 0x13a8
-#endif
     std::vector<AnimalPath> animalPaths;       // 0x13a8
-#if 0
-    std::vector<void*> ptrs13b8;             // 0x13b8
-#endif
     TriCollector groundTrace;              // 0x13b8: 2026-12-23 (iteration 319): was `StPtrVec<void> ptrs13b8;` (0x13b8) and the next line
     // StQuery query13c8;                      // 0x13c8: its constructor stores mode 0x11 at 0x13e8
-    // 2026-12-15 (iteration 221): the save block of Stage::Save / LoadSaveBlock (S10Stage view retired); old line:
-#if 0
-    BYTE pad13f4[0x15f8 - 0x13f4];
-#endif
+    // 2026-12-15 (iteration 221): the save block of Stage::Save / LoadSaveBlock (S10Stage view retired).
     int replayMode;                         // 0x13ec: Stage::SetReplayMode (was query13c8.unk24)
     int animalLogCount;                     // 0x13f0: saved first (4 bytes) (was query13c8.unk28)
     int animalLogCursor;                    // 0x13f4
     int animalLog[0x80];                    // 0x13f8: saved second, 0x200 bytes: 64 pairs {index into animalPaths, time}
-#if 0 // 2026-12-15 (iteration 237): the stage's looping background sound and its ambient events (StageSounds view retired)
-    StSoundSrc* sound15f8;                  // 0x15f8
-    StSound88* sounds15fc;                  // 0x15fc
-    int soundCount1600;                     // 0x1600
-#endif
     SoundSource* ambientTrack;              // 0x15f8: the stage's looping background sound
     AmbientSound* ambient;                  // 0x15fc: array of ambientCount events
     int ambientCount;                       // 0x1600
@@ -421,16 +263,9 @@ public:
     SampleHolder brakeSounds[16];               // 0x1e48
     SampleHolder accelerationSounds[16];        // 0x2108
     std::string surfaceSounds[16];          // 0x23c8: R0-R4, T0-T9 Sound (the last one is not read from the ini)
-#if 0 // 2026-12-15 (iteration 234): the .npf speech records (Stage::LoadSoundFiles 0x416260; StageSoundLoader view retired)
-    StSign2c* signs24c8;                    // 0x24c8
-    int signCount;                            // 0x24cc
-#endif
     PaceNote* paceNotes;                      // 0x24c8: speech records of stage<N>.npf
     int paceNoteCount;                      // 0x24cc
     int positionalSoundCount;                  // 0x24d0
-#if 0 // 2026-12-15 (iteration 234): the positional sounds of stage<N>.spf are SoundSource (Stage::LoadSoundFiles)
-    StSoundSrc* sounds24d4;                 // 0x24d4
-#endif
     SoundSource* positionalSounds;          // 0x24d4: positionalSoundCount positional sounds (stage<N>.spf)
     Vec3 commentTimes;                         // 0x24d8: speech thresholds
     int aiBaseTimes[10];                        // 0x24e4

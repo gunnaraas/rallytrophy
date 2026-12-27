@@ -298,14 +298,7 @@ void SkidMarks::Render(RenderDevice* device, Camera* camera)
     if (count < n)
         n = count;
     const float* view = device->GetViewMatrix();
-    // 2026-12-20 (iteration 283): ViewFrustum and its SceneBounds argument (were the SkidFrustum / SkidSphere views). Old lines (6fad110):
-#if 0
-    SkidFrustum frustum;
-    SkidSphere sphere;
-    sphere.flag = 1;
-    sphere.radius = 0.75f;
-    frustum.Init(device);
-#endif
+    // 2026-12-20 (iteration 283): ViewFrustum and its SceneBounds argument (were the SkidFrustum / SkidSphere views).
     ViewFrustum frustum;
     SceneBounds sphere;
     // The bit is set as `|= 1` over the constructor's 0 (the spelling of the exact CarLight::CarLight 0x46e8e0,
@@ -319,12 +312,6 @@ void SkidMarks::Render(RenderDevice* device, Camera* camera)
         SceneVertex* quad = s->v;
         // fakematch: 2026-12-25 (iteration 363, untagged until now): the reference is read once; `sphere.center = quad->position` gives 6 differing bytes.
         const Vec3& q = quad->position;
-#if 0 // 2026-12-20 (iteration 283): see above. Old lines (6fad110):
-        sphere.center[0] = q.x;
-        sphere.center[1] = q.y;
-        sphere.center[2] = q.z;
-        if (frustum.Test(&sphere)) {
-#endif
         sphere.center = q;
         if (frustum.TestBounds(&sphere)) {
             float depth = view[6] * quad->position.y + view[2] * quad->position.x + view[10] * quad->position.z;

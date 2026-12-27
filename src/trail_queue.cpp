@@ -23,9 +23,6 @@
 #include "game.h"
 #include "scene_object.h"
 #include "hud_layout.h"
-#if 0 // 2026-12-19 (iteration 274): U40A850Query retired (the shared query is the TriCollector). Old line:
-#include "shared_tri_collector_query.h"
-#endif
 #include "trail_queue.h"
 
 float g_paceNoteGap = 16.0f;  // 0x4f2ffc
@@ -50,14 +47,7 @@ Vec3 Vec3::operator*(float scale) const
 }
 
 // 2026-12-19 (iteration 274): 0x40b0f0 is TriCollector's inline constructor emitted out of line for the dynamic initialiser of the shared
-// query U40A850Pool::Shared (a TriCollector now); its marker moved to src/unk_40a640.cpp, where $E19 references it (the marker line
-// for 0x40b0f0 stood above this definition: match.py reads marker lines inside `#if 0` too). Old text:
-#if 0
-U40A850Query::U40A850Query()
-{
-    mode = 0x11;
-}
-#endif
+// query U40A850Pool::Shared (a TriCollector now); its marker moved to src/unk_40a640.cpp, where $E19 references it.
 
 // Compiler-generated $E initialiser and atexit registration of this global.
 // File-local view of the Game singleton (DAT_0056b0c8): the pace-note overlay sprite (Game::paceNotes in game.h).

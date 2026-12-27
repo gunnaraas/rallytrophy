@@ -23,6 +23,9 @@ every rung; creativity goes into how the C++ is written and built, never into dr
   full match run was clean. Then it branches `loop-<YYYYMMDD>` from the new main, opens a new draft PR, and goes on.
 
 ## History notes
+Since 2026-12-27 (user's decision) old code is not kept in the source: no `#if 0` blocks, git has it. A replaced form is
+named by its commit where that helps ("Previous lines: commit X").
+
 Notes on NONMATCHING functions stay in the source (agents read them to avoid repeats). When a function becomes exact,
 its attempt history moves verbatim to `analysis/history/<file>.md` under its address at merge time, and the source keeps
 only the why-it-matches notes (levers whose removal breaks the match, SYMBOL/original/fakematch lines, a behaviour line)

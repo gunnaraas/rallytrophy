@@ -233,24 +233,12 @@ void Sky::Update(RenderDevice* device, Camera* camera, DrawContext* world, float
         return;
     }
     device->ResetWorldMatrix(1);
-#if 0 // 2026-12-17 (iteration 257): renamed point -> sun (the projected sun position). VC6 breaks the equal-weight frame tie
-      // between this local and d by the names (pos/point/zz/dir keep it swapped, p/sun give the original's slots). Old lines:
-    Vec3 point = direction + camera->world.translation();
-    device->ProjectPoint(&clip, point);
-#endif
     Vec3 sun = direction + camera->world.translation();
     device->ProjectPoint(&clip, sun);
     if (clip.z <= 0.0f) {
         return;
     }
     Vec3 n(clip.x, clip.y, clip.w);
-#if 0 // 2026-12-17 (iteration 257): the file-local Normalize helper (n.y operand order). Old lines:
-    float len = (float)sqrt(n.z * n.z + n.x * n.x + n.y * n.y);
-    float inv = 1.0f / len;
-    n.x = inv * n.x;
-    n.y = n.y * inv;
-    n.z = inv * n.z;
-#endif
     Normalize(n);
     device->ClipToScreen(&clip);
     int iw = device->m_width;
@@ -261,16 +249,10 @@ void Sky::Update(RenderDevice* device, Camera* camera, DrawContext* world, float
     Vec2 corner;
     corner.x = clip.x - half.x;
     corner.y = clip.y - half.y;
-#if 0 // 2026-12-17 (iteration 256, math-level sweep): back to (float)fabs (fabsf spills): 1443 -> 1441 B (= original), 786 -> 79 differing. Old line:
-    float a = fabsf(n.z);
-#endif
     float a = (float)fabs(n.z);
     Vec3 q = camera->world.translation();
     Vec3 r = q + direction;
     Vec3 d = r - q;
-#if 0 // 2026-12-20 (iteration 280): behaviour fix, the original's (x*x + y*y) + z*z (GroupedLength above). Old line:
-    float sc = 150.0f / (r - q).Length();
-#endif
     // 2026-12-23 (iteration 329): the length is a value of its own: the original divides by st(1) and pops it afterwards (fstp st(0)). Previous lines: commit d1a538c5.
     float length = Length3(r - q);
     float sc = 150.0f / length;
@@ -291,13 +273,6 @@ void Sky::Update(RenderDevice* device, Camera* camera, DrawContext* world, float
     device->EnableLights(0);
     prev = kHalfPi / (camera->fov) * w;
     float y = g_renderDevice->GetAspect() * prev;
-#if 0 // 2026-12-17 (iteration 257): vw/vh renamed wide/high: the same name-keyed frame tie (vw/vh, width/height, viewW/viewH,
-      // screenW/screenH, portW/portH, cx/cy, w0/h0 keep the two slots swapped; wide/high give the original's). Old lines:
-    int vx, vy, vw, vh;
-    ((SkyDevice*)DAT_0056b0ac)->GetViewport(&vx, &vy, &vw, &vh);
-    float ar = w / h;
-    y = (float)vw / vh / ar * y;
-#endif
     int vx, vy, wide, high;
     g_renderDevice->GetViewport(&vx, &vy, &wide, &high);
     float ar = w / h;
@@ -335,15 +310,9 @@ void Sky::Update(RenderDevice* device, Camera* camera, DrawContext* world, float
         P.x = corner.x * l->params[SkyParams::Parallax] + half.x;
         P.y = corner.y * l->params[SkyParams::Parallax] + half.y;
         float ang = phase * l->params[SkyParams::RotationGain];
-#if 0 // 2026-12-17 (iteration 256, math-level sweep): cosf: 79 -> 62 differing. Old line:
-        float cs = (float)cos(ang);
-#endif
         // fakematch: 2026-12-23 (iteration 329): (float)cos beside sinf (was cosf): one entry fewer in the scheduling window of the four quad
         // corners. cosf / sinf leaves 10 differing lines, (float)cos / (float)sin 14. Previous lines: commit d1a538c5.
         float cs = (float)cos(ang);
-#if 0 // 2026-12-17 (iteration 256, math-level sweep): sinf: 62 -> 57 differing. Old line:
-        float sn = (float)sin(ang);
-#endif
         float sn = sinf(ang);
         Vec2 A, B;
         A.x = cs * tx;

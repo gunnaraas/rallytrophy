@@ -12,9 +12,6 @@ public:
     WheelSpray();                      // 0x4773d0 (scalar deleting dtor 0x477430, dtor thunk 0x477450)
     ~WheelSpray();
     void Update(float dt);             // 0x477460
-#if 0 // 2026-12-20 (iteration 280): the fourth argument is the wheel (Car::EmitEffects passes the Car's wheel; read as the Wheel). Old line:
-    void Spawn(int type, float scale, float age, Car* car, CarBody* body); // 0x477b60
-#endif
     void Spawn(int type, float scale, float age, Wheel* wheel, CarBody* body); // 0x477b60
     virtual void Render(RenderDevice* device, Camera* camera); // 0x477690
     virtual void Draw(RenderDevice* device, Camera* camera, class DrawQueue* queue) { Render(device, camera); } // slot 6 (0x477080, folded)

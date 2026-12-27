@@ -106,22 +106,7 @@ void MouseInput::SetPosition(Vec2* position)
 
 // The cursor position: a static data member of the mouse input (hence the guarded destructor), at 0x57ba00.
 // 2026-12-19 (iteration 275): the cursor is a Vec2 (the initialiser 0x4b6d40 is Vec2(0, 0)) and this TU's MouseInput is the
-// one of rallytrophy.h (was T_56b0c0 there). Old text:
-#if 0
-struct MousePosition {
-    float x, y;
-    MousePosition() : x(0), y(0) {}
-    ~MousePosition() {}
-};
-
-class MouseInput {
-public:
-    void SetPosition(MousePosition* position);
-    static MousePosition cursor;
-};
-
-MousePosition MouseInput::cursor;
-#endif
+// one of rallytrophy.h (was T_56b0c0 there).
 // 2026-12-19 (iteration 275): fakematch: in the original the cursor is MouseInput's own `static Vec2 cursor;` (the guarded
 // atexit destructor 0x4b6d70 is that of a static data member). It is declared on this TU-local holder instead of in
 // rallytrophy.h's MouseInput because VC6 advances its `_$E` / `_$S` counter once per static data member declaration (measured

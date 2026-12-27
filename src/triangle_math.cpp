@@ -16,22 +16,14 @@ static inline void AddOut(float& x, float& y, float& z, float px, float py, floa
 
 static inline float Dot(const Vec3& a, const Vec3& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
 
-// 2026-12-18 (iteration 267): the previous name and the named q of 0x4b3470 (notes at the function). Old lines:
-#if 0
-void __cdecl FUN_004b3470(float* a, float* b, float* c, float* p, Vec3Slot* out)
-    float q = 1.0f - r;
-    ScenePoint onBC = r * vc + q * vb;
-    ScenePoint onAC = r * vc + q * va;
-    out->x = q * ratio;
-    out->y = (1.0f - ratio) * q;
-#endif
+// 2026-12-18 (iteration 267): the previous name and the named q of 0x4b3470 (notes at the function).
 // FUNCTION: RALLYTROPHY 0x4b3470
 // Barycentric weights (out->x, y, z for a, b, c) of the point p inside triangle (a, b, c).
 // Exact 2026-12-22 (iteration 295, NOTES "Iteration 295 (operand-order rule: offset-0 / x terms)"): a field named directly in the body (even a
 // discarded read) ranks below every field reached only through inline helpers. 2026-12-25 (iteration 358): u is normalised by the member
 // operator, which leaves one such read. Previous lines: commit 0f928b69.
 // 2026-12-18 (iteration 267): named BarycentricWeights (was FUN_004b3470; Car::SunFactor's declaration already used the name;
-// SkySampleBit / SkySampleBilinear (src/trace_ray.cpp) interpolate the triangle's texture coordinates with the weights). Old lines: the `#if 0` block above the marker.
+// SkySampleBit / SkySampleBilinear (src/trace_ray.cpp) interpolate the triangle's texture coordinates with the weights).
 // 2026-12-22 (iteration 288): out is a Vec3* (Car::SunFactor passes a Vec3). Previous line (commit 616d4ef):
 // `void __cdecl BarycentricWeights(float* a, float* b, float* c, float* p, Vec3Slot* out)`.
 // History: analysis/history/triangle_math.md
@@ -69,10 +61,7 @@ void BarycentricWeights(const Vec3* a, const Vec3* b, const Vec3* c, const Vec3*
     out->z = r;
 }
 // 2026-12-24 (iteration 343): Pod3 is retired (nothing uses it). Previous lines: commit 8124cf5a.
-// 2026-12-15 (iteration 223): ScenePoint is a typedef of Vec3; the ScenePoint operator+= of Pod3 was (the Vec3 one above):
-#if 0
-    Pod3& operator+=(const ScenePoint& o) { x += o.x; y += o.y; z += o.z; return *this; } };
-#endif
+// 2026-12-15 (iteration 223): ScenePoint is a typedef of Vec3; the ScenePoint operator+= of Pod3 was (the Vec3 one above).
 // FUNCTION: RALLYTROPHY 0x4b3800
 // SYMBOL: ?TriClosest4b@@YAMPAM0000@Z
 // Matches: Eberly's det/t/tmp0/tmp1 variables (t keeps fewer counted references, so s takes the 0x40 slot), a float

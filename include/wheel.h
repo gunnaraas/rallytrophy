@@ -20,73 +20,13 @@ class Wheel;
 // of SceneTransform flips FUN_004a2440, LoadSlot, SnowFall and LoadConfig: their tie follows the symbol count, which the merge changes); AIDriver's rotation matrix is a RawMatrix and is passed on to
 // Vec3::operator*(const SceneTransform&) as one. Old text:
 #include "scene_object.h"
-#if 0
-struct RawMatrix {
-    RawMatrix() {}
-    ~RawMatrix() {}
-    void SetIdentity()
-    {
-        m[1] = m[2] = m[3] = 0.0f;
-        m[4] = m[6] = m[7] = 0.0f;
-        m[8] = m[9] = m[11] = 0.0f;
-        m[12] = m[13] = m[14] = 0.0f;
-        m[0] = m[5] = m[10] = m[15] = 1.0f;
-    }
-    void FromAxisAngle(const Vec3& axis, float angle); // 0x4b5760
-    void FromEuler(float rx, float ry, float rz);      // 0x4b5670
-    void Multiply(const RawMatrix* a, const RawMatrix* b); // 0x4b5540: this = a * b
-    float m[16];
-};
-#endif
 // 2026-12-15 (iteration 232): RawMatrix is SceneTransform, which declares its four methods (include/scene_object.h). 2026-12-25 (iteration 358): the old struct and its tag
 // line are in analysis/history/wheel.md.
 typedef SceneTransform RawMatrix;
-#if 0
-struct RawMatrix : SceneTransform {
-    RawMatrix() {}
-    ~RawMatrix() {}
-    void SetIdentity()
-    {
-        m[1] = m[2] = m[3] = 0.0f;
-        m[4] = m[6] = m[7] = 0.0f;
-        m[8] = m[9] = m[11] = 0.0f;
-        m[12] = m[13] = m[14] = 0.0f;
-        m[0] = m[5] = m[10] = m[15] = 1.0f;
-    }
-    void FromAxisAngle(const Vec3& axis, float angle); // 0x4b5760
-    void FromEuler(float rx, float ry, float rz);      // 0x4b5670
-    void Multiply(const RawMatrix* a, const RawMatrix* b); // 0x4b5540: this = a * b
-};
-#endif
 
 // 2026-12-15 (iteration 237): the tire is a ModelObject (include/model_object.h: ctor 0x4a6890, dtor 0x4a6cb0, 0x12c bytes): TireMeshes is its
 // MeshList (Load 0x4a66e0 is MeshList::Insert(mesh, 0)) and triangle cache, flags 0x08 is SceneNode::id, matrix is SceneNode::local, SetParent
-// is SceneNode::AttachTo, vf2 is slot 2 (SceneNode::Slot2), the name is SceneNode::name. Old text:
-#if 0
-// Mesh container of the tire model (8 bytes at wheel+0x258).
-struct TireMeshes {
-    void Load(const char* name, int flags); // 0x4a66e0
-    int a, b;
-};
-
-// The embedded "tire" model object (0x12c bytes at wheel+0x134, ctor 0x4a6890, dtor 0x4a6cb0).
-class TireObject {
-public:
-    TireObject();                      // 0x4a6890
-    virtual ~TireObject();             // 0x4a6cb0
-    virtual void vf1();
-    virtual void vf2();                // slot 2: called by Wheel::LoadModel
-    void SetParent(Wheel* wheel);      // 0x4b2b30
-    BYTE unk4[4];
-    int flags;                         // 0x08: 0x7f
-    BYTE unkc[0x20 - 0xc];
-    RawMatrix matrix;                  // 0x20: wheel+0x154, rewritten by UpdateSpinMatrix
-    BYTE unk60[0x114 - 0x60];
-    BYTE nameStorage[0x10];            // 0x114: std::string, wheel+0x248
-    std::string& Name() { return *(std::string*)nameStorage; }
-    TireMeshes meshes;                 // 0x124: wheel+0x258
-};
-#endif
+// is SceneNode::AttachTo, vf2 is slot 2 (SceneNode::Slot2), the name is SceneNode::name.
 
 // The tyre/surface parameter block a wheel points at (Wheel+0x2b0); floats only.
 struct WheelTyreSurface {
@@ -110,24 +50,11 @@ struct WheelTyreSurface {
 // 2026-12-24 (iteration 343): WheelBody is retired (nothing uses it; it was a partial copy of the CarBody). Previous lines: commit 8124cf5a.
 
 // 2026-12-15 (iteration 207): CrossProduct is the one in include/cross_product.h (cross product a x b, cdecl, hidden return pointer).
-#if 0 // 2026-12-15 (iteration 207): superseded, kept for its comment
-Vec3 CrossProduct(const Vec3& a, const Vec3& b); // cross product a x b (cdecl, hidden return pointer)
-#endif
-// 2026-12-15 (iteration 224): operator*(float, const Vec3&) 0x420430 is declared once, in include/vec3.h. Old line:
-#if 0
-Vec3 operator*(float k, const Vec3& v); // 0x420430 (cdecl, hidden return pointer)
-#endif
+// 2026-12-15 (iteration 224): operator*(float, const Vec3&) 0x420430 is declared once, in include/vec3.h.
 
 // 2026-12-15 (iteration 237): the base is SceneNode (EffectBase was its stand-in): unk8 is SceneNode::id, position (0x14) is SceneNode::position,
 // axle / up / forward (0x20 / 0x30 / 0x40) are the rows of SceneNode::local, the name is SceneNode::name. LoadModel takes the tyre mesh (the
-// Car constructor passes tyre[i]->meshes.At(0)). Old lines:
-#if 0
-class Wheel : public EffectBase {
-public:
-    Wheel();                           // 0x46c2c0
-    virtual ~Wheel();                  // 0x46c420 (scalar deleting dtor 0x46c400)
-    void LoadModel(const char* name);  // 0x46c480
-#endif
+// Car constructor passes tyre[i]->meshes.At(0)).
 class Wheel : public SceneNode {
 public:
     Wheel();                           // 0x46c2c0
@@ -138,28 +65,8 @@ public:
     void UpdateForces();               // 0x46c790
     void IntegrateSpin(float dt);      // 0x46d5d0
 
-#if 0 // 2026-12-15 (iteration 237): SceneNode members (id, position, the rows of local, name)
-    BYTE unk4[4];
-    int unk8;                          // 0x08: zeroed by the ctor
-    BYTE unkc[0x14 - 0xc];
-    float position[3];                 // 0x14: relative to the body
-    float axle[3];                     // 0x20: wheel axes (UpdateForces)
-    BYTE unk2c[4];
-    float up[3];                       // 0x30
-    BYTE unk3c[4];
-    float forward[3];                  // 0x40
-    BYTE unk4c[0x114 - 0x4c];
-    BYTE nameStorage[0x10];            // 0x114: std::string name = "tire null obj" (constructed by the base)
-    std::string& Name() { return *(std::string*)nameStorage; } // 2026-12-15 (iteration 222): was WheelNameString&
-#endif
-#if 0 // 2026-12-15 (iteration 216): ScenePoint (the vector class the original's pivot copy and the sweep code use)
-    Vec3 vec124;                       // 0x124 (empty ctor/dtor: EH unwind entry 1)
-#endif
     Vec3 suspensionTop;          // 0x124 (empty ctor/dtor: EH unwind entry 1): the wheel pivot on the body
     Car* car;                          // 0x130: owner
-#if 0 // 2026-12-15 (iteration 237): ModelObject
-    TireObject tire;                   // 0x134 (size 0x12c): model object
-#endif
     ModelObject tire;                  // 0x134 (size 0x12c): the tyre model ("tire mesh")
     float groundClearance;             // 0x260: 0.3
     float tireRadius;                  // 0x264
@@ -201,9 +108,6 @@ public:
     float GetLatSlipSpeed() const { return latSlipSpeed; }
     float Load() const { return load; } // UpdateForces reads the load through this accessor (each read is loaded before the rest of its expression)
     struct WheelTyreSurface* surface;                       // 0x2b0
-#if 0 // 2026-12-15 (iteration 207): superseded (the type was TyreSurface), kept for its comment
-    struct TyreSurface* surface;                       // 0x2b0
-#endif
     Vec3 normal;                       // 0x2b4: (0, 1, 0)
     Vec3 params;                       // 0x2c0: x = 0.005, y = 2.0, z = 0
     Vec3 tireForce;                    // 0x2cc

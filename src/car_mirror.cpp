@@ -21,23 +21,13 @@ static DrawContext s_context;       // 0x509250
 // 2026-12-15 (iteration 236): was `static MirrorView s_view;           // 0x509080` (MirrorView is the Camera)
 static Camera s_view;               // 0x509080
 // 2026-12-20 (iteration 283): the frustum is ViewFrustum (include/view_frustum.h; SkidFrustum / MirrorFrustum were views of it).
-// Old line (6fad110):
-#if 0
-static SkidFrustum s_frustum;       // 0x508f68
-#endif
 static ViewFrustum s_frustum;       // 0x508f68
 
 // 2026-12-15 (iteration 218): the mirror reads the CarBody (MirrorBody was a view): its eye is SceneNode::boundsA.c (0xb8) with the front z / blended
 // height from boundsA.b (0xb4 / 0xb0) and world.m[17] (0xa4), the camera axes local.m rows 0 / 1 / 2 (0x20 / 0x30 / 0x40), the world rows at 0x60 / 0x70 / 0x80.
 // The negated rows are the original's Vec3 (Vec3::operator-() 0x4203b0), which this decomp spells apart from ScenePoint / float rows: AsVec3 names them as one.
-// 2026-12-20 (iteration 282): the rows are read through SceneTransform::Row (the matrix's own row accessor); AsVec3 is retired. Old line:
-#if 0
-static inline Vec3& AsVec3(float* row) { return *(Vec3*)row; }
-#endif
-// 2026-12-15 (iteration 224): ScenePoint is a typedef of Vec3: the ScenePoint overload is an identity and is gone (the eyes read boundsA.c directly):
-#if 0
-static inline Vec3& AsVec3(ScenePoint& p) { return p; }
-#endif
+// 2026-12-20 (iteration 282): the rows are read through SceneTransform::Row (the matrix's own row accessor); AsVec3 is retired.
+// 2026-12-15 (iteration 224): ScenePoint is a typedef of Vec3: the ScenePoint overload is an identity and is gone (the eyes read boundsA.c directly).
 
 void EmptyFunction();          // the folded empty function 0x48e660
 
@@ -53,14 +43,7 @@ inline float PassFloat(float v)
 }
 
 // 2026-12-17 (iteration 259): SetProjection is the shared inline of include/rallytrophy.h (RenderDevice::vf51); the three call
-// sites pass DAT_0056b0ac itself (they passed `(RaceDeviceSlots*)DAT_0056b0ac`, commit a150de8). Old text:
-#if 0
-// Programs the projection (field of view, aspect 1, near, far) through the renderer's float slot.
-inline void SetProjection(RaceDeviceSlots* device, float fov, float nearPlane, float farPlane)
-{
-    device->SetClear(fov, 1.0f, nearPlane, farPlane, 1);
-}
-#endif
+// sites pass DAT_0056b0ac itself (they passed `(RaceDeviceSlots*)DAT_0056b0ac`, commit a150de8).
 
 // Transforms *point by *matrix (row vectors, translation at +0x30) into *result.
 // asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
@@ -131,9 +114,6 @@ void Car::SetupMirrorCamera(ViewManager* view)
     s_view.local.m[4] = b->local.m[4];
     s_view.local.m[5] = b->local.m[5];
     s_view.local.m[6] = b->local.m[6];
-#if 0 // 2026-12-20 (iteration 282): the forward row through SceneTransform::Row. Old line (f3876b9):
-    AsVec3(&s_view.local.m[8]) = -AsVec3(&b->local.m[8]);
-#endif
     s_view.local.Row(2) = -b->local.Row(2);
     s_view.world.m[0] = b->world.m[0];
     s_view.world.m[1] = b->world.m[1];
@@ -141,9 +121,6 @@ void Car::SetupMirrorCamera(ViewManager* view)
     s_view.world.m[4] = b->world.m[4];
     s_view.world.m[5] = b->world.m[5];
     s_view.world.m[6] = b->world.m[6];
-#if 0 // 2026-12-20 (iteration 282): the forward row through SceneTransform::Row. Old line (f3876b9):
-    AsVec3(&s_view.world.m[8]) = -AsVec3(&b->world.m[8]);
-#endif
     s_view.world.Row(2) = -b->world.Row(2);
     s_view.world.m[12] = s_view.position.x;
     s_view.world.m[13] = s_view.position.y;
@@ -163,19 +140,7 @@ void Car::SetupMirrorCamera(ViewManager* view)
 }
 
 // 2026-12-20 (iteration 282): a Car member (Car::DrawCar calls it on the viewer car with the other car's CarBody); the object is that
-// SceneNode: flags 0x0c, world 0x60, boundsA 0xa0 (MirrorObject retired). Old lines (f3876b9):
-#if 0
-int MirrorCar::CanSee(MirrorObject* object)
-{
-    int visible = 0;
-    if (DAT_00501308 && DAT_0050146c && !(object->flags & 3)) {
-        if (((MirrorFrustum*)&s_frustum)->TestSphere(object->sphere, object->matrix)) {
-            visible = 1;
-        }
-    }
-    return visible;
-}
-#endif
+// SceneNode: flags 0x0c, world 0x60, boundsA 0xa0 (MirrorObject retired).
 // FUNCTION: RALLYTROPHY 0x464ea0
 // True when the mirror is enabled and the scene object (flags & 3 clear) has its bounding sphere inside the
 // mirror frustum.
@@ -221,9 +186,6 @@ void Car::DrawMirror(float dt)
     s_view.local.m[4] = b->local.m[4];
     s_view.local.m[5] = b->local.m[5];
     s_view.local.m[6] = b->local.m[6];
-#if 0 // 2026-12-20 (iteration 282): the forward row through SceneTransform::Row. Old line (f3876b9):
-    AsVec3(&s_view.local.m[8]) = -AsVec3(&b->local.m[8]);
-#endif
     s_view.local.Row(2) = -b->local.Row(2);
     s_view.world.m[0] = b->world.m[0];
     s_view.world.m[1] = b->world.m[1];
@@ -231,9 +193,6 @@ void Car::DrawMirror(float dt)
     s_view.world.m[4] = b->world.m[4];
     s_view.world.m[5] = b->world.m[5];
     s_view.world.m[6] = b->world.m[6];
-#if 0 // 2026-12-20 (iteration 282): the forward row through SceneTransform::Row. Old line (f3876b9):
-    AsVec3(&s_view.world.m[8]) = -AsVec3(&b->world.m[8]);
-#endif
     s_view.world.Row(2) = -b->world.Row(2);
     s_view.world.m[12] = s_view.position.x;
     s_view.world.m[13] = s_view.position.y;
@@ -253,14 +212,8 @@ void Car::DrawMirror(float dt)
     ctx->fog.y = stage->scene.fog.y;
     ctx->fog.z = PassFloat(stage->scene.fog.z);
     ctx->fogMode = g_detail.fog ? stage->scene.fogMode : 0;
-    // 2026-12-18 (iteration 267): the context is passed as the DrawContext (was `(int)&s_context`). Old line:
-#if 0
-    DAT_00501450->DrawSetupExcept((int)&s_context, &s_view, this);
-#endif
+    // 2026-12-18 (iteration 267): the context is passed as the DrawContext (was `(int)&s_context`).
     g_race.netRace->DrawSetupExcept(&s_context, &s_view, this);
-#if 0 // 2026-12-20 (iteration 282): 0x4b8310 is DrawContext::Slot1 (include/unk_4b7a40.h; MirrorContext's declaration retired). Old line (f3876b9):
-    ctx->FUN_004b8310(0);
-#endif
     s_context.UpdateWorldTransforms(0);
     int vx, vy, vw, vh;
     float mx = g_screenScale.x; mx *= s_mirrorPos.x;
@@ -285,23 +238,14 @@ void Car::DrawMirror(float dt)
     SetProjection(g_renderDevice, s_view.fov, s_view.nearPlane, s_view.farPlane);
     // 2026-12-19 (iteration 276): the RenderDevice (previous line `s_context.FUN_004b7c80((RaceDeviceSlots*)DAT_0056b0ac, &s_view);`: commit bed2c18).
     s_context.CullViews(g_renderDevice, &s_view);
-    // 2026-12-18 (iteration 265): the mirror's camera is passed as the Camera (was `(int)&s_view`). Old line:
-#if 0
-    DAT_00501450->DrawShadowsExcept((int)&s_context, (int)&s_view, this);
-#endif
-    // 2026-12-18 (iteration 266): the context is passed as the DrawContext (was `(int)&s_context`). Old line:
-#if 0
-    DAT_00501450->DrawShadowsExcept((int)&s_context, &s_view, this);
-#endif
+    // 2026-12-18 (iteration 265): the mirror's camera is passed as the Camera (was `(int)&s_view`).
+    // 2026-12-18 (iteration 266): the context is passed as the DrawContext (was `(int)&s_context`).
     g_race.netRace->UpdateCarLightingExcept(&s_context, &s_view, (Car*)this);
     // 2026-12-19 (iteration 276): the RenderDevice (previous line `stageRef.stage->RenderSky((RaceDeviceSlots*)DAT_0056b0ac, &s_view);`: commit bed2c18).
     this->stage->RenderSky(g_renderDevice, &s_view);
     // 2026-12-19 (iteration 276): the RenderDevice (previous line `s_context.FUN_004b8160((RaceDeviceSlots*)DAT_0056b0ac, &s_view);`: commit bed2c18).
     s_context.DrawViews(g_renderDevice, &s_view);
-    // 2026-12-18 (iteration 267): the context and the camera are passed typed. Old line:
-#if 0
-    DAT_00501450->DrawLightsExcept((int)&s_context, (int)&s_view, this);
-#endif
+    // 2026-12-18 (iteration 267): the context and the camera are passed typed.
     g_race.netRace->DrawCarShadowsExcept(&s_context, &s_view, this);
     // 2026-12-19 (iteration 277): the RenderDevice (previous line `device = (RaceDeviceSlots*)DAT_0056b0ac;`: commit f85f30c).
     device = g_renderDevice;
@@ -403,7 +347,7 @@ void Car::DrawMirror(float dt)
 // The implicit SkidFrustum constructor and destructor (two vector iterators over the 6-plane arrays); the
 // second SkidFrustum static of the 0x4b7xxx file uses the same bodies.
 // 2026-12-20 (iteration 283): they are ViewFrustum's (include/view_frustum.h): the FrustumPlane arrays, the 0x4b7xxx static is the
-// DrawContext file's ViewFrustum. The old SYMBOL lines (6fad110) are kept in the `#if 0` blocks.
+// DrawContext file's ViewFrustum.
 
 // FUNCTION: RALLYTROPHY 0x4653f0
 // Formerly ??0SkidFrustum@@QAE@XZ (the class is ViewFrustum).

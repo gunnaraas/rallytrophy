@@ -47,7 +47,7 @@ static const float kToggleWidth = 64.0f;      // 0x4e1570
 static const float kListWidth = 350.0f;       // 0x4e1574
 static const float kListX = 520.0f;   // 0x004e1578
 
-// 2026-12-15 (iteration 204): H2b_Game is gone: Game::FUN_00437e20 (include/unk_4303e0.h); the old text follows.
+// 2026-12-15 (iteration 204): H2b_Game is gone: Game::FUN_00437e20 (include/unk_4303e0.h).
 // class H2b_Game {
 // public:
 //     void FUN_00437e20(float a, float b, float c, float d, int e); // 0x437e20 (ret 0x14)
@@ -73,19 +73,7 @@ static float g_settingsToggleX = kListWidth - kToggleWidth + kListX; // 0x508bd8
 // UIRect as the loader moves it: getters 0x4243d0/0x4243f0, out-of-line setters 0x4295c0/0x4295d0.
 // 2026-12-15 (iteration 229): the getters are the real UIRect::GetTopLeft / GetBottomRight (include/unk_450ee0.h) through the base
 // class. The setters 0x4295c0 / 0x4295d0 are phantoms until UIRect gets SetTopLeft / SetBottomRight (header change: they take the
-// corner by value with a copy ctor and an empty dtor, see H2c_Corner). Old text:
-#if 0
-class H2c_UIRect {
-public:
-    HudPoint GetTopLeft();             // 0x4243d0
-    HudPoint GetBottomRight();         // 0x4243f0
-    void SetTopLeft(H2c_Corner p);     // 0x4295c0
-    void SetBottomRight(H2c_Corner p); // 0x4295d0
-    void SetEnabled(int e) { enabled = e; }
-    float left, top, right, bottom;
-    int enabled;                       // 0x10
-};
-#endif
+// corner by value with a copy ctor and an empty dtor, see H2c_Corner).
 // 2026-12-24 (iteration 336): H2c_UIRect was the UIRect, H2c_Corner the HudPoint. Previous lines: commit f36ec135.
 // A std::string (same layout) whose assign(const char*, n) (0x404ba0) stays out of line, as in the original.
 // 2026-12-25 (iteration 357): the tag lines of the retired std::string stand-ins are in analysis/history/game_settings_menu.md.

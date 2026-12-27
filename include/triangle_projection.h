@@ -23,10 +23,5 @@ struct Tri3 :   TriangleProjection { // 0x34-byte triangle shape helper
     float EdgeDist(const float* a, const float* b, float* out, float* nrm);                // 0x4b6800
 };
 // 2026-12-19 (iteration 277): CPointVel was a view of the CarBody: 0x4204f0 is CarBody::PointVel (include/unk_41b9e0.h), which CollideWith
-// 0x41d7d0 calls on this / other. Old text:
-#if 0
-struct CPointVel {                    // body seen through 0x4204f0
-    Vec3 PointVel(const Vec3& p);     // 0x4204f0
-};
-#endif
+// 0x41d7d0 calls on this / other.
 #endif
