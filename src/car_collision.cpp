@@ -1,7 +1,6 @@
 // Car collision broadphase members (0x4581f0-0x4586cf, module end pair 0x4586d0/0x4586f0).
-// Formerly src/unk_4581f0.cpp.
 // Map: analysis/range-4563e0.md section 2.
-// 2026-12-15 (iteration 234): the full Stage first (Car::stage calls Stage::CollectNearPoint; the M2_Stage view is retired).
+// The full Stage first: Car::stage calls Stage::CollectNearPoint.
 #include "net_session.h"   // before rallytrophy.h (stage.h includes it): the full NetSession
 #include "stage.h"
 #include "car.h"
@@ -12,19 +11,7 @@
 #include "snow_fall.h"
 #include "rain_effect.h"
 #include "rallytrophy.h"
-#include "col_model.h"   // 2026-12-19 (iteration 274): ColHolder (the body box is its SceneBounds)
-
-
-// 2026-12-15 (iteration 203): the file-local QuerySphere (Vec3 center; float radius) is QuerySphere (include/unk_472c90.h).
-// The terrain/stage object at Car+0x14fc: collects the surface triangles inside a sphere.
-
-// 2026-12-15 (iteration 233): M2_Query is TriCollector (Car::vec1464, include/unk_418570.h; mode = limit) and the query sphere is SceneSphere
-// (QuerySphere has its members: Vec3 center, float radius).
-// 2026-12-15 (iteration 234): M2_Stage is the Stage (Collect = Stage::CollectNearPoint 0x4114c0).
-
-// 2026-12-19 (iteration 274): retired: the box is the body's ColHolder SceneBounds (CarBody::attach->box: a / b at holder + 4 / + 0x10), the
-// body the CarBody (position, local, attach; CollideWith 0x41d7d0 is CarBody::CollideWith, the M2_Body declaration was a phantom), the car
-// the Car (body, stageRef.hits / applied / stage; vec1464 the query).
+#include "col_model.h"   // ColHolder (the body box is its SceneBounds)
 
 // Transforms *point by the rotation *matrix (rows 0x10 apart), adds *trans and stores the result in *result.
 // asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
@@ -71,9 +58,8 @@
     __asm fstp dword ptr [eax+4]
 
 // Adds the edge e to the lower or upper corner of the box, per component, by the sign bit of e.
-// 2026-12-22 (iteration 298): each arm is the plain sum `a + corner` (same value: the old `t = a; t = t + corner` adds the same two
-// floats). The old t copy ranked the edge first in every sum (an inline local outranks the fields), also in the ax step whose
-// two arms VC6 merges into one hoisted sum (mx starts as a copy of mn); the original loads mn first there (NOTES iteration 298).
+// Each arm is the plain sum `a + corner`: a copy (`t = a; t = t + corner`) would rank the edge first in every sum, also in
+// the ax step whose two arms VC6 merges into one hoisted sum; the original loads mn first there (NOTES 298).
 inline void Extend(const Vec3& e, Vec3& mn, Vec3& mx)
 {
     unsigned int sign = 0x80000000;
@@ -88,15 +74,10 @@ inline void Extend(const Vec3& e, Vec3& mn, Vec3& mx)
     if (sign & sz) mn.z = c + mn.z; else mx.z = c + mx.z;
 }
 
-// 2026-12-25 (iteration 361): Scale is gone, nothing called it (same bytes). Previous lines: commit a957b479.
-
 // Registers the car's world box (the body's local box, enlarged, rotated into the world) with the stage.
 // FUNCTION: RALLYTROPHY 0x4581f0
-// 2026-12-22 (iteration 309): 24 -> 0, exact (923 bytes), one fakematch. Traced: the first scheduling window (81 entries from the start of the
-// function) ended at the fld of ay[1] but already held trans's add and store. In the original both come after that fld and issue in the
-// idle integer slots behind `fmul [ebp-0x48]` in the next window. So the operand pointers belong to the transform, and the window needs two more entries
-// without code before ay[1]: h's EH marker (declared with mn and mx) and one x87 copy (op 162), here from the parentheses in the lo.y line.
-// Previous lines: commit ce65cf7e.
+// Exact (923 bytes), one fakematch; the first scheduling window needs two more entries without code before ay[1]: h's EH
+// marker (declared with mn and mx) and one x87 copy, from the parentheses in the lo.y line.
 // History: analysis/history/car_collision.md
 void Car::CollectNearbyGeometry()
 {
@@ -107,7 +88,7 @@ void Car::CollectNearbyGeometry()
     Vec3 hi(box->box.max);
     lo.x -= 1.0f;
     // fakematch: 2026-12-22 (iteration 309): `lo.y -= 1.5f;` with redundant parentheses. They leave one x87 copy entry in the scheduling
-    // window, so that it ends at the fld before `ay[1] *=` as in the original (comment above). Previous line: commit ce65cf7e.
+    // window, so that it ends at the fld before `ay[1] *=` as in the original (comment above).
     lo.y = (lo.y - 1.5f);
     lo.z -= 1.0f;
     hi.x += 1.0f;
@@ -116,8 +97,7 @@ void Car::CollectNearbyGeometry()
     Vec3 ax(matrix->Row(0));
     Vec3 ay(matrix->Row(1));
     Vec3 az(matrix->Row(2));
-    // 2026-12-22 (iteration 309): mn, mx and h declared together here, the operands of the transform just before it.
-    // Previous lines: commit ce65cf7e.
+    // mn, mx and h are declared together here, the operands of the transform just before it.
     Vec3 mn, mx, h;
     ax.x *= hi.x - lo.x;
     ax.y *= hi.x - lo.x;
@@ -148,12 +128,11 @@ void Car::CollectNearbyGeometry()
     sphere.center = h;
     sphere.radius = (float)r;
     TriCollector* q = &nearbyQuery;
-    // 2026-12-22 (iteration 308): the limit after the erase, sphere and box through the query's setters (include/unk_418570.h): 67 -> 24 differing
-    // bytes, the whole query tail now equals the original. Previous lines: commit a913c86d.
+    // The limit after the erase, sphere and box through the query's setters.
     q->hits.erase(q->hits.begin(), q->hits.end());
     q->limit = 0x11;
     nearbyQuery.SetSphere(&sphere);
-    // 2026-12-22 (iteration 309): the corners are Vec3 members now and assigned here (through SetBox: 911 bytes). Previous line: commit ce65cf7e.
+    // The corners are Vec3 members, assigned here (through SetBox: 911 bytes).
     q->mn = mn;
     q->mx = mx;
     stage->CollectNearPoint(q, &sphere);
@@ -162,12 +141,8 @@ void Car::CollectNearbyGeometry()
 // Tests this car against another: when the bodies are close enough and their boxes overlap, both count a hit.
 // original: FUN_00458590
 // FUNCTION: RALLYTROPHY 0x458590
-// Box locals are typed `M2_Box*` (the +4 comes from passing `box->lo`), and `a` is declared before `b`.
+// `a` is declared before `b`.
 // History: analysis/history/car_collision.md
-// 2026-12-19 (iteration 274): the bodies are the Cars' CarBody, the boxes the holders' SceneBounds, the counts Car::stageRef.hits (M2_Car /
-// M2_Body / M2_Box retired; previous lines `M2_Car* v = (M2_Car*)this;`, `M2_Body* a = v->body;`, `M2_Body* b = ((M2_Car*)other)->body;`,
-// `Vec3 d = *(Vec3*)a->pos;`, `d -= *(Vec3*)b->pos;`, `M2_Box* boxA = a->box;`, `M2_Box* boxB = b->box;`,
-// `if (FUN_004ad1d0(boxA->lo, boxB->lo, a->mat[0], b->mat[0], a->pos, b->pos)) {`, `v->hits++;`, `((M2_Car*)other)->hits++;`: commit 893319e).
 int Car::CollideWithCar(Car* other)
 {
     CarBody* a = body;
@@ -181,7 +156,6 @@ int Car::CollideWithCar(Car* other)
         ColHolder* boxA = a->attach;
         ColHolder* boxB = b->attach;
         if (BoxesOverlap(&boxA->box.min.x, &boxB->box.min.x, a->local.m, b->local.m, &a->position.x, &b->position.x)) {
-            // 2026-12-19 (iteration 272): CollideWith (previous line `if (a->FUN_0041d7d0(b, 1)) {`: commit 3ac94a9).
             if (a->CollideWith(b, 1)) {
                 bodyHits++;
                 other->bodyHits++;
@@ -194,14 +168,11 @@ int Car::CollideWithCar(Car* other)
 // Applies the collisions counted since the last call to the body.
 // FUNCTION: RALLYTROPHY 0x458690
 // original: FUN_00458690
-// 2026-12-19 (iteration 274): Car::stageRef (M2_Car retired; previous lines `M2_Car* v = (M2_Car*)this;`, `if (v->hits > 0) {`,
-// `v->applied = 1;`, `body->ResolveContacts(this, v->stage);`, `v->hits = 0;`: commit 893319e).
 void Car::ApplyCarCollisions()
 {
     if (bodyHits > 0) {
         hitsApplied = 1;
         CarBody* body = this->body;
-        // 2026-12-19 (iteration 272): ResolveContacts (previous line `body->FUN_0041fc60(this, v->stage);`: commit 3ac94a9).
         body->ResolveContacts(this, stage);
         body->Integrate();
         bodyHits = 0;

@@ -1,5 +1,4 @@
 // AI driver, part 1 (0x49b8e0-0x49f8df): the computer players' driving logic.
-// Formerly src/unk_49b8e0.cpp.
 // This part of the file holds the path tracking and small helpers; see
 // analysis/range-49b630.md for the function map.
 #include "car.h"
@@ -14,17 +13,11 @@
 #include "config_type.h"
 #include "game_options.h"
 
-// 2026-12-23 (iteration 316): the player's segment on the AI path, read through a getter at every plain read in this file. Really a member of Player beside
-// GetAiPath(); it stands here because any new declaration in include/unk_481390.h flips StageConfigLoader::LoadConfig 0x411600 (tie by symbol count mod 64, NOTES 199).
+// The player's segment on the AI path, read through a getter at every plain read in this file. Really a member of Player beside
+// GetAiPath(); it stands here because any new declaration in include/race.h flips StageConfigLoader::LoadConfig 0x411600 (tie by symbol count mod 64, NOTES 199).
 static inline int SegmentIndex(const Player* player) { return player->segmentIndex; }
-// 2026-12-23 (iteration 318): PV (a POD twin of Vec3), its linker alias and SubV retired, no user left: UpdatePathTarget uses Vec3 itself. Previous lines:
-// commit 66df2da8.
-// 2026-12-21 (iteration 284): PV stays for UpdatePathTarget, where it is measured: P as a Vec3 adds an EH state (maxState 9, the
-// original's 8; 2786 -> 2797 differing) and SubV through Vec3 temps (a Vec3 overload) re-associates Q's length (x87check --sym
-// --resolve --locals 1 regrouped; raw insdiff 568 -> 578). The diff locals of UpdatePathTarget / FUN_0049d060 are Vec3 (identical).
-// 2026-12-25 (iteration 358): SetV (a component copy) is retired: Vec3's own operator= does at all seven places. Previous lines: commit 0f928b69.
 
-// 2026-12-24 (iteration 345): a structure per difficulty (the table is aligned to 8 in the original, an array of int is not). Previous lines: commit 2ab26e6c.
+// A structure per difficulty (the table is aligned to 8 in the original, an array of int is not).
 struct AIWander {
     int steer;              // per cent of 1.0
     int unk4;               // nothing reads it
@@ -81,7 +74,6 @@ AIWander g_aiWander[3] = {   // 0x500db8: per enum Difficulty, per cent
 };
 // Closest point of the segment a + t * dir to p (0x4b3dd0, cdecl).
 void ClosestPointOnSegment(const Vec3* p, const Vec3* a, const Vec3* dir, Vec3* out);
-// 2026-12-24 (iteration 342): the fun_00... declarations (and their linker aliases) that nothing used are gone. Previous lines: commit 1c250117.
 extern "C" void __ftol();
 // FUNCTION: RALLYTROPHY 0x49b8e0
 AIDriver::AIDriver(Player* owner)
@@ -102,7 +94,6 @@ AIDriver::~AIDriver()
 }
 
 // FUNCTION: RALLYTROPHY 0x49ba70
-// 2026-12-24 (iteration 341): plain float zeros. Previous lines: commit a8c87605.
 // Reset: clears the state of the driver between races.
 void AIDriver::Reset()
 {
@@ -127,7 +118,6 @@ void AIDriver::Reset()
     pathPoint.x = 0;
     pathPointAhead.z = 0;
     pathPoint.z = 0;
-    // 2026-12-18 (iteration 271): unk17c is lookAheadSegment (previous line `unk17c = 0;`: commit da8e196).
     lookAheadSegment = 0;
     curSegment = 0;
     unk560 = 0;
@@ -140,7 +130,6 @@ void AIDriver::Reset()
 }
 
 // FUNCTION: RALLYTROPHY 0x49bb80
-// 2026-12-25 (iteration 358): plain stores; the helpers StoreTuning345 and SetZero and the auto_inline pragmas are gone. Previous lines: commit 0f928b69.
 // Init: default tuning, clears the state and reads data/extras/ai_<car model>.ini.
 // History: analysis/history/ai_driver.md
 void AIDriver::Init()
@@ -171,7 +160,6 @@ void AIDriver::Init()
     pathPoint.x = 0;
     pathPointAhead.z = 0;
     pathPoint.z = 0;
-    // 2026-12-18 (iteration 271): unk17c is lookAheadSegment (previous line `unk17c = 0;`: commit da8e196).
     lookAheadSegment = 0;
     curSegment = 0;
     unk560 = 0;
@@ -220,12 +208,8 @@ void AIDriver::ClearTick()
 }
 
 // Scales a heading to unit length (the members are re-read after each store, as in the original).
-// 2026-12-21 (iteration 284): forward is a Vec3 (include/unk_481390.h). Previous line (commit f1e7bcc): `static __forceinline void
-// Normalize(Vec3Slot& v)`.
-// 2026-12-25 (iteration 361): plain inline, __forceinline was not needed. Previous lines: commit a957b479.
 static inline void Normalize(Vec3& v)
 {
-    // 2026-12-24 (iteration 337): Vec3::operator*= and Length(). Previous lines: commit f36ec135.
     v *= 1.0f / v.Length();
 }
 
@@ -260,14 +244,13 @@ void AIDriver::Update(float dt, int local)
             if (time > 10000) {
                 inStartPhase = 0;
             } else {
-                // 2026-12-24 (iteration 345): the original divides (the constant has its own place in .rdata, 0x4e27b4: VC6 names an unrounded reciprocal differently). Previous lines: commit e4b59d99.
+                // The original divides (the constant has its own place in .rdata, 0x4e27b4: VC6 names an unrounded reciprocal differently).
                 startBlend = time / 10000.0f;
             }
         }
         float steer = ComputeSteer();
         CheckObstacles();
         UpdateTractionLimits();
-        // 2026-12-18 (iteration 271): FUN_0049e3d0 is UpdatePredictedTarget (previous line `FUN_0049e3d0();`: commit da8e196).
         UpdatePredictedTarget();
         UpdatePedals();
         SetCarSteering(steer);
@@ -282,7 +265,6 @@ void AIDriver::Update(float dt, int local)
 float AIDriver::ComputeSteer()
 {
     float target = UpdatePathTarget();
-    // 2026-12-18 (iteration 271): FUN_0049d970 is UpdateLookAheadTarget (previous line `FUN_0049d970();`: commit da8e196).
     UpdateLookAheadTarget();
     return ProportionalSteer(target);
 }
@@ -290,11 +272,8 @@ float AIDriver::ComputeSteer()
 // original: FUN_004a7f30 is Vec3Slot::Spline (a Catmull-Rom spline through p1..p2 with x,y,z = t, t^2, t^3).
 // g_aiPathStep: the 1.25 m between the two points that give the path direction.
 
-// unk134 as the spline parameter block: x, y, z = t, t^2, t^3 for Vec3Slot::Spline.
-// 2026-12-21 (iteration 284): a free helper on the real Vec3Slot replaces the AiSpline view (a derived struct reached through
-// `(AiSpline*)&unk134` casts); identical bytes in UpdatePathTarget / UpdatePredictedTarget.
-// 2026-12-23 (iteration 317): z as t * t * t: same bytes at every site, but one shared expression less each, which UpdatePredictedTarget
-// needs. Previous line: commit ee7ce195.
+// splineParams: x, y, z = t, t^2, t^3 for Vec3Slot::Spline.
+// z as t * t * t: same bytes at every site, but one shared expression less each, which UpdatePredictedTarget needs.
 static inline void SetSpline(Vec3Slot& s, float t)
 {
     s.x = t;
@@ -302,33 +281,20 @@ static inline void SetSpline(Vec3Slot& s, float t)
     s.z = t * t * t;
 }
 
-// 2026-12-25 (iteration 361): AddV, Copy are gone, nothing called them (same bytes). Previous lines: commit a957b479.
-
-// ScenePoint (the original's vector class) with the AI code's own length helpers. As members (through `this`) they
-// let VC6 keep y/z on the x87 stack when a call is CSE'd, as the original does; free helpers do not. The assignment
-// from ScenePoint lets operator- results and members be assigned (the derived class hides the base operator=).
-// 2026-12-21 (iteration 284): spelled Vec3 (ScenePoint is its typedef). Previous line (commit f1e7bcc): `struct AiVec3 : ScenePoint {` /
-// `AiVec3& operator=(const ScenePoint& o) { ScenePoint::operator=(o); return *this; }`.
-// 2026-12-23 (iteration 318): moved up from UpdatePredictedTarget, UpdatePathTarget uses it too.
-// 2026-12-25 (iteration 350): left only for the grouped length of `nearest` and `n` in UpdatePathTarget; every other vector is a Vec3, whose scale is the same, and
-// UpdatePredictedTarget has sqrtf(n.SquaredLength()). Previous lines: commit 136fa465.
+// Vec3 with the AI code's own length helper. As a member (through `this`) it lets VC6 keep y/z on the x87 stack when a call
+// is CSE'd, as the original does; free helpers do not. The assignment from Vec3 lets operator- results and members be
+// assigned (the derived class hides the base operator=). Only the grouped length of `nearest` and `n` in UpdatePathTarget
+// needs this class; UpdatePredictedTarget has sqrtf(n.SquaredLength()).
 // LEAD (2026-12-25, iteration 350): that form for n's d1 / d2 in UpdatePathTarget is 58 of 3877 bytes off: the sum is (x + y) + z there and (x + z) + y in the
 // original; for `nearest` 3871 bytes, Vec3::Length() 3869.
 struct AiVec3 : Vec3 {
     AiVec3& operator=(const Vec3& o) { Vec3::operator=(o); return *this; }
-    // 2026-12-20 (iteration 279): n's length (the t /= n... divisors of UpdatePredictedTarget) is (x + z) + y in the original, but
-    // VC6 re-associates LengthXZY there to (z + y) + x; the parenthesised copy keeps it (parentheses in LengthXZY itself break the
-    // v0 / v1 / v2 sites, whose original association is the re-associated one: compared per fsqrt chain).
-    // 2026-12-23 (iteration 317): LengthXZY() and LengthXZ() retired, no user left (Vec3::Length() everywhere). Previous lines: commit ee7ce195.
+    // The length summed (x + z) + y, as the original has it; VC6 re-associates an unparenthesised sum here.
     // fakematch: 2026-12-25 (iteration 361, untagged until now): the class and the parenthesised sum are ours; with Vec3::Length() UpdatePathTarget is 3869 bytes instead of 3877.
     float LengthXZYGrouped() const { return (float)sqrt((x * x + z * z) + y * y); }
-    // 2026-12-22 (iteration 291): the vector scale (the inline `operator*=(float)` of the original's other vector classes: ColVec,
-    // stage.h, unk_46d830.h), used by UpdatePredictedTarget's speed cap.
 };
 #define POS (&car->body->position)
 // FUNCTION: RALLYTROPHY 0x49c130
-// 2026-12-23 (iteration 318): EXACT (3882 / 2786 -> 3877 / 0): written in UpdatePredictedTarget's vocabulary (Vec3 operators, Vec3::Length(), literals, unk20 read back at
-// each use, t from the quotient of the lengths); two fakematch lines. Previous lines: commit 66df2da8.
 // Finds the car's place on the AI path: nearest spline piece, the target and look-ahead points, the distances to both track edges, and the heading errors.
 // History: analysis/history/ai_driver.md
 float AIDriver::UpdatePathTarget()
@@ -344,20 +310,11 @@ float AIDriver::UpdatePathTarget()
     AiSegment* prev = path->At(SegmentIndex(player) - 1);
     curSegment = seg;
 
-    // 2026-12-21 (iteration 284): AiNode's position is the Vec3 member `position` (include/unk_481390.h). Previous lines (commit f1e7bcc):
-    // `Vec3 A; A.x = seg->control[0].x - seg->a->x; A.z = seg->control[0].z - seg->a->z; A.y = 0;`, `Vec3 C; C.x = seg->b->x -
-    // seg->control[1].x; C.z = seg->b->z - seg->control[1].z; C.y = 0;`, `Vec3 D; D.x = next->control[0].x - seg->b->x; D.z =
-    // next->control[0].z - seg->b->z; D.y = DAT_004e134c;`.
-    // 2026-12-23 (iteration 318): the edges as Vec3 operators, Vec3::Length() and the literal 0.0f, as in the exact UpdatePredictedTarget (the notes on SubV and the
-    // component sums below are about the code before that). Previous lines: commit 66df2da8.
     Vec3 A;
     A.x = seg->control[0].x - seg->startNode->position.x;
     A.z = seg->control[0].z - seg->startNode->position.z;
     A.y = 0.0f;
     float len0 = A.Length();
-    // 2026-12-21 (iteration 284): casts retired (AiNode's position and the control points are Vec3: include/unk_481390.h). Previous
-    // lines (commit f1e7bcc): `FUN_004b3dd0(POS, (Vec3*)seg->a, &A, &nearest);`, `FUN_004b3dd0(POS, (Vec3*)(&seg->control[0]), &B,
-    // &nearest);`, `FUN_004b3dd0(POS, (Vec3*)(&seg->control[1]), &C, &nearest);`.
     ClosestPointOnSegment(POS, &seg->startNode->position, &A, &nearest);
     A = nearest - *POS;
     A.y = 0.0f;
@@ -384,30 +341,21 @@ float AIDriver::UpdatePathTarget()
     float len3 = D.Length();
     float total = len2 + len1 + len0;
 
-    // 2026-12-23 (iteration 318): C.Length() too, the shorter one on the left in both tests: the original keeps |A| / |B| in a slot of their own.
+    // The shorter one on the left in both tests: the original keeps |A| / |B| in a slot of their own.
     if (A.Length() < B.Length() && A.Length() < C.Length()) {
         // Nearest to the first edge (node a to the first corner point).
         splinePhase = 0;
         float inv0 = g_aiPathStep / len0;
         float inv1 = g_aiPathStep / len1;
         A += *POS;
-        // 2026-12-21 (iteration 284): casts retired (AiNode's position and the control points are Vec3: include/unk_481390.h). Previous
-        // line (commit f1e7bcc): `A -= *(Vec3*)seg->a;`.
         A -= seg->startNode->position;
         A.y = 0.0f;
-        // 2026-12-21 (iteration 284): AiNode's position is the Vec3 member `position` (include/unk_481390.h). Previous lines (commit
-        // f1e7bcc): `SubV((&seg->control[0]), seg->a, &nearest);`, `unk140.x = unk134.Spline(prev->control[1].x, seg->a->x,
-        // seg->control[0].x, seg->control[1].x);`, `unk140.z = unk134.Spline(prev->control[1].z, seg->a->z, seg->control[0].z,
-        // seg->control[1].z);`, `unk14c.x = unk134.Spline(prev->control[1].x, seg->a->x, seg->control[0].x, seg->control[1].x);`, `unk14c.z
-        // = unk134.Spline(prev->control[1].z, seg->a->z, seg->control[0].z, seg->control[1].z);`, `unk14c.x = unk134.Spline(seg->a->x,
-        // seg->control[0].x, seg->control[1].x, seg->b->x);`, `unk14c.z = unk134.Spline(seg->a->z, seg->control[0].z, seg->control[1].z,
-        // seg->b->z);`.
-        // 2026-12-23 (iteration 318): nearest = ... instead of SubV (`nearest` is an AiVec3 for the grouped length, as `n` in UpdatePredictedTarget).
+        // `nearest` is an AiVec3 for the grouped length.
         nearest = seg->control[0] - seg->startNode->position;
         float t = A.Length() / nearest.LengthXZYGrouped();
         splineParam = (int)t;
-        // 2026-12-23 (iteration 318): sum, then `/= total`, in all three arms, as unk2c in UpdatePredictedTarget: the quotient of a parenthesised sum
-        // leaves one x87 copy too many in the scheduling window, and here the statement gives the symbol numbers the SetSpline products need.
+        // Sum, then `/= total`, in all three arms: the quotient of a parenthesised sum leaves one x87 copy too many in the
+        // scheduling window, and the statement gives the symbol numbers the SetSpline products need.
         segmentPos = t * len0;
         segmentPos /= total;
         SetSpline(splineParams, t);
@@ -416,16 +364,12 @@ float AIDriver::UpdatePathTarget()
         pathPoint.z = splineParams.Spline(prev->control[1].z, seg->startNode->position.z, seg->control[0].z, seg->control[1].z);
         float t2 = t + inv0;
         if (t2 <= 1.0f) {
-            // 2026-12-21 (iteration 284): SetSpline (the AiSpline view retired). Previous line (commit f1e7bcc):
-            // `((AiSpline*)&unk134)->Set(t2);`.
             SetSpline(splineParams, t2);
             pathPointAhead.x = splineParams.Spline(prev->control[1].x, seg->startNode->position.x, seg->control[0].x, seg->control[1].x);
             pathPointAhead.z = splineParams.Spline(prev->control[1].z, seg->startNode->position.z, seg->control[0].z, seg->control[1].z);
         } else {
-            // 2026-12-23 (iteration 318): the last factor inside the SetSpline call, in all three arms: its parameter is then the value on the x87 stack.
+            // The last factor is inside the SetSpline call, in all three arms: its parameter is then the value on the x87 stack.
             t2 = (t2 - 1.0f) * len0;
-            // 2026-12-21 (iteration 284): SetSpline (the AiSpline view retired). Previous line (commit f1e7bcc):
-            // `((AiSpline*)&unk134)->Set(t3);`.
             SetSpline(splineParams, t2 * inv1);
             pathPointAhead.x = splineParams.Spline(seg->startNode->position.x, seg->control[0].x, seg->control[1].x, seg->endNode->position.x);
             pathPointAhead.z = splineParams.Spline(seg->startNode->position.z, seg->control[0].z, seg->control[1].z, seg->endNode->position.z);
@@ -436,8 +380,6 @@ float AIDriver::UpdatePathTarget()
         float inv1 = g_aiPathStep / len1;
         float inv2 = g_aiPathStep / len2;
         B += *POS;
-        // 2026-12-21 (iteration 284): casts retired (AiNode's position and the control points are Vec3: include/unk_481390.h). Previous
-        // line (commit f1e7bcc): `B -= *(Vec3*)(&seg->control[0]);`.
         B -= seg->control[0];
         B.y = 0.0f;
         nearest = seg->control[1] - seg->control[0];
@@ -447,31 +389,15 @@ float AIDriver::UpdatePathTarget()
         segmentPos /= total;
         SetSpline(splineParams, t);
         pathOffset = splineParams.Spline(seg->startNode->offset, seg->offsetControl0, seg->offsetControl1, seg->endNode->offset);
-        // 2026-12-21 (iteration 284): AiNode's position is the Vec3 member `position` (include/unk_481390.h). Previous lines (commit
-        // f1e7bcc): `unk140.x = unk134.Spline(seg->a->x, seg->control[0].x, seg->control[1].x, seg->b->x);`, `unk140.z =
-        // unk134.Spline(seg->a->z, seg->control[0].z, seg->control[1].z, seg->b->z);`, `unk14c.x = unk134.Spline(seg->a->x,
-        // seg->control[0].x, seg->control[1].x, seg->b->x);`, `unk14c.z = unk134.Spline(seg->a->z, seg->control[0].z, seg->control[1].z,
-        // seg->b->z);`, `unk14c.x = unk134.Spline(seg->control[0].x, seg->control[1].x, seg->b->x, next->control[0].x);`, `unk14c.z =
-        // unk134.Spline(seg->control[0].z, seg->control[1].z, seg->b->z, next->control[0].z);`, `SubV(seg->b, (&seg->control[1]),
-        // &nearest);`, `unk140.x = unk134.Spline(seg->control[0].x, seg->control[1].x, seg->b->x, next->control[0].x);`, `unk140.z =
-        // unk134.Spline(seg->control[0].z, seg->control[1].z, seg->b->z, next->control[0].z);`, `unk14c.x =
-        // unk134.Spline(seg->control[0].x, seg->control[1].x, seg->b->x, next->control[0].x);`, `unk14c.z =
-        // unk134.Spline(seg->control[0].z, seg->control[1].z, seg->b->z, next->control[0].z);`, `unk14c.x =
-        // unk134.Spline(seg->control[1].x, seg->b->x, next->control[0].x, next->control[1].x);`, `unk14c.z =
-        // unk134.Spline(seg->control[1].z, seg->b->z, next->control[0].z, next->control[1].z);`.
         pathPoint.x = splineParams.Spline(seg->startNode->position.x, seg->control[0].x, seg->control[1].x, seg->endNode->position.x);
         pathPoint.z = splineParams.Spline(seg->startNode->position.z, seg->control[0].z, seg->control[1].z, seg->endNode->position.z);
         float t2 = t + inv1;
         if (t2 <= 1.0f) {
-            // 2026-12-21 (iteration 284): SetSpline (the AiSpline view retired). Previous line (commit f1e7bcc):
-            // `((AiSpline*)&unk134)->Set(t2);`.
             SetSpline(splineParams, t2);
             pathPointAhead.x = splineParams.Spline(seg->startNode->position.x, seg->control[0].x, seg->control[1].x, seg->endNode->position.x);
             pathPointAhead.z = splineParams.Spline(seg->startNode->position.z, seg->control[0].z, seg->control[1].z, seg->endNode->position.z);
         } else {
             t2 = (t2 - 1.0f) * len1;
-            // 2026-12-21 (iteration 284): SetSpline (the AiSpline view retired). Previous line (commit f1e7bcc):
-            // `((AiSpline*)&unk134)->Set(t3);`.
             SetSpline(splineParams, t2 * inv2);
             pathPointAhead.x = splineParams.Spline(seg->control[0].x, seg->control[1].x, seg->endNode->position.x, next->control[0].x);
             pathPointAhead.z = splineParams.Spline(seg->control[0].z, seg->control[1].z, seg->endNode->position.z, next->control[0].z);
@@ -482,8 +408,6 @@ float AIDriver::UpdatePathTarget()
         float inv2 = g_aiPathStep / len2;
         float inv3 = g_aiPathStep / len3;
         C += *POS;
-        // 2026-12-21 (iteration 284): casts retired (AiNode's position and the control points are Vec3: include/unk_481390.h). Previous
-        // line (commit f1e7bcc): `C -= *(Vec3*)(&seg->control[1]);`.
         C -= seg->control[1];
         C.y = 0.0f;
         nearest = seg->endNode->position - seg->control[1];
@@ -497,15 +421,11 @@ float AIDriver::UpdatePathTarget()
         pathPoint.z = splineParams.Spline(seg->control[0].z, seg->control[1].z, seg->endNode->position.z, next->control[0].z);
         float t2 = t + inv2;
         if (t2 <= 1.0f) {
-            // 2026-12-21 (iteration 284): SetSpline (the AiSpline view retired). Previous line (commit f1e7bcc):
-            // `((AiSpline*)&unk134)->Set(t2);`.
             SetSpline(splineParams, t2);
             pathPointAhead.x = splineParams.Spline(seg->control[0].x, seg->control[1].x, seg->endNode->position.x, next->control[0].x);
             pathPointAhead.z = splineParams.Spline(seg->control[0].z, seg->control[1].z, seg->endNode->position.z, next->control[0].z);
         } else {
             t2 = (t2 - 1.0f) * len2;
-            // 2026-12-21 (iteration 284): SetSpline (the AiSpline view retired). Previous line (commit f1e7bcc):
-            // `((AiSpline*)&unk134)->Set(t3);`.
             SetSpline(splineParams, t2 * inv3);
             pathPointAhead.x = splineParams.Spline(seg->control[1].x, seg->endNode->position.x, next->control[0].x, next->control[1].x);
             pathPointAhead.z = splineParams.Spline(seg->control[1].z, seg->endNode->position.z, next->control[0].z, next->control[1].z);
@@ -513,18 +433,9 @@ float AIDriver::UpdatePathTarget()
     }
 
     // Direction from the target point to the look-ahead point, and the track width at the car.
-    // 2026-12-21 (iteration 284): the members are Vec3, the casts retired. Previous line (commit f1e7bcc): `SetV(*(Vec3*)&unk54,
-    // *(ScenePoint*)&unk14c - *(ScenePoint*)&unk140);`.
     pathDirection = pathPointAhead - pathPoint;
-    // 2026-12-20 (iteration 283): w and unk20 stored from the one x87 value (`fst unk20; fstp w`, the original's two fst stores; the
-    // separate `unk20 = w;` was an int copy through eax) and n declared before flat: n is the original's EH state 5 (its slot, esp+0x18,
-    // is the one the edge offsets use), flat state 6. Previous lines (commit 6fad110): `float w = (DAT_004e1348 - segmentPos) *
-    // seg->a->width + seg->b->width * segmentPos;`, `unk20 = w;`, `ScenePoint flat;`, `ScenePoint n;`.
-    // 2026-12-23 (iteration 318): the width is read back from unk20 at every use (no local w): this gives the scale its own slot, as in the original. The
-    // fakematch: the parentheses around the two products only add the one entry the scheduling window was short of. Previous lines: commit 66df2da8.
+    // fakematch: the parentheses around the two products only add the one entry the scheduling window was short of.
     trackHalfWidth = ((1.0f - segmentPos) * seg->startNode->halfWidth) + (seg->endNode->halfWidth * segmentPos);
-    // 2026-12-21 (iteration 284): spelled Vec3 (ScenePoint is its typedef). Previous line (commit f1e7bcc): `ScenePoint n;` / `ScenePoint
-    // flat;`.
     AiVec3 n;
     Vec3 flat;
     flat = *POS;
@@ -537,9 +448,8 @@ float AIDriver::UpdatePathTarget()
     n *= 1.0f / n.Length();
     n *= trackHalfWidth;
     n += pathPoint;
-    // 2026-12-20 (iteration 283): the whole-vector subtract (flat.y is 0, so y - 0 folds; exact for every y). The original stores x,
-    // keeps y + unk140.y on the x87 stack for the length and reloads x, as this gives; the two component lines kept x on the stack.
-    // Previous lines (commit 6fad110), here and at d2: `n.x -= flat.x;`, `n.z -= flat.z;`.
+    // The whole-vector subtract (flat.y is 0, so y - 0 folds). The original stores x, keeps y on the x87 stack for the
+    // length and reloads x, as this gives; two component lines kept x on the stack.
     n -= flat;
     float d1 = n.LengthXZYGrouped();
     leftEdgeDist = d1;
@@ -549,7 +459,6 @@ float AIDriver::UpdatePathTarget()
     n *= 1.0f / n.Length();
     n *= trackHalfWidth;
     n += pathPoint;
-    // 2026-12-20 (iteration 283): as at d1 (previous lines `n.x -= flat.x;`, `n.z -= flat.z;`: commit 6fad110).
     n -= flat;
     float d2 = n.LengthXZYGrouped();
     rightEdgeDist = d2;
@@ -577,25 +486,18 @@ float AIDriver::UpdatePathTarget()
     racingLinePoint.x = n.x * racingLineOffset + pathPoint.x;
     racingLinePoint.z = n.z * racingLineOffset + pathPoint.z;
 
-    // (tag removed 2026-12-24, iteration 344: the original's unwind states and slot show one object for both values) 2026-12-23 (iteration 318): n again for the offset from the car to the target point. The original keeps it in n's own slot (EH state 5, esp+0x18;
-    // a separate object would need a ninth state), as UpdatePredictedTarget does with its n. Previous lines: commit 66df2da8.
+    // n again for the offset from the car to the target point: the original keeps it in n's own slot (EH state 5, esp+0x18;
+    // a separate object would need a ninth state), as UpdatePredictedTarget does with its n.
     n = racingLinePoint - *POS;
     n.y = 0;
-    // 2026-12-20 (iteration 283): Q is a copy of unk3c (the original's int copy from the &unk3c register), and its length below is
-    // Q.Length(): VC6 re-associates Vec3::Length to (y*y + z*z) + x*x here and holds y, z on the x87 stack (`fld z; fld y; fld st(0)
-    // ...; fstp st(2)`), the original's tree and code (the same idiom as FUN_0049d060's exact vel.Length()). Previous line (commit
-    // 6fad110): `Vec3 Q(unk3c.x, unk3c.y, unk3c.z);`.
-    // 2026-12-21 (iteration 284): unk3c is a Vec3. Previous line (commit f1e7bcc): `Vec3 Q = *(Vec3*)&unk3c;`.
+    // Q is a copy of racingLinePoint (the original's int copy). VC6 re-associates Q.Length() to (y*y + z*z) + x*x here and
+    // holds y, z on the x87 stack, as the original does.
     Vec3 Q = racingLinePoint;
     
-    // 2026-12-21 (iteration 284): unk3c is a Vec3. Previous line (commit f1e7bcc): `if (lp != DAT_004e134c && ((Vec3*)&unk3c)->Length() !=
-    // DAT_004e134c) {`.
     if (n.Length() != 0.0f && racingLinePoint.Length() != 0.0f) {
         n *= 1.0f / n.Length();
         // original recomputes |Q| here as (y*y + z*z) + x*x
-        // 2026-12-20 (iteration 283): Q.Length() (see Q above). Previous lines (commit 6fad110): `float qs = Q.y * Q.y + Q.z * Q.z;`,
-        // `qs = qs + Q.x * Q.x;`, `float iq = DAT_004e1348 / (float)sqrt(qs);`.
-        // 2026-12-23 (iteration 318): the scale in the spelling of the exact Car::PhysicsStep 0x45bc20 and UpdatePredictedTarget (iq held for x).
+        // The scale in the spelling of Car::PhysicsStep 0x45bc20 and UpdatePredictedTarget (iq held for x).
         float iq;
         // fakematch: 2026-12-25 (iteration 361, untagged until now): the assignment inside the product keeps iq on the x87 stack; in a statement of its own 3871 bytes instead of 3877, with `Q *= 1.0f / Q.Length()` 3863.
         Q[0] *= (iq = 1.0f / Q.Length());
@@ -607,15 +509,10 @@ float AIDriver::UpdatePathTarget()
     }
 
     if (startOffset == -1000.0f) {
-        // 2026-12-20 (iteration 283): diff initialised from the operator (the result is built in diff itself, as in the original: its
-        // `mov [diff.y],0` after the call is kept; through SubV the copy and the y store were dropped: -11 bytes). The (const PV&)
-        // spelling is FUN_0049d060's (0x49d060, exact) `PV diff = (const PV&)(...) - (const PV&)(...)`. Previous lines (commit
-        // 6fad110): `PV diff;`, `SubV(&unk3c, POS, &diff);`.
-        // 2026-12-21 (iteration 284): diff is a Vec3 built by the operator from the Vec3 members (identical bytes and EH data: the
-        // result is built in diff itself as before). Previous line (commit f1e7bcc): `PV diff = (const PV&)unk3c - (const PV&)*POS;`.
+        // diff is initialised from the operator: the result is built in diff itself, as in the original.
         Vec3 diff = racingLinePoint - *POS;
         diff.y = 0;
-        // 2026-12-23 (iteration 318): unk88 stored in both arms: three paths then end in `return result`, which gives result the reference count its slot needs.
+        // startOffset is stored in both arms: three paths then end in `return result`, which gives result the reference count its slot needs.
         float v = (rand() % 3000) * 0.00033333333f + 2.0f;
         if (leftEdgeDist < rightEdgeDist) {
             startOffset = -v;
@@ -627,20 +524,7 @@ float AIDriver::UpdatePathTarget()
 }
 #undef POS
 
-// Cubic basis powers (t, t^2, t^3) of the path spline; Eval is 0x4a7f30 (thiscall, ret 0x10) and returns the
-// spline value for four control values.
-// 2026-12-18 (iteration 271): PathSpline was a view of the Vec3Slot unk134 (Eval = Vec3Slot::Spline 0x4a7f30); UpdateLookAheadTarget
-// uses the real class, so the view is retired.
-// 2026-12-24 (iteration 343): DriverVelocity is retired (nothing uses it; it was a partial copy of Vec3). Previous lines: commit 8124cf5a.
-
-
-// 2026-12-15 (iteration 218): CarBodyV (position at 0x14) and CarBodyVelocity (velocity at 0x1cc) were views of the CarBody (SceneNode::position, CarBody::vel).
-// The AI code works in Vec3, the original's one vector class that this decomp also spells ScenePoint (same operators 0x419f00 / 0x414330 / 0x40b0c0, same
-// layout): AsVec3 is the single place that names the two as one.
-// 2026-12-15 (iteration 224): ScenePoint is a typedef of Vec3, so AsVec3 is an identity and is gone (its users name the members directly).
-
 // FUNCTION: RALLYTROPHY 0x49d060
-// 2026-12-24 (iteration 341): AiSegment::curve is a float. Previous lines: commit a8c87605.
 // Keep an `int idx` local for the segment index and `double dz` for z*z (keeps z on the FPU stack). Chooses the
 // throttle and brake from the distance to the target on the path, the skill and tuning values and the speed.
 // History: analysis/history/ai_driver.md
@@ -654,10 +538,6 @@ void AIDriver::UpdatePedals()
     CarBody* b = car->body;
     vel = b->vel;
     vel.y = 0;
-    // the difference goes through the POD twin of Vec3 (it carries no EH state)
-    // 2026-12-21 (iteration 284): diff is a Vec3 (exact, EH data identical: ehcheck; the result is built in diff itself, so the PV
-    // twin was not needed here). Previous line (commit f1e7bcc): `PV diff = (const PV&)(car->body->position + unkd4) - (const
-    // PV&)(car->body->position + vel);`.
     Vec3 diff = (car->body->position + toPathPoint) - (car->body->position + vel);
     diff.y = 0;
     predictedOvershoot = diff.Length() - predictedHalfWidth + skill[0];
@@ -694,7 +574,6 @@ void AIDriver::UpdatePedals()
     if (overtakeFactor > 0.0f) {
         throttle = throttle / overtakeFactor;
     }
-    // 2026-12-18 (iteration 271): unk17c is the typed lookAheadSegment (previous line `AiSegment* last = (AiSegment*)unk17c;`: commit da8e196).
     AiSegment* last = lookAheadSegment;
     float curve = last->curve;
     if (curve < 0.0f) {
@@ -749,7 +628,7 @@ void AIDriver::SetCarPedals()
     if (throttle > 1.0f) {
         throttle = 1.0f;
     }
-    car->SetThrottle(throttle); // 2026-12-25 (iteration 361): was a local copy. Previous lines: commit a957b479.
+    car->SetThrottle(throttle);
     if (brake > 1.0f) {
         brake = 1.0f;
     }
@@ -813,24 +692,12 @@ void AIDriver::FindNearestSegment(int full)
 }
 
 // FUNCTION: RALLYTROPHY 0x49d720
-// Exact 2026-12-08: dir/nearest are ScenePoint (the original calls ScenePoint::operator-, whose copy-assign and
-// by-member returns make VC6 read the last z straight from the result); Length() is the Vec3 one.
-// The casts bridge two vector types this decomp keeps apart (ScenePoint has the original's out-of-line operator-
-// 0x414330, Vec3 the inline Length() whose sqrt is recomputed per use); the original probably had one class. Not steering.
 // Distance from `point` to the segment's three-part polyline: startNode -> control[0] -> control[1] -> endNode.
 // History: analysis/history/ai_driver.md
 float AIDriver::DistanceToSegment(Vec3* point, AiSegment* seg)
 {
-    // 2026-12-21 (iteration 284): spelled Vec3 (ScenePoint is its typedef). Previous line (commit f1e7bcc): `ScenePoint dir;` / `ScenePoint
-    // nearest;`.
     Vec3 dir;
     Vec3 nearest;
-    // 2026-12-21 (iteration 284): casts retired (AiNode's position and the control points are Vec3: include/unk_481390.h). Previous
-    // lines (commit f1e7bcc): `dir = *(ScenePoint*)&seg->control[0] - *(ScenePoint*)seg->a;`, `FUN_004b3dd0(point, (Vec3*)seg->a, &dir,
-    // &nearest);`, `dir = *(ScenePoint*)point - nearest;`, `dir = *(ScenePoint*)&seg->control[1] - *(ScenePoint*)&seg->control[0];`,
-    // `FUN_004b3dd0(point, (Vec3*)&seg->control[0], (Vec3*)&dir, (Vec3*)&nearest);`, `dir = *(ScenePoint*)point - nearest;`, `dir =
-    // *(ScenePoint*)seg->b - *(ScenePoint*)&seg->control[1];`, `FUN_004b3dd0(point, (Vec3*)&seg->control[1], (Vec3*)&dir,
-    // (Vec3*)&nearest);`, `dir = *(ScenePoint*)point - nearest;`.
     dir = seg->control[0] - seg->startNode->position;
     ClosestPointOnSegment(point, &seg->startNode->position, &dir, &nearest);
     dir = *point - nearest;
@@ -856,47 +723,19 @@ float AIDriver::ProportionalSteer(float unused)
     return (skill[2] + tuning[3]) * (avoidSteer - steerOffset) * steerWander;
 }
 
-// 2026-12-25 (iteration 361): CopyXZ is gone, the callers copy whole vectors (same bytes). Previous lines: commit a957b479.
-// 2026-12-15 (iteration 223): ScenePoint is a typedef of Vec3, so the ScenePoint overload below is the Vec3 one above.
-
-// 2026-12-20 (iteration 281): UpdateLookAheadTarget's vector helpers. LenZXY is the length in this code's term order ((z*z + x*x) +
-// y*y, the original's loads and association at all four of its sites: dir, dir2, lateral, sideways; a zero y is folded at the last
-// two). Called again at every use of a piece's length (t, f1, u2), VC6 forms ONE sqrt (a CSE), stores it once (the original's
-// `fst [esp+0x78]`, which was our segLen local) and makes the original's x87 copies of it (`fld st(0); fld st(1)` before t, the
-// reload + fxch / fstp st(0) in the u2 arm); a named local (double sl / float segLen, as before) gives neither. CopyXZ / SubXZ
-// (Vec3Slot forms of the loop's CopyXZ) copy and subtract through references: the original int-copies unk48.z, reads unk48.x
-// from the member and holds &car->body->position (`add eax,0x14`), as these do.
-// 2026-12-21 (iteration 284): spelled Vec3 (ScenePoint is its typedef). Previous line (commit f1e7bcc): `static inline float LenZXY(const
-// ScenePoint& v) { return (float)sqrt((v.z * v.z + v.x * v.x) + v.y * v.y); }`.
-// 2026-12-22 (iteration 304): the horizontal length, for the two vectors whose y is 0 (lateral, sideways). Previous lines: commit f290d75b
-// 2026-12-25 (iteration 361): LenXZ is gone, the callers use Vec3::Length(), y is 0 there (same bytes). Previous lines: commit a957b479.
+// UpdateLookAheadTarget's length in this code's term order ((z*z + x*x) + y*y, the original's loads and association at all
+// four of its sites). Called again at every use of a piece's length (t, f1, u2), VC6 forms one sqrt, stores it once and makes
+// the original's x87 copies of it; a named local gives neither.
 // fakematch: 2026-12-25 (iteration 361, untagged until now): the z, x, y order of the sum is for the bytes only; with Vec3::Length() UpdateLookAheadTarget is 2644 bytes instead of 2648.
 static inline float LenZXY(const Vec3& v) { return (float)sqrt((v.z * v.z + v.x * v.x) + v.y * v.y); }
-// 2026-12-21 (iteration 284): lateral / sideways and unk48 are Vec3, so the Vec3Slot overloads of LenZXY / CopyXZ are the Vec3 ones above.
-// Previous line (commit f1e7bcc): `static inline float LenZXY(const Vec3Slot& v) { return (float)sqrt((v.z * v.z + v.x * v.x) + v.y * v.y);
-// }` / `__forceinline static void CopyXZ(Vec3Slot& d, const Vec3Slot& s) { d.x = s.x; d.z = s.z; }` / `__forceinline static void
-// SubXZ(Vec3Slot& d, const Vec3& s) { d.x -= s.x; d.z -= s.z; }`.
-// 2026-12-25 (iteration 361): SubXZ is gone, the callers subtract whole vectors (same bytes). Previous lines: commit a957b479.
-// 2026-12-22 (iteration 303): the racer's car through an accessor (as PlayerCar in unk_403c90.cpp), at the two tail reads of
-// UpdateLookAheadTarget: 84 -> 27 differing bytes (the unkc8 / unkd4 register chain now equals the original; the direct
-// `player->car->body` gives a rotated eax / ecx / edx chain). Previous lines: commit 416f2662.
 // fakematch: 2026-12-25 (iteration 361, untagged until now): the accessor is ours; with player->car at the two reads 57 bytes differ (registers).
 static inline Car* PlayerCar(const Player* p) { return p->car; }
-// 2026-12-22 (iteration 305): the interpolated path width through an accessor, at the two reads of UpdateLookAheadTarget's else arm (tag there).
-// 2026-12-25 (iteration 350): pathWidth is the sideways offset of the racing line, not a width.
-// 2026-12-25 (iteration 358): the accessor is the member AIDriver::GetTargetLineOffset (name ours). Previous line: commit 0f928b69.
 
 // FUNCTION: RALLYTROPHY 0x49d970
-// 2026-12-22 (iteration 305): 18 -> 0, exact: a double length in the u2 arm and an accessor in the else arm (notes at the lines).
-// ehcheck, open: the state 2 funclet destroys the never referenced `unused` at ebp-0x80, ours at ebp-0x68 (empty destructor, no effect).
-// 2026-12-23 (iteration 328): closed. An unused local's slot follows from the names and sizes of the named locals (tools/localslots.py): sideways -> toTarget,
-// unused -> side give ebp-0x80. The names fit the original's slot; other names do too. Names only, previous lines: commit b38ab51c.
-// Previous lines: commit 43e1adac.
+// The names of the locals fix the frame slots (tools/localslots.py): the unused one must be at the original's ebp-0x80.
 // History: analysis/history/ai_driver.md
 float AIDriver::UpdateLookAheadTarget()
 {
-    // 2026-12-21 (iteration 284): the three locals are Vec3 (empty ctor / dtor: the same EH states). Previous line (commit f1e7bcc):
-    // `Vec3Slot sideways;` / `Vec3Slot lateral;` / `Vec3Slot unused;`.
     Vec3 toTarget;
     Vec3 lateral;
     Vec3 side;
@@ -921,8 +760,7 @@ float AIDriver::UpdateLookAheadTarget()
     fwd.y = body->local.m[9];
     Vec3 vel2 = body->vel;
     float look = 5.0f;
-// 2026-12-18 (iteration 271): the length written out (the original's z, y, x load order; the inline Vec3::Length gives x, z, y): 1318 -> 1312.
-// Previous condition `vel2.Length() > DAT_004e134c` (commit da8e196).
+// The length written out: the original loads z, y, x, the inline Vec3::Length gives x, z, y.
     if ((float)sqrt(vel2.x * vel2.x + vel2.y * vel2.y + vel2.z * vel2.z) > 0.0f) {
         look = (vel2.y * fwd.y + vel2.z * fwd.z + vel2.x * fwd.x) * g_aiLookAheadTime + 1.0f;
         if (look < 5.0f) {
@@ -936,17 +774,10 @@ float AIDriver::UpdateLookAheadTarget()
     }
     int index = SegmentIndex(owner);
     int phase = splinePhase;
-    // 2026-12-21 (iteration 284): spelled Vec3 (ScenePoint is its typedef). Previous line (commit f1e7bcc): `ScenePoint dir;` / `ScenePoint
-    // dir2;`.
     Vec3 dir;
     Vec3 dir2;
     switch (phase) {
     case 0:
-        // 2026-12-21 (iteration 284): casts retired (AiNode's position and the control points are Vec3: include/unk_481390.h). Previous
-        // lines (commit f1e7bcc): `dir = *(ScenePoint*)&seg->control[0] - *(ScenePoint*)seg->a;`, `dir2 = *(ScenePoint*)&seg->control[1] -
-        // *(ScenePoint*)&seg->control[0];`, `dir = *(ScenePoint*)&seg->control[1] - *(ScenePoint*)&seg->control[0];`, `dir2 =
-        // *(ScenePoint*)seg->b - *(ScenePoint*)&seg->control[1];`, `dir = *(ScenePoint*)seg->b - *(ScenePoint*)&seg->control[1];`, `dir2 =
-        // *(ScenePoint*)&next->control[0] - *(ScenePoint*)seg->b;`.
         dir = seg->control[0] - seg->startNode->position;
         dir2 = seg->control[1] - seg->control[0];
         break;
@@ -966,12 +797,9 @@ float AIDriver::UpdateLookAheadTarget()
     // the unwind code of one temporary then names another slot (tools/ehcheck.py: [ebp-0x78], the original has [ebp-0x80]).
     double ls0 = sqrt(dir.x * dir.x + dir.z * dir.z);
     float acc = (1.0f - (float)splineParam) * ls0;
-    // 2026-12-20 (iteration 281): the loop as the original's control flow shows it: the header test is not copied to the bottom
-    // (it is a bool-valued condition, which VC6 does not rotate; every plain `acc < look` header was rotated, 12+ spellings in the
-    // attempt lines) and the bottom has its own test that jumps back to the header (`fst acc; fcomp look; jne header`). Previous
-    // lines `while (acc < look) {` and, at the bottom, `acc += (float)sqrt(dir.x * dir.x + dir.z * dir.z);` alone: commit 6c4453f.
-    // 2026-12-20 (iteration 281 merge): the `(bool)` is a stand-in -- the original's exact condition is unknown (a bool variable,
-    // `!= 0`, `?:` or an inline bool helper give the same bytes); what the asm fixes is only that the header test is not rotated.
+    // The loop as the original's control flow shows it: the header test is not copied to the bottom (a bool-valued condition,
+    // which VC6 does not rotate) and the bottom has its own test that jumps back to the header. The `(bool)` is a stand-in:
+    // the original's exact condition is unknown (a bool variable, `!= 0`, `?:` or an inline bool helper give the same bytes).
     // fakematch: 2026-12-25 (iteration 361, untagged until now): the cast means nothing to a reader; without it 2636 bytes instead of 2648 (the loop is rotated).
     while ((bool)(acc < look)) {
         phase++;
@@ -984,12 +812,6 @@ float AIDriver::UpdateLookAheadTarget()
         }
         switch (phase) {
         case 0:
-            // 2026-12-21 (iteration 284): casts retired (AiNode's position and the control points are Vec3: include/unk_481390.h).
-            // Previous lines (commit f1e7bcc): `dir = *(ScenePoint*)&seg->control[0] - *(ScenePoint*)seg->a;`, `CopyXZ(dir2,
-            // *(ScenePoint*)&seg->control[1] - *(ScenePoint*)&seg->control[0]);`, `dir = *(ScenePoint*)&seg->control[1] -
-            // *(ScenePoint*)&seg->control[0];`, `CopyXZ(dir2, *(ScenePoint*)seg->b - *(ScenePoint*)&seg->control[1]);`, `dir =
-            // *(ScenePoint*)seg->b - *(ScenePoint*)&seg->control[1];`, `CopyXZ(dir2, *(ScenePoint*)&next->control[0] -
-            // *(ScenePoint*)seg->b);`.
             dir = seg->control[0] - seg->startNode->position;
             dir2 = seg->control[1] - seg->control[0];
             break;
@@ -1007,22 +829,15 @@ float AIDriver::UpdateLookAheadTarget()
         acc += (float)sqrt(dir.x * dir.x + dir.z * dir.z);
         if (acc >= look) break;
     }
-    // 2026-12-18 (iteration 271): unk17c is the typed lookAheadSegment (previous line `unk17c = (int)seg;`: commit da8e196).
     lookAheadSegment = seg;
     AiSegment* seg2 = path->At(index + 2);
-    // 2026-12-20 (iteration 281): the piece's length as LenZXY(dir) at each use (one CSE, see the helper). Previous lines (commit 6c4453f):
-    // `float slq = dir.z * dir.z; slq = dir.x * dir.x + slq; slq = dir.y * dir.y + slq;`, `double sl = sqrt(slq);`,
-    // `float segLen = (float)sl;`, `float t = (float)((sl - (acc - look)) / sl);`.
+    // The piece's length as LenZXY(dir) at each use (one CSE, see the helper).
     float t = (LenZXY(dir) - (acc - look)) / LenZXY(dir);
     if (t == 0.0f) {
         t = 0.0f;
     }
     switch (phase) {
     case 0:
-        // 2026-12-21 (iteration 284): AiNode's position is the Vec3 member `position` (include/unk_481390.h). Previous lines (commit
-        // f1e7bcc): `pts[0].x = seg->a->x; pts[0].y = seg->a->z;`, `pts[3].x = seg->b->x; pts[3].y = seg->b->z;`, `pts[2].x = seg->b->x;
-        // pts[2].y = seg->b->z;`, `pts[1].x = seg->b->x; pts[1].y = seg->b->z;`, `pts[4].x = next->b->x; pts[4].y = next->b->z;`, `pts[0].x
-        // = seg->b->x; pts[0].y = seg->b->z;`, `pts[3].x = next->b->x; pts[3].y = next->b->z;`.
         pts[0].x = seg->startNode->position.x; pts[0].y = seg->startNode->position.z;
         pts[1].x = seg->control[0].x; pts[1].y = seg->control[0].z;
         pts[2].x = seg->control[1].x; pts[2].y = seg->control[1].z;
@@ -1059,8 +874,6 @@ float AIDriver::UpdateLookAheadTarget()
         w[2] = next->offsetControl1; w[3] = next->endNode->offset;
         break;
     }
-    // 2026-12-20 (iteration 281): LenZXY. Previous lines (commit 6c4453f): `float f1 = (float)(DAT_00500cfc / sl);`,
-    // `float l2q = dir2.z * dir2.z; l2q = dir2.x * dir2.x + l2q; l2q = dir2.y * dir2.y + l2q;`, `float len2 = (float)sqrt(l2q);`.
     float f1 = g_aiPathStep / LenZXY(dir);
     float len2 = LenZXY(dir2);
     float f2 = g_aiPathStep / len2;
@@ -1075,14 +888,9 @@ float AIDriver::UpdateLookAheadTarget()
         pathPointAhead.x = spline->Spline(pts[0].x, pts[1].x, pts[2].x, pts[3].x);
         pathPointAhead.z = spline->Spline(pts[0].y, pts[1].y, pts[2].y, pts[3].y);
     } else {
-        // 2026-12-20 (iteration 281): behaviour fix: VC6 re-associated the unparenthesised product to ((u - 1) * f2) * segLen (hidden
-        // by the masked tools: the slots of segLen / f2 swap with it); the original multiplies ((u - 1) * length) * f2 (x87check
-        // --sym --resolve --locals: 0 differing events); the length is LenZXY(dir) (the helper's note). Previous line
-        // `float u2 = (u - 1.0f) * segLen * f2;`: commit 6c4453f.
-        // 2026-12-22 (iteration 305): the length as a double, the scale by f2 in its own statement. VC6 pops a dead x87 variable at the first
-        // instruction that leaves no expression value on the stack: the product then ends in a variable, so the length is popped before
-        // the f2 multiply (the original's). A float len is copied into the expression and popped after it.
-        // Previous lines: commit 43e1adac.
+        // The original multiplies ((u - 1) * length) * f2. The length is a double and the scale by f2 its own statement: VC6
+        // pops a dead x87 variable at the first instruction that leaves no expression value on the stack, so the length is
+        // popped before the f2 multiply.
         // fakematch: 2026-12-25 (iteration 361, untagged until now): the double and the separate `u2 *= f2` are for the bytes only; one statement gives 16 differing bytes, a float len 11.
         double len = LenZXY(dir);
         float u2 = (u - 1.0f) * len;
@@ -1093,19 +901,14 @@ float AIDriver::UpdateLookAheadTarget()
     }
     predictedHalfWidth = seg->startNode->halfWidth;
     curve = seg->curve;
-    // 2026-12-21 (iteration 284): the members are Vec3, the casts retired. Previous line (commit f1e7bcc): `SetV(*(Vec3*)&unk60,
-    // *(ScenePoint*)&unk14c - *(ScenePoint*)&unk140);`.
     targetDirection = pathPointAhead - pathPoint;
     // perpendicular of the path direction, normalised in the plane
-    // 2026-12-20 (iteration 283): the two y zeros written before lateral.x / z, so the lateral.z store is followed directly by its read
-    // in the length: VC6 then keeps the value (`fst lateral.z; fmul lateral.z`, the original's) where it stored and reloaded it (fstp +
-    // fld, the +7 bytes). Previous order (commit 6fad110): `lateral.x = unk60.z;`, `lateral.z = -unk60.x;`, `lateral.y = 0;`, `unk48.y = 0;`.
+    // The two y zeros are written before lateral.x / z, so the lateral.z store is followed directly by its read in the
+    // length: VC6 then keeps the value (`fst lateral.z; fmul lateral.z`, the original's).
     lateral.y = 0;
     steerTarget.y = 0;
     lateral.x = targetDirection.z;
     lateral.z = -targetDirection.x;
-    // 2026-12-20 (iteration 281): LenZXY (lateral.y is 0: the y term folds; the z, x order is the original's). Previous line
-    // `float len1 = sqrtf(lateral.z * lateral.z + lateral.x * lateral.x);` (commit 6c4453f).
     float inv = 1.0f / lateral.Length();
     lateral.x = inv * lateral.x;
     lateral.z = inv * lateral.z;
@@ -1114,25 +917,17 @@ float AIDriver::UpdateLookAheadTarget()
         m = (1.0f - startBlend) * startOffset + targetLineOffset * startBlend;
         steerTarget.x = m * lateral.x + pathPoint.x;
     } else {
-        // 2026-12-25 (iteration 358): through the accessor, as in the else arm of the prediction below. Previous lines: commit 0f928b69.
+        // Through the accessor, as in the else arm of the prediction below.
         steerTarget.x = GetTargetLineOffset() * lateral.x + pathPoint.x;
         m = GetTargetLineOffset();
     }
     steerTarget.z = m * lateral.z + pathPoint.z;
-    // 2026-12-20 (iteration 281): through CopyXZ / SubXZ (the helpers' note). Previous lines (commit 6c4453f): `sideways.x = unk48.x;`,
-    // `sideways.z = unk48.z;`, `sideways.x -= car->body->position.x;`, `sideways.z -= car->body->position.z;`.
     toTarget = steerTarget;
     toTarget -= car->body->position;
     float sx = toTarget.x; toTarget.x = toTarget.z; toTarget.z = -sx;
-    toTarget.y = 0; // 2026-12-22 (iteration 304): after the rotation (it was before the copy: commit f290d75b)
-    // 2026-12-20 (iteration 281): LenZXY. Previous line `float inv2 = 1.0f / sqrtf(sideways.z * sideways.z + sideways.x * sideways.x);`
-    // (commit 6c4453f).
+    toTarget.y = 0;
     toTarget *= 1.0f / toTarget.Length();
-    // 2026-12-22 (iteration 304): one expression. Previous lines: commit f290d75b
     steerOffset = toTarget.y * forward.y + toTarget.z * forward.z + toTarget.x * forward.x;
-    // 2026-12-21 (iteration 284): the members are Vec3, the casts retired. Previous line (commit f1e7bcc): `SetV(*(Vec3*)&unkc8,
-    // *(ScenePoint*)&unk3c - player->car->body->position);` / `unkc8.y = 0;` / `SetV(unkd4, *(ScenePoint*)&unk140 -
-    // player->car->body->position);`.
     toRacingLine = racingLinePoint - PlayerCar(player)->body->position;
     toRacingLine.y = 0;
     toPathPoint = pathPoint - PlayerCar(player)->body->position;
@@ -1144,28 +939,16 @@ float AIDriver::UpdateLookAheadTarget()
 
 
 
-// 2026-12-22 (iteration 294): the horizontal length as statements, x * x first (the spelling of the exact sibling 0x4a0420's
-// `float sq = dir.x * dir.x; sq += dir.z * dir.z;`, src/unk_49fee0.cpp); AiVec3::LengthXZ loads z * z first here, and a direct
-// `sqrt(p.x * p.x + p.z * p.z)` names p.x / p.z before the cap (NOTES "Iteration 293 (VC6 x87 operand order)").
-// 2026-12-25 (iteration 361): HorizontalLength is gone, UpdateLookAheadTarget takes the lengths directly (same bytes). Previous lines: commit a957b479.
-
 // Finds the point the driver aims at a little ahead on the AI path: nearest spline piece, position and width on it, then the steering line and its offset.
 // FUNCTION: RALLYTROPHY 0x49e3d0
-// 2026-12-23 (iteration 317): exact (3590 -> 3592 bytes, 1476 -> 0 differing). What was left was one tie: which square of a length VC6 loads first
-// follows from the number of its shared-expression temp (key 192 * number mod 65536; NOTES). Vector operators, Vec3::Length(), literals
-// 0.0f / 1.0f and PathWidth(this) as in the exact siblings did most of it; the lines tagged fakematch settle the numbers.
-// Previous lines: commit ee7ce195.
+// Which square of a length VC6 loads first follows from the number of its shared-expression temp (key 192 * number
+// mod 65536; NOTES); the lines tagged fakematch settle the numbers.
 // History: analysis/history/ai_driver.md
 float AIDriver::UpdatePredictedTarget()
 {
     Vec3 n;
     Vec3 side;
-    // 2026-12-21 (iteration 284): spelled Vec3 (ScenePoint is its typedef). Previous line (commit f1e7bcc): `ScenePoint p;`.
-    // 2026-12-22 (iteration 291): an AiVec3 like n / v0 (its operator*= scales the speed cap). Previous line (commit b6b52a8): `Vec3 p;`.
     Vec3 p;
-// 2026-12-21 (iteration 284): the `sp` view macro is retired (previous line, commit f1e7bcc: `#define sp (*(AiSpline*)&unk134)`):
-// the arms below read unk134 itself; their previous lines were the same with `sp.Spline(` for `unk134.Spline(` and `sp.Set(x);` for
-// `SetSpline(unk134, x);`, and `cur->a->x` / `cur->b->z` for `cur->a->position.x` / `cur->b->position.z` (AiNode's position member).
     segmentPos = 0;
     Car* car = player->car;
     AiPath* path = player->GetAiPath();
@@ -1180,7 +963,6 @@ float AIDriver::UpdatePredictedTarget()
     float speed = p.Length();
     if (speed > g_aiMaxPredictionSpeed) {
 
-        // 2026-12-23 (iteration 317): through Vec3::operator[] (x, y, z of p stay unnamed, so the arm adds below load p first). Previous lines: commit ee7ce195.
         p *= g_aiMaxPredictionSpeed / speed;
     }
     p = car->body->position + p * g_aiLookAheadTime;
@@ -1201,22 +983,16 @@ float AIDriver::UpdatePredictedTarget()
         i++;
     } while (dCur > dNext);
 
-// 2026-12-21 (iteration 284): casts retired (AiNode's position and the control points are Vec3: include/unk_481390.h). Previous lines
-// (commit f1e7bcc): `#define u0 ((Vec3*)&cur->control[0])`, `#define u1 ((Vec3*)&cur->control[1])`, `FUN_004b3dd0(&p, (Vec3*)cur->a, &v0,
-// &n);`, `FUN_004b3dd0((Vec3*)&p, u0, (Vec3*)&v1, (Vec3*)&n);`, `FUN_004b3dd0((Vec3*)&p, u1, (Vec3*)&v2, (Vec3*)&n);`.
 #define u0 (&cur->control[0])
 #define u1 (&cur->control[1])
 
     // The segment is three pieces: a -> u0, u0 -> u1, u1 -> b; find the n p on each.
     Vec3 v0;
-    // 2026-12-21 (iteration 284): AiNode's position is the Vec3 member `position` (include/unk_481390.h). Previous lines (commit f1e7bcc):
-    // `v0.x = u0->x - cur->a->x;`, `v0.z = u0->z - cur->a->z;`.
     v0.x = u0->x - cur->startNode->position.x;
     v0.z = u0->z - cur->startNode->position.z;
     v0.y = 0.0f;
     float len0 = v0.Length();
     ClosestPointOnSegment(&p, &cur->startNode->position, &v0, &n);
-    // 2026-12-23 (iteration 317): Vec3::operator- and Vec3::Length() for v0, v1, v2 and the gap (y is 0). Previous lines: commit ee7ce195.
     v0 = n - p;
     v0.y = 0.0f;
     Vec3 v1;
@@ -1228,9 +1004,6 @@ float AIDriver::UpdatePredictedTarget()
     v1 = n - p;
     v1.y = 0.0f;
     Vec3 v2;
-    // 2026-12-21 (iteration 284): AiNode's position is the Vec3 member `position` (include/unk_481390.h). Previous lines (commit f1e7bcc):
-    // `v2.x = cur->b->x - u1->x;`, `v2.z = cur->b->z - u1->z;`, `gap.x = next->control[0].x - cur->b->x;`, `gap.z = next->control[0].z -
-    // cur->b->z;`.
     v2.x = cur->endNode->position.x - u1->x;
     v2.z = cur->endNode->position.z - u1->z;
     v2.y = 0.0f;
@@ -1246,8 +1019,8 @@ float AIDriver::UpdatePredictedTarget()
     gap.y = 0.0f;
     float lenGap = gap.Length();
     // 2026-12-23 (iteration 317): fakematch: the sum in two statements, spline and t2 at function scope: the shared-expression numbers of the
-    // squares below decide which operand loads first, and they need these counts (NOTES). Previous lines: commit ee7ce195.
-    // 2026-12-24 (iteration 338): the sum is one statement again; the scopes of spline and t2 stay. Previous lines: commit 4b5812f9.
+    // squares below decide which operand loads first, and they need these counts (NOTES).
+    // 2026-12-24 (iteration 338): the sum is one statement again; the scopes of spline and t2 stay.
     float total = len0 + (len2 + len1);
     Vec3Slot* spline;
     float t2;
@@ -1257,8 +1030,6 @@ float AIDriver::UpdatePredictedTarget()
         float step0 = g_aiPathStep / len0;
         float step1 = g_aiPathStep / len1;
         v0 += p;
-        // 2026-12-21 (iteration 284): casts retired (AiNode's position and the control points are Vec3: include/unk_481390.h). Previous
-        // lines (commit f1e7bcc): `v0 -= *(ScenePoint*)cur->a;`, `n = *(ScenePoint*)u0 - *(ScenePoint*)cur->a;`.
         v0 -= cur->startNode->position;
         v0.y = 0.0f;
         n = *u0 - cur->startNode->position;
@@ -1286,8 +1057,6 @@ float AIDriver::UpdatePredictedTarget()
         float step1 = g_aiPathStep / len1;
         float step2 = g_aiPathStep / len2;
         v1 += p;
-        // 2026-12-21 (iteration 284): casts retired (AiNode's position and the control points are Vec3: include/unk_481390.h). Previous
-        // lines (commit f1e7bcc): `v1 -= *(ScenePoint*)u0;`, `n = *(ScenePoint*)u1 - *(ScenePoint*)u0;`.
         v1 -= *u0;
         v1.y = 0.0f;
         n = *u1 - *u0;
@@ -1316,8 +1085,6 @@ float AIDriver::UpdatePredictedTarget()
         float step2 = g_aiPathStep / len2;
         float stepGap = g_aiPathStep / lenGap;
         v2 += p; // v2.y is 0: the original copies p.y here; v2.y is reset below
-        // 2026-12-21 (iteration 284): casts retired (AiNode's position and the control points are Vec3: include/unk_481390.h). Previous
-        // lines (commit f1e7bcc): `v2 -= *(ScenePoint*)u1;`, `n = *(ScenePoint*)cur->b - *(ScenePoint*)u1;`.
         v2 -= *u1;
         v2.y = 0.0f;
         n = cur->endNode->position - *u1;
@@ -1349,8 +1116,6 @@ float AIDriver::UpdatePredictedTarget()
     // above); without them 2 bytes. The blend in statements through a local is gone: its operand order came from targetLineOffset read without the accessor below.
     predictedHalfWidth = ((1.0f - predictedSegmentPos) * cur->startNode->halfWidth) + cur->endNode->halfWidth * predictedSegmentPos;
     curve = cur->curve;
-    // 2026-12-21 (iteration 284): the members are Vec3, the casts retired. Previous line (commit f1e7bcc): `SetV(*(Vec3*)&unk60,
-    // *(Vec3*)&unk14c - *(Vec3*)&unk140);`.
     targetDirection = pathPointAhead - pathPoint;
     side.x = targetDirection.z;
     side.y = 0;
@@ -1363,34 +1128,24 @@ float AIDriver::UpdatePredictedTarget()
         steerTarget.x = side.x * lineOffset + pathPoint.x;
         steerTarget.z = side.z * lineOffset + pathPoint.z;
     } else {
-        // 2026-12-23 (iteration 317): PathWidth(this) as in the exact UpdateLookAheadTarget. Previous lines: commit ee7ce195.
         steerTarget.x = GetTargetLineOffset() * side.x + pathPoint.x;
         steerTarget.z = GetTargetLineOffset() * side.z + pathPoint.z;
     }
 
     // Steering offset: the target's side of the car's heading.
-    // 2026-12-21 (iteration 284): unk48 is a Vec3. Previous line (commit f1e7bcc): `n = *(ScenePoint*)&unk48;`.
     n = steerTarget;
     n -= car->body->position;
-    // 2026-12-20 (iteration 283): n.y = 0 after the swap (the original's store sits between the z subtract and the px store either
-    // way); written before it, VC6 kept the scaled n.z on the x87 stack for the steerOffset dot, the original stores and reloads it.
-    // Previous order (commit 6fad110): `n.y = 0;` right after `n -= car->body->position;`.
+    // n.y = 0 after the swap (the original's store sits between the z subtract and the px store); written before it, VC6 kept
+    // the scaled n.z on the x87 stack for the steerOffset dot, the original stores and reloads it.
     float px = n.x;
     n.x = n.z;
     n.z = -px;
     n.y = 0;
-    // 2026-12-24 (iteration 337): the plain normalise (n.y is 0; scaling it keeps the original's n.y * forward.y term below). Previous lines: commit f36ec135.
+    // The plain normalise (n.y is 0; scaling it keeps the original's n.y * forward.y term below).
     n *= 1.0f / n.Length();
-    // 2026-12-20 (iteration 283): parenthesised: VC6 had re-associated the sum to (z + x) + y; the original adds (y + z) + x (x87check
-    // --sym --resolve --locals: 1 regrouped -> 0 differing events; the y term is 0 * forward.y, so only signed zeros could differ).
-    // Previous line (commit 6fad110): `steerOffset = n.y * forward.y + n.z * forward.z + n.x * forward.x;`.
-    // 2026-12-23 (iteration 317): unparenthesised again, as in the exact UpdateLookAheadTarget: with n.Length() above VC6 keeps the original's
-    // (y + z) + x. Previous line: commit ee7ce195.
+    // The original adds (y + z) + x; with n.Length() above VC6 gives that order.
     steerOffset = n.y * forward.y + n.z * forward.z + n.x * forward.x;
 
-    // 2026-12-21 (iteration 284): the members are Vec3, the casts retired. Previous line (commit f1e7bcc): `SetV(*(Vec3*)&unkc8,
-    // *(Vec3*)&unk3c - player->car->body->position);` / `((Vec3*)&unkc8)->y = 0;` / `SetV(unkd4, *(Vec3*)&unk140 -
-    // player->car->body->position);`.
     toRacingLine = racingLinePoint - player->car->body->position;
     toRacingLine.y = 0;
     toPathPoint = pathPoint - player->car->body->position;
@@ -1407,31 +1162,10 @@ void AIDriver::UpdateStuck()
     UpdateStuckState(lastDt);
 }
 
-// 2026-12-22 (iteration 295): constructors added for CanOvertake's speed1 operand (an empty default one keeps a / b uninitialised as before).
-// 2026-12-23 (iteration 316): the constructors are gone again; Length reads the fields through the accessors, as Vec3 has them (NOTES). Previous
-// lines: commit 75ebb745.
-// 2026-12-23 (iteration 333): a and b are both copied by the constructor from a Vec3, and Length reads the fields directly. The accessors X / Y / Z
-// and `return (float)sqrt(X() * X() + Y() * Y() + Z() * Z());` are gone. Previous lines: commit 4063a3db.
-// 2026-12-25 (iteration 350): AiVelocity is retired: a and b are Vec3 and the speeds sqrtf(SquaredLength()): sqrtf's own float parameter is the local of cause (1)
-// below, which Vec3::Length() does not have (499 bytes instead of 522). Previous lines: commit 136fa465.
-
-// by-value Length: with ax/ay as float locals, a.x stays on the FPU like the original
-// 2026-12-20 (iteration 279): parentheses in Len and q1 keep the original's (z + y) + x / (y + z) + x (d8a61fb had none; VC6 re-associated both)
-// 2026-12-23 (iteration 316): Len is retired, both speeds are AiVelocity::Length. Previous line: commit 75ebb745.
-
 // FUNCTION: RALLYTROPHY 0x49f1f0
 // Decides whether the driver can pass another car: compares both speeds and directions and the room beside it.
-// 2026-12-23 (iteration 333): EXACT (520 / 338 before). Four causes: (1) traced, (2) the rule read in c2 and the condition computed from it, (3) inferred
-// from the numbering rules and confirmed by the result, (4) read from the last difference:
-// (1) y / z of speed1 as plain float copies (op 15b): in speed2 they come from pass 0x10711afa. speed2 is used once, so its statement is forwarded into
-//     the division and simplified again; the reads through `this` become loads of the fields (op 15d), and the shared-expression pass gives each load
-//     a temporary that it does not merge with the field reads of q2. speed1 is used three times and is not forwarded, so its squares were merged with
-//     q1's. Any local inside Length() that is forwarded (the sum here) makes the same simplification happen for speed1.
-// (2) y through the FPU, z through an integer register: the x87 allocator (0x1076590f) keeps only webs that nest. With z loaded first and y stored first
-//     both nest; the original's z does not, so the fields are copied in the order x, y, z.
-// (3) The temporaries are taken in the order of the field numbers, so a.z has to be numbered before a.y: the copy is in an inlined function
-//     (its fields are numbered after those the body names) and q1 names a.z first, as q2 does.
-// (4) b's x is read at [eax + 0x1cc] before the address is formed: b is copied by the same constructor, not as a block.
+// EXACT. What makes it match: the speeds are sqrtf(SquaredLength()) (with Vec3::Length() 499 bytes instead of 522), a and b
+// are copied by the Vec3 constructor (the original copies x, y, z), and q1 names a.z first, as q2 does.
 // History: analysis/history/ai_driver.md
 int AIDriver::CanOvertake(Player* other)
 {
@@ -1446,14 +1180,11 @@ int AIDriver::CanOvertake(Player* other)
     if (closeness < 1.0f) {
         closeness = 1.0f;
     }
-    // 2026-12-23 (iteration 316): a.x is a field like the others (the ax local before). Previous lines: commit 75ebb745.
-    // 2026-12-23 (iteration 333): a and b by the constructor. Previous lines: commit 4063a3db.
     Vec3 a(me->car->body->vel);
     Vec3 b(theirs->body->vel);
     float speed1 = sqrtf(a.SquaredLength());
     float speed2 = sqrtf(b.SquaredLength());
     float ratio = speed1 / speed2;
-    // 2026-12-23 (iteration 333): q1 is spelled as q2. Previous line: commit 4063a3db.
     float q1 = a.z * a.z + a.y * a.y + a.x * a.x;
     float q2 = b.z * b.z + b.y * b.y + b.x * b.x;
     if (q1 * 2.5f > q2 || other->local && distance < 12.0f && q1 * 1.5f > q2) {
@@ -1594,7 +1325,7 @@ void AIDriver::UpdateWander()
     int difficulty = g_options.difficulty;
     if (steerWander == steerWanderTarget) {
         int n = g_aiWander[difficulty].steer;
-        // 2026-12-24 (iteration 345): the original divides (the constant has its own place in .rdata, 0x4e15c8: VC6 names an unrounded reciprocal differently). Previous lines: commit e4b59d99.
+        // The original divides (the constant has its own place in .rdata, 0x4e15c8: VC6 names an unrounded reciprocal differently).
         steerWanderTarget = (rand() % (2 * n) - n) / 100.0f + 1.0f;
     } else if (steerWanderTarget > steerWander) {
         steerWander += 0.0001f;

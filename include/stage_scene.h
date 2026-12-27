@@ -1,5 +1,4 @@
 /* Stage scene helpers (map: analysis/range-409690.md, M5/M6): mesh effect scan, handle collection, object grid. */
-// Formerly include/unk_40c830.h.
 #ifndef STAGE_SCENE_H
 #define STAGE_SCENE_H
 #include <memory>
@@ -8,23 +7,9 @@
 #include "trail_queue.h"
 #include "light.h"                  // SceneColor
 
-// 2026-12-15 (iteration 220): SceneVec / SceneMesh / SceneMeshes / SceneHolder were the stand-ins for the Stage's object vectors and ModelObject / MeshNode (include/model_object.h,
-// include/model_triangle_cache.h); Stage::sceneObjs / blockObjs use those now.
-
-// 2026-12-15 (iteration 220): SceneHandleOwner / SceneHandleVec were the view of Stage::signs (SOwner40A7B0 in stage.h); unused.
-
-// 2026-12-23 (iteration 323): SceneObj7c retired: StageScene::obj7c is a std::string. Previous lines: commit 1a3dffb7.
-
-// 2026-12-24 (iteration 339): SceneDt, which nothing uses any more, is retired. Previous line: commit a1c0bcd1.
-
-// 2026-12-15 (iteration 219, EH findings C): StageScene is the object at Stage + 0x1a0 (0x1a0 bytes) whose inlined destructor ends Stage::~Stage (states 42-52);
-// its unwind map (tools/ehcheck.py; ehmap.py 0x40eb80 / 0x40ebc0) destroys empty-destructor members at 0x08, 0x0c, 0x18, 0x24, 0x30, 0x3c, 0x48, 0x50, 0x58, 0x68
-// and the std::string at 0x7c. Their sizes follow from the gaps (4, 12 x 5, 8, 8, 16, 20 bytes); the loaders' views of the same bytes are StSceneState (stage.cpp).
-// 2026-12-24 (iteration 344): SceneDt4 (no user) and SceneDt8 (it was Vec2: shadowRange, shadowScale) are gone. Previous lines: commit dcdc8784.
-// 2026-12-24 (iteration 341): SceneDt12 was Vec3 (StageSceneOut, src/unk_40c790.cpp, had the last use). Previous line: commit 14e29c31.
-// 2026-12-24 (iteration 340): the 16 and 20 bytes at 0x58 are two colours and an int (StageConfigLoader::particleColor, interiorWindowColor, lensFlare;
-// include/unk_411600.h). Previous lines (SceneDt16, SceneDt20): commit a683ae03.
-// 2026-12-25 (iteration 361): SceneColor is in include/light.h (was here a second time, without the subscript). Previous line: commit a957b479.
+// StageScene is the object at Stage + 0x1a0 (0x1a0 bytes). Its inlined destructor ends Stage::~Stage (states 42-52):
+// the unwind map destroys empty-destructor members at 0x08, 0x0c, 0x18, 0x24, 0x30, 0x3c, 0x48, 0x50, 0x58, 0x68
+// and the std::string at 0x7c.
 enum StageWeather { // the stage ini's WeatherEffect; InitEnvironment 0x4137c0 creates RainEffect for 1 and SnowFall for 2 (names ours)
     WEATHER_NONE,
     WEATHER_RAIN,
@@ -59,9 +44,4 @@ public:
     BYTE pad14c[0x19c - 0x14c];
 };
 
-// 2026-12-15 (iteration 219): the methods below were declared on StageScene, but their `this` is the whole Stage (the offsets are Stage offsets: 0x2c / 0x3c scene and block
-// object vectors, 0x8c signs, 0x164.. grid origin, 0x19c cells; LoadEffect casts it to Stage). They keep this view of the Stage until the vectors have real element types.
-// 2026-12-15 (iteration 220): StageView is retired; the five methods are Stage members (include/stage.h: ScanEffects, LoadEffect, CollectHandles, Cell, CellCoords) and
-// vecA / vecB are Stage::sceneObjs / blockObjs (SceneNode* / ModelObject* elements), vecH is Stage::signs, the grid fields are Stage's own.
-// 2026-12-15 (iteration 220): SceneStage was the view of a grid cell (StCell, src/unk_40c790.cpp) whose TimedLists lives at 0xc; Stage::CollectHandles takes the StCell.
 #endif

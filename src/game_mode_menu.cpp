@@ -1,5 +1,4 @@
 // GameScreen2DD4 (0x4266c0-0x4275ff): the 0x20-byte menu screen at Game+0x2dd4. Map: analysis/range-4266c0.md;
-// Formerly src/unk_4266c0.cpp.
 // class in include/game_mode_menu.h. Work group H1a (lifecycle, Run, module end).
 #include <string>
 #include "race.h"
@@ -14,7 +13,6 @@
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
-// 2026-12-16 (iteration 248): MenuGame is Game: the game object's members are read through include/unk_4303e0.h (and its prerequisites).
 #include "service_menu.h"
 #include "slot_menu.h"
 #include "race_options_menu.h"
@@ -35,23 +33,12 @@ int g_gameMenuTextIds[5] = {53, 54, 55, 56, 24};            // text ids of the f
 
 // ---- Group H1b ----
 // Layout constants of Frame (the original reads each from .rdata as a separate object: fld const; fmul scale).
-// 2026-12-24 (iteration 345): the constants of this file in the order the original has them in .rdata (0x4e1534..0x4e1548). Previous lines: commit e4b59d99.
+// The constants of this file in the order the original has them in .rdata (0x4e1534..0x4e1548).
 static const float kFirstRowY = 262.0f;      // 0x4e1534
 static const float kRowStep = 42.0f;         // 0x4e1538
 static const float kBackY = 610.0f;       // 0x4e153c
 static const float kTitleX = 54.0f;       // 0x4e1540
 static const float kTitleY = 142.0f;      // 0x4e1544
-
-
-// ---- from group draft H1c ----
-// 2026-12-15 (iteration 203): H1c_Point is HudPointOut in include/hud_prims.h.
-// 2026-12-15 (iteration 203): H1c_Rect is HudRectNew in include/hud_prims.h.
-
-// 2026-12-15 (iteration 203): H1c_String is PinnedString in include/hud_prims.h.
-
-// 2026-12-24 (iteration 340): the linker alias of the retired H1c_Point copy constructor is gone. Previous line: commit a8c87605.
-
-// 2026-12-24 (iteration 336): H1c_RectVector is retired: the real std::vector (include/hit_rects.h). Previous lines: commit f36ec135.
 
 ConfigKey g_gameMenuKeys[10] = {   // 0x4f69b0
     { "ChampionshipText_UpperLeft", CONFIG_VECTOR2 },
@@ -131,17 +118,14 @@ int GameModeMenu::Frame()
             g_keyboardInput->ClearKeys();
             g_leftButtonPressed = 0;
             g_rightButtonPressed = 0;
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             if (m_items[0]->Contains(*g_mouseInput->GetPosition()) && m_selected != 0) {
                 m_selected = 0;
                 m_game->Play(0);
             }
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             if (m_items[1]->Contains(*g_mouseInput->GetPosition()) && m_selected != 1) {
                 m_selected = 1;
                 m_game->Play(0);
             }
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             if (m_items[2]->Contains(*g_mouseInput->GetPosition()) && m_selected != 2) {
                 m_selected = 2;
                 m_game->Play(0);
@@ -188,58 +172,48 @@ int GameModeMenu::Frame()
                            (m_items[m_selected]->GetBottomRight().y - m_items[m_selected]->GetTopLeft().y) * 0.5f);
             SetCursorPos((int)(cx * sx), (int)(cy * sy));
         }
-        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
         if (m_items[0]->Contains(*g_mouseInput->GetPosition()) && m_selected != 0) {
             m_selected = 0;
             m_game->Play(0);
         }
-        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
         if (m_items[1]->Contains(*g_mouseInput->GetPosition()) && m_selected != 1) {
             m_selected = 1;
             m_game->Play(0);
         }
-        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
         if (m_items[2]->Contains(*g_mouseInput->GetPosition()) && m_selected != 2) {
             m_selected = 2;
             m_game->Play(0);
         }
         if (g_race.arcadeMode == 0) {
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             if (m_items[3]->Contains(*g_mouseInput->GetPosition()) && m_selected != 3) {
                 m_selected = 3;
                 m_game->Play(0);
             }
         }
-        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
         if (m_items[4]->Contains(*g_mouseInput->GetPosition()) && m_selected != 4) {
             m_selected = 4;
             m_game->Play(0);
         }
         if (g_leftButtonPressed) {
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             if (m_items[4]->Contains(*g_mouseInput->GetPosition())) {
                 done = 1;
                 continue;
             }
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             if (m_items[0]->Contains(*g_mouseInput->GetPosition())) {
                 m_game->Play(1);
                 clicked = 1;
                 continue;
             }
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             if (m_items[1]->Contains(*g_mouseInput->GetPosition())) {
                 m_game->Play(1);
                 clicked = 1;
                 continue;
             }
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             if (m_items[2]->Contains(*g_mouseInput->GetPosition())) {
                 m_game->Play(1);
                 clicked = 1;
                 continue;
             }
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             if (m_items[3]->Contains(*g_mouseInput->GetPosition())) {
                 m_game->Play(1);
                 clicked = 1;
@@ -277,7 +251,6 @@ int GameModeMenu::Frame()
                 }
             }
             g_game->DrawMenuFrame(1, g_race.arcadeMode ? 3 : 4, 1, 1, 1, -1.0f);
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             DrawCursor(*g_mouseInput->GetPosition());
             g_renderDevice->EndScene();
             g_renderDevice->Present();
@@ -297,7 +270,6 @@ int GameModeMenu::Frame()
 /* FUNCTION: RALLYTROPHY 0x4270c0 */
 // Exact 1286-byte match / 67 relocations. Five insertions use explicit helper boundaries.
 // Local comparison and call audit: docs/analysis/game-mode-layout.md.
-// 2026-12-24 (iteration 336): real std::string, std::vector push_back and UIRect (include/hit_rects.h). Previous lines: commit f36ec135.
 void GameModeMenu::LoadLayout()
 {
     Config config;
@@ -318,10 +290,10 @@ void GameModeMenu::LoadLayout()
 // FUNCTION: RALLYTROPHY 0x4275f0
 // SYMBOL: _$E32
 
-// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
-// 2026-12-24 (iteration 343): GameScreen2DD4::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).
+// Empty or one-line members the linker folded with an identical function of another class.
+// GameScreen2DD4::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).
 
-// The linker folded this copy with RaceOptionsMenu::Release 0x43ff80 (2026-12-24, iteration 340).
+// The linker folded this copy with RaceOptionsMenu::Release 0x43ff80.
 void GameModeMenu::Release()
 {
     if (m_state) {

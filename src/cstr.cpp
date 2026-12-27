@@ -1,5 +1,4 @@
-// CStr (0x4bc8b0..0x4bc930). 2026-12-14 (iteration 173): split from the former unk_4bc680.cpp: own TU, segment 0x4bc8a1..0x4bc960 (pair 0x4bc940).
-// Formerly src/unk_4bc8b0.cpp.
+// CStr (0x4bc8b0..0x4bc930): own TU, segment 0x4bc8a1..0x4bc960 (pair 0x4bc940).
 #include <string.h>
 #include <stdlib.h>
 #include "draw_queue_includes.h"
@@ -31,5 +30,5 @@ const char* CStr::Get()
     return p ? p : "NULL";
 }
 
-// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
+// Empty or one-line members the linker folded with an identical function of another class.
 CStr::CStr() : p(0) {}

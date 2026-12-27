@@ -1,11 +1,7 @@
 // Game (0x4303e0-0x437e9f): the front-end/game singleton at DAT_0056b0c8. Map: analysis/range-4303e0.md; class in
 // include/game.h.
-// Formerly src/unk_4303e0.cpp.
 // Work groups: G1 (lifecycle, menu label ctor/dtor, module-end stubs; prefix G1_), G2..G17 (see the map).
-// #define GAME_FULL_LAYOUT                // the full Game class of game.h replaces rallytrophy.h's
-// 2026-12-15 (iteration 200): the define above is gone with rallytrophy.h's opaque Game; include/unk_4303e0.h is the one Game.
-// 2026-12-15 (iteration 225): the full T_56b0b4 (0x497010 Refresh / 0x497060 Unacquire), included before rallytrophy.h like src/unk_495640.cpp.
-// 2026-12-18 (iteration 269): T_56b0b4 is now named ControllerInput (the DirectInput 8 game-controller manager).
+// controller_input.h: the full ControllerInput (Refresh 0x497010, Unacquire 0x497060), included before rallytrophy.h.
 #include "controller_input.h"
 #include "debug_log.h"
 #include <string>
@@ -26,8 +22,8 @@
 #include "track_select_menu.h"
 #include "car.h"
 #include "sound.h"
-// 2026-12-24 (iteration 345): the classes from here on are outside the precompiled part: MenuLabel::MenuLabel 0x430700 stands behind the first
-// function that needs it, as in the original, not behind the ctype guard.
+// The classes from here on are outside the precompiled part: MenuLabel::MenuLabel 0x430700 stands behind the first function that needs it, as in the original,
+// not behind the ctype guard.
 #pragma hdrstop
 #include "game.h"
 #include "bink_video.h"
@@ -35,7 +31,6 @@
 #include "config_type.h"
 #include "game_options.h"
 
-// 2026-12-25 (iteration 358): private to this file; was in include/game.h. Previous lines: commit 0f928b69.
 // One menu music set (0x10 bytes, table at 0x4f7ae8): the tracks are played in turn.
 struct MusicSet {
     int count;                         // 0x00: number of tracks in use
@@ -60,7 +55,7 @@ typedef char G1_namesChk[offsetof(Game, sfx) == 0x139490 ? 1 : -1];
 // FUNCTION: RALLYTROPHY 0x4303e0
 Game::Game()
 {
-    models.grouped = 1;               // 2026-12-15 (iteration 239): was models.flag0 (ModelCacheState::grouped)
+    models.grouped = 1;
     selection = 0;
     screensActive = 0;
     bigText = 0;
@@ -78,7 +73,7 @@ Game::Game()
     background = 0;
     video = 0;
     cursorWidth = cursorHeight = 24.0f;
-    g_game = this;                // 2026-12-15 (iteration 241): was `DAT_0056b0c8 = (GameView*)this;`
+    g_game = this;
     musicSet = 0;
     nextMusicSet = 0;
     fadeState = 2;
@@ -121,15 +116,11 @@ void Game::SaveHighscores()
 
 // ---- Group G2 ----
 
-// Private layout view used only by this source group; rallytrophy.h owns Game's declaration.
-// 2026-12-24 (iteration 348): the prototypes of StartMusic, StopMusic, ReleaseMenus and the WrappedGlyphFont constructor and destructor as free functions are gone. Previous form: commit 2a3bc3cb.
-// 2026-12-24 (iteration 345): the definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
-// from the last to the first. Previous lines: commit e4b59d99.
+// Defined without initialiser in the original's order: with a precompiled header the compiler lays them out from the last to the first.
 int g_demoIndex;  // 0x508be0
 int g_startDemo;  // 0x508bdc
 extern float g_cpuGapsNovice, g_cpuGapsIntermediate, g_cpuGapsExpert, g_resetTimeAir, g_resetTimeJam, g_resetTimeOutOfTrack, g_resetTimeIllegal1, g_resetTimeIllegal2;  // 0x50150c, 0x501510, 0x501514, 0x501518, 0x50151c, 0x501520, 0x501524, 0x501528
 extern ConfigKey g_gameIniKeys[12];
-// 2026-12-24 (iteration 342): the fun_00... declarations (and their linker aliases) that nothing used are gone. Previous lines: commit 1c250117.
 
 // FUNCTION: RALLYTROPHY 0x4309d0
 // while(1){if(DAT_0057b9f4) goto cleanup;..} loop with the audio tail written out in each of cases 0-2 (no goto).
@@ -138,7 +129,6 @@ void Game::Run() {
     Config config;
     config.Define(g_gameIniKeys, 12);
     config.Load("data/settings/game.ini", true, false, 0);
-    // 2026-12-16 (iteration 246): was `screen59e4.numCars = ...` (GameScreen59E4 is StageScreen, numCars = count 0x23c)
     carSelect.count = config.GetInt("NumberOfCars");
     trackSelect.rallyCount = config.GetInt("NumberOfTracks");
     torqueMultiplier = config.GetFloat("TorqueMultiplier");
@@ -175,7 +165,6 @@ void Game::Run() {
                 break;
             case 1:
                 g_race.relayRace = 0; SaveProgressFile("data/options.cfg"); g_race.arcadeMode = 1; g_race.damageEnabled = 0; g_race.dataCorrupted = 0;
-                // 2026-12-18 (iteration 269): was FUN_00433bc0() (previous text: commit 403cd46).
                 RunArcade();
                 textures1.Clear();
                 textures2.Clear();
@@ -209,21 +198,16 @@ G2_cleanup:
 // in parallel; only fields touched by this group are named here.
 extern RenderDevice* g_renderDevice;  // 0x56b0ac
 
-// TextRenderer allocation layout (constructor at 0x4a9520).
-// 2026-12-15 (iteration 231): GameFont retired; the fonts are WrappedGlyphFont (include/unk_4acd60.h, ctor 0x4a9520, 0x150 bytes).
-
 // FUNCTION: RALLYTROPHY 0x430cf0
-// 2026-12-15 (iteration 219, EH findings C): tools/ehcheck.py: the original's FuncInfo has maxState 11 (states 0-4 = the five `new` expressions with operator delete cleanups,
-// states 5-10 with no cleanup and no state store in the code) against 5 here. Whatever allocated the six dead states left no code; any declaration that reproduces them
-// would be a phantom, so the function stays as it is (code exact, EH table short).
-// 2026-12-15 (iteration 231, rung 0b): cause found. In the whole binary only this function and Config::Validate 0x4079c0 have no-cleanup unwind entries outside try blocks. VC6 makes exactly that from EH constructs in code it removes as dead: in a scratch compile `if (0) { G = new T(1); }` (T with an out-of-line ctor) or a `new` after a `return` gives one entry, parent = the enclosing state, no action, no state store; a dead call with a std::string temporary does too. Probe here: an `if (0)` block after the `if (!bigText)` block with six `new WrappedGlyphFont(...)` gives maxState 11, the original's parents, all bytes exact (ehcheck identical). Not landed: what the six dead statements were is unknown (no extra font name in the exe; only five font pointers), and invented dead code is not source. GameFont retired for the real WrappedGlyphFont (same bytes, its phantom ctor row is gone); the (TextRenderer*) casts stay until Game's five font members are typed WrappedGlyphFont* (include/unk_4303e0.h).
-// 2026-12-15 (iteration 235): the casts are gone: Game's five font members are WrappedGlyphFont* (TextRenderer was the same class).
-// 2026-12-24 (iteration 337): the 1.00 build has the same code here (0x42ee90) and maxState 5, exactly this source: the six dead states came with 1.01. They are numbered by
-// text position, so the six dead `new` stand after the five live ones, each at function level (parent -1). A literal used only in dead code is not written to the object file, so
-// the missing font names in the exe prove nothing. 16 live constructs tried: only an empty `try` leaves such states (two each), and it changes the code (438 or 442 bytes).
-// 2026-12-25 (iteration 355): about 80 more forms, among them value classes with an empty (also __forceinline) constructor and destructor as arguments, temporaries, copies and
-// unused locals, and inline helpers that make the font: a state without cleanup came only from an EH construct in code that can never run, or from an empty `try`. Three dead `try` blocks
-// give six such states too, but move the frame slot in all five cleanups (-0x14 against -0x10). In the linked program these 48 bytes (0x4e7a98) are what .rdata is short of.
+// The original's unwind table has maxState 11 (states 0-4 are the five `new` expressions, 5-10 have no cleanup and no state store in the code) against 5
+// here, so its EH table is not reproduced (the code is exact). In the whole binary only this function and Config::Validate 0x4079c0 have no-cleanup unwind
+// entries outside try blocks. VC6 makes such entries from EH constructs in code it removes as dead: in a scratch compile `if (0) { G = new T(1); }` (T with an
+// out-of-line constructor) or a `new` after a `return` gives one entry, and an `if (0)` block with six `new WrappedGlyphFont(...)` after the `if (!bigText)`
+// block gives the original's maxState 11 and parents, all bytes exact. It is not in the source: what the six dead statements were is unknown (no extra font
+// name in the exe, but a literal used only in dead code is not written to the object file). The 1.00 build (0x42ee90) has maxState 5, exactly this source:
+// the dead states came with 1.01. Value classes with empty constructors and destructors as arguments or temporaries and inline helpers do not make such
+// states; an empty `try` does (two each) but changes the code, and three dead `try` blocks move the frame slot in all five cleanups. In the linked program
+// these 48 bytes (0x4e7a98) are what .rdata is short of.
 void Game::CreateTextRenderers()
 {
     if (!bigText) {
@@ -236,8 +220,6 @@ void Game::CreateTextRenderers()
 }
 
 // FUNCTION: RALLYTROPHY 0x430eb0
-// 2026-12-15 (iteration 235): the fonts are WrappedGlyphFont*, so `delete` calls ~WrappedGlyphFont 0x4a95d0 (was
-// `p = bigText; if (p) { FUN_004a95d0(p); ::operator delete(p); }` per font through a void* p).
 void Game::DeleteTextRenderers() {
     delete bigText;
     delete rankText;
@@ -293,7 +275,7 @@ void Game::BuildFrontEnd()
     float xs = g_renderDevice->GetWidth() * 0.0009765625f;
     screensActive = 1;
     float ys = g_renderDevice->GetHeight() * 0.0013020834f;
-    background = new LoadingScreen(g_renderDevice, "data/menu/ImageMainMenu.tga", 1, 1); // 2026-12-16 (iteration 246): was OverlayImage / SetGrid
+    background = new LoadingScreen(g_renderDevice, "data/menu/ImageMainMenu.tga", 1, 1);
     background->SetBlend(5, 6);
     lineMain = new Sprite("linemain");
     lineQuit = new Sprite("linequit");
@@ -407,14 +389,6 @@ void Game::BuildFrontEnd()
 
 // ---- Group G4 ----
 
-// A point whose copy constructor is out of line (0x424300), and the HUD rectangle taking it by value (0x4390a0).
-// 2026-12-15 (iteration 203): G4_Point is HudPointOut in include/hud_prims.h.
-// 2026-12-15 (iteration 203): G4_Rect is HudRectNew in include/hud_prims.h.
-
-// std::string::assign(const char*) as the original expands it: _Grow inline with max_size() and _Tidy() as calls,
-// _Eos expanded. The view has the layout of std::string (allocator, _Ptr, _Len, _Res).
-// 2026-12-24 (iteration 336): G4_Str is a real std::string now. Previous lines: commit f36ec135.
-
 char g_highscoresFile[] = "data/highscores/highscores.hs";  // 0x4f75f0
 char g_unusedText[] = " N";                                  // 0x4f7610: nothing reads it
 ConfigKey g_mainMenuKeys[14] = {   // 0x4f7618
@@ -433,7 +407,6 @@ ConfigKey g_mainMenuKeys[14] = {   // 0x4f7618
     { "QuitText_UpperLeft", CONFIG_VECTOR2 },
     { "QuitText_LowerRight", CONFIG_VECTOR2 },
 };
-// 2026-12-24 (iteration 345): the data in the order of the original. Previous place: commit 2ab26e6c.
 // game.ini keys (0x4f7688)
 ConfigKey g_gameIniKeys[12] = {
     { "NumberOfCars", CONFIG_INT },        { "NumberOfTracks", CONFIG_INT },       { "TorqueMultiplier", CONFIG_FLOAT },
@@ -592,7 +565,7 @@ int g_opponentCarModels[3][5] = {   // 0x4f7bc8
     { 3, 9, 15, 17, 13 },
     { 21, 19, 17, 11, 13 },
 };
-// 2026-12-24 (iteration 345): a structure per rally (the table is aligned to 8 in the original, an array of int is not). Previous line: commit 2ab26e6c.
+// A structure per rally (the table is aligned to 8 in the original, an array of int is not).
 struct ArcadeRallyTyres { int leg[2]; };
 ArcadeRallyTyres g_arcadeTyreDynamics[5] = {   // 0x4f7c08
     { 1, 1 },
@@ -843,11 +816,8 @@ void Game::CreateUiResources()
 
 // ---- Group G5 ----
 
-// 2026-12-24 (iteration 343): G5_Releaseable is retired (nothing uses it). Previous lines: commit 8124cf5a.
-
 // FUNCTION: RALLYTROPHY 0x4327d0
 // Frees the menu sprites and hit rectangles, stops and releases the four menu sounds, then unloads the screens.
-// 2026-12-24 (iteration 348): was the free extern "C" __fastcall ReleaseMenus(Game*). Previous form: commit 2a3bc3cb.
 void Game::ReleaseMenus()
 {
     if (menuItems) delete menuItems->texture;
@@ -881,7 +851,6 @@ void Game::ReleaseMenus()
 }
 
 // FUNCTION: RALLYTROPHY 0x4329e0
-// 2026-12-16 (iteration 248): was `HudPoint* MenuGame::GetScale()` through `Game* g = (Game*)this;` (MenuGame is Game).
 Vec2* Game::GetScale()
 {
     scale.x = 1.0f;
@@ -890,12 +859,9 @@ Vec2* Game::GetScale()
 }
 
 // FUNCTION: RALLYTROPHY 0x432a00
-// 2026-12-15 (iteration 241): was `void* GameView::GetMenuItems() { return ((Game*)this)->menuItems; }` (GameView is this class).
-// 2026-12-19 (iteration 277): returns the Sprite (previous line `void* Game::GetMenuItems() { return menuItems; }`: commit f85f30c).
 Sprite* Game::GetMenuItems() { return menuItems; }
 
 // FUNCTION: RALLYTROPHY 0x432a10
-// 2026-12-16 (iteration 248): was `void MenuGame::UpdateVideo()` through `Game* g = (Game*)this;`.
 void Game::UpdateVideo()
 {
     if (videoFinished == 0 && video != 0 && video->Update() == -1)
@@ -903,14 +869,12 @@ void Game::UpdateVideo()
 }
 
 // FUNCTION: RALLYTROPHY 0x432a40
-// 2026-12-16 (iteration 248): was `void MenuGame::RenderVideo()` with `BinkVideo* video = ((Game*)this)->video;`.
 void Game::RenderVideo()
 {
     if (video) video->Render(g_renderDevice);
 }
 
 // FUNCTION: RALLYTROPHY 0x432a60
-// fakematch (resolved 2026-12-24, iteration 338): the volatile parameter is not needed when the reads are not named first. Previous lines: commit 4b5812f9.
 void Game::DrawVideo(int flag)
 {
     int a = 2, b = 1;
@@ -921,12 +885,10 @@ void Game::DrawVideo(int flag)
     background->SetBlend(a, b);
     background->Draw(g_renderDevice, 0);
 }
-// 2026-12-16 (iteration 248): defined on Game (MenuGame is Game).
 
 // FUNCTION: RALLYTROPHY 0x432aa0
 // History: analysis/history/game.md
-// 2026-12-15 (iteration 241): was `void __fastcall G5_beginFrame(GameView* self)` (fields through `Game* g = (Game*)self;`): a Game member,
-// called with the Game in ecx (the extern "C" FUN_00432aa0 stand-in). Starts the menu music: set 0, track 0, volume 0.
+// Starts the menu music: set 0, track 0, volume 0.
 void Game::StartMusic()
 {
     int zero = 0;
@@ -943,7 +905,6 @@ void Game::StartMusic()
 }
 
 // FUNCTION: RALLYTROPHY 0x432b00
-// 2026-12-15 (iteration 240): was `void __fastcall G5_endFrame(GameView* self)` (fields through `((Game*)self)->`): a Game member.
 // Closes the menu music stream; no set is playing or queued afterwards.
 void Game::StopMusic()
 {
@@ -957,7 +918,6 @@ void Game::StopMusic()
 // original: FUN_00432b30
 // Switches the menu music to set `mode`; with `value` set and music already playing it fades out first.
 // FUNCTION: RALLYTROPHY 0x432b30
-// 2026-12-15 (iteration 241): was `void GameView::SwitchMusic(int mode, int value)` with `Game* g = (Game*)this;` (GameView is this class).
 void Game::SwitchMusic(int mode, int value)
 {
     if (musicSet != -1 && value) {
@@ -982,8 +942,6 @@ void Game::SwitchMusic(int mode, int value)
 
 // FUNCTION: RALLYTROPHY 0x432c00
 // Per-frame: runs the music crossfade (500 ms out, then 500 ms in) and applies the music and effect volumes.
-// 2026-12-15 (iteration 241): was `void MenuGame::Update()` with `Game* g = (Game*)this;`: defined on the real class (MenuGame::Update and
-// GameView::FUN_00432c00 declared it on the views).
 void Game::Update()
 {
     int fade = 127;  // reused for the stream volume, then the effects volume
@@ -1044,8 +1002,6 @@ void Game::Update()
 
 // ---- Group G6 ----
 
-// 2026-12-24 (iteration 343): G6_RectLookup was std::vector<UIRect*> (operator[] 0x4242f0). Previous lines: commit 8124cf5a.
-
 // FUNCTION: RALLYTROPHY 0x432e10
 // History: analysis/history/game.md
 int Game::RunMainMenu()
@@ -1090,7 +1046,6 @@ int Game::RunMainMenu()
             g_rightButtonPressed = 0;
             timeGetTime();
             for (i = 0; i < 7; ++i) {
-                // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
                 if (rects[i]->Contains(*g_mouseInput->GetPosition()))
                     selection = i;
             }
@@ -1136,7 +1091,6 @@ int Game::RunMainMenu()
 
         for (i = 0; i < 7; ++i) {
             if (selection != i &&
-                // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
                 rects[i]->Contains(*g_mouseInput->GetPosition())) {
                 selection = i;
                 soundMove.Play();
@@ -1161,98 +1115,20 @@ int Game::RunMainMenu()
 
 // ---- Group G7 ----
 
-// Embedded screens whose modules are not reconstructed yet (size-correct placeholders).
-// 2026-12-15 (iteration 204): G7_Screen11A4/24FC/2DD4/59E4 and GameG7 are gone: Game::StartRace (include/unk_4303e0.h) uses the real screens.
-// class G7_Screen11A4 {                 // 0x1d4 bytes at +0x11a4 (ctor 0x427630, dtor 0x427a70)
-// public:
-//     G7_Screen11A4();
-//     ~G7_Screen11A4();
-//     int Run(MenuGame* game);           // 0x427b40: -1 back, 3 continue (career), 4 ...
-//     BYTE unk0[0x1d4];
-// };
-// class G7_Screen24FC {                 // 0x4e8 bytes at +0x24fc (ctor 0x42e930, dtor 0x42e9c0)
-// public:
-//     G7_Screen24FC();
-//     ~G7_Screen24FC();
-//     int Run(MenuGame* game);           // 0x42ec40: -1 back
-//     BYTE unk0[0x4e8];
-// };
-// class G7_Screen2DD4 {                 // 0x20 bytes at +0x2dd4 (ctor 0x4266c0, dtor 0x426700)
-// public:
-//     G7_Screen2DD4();
-//     ~G7_Screen2DD4();
-//     int Run(MenuGame* game);           // 0x426770: race mode (stored in DAT_00501464), -1 quit
-//     BYTE unk0[0x20];
-// };
-// class G7_Screen59E4 {                 // 0x24c bytes at +0x59e4 (ctor 0x4205e0, dtor 0x420730): car selection
-// public:
-//     G7_Screen59E4();
-//     ~G7_Screen59E4();
-//     int Run(MenuGame* game, int player, int unused); // 0x421e30: -1 back
-//     BYTE unk0[0x124];
-//     int unk124;                        // 0x124: selected entry
-//     BYTE unk128[4];
-//     int unk12c[0x20][2];               // 0x12c: (car class, ...) per entry
-//     int unk22c;                        // 0x22c
-//     BYTE unk230[0x24c - 0x230];
-//     int SelectedClass() { return unk12c[unk124][0]; }
-//     int SelectedValue() { return unk22c; }
-// };
-//
-// class GameG7 {
-// public:
-//     void BuildFrontEnd();               // 0x430f60: build the UI resources
-//     void ReleaseFrontEnd();               // 0x431c50: release the UI resources
-//     void FUN_00432b00();               // 0x432b00
-//     void SwitchMusic(int a, int b);   // 0x432b30
-//     int StartRace();                   // 0x433220
-//     void PlayVictoryVideo();           // 0x452530 (never reads this)
-//     void ShowCountryVideo(int n);      // 0x4526e0
-//
-//     BYTE unk0[4];
-//     ServiceMenu service;               // 0x4
-//     G7_Screen11A4 screen11a4;         // 0x11a4
-//     BYTE unk1378[0x14cc - 0x1378];     // 0x1378: Screen1378
-//     PlayerNameMenu nameMenu;           // 0x14cc
-//     BYTE unk1e9c[0x24fc - 0x1e9c];     // 0x1e9c: screen (ctor 0x42c2b0), SlotMenu at 0x2008
-//     G7_Screen24FC screen24fc;         // 0x24fc
-//     BYTE unk29e4[0x2dcc - 0x29e4];     // 0x29e4: ReplayMenu
-//     SlotStore* slots;                  // 0x2dcc
-//     void* unk2dd0;                     // 0x2dd0
-//     G7_Screen2DD4 screen2dd4;         // 0x2dd4
-//     BYTE unk2df4[0x3aec - 0x2df4];     // 0x2df4: MenuManager
-//     TrackSelectMenu trackSelect;       // 0x3aec
-//     G7_Screen59E4 screen59e4;         // 0x59e4
-//     BYTE unk5c30[0x139080 - 0x5c30];   // 0x5c30: RecordTable, 0x139074 remote RecordTable*
-//     RaceSession session;               // 0x139080
-// };
-//
 extern int g_carsCreated;               // number of cars created so far [0x508f60]
 
-// Members called with this in ecx whose declarations elsewhere say otherwise.
-// 2026-12-15 (iteration 240): G7_RaceMode is retired: 0x48e800 is RaceMode::GetTyreDynamicsId (include/unk_481390.h).
-// 2026-12-15 (iteration 239): G7_SlotStore is retired: LoadRelay / SaveRelay are SaveGame members (include/unk_44d260.h).
-// 2026-12-24 (iteration 344): G7_Player is retired: Player has the three setters itself. Previous lines: commit fe3d8011.
-// The victory video is the free function PlayVictoryVideo() (front_end_videos.cpp, 0x452530) but the original calls it with
-// the Game in ecx (this is never read).
-// 2026-12-15 (iteration 240): it is Game::PlayVictoryVideo (include/unk_4303e0.h, defined in unk_452530.cpp).
-// 2026-12-24 (iteration 345): G7_Session is gone: EmptyStub is a RaceSession member (defined at the end of this file). Previous lines: commit 21096e23.
-
-// 2026-12-23 (iteration 321): the menu's choice read through accessors (header wish: TrackSelectMenu members). A value from an accessor is a register
-// web of its own: StartRace needs it for the stage (its one-use local `picked` is retired), RunArcade for the rally.
+// The menu's choice read through accessors: a value from an accessor is a register web of its own, which StartRace needs for the stage and
+// RunArcade for the rally.
 // fakematch: 2026-12-25 (iteration 363, untagged until now): the two accessors are ours; with the member curStage StartRace is 2452 bytes long instead of 2435, with curRally 1096 bytes of RunArcade differ.
 static inline int SelectedRally(const TrackSelectMenu& tracks) { return tracks.curRally; }
 static inline int SelectedStage(const TrackSelectMenu& tracks) { return tracks.curStage; }
-// 2026-12-24 (iteration 344): the tyres of a leg (0 or 1) of an arcade rally (1 to 5); inferred from the register its value has in RunArcade. Previous lines: commit fe3d8011.
+// The tyres of a leg (0 or 1) of an arcade rally (1 to 5); inferred from the register its value has in RunArcade.
 // fakematch: 2026-12-25 (iteration 363, untagged until now): ours and used once; the table read written out gives 12 differing bytes in RunArcade.
 static inline int ArcadeTyres(int rally, int leg) { return g_arcadeTyreDynamics[rally - 1].leg[leg]; }
 
 // FUNCTION: RALLYTROPHY 0x433220
-// Matches with: case 0 sets state, then limit from `r != 0` in its own if/else; the selection read through the
-// screen's SelectedClass/SelectedValue accessors; saved stages/first stored after the player loops; the car local
-// before service.Run and the split SaveRelay test; plus two fakematch pieces (the case-4 `picked` local and the
-// G7_Player setters).
-// 2026-12-23 (iteration 321): the case-4 `picked` local is gone (SelectedStage). Previous line: commit 2339871e.
+// Matches with: case 0 sets state, then limit from `r != 0` in its own if/else; the selection read through accessors of the screen; saved
+// stages/first stored after the player loops; the car local before service.Run and the split SaveRelay test.
 // History: analysis/history/game.md
 // Front-end race start: runs the mode / career / name / car / track screens as a state machine, creates the
 // players and runs every stage of the selected rallies (service area before each pair of stages).
@@ -1323,7 +1199,6 @@ int Game::StartRace()
         case 3: {
             int i;
             for (i = 0; i < g_options.playerCount;) {
-                // 2026-12-16 (iteration 246): was `screen59e4.Run(...)` (StageScreen::Start 0x421e30)
                 if (carSelect.Run(this, i, 0) == -1) {
                     if (i == 0) {
                         state = 2;
@@ -1331,7 +1206,6 @@ int Game::StartRace()
                     }
                     i--;
                 } else {
-                    // 2026-12-16 (iteration 246): was `screen59e4.SelectedClass()` / `SelectedValue()` (entries[selected].carClass / value)
                     carModel[i] = carSelect.SelectedCar();
                     automaticGears[i] = carSelect.SelectedAutomaticGears();
                     i++;
@@ -1549,86 +1423,23 @@ int Game::StartRace()
 
 // ---- Group G8 ----
 
-// 2026-12-15 (iteration 204): Screen11A4/24FC/2DD4, CareerData, G8_Session and GameG8 are gone: Game::FUN_00433bc0 uses the real screens (CareerData is GameScreen59E4).
-// class GameG8;
-//
-// Embedded screens whose modules are not reconstructed yet (size-correct placeholders).
-// class Screen11A4 {                     // +0x11a4, ctor 0x427630, 0x1d4 bytes
-// public:
-//     int FUN_00427b40(GameG8* game);      // 0x427b40
-//     BYTE unk0[0x1d4];
-// };
-// class Screen24FC {                     // +0x24fc, ctor 0x42e930, 0x4e8 bytes
-// public:
-//     int FUN_0042ec40(GameG8* game);      // 0x42ec40
-//     BYTE unk0[0x4e8];
-// };
-// class Screen2DD4 {                     // +0x2dd4, ctor 0x4266c0, 0x20 bytes
-// public:
-//     int FUN_00426770(GameG8* game);      // 0x426770
-//     BYTE unk0[0x20];
-// };
-// +0x59e4, ctor 0x4205e0 (0x22c bytes; the dword at game+0x5c10 follows)
-// class CareerData {
-// public:
-//     int FUN_00421e30(GameG8* game, int a, int b); // 0x421e30
-//     BYTE unk0[0x124];
-//     int unk124;                        // 0x124: selected entry
-//     BYTE unk128[4];
-//     struct { int a; int b; } entries[32]; // 0x12c
-//     int unk22c;                        // 0x22c (game+0x5c10)
-//     int SelectedClass() { return entries[unk124].a; }
-//     int SelectedValue() { return unk22c; }
-// };
-// The race session object at +0x139080 with the empty function 0x48e660.
-// class G8_Session : public RaceSession {
-// public:
-//     void FUN_0048e660();               // 0x48e660 (empty)
-// };
-//
-// class GameG8 {
-// public:
-//     int FUN_00433bc0();                // 0x433bc0
-//     void BuildFrontEnd();               // 0x430f60
-//     void ReleaseFrontEnd();               // 0x431c50
-//     void FUN_00432b00();               // 0x432b00
-//     void SwitchMusic(int a, int b);   // 0x432b30
-//     void ShowCountryVideo(int n);      // 0x4526e0
-//     void PlayVictory();                // 0x452530 (this unused)
-//
-//     BYTE unk0[4];
-//     ServiceMenu service;               // 0x0004
-//     Screen11A4 screen11a4;             // 0x11a4
-//     BYTE unk1378[0x14cc - 0x1378];
-//     PlayerNameMenu names;              // 0x14cc
-//     BYTE unk1e9c[0x24fc - 0x1e9c];
-//     Screen24FC screen24fc;             // 0x24fc
-//     BYTE unk29e4[0x2dd4 - 0x29e4];
-//     Screen2DD4 net;                    // 0x2dd4
-//     BYTE unk2df4[0x3aec - 0x2df4];
-//     TrackSelectMenu trackSelect;       // 0x3aec
-//     CareerData career;                 // 0x59e4
-//     BYTE unk5c14[0x139080 - 0x5c14];
-//     G8_Session session;                // 0x139080
-// };
-//
 extern int g_carsCreated;  // 0x508f60
 
 // FUNCTION: RALLYTROPHY 0x433bc0
-// 2026-12-23 (iteration 321): EXACT (1091 -> 0). Previous lines: commit 2339871e. What did it, each step from the register trace:
-// 1. Case 3 sets `state = 4` first and reads the choice through SelectedCar() / SelectedPair(), as StartRace does: state is then live while the
-//    screen's address is held, so the address takes ebx, the zero is reloaded on the back edge and the state loop has the original's shape.
-// 2. `this` (priority 320, then 336) has to outrank r2 (336; a tie goes to r2). One more web in a block with `this` does it: SelectedRally().
-// 3. The four exits are `return -1;` as in StartRace, not `goto done`. The first predecessor of the final block decides which split region the
-//    state loop belongs to; with the gotos every definition of rally there was stored to memory at once, now the loop keeps rally in ebp.
-// 4. Scratch rotor: the opponents through the G7_Player setters; first, leg and tyres as values of their own.
+// What makes it match:
+// - Case 3 sets `state = 4` first and reads the choice through SelectedCar() / SelectedPair(), as StartRace does: state is then live while the screen's
+//   address is held, so the address takes ebx, the zero is reloaded on the back edge and the state loop has the original's shape.
+// - `this` has to outrank r2 (a tie goes to r2): SelectedRally() adds one web in a block with `this`.
+// - The four exits are `return -1;` as in StartRace, not `goto done`: with the gotos every definition of rally was stored to memory at once, now the state
+//   loop keeps rally in ebp.
+// - The opponents go through Player's setters; first, leg and tyres are values of their own.
 // The two-dimensional opponent and tyre tables are for reading only (no byte depends on them).
-// 2026-12-18 (iteration 269): renamed FUN_00433bc0 -> RunArcade (previous line `int Game::FUN_00433bc0()`: commit 403cd46). Evidence: Game::Run calls it
-// for main menu entry 1 after setting DAT_00501458 = 1 / DAT_0050145c = 0; DAT_00501458 is the arcade flag (TrackSelectMenu::LoadRallyData shows
-// record->arcadeTime instead of record->time when it is set; SaveGame::SaveSlot writes savegame/arcade<slot>.SAV for it) and DAT_0050145c the damage
-// switch (off here). The body races the player against five AI cars (data/AI/ai1.ini, names / icons / classes from the per-rally opponent tables
-// DAT_004f7c30 / DAT_004f7bc8) over each rally's arcade stages (TrackSelectMenu::rally[].firstArcade / numArcade, GetArcadeStageCount) and on a
-// resumed save unlocks the arcade stages (DAT_005014b0) and rallies (DAT_0050149c) reached. StartRace 0x433220 is entry 0, the rally mode.
+// Game::Run calls RunArcade for main menu entry 1 after setting DAT_00501458 = 1 / DAT_0050145c = 0; DAT_00501458 is the arcade flag
+// (TrackSelectMenu::LoadRallyData shows record->arcadeTime instead of record->time when it is set; SaveGame::SaveSlot writes savegame/arcade<slot>.SAV for
+// it) and DAT_0050145c the damage switch (off here). The body races the player against five AI cars (data/AI/ai1.ini, names / icons / classes from the
+// per-rally opponent tables DAT_004f7c30 / DAT_004f7bc8) over each rally's arcade stages (TrackSelectMenu::rally[].firstArcade / numArcade,
+// GetArcadeStageCount) and on a resumed save unlocks the arcade stages (DAT_005014b0) and rallies (DAT_0050149c) reached. StartRace 0x433220 is entry 0,
+// the rally mode.
 // History: analysis/history/game.md
 int Game::RunArcade()
 {
@@ -1682,11 +1493,9 @@ int Game::RunArcade()
             break;
         }
         case 3:
-            // 2026-12-16 (iteration 246): was `screen59e4.Run(...)` (StageScreen::Start 0x421e30)
             if (carSelect.Run(this, 0, 0) == -1) {
                 state = 0;
             } else {
-                // 2026-12-16 (iteration 246): was `screen59e4.SelectedClass()` / `SelectedValue()` (entries[selected].carClass / value)
                 state = 4;
                 carModel = carSelect.SelectedCar();
                 automaticGears = carSelect.SelectedAutomaticGears();
@@ -1860,79 +1669,6 @@ int Game::RunArcade()
 
 // ---- Group G9 ----
 
-// The screens whose modules are not reconstructed: size-correct placeholders (ctor/dtor + the methods called here).
-// 2026-12-15 (iteration 204): Screen1E9C, StageData, SoundObject20 and SoundObject3C are gone: Game::RunNetworkGame / RunHighscores use GameScreen1E9C, GameScreen59E4 and the FUN_004af120 / FUN_004adf50 calls Game::Run makes.
-// class Screen1E9C {                      // 0x42c2b0, dtor 0x42c380
-// public:
-//     int Run(MenuGame* game);            // 0x42c8c0
-// };
-// class StageData {                       // +0x59e4, ctor 0x4205e0, dtor 0x420730
-// public:
-//     int FUN_00421e30(MenuGame* game, int a, NetRace* net); // 0x421e30: -1 on back
-// };
-// class SoundObject20 {                   // +0x1393e4 / +0x139404, ctor 0x4aee00, dtor 0x4aee20
-// public:
-//     void FUN_004af120();
-// };
-// class SoundObject3C {                   // +0x139424, ctor 0x4ade40, dtor 0x4ade80
-// public:
-//     void FUN_004adf50();
-// };
-// The input object at DAT_0056b0b4 (include/controller_input.h has the full class; rallytrophy.h only an opaque one).
-// 2026-12-15 (iteration 225): G9_Input retired: Refresh / Unacquire are T_56b0b4's own (0x497010 / 0x497060).
-// class G9_Input {
-// public:
-//     void Refresh();                     // 0x497010
-//     void Unacquire();                   // 0x497060
-// };
-// The race session at Game+0x139080 (RaceSession): 0x48e660 is an empty method it is called with.
-// 2026-12-15 (iteration 204): G9_Session is G7_Session (one empty 0x48e660 view of RaceSession).
-// class G9_Session : public RaceSession {
-// public:
-//     void FUN_0048e660();
-// };
-// The network race as the setup code sees it: 0x48e800 is a thiscall that never reads this.
-// 2026-12-15 (iteration 240): G9_NetRace is retired: 0x48e800 is RaceMode::GetTyreDynamicsId, NetRace's base.
-// 2026-12-15 (iteration 204): G9_EmptyObject is gone: the video object is called as ((RaceMode*)video)->RaceMode::Lock() like Game::Run.
-// class G9_EmptyObject {                  // *(Game + 0x13910c)
-// public:
-//     void FUN_0048e660();
-// };
-//
-// 2026-12-15 (iteration 204): G9_Game is gone: RunNetworkGame, RunReplays, RunDemo, RunOptionsMenu and RunHighscores are Game members (include/unk_4303e0.h).
-// class G9_Game {
-// public:
-//     void CreateTextRenderers();                // 0x430cf0: create the text renderers
-//     void DeleteTextRenderers();                // 0x430eb0: release them
-//     void BuildFrontEnd();                // 0x430f60: build the UI resources and labels
-//     void ReleaseFrontEnd();                // 0x431c50: release them
-//     void CreateUiResources();                // 0x431f40
-//     void FUN_004327d0();                // 0x4327d0
-//     void FUN_00432aa0();                // 0x432aa0
-//     void FUN_00432b00();                // 0x432b00
-//     void SwitchMusic(int a, int b);    // 0x432b30
-//     int RunReplays();                 // 0x434a50: replay (attract) race from the front end
-//     int RunDemo();                 // 0x434ba0: demo ghost race
-//     int RunOptionsMenu();                 // 0x434dd0
-//     int RunHighscores();                 // 0x434df0
-//
-    // The screens and objects embedded in the full Game layout (game.h) under the views this group needs.
-//     Game* G() { return (Game*)this; }
-//     ServiceMenu* Service() { return &G()->service; }
-//     Screen1378* Lobby() { return &G()->lobby; }
-//     PlayerNameMenu* Names() { return &G()->playerName; }
-//     Screen1E9C* Screen1e9c() { return (Screen1E9C*)&G()->screen1e9c; }
-//     ReplayMenu* Replays() { return &G()->replays; }
-//     MenuManager* Menus() { return &G()->menu; }
-//     TrackSelectMenu* Tracks() { return &G()->trackSelect; }
-//     StageData* Stages() { return (StageData*)&G()->screen59e4; }
-//     RecordTable* Records() { return &G()->records; }
-//     G9_Session* Session() { return (G9_Session*)&G()->session; }
-//     SoundObject20* Sound1() { return (SoundObject20*)&G()->textures1; }
-//     SoundObject20* Sound2() { return (SoundObject20*)&G()->textures2; }
-//     SoundObject3C* Sound3() { return (SoundObject3C*)&G()->models; }
-// };
-//
 extern int g_carsCreated;  // 0x508f60
 
 // original: FUN_00434300 (thiscall; the alternative entry used when T_56b0b8::FUN_004853d0() is set)
@@ -1940,7 +1676,7 @@ extern int g_carsCreated;  // 0x508f60
 void Game::RunNetworkGame()
 {
     g_carsCreated = 0;
-    LoadingScreen* image = new LoadingScreen(g_renderDevice, "data/menu/loading0.tga", 0, 1); // 2026-12-16 (iteration 246): was OverlayImage
+    LoadingScreen* image = new LoadingScreen(g_renderDevice, "data/menu/loading0.tga", 0, 1);
     g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 0);
     g_renderDevice->SetDepthFunc(DEPTH_ALWAYS);
     g_renderDevice->BeginScene();
@@ -1957,7 +1693,6 @@ void Game::RunNetworkGame()
     Config config;
     config.Define(g_gameIniKeys, 12);
     config.Load("data/settings/game.ini", 1, 0, 0);
-    // 2026-12-16 (iteration 246): was `screen59e4.numCars = ...` (numCars = count 0x23c)
     carSelect.count = config.GetInt("NumberOfCars");
     trackSelect.rallyCount = config.GetInt("NumberOfTracks");
     torqueMultiplier = config.GetFloat("TorqueMultiplier");
@@ -2001,7 +1736,6 @@ void Game::RunNetworkGame()
                 }
                 break;
             case 1:
-                // 2026-12-16 (iteration 246): was `screen59e4.Run(...)` (StageScreen::Start 0x421e30)
                 if (carSelect.Run(this, 0, &net) == -1) {
                     state = 0;
                 } else {
@@ -2163,9 +1897,6 @@ int Game::RunReplays()
 
 // The two stores sit in an inline member in the original (writing them in the body schedules differently).
 
-// Same: an inline helper reproduces the original's store/argument scheduling.
-// 2026-12-24 (iteration 345): G9_PlayerSet and G9_RaceSet are gone: RunDemo uses the setters of Player and RaceMode. Previous lines: commit 21096e23.
-
 // original: FUN_00434ba0 (thiscall)
 // FUNCTION: RALLYTROPHY 0x434ba0
 int Game::RunDemo()
@@ -2222,21 +1953,12 @@ int Game::RunHighscores()
 
 // ---- Group G10 (draft GA) ----
 
-// 2026-12-15 (iteration 203): G10_Point is HudPointOut in include/hud_prims.h.
-// 2026-12-15 (iteration 203): G10_Rect is HudRectNew in include/hud_prims.h.
-// A std::string (same layout) whose _Grow (0x402980) and _Eos (0x402960) stay out of line, as in the original.
-// 2026-12-15 (iteration 203): G10_String is PinnedString in include/hud_prims.h.
-
-// 2026-12-24 (iteration 340): the linker alias of the retired G10_Point copy constructor is gone. Previous line: commit a8c87605.
-// VC6 vector layout with each call/inline boundary pinned to the target loader.
-// 2026-12-24 (iteration 336): G10_RectVector is retired: the real std::vector (include/hit_rects.h). Previous lines: commit f36ec135.
 #include "hit_rects.h"
 
 /* FUNCTION: RALLYTROPHY 0x434e00 */
-// Exact 1572-byte match / 81 relocations. G10_RectVector pins six insert calls and the final inline prefix copy.
+// Exact 1572-byte match / 81 relocations.
 // Local comparison and operand audit: docs/analysis/main-menu-layout.md.
 // original: FUN_00434e00 (thiscall; Game main-menu layout loader)
-// 2026-12-24 (iteration 336): real std::string, std::vector push_back and UIRect (include/hit_rects.h). Previous lines: commit f36ec135.
 void Game::LoadMainMenuLayout()
 {
     Config config;
@@ -2259,8 +1981,8 @@ void Game::LoadMainMenuLayout()
 // The shared empty constructor (every class with an empty ctor folds into it): returns this.
 // original: FUN_00490ad0
 // SYMBOL: ??0Vec2@@QAE@XZ
-// 2026-12-24 (iteration 343): Vec2's own inline constructor (was a free function EmptyConstructor). The out-of-line empty constructors (ReplayFiles, SaveGame) are the other
-// copy, 0x403c90: the linker does not fold the two kinds.
+// Vec2's own inline constructor. The out-of-line empty constructors (ReplayFiles, SaveGame) are the other copy, 0x403c90: the linker does not fold the
+// two kinds.
 
 // FUNCTION: RALLYTROPHY 0x435430
 // Draws the mouse cursor (sprite 0x1390d8, texture inset 0.01) at `p`; the point arrives by value (callee destroys it).
@@ -2283,7 +2005,6 @@ void Game::DrawCursor(Vec2 p)
     color.value = 0xffffffff;
 
     g_renderDevice->SetMaterial(mouseCursor);
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
 }
 
@@ -2305,7 +2026,6 @@ void Game::DrawMainLine(float x, float y)
     positions[1].x = positions[2].x = w + x;
     positions[2].y = positions[3].y = h + y;
     g_renderDevice->SetMaterial(lineMain);
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
 }
 
@@ -2327,7 +2047,6 @@ void Game::DrawQuitLine(float x, float y)
     positions[1].x = positions[2].x = w + x;
     positions[2].y = positions[3].y = h + y;
     g_renderDevice->SetMaterial(lineQuit);
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
 }
 
@@ -2349,7 +2068,6 @@ void Game::DrawSelectLine(float x, float y)
     positions[1].x = positions[2].x = w + x;
     positions[2].y = positions[3].y = h + y;
     g_renderDevice->SetMaterial(lineSelect);
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
 }
 
@@ -2371,7 +2089,6 @@ void Game::DrawLongLine(float x, float y)
     positions[1].x = positions[2].x = w + x;
     positions[2].y = positions[3].y = h + y;
     g_renderDevice->SetMaterial(lineLong);
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
 }
 
@@ -2453,7 +2170,6 @@ void Game::DrawLineBox(float x, float y)
     positions[1].x = positions[2].x = (x + 512.0f) * g_screenScale.x;
     positions[2].y = positions[3].y = (y + 512.0f) * g_screenScale.y;
     g_renderDevice->SetMaterial(lineBox);
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
 }
 
@@ -2472,7 +2188,6 @@ void Game::DrawLineLoadSave(float x, float y)
     positions[1].x = positions[2].x = (x + 512.0f) * g_screenScale.x;
     positions[2].y = positions[3].y = (y + 128.0f) * g_screenScale.y;
     g_renderDevice->SetMaterial(lineLoadSave);
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
 }
 
@@ -2496,26 +2211,10 @@ void Game::DrawFlag(float x, float y, float w, float h, int flag)
     positions[2].x = positions[1].x = g_screenScale.x * w + x;
     positions[2].y = positions[3].y = g_screenScale.y * h + y;
     g_renderDevice->SetMaterial(flags);
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
 }
 
 // ---- Group G13 (draft GD) ----
-
-// Private stand-in for Game (rallytrophy.h declares a stub Game).
-// 2026-12-15 (iteration 204): GameObj is gone: Game::FUN_00436250 (include/unk_4303e0.h; Update is MenuGame::Update, text is Game::smallText).
-// class GameObj : public MenuGame {
-// public:
-//     int FUN_00436250(MenuScreen* screen); // 0x436250: yes/no confirmation dialog, 1 = confirmed
-//     void DrawConfirmBackground();               // 0x436ed0: overlay drawing helper
-//     void DrawMainMenu(int a);          // 0x437040: selection update helper
-//     BYTE unk1390fc[0x139470 - 0x1390fc];
-//     UIRect* yesRect;                   // 0x139470
-//     UIRect* noRect;                    // 0x139474
-// };
-//
-// The mouse-warp temporary: inline constructor and empty destructor.
-// 2026-12-15 (iteration 203): G13_WarpPoint is WarpPoint in include/hud_prims.h.
 
 // FUNCTION: RALLYTROPHY 0x436250
 // Modal "question / Yes / No" dialog: Left/Right or the mouse pick the answer, Enter or a click confirms, Esc
@@ -2536,7 +2235,7 @@ int Game::RunConfirmDialog(MenuScreen* screen)
         if (!PumpMessages(wait)) {
             break;
         }
-        Update();                       // 2026-12-15 (iteration 241): was `((MenuGame*)this)->Update();`
+        Update();
         if (!g_renderDevice->m_active) {
             wait = (int)g_renderDevice;
             continue;
@@ -2552,7 +2251,6 @@ int Game::RunConfirmDialog(MenuScreen* screen)
             choice = 0;
             float wx = g_screenScale.x * 496.0f;
             float wy = g_screenScale.y * 400.0f;
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             g_mouseInput->SetPosition(&Vec2(wx, wy));
             g_keyboardInput->ClearKeys();
             soundMove.Play();
@@ -2561,16 +2259,13 @@ int Game::RunConfirmDialog(MenuScreen* screen)
             choice = 1;
             float wx = g_screenScale.x * 528.0f;
             float wy = g_screenScale.y * 400.0f;
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             g_mouseInput->SetPosition(&Vec2(wx, wy));
             g_keyboardInput->ClearKeys();
             soundMove.Play();
         }
-        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
         if (yesRect->Contains(*g_mouseInput->GetPosition()) && choice == 1) {
             choice = 0;
             soundMove.Play();
-        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
         } else if (noRect->Contains(*g_mouseInput->GetPosition()) && choice == 0) {
             choice = 1;
             soundMove.Play();
@@ -2620,9 +2315,8 @@ int Game::RunConfirmDialog(MenuScreen* screen)
         x = x + t->GetWidth("/", 0);
         // fakematch: these last two colours are assigned as Color temporaries (the earlier ones store the member);
         // the two extra inline constructor calls set the inline budget that decides how the string members expand.
-        // 2026-12-24 (iteration 341): only the last one now (it copies through Color::operator=(const Color&), one site more); the other four are plain
-        // `color = argb`. Previous lines: commit 14e29c31.
-        // 2026-12-25 (iteration 357): which of the five assignments copies a Color makes no difference (32 combinations of `TextColors::x` and `.value`: 6 bytes each).
+    // Only the last one is now (it copies through Color::operator=(const Color&), one site more); the other four are plain `color = argb`.
+    // Which of the five assignments copies a Color makes no difference (32 combinations of `TextColors::x` and `.value`: 6 bytes each).
         if (choice == 1) {
             color = TextColors::selected.value;
         }
@@ -2630,7 +2324,6 @@ int Game::RunConfirmDialog(MenuScreen* screen)
         t->Print(g_renderDevice, x, y, GetText(0x23), 0, 1.0f, 1.0f);
         color = Color(TextColors::item.value);
         t->SetColorObj(color);
-        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
         DrawCursor(*g_mouseInput->GetPosition());
         g_renderDevice->EndScene();
         g_renderDevice->Present();
@@ -2642,25 +2335,6 @@ int Game::RunConfirmDialog(MenuScreen* screen)
 }
 
 // ---- Group G14 (draft GE) ----
-
-// rallytrophy.h already declares an opaque `Game`; this module-local view is the one the parent merges into class Game.
-// 2026-12-15 (iteration 200): rallytrophy.h no longer declares Game (include/unk_4303e0.h is the one definition).
-// 2026-12-15 (iteration 203): G14_Game is gone: Game::ConfirmExit (include/unk_4303e0.h; text is Game::smallText at 0x1390c4, Update is MenuGame::Update).
-// class G14_Game : public MenuGame {
-// public:
-//     int ConfirmExit(MenuScreen* screen); // 0x4368a0: Yes/No confirmation dialog (1 = confirmed)
-//     void DrawConfirmBackground();               // 0x436ed0: draws the dialog background
-//     void DrawMainMenu(int noPresent);  // 0x437040
-//     BYTE unk1390fc[0x139470 - 0x1390fc];
-//     UIRect* yesRect;                   // 0x139470
-//     UIRect* noRect;                    // 0x139474
-// };
-
-
-// The mouse-warp temporary: inline constructor and empty destructor.
-// 2026-12-15 (iteration 203): G14_WarpPoint is WarpPoint in include/hud_prims.h.
-
-// 2026-12-24 (iteration 340): G14_Str (a std::string stand-in) is retired: std::string, WrappedGlyphFont::SetColorObj and Color::operator= give the same code. Previous lines: commit 1a8123d8.
 
 // original: FUN_004368a0
 // FUNCTION: RALLYTROPHY 0x4368a0
@@ -2676,7 +2350,7 @@ int Game::ConfirmExit(MenuScreen* screen)
         if (!PumpMessages(wait)) {
             break;
         }
-        Update();                       // 2026-12-15 (iteration 241): was `((MenuGame*)this)->Update();`
+        Update();
         if (!g_renderDevice->m_active) {
             wait = (int)g_renderDevice;
             continue;
@@ -2692,7 +2366,6 @@ int Game::ConfirmExit(MenuScreen* screen)
             sel = 0;
             float wx = g_screenScale.x * 496.0f;
             float wy = g_screenScale.y * 400.0f;
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             g_mouseInput->SetPosition(&Vec2(wx, wy));
             g_keyboardInput->ClearKeys();
             soundMove.Play();
@@ -2701,16 +2374,13 @@ int Game::ConfirmExit(MenuScreen* screen)
             sel = 1;
             float wx = g_screenScale.x * 528.0f;
             float wy = g_screenScale.y * 400.0f;
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             g_mouseInput->SetPosition(&Vec2(wx, wy));
             g_keyboardInput->ClearKeys();
             soundMove.Play();
         }
-        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
         if (yesRect->Contains(*g_mouseInput->GetPosition()) && sel == 1) {
             sel = 0;
             soundMove.Play();
-        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
         } else if (noRect->Contains(*g_mouseInput->GetPosition()) && sel == 0) {
             sel = 1;
             soundMove.Play();
@@ -2763,7 +2433,6 @@ int Game::ConfirmExit(MenuScreen* screen)
         t->Print(g_renderDevice, x, y, GetText(0x23), 0, 1.0f, 1.0f);
         color = TextColors::item.value;
         t->SetColorObj(color);
-        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
         DrawCursor(*g_mouseInput->GetPosition());
         g_renderDevice->EndScene();
         g_renderDevice->Present();
@@ -2790,7 +2459,6 @@ void Game::DrawConfirmBackground()
     positions[1].x = positions[2].x = g_screenScale.x * 768.0f;
     positions[2].y = positions[3].y = g_screenScale.y * 448.0f;
     g_renderDevice->SetMaterial(sureBox);
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
 }
 
@@ -2802,7 +2470,6 @@ void Game::DrawConfirmBackground()
 // mouse cursor. Presents unless noPresent is 1.
 void Game::DrawMainMenu(int noPresent)
 {
-    // 2026-12-16 (iteration 248): was `MenuGame* game = (MenuGame*)this;` with the four video calls and DrawMenuFrame through `game->` (MenuGame is Game).
     Vec2 scale = *GetScale();
     WrappedGlyphFont* t = smallText;
     int i = 0;
@@ -2829,7 +2496,6 @@ void Game::DrawMainMenu(int noPresent)
             i++;
         } while (i < 7);
         DrawMenuFrame(1, 6, 1, 1, 0, -1.0f);
-        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
         DrawCursor(*g_mouseInput->GetPosition());
         g_renderDevice->EndScene();
         if (noPresent != 1) {
@@ -2845,19 +2511,11 @@ void Game::DrawMainMenu(int noPresent)
 
 // ---- Group G15 (draft GF) ----
 
-// Module-local view of the Game object (cast from this; the real class is in rallytrophy.h).
-// The mouse-warp temporary: inline constructor and empty destructor (see FA2_Point in replay_menu.cpp).
-// Note the parameter order: VC6 evaluates the arguments right to left, so passing (y, x) puts x on the x87 stack first
-// and y has to be spilled to a stack slot, as in the original.
-// 2026-12-24 (iteration 343): G15_Point is retired (nothing uses it; it was a partial copy of Vec2). Previous lines: commit 8124cf5a.
-
-// A std::string whose _Tidy/_Grow/_Eos stay out of line: constructor from a literal, append and an expanded destructor.
-// 2026-12-24 (iteration 336): G15_Str (unused) is retired. Previous lines: commit f36ec135.
-
 // ---- Group G16 (draft GG) ----
 
 
-// The mouse-warp temporary: inline constructor and empty destructor.
+// The mouse-warp temporary: inline constructor and empty destructor. Note the parameter order: VC6 evaluates the arguments right to left, so passing
+// (y, x) puts x on the x87 stack first and y has to be spilled to a stack slot, as in the original.
 // LEAD (2026-12-25, iteration 355): as Vec2(x, y) ConfirmDialog has 1330 of 1346 bytes and FrameConfirmDialog 1336 of 1352: the original computes x first.
 struct GameWarpPoint {
     GameWarpPoint(float py, float px)
@@ -2869,8 +2527,6 @@ struct GameWarpPoint {
     float x, y;
 };
 
-// 2026-12-24 (iteration 340): G16_String (a std::string stand-in) is retired: std::string, WrappedGlyphFont::SetColorObj and Color::operator= give the same code. Previous lines: commit 1a8123d8.
-
 // FUNCTION: RALLYTROPHY 0x437220
 // original: FUN_00437220 (fastcall; confirmation dialog, -1 while open, else the chosen answer)
 // Twin of 0x437770 (tools/twins.py): same body on the same class; originals differ only in title id and EH table.
@@ -2881,20 +2537,16 @@ int Game::ConfirmDialog(int a)
     Color color;
     if (g_keyPressed[VK_LEFT] && dialogChoice == 1) {
         dialogChoice = 0;
-        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
         g_mouseInput->SetPosition((Vec2*)&GameWarpPoint(g_screenScale.y * 400.0f, g_screenScale.x * 496.0f));
         g_keyboardInput->ClearKeys();
     }
     if (g_keyPressed[VK_RIGHT] && dialogChoice == 0) {
         dialogChoice = 1;
-        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
         g_mouseInput->SetPosition((Vec2*)&GameWarpPoint(g_screenScale.y * 400.0f, g_screenScale.x * 528.0f));
         g_keyboardInput->ClearKeys();
     }
-    // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
     if (yesRect->Contains(*g_mouseInput->GetPosition())) {
         dialogChoice = 0;
-    // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
     } else if (noRect->Contains(*g_mouseInput->GetPosition())) {
         dialogChoice = 1;
     }
@@ -2956,20 +2608,16 @@ int Game::FrameConfirmDialog(int unused)
     Color color;
     if (g_keyPressed[VK_LEFT] && dialogChoice == 1) {
         dialogChoice = 0;
-        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
         g_mouseInput->SetPosition((Vec2*)&GameWarpPoint(g_screenScale.y * 400.0f, g_screenScale.x * 496.0f));
         g_keyboardInput->ClearKeys();
     }
     if (g_keyPressed[VK_RIGHT] && dialogChoice == 0) {
         dialogChoice = 1;
-        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
         g_mouseInput->SetPosition((Vec2*)&GameWarpPoint(g_screenScale.y * 400.0f, g_screenScale.x * 528.0f));
         g_keyboardInput->ClearKeys();
     }
-    // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
     if (yesRect->Contains(*g_mouseInput->GetPosition())) {
         dialogChoice = 0;
-    // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
     } else if (noRect->Contains(*g_mouseInput->GetPosition())) {
         dialogChoice = 1;
     }
@@ -3043,7 +2691,6 @@ void Game::DrawBarStep(float x, float y, float size)
     positions[1].x = positions[2].x = right;
     positions[2].y = positions[3].y = h + y;
     g_renderDevice->SetMaterial(lineMain);
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
 }
 
@@ -3066,7 +2713,6 @@ void Game::DrawBarSteps(float x, float y, float size, float step, int count)
 // FUNCTION: RALLYTROPHY 0x437e90
 // SYMBOL: _$E32
 
-// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
+// Empty or one-line members the linker folded with an identical function of another class.
 RaceSession::~RaceSession() {}
 void RaceSession::EmptyStub() {}
-// 2026-12-25 (iteration 356): the empty constructors and destructors of ReplayFiles and SaveGame are in their own files. Previous lines: commit 6ddca828.

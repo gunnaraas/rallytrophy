@@ -1,6 +1,5 @@
 // MenuManager (0x43c590-0x43d76f): the top-level menu screen. Map: analysis/range-43c590.md; class in
 // include/menu_manager.h.
-// Formerly src/unk_43c590.cpp.
 // Work groups: M1 (lifecycle, Setup, module-end stubs; prefix M1_), M2 (Release, dispatch), M3 (Frame), M4 (BuildRects).
 #include <string>
 #include "race.h"
@@ -16,7 +15,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <vector>
-// 2026-12-16 (iteration 248): MenuGame is Game: the game object's members are read through include/unk_4303e0.h (and its prerequisites).
 #include "service_menu.h"
 #include "slot_menu.h"
 #include "lobby_screen.h"
@@ -29,31 +27,13 @@
 
 // ---- Group M1 ----
 // Layout constants of Setup (the original reads each from .rdata as a separate object: fld const; fmul scale).
-// 2026-12-24 (iteration 345): the constants of this file in the order the original has them in .rdata (0x4e17b0..0x4e17c8). Previous lines: commit e4b59d99.
+// The constants of this file in the order the original has them in .rdata (0x4e17b0..0x4e17c8).
 static const float kFirstRowY = 262.0f;         // 0x4e17b0
 static const float kRowStep = 42.0f;           // 0x4e17b4
 static const float kTextX = 54.0f;          // 0x4e17b8
 static const float kTitleX = 54.0f;    // 0x4e17bc (plain static: the original multiplies const * scale)
 static const float kTitleY = 142.0f;   // 0x4e17c0
 static const float kBackY = 610.0f;          // 0x4e17c4
-
-
-// ---- from group draft Y2 ----
-// 2026-12-15 (iteration 203): M2_Screen2 / M2_Screen5 are gone: MenuScreen2A8::Run / MenuScreenA48::Run.
-// class M2_Screen2 { public: int Run(MenuGame*, NetRace*); };
-// class M2_Screen5 { public: int Run(MenuGame*, NetRace*); };
-// 2026-12-24 (iteration 342): declarations nothing used removed here. Previous lines: commit 5498de5a.
-
-
-// ---- from group draft Y3 ----
-
-
-// ---- from group draft Y4 ----
-// 2026-12-15 (iteration 203): M4_Point is HudPointOut in include/hud_prims.h.
-
-// 2026-12-15 (iteration 203): M4_Rect is HudRectNew in include/hud_prims.h.
-
-// 2026-12-24 (iteration 336): M4_String is retired: the real std::string (include/hit_rects.h). Previous lines: commit f36ec135.
 
 ConfigKey g_optionsMenuKeys[12] = {   // 0x4f8da0
     { "RaceText_UpperLeft", CONFIG_VECTOR2 },
@@ -164,7 +144,6 @@ int MenuManager::Run(Game* game, NetRace* session)
         case 1: raceOptions.Run(m_game, net); break;
         case 2: graphics.Run(m_game, net); break;
         case 3: sound.Run(m_game, net); break;
-        // 2026-12-24 (iteration 336): M2_Screen4::Run was MenuScreen8DC::Reset. Previous lines: commit f36ec135.
         case 4: controls.Run(m_game, net); break;
         case 5: networkOptions.Run(m_game, net); break;
         }
@@ -172,7 +151,6 @@ int MenuManager::Run(Game* game, NetRace* session)
 }
 
 // Item scale of MenuManager::Frame: assigned in both arms of the selected test (see the function's notes).
-// 2026-12-25 (iteration 355): LabelScale was the Vec2. Previous lines: commit de751bd2.
 // FUNCTION: RALLYTROPHY 0x43cc50
 // original: FUN_0043cc50 (thiscall; MenuManager::Frame)
 // Item scale is an empty-ctor object assigned (1, 1) in BOTH arms of the selected test (refcount slot rule, NOTES).
@@ -201,7 +179,6 @@ int MenuManager::Frame()
             g_leftButtonPressed = 0;
             g_rightButtonPressed = 0;
             for (int i = 0; i < 6; i++) {
-                // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
                 if (m_selected != i && m_items[i]->Contains(*g_mouseInput->GetPosition())) {
                     m_selected = i;
                 }
@@ -247,7 +224,6 @@ int MenuManager::Frame()
             SetCursorPos((int)(cx * sx), (int)(cy * sy));
         }
         for (int i = 0; i < 6; i++) {
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             if (m_selected != i && m_items[i]->Contains(*g_mouseInput->GetPosition()) != 0) {
                 m_selected = i;
                 m_game->Play(0);
@@ -275,7 +251,6 @@ int MenuManager::Frame()
                 text->Print(g_renderDevice, items[i].x, items[i].y, items[i].text.c_str(), 0, one.x, one.y);
             }
             g_game->DrawMenuFrame(1, 5, 1, 1, 1, -1.0f);
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             DrawCursor(*g_mouseInput->GetPosition());
             g_renderDevice->EndScene();
             g_renderDevice->Present();
@@ -292,10 +267,8 @@ int MenuManager::Frame()
     return r;
 }
 
-// 2026-12-14 (iteration 190, relocset): the config path was the raw address (const char*)0x4f8efc; it is the pooled string literal "data/menu/optionsmenu.ini" (the original relocates there).
 // FUNCTION: RALLYTROPHY 0x43d1b0
 // Config-driven creation of the six top-level menu hit rectangles.
-// 2026-12-24 (iteration 336): real std::string, std::vector push_back and UIRect (include/hit_rects.h). Previous lines: commit f36ec135.
 void MenuManager::BuildRects()
 {
     Config config;
@@ -317,5 +290,5 @@ void MenuManager::BuildRects()
 // FUNCTION: RALLYTROPHY 0x43d760
 // SYMBOL: _$E32
 
-// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
-// 2026-12-24 (iteration 343): MenuManager::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).
+// Empty or one-line members the linker folded with an identical function of another class.
+// MenuManager::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).

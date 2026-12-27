@@ -1,20 +1,9 @@
-// 2026-12-14 (iteration 175, type A): one TU with the former unk_41c390.cpp (0x41c390..): the HashMap DAT_00508510 (its `_$E` 0x41ba30, right after the pair 0x41b9f0) is referenced only from these two
-// files (iteration 174). The partial `CarBody` view of unk_481390.h is hidden here by CARBODY_FULL_LAYOUT (the Stage TUs' STAGE_FULL_LAYOUT pattern); defining the full class for every user
-// of unk_481390.h (reached by all files through rallytrophy.h) flips 242 functions, so the other users keep the partial view. `_$E` numbers renumbered (renum.py).
-// Formerly src/unk_41b9e0.cpp.
 // CarBody (Car+0x24 rigid body): lifecycle and integrator, 0x41b9e0-0x41c3?? Types: include/car_body.h.
-// 2026-12-14 (TU split, iteration 172): BodyAttachRef::Update 0x41b9e0 moved to unk_41b7f0.cpp (it precedes the pair 0x41b9f0, i.e. belongs to the TU of 0x41b7f0); this file is the TU 0x41ba30..0x41c220.
 #include "stage.h"
 #include "car_body.h"
 #include "mesh_list.h"
 #include "hash_map.h"
-// 2026-12-14 (iteration 168): one TU with the former unk_41ca70.cpp, unk_41ef60.cpp and unk_41fc60.cpp
-// (ColBody::Collide 0x41ca70, RespBody::Respond 0x41ef60 and FUN_0041fc60 sit between SetCollision3 0x41ca00 and operator-
-// 0x4203b0 of this file in the original; unk_41d7d0.cpp (0x41d7d0) is the fourth member, left separate: its header declares a
-// different CTri/Plane/CContact than unk_41ca70.h, so it needs a type unification first). Xform/CrossAsm copies unified.
-// 2026-12-14 (iteration 169): CTri/CHit(CContact)/CPlane(Plane) unified in unk_41ca70.h; unk_41d7d0.cpp (U40A850Body::FUN_0041d7d0
-// 0x41d7d0) merged in at its address position and deleted.
-// Car rigid-body integration (PhysBody) and Vec3 helpers.
+// Car rigid-body integration and Vec3 helpers.
 #include <string>
 #include "car.h"
 #include "race.h"
@@ -28,12 +17,8 @@
 #include "triangle_projection.h"
 #include "col_model.h"
 
-
 // Compiler-generated $E initialiser and atexit registration of this global.
 HashMap g_edgePairs;  // 0x508510
-
-
-// 2026-12-25 (iteration 361): Addr, Extend, Bits are gone, nothing called them (same bytes). Previous lines: commit a957b479.
 
 // Hand-written x87 blocks (inline assembler in the original; the pointers live in stack locals).
 // Point times a 4x4 row-vector matrix, translation in row 3.
@@ -126,27 +111,15 @@ inline void Rot(float* o, const float* p, const float* m)
     }
 }
 
-// 2026-12-22 (iteration 288): 0x41ba60 is CarBody::PlaneMask (defined below); CollideWith's cells go through VertMask.
-
-// 2026-12-19 (iteration 277): BodyTail was a view of the CarBody (model = attach, contacts = elems, cnt = contactCount) and FL(p, 0x130) its
-// invMass; CollideWith reads the real members now.
-
 // Scales a vector in place.
-// 2026-12-24 (iteration 337): only Respond and ResolveContacts still use it; CollideWith's records take Vec3::operator*=. Previous lines: commit f36ec135.
 static inline void Scale(Vec3& v, float k)
 {
     v *= k;
 }
 
 // DOT2: the original chains dot2 z,y,x for the shA edges and x,z,y for the shB edges.
-// 2026-12-23 (iteration 314): the two sum orders as inline functions, used for both contact velocities. Previous lines (accumulating macros): commit e92556f4.
-// 2026-12-25 (iteration 361): plain inline, __forceinline was not needed (also DotGroupXZ, Z3, DotXYZ, Record). Previous lines: commit a957b479.
 static inline float DotGroupYZ(const Vec3& a, const Vec3& b) { return a.x * b.x + (a.y * b.y + a.z * b.z); }
 static inline float DotGroupXZ(const Vec3& a, const Vec3& b) { return (a.x * b.x + a.z * b.z) + a.y * b.y; }
-// 2026-12-19 (iteration 277): RECORD calls CarBody::PointVel 0x4204f0 on this / other and counts on contactCount (were
-// `((CPointVel*)this)->PointVel(hit)`, `((CPointVel*)other)->PointVel(hit)`, `B1(this)->cnt = B1(this)->cnt + 1;` and
-// `B1(other)->cnt = B1(other)->cnt + 1;`: previous commit f85f30c).
-// 2026-12-23 (iteration 313): point, normal and velocity as whole-vector copies, dv -= vb. Previous lines: commit ecb20a48.
 #define RECORD(DOT_B) \
     { \
         Vec3 va = PointVel(hit); \
@@ -228,7 +201,6 @@ inline void XformT(float* o, const float* p, const float* m, const float* t)
     }
 }
 
-// 2026-12-25 (iteration 355): one type on the SceneSphere for Sph and SphC (four floats each). Previous lines: commit de751bd2.
 // LEAD (2026-12-25, iteration 355): one test for both, or SceneSphere::Contains 0x414370 expanded: with that function's body the second test has its sum in the
 // other operand order (6 of 6021 bytes), the first one needs three floats (a Vec3: 1698 bytes); as free functions both fail.
 struct CollideSphere : SceneSphere {
@@ -256,18 +228,12 @@ struct CollideSphere : SceneSphere {
         return *(int*)&d2 <= *(int*)&rr2;
     }
 };
-// 2026-12-22 (iteration 288): CollideWith 0x41d7d0 calls Collide's VertMask(TVert*, const CPlane*) (same bytes; retires the
-// `(float*)planes` / `(float*)(cell + 1)` casts and the FUN_0041ba60 alias).
 
 // FUNCTION: RALLYTROPHY 0x41ba30
 // SYMBOL: _$E19
-// 2026-12-15 (iteration 209): was `// SYMBOL: _$E15`; static-init numbering shifted when unk_45e480.h was included (the init stub is _$E19: it calls the HashMap ctor 0x402ca0; _$E20 is the dtor stub).
 
 // FUNCTION: RALLYTROPHY 0x41ba40
 // SYMBOL: _$E21
-// 2026-12-15 (iteration 209): was `// SYMBOL: _$E17`; same shift.
-
-
 
 static inline void Z3(Vec3& v){ v.z = 0; v.y = 0; v.x = 0; }
 
@@ -289,14 +255,10 @@ unsigned int CarBody::PlaneMask(const float* planes, const float* p)
     return mask;
 }
 
-
 // FUNCTION: RALLYTROPHY 0x41bab0
-// 2026-12-24 (iteration 341): dt is written as 0.01f; the scale is a Vec3. Previous lines: commit a8c87605.
 // Zero-store groups live in inline free helpers (Z3) so they keep source position against EH-state and vtable stores.
 // History: analysis/history/car_body.md
 
-
-// 2026-12-15 (iteration 218): proto is the model part (ModelObject), scale / up are RawVec3 (were `const CarBody* proto, const DWORD* s, const DWORD* u`).
 CarBody::CarBody(const ModelObject* proto, float m, const Vec3* s, const Vec3* u)
 {
     float inv = 1.0f / m;
@@ -331,7 +293,6 @@ CarBody::CarBody(const ModelObject* proto, float m, const Vec3* s, const Vec3* u
     maxImpact = 0;
     hitPos.y = 0;
     hitPos.x = 0;
-    // 2026-12-19 (iteration 276): d268 is bestWork (previous line `d268 = 0;`: commit bed2c18).
     bestWork = 0;
     contactCount = 0;
     lightMask = -1;
@@ -340,7 +301,6 @@ CarBody::CarBody(const ModelObject* proto, float m, const Vec3* s, const Vec3* u
 // FUNCTION: RALLYTROPHY 0x41bd50
 // SYMBOL: ??_GCarBody@@UAEPAXI@Z
 // CarBody scalar deleting destructor
-
 
 // FUNCTION: RALLYTROPHY 0x41bd70
 CarBody::~CarBody()
@@ -359,7 +319,6 @@ void CarBody::Reset()
     Z3(force);
     Z3(torque);
     Z3(force2);
-    // 2026-12-19 (iteration 276): d268 is bestWork (previous line `d268 = 0;`: commit bed2c18).
     bestWork = 0;
     maxImpact = 0;
     Z3(torque2);
@@ -427,7 +386,6 @@ inline void Rot3(float* o, const float* v, const float* m)
     }
 }
 
-
 // FUNCTION: RALLYTROPHY 0x41c010
 // Scaling goes through ScenePoint's inline copy constructor (`ScenePoint t(force)`): its dead x copy folds away, so
 // x*k stays in st0 while y,z go through stack temps, as in the original. History: analysis/history/car_body.md
@@ -463,9 +421,6 @@ void CarBody::Damp(float a, float b)
     Rot3(&angVel.x, &angMom.x, inertia.m);
 }
 
-// 2026-12-15 (iteration 218): PhysBody retired: UpdateDerived / FUN_0041c540 / SetCollision* are CarBody members (pos = position, m = local.m, q = src14c,
-// a / b / c = up, v224 = centre, v19c / v1a8 / v1cc / v1d8 = linMom / angMom / vel / angVel, basis = inertia.m, t130 = invMass, id230 = depth, collision =
-// attach).
 // FUNCTION: RALLYTROPHY 0x41c390
 void CarBody::UpdateDerived()
 {
@@ -527,7 +482,6 @@ void CarBody::IntegrateRotation()
     orientation.ToMatrix(local.m);
     Xform(&off.x, &centerOfMass.x, local.m);
     position = centre;
-    // 2026-12-24 (iteration 337): whole-vector subtract; with it pz needs no cast (fakematch resolved). Previous lines: commit f36ec135.
     position -= off;
     centre = off + position;
     UpdateInertia();
@@ -555,10 +509,7 @@ void CarBody::SetCollision3(ModelObject* part)
     attach = new ColHolder(part, 0, 1);
 }
 
-// 2026-12-25 (iteration 358): the PhysBody text of the five functions, with its two tag lines, is in analysis/history/unk_41c390.md.
-
 // Car body vs. triangle-list collision.
-
 
 // Point times the rotation rows of the matrix, plus a separate translation.
 // asm-kept: the original's hand-written x87 block: nine products, then fxch st(2); faddp st(5); faddp st(3); faddp st(1), the same instructions at 224 places
@@ -609,20 +560,16 @@ inline void Xform(float* result, const float* point, const float* matrix, const 
     }
 }
 
-
 // Outcode of a vertex against the six box planes, cached in the vertex's flag word (0x100 = computed).
-// 2026-12-23 (iteration 313): moved up from the Respond helpers; CollideWith's planes use it too.
 static inline float DotXYZ(const Vec3& a, const Vec3& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
-// 2026-12-23 (iteration 326): __forceinline, so that it still expands inside TriMask below. Previous line: commit 287a887f.
+// __forceinline, so that it still expands inside TriMask below.
 // fakematch: 2026-12-25 (iteration 361, untagged until now): as plain inline 1533 bytes of Collide and 5250 of CollideWith differ.
 static __forceinline unsigned int VertMask(TVert* v, const FrustumPlane* pl)
 {
-    // 2026-12-23 (iteration 313): one exit, as in CollideWith's three joins (the result is in eax on both arms). Previous lines: commit ecb20a48.
+    // One exit, as in CollideWith's three joins (the result is in eax on both arms).
     unsigned int mask;
     unsigned int c = v->pad;
     if (c == 0) {
-        // 2026-12-22 (iteration 288): the real CarBody::PlaneMask 0x41ba60 (was the CPMask view, `c = CPMask::Mask(&pl[0].n.x, &v->x);`,
-        // previous commit 616d4ef); Collide's bytes identical, its call now resolves to 0x41ba60.
         mask = CarBody::PlaneMask(&pl[0].normal.x, &v->position.x);
         v->pad = mask | 0x100;
     } else {
@@ -631,8 +578,8 @@ static __forceinline unsigned int VertMask(TVert* v, const FrustumPlane* pl)
     return mask;
 }
 // The outcode bits shared by a triangle's three vertices (0 = not completely outside one plane).
-// 2026-12-23 (iteration 326): one helper for both triangle loops. The vertices are its arguments: 1.00's Collide (0x41b5e8) loads all three
-// before the first mask.
+// One helper for both triangle loops. The vertices are its arguments: 1.00's Collide (0x41b5e8) loads all three before the
+// first mask.
 static inline unsigned int TriMask(TVert* v0, TVert* v1, TVert* v2, const FrustumPlane* pl)
 {
     unsigned int c = ~0u;
@@ -642,37 +589,29 @@ static inline unsigned int TriMask(TVert* v0, TVert* v1, TVert* v2, const Frustu
     return c;
 }
 
-// 2026-12-19 (iteration 276): row i of a rotation matrix as a vector (CarBody::Collide reads the body's axes, SceneNode::local rows
-// 0 / 1 / 2, where the ColBody view had Vec3 members ax / ay / az at 0x20 / 0x30 / 0x40).
-
 #define NEG(f) (*(unsigned int*)&(f) & 0x80000000)
 
-// 2026-12-19 (iteration 276): the records are BodyElem (was `CHit*& hit`, previous commit bed2c18).
 static inline void Record(BodyContact*& hit, Tri* t, const Vec3& cp, const Vec3& n)
 {
     hit->tri = t;
-    // 2026-12-22 (iteration 312): whole-vector copies, same bytes. Previous lines: commit 8b843699.
     hit->pt = cp;
     hit->n = n;
     hit++;
 }
 
-// 2026-12-24 (iteration 338): the edges are scaled in Collide by Vec3's operator*= (was the ScaleEdge helper, its width assigned inside the first product). Previous lines: commit 4b5812f9.
-
-// Moves one coordinate of the lower or upper corner by the edge component e, by e's sign bit (Extend above for one field). A macro: the edges'
+// Moves one coordinate of the lower or upper corner by the edge component e, by e's sign bit. A macro: the edges'
 // fields have to be mentioned in Collide itself, then they are numbered before ScaleEdge's width and the width stays the first factor.
 #define EXTEND(e, mn, mx) { float len = e; if (NEG(e)) mn += len; else mx += len; }
 
 // original: FUN_0041ca70
 // FUNCTION: RALLYTROPHY 0x41ca70
-// 2026-12-23 (iteration 328): still exact; the unwind entry of the unused object now has the original's slot (ebp-0x80). Traced: a named local that
-// nothing references keeps the offset it gets while the locals are read: minus the sizes of all named locals listed up to and including it, in the order
-// of the front end's 16-bucket name hash. So the names of the locals decide it. Renamed to CollideWith's words: sph -> cc, pl -> planes, pt -> p, q2 -> v
-// (computed before compiling). Names only; previous lines: commit 3c7de961.
+// The unwind slot of the unused object is set by the names of the locals: a named local that nothing references keeps the
+// offset it gets while the locals are read, minus the sizes of all named locals listed up to and including it, in the order
+// of the front end's 16-bucket name hash. So do not rename the locals.
 // Collides the body's box with the collected track triangles: culls them by the moved box and its planes, then records the contacts.
-// 2026-12-23 (iteration 327): 54 -> EXACT. Traced: in the original an entry without code takes the integer slot of cycle 28: the x87 copy of the edge's
-// width (ScaleEdge above). The width is the first factor only if its symbol number is above those of ey.y / ey.z / ez.y / ez.z, so these are mentioned
-// in this function (EXTEND, not the inline Extend). The body of EXTEND was chosen among nine spellings: it decides the order of tc's squares.
+// An entry without code takes the original's integer slot of cycle 28: the x87 copy of the edge's width. The width is the
+// first factor only if its symbol number is above those of ey.y / ey.z / ez.y / ez.z, so these are mentioned in this
+// function (EXTEND, not an inline function). The body of EXTEND decides the order of tc's squares.
 // History: analysis/history/car_body.md
 int CarBody::Collide(TriCollector* q, int unused)
 {
@@ -686,14 +625,12 @@ int CarBody::Collide(TriCollector* q, int unused)
     Vec3 ey = local.Row(1);
     Vec3 ez = local.Row(2);
     Vec3 mn, mx;
-    // 2026-12-23 (iteration 327): through ScaleEdge. Previous lines: commit f7c445ca.
-    // fakematch: 2026-12-24 (iteration 338): the parentheses leave the x87 copy the note above describes (without them 6 bytes). Previous lines: commit 4b5812f9.
+    // fakematch: 2026-12-24 (iteration 338): the parentheses leave the x87 copy the note above describes (without them 6 bytes).
     ex *= (box.max.x - box.min.x);
     ey *= (box.max.y - box.min.y);
     ez *= (box.max.z - box.min.z);
     Xform(&mn.x, &box.min.x, &local.Row(0).x, &position.x);
     mx = mn;
-    // 2026-12-23 (iteration 327): one form for the nine edge components. Previous lines: commit f7c445ca.
     EXTEND(ex.x, mn.x, mx.x);
     EXTEND(ex.y, mn.y, mx.y);
     EXTEND(ex.z, mn.z, mx.z);
@@ -709,10 +646,8 @@ int CarBody::Collide(TriCollector* q, int unused)
     Tri* tail = 0;
     Tri** it = q->hits.begin();
     Tri** end = q->hits.end();
-    // 2026-12-22 (iteration 304): the original's store order here (vertex marks 0x28 / 0x30 / 0x2c, edges 0x38 / 0x34) is what VC6
-    // emits for ascending source order; with `while` and one `tail = t` after the if / else: 3430 -> 3428 bytes, 2390 -> 2267 differing.
-    // Previous lines: commit f290d75b.
-    // 2026-12-23 (iteration 315): a for loop, with the indices in ib / ia. Previous lines: commit c9eaac7c.
+    // The original's store order here (vertex marks 0x28 / 0x30 / 0x2c, edges 0x38 / 0x34) is what VC6 emits for ascending
+    // source order.
     for (; it != end; it++) {
         Tri* t = *it;
         unsigned int s = t->sel;
@@ -753,14 +688,10 @@ int CarBody::Collide(TriCollector* q, int unused)
             FrustumPlane cc;
             FrustumPlane planes[6];
             Vec3 p;
-            // (tag removed 2026-12-24, iteration 344: the original's unwind table shows this object, so it is evidence and not steering) 2026-12-23 (iteration 327): unused, as in CollideWith. The original has this object too (EH state 8, empty destructor, no other
-            // instruction); 1.00 has it at the same place (0x41b170: state 3 at ebp-0x5c, after pt; also unused).
+            // Unused, as in CollideWith. The original has this object too (EH state 8, empty destructor, no other instruction);
+            // 1.00 has it at the same place (0x41b170: state 3 at ebp-0x5c, after pt; also unused).
             Vec3 v;
-            // 2026-12-22 (iteration 312): the plane points add `position` itself (&this->position is operator+'s argument, no copy). Previous lines: commit 8b843699.
-            // LEAD, not merged: the original's unwind map has one more empty-destructor object here (state 8, ebp-0x80); what it is, is not known.
-            // 2026-12-23 (iteration 315): an unused Vec3 here gives the original's state 8 and its parents, but its slot is ebp-0x14c, not
-            // ebp-0x80: by the slot rule the original has only 0x64 bytes of locals before it, so it was not a plain local after pl and pt.
-            // LEAD, not merged: with `Vec3 dead;` here 403 differing bytes and 390 raw lines, without it 451 and 805 (same size, 3423). Left out: the slot does not fit and the function is not exact.
+            // The plane points add `position` itself (&this->position is operator+'s argument, no copy).
             Xform(&cc.normal.x, &box.center.x, &local.Row(0).x, &position.x);
             cc.d = box.radius;
             p = box.min.z * local.Row(2) + position;
@@ -773,8 +704,7 @@ int CarBody::Collide(TriCollector* q, int unused)
             planes[2].normal = local.Row(0);
             planes[2].d = DotXYZ(p, planes[2].normal);
             p = box.max.x * local.Row(0) + position;
-            // 2026-12-22 (iteration 303): the original calls Vec3's unary minus here as for pl[1] and pl[5] (its call at +0x62d); calls now
-            // 39 = 39, 2393 -> 2390 differing, 3416 -> 3430 bytes (original 3423). Previous lines: commit 416f2662.
+            // The original calls Vec3's unary minus here as for pl[1] and pl[5] (its call at +0x62d).
             planes[3].normal = -local.Row(0);
             planes[3].d = DotXYZ(p, planes[3].normal);
             p = box.min.y * local.Row(1) + position;
@@ -790,7 +720,6 @@ int CarBody::Collide(TriCollector* q, int unused)
             tail = 0;
             while (scan != 0) {
                 Tri* cur = scan;
-                // 2026-12-23 (iteration 326): through TriMask. Previous lines: commit 287a887f.
                 unsigned int c = TriMask(scan->v[0], scan->v[1], scan->v[2], planes);
                 scan = scan->next;
                 if (c == 0) {
@@ -827,7 +756,7 @@ int CarBody::Collide(TriCollector* q, int unused)
                 for (int n = model->nTris; n != 0; n--, m++) {
                         float r = m->circle.radius + A->circle.radius;
                         float rr = r * r;
-                        // 2026-12-22 (iteration 312): the original copies the centre (y and z through the stack), 12 bytes of its frame.
+                        // The original copies the centre (y and z through the stack), 12 bytes of its frame.
                         // LEAD (2026-12-25, iteration 355): as a Vec3 the triangle pair loop differs (3448 of 3423 bytes; `Vec3 tc = a - b`: 3415).
                         RawVec3 tc;
                         tc.x = A->circle.center.x;
@@ -843,8 +772,8 @@ int CarBody::Collide(TriCollector* q, int unused)
                             const float* w1 = &m->v[1]->position.x;
                             const float* w2 = &m->v[2]->position.x;
                             if (ta.Overlap(w0, w1, w2, &m->n.x, m->d)) {
-                                // 2026-12-22 (iteration 312): declared here, not before the loops: the original is in EH state 0x10
-                                // (not 0x11) at the loop entry and goes to 0x12 in one store.
+                                // Declared here, not before the loops: the original is in EH state 0x10 (not 0x11) at the loop
+                                // entry and goes to 0x12 in one store.
                                 Vec3 cp;
                                 Vec3 nrm;
                                 if (*m->e[0] != gen && ta.EdgeDist(w0, w1, &cp.x, &nrm.x) < 1.0f) {
@@ -882,19 +811,13 @@ int CarBody::Collide(TriCollector* q, int unused)
             }
             return result;
 }
-// 2026-12-19 (iteration 276): the ColBody definition.
 // FUNCTION: RALLYTROPHY 0x41d7d0
-// 2026-12-23 (iteration 328): still exact; the unused object's unwind slot is the original's (ebp-0x68), by the name rule above Collide 0x41ca70.
-// q -> v, shA / shB -> ta / tb (Collide's names), c1 / c2 -> hit1 / hit2 (here and in the macro RECORD). Names only; previous lines: commit 3c7de961.
-// 2026-12-23 (iteration 326): 81 -> 0, exact. Computed: the reloads of v[0] / v[2] take edx / ecx / ecx when the pad webs outrank them, which
-// needs two more webs in the block before the first mask and one fewer in the third: TriMask taking the three vertices gives both. A (head)
-// declared before shA / shB settled the last 4 lines (found by trying). A named mask variable here costs 24 lines.
+// The unused object's unwind slot is the original's (ebp-0x68), by the name rule above Collide 0x41ca70.
+// TriMask takes the three vertices: that gives the reloads of v[0] / v[2] the original's registers (edx / ecx / ecx). A (head)
+// declared before ta / tb settles the last 4 lines (found by trying). A named mask variable here costs 24 lines.
 // History: analysis/history/car_body.md
 int CarBody::CollideWith(CarBody* other, int flag)
 {
-    // 2026-12-22 (iteration 288): the box is read through the typed ColHolder (box.a / box.b corners, box.c centre, box.d radius); was
-    // `float* bx = (float*)attach;` with bx[1..10] (bx + 7, bx[10], bx[3] / bx[6] / bx[1] / bx[4] / bx[2] / bx[5]), previous commit 616d4ef.
-    // Same bytes.
     ColHolder* col = attach;
     if (col == 0) {
         return 0;
@@ -945,8 +868,8 @@ int CarBody::CollideWith(CarBody* other, int flag)
     // cull the other body's triangles against this body's box
     ColModel* om = other->attach->model;
     om->Transform(other->local, other->position);
-    // 2026-12-23 (iteration 313): each loop starts its own pointer from om->tris and steps it with the counter (the original's second
-    // pointer is the plain element pointer, no offset). Previous lines: commit ecb20a48.
+    // Each loop starts its own pointer from om->tris and steps it with the counter (the original's second pointer is the plain
+    // element pointer, no offset).
     int i;
     Tri* z = (Tri*)om->tris;
     i = 0;
@@ -967,8 +890,6 @@ int CarBody::CollideWith(CarBody* other, int flag)
         do {
             int near1 = cc.Contains(&t->circle.center.x, t->circle.radius);
             if (near1) {
-                // 2026-12-22 (iteration 288): Collide's VertMask (was `c &= Mask(&t->v[k]->pad, planes);`, previous commit 616d4ef).
-                // 2026-12-23 (iteration 326): through TriMask. Previous lines: commit 287a887f.
                 if (TriMask(t->v[0], t->v[1], t->v[2], planes) == 0) {
                     t->next = 0;
                     if (head == 0) {
@@ -992,24 +913,20 @@ int CarBody::CollideWith(CarBody* other, int flag)
     tm->Transform(local, position);
     tm->ClearInts();
     g_edgePairs.Init();
-    // 2026-12-23 (iteration 326): A before the two shapes. Previous lines: commit 287a887f.
+    // A is declared before the two shapes.
     Tri* A = head;
     Tri3 ta, tb;
-    // 2026-12-19 (iteration 277): the records are BodyElem (were `CHit* c2 = B1(other)->contacts + B1(other)->cnt;` / `CHit* c1 =
-    // B1(this)->contacts + B1(this)->cnt;`, previous commit f85f30c).
-    // 2026-12-20 (iteration 281): A, c1, c2 in the original's store order (A = head right after Init, c1 from `this` before c2; previous
-    // order c2, c1, v1, A: commit 6c4453f).
+    // A, hit1, hit2 in the original's store order (A = head right after Init, hit1 from `this` before hit2).
     BodyContact* hit1 = contacts + contactCount;
     BodyContact* hit2 = other->contacts + other->contactCount;
     int hits = 0;
     int gen = 1;
     Vec3 v1 = vel;
     Vec3 v2 = other->vel;
-    // 2026-12-19 (iteration 277): invMass (was `FL(this, 0x130)` / `FL(other, 0x130)` in the three lines, previous commit f85f30c).
     float f = 1.0f / (invMass + other->invMass);
-    // 2026-12-20 (iteration 278): each share is the body's invMass scaled by f, the spelling of the exact sibling 0x453940 (src/unk_452b20.cpp,
-    // `float a2 = range1; a2 *= t2;`): the original loads invMass and multiplies by the f it keeps (`fld [this+0x130]; fmul st,st(1)`, then
-    // `fstp st(0)`) (previous lines `float f1 = invMass * f;` / `float f2 = other->invMass * f;`: commit d3332be).
+    // Each share is the body's invMass scaled by f, the spelling of the exact sibling 0x453940 (src/car_animation.cpp,
+    // `float a2 = range1; a2 *= t2;`): the original loads invMass and multiplies by the f it keeps (`fld [this+0x130];
+    // fmul st,st(1)`, then `fstp st(0)`).
     float f1 = invMass;
     f1 *= f;
     float f2 = other->invMass;
@@ -1067,11 +984,8 @@ int CarBody::CollideWith(CarBody* other, int flag)
     return hits;
 }
 
-
 // Car body contact response: turns the contact records into forces/torques on the body.
 
-// 2026-12-15 (iteration 230): PV / PVm retired: unused in this file (the real Vec3::operator*(float) 0x40b0c0 is used where needed).
-// 2026-12-15 (iteration 207): CrossProduct is declared in include/cross_product.h.
 #include "cross_product.h"
 
 #define NEG(f) (*(unsigned int*)&(f) & 0x80000000)
@@ -1111,14 +1025,13 @@ inline void CrossAsm(float* o, const float* a, const float* b)
     }
 }
 
-// 2026-12-22 (iteration 312): small vector helpers shared by Respond and ResolveContacts.
+// Small vector helpers shared by Respond and ResolveContacts.
 static inline void Zero(Vec3& v) { v.x = v.y = v.z = 0.0f; }
-// 2026-12-23 (iteration 314): one reader for the stage's per-surface tables (friction twice, elasticity). Previous lines: commit e92556f4.
+// One reader for the stage's per-surface tables (friction twice, elasticity).
 static inline float SurfaceValue(const float* table, const BodyContact* c) { return table[c->tri->surfaceId]; }
-// 2026-12-23 (iteration 315): component-wise scale, used by ResolveContacts (see the fakematch line there).
+// Component-wise scale, used by ResolveContacts (see the fakematch line there).
 static inline void Scale(Vec3& v, const Vec3& s) { v.x *= s.x; v.y *= s.y; v.z *= s.z; }
 // Force at a point: accumulates force and torque (Vec3 members at +0x1e4 / +0x1f0).
-// 2026-12-19 (iteration 276): on the CarBody (was `RespBody* b`, previous commit bed2c18).
 static inline void AddWorldForce(CarBody* b, const Vec3& f, const Vec3& pt)
 {
     Vec3 arm;
@@ -1128,12 +1041,12 @@ static inline void AddWorldForce(CarBody* b, const Vec3& f, const Vec3& pt)
     b->torque += CrossProduct(f, arm);
 }
 
-// 2026-12-24 (iteration 337): friction force for a contact: the full force above the grip limit, scaled down below it (used by Respond).
+// Friction force for a contact: the full force above the grip limit, scaled down below it (used by Respond).
 static inline float GripForce(float force, float speed, float grip)
 {
     return speed < grip ? (speed / grip) * force : force;
 }
-// 2026-12-24 (iteration 337): reciprocal per component and lower bound of a positive float; shared by Respond and ResolveContacts.
+// Reciprocal per component and lower bound of a positive float; shared by Respond and ResolveContacts.
 static inline void Invert(Vec3& v)
 {
     v.x = 1.0f / v.x;
@@ -1146,38 +1059,17 @@ static inline void ClampAbove(float& v, float low)
 }
 // original: FUN_0041ef60
 // FUNCTION: RALLYTROPHY 0x41ef60
-// 2026-12-23 (iteration 328, code unchanged): unused3's unwind slot is -328, the original's -304. By the name rule above Collide the named locals listed
-// before it are 24 bytes too many (12 if one 4-byte local precedes it in its block, 8 if it comes first there); renaming cannot remove them.
-// 2026-12-23 (iteration 314): EXACT (104 -> 0 differing of 3319, x87check events 2 -> 0). What was left was symbol numbers (tools/c2trace/key.py):
-// one `eps` local for the twelve 0.001f, SurfaceValue() at the three table reads (it loads elasticity before `imp`), m selected and scaled as floats
-// component by component (no m2), fv copy-constructed, and the work sum split after x. unused3 (nothing reads or writes it) stays: the
-// original's unwind states count an object there. Previous lines of the body: commit e92556f4.
-// ehcheck: 1 definite finding stays: state 17 (unused3) is at ebp-0x130 in the original's unwind table, ebp-0x148 here; the original names 24 bytes less before it. The object is never used.
-// 2026-12-23 (iteration 316): correction: the slot of an unused object depends on its name and the names of the other locals, not on the size of what is declared before it. 65 names for it give four slots
-// (-0x138, -0x148, -0x154, -0x160), 234 variants with one other local renamed as well: never -0x130.
 // Response of the body to its contact records (elems): sums the approach velocities per axis, turns each contact into an impulse and
 // a friction force on force2 / torque2 and force / torque, reports the hit to the car and leaves the strongest friction work for the sparks.
-// 2026-12-23 (iteration 332): still open. With unused3 alone in its own block (braces around m and what follows) the slot is -312 and the code exact;
-// the last 8 bytes need two scalar locals fewer, and every removal tried changes the code (21 forms; `static const float eps` included).
-// 2026-12-23 (iteration 334, code unchanged): the 24 bytes are explained, one numbering condition is left. grip, tg and f are ours: written as an inlined
-// GripForce(force, speed, grip) called with the three products they held, the code differs only in three operand orders (12 lines), and the named locals
-// before unused3 are 12 bytes fewer. With loop 3's `d` under a name of a later bucket (`dir`) localslots.py then gives unused3 -304, the original's
-// slot (computed, not built). Left: about 6 more symbols (mod 8). With Scale(m, d) for the three `m *= d` lines, 6 assigned dummies are exact; with one
-// helper for the sign-selected scale of `a`, 7 are.
-// 2026-12-24 (iteration 335, code unchanged): the free helpers are right here: `v *= k` for the Scale of av, vel or F changes the code (34 lines each); for fv and m it is neutral.
-// LEAD, not merged: GripForce plus helpers for the sign-selected scale of `a`, the clamps and the reciprocals, loop 3's `d` called `dir`: unused3 at -304 as in the original
-// and one swap left (4 diff lines, the sum of loop 1's d). Condition fitted to three traces: number(v.x) - 2 * number(v.y) >= -1536 there; it is 625 - 2 * 1100 (here 662 - 2 * 1068).
-// 2026-12-24 (iteration 335, second pass, code unchanged): the helpers of that lead tried in ResolveContacts: a clamp per float (`ClampAbove(pos.x, 0.001f)`) alone or with
-// Invert(neg) / Invert(pos) keeps it exact; ScaleBySign does not in any of 5 signatures, and ClampAway cannot be shared (there neg.y / neg.z store the loaded DAT_004e1448, here -eps).
-// With the shared two, GripForce as one ?: and `fv *= ct->f`: slot -304 and 12 diff lines left; one symbol fewer is needed between loop 1 and loop 2's `depth`.
-// 2026-12-24 (iteration 337): still exact, with fewer invented locals: grip, tg, f and eps are gone (GripForce, 0.001f literals as in ResolveContacts), `limit` is one ?:, clamps and
-// reciprocals are the helpers shared with ResolveContacts, loop 3's `d` is `dir`. Previous lines: commit 07a310e4. unused3 is at -300 now (was -328, original -304).
-// Second witness: with the triangle's id as an int (it was one there) this text also gives the 1.00 function 0x41d420 instruction for instruction, as the previous text did;
-// the 1.00 unwind table is the same as 1.01's (23 states, state 17 at -304). A second element pointer for loop 2 or loop 3 gives -304 but changes the code (30 / 38 lines).
-// 2026-12-24 (iteration 338): code exact and unwind table equal: unused3 is at -304. The missing 4-byte local is a named value of loop 2; `grip` (the limit passed to GripForce),
-// the surface's friction before `* 9.81f` or the surface's elasticity before `imp *` each give the original's code and slot, so which one had a name is a guess. Names for the
-// inverse length, the speed, the force, the denominator of k, the normal velocity and the friction in loop 3 change the code. With this sum unused3's name has to fall in hash bucket
-// 4 to 6 (tools/localslots.py): f, friction, tmp and res fit as well; m, r, v or arm do not. A selected scale as a Vec3 of its own is not optimised away, so the object is unused.
+// Nothing reads or writes unused3 (state 17, at -304; the same in 1.00's table); it stays because the
+// original's unwind states count an object there.
+// Its slot depends on the names of it and of the other locals (rule above Collide): with this set of named locals
+// unused3's name has to fall in hash bucket 4 to 6 (tools/localslots.py): f, friction, tmp and res fit as well; m, r, v or
+// arm do not. The surface's friction limit `grip` is a named value of loop 2 for that; which of the loop's values had a name
+// is a guess. Names for the inverse length, the speed, the force, the denominator of k, the normal velocity and the friction
+// in loop 3 change the code.
+// The free helpers are right here: `v *= k` for the Scale of av, vel or F changes the code (34 lines each).
+// With the triangle's id as an int (as in 1.00) this text also gives the 1.00 function 0x41d420 instruction for instruction.
 // History: analysis/history/car_body.md
 void CarBody::Respond(Car* car, Stage* stage, int flag)
 {
@@ -1257,7 +1149,7 @@ void CarBody::Respond(Car* car, Stage* stage, int flag)
                     Scale(vel, 1.0f / sqrtf(vel.SquaredLength()));
                     ct->len = tl;
                     ct->dir = vel;
-                    // 2026-12-24 (iteration 338): the grip limit named; its 4 bytes give unused3 (loop 3) the original's unwind slot. Previous line: commit 4b5812f9.
+                    // The grip limit is named: its 4 bytes give unused3 (loop 3) the original's unwind slot.
                     float grip = SurfaceValue(stage->bodyFriction, ct) * 9.81f;
                     ct->f = GripForce(imp * invDt, tl * invDt, grip);
                     Vec3 dd = ct->dir;
@@ -1289,8 +1181,7 @@ void CarBody::Respond(Car* car, Stage* stage, int flag)
                         p.y = DotXYZ(local.Row(1), l);
                         p.z = DotXYZ(local.Row(2), l);
                         Vec3 q;
-                        // 2026-12-20 (iteration 279): parentheses on q.y and the three hitImpulse sums keep the original's association (z + y) + x (d8a61fb had none; VC6 re-associated them)
-                        // 2026-12-22 (iteration 312): DotXYZ() gives that association without parentheses.
+                        // DotXYZ() gives the original's association (z + y) + x.
                         q.x = DotXYZ(local.Row(0), ct->n);
                         q.y = DotXYZ(local.Row(1), ct->n);
                         q.z = DotXYZ(local.Row(2), ct->n);
@@ -1323,7 +1214,7 @@ void CarBody::Respond(Car* car, Stage* stage, int flag)
     ct = contacts;
     for (i = 0; i < contactCount; i++, ct++) {
         if (ct->active != 0) {
-            // (tag removed 2026-12-24, iteration 344: the original's unwind table shows this object, so it is evidence and not steering) 2026-12-23 (iteration 314): nothing reads or writes unused3; the original's unwind states count an object here.
+            // Nothing reads or writes unused3; the original's unwind states count an object here.
             Vec3 unused3;
             Vec3 m;
             Vec3 dir = ct->dir;
@@ -1355,16 +1246,12 @@ void CarBody::Respond(Car* car, Stage* stage, int flag)
     contactCount = 0;
 }
 
-// 2026-12-19 (iteration 276): the RespBody definition.
-
-// (second half: former src/unk_41fc60.cpp; it redefines V)
 #undef V
 #undef NEG
 // 0x41fc60: resolve accumulated contacts of a car body into linear/angular impulses. Types: include/car_body_impulse.h.
 
 #include "cross_product.h"
 
-// 2026-12-15 (iteration 196): the F/SP/V raw-offset accessors are gone; U40A850Body/ImpStage members are used (offsets pinned here).
 #include <stddef.h>
 typedef char ImpOffsetCheck[(offsetof(CarBody, position) == 0x14 && offsetof(CarBody, local) == 0x20 && offsetof(CarBody, invMass) == 0x130
                              && offsetof(CarBody, force2) == 0x1fc && offsetof(CarBody, torque2) == 0x208 && offsetof(CarBody, centre) == 0x224
@@ -1373,22 +1260,16 @@ typedef char ImpOffsetCheck[(offsetof(CarBody, position) == 0x14 && offsetof(Car
                              && offsetof(Stage, scene.elasticity) == 0x29c && offsetof(Stage, bodyFriction) == 0x42c
                              && offsetof(Stage, sparks) == 0x4cc) ? 1 : -1];
 #define BITS(x) (*(int*)&(x))
-// 2026-12-15 (iteration 223): ScenePoint is a typedef of Vec3, so the ScenePoint overload below is the Vec3 one at the top of the file.
 
-// Plain (ctor-less) vector: copies are dword moves, like the original's by-value copies of contact vectors.
-// 2026-12-24 (iteration 343): V3 is retired (nothing uses it; it was a partial copy of Vec3). Previous lines: commit 8124cf5a.
-// Hand-written x87 blocks (inline assembler in the original).
-
-
-// 2026-12-22 (iteration 311): the point velocity against the normal in ResolveContacts, summed z, y, x like DotZYX of the exact ParallelShadow::RasteriseObject
-// 0x4721b0 (src/unk_46fdf0.cpp). The reference parameters put loop 1's field pointer on &c->n.z (c + 0x20) as in the original.
+// The point velocity against the normal in ResolveContacts, summed z, y, x like DotZYX of the exact ParallelShadow::RasteriseObject
+// 0x4721b0 (src/parallel_shadow.cpp). The reference parameters put loop 1's field pointer on &c->n.z (c + 0x20) as in the original.
 
 static inline float Dot(const Vec3& a, const Vec3& b) { return (a.z * b.z + a.y * b.y) + a.x * b.x; }
 
 // FUNCTION: RALLYTROPHY 0x41fc60
-// 2026-12-23 (iteration 315): EXACT (4 -> 0 of 1861). ln.x was a tie-break by symbol numbers, computed from the trace (NOTES iteration 315): the address
-// temporary of c->n.x must be 3 mod 4 (it was 1), that of c->n.y odd and of c->n.z even, and the row pointer of ln.x 4 or 5 mod 8. Four spellings together give that: w
-// weighted in place as in Respond (no tx / ty / tz), Scale() for t and j, one counter for both loops as in Respond, no separate `imp`. Previous lines: commit c9eaac7c.
+// ln.x is a tie-break by symbol numbers: the address temporary of c->n.x must be 3 mod 4, that of c->n.y odd and of c->n.z even,
+// and the row pointer of ln.x 4 or 5 mod 8. Four spellings together give that: w weighted in place as in Respond (no tx / ty / tz),
+// Scale() for t and j, one counter for both loops as in Respond, no separate `imp`.
 // History: analysis/history/car_body.md
 void CarBody::ResolveContacts(Car* car, void* unused)
 {
@@ -1417,7 +1298,6 @@ void CarBody::ResolveContacts(Car* car, void* unused)
         if (BITS(t.y) & 0x80000000) neg.y += t.y; else pos.y += t.y;
         if (BITS(t.z) & 0x80000000) neg.z += t.z; else pos.z += t.z;
     }
-    // 2026-12-24 (iteration 337): the clamps and the reciprocals through the helpers shared with Respond. Previous lines: commit 07a310e4.
     ClampAbove(pos.x, 0.001f);
     ClampAbove(pos.y, 0.001f);
     ClampAbove(pos.z, 0.001f);
@@ -1443,7 +1323,7 @@ void CarBody::ResolveContacts(Car* car, void* unused)
         rn = CrossProduct(r, c->n);
         Xform(&av.x, &rn.x, inertia.m);
         CrossAsm(&rn.x, &av.x, &r.x);
-        // 2026-12-20 (iteration 279): parentheses keep the original's (y + z) + x before + invMass (d8a61fb had none; VC6 re-associated the dot to (x + y) + z)
+        // The parentheses keep the original's (y + z) + x before + invMass.
         float inv = 1.0f / ((rn.y * c->n.y + rn.z * c->n.z) + rn.x * c->n.x + invMass);
         float jj = inv * pen * 2.0f;
         Vec3 j(c->n);
@@ -1461,7 +1341,7 @@ void CarBody::ResolveContacts(Car* car, void* unused)
                 Vec3 d, lp;
                 d = c->pt;
                 // Rotation rows and position read through local pointers (the original multiplies `fld local; fmul member`); sums accumulated z, y, x.
-                // 2026-12-22 (iteration 310): the position is subtracted as a whole vector (no position pointer). Previous lines: commit 5acfd786.
+                // The position is subtracted as a whole vector (no position pointer).
                 d -= position;
                 lp.x = DotXYZ(local.Row(0), d);
                 lp.y = DotXYZ(local.Row(1), d);
@@ -1507,5 +1387,3 @@ Vec3 operator*(float k, const Vec3& v)
 {
     return v * k;
 }
-
-

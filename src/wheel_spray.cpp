@@ -1,11 +1,10 @@
 // Car wheel spray effect WheelSpray (0x477370-0x47801f, vtable 0x4e20bc),
 // embedded in a Car at +0x2100. Map: analysis/range-4741a0.md section 2.7.
-// Formerly src/unk_477370.cpp.
 #include "race.h"
 #include "net_session.h"
 #include "rallytrophy.h"
 #include "car_particles.h"
-#include "wheel.h"           // 2026-12-20 (iteration 280): Wheel (the spawners' s_wheel)
+#include "wheel.h"           // Wheel (the spawners' s_wheel)
 #include "wheel_spray.h"
 #include <math.h>
 #include <stdlib.h>
@@ -23,7 +22,6 @@ static const float kFadeAt = 0.4f;       // 0x4e209c
 static float s_fadeIn = 1.0f / kFadeAt;           // 0x561b5c
 static float s_fadeOut = 1.0f / (1.0f - kFadeAt); // 0x561b58
 
-// 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h; the old comment line follows.
 // Float to int with the x87 default rounding (inline assembler, as in the original).
 #include "float_to_int.h"
 
@@ -43,7 +41,7 @@ static float s_fadeOut = 1.0f / (1.0f - kFadeAt); // 0x561b58
 WheelSpray::WheelSpray()
 {
     SetBaked(1);
-    ownBounds.flags |= 2; // 2026-12-15 (iteration 237): SceneNode::boundsA.flags (Effect::flags 0xcc)
+    ownBounds.flags |= 2;
 }
 
 // FUNCTION: RALLYTROPHY 0x477430
@@ -62,7 +60,6 @@ void WheelSpray::Update(float dt)
     Particle* p = particles;
     particles = 0;
     if (p != 0) {
-        // 2026-12-15 (iteration 237): boundsA.a / .b are the particle box (Effect::boxMin / boxMax with the SceneNode base)
         ownBounds.min.x = p->position.x;
         ownBounds.min.y = p->position.y;
         ownBounds.min.z = p->position.z;
@@ -262,7 +259,6 @@ static const float kLatLo = 10.0f, kLatHi = 40.0f;     // 0x4e20b4, 0x4e20b8
 // FUNCTION: RALLYTROPHY 0x477b90
 // Emits one particle with a probability from the body speed and the two slips.
 // History: analysis/history/wheel_spray.md
-// 2026-12-20 (iteration 280): s_wheel / s_body are the Wheel / CarBody (the ParticleWheel / ParticleCar / ParticleBody views retired); previous lines: commit 9fed5b1.
 void WheelSpray::SpawnCore(float scale, float age)
 {
     static float kInvLong = 1.0f / (kLongHi - kLongLo);

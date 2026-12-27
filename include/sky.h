@@ -1,6 +1,5 @@
 /* Sky (0x4758b0-0x47648f): the cloud/sky layers of a Stage (Stage+0x6ac, 0xf70 bytes, not polymorphic).
  * Map: analysis/range-4741a0.md. Include after rallytrophy.h, race.h and car_particles.h. */
-// Formerly include/unk_4758b0.h.
 #ifndef SKY_H
 #define SKY_H
 
@@ -12,15 +11,8 @@ public:
     float x, y, z, w;
 };
 
-// 2026-12-24 (iteration 341): SkyDevice was the RenderDevice (include/rallytrophy.h). Previous lines: commit 14e29c31.
-
-// The texture loader behind Stage+0xd4 (another module): include/texture_loader.h (unified with snow_fall.h, iteration 175).
-class TextureCacheState; // include/texture_cache.h (2026-12-24, iteration 341: the alias TextureLoader and its header texture_loader.h are retired)
-
-// 2026-12-15 (iteration 224): operator*(float, const Vec3&) 0x420430 is declared once, in include/vec3.h.
-
-// The world object the sky traces against (another module).
-// 2026-12-24 (iteration 341): SkyWorld was the DrawContext, and TraceRay was declared twice. Previous lines: commit 14e29c31.
+// The texture loader behind Stage+0xd4 (another module).
+class TextureCacheState; // include/texture_cache.h
 
 // The five layer parameters from the stage ini (sprite scale, alpha exponent, view offset gain, screen parallax,
 // rotation gain), indexable like the material colours (SpriteColor): AddLayer's stores through operator float*

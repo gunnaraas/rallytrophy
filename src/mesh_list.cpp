@@ -1,6 +1,5 @@
 // MeshList (0x4a65c0..0x4a6840, ~MeshNode 0x4a66a0).
-// Formerly src/unk_4a65c0.cpp.
-// 2026-12-14 (iteration 173): split from model_triangle_cache.cpp: one TU per ctype<wchar_t>::id pair segment of 0x4a65b1..0x4aac40;
+// One TU per ctype<wchar_t>::id pair segment of 0x4a65b1..0x4aac40;
 // this TU ends with the pair at 0x4a6860 (tools/tu/boundary_map.py). History: analysis/history/model_triangle_cache.md
 #define LOADING_SCREEN_FULL_LAYOUT
 #define SPRITE_EH_LAYOUT
@@ -23,7 +22,7 @@ typedef char TextureSizeCheck[sizeof(Texture) == 0x68 ? 1 : -1];
 // SYMBOL: ??1MeshNode@@QAE@XZ
 // Compiler-generated MeshNode destructor (jumps to ~MeshModel); Copy's delete[] passes it to the vector dtor helper.
 
-// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
+// Empty or one-line members the linker folded with an identical function of another class.
 MeshList::MeshList() : head(0) {}
 
 // FUNCTION: RALLYTROPHY 0x4a65c0
@@ -125,7 +124,7 @@ MeshNode* MeshList::At(int index)
     }
     return i == index ? node : 0;
 }
-// 2026-12-24 (units): MeshList::Copy needs a function in front of it (the first one of a unit compiles with a cloned epilogue); that is the
+// MeshList::Copy needs a function in front of it (the first one of a unit compiles with a cloned epilogue); that is the
 // constructor, which the linker folded with 0x40c6f0, not Count.
 
 // FUNCTION: RALLYTROPHY 0x4a6840

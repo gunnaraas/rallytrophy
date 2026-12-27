@@ -1,6 +1,5 @@
 // Replay race mode ReplayRace (0x48f130-0x48f66f, vtable 0x4e2690). Types are in
 // include/race.h; see analysis/racemode-base.md for the base class.
-// Formerly src/unk_48f130.cpp.
 #include "car.h"
 #include "stage.h"
 #include "race.h"
@@ -89,13 +88,12 @@ void ReplayRace::Update(int dt)
     frozen = m_time < 0 || (!running && !held);
     unsigned int i;
     if (!frozen) {
-        // 2026-12-18 (iteration 271): FUN_00417540 is Stage::UpdateAnimal (previous line `m_stage->FUN_00417540(m_players[0], time, dt);`: commit da8e196).
         m_stage->UpdateAnimal(m_players[0], time, dt);
     }
     if (dt > 0) {
         for (i = 0; i < m_players.size(); i++) {
             Car* car = m_players[i]->car;
-            ViewManager* camera = m_camera;   // 2026-12-15 (iteration 236): was RaceCamera* (the ViewManager)
+            ViewManager* camera = m_camera;
             if (camera->target != car) {
                 camera = 0;
             }
@@ -138,9 +136,8 @@ void ReplayRace::Update(int dt)
 }
 
 // FUNCTION: RALLYTROPHY 0x48f500
-// Players that have been flagged long enough and whose car is not in contact with any other unflagged car are reset
-// by FUN_00491110(0, 0).
-// 2026-12-24 (iteration 342): "flagged" is Player::ghosted, FUN_00491110 is Player::SetGhosted: the ghost state ends.
+// Players that have been ghosts long enough, and whose car is not in contact with any other non-ghost car, stop being
+// ghosts (Player::SetGhosted(0, 0)).
 // History: analysis/history/replay_race.md
 void RaceMode::ClearGhostedPlayers()
 {

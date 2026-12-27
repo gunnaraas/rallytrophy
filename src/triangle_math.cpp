@@ -1,5 +1,4 @@
-// Triangle/sphere sweep code (0x4b3470..0x4b4090). 2026-12-14 (iteration 173): split from unk_4b3050.cpp: own TU, segment 0x4b3461..0x4b44c0 (pair 0x4b44a0).
-// Formerly src/unk_4b3470.cpp.
+// Triangle/sphere sweep code (0x4b3470..0x4b4090), segment 0x4b3461..0x4b44c0 (pair 0x4b44a0).
 #include "race.h"
 #include "scene_object.h"
 #include "draw_globals.h"
@@ -12,20 +11,14 @@ static inline float AbsF(float f) { return (float)fabs(f); }
 
 // x = px + q.x (etc.), each sum also stored to out
 static inline void AddOut(float& x, float& y, float& z, float px, float py, float pz, float* out, const Vec3& q) { x = px + q.x; out[0] = x; y = py + q.y; out[1] = y; z = pz + q.z; out[2] = z; }
-// 2026-12-25 (iteration 355): P3 was the Vec3. Previous lines: commit de751bd2.
 
 static inline float Dot(const Vec3& a, const Vec3& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
 
-// 2026-12-18 (iteration 267): the previous name and the named q of 0x4b3470 (notes at the function).
 // FUNCTION: RALLYTROPHY 0x4b3470
 // Barycentric weights (out->x, y, z for a, b, c) of the point p inside triangle (a, b, c).
-// Exact 2026-12-22 (iteration 295, NOTES "Iteration 295 (operand-order rule: offset-0 / x terms)"): a field named directly in the body (even a
-// discarded read) ranks below every field reached only through inline helpers. 2026-12-25 (iteration 358): u is normalised by the member
-// operator, which leaves one such read. Previous lines: commit 0f928b69.
-// 2026-12-18 (iteration 267): named BarycentricWeights (was FUN_004b3470; Car::SunFactor's declaration already used the name;
-// SkySampleBit / SkySampleBilinear (src/trace_ray.cpp) interpolate the triangle's texture coordinates with the weights).
-// 2026-12-22 (iteration 288): out is a Vec3* (Car::SunFactor passes a Vec3). Previous line (commit 616d4ef):
-// `void __cdecl BarycentricWeights(float* a, float* b, float* c, float* p, Vec3Slot* out)`.
+// A field named directly in the body (even a discarded read) ranks below every field reached only through inline helpers.
+// u is normalised by the member operator, which leaves one such read.
+// SkySampleBit / SkySampleBilinear (src/trace_ray.cpp) interpolate the triangle's texture coordinates with the weights.
 // History: analysis/history/triangle_math.md
 void BarycentricWeights(const Vec3* a, const Vec3* b, const Vec3* c, const Vec3* p, Vec3* out)
 {
@@ -49,7 +42,6 @@ void BarycentricWeights(const Vec3* a, const Vec3* b, const Vec3* c, const Vec3*
     ac -= va;
     ac -= u * Dot(ac, u);
     // fakematch (2026-12-22, iteration 295): discarded read; it names ac.x behind the other leaves, so u.x ranks above ac.x in the dot above. No code is emitted for it.
-    // 2026-12-25 (iteration 358): with u normalised by the member operator the other two discarded reads and u's indexed stores are gone. Previous lines: commit 0f928b69.
     (void)ac.x;
     float r = f.Length() / ac.Length();
     Vec3 onBC = r * vc + (1.0f - r) * vb;
@@ -60,15 +52,12 @@ void BarycentricWeights(const Vec3* a, const Vec3* b, const Vec3* c, const Vec3*
     out->y = (1.0f - ratio) * (1.0f - r);
     out->z = r;
 }
-// 2026-12-24 (iteration 343): Pod3 is retired (nothing uses it). Previous lines: commit 8124cf5a.
-// 2026-12-15 (iteration 223): ScenePoint is a typedef of Vec3; the ScenePoint operator+= of Pod3 was (the Vec3 one above).
 // FUNCTION: RALLYTROPHY 0x4b3800
 // SYMBOL: ?TriClosest4b@@YAMPAM0000@Z
-// Matches: Eberly's det/t/tmp0/tmp1 variables (t keeps fewer counted references, so s takes the 0x40 slot), a float
-// inv, fresh locals for each out partial sum, and tagged store-order/bracketing variants that steer VC6's tail merging.
+// Matches: the variables det / t / tmp0 / tmp1 and the leaf spelling of the published algorithm (Eberly, distance from a point
+// to a triangle; t keeps fewer counted references, so s takes the 0x40 slot), a float inv, fresh locals for each out partial
+// sum.
 // History: analysis/history/unk_4b3050.md
-// 2026-12-24 (iteration 344): the leaves in one spelling, that of the published algorithm (Eberly, distance from a point to a triangle): the different brackets and store orders were not
-// needed any more (three tags removed). Previous lines: commit fe3d8011.
 float __cdecl TriClosest4b(float* point, float* origin, float* e1, float* e2, float* out)
 {
     Vec3 diff = *(Vec3*)origin - *(Vec3*)point;
@@ -161,14 +150,12 @@ float __cdecl TriClosest4b(float* point, float* origin, float* e1, float* e2, fl
 }
 
 // FUNCTION: RALLYTROPHY 0x4b3dd0
-// Exact 2026-12-08 (rung 2): the vector is ScenePoint (cast from the Vec3 params), t is summed y,x,z as a += chain, `t = t / lengthSq`
-// is a plain statement, and the direction components are read into locals z,y,x before lengthSq.
+// t is summed y, x, z as a += chain, `t = t / lengthSq` is a plain statement, and the direction components are read into locals
+// z, y, x before lengthSq.
 // Closest point to `point` on the segment from `start` to `start + dir`.
 // History: analysis/history/unk_4b3050.md
 void __cdecl ClosestPointOnSegment(const Vec3* point, const Vec3* start, const Vec3* dir, Vec3* out)
 {
-    // Vec3 params cast to ScenePoint: the original's vector class has the out-of-line operators 0x414330/0x40b0c0/0x419f00.
-    // 2026-12-15 (iteration 225): Vec3 and ScenePoint are one class now, so the casts are gone; the references stay as the readable names.
     const Vec3& P = *point;
     const Vec3& S = *start;
     const Vec3& D = *dir;
@@ -248,7 +235,6 @@ bool PointInTriangle(const Vec3* point, const Vec3* normal, const Vec3* va, cons
 }
 
 // Smaller root of a*u^2 + b*u + c = 0 (the form the sweep solves for the end sphere); false when there is no real root.
-// 2026-12-25 (iteration 361): plain inline, __forceinline was not needed. Previous lines: commit a957b479.
 static inline bool SmallestRoot(float a, float b, float c, float& u)
 {
     float disc = b * b - c * a * 4.0f;
@@ -266,7 +252,7 @@ static inline bool SmallestRoot(float a, float b, float c, float& u)
 // Sweep of a sphere of radius r from org along dir against the segment a-b (cylinder side, then the end sphere at a).
 // On a hit closer than *tBest the sphere centre's contact point is written to hit.
 // Behaviour: the end-sphere branch stores the cylinder t (0 when the sweep is parallel to the segment), as the original does.
-// Matches (2026-12-18, iteration 267): one variable b2 holds the linear coefficient of both quadratics (the cylinder's, then the end
+// Matches: one variable b2 holds the linear coefficient of both quadratics (the cylinder's, then the end sphere's). The
 // sphere's): the original keeps both in the same slot (0x64, fstp after the cylinder's 2 * (ew * ed - ee * wd), fst after the
 // end sphere's 2 * wd), and with one variable the dead-parameter slots of ee / side / b2 / t and the prologue schedule are the
 // original's (77 -> 0; a separate `2.0f * wd` argument ranked ee / t / b2 differently). The rest of the shape is kept from
@@ -292,8 +278,6 @@ bool SweepSphereEdge(const Vec3* org, const Vec3* dir, float r, const Vec3* a, c
     float dd = vd.y * vd.y + vd.x * vd.x + vd.z * vd.z;
     float t = 0.0f;
     float side = ed * ed - dd * ee;
-    // 2026-12-18 (merge review, iteration 267): previous lines (commit de55727): `float b2 = 2.0f * (ew * ed - ee * wd);` in the
-    // cylinder block and `SmallestRoot(dd, 2.0f * wd, ww - r * r, u)` for the end sphere.
     float b2;   // linear coefficient of the quadratic being solved (cylinder, then end sphere)
     if (!(AbsF(side) < 0.0001f)) {
         float ew = w.z * e.z + w.y * e.y + w.x * e.x;

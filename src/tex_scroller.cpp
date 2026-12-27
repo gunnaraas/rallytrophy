@@ -1,5 +1,4 @@
 // Vec2::operator+ and TexScroller (0x476490-0x47669f, vtable 0x4e2050). Map: analysis/range-4741a0.md.
-// Formerly src/unk_476490.cpp.
 #include "race.h"
 #include "net_session.h"
 #include "rallytrophy.h"

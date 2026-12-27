@@ -2,7 +2,7 @@
 #include "view_object.h"
 
 #ifdef RT_LAYOUT_CHECKS
-typedef char CameraSizeCheck[sizeof(Camera) == 0x1cc ? 1 : -1]; // 2026-12-15 (iteration 236): ViewObject is Camera (include/view_object.h)
+typedef char CameraSizeCheck[sizeof(Camera) == 0x1cc ? 1 : -1];
 #endif
 
 // FUNCTION: RALLYTROPHY 0x4b77b0
@@ -10,7 +10,6 @@ typedef char CameraSizeCheck[sizeof(Camera) == 0x1cc ? 1 : -1]; // 2026-12-15 (i
 Camera::Camera()
 {
     type = 3;
-    // 2026-12-25 (iteration 350): the matrices are SceneTransform, set by SetIdentity as in SceneNode's constructor. Previous lines: commit 136fa465.
     nearPlane = 1;
     farPlane = 1000;
     fov = 1.5707964f;
@@ -28,14 +27,11 @@ Camera::~Camera()
 
 // FUNCTION: RALLYTROPHY 0x4b78c0
 // SYMBOL: ??_GCamera@@UAEPAXI@Z
-// 2026-12-15 (iteration 236): was `// SYMBOL: ??_GViewObject@@UAEPAXI@Z` (ViewObject is Camera).
 
 // LEAD (2026-12-25, iteration 350): basis.Row(1) / Row(2) as Vec3 instead of this view: UpdateBasis is 12 of 223 bytes off.
-// 2026-12-25 (iteration 355): ViewVector was the MatrixRow of the SceneTransform. Previous lines: commit de751bd2.
 
 // asm-kept: the cross product is the original's hand-written x87 block (fsubp st(5) schedule; same as W7_CROSS).
 // FUNCTION: RALLYTROPHY 0x4b78f0
-// 2026-12-24 (iteration 341): the world matrix by name (was `this` as a float array). Previous lines: commit a8c87605.
 // original: FUN_004b78f0
 void Camera::UpdateBasis()
 {

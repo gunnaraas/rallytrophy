@@ -1,7 +1,4 @@
 // Point, segment and triangle helpers (0x4b3470..0x4b44a0, src/triangle_math.cpp).
-// Formerly include/unk_4b3470.h.
-// 2026-12-24 (iteration 340): one declaration for each; the points are Vec3. The callers had their own (PointInTri, fun_004b3ee0, float* and SunVertex* forms),
-// so the linker did not find them. Previous lines: commit a8c87605 (include/unk_4b3050.h).
 #ifndef TRIANGLE_MATH_H
 #define TRIANGLE_MATH_H
 #include "vec3.h"

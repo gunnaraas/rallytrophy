@@ -1,6 +1,5 @@
 // RaceOptionsMenu (0x43f9e0-0x44136f): the race options screen. Map: analysis/range-43d770.md section 2; class in
 // include/race_options_menu.h. Work group B1 (lifecycle, Setup, Run, module end), prefix B1_.
-// Formerly src/unk_43f9e0.cpp.
 #include <string>
 #include "race.h"
 #include "net_session.h"
@@ -13,7 +12,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <vector>
-// 2026-12-16 (iteration 248): MenuGame is Game: the game object's members are read through include/unk_4303e0.h (and its prerequisites).
 #include "service_menu.h"
 #include "slot_menu.h"
 #include "network_options_menu.h"
@@ -56,7 +54,7 @@ ConfigKey g_raceMenuKeys[26] = {   // 0x4f8f58
     { "PaceNotesArrow2_LowerRight", CONFIG_VECTOR2 },
 };
 
-// 2026-12-24 (iteration 345): the constants of this file in the order the original has them in .rdata (0x4e181c..0x4e183c). Previous lines: commit e4b59d99.
+// The constants of this file in the order the original has them in .rdata (0x4e181c..0x4e183c).
 static const float kFirstRowY = 262.0f;       // 0x4e181c
 static const float kRowStep = 42.0f;          // 0x4e1820
 static const float kTextX = 54.0f;         // 0x4e1824
@@ -71,20 +69,9 @@ static const float kBackY = 610.0f;        // 0x4e1838
 // ---- from group draft X7 (helpers) ----
 
 // ---- layout loader (0x440890) helpers ----
-// A 2D point whose copy constructor is out of line (0x424300) and whose destructor is empty.
-// 2026-12-15 (iteration 203): B3_Point is HudPointOut in include/hud_prims.h.
-// 2026-12-15 (iteration 203): B3_Rect is HudRectNew in include/hud_prims.h.
-// A std::string (same layout) whose _Grow (0x402980) and _Eos (0x402960) stay out of line, as in the original.
-// 2026-12-15 (iteration 203): B3_String is PinnedString in include/hud_prims.h.
-// 2026-12-24 (iteration 340): the linker alias of the retired B3_Point copy constructor is gone. Previous line: commit a8c87605.
-// VC6 vector layout with each call/inline boundary pinned to the target loader.
-// 2026-12-24 (iteration 336): B3_RectVector is retired: the real std::vector (include/hit_rects.h). Previous lines: commit f36ec135.
 #include "hit_rects.h"
 #include "mouse_cursor.h"
 
-
-// Retain the existing inline-budget balance for the matching first twelve blocks;
-// the final insertion's helper boundaries are controlled explicitly above.
 
 // FUNCTION: RALLYTROPHY 0x43f9e0
 RaceOptionsMenu::RaceOptionsMenu()
@@ -105,7 +92,6 @@ RaceOptionsMenu::~RaceOptionsMenu()
 
 // FUNCTION: RALLYTROPHY 0x43fba0
 // Evidence: ev_661facc1a875ec8b1093b9b1f68ce6eea90333c45f5b7b898d8fc7b7becb3766.
-// 2026-12-25 (iteration 357): the row loop of MenuManager::Setup. Previous lines: analysis/history/race_options_menu.md.
 void RaceOptionsMenu::Setup(Game* game)
 {
     if (m_state) {
@@ -189,7 +175,6 @@ int RaceOptionsMenu::Frame()
             g_leftButtonPressed = 0;
             g_rightButtonPressed = 0;
             for (int i = 0; i < 5; i++) {
-                // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
                 if (m_items[i]->Contains(*g_mouseInput->GetPosition())) {
                     m_selected = i;
                 }
@@ -234,7 +219,6 @@ int RaceOptionsMenu::Frame()
             SetCursorPos((int)(cx * sx), (int)(cy * sy));
         }
         for (int i = 0; i < 5; i++) {
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             if (m_selected != i && m_items[i]->Contains(*g_mouseInput->GetPosition())) {
                 m_selected = i;
                 m_game->Play(0);
@@ -321,7 +305,6 @@ int RaceOptionsMenu::Frame()
                 }
             }
             g_game->DrawMenuFrame(1, 4, 0, 1, 1, -1.0f);
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             DrawCursor(*g_mouseInput->GetPosition());
             g_renderDevice->EndScene();
             g_renderDevice->Present();
@@ -342,7 +325,6 @@ int RaceOptionsMenu::Frame()
 // Exact 2722-byte match / 138 relocations. Final insertion uses inline size and pointer destruction.
 // Local comparison and operand audit: docs/analysis/race-options-layout.md.
 // original: FUN_00440890 (thiscall; RaceOptionsMenu layout loader)
-// 2026-12-24 (iteration 336): real std::string, std::vector push_back and UIRect (include/hit_rects.h). Previous lines: commit f36ec135.
 void RaceOptionsMenu::LoadLayout()
 {
     Config config;
@@ -371,5 +353,5 @@ void RaceOptionsMenu::LoadLayout()
 // FUNCTION: RALLYTROPHY 0x441360
 // SYMBOL: _$E33
 
-// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
-// 2026-12-24 (iteration 343): RaceOptionsMenu::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).
+// Empty or one-line members the linker folded with an identical function of another class.
+// RaceOptionsMenu::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).

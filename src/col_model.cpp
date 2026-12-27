@@ -1,7 +1,4 @@
 // Collision model helpers (0x419f00, 0x41b190-0x41b990).
-// Formerly src/unk_419f00.cpp.
-// 2026-12-14 (TU merge): unk_419f30.cpp (ColModel ctor 0x419f30) and unk_41a890.cpp (ctor 0x41a890) merged in. Evidence: both sit between this file's 0x419f00 and 0x41b190 in the original's address order (interleave); no mutable object is shared. The two ColModel ctors now need `// SYMBOL:` markers; the duplicate V3D/LV/LT/LL definitions were dropped. Bytes identical (ColModel 0x419f30 still 2380 bytes / 761 differing).
-// 2026-12-14 (TU split, iteration 172): the tail 0x41b7f0..0x41b990 (ColHolder, ColPtr) is a different TU (pair 0x41b7c0 ends this one at 0x41b730): moved to unk_41b7f0.cpp. The interleave above (0x419f30/0x41a890 between this file's functions) is within one segment and still holds.
 #include <string>
 #include "col_model.h"
 #include <math.h>
@@ -14,29 +11,21 @@
 // Collision model built from an axis-aligned box (0x41a890).
 #include "col_model_octahedron.h"
 
-// 2026-12-24 (iteration 343): ColSrc is retired (nothing uses it). Previous lines: commit 8124cf5a.
-// 2026-12-24 (iteration 341): the throw is a std::runtime_error with a real std::string (ColString, ErrStr and ColLogicError are retired). Previous lines: commit 14e29c31.
-// 2026-12-24 (iteration 345): the definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
-// from the last to the first. Previous lines: commit e4b59d99.
+// Definitions without initialiser, in the original's order (with a precompiled header the compiler lays them out from
+// the last to the first).
 int g_colModelIntCount;  // 0x50850c
 int g_colModelTriangleCount;  // 0x508508
 int g_colModelVertexCount;  // 0x508504
 
-// 2026-12-25 (iteration 350): ColTriRaw is retired. While the constructor 0x419f30 builds the model, a triangle's vertex and edge slots hold numbers
-// (vertex index, 1-based edge id); it turns them into pointers at the end. Previous lines: commit 136fa465.
-// 2026-12-15 (iteration 230): V3D / DV3 retired (the Sub calls are Vec3::operator- 0x414330; both sites write the operator as temporaries inside X87Cross( ... ), exact; ehcheck finding of iteration 219 gone).
+// While the constructor 0x419f30 builds the model, a triangle's vertex and edge slots hold numbers (vertex index,
+// 1-based edge id); it turns them into pointers at the end.
 struct EdgeEnt { int lo, hi, id; };
 
-// 2026-12-25 (iteration 350): the element types LV / LT / CT / P3 are retired: the arrays are new TVert[] / new Tri[]. Previous lines: commit 136fa465.
-// 2026-12-22 (iteration 290): LL retired: the centres are allocated as Vec3 (include/unk_419f00.h, ColModel::centers).
-
 // Edge-table insert, unrolled three times in the original (no k loop).
-// 2026-12-18 (iteration 264): the insert is the inline function EdgeId (below); the macro is unused.
 
-// 2026-12-18 (iteration 264): edge-table lookup/insert for one triangle edge (lo < hi), returns the edge id (1-based).
-// `id` is set only on the match path (0 otherwise), and the insert tests `id`: VC6 then threads the search loop's
-// empty-slot exit straight into the insert (the original's `je` past the found-path test) and reloads `next` on both
-// paths; the old `id = e->id; if (id == 0)` form joined both exits at the found test (5 bytes short, `next` hoisted).
+// Edge-table lookup/insert for one triangle edge (lo < hi), returns the edge id (1-based). `id` is set only on the
+// match path (0 otherwise) and the insert tests `id`: VC6 then threads the search loop's empty-slot exit straight into
+// the insert (the original's `je` past the found-path test) and reloads `next` on both paths.
 static inline int EdgeId(EdgeEnt* e, int lo, int hi, int& next)
 {
     int id = 0;
@@ -48,12 +37,11 @@ static inline int EdgeId(EdgeEnt* e, int lo, int hi, int& next)
     if (id == 0) { id = next; e->id = id; next++; e->lo = lo; e->hi = hi; }
     return id;
 }
-// 2026-12-25 (iteration 361): plain inline, __forceinline was not needed. Previous lines: commit a957b479.
 static inline float PlaneD(const Vec3& a, const Vec3& n) { return a.z * n.z + a.y * n.y + a.x * n.x; }
 
 // FUNCTION: RALLYTROPHY 0x419f00
 // SYMBOL: ??HScenePoint@@QBE?AU0@ABU0@@Z
-// 2026-12-15 (iteration 223): ScenePoint is a typedef of Vec3; the symbol is now
+// ScenePoint is a typedef of Vec3; the symbol is now
 // SYMBOL: ??HVec3@@QBE?AV0@ABV0@@Z
 Vec3 Vec3::operator+(const Vec3& other) const
 {
@@ -61,17 +49,11 @@ Vec3 Vec3::operator+(const Vec3& other) const
 }
 // FUNCTION: RALLYTROPHY 0x419f30
 // SYMBOL: ??0ColModel@@QAE@PAUMeshModel@@H@Z
-// 2026-12-22 (iteration 302): exact (18 -> 0). The two address adds (PlaneD's vertex, the centre) are ordered by the numbers of
-// their temps, and those count the distinct expressions before them (NOTES iterations 300-302). What moved them: the squared length's
-// float conversion (EdgeLengthSq, +1); V and W read back from the members after the allocations (+2 for the centres); and
-// `tris[i].` reads (the sibling 0x41a890's spelling) in the edge and edge-pointer loops, which push the numbers one block of 32 up.
-// The centre is copied whole, as in the sibling 0x41a890.
-// 2026-12-22 (iteration 302): ehcheck, open: the state 0 funclet calls ~CStr, the original std::string's destructor 0x430720 (seen now that
-// the function is exact; an out-of-line ~CStr aliased to it breaks the match, 4 bytes).
-// 2026-12-25 (iteration 358): EdgeLengthSq is Vec3::Dot of the edge with itself (its explicit float conversion is the one the helper had; SquaredLength has none). Previous lines: commit 0f928b69.
+// Exact. The two address adds (PlaneD's vertex, the centre) are ordered by the numbers of their temps, which count the
+// distinct expressions before them. What matters: the squared length's float conversion, V and W read back from the
+// members after the allocations, and `tris[i].` reads in the edge and edge-pointer loops. The centre is copied whole,
+// as in the sibling 0x41a890.
 // History: analysis/history/col_model.md
-// 2026-12-23 (iteration 332): ehcheck finding gone. The local std::string stand-in CStr is renamed ColString: under the name CStr its destructor
-// resolved to the real char* wrapper's (0x4bc8b0); it is std::string's (0x430720), as in iteration 231 (VidString). Previous lines: commit b86f1ed4.
 
 ColModel::ColModel(MeshModel* mesh, int)
 {
@@ -94,12 +76,9 @@ ColModel::ColModel(MeshModel* mesh, int)
     for (i = 0; i < srcT; i++, tp++) {
         if (tp->obj->surfaceId < 0x11) {
             int ic = tp->c, ia = tp->a, ib = tp->b;
-            // 2026-12-18 (iteration 265): ColSrcMesh::verts is a Vec3* (include/unk_419f30.h): `&vb[ib]` replaces the
-            // `(Vec3*)(vb + ib * 3)` casts. Previous lines: commit 2bc50c0 (`float* vb = VM->verts;`).
             Vec3* vb = mesh->vertices;
-            // 2026-12-18 (iteration 264): the edge vectors are one Vec3 d (copy, -=, SquaredLength). d shares the first Sub
-            // temporary's 12-byte slot (ebp-0x48, y/z at -0x44/-0x40 as in the original), VC6 forwards d.x from p2 and copies
-            // y/z with integer moves: the int iy/iz bit copies are gone (645 -> 471). Previous lines: commit 26f2d14 (`int iy = ((int*)p2)[1]`).
+            // The edge vectors are one Vec3 d (copy, -=, SquaredLength): d shares the first Sub temporary's 12-byte slot
+            // (ebp-0x48), VC6 forwards d.x from p2 and copies y/z with integer moves.
             Vec3* p2 = &vb[ib];
             Vec3 d = *p2;
             Vec3* p1 = &vb[ia];
@@ -132,7 +111,7 @@ ColModel::ColModel(MeshModel* mesh, int)
         }
     }
     }
-    // 2026-12-22 (iteration 302): V and W are read back from the members. Previous lines: commit 00cef655 (`ColVert* V = verts = ...`).
+    // V and W are read back from the members.
     verts = new TVert[nVerts];
     TVert* V = verts;
     wverts = new TVert[nVerts];
@@ -143,9 +122,6 @@ ColModel::ColModel(MeshModel* mesh, int)
     for (i = 0; i < mesh->vertexCount; i++) {
         int id = remap[i];
         if (id != 0) {
-            // 2026-12-18 (iteration 265): the vertex copies are Vec3 assignments (the sibling 0x41a890's own wverts copy
-            // `VP(&wverts[i]) = VP(&V[i])`), read straight from VM->verts[i]: same bytes as the int bit copies, no int casts.
-            // Previous lines: commit 2bc50c0 (`float* s = VM->verts + i * 3; int* si = (int*)s; ... li[0] = si[0]; ...`).
             TVert* lv = &V[id - 1];
             lv->position = mesh->vertices[i];
             lv->pad = 0;
@@ -195,16 +171,7 @@ ColModel::ColModel(MeshModel* mesh, int)
     { int i;
     for (i = 0; i < nTris; i++) {
         int a = (int)tris[i].v[0]; int c = (int)tris[i].v[2]; int b = (int)tris[i].v[1];
-        // 2026-12-22 (iteration 289): tr is the triangle record's own type ColTri (as the exact sibling 0x41a890's
-        // `ColTri* t = &tris[i];`), not the ColTriRaw view: same bytes. The a / b / c reads keep TR (the v slots still hold
-        // vertex indices here).
         Tri* tr = &tris[i];
-        // 2026-12-18 (iteration 264): typed stores (ColTri::v are ColVert*), Vec3 vertex pointers, table as EdgeEnt[], the
-        // centre copy from tris[i].c, the edge inserts through EdgeId: identical bytes except EdgeId (see there). Previous
-        // lines: commit 26f2d14 (`tr->v[k] = (int)((char*)wverts + a * 0x10)`, float* pa/pb/pc, EDGE(K, LO, HI)).
-        // 2026-12-18 (iteration 265): the world and local vertex arrays through loop-body pointers wv / vv (the sibling 0x41a890
-        // writes `ColVert* wv = wverts;` before its vertex stores): the four leas then take the original's [a*16 + base]
-        // order (22 -> 18). Previous lines: commit 2bc50c0 (`tris[i].v[0] = &wverts[a];`, `&VP(&verts[b])`).
         tris[i].v[0] = &wverts[a];
         tris[i].v[1] = &wverts[b];
         tris[i].v[2] = &wverts[c];
@@ -212,7 +179,7 @@ ColModel::ColModel(MeshModel* mesh, int)
         Vec3* pc = &verts[c].position;
         Vec3* pa = &verts[a].position;
         tr->circle.SetTriple(pa, pb, pc);
-        // 2026-12-22 (iteration 302): radius, id and the normal pointer through tris[i], as in 0x41a890. Previous lines: commit 00cef655 (`tr->`).
+        // Radius, id and the normal pointer through tris[i], as in 0x41a890.
         if (tris[i].circle.radius == 0.0f) {
             tris[i].surfaceId = 0x13;
             valid = 0;
@@ -220,27 +187,19 @@ ColModel::ColModel(MeshModel* mesh, int)
             tr->n.y = 1.0f;
             tr->n.z = 0;
         } else {
-            // 2026-12-18 (iteration 265): the normal pointer is named before the cross product, as in the exact sibling 0x41a890
-            // (`float* n = &tris[i].n.x;`, load-bearing there: 33 differing bytes without it, measured). The original stores
-            // it to X87Cross's output home before the first operator- call (`add esi,0x18; mov [ebp-0x30],esi`): 55 -> 22.
-            // Previous line: commit 2bc50c0 (`X87Cross(tr->n, ...)`).
             // fakematch: 2026-12-25 (iteration 361, untagged until now): the pointer is read once; &tris[i].n.x as the argument gives 33 differing bytes.
             float* n = &tris[i].n.x;
             X87Cross(n, &((const Vec3&)(*pb - *pa)).x, &((const Vec3&)(*pc - *pa)).x);
-            // 2026-12-22 (iteration 287): the normalisation as the exact sibling 0x41a890 writes it (`ColVec& m = tris[i].n;
-            // m *= ...`, typed ColTri::n instead of the ColTriRaw view): same bytes, same sum order (x87check: only the
-            // PlaneD address operand order differs, as before).
-            // 2026-12-24 (iteration 341): the normal scaled by element, without ColVec::operator*=: one inline site less, which the real std::string
-            // of the throw above needs. Previous lines: commit 14e29c31.
+            // The normal is scaled by element: one inline site less than operator*=, which the real std::string of the
+            // throw above needs.
             float k = 1.0f / (float)sqrt(tris[i].n.z * tris[i].n.z + tris[i].n.y * tris[i].n.y + tris[i].n.x * tris[i].n.x);
             tris[i].n.x = k * tris[i].n.x;
             tris[i].n.y = k * tris[i].n.y;
             tris[i].n.z = k * tris[i].n.z;
         }
-        // 2026-12-17 (iteration 262): the plane distance through PlaneD, as the sibling 0x41a890 writes it (the original flds the
-        // vertex before the normal: 761 -> 645 differing).
+        // The plane distance through PlaneD, as the sibling 0x41a890 writes it (the original flds the vertex before the
+        // normal).
         tris[i].d = PlaneD(verts[a].position, tris[i].n);
-        // 2026-12-22 (iteration 302): the whole-vector copy of the sibling 0x41a890. Previous lines: commit 00cef655 (x, y, z one by one).
         centers[i] = tris[i].circle.center;
         int e0lo, e0hi;
         if (a < b) { e0lo = a; e0hi = b; } else { e0lo = b; e0hi = a; }
@@ -257,7 +216,7 @@ ColModel::ColModel(MeshModel* mesh, int)
     ints = new int[nInts];
     { int i;
     for (i = 0; i < nTris; i++) {
-        // 2026-12-22 (iteration 302): edge ids (1-based) to pointers into ints. Previous lines: commit 00cef655 (char* arithmetic through a ColTriRaw* q).
+        // Edge ids (1-based) to pointers into ints.
         tris[i].e[0] = &ints[(int)tris[i].e[0] - 1];
         tris[i].e[1] = &ints[(int)tris[i].e[1] - 1];
         tris[i].e[2] = &ints[(int)tris[i].e[2] - 1];
@@ -273,11 +232,11 @@ ColModel::ColModel(MeshModel* mesh, int)
 }
 
 
-// 2026-12-15 (iteration 219): ehcheck: the original's state 8 destroys the object at ebp-0x30 (the e2 slot) with the state store after the first Sub; here e1 (-0x3c) is the ScenePoint. e2 as ScenePoint / e1 as V3D moves the store before the first Sub (145 bytes differ). Left.
-// 2026-12-15 (iteration 230): resolved: `X87Cross(n, &((const Vec3&)(p1 - p0)).x, &((const Vec3&)(p2 - p0)).x);` - the right argument runs first and lives across the second operator call (state 8 at the e2 slot), the left one has no state; exact, ehcheck 0 definite.
+// `X87Cross(n, &(p1 - p0).x, &(p2 - p0).x)`: the right argument runs first and lives across the second operator call
+// (state 8 at the e2 slot), the left one has no state.
 // FUNCTION: RALLYTROPHY 0x41a890
 // SYMBOL: ??0ColModel@@QAE@PAUMeshModel@@HH@Z
-// Why it matches (2026-12-09): after the SetTriple call every access goes through tris[i] (not t), so t dies and VC6 reuses esi for the n pointer; the SetTriple args read tris[i].v[k]; p1 is declared before p0 (load order); e2 is declared before p1 and the Sub temporaries sit in a {} block (e1 destructor state ends before the normalisation); this puts e2/e1 in the original frame slots.
+// Why it matches: after the SetTriple call every access goes through tris[i] (not t), so t dies and VC6 reuses esi for the n pointer; the SetTriple args read tris[i].v[k]; p1 is declared before p0 (load order); e2 is declared before p1 and the Sub temporaries sit in a {} block (e1 destructor state ends before the normalisation); this puts e2/e1 in the original frame slots.
 // History: analysis/history/unk_41a890.md
 ColModel::ColModel(MeshModel* mesh, int a, int b)
 {
@@ -651,7 +610,6 @@ void ColModel::ComputeSel()
 }
 
 // FUNCTION: RALLYTROPHY 0x41b730
-// 2026-12-25 (iteration 350): ColModel and TriMesh are one class now, the cast is gone. Previous lines: commit 136fa465.
 void ColModel::BuildTree(int minTris)
 {
     if (nTris >= minTris) {

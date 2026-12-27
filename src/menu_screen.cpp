@@ -1,6 +1,5 @@
 // MenuScreen base class (0x437ea0-0x43907f): ten file-scope colour objects, the MenuScreen methods, and the module-end
 // stub. Map: analysis/range-437ea0.md. Group A prefix: GA_.
-// Formerly src/unk_437ea0.cpp.
 #include <string>
 #include "race.h"
 #include "net_session.h"
@@ -14,7 +13,6 @@
 #include <string.h>
 #include <vector>
 #include "player_name_menu.h"
-// 2026-12-15 (iteration 241): m_game is read as the Game (was the GameView view): the Game class and its remaining prerequisite headers.
 #include "service_menu.h"
 #include "race_options_menu.h"
 #include "network_options_menu.h"
@@ -26,15 +24,12 @@
 #include "car.h"
 #include "game.h"
 
-// ---- Group A: static colours (original: 0x437ea0-0x4381b4) ----
-// Ten file-scope colour objects with an inline constructor and an empty destructor: each gives four `_$E` COMDATs
-// (initialiser, constructor, atexit registration, guarded destructor thunk). Other modules see them as plain DWORDs
-// (DAT_00508c0c ...), so the objects have file-local type names here.
-// Static data members of one class: their guard bits share the bytes 0x508be4/0x508be5 and the destructor thunks set them.
-// 2026-12-24 (iteration 343): TextColors of include/text_colors.h, which the users include (was GA_Colors and nine DWORDs elsewhere).
-// 2026-12-24 (iteration 348): the original has the two guard bytes behind all ten colours (0x508be4, 0x508be5), ours stand between them. Tested with small
-// sources: the compiler does that when a function in front of these lines names the colours in this order; no such function is in the image (the linker
-// dropped it, or it was inline), so the difference stays.
+// Static colours (original: 0x437ea0-0x4381b4): ten colour objects with an inline constructor and an empty destructor. Each
+// gives four `_$E` COMDATs (initialiser, constructor, atexit registration, guarded destructor thunk). They are the static data
+// members of TextColors (include/text_colors.h): their guard bits share the bytes 0x508be4/0x508be5 and the destructor thunks
+// set them. The original has the two guard bytes behind all ten colours, ours stand between them. Tested with small sources:
+// the compiler does that when a function in front of these lines names the colours in this order; no such function is in the
+// image (the linker dropped it, or it was inline), so the difference stays.
 Color TextColors::selected(0xffeaf1f7);
 Color TextColors::unavailable(0xffa0a0a0);
 Color TextColors::item(0xff000000);
@@ -50,23 +45,7 @@ Color TextColors::leader(0xffd14a4f);
 // registration (12) and the guarded destructor thunk (21), in address order. The `_$E` numbers depend on the whole TU:
 // re-read them from the symbol list after merging with the other groups.
 
-// ---- from group draft Q2 ----
-
-// ---- from group draft Q3 ----
-
-// ---- from group draft O4 ----
 static float g_sliderWidth = 400.0f;       // 0x4f8ce0: slider width (plain static: the original multiplies const * scale)
-
-
-// ---- from group draft Q5 ----
-
-// ---- from group draft Q6 ----
-
-// ---- from group draft O7 ----
-// 2026-12-24 (iteration 340): G_Point / HudPoint_Default were Vec2 and GetDefaultPoint (include/unk_481390.h). Previous lines: commit a8c87605.
-
-
-// ---- from group draft Q8 ----
 
 // FUNCTION: RALLYTROPHY 0x437ea0
 // SYMBOL: _$E32
@@ -226,7 +205,6 @@ void MenuScreen::DrawCellA(float x, float y, float w, float h, Color color, int 
     pos[2].x = x + w; pos[2].y = y + h;
     pos[3].x = x; pos[3].y = y + h;
     g_renderDevice->SetMaterial((Sprite*)m_game->GetMenuItems());
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
 }
 
@@ -249,7 +227,6 @@ void MenuScreen::DrawCellB(float x, float y, float w, float h, Color color, int 
     pos[2].x = x + w; pos[2].y = y + h;
     pos[3].x = x; pos[3].y = y + h;
     g_renderDevice->SetMaterial((Sprite*)m_game->GetMenuItems());
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
 }
 
@@ -272,14 +249,12 @@ void MenuScreen::DrawBar(float x, float y, float w, float h, int value)
     pos[3].x = x; pos[3].y = y + h;
     color.value = -1;
     g_renderDevice->SetMaterial((Sprite*)m_game->GetMenuItems());
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
     float fill = (value * 2.24f + 16.0f) * 0.00390625f;
     uv[0].y = uv[1].y = 0.25f;
     uv[1].x = uv[2].x = fill;
     uv[2].y = uv[3].y = 0.5f;
     pos[1].x = pos[2].x = fill * w + x;
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
 }
 
@@ -342,13 +317,10 @@ void MenuScreen::DrawIconCell(WrappedGlyphFont* text, SpriteCell* cell, float x,
     uv[1].x = uv[2].x = cell->uv[1].x;
     uv[2].y = uv[3].y = cell->uv[1].y;
     g_renderDevice->SetMaterial(cell->texture);
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
     x = g_screenScale.x * cell->width + x;
     DrawCellB(x, g_screenScale.y * 5.0f + y, w, h, color, selected && icon < b);
 }
-
-// 2026-12-25 (iteration 361): ClampPlay is gone, nothing called it (same bytes). Previous lines: commit a957b479.
 
 // FUNCTION: RALLYTROPHY 0x438be0
 // SYMBOL: ?AdjustVolume@MenuScreen@@QAEXPAHH@Z

@@ -1,6 +1,5 @@
 // Car race state (0x468720-0x468c3f, stub 0x468c10): stuck detection, respawn, split and lap
 // tracking, tyre-track switch. Map: analysis/range-4666a0.md section 3.
-// Formerly src/unk_468720.cpp.
 #include "car.h"
 #include "stage.h"
 #include "race.h"
@@ -12,7 +11,6 @@
 #include <math.h>
 
 // FUNCTION: RALLYTROPHY 0x468720
-// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 void Car::DetectStuck(float dt)
 {
     int touching = 0;
@@ -64,7 +62,6 @@ check:
 }
 
 // FUNCTION: RALLYTROPHY 0x4688f0
-// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 void Car::RespawnAtResetPoint(int mode)
 {
     ResetPoint* cp;
@@ -94,7 +91,6 @@ void Car::RespawnAtIndex(int index)
 }
 
 // FUNCTION: RALLYTROPHY 0x4689b0
-// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 void Car::UpdateSplits(int ms)
 {
     int sections = stage->splitsPerLap;

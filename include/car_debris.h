@@ -1,14 +1,10 @@
-/* Ballistic car particle emitter CarEmitterC (0x47b4c0-0x47c3cf), embedded in a
+/* Ballistic car particle emitter CarSparks (0x47b4c0-0x47c3cf), embedded in a
  * Car at +0x2488 (vtable 0x4e2260, 0x160 bytes). Map: analysis/range-478870.md.
  * Include after rallytrophy.h, race.h and car_particles.h. */
-// Formerly include/unk_47b4c0.h.
 #ifndef CAR_DEBRIS_H
 #define CAR_DEBRIS_H
 
-// 2026-12-15 (iteration 233): ViewMat is SceneTransform (include/scene_object.h: SetInverseOf 0x472c90, Multiply(a, b) 0x4b5540; Transform
-// had no caller).
-
-// 2026-12-24 (iteration 348): was CarEmitterC; it emits only where the surface has the key Sparks.
+// Emits only where the surface has the key Sparks.
 class CarSparks : public Effect {
 public:
     CarSparks();                     // 0x47b4c0

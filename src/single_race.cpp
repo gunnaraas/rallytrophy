@@ -1,7 +1,6 @@
 // Single-player race mode SingleRace (0x4807d0-0x48138f, vtable 0x4e23ac): the
 // race-mode class for a normal race. It derives from RaceMode (base ctor
 // 0x485bb0, dtor 0x485da0) like the network race mode.
-// Formerly src/unk_4807d0.cpp.
 #include "car.h"
 #include "stage.h"
 #include "race.h"
@@ -10,8 +9,6 @@
 #include <stdlib.h>
 #include <math.h>
 #include "debug_log.h"
-
-// 2026-12-25 (iteration 350): Pos3, a point with an empty destructor, was Vec3 (include/vec3.h). Previous lines: commit 136fa465.
 
 // FUNCTION: RALLYTROPHY 0x4807d0
 SingleRace::SingleRace()
@@ -113,7 +110,7 @@ void SingleRace::Update(int dt)
     if (dt > 0) {
         for (i = 0; i < m_players.size(); i++) {
             Car* car = m_players[i]->car;
-            ViewManager* camera = m_camera;   // 2026-12-15 (iteration 236): was RaceCamera* (the ViewManager)
+            ViewManager* camera = m_camera;
             if (camera->target != car) {
                 camera = 0;
             }
@@ -180,8 +177,6 @@ void SingleRace::Update(int dt)
     }
 }
 
-// 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h; the old comment line follows.
-// Float to int with the x87 default rounding (inline assembler, as in the original).
 #include "float_to_int.h"
 
 // FUNCTION: RALLYTROPHY 0x480ce0

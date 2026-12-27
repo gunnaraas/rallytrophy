@@ -1,5 +1,4 @@
-// ViewMat::SetInverseOf and the Rain weather effect (0x472c90-0x47419f). Map:
-// Formerly src/unk_472c90.cpp.
+// The Rain weather effect (0x472c90-0x47419f; SceneTransform::SetInverseOf 0x472c90 is in src/parallel_shadow.cpp). Map:
 // analysis/range-46fdf0.md section 3.
 #include "stage.h"
 #include "race.h"
@@ -7,7 +6,7 @@
 #include "rallytrophy.h"
 #include "car_particles.h"
 #include "car_debris.h"
-// 2026-12-24 (iteration 345): the classes from here on are outside the precompiled part: their inline and implicit members stand behind the first
+// The classes from here on are outside the precompiled part: their inline and implicit members stand behind the first
 // function that needs them, as in the original (0x472c90, 0x4732a0), not behind the ctype guard.
 #pragma hdrstop
 #include "snow_fall.h"
@@ -17,9 +16,6 @@
 #include "texture_cache.h"
 #include <math.h>
 #include <stdlib.h>
-
-// 2026-12-23 (iteration 331): SceneTransform::SetInverseOf 0x472c90 is an inline function of src/unk_46fdf0.cpp (previous lines: commit
-// 76852f8d).
 
 // Writing the normal through a Vec3 pointer gives the original single induction pointer per vertex field.
 static inline void ClearVec(Vec3* p)
@@ -157,7 +153,6 @@ RainEffect::RainEffect(TextureCacheState* loader, int dropCount_, int splashCoun
 }
 
 // The abstract base's out-of-line destructor (no callers; derived constructors keep it inline).
-// 2026-12-24 (iteration 347): nothing forces it out of line (was a function of ours with inlining off): exact with the real precompiled header. Previous form: commit eb74bfbf.
 
 // FUNCTION: RALLYTROPHY 0x4732a0
 // SYMBOL: ??1WeatherEffect@@UAE@XZ
@@ -196,24 +191,11 @@ void RainEffect::InitDrops()
     }
 }
 
-
-// Component-wise copy (the original's three load/store pairs).
-// 2026-12-24 (iteration 335): Set(a, b) is Vec3::operator=. Previous lines: commit a23fb416.
-
-// The original has one vector class (ScenePoint); the decomp's Vec3 members are viewed as it here.
-// 2026-12-15 (iteration 224): ScenePoint is a typedef of Vec3, so SP is an identity and is gone.
-// 2026-12-15 (iteration 223): ScenePoint is a typedef of Vec3, so the three ScenePoint overloads below are Set(Vec3&, const Vec3&) above.
-
-
 #include "x87_cross.h"
 
-// File-scope matrix with an empty destructor and no constructor: the identity stores are written inline after the EH state store.
-
 // Scales v to unit length.
-// 2026-12-17 (iteration 258): RainEffect::Update's tangent; through the reference the y and z products are the
+// RainEffect::Update's tangent; through the reference the y and z products are the
 // original's `fld e.y; fmul st,st(1)` / `fxch st(1); fmul st,st(1)` (inline: `fld st(0); fmul e.y`).
-// 2026-12-22 (iteration 309): the length through Vec3::Length(). Previous lines: commit ce65cf7e.
-// 2026-12-25 (iteration 361): plain inline, __forceinline was not needed. Previous lines: commit a957b479.
 static inline void Normalize(Vec3& v)
 {
     float inv = 1.0f / v.Length();
@@ -222,26 +204,23 @@ static inline void Normalize(Vec3& v)
     v.z *= inv;
 }
 
-// Programs the projection (field of view, aspect 1, near, far). The same inline as car_mirror.cpp's SetProjection: the
+// The projection is set through the shared inline of include/rallytrophy.h: the
 // original stores the three float parameters to homes ([ebp-0x28], dead dt and camera parameter slots) and pushes them
-// from registers, which a direct vf51 call does not do (2026-12-17, iteration 258).
-// 2026-12-17 (iteration 259): now the shared inline of include/rallytrophy.h.
+// from registers, which a direct SetPerspective call does not do.
 
-// 2026-12-22 (iteration 309): sum in the order z, y, x, as the original adds it.
+// Sum in the order z, y, x, as the original adds it.
 static inline float Dot(const Vec3& a, const Vec3& b) { return a.z * b.z + a.y * b.y + a.x * b.x; }
-
-// 2026-12-22 (iteration 310): the file-local SetSphere / SetBox are members of TrackQuery now (include/unk_472c90.h). Previous lines: commit 5acfd786.
 
 static inline void SetZero(Vec3& v) { v.x = v.y = v.z = 0; }
 
 // original: FUN_00473470
 // FUNCTION: RALLYTROPHY 0x473470
 // Draws the falling rain streaks around the camera and the splashes on the track triangles near it.
-// 2026-12-24 (iteration 335): EXACT, no steering. The whole function uses the one vocabulary of Vec3 (=, +=, -=, *=), SetZero for all zeroed
-// vectors, the real SceneTransform, and moves the box corners by Vec3(20, 20, 20). Why `A *= size` as a member (include/vec3.h) and not a free
-// Scale(Vec3&, float): a member's `this` is typed as the address of the first float (4 bytes), a Vec3& argument as that of the whole object (12);
-// c2 0x1070cff9 folds `address + 4` into a field symbol in its first round only below that size, so Scale numbered A.y .. B.z too early.
-// Previous lines: commit a23fb416.
+// The whole function uses the one vocabulary of Vec3 (=, +=, -=, *=), SetZero for all zeroed vectors and the real SceneTransform,
+// and moves the box corners by Vec3(20, 20, 20). `A *= size` is a member (include/vec3.h) and not a free Scale(Vec3&, float):
+// a member's `this` is typed as the address of the first float (4 bytes), a Vec3& argument as that of the whole object (12);
+// c2 0x1070cff9 folds `address + 4` into a field symbol in its first round only below that size, so Scale numbers A.y .. B.z
+// too early.
 // History: analysis/history/rain_effect.md
 void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, float dt)
 {
@@ -383,7 +362,7 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
         if (Dot(s->pos, *fwd) >= eyeDot) {
             Vec3 A = s->axisA;
             Vec3 B = s->axisB;
-            // 2026-12-24 (iteration 345): the original divides (the constant has its own place in .rdata, 0x4e200c: VC6 names an unrounded reciprocal differently). Previous lines: commit e4b59d99.
+            // The original divides (the constant has its own place in .rdata, 0x4e200c: VC6 names an unrounded reciprocal differently).
             float t = (float)s->delay / 255.0f;
             float size = t * splashSizeOld + (1.0f - t) * splashSizeNew;
             A *= size;

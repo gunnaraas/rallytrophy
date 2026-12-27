@@ -1,6 +1,4 @@
-// 2026-12-14 (iteration 173): split from the former unk_4bc680.cpp (three TUs, pairs 0x4bc880 and 0x4bc940 and the instance 0x4bc680
-// in mesh_triangle_cache.cpp's segment): this file keeps the name for DrawQueue (0x4bc970..0x4bcf30); CStr is unk_4bc8b0.cpp.
-// Formerly src/unk_4bc680.cpp.
+// DrawQueue (0x4bc970..0x4bcf30).
 // End of game code: vector<void*> instantiations, char* holder, draw queue.
 #include <string.h>
 #include <stdlib.h>

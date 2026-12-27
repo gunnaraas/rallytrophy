@@ -1,9 +1,4 @@
 // Game controller input and static init glue (0x4952e0-0x4982bf): DirectInput 8.
-// Formerly src/unk_495640.cpp.
-// 2026-12-18 (iteration 268): name lead: T_56b0b4 is the game-controller manager (ControllerInput, beside MouseInput): DirectInput 8
-// action-mapped devices per player, force-feedback effects, buffered device data into the car controls, data/settings/input.ini,
-// the "input:" log prefix. The class is declared in include/unk_495640.h / rallytrophy.h, so the rename waits for the header
-// (sites listed in analysis/NOTES.md, iteration 268).
 #include "controller_input.h"
 #include "rallytrophy.h"
 #include "texture.h"
@@ -14,8 +9,8 @@
 
 
 
-// 2026-12-24 (iteration 345): the definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
-// from the last to the first. Previous lines: commit e4b59d99.
+// Definitions without initialiser, in the original's order (with a precompiled header the compiler lays them out from
+// the last to the first).
 char g_playerNameSuffix[4];  // 0x569e6c: appended after each player name, always empty
 int g_enumeratedPlayer;  // 0x569e68: player being enumerated
 int g_deviceCount;  // 0x569e64: devices collected by CollectDevice
@@ -196,7 +191,7 @@ bool GetAxisRange(IDirectInputDevice8A* device, DWORD object, float* min, float*
                 return false;
             }
         } else {
-            DebugLogStub("input: get objectinfo failed"); // 0x5002b0, in .data: a literal (2026-12-24, iteration 344)
+            DebugLogStub("input: get objectinfo failed"); // 0x5002b0, in .data: a literal
         }
     }
     return ok;
@@ -204,15 +199,13 @@ bool GetAxisRange(IDirectInputDevice8A* device, DWORD object, float* min, float*
 
 // FUNCTION: RALLYTROPHY 0x495640
 // Empty in the release build (a debug trace of an axis GUID).
-// 2026-12-24 (iteration 348): the original does not merge it with the other empty functions (0x48e660), ours does; tested without effect: static.
-// 2026-12-25 (iteration 355): it is static. LINK merges static functions only with static ones, so it keeps its own address in the original (the earlier
-// test failed because link.py made all static functions public).
+// The original does not merge it with the other empty functions (0x48e660): it is static, and LINK merges static
+// functions only with static ones.
 static void TraceAxisGuid(const GUID* type)
 {
 }
 
 // FUNCTION: RALLYTROPHY 0x495650
-// 2026-12-18 (iteration 269): T_56b0b4 is ControllerInput, the DirectInput 8 game-controller manager (NOTES iteration 268 near-miss section); every member definition and the two context casts renamed (previous text: commit 403cd46).
 ControllerInput::ControllerInput(HWND window, int players)
 {
     LoadSettings();
@@ -287,8 +280,6 @@ ControllerInput::~ControllerInput()
 static BOOL __stdcall MapDevice(const DeviceInstance* instance, IDirectInputDevice8A* device, DWORD flags,
                                 DWORD remaining, void* context);
 static BOOL __stdcall ConfigureCallback(void* surface, void* context);
-
-// 2026-12-25 (iteration 361): Bal is gone, a call that did nothing, one inline site more in Init (same bytes without it). Previous lines: commit a957b479.
 
 // FUNCTION: RALLYTROPHY 0x495a60
 // Creates DirectInput, names the players ("<text 0x94> <n>"), fills the action format and maps each player's devices.
@@ -663,9 +654,8 @@ static BOOL __stdcall AddEffectType(const EffectInfo* info, void* context)
 // Reads the buffered input of `player`'s devices into the car controls. Returns 1 if a device had to be
 // reacquired. Action ids (InputAction::appData) 1-18 select the control to update.
 // FUNCTION: RALLYTROPHY 0x496b30
-// 2026-12-22 (iteration 302): exact. The steering / pedal rescale reads the literal 1.0f, not an extern (`DAT_004e1348`, the pooled
-// 1.0f at 0x4e1348). The constant's kind changes the register webs of the loop, and c2 emits the reloads of a loop edge in ascending
-// web number (0x10724689), which was the leftover this / player*20 reload order. See NOTES, iteration 302.
+// Exact. The steering / pedal rescale reads the literal 1.0f, not an extern: the constant's kind changes the register
+// webs of the loop, and with them the order of the reloads.
 // History: analysis/history/controller_input.md
 int ControllerInput::Poll(Controls* controls, int player)
 {
@@ -1028,13 +1018,9 @@ void ControllerInput::ReleaseEffects()
 // Updates the effect parameters on every device: a constant force (type 1), conditions (types 4, 8)
 // or periodic effects (types 2, 0x20-0x100). Type 1 reads its magnitude from `a`; the condition types
 // take coefficients, the periodic ones a magnitude and period.
-// Old history:
-// Was: NONMATCHING, 684 vs 700 bytes. Same switch and field values as the original (the condition cases leave the
-// DIEFFECT beyond the type parameters uninitialised there too); the compiler orders the stores and the cached `a` differently (16 bytes shorter).
-// 2026-12-06 (rung 10): exact. Case 1 copies `a` into a local magnitude (typeParams = &magnitude, not &a: the original
-// stores it per iteration); effect memset before the periodic memset; the type-parameter stores are written in the
-// order the original emits them (typeParams first, offset/deadBand/phase last) because VC6 keeps stores to a
-// zeroed struct in source order relative to the argument loads.
+// Case 1 copies `a` into a local magnitude (typeParams = &magnitude, not &a: the original stores it per iteration);
+// the effect memset comes before the periodic memset; the type-parameter stores are in the order the original emits
+// them, because VC6 keeps stores to a zeroed struct in source order relative to the argument loads.
 // FUNCTION: RALLYTROPHY 0x4974c0
 // History: analysis/history/controller_input.md
 void ForceEffect::SetParameters(int a, int b, int c)
@@ -1234,8 +1220,6 @@ void ForceEffect::Start()
 }
 
 
-// 2026-12-24 (iteration 341): RenderDeviceSlots, ImageLoader and ConfigImage were the RenderDevice, its VidDevice and the Texture. Previous lines: commit 14e29c31.
-
 // FUNCTION: RALLYTROPHY 0x497d80
 // Shows DirectInput's device configuration UI, then rebuilds the device
 // and effect lists. The game draws a "config" image behind it when
@@ -1333,4 +1317,4 @@ void ControllerInput::DrawConfigImage()
 // SYMBOL: ?erase@?$vector@UInputDevice@@V?$allocator@UInputDevice@@@std@@@std@@QAEPAUInputDevice@@PAU3@0@Z
 // std::vector<InputDevice>::erase(first, last) (from Init's resize(0))
 
-// 2026-12-24 (iteration 345): the GUIDs of dinput8.h are in src/dxguid.cpp. Previous lines: commit e4b59d99.
+// The GUIDs of dinput8.h are in src/dxguid.cpp.

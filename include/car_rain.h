@@ -1,15 +1,8 @@
 /* CarRain (0x46d830-0x46e84f): rain drops running over the car body, owned by the Viewport at
  * +0x2008 (0x300 bytes, vtable 0x4e1f3c). Map: analysis/range-46d830.md section 3.
  * Include after rallytrophy.h, race.h, car_particles.h, tex_scroller.h and window_rain.h. */
-// Formerly include/unk_46d830.h.
 #ifndef CAR_RAIN_H
 #define CAR_RAIN_H
-
-// 2026-12-17 (iteration 258): CarMatrix is SceneTransform (include/scene_object.h: the same empty ctor/dtor, each matrix member one
-// unwind state of CarRain; Multiply 0x4b55e0 is SceneTransform::Multiply).
-
-// 2026-12-15 (iteration 237): CarBounds is SceneBounds (include/scene_object.h: min a, max b, centre c, radius d, e, flags; the same member-wise
-// operator=) and CarPoint its ScenePoint; CarRain's own copy is SceneNode::boundsA.
 
 // A scene object as SetBounds and Render read it: the world matrix at +0x60, the bounds block at +0xa0.
 struct CarBodyObject {
@@ -28,7 +21,6 @@ struct CarDrop {
     SceneTransform* matrix;            // 0x14: the live matrix that places the vertex
 };
 
-// 2026-12-15 (iteration 237): the base is SceneNode (EffectBase was its stand-in): unk8 is SceneNode::id, bounds (0xa0) is SceneNode::boundsA.
 class CarRain : public SceneNode {
 public:
     CarRain(int dropCount);            // 0x46d830 (scalar deleting dtor 0x46dc50)

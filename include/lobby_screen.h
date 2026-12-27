@@ -1,13 +1,9 @@
 /* Screen1378 (0x43a390-0x43c58f): a menu screen embedded in the Game object at +0x1378 (at most 0x154 bytes), vtable
  * 0x4e1764. Map: analysis/range-439080.md section 3. Include after race.h, rallytrophy.h, menu_screen.h and
  * menu_manager.h (MenuScreen, Game). The network lobby screen (player list, session description, ready state). */
-// Formerly include/unk_43a390.h.
 #ifndef LOBBY_SCREEN_H
-// 2026-12-19 (iteration 273): Screen1378 is LobbyScreen (the network lobby) and its slot 3 is Draw; evidence at LobbyScreen::Draw 0x43b1d0
-// (src/unk_43a390.cpp).
 #define LOBBY_SCREEN_H
 
-// 2026-12-15 (iteration 227): HitPoint is Pair (0x424300) of include/hud_pair.h.
 #include "hud_pair.h"
 
 
@@ -31,9 +27,6 @@ public:
     int Frame();                       // 0x43a6e0
     void BuildRects();                 // 0x43ad80
     void Layout();                     // 0x43afa0
-// 2026-12-25 (iteration 357): the declaration below is out; its tag line is in analysis/history/lobby_screen.md.
-// 2026-12-15 (iteration 232): the phantom declarations of MenuScreen::HitTest, DeleteItemRects removed; calls resolve to MenuScreen (include/unk_450ee0.h). Removing every MenuScreen-method phantom of the
-// screen headers winmain.cpp includes (-61 symbols) keeps FUN_004a2440 0x4a2440 exact (NOTES iteration 232).
 
     NetRace* net;                      // 0x20
     Sprite* networkBox1;               // 0x24

@@ -1,12 +1,11 @@
 // Replay record list (0x4018f0-0x401b00), pointer holder and interpolated mesh set (0x401bb0-0x4021b0).
-// Formerly src/unk_401c10.cpp.
-// 2026-12-14 (iteration 173): split off unk_4018f0.cpp: MeshSet + MeshSetLoader::Load + Interp (segment 0x401c01..0x402c80, pair 0x402c80 area).
+// MeshSet + MeshSetLoader::Load + Interp (segment 0x401c01..0x402c80, pair 0x402c80 area).
 #include "recorder_includes.h"
 #include "race.h"
 #include <math.h>
 #include <vector>
-// 2026-12-14: one TU with the old unk_401cf0.cpp (MeshSetLoader::Load 0x401cf0): the original places MeshSet::Interp 0x4021b0 after it
-// (0x4018f0..0x401c30, 0x401cf0, 0x4021b0 interleave).
+// The original places MeshSet::Interp 0x4021b0 after MeshSetLoader::Load 0x401cf0 (0x4018f0..0x401c30, 0x401cf0, 0x4021b0
+// interleave): one TU.
 #include <string>
 #include <stdexcept>
 #include <string.h>
@@ -17,12 +16,6 @@
 struct MeshElem { float* dst; Vec3* positions; Vec3* normals; }; // dst: 6 floats (position, normal) written by the spline; a / b: per-frame keys
 #include "debug_log.h"
 #include "mesh_set_empty.h"
-
-// Error-message string of MeshSetLoader::Load: constructed with _Tidy (0x402700) as a call and assign(s, n)
-// expanded (_Grow 0x402980 as a call, _Eos inline); appends expanded the same way with _Xlen (0x4bd00b).
-// 2026-12-23 (iteration 322): MsgStr and MsgError are retired, Load uses std::string / std::logic_error. Previous lines: commit 0ef44b3d.
-
-// 2026-12-17 (iteration 254): MeshPoint is Vec3 (include/mesh_set.h); Load copies with Vec3::operator=, CopyPoint retired.
 
 // FUNCTION: RALLYTROPHY 0x401c10
 MeshSet::MeshSet()
@@ -49,21 +42,19 @@ MeshSet::~MeshSet()
     if (owner != 0)
         delete owner;
 }
-// 2026-12-23 (iteration 322): the two reads of ModelFile::parts and of ModelObject::meshes go through these (inline sites).
+// The two reads of ModelFile::parts and of ModelObject::meshes go through these (inline sites).
 static inline ModelObject* Part(const ModelFile* f, int i) { return f->parts[i]; }
 static inline MeshNode* FirstMeshNode(ModelObject* o) { return o->meshes.At(0); }
 // FUNCTION: RALLYTROPHY 0x401cf0
-// Why it matches (2026-12-23): one MeshNode* `node` serves the first part and every frame part, and the subs loop has its own counter j. Both decide
+// Why it matches: one MeshNode* `node` serves the first part and every frame part, and the subs loop has its own counter j. Both decide
 // the order in which the webs of idx, the node and the counter are made, so their stack slots and the reload order at the latch.
 // History: analysis/history/mesh_set.md
 void MeshSet::Load(ModelFile* file)
 {
     frames = file->parts.size();
     if (frames != 0) {
-        // 2026-12-21 (iteration 286): the first frame part is copied straight into owner and its position into tint with
-        // Vec3::operator=, the original's copy shape (x and y loaded ahead of the stores, as at 0x401d62). The int* bit copies in
-        // the original's store order (x, z, owner, y) were a fit to the register order, which follows from the same ecx / edx
-        // choice as the ModelObject argument (see the attempt line): casts and placement retired, 6 -> 12 differing bytes.
+        // The first frame part is copied straight into owner and its position into tint with Vec3::operator=, the original's
+        // copy shape (x and y loaded ahead of the stores, as at 0x401d62).
         owner = new ModelObject(Part(file, 0));
         position = owner->position;
         MeshNode* node = FirstMeshNode(owner);
@@ -101,7 +92,7 @@ void MeshSet::Load(ModelFile* file)
                     msg = "Invalid frame '";
                     msg += name;
                     msg += "'";
-                    // 2026-12-24 (tools/linkcheck.py): the ThrowInfo behind every throw here names .?AVruntime_error@std@@; was std::logic_error. Previous lines: commit acb60c81.
+                    // The ThrowInfo behind every throw here names .?AVruntime_error@std@@.
                     throw std::runtime_error(msg);
                 }
                 node = FirstMeshNode(p);
@@ -127,7 +118,6 @@ void MeshSet::Load(ModelFile* file)
 
 extern unsigned int g_reciprocalSqrtTable[4096];  // 0x573bc0
 
-// 2026-12-25 (iteration 361): plain inline, __forceinline was not needed. Previous lines: commit a957b479.
 static inline int RoundF(float v)
 {
     int r;
@@ -226,15 +216,12 @@ void MeshSet::Interp(float t)
         int r = g_reciprocalSqrtTable[(bits >> 12) & 0xfff] + 0x3f800000 + (-(int)((bits * 2 + 0x81000001U) & 0xfe000000) >> 2);
         r &= 0x7fffffff;
         float inv = *(float*)&r;
-        *(Vec3*)&e2[3] *= inv; // 2026-12-24 (iteration 338): the normal scaled as a Vec3
+        *(Vec3*)&e2[3] *= inv; // the normal scaled as a Vec3
     }
 }
 
-
-// 2026-12-24 (units): from here on the former src/unk_4024f0.cpp, the same object of the original (no ctype guard between them).
+// From here on also the same object of the original (no ctype guard between them).
 // VC6 <string>/<stdexcept> instantiations at the start of the image (see include/mesh_set_empty.h).
-
-// 2026-12-24 (iteration 344): the lines that forced every member of std::string are gone: the original's unit emits only what its own code uses. Previous lines: commit ae1c7ca7.
 
 // FUNCTION: RALLYTROPHY 0x4024f0
 // SYMBOL: ?assign@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@ABV12@II@Z
@@ -264,8 +251,6 @@ void MeshSet::Interp(float t)
 // SYMBOL: ?max_size@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QBEIXZ
 // std::string::max_size()
 
-// 2026-12-24 (iteration 344): the lines that forced runtime_error's members are gone: the original's unit emits only what its own code uses. Previous lines: commit ae1c7ca7.
-
 // FUNCTION: RALLYTROPHY 0x402750
 // SYMBOL: ??1runtime_error@std@@UAE@XZ
 // std::runtime_error::~runtime_error
@@ -281,4 +266,3 @@ void MeshSet::Interp(float t)
 // FUNCTION: RALLYTROPHY 0x402c90
 // SYMBOL: ??1Vec3@@QAE@XZ
 // Vec3's empty destructor, written out behind the guard pair above; the linker put all empty inline functions of the program here.
-// 2026-12-24 (iteration 348): was an empty DebugLogStub() of src/hash_map.cpp.

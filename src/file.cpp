@@ -32,8 +32,7 @@ unsigned int g_archiveXorTable[256] = {   // 0x501d10
     147, 151, 35, 165, 223, 95, 6, 138, 195, 57, 42, 78, 41, 51, 240, 30,
 };
 // Buffered disk/archive file access.
-// 2026-12-14: one TU with the former file_archive.cpp and file_reset.cpp: File (0x4a4d40..), the archive cache
-// (0x4a4b10, 0x4a5430..) and File::Reset 0x4a4e60 interleave in the original (0x4a4b10..0x4a63b0).
+// One TU: File (0x4a4d40..), the archive cache (0x4a4b10, 0x4a5430..) and File::Reset 0x4a4e60 interleave in the original (0x4a4b10..0x4a63b0).
 
 extern "C" int inflate(FileZStream* state, int flush);
 extern "C" int inflateEnd(FileZStream* state);
@@ -57,8 +56,7 @@ FileArchiveCache::~FileArchiveCache()
 unsigned int g_archiveSignatureLength = strlen(g_archiveSignature) + 1; // 0x56bbb8: with the terminator
 // Compiler-generated initialiser, atexit registration and destructor thunk of the global.
 static std::vector<FileArchiveCache*> g_archiveCaches;
-// 2026-12-24 (iteration 345): the definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
-// from the last to the first. Previous lines: commit e4b59d99.
+// Defined without initialiser in the original's order: with a precompiled header the compiler lays them out from the last to the first.
 static char g_openPath[0x104];   // 0x56baa4: scratch path of File::OpenArchiveEntry
 static char g_lookupPath[0x104]; // 0x56b9a0: scratch path of FUN_004a5920
 
@@ -248,7 +246,7 @@ int File::OpenArchiveEntry(const char* name, int mode, int probe)
                         break;
                     }
                 }
-                // fakematch (resolved 2026-12-24, iteration 340): a probe returns here, the open goes on below (no `else`). Previous lines: commit 2e8ec187.
+                // A probe returns here, the open goes on below (no `else`).
                 if (probe) {
                     if (entry) {
                         result = 1;
@@ -410,7 +408,6 @@ int File::Write(const void* data, int size)
 }
 
 // FUNCTION: RALLYTROPHY 0x4a5ec0
-// 2026-12-24 (iteration 348): was the free __fastcall FileReadByte(void*). Previous form: commit 2a3bc3cb.
 char File::ReadByte()
 {
     char value;

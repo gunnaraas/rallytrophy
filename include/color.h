@@ -1,5 +1,4 @@
-// ARGB colour classes (moved from include/race.h, 2026-12-15, iteration 238; unk_481390.h includes this file where
-// they were, so the declarations of its translation units are unchanged).
+// ARGB colour classes.
 #ifndef COLOR_H
 #define COLOR_H
 
@@ -10,12 +9,11 @@ public:
     Color() {}
     Color(DWORD argb) { value = argb; }
     ~Color() {}
-    // 2026-12-24 (iteration 340): Game::ConfirmExit needs these inline sites (its string calls follow from them).
+    // Inline: Game::ConfirmExit needs these call sites (its string calls follow from them).
     Color& operator=(DWORD argb) { value = argb; return *this; }
-    // 2026-12-24 (iteration 341): user-written copy assignment: RaceSession::RaceLoop copies the fog colour through a reference (schedule).
+    // User-written copy assignment: RaceSession::RaceLoop copies the fog colour through a reference (schedule).
     Color& operator=(const Color& other) { value = other.value; return *this; }
-    // 2026-12-15 (iteration 238): from GlyphColor (the font's colour, include/glyph_font.h): the font's own quads read the colour
-    // through it (PrintWide 0x4a97f0 keeps 9 differing bytes with it, 35 with `color.value`).
+    // The font's own quads read the colour through it (`color.value` in PrintWide 0x4a97f0 gives other bytes).
     operator unsigned() const { return value; }
     union {
         DWORD value;

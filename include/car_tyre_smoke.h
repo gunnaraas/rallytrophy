@@ -2,11 +2,9 @@
  * dust effect embedded in a Car at +0x222c (vtable 0x4e2204, 0x12c bytes: no
  * members beyond Effect). Map: analysis/range-478870.md section 2.3.
  * Include after rallytrophy.h, race.h and car_particles.h. */
-// Formerly include/unk_479170.h.
 #ifndef CAR_TYRE_SMOKE_H
 #define CAR_TYRE_SMOKE_H
 
-// 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h; the old comment line follows.
 // Float to int with the x87 default rounding (inline assembler, as in the original).
 #include "float_to_int.h"
 
@@ -16,7 +14,6 @@ inline bool FloatBelow(const float& a, const float& b)
     return *(const int*)&a < *(const int*)&b;
 }
 
-// 2026-12-24 (iteration 348): was CarEmitterB.
 class TyreSmoke : public Effect {
 public:
     TyreSmoke();                     // 0x479170 (scalar deleting dtor 0x479220)

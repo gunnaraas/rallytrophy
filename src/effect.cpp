@@ -1,5 +1,4 @@
 // Effect base class and the shared sprite tables (0x478be0-0x47916f).
-// Formerly src/unk_478be0.cpp.
 // Map: analysis/range-478870.md.
 #include "race.h"
 #include "net_session.h"
@@ -10,8 +9,7 @@
 
 // Shared lookup tables, filled by Effect::InitTables on first use. The
 // elements have an empty ctor/dtor, so each array gets a static initialiser.
-// 2026-12-24 (iteration 345): the definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
-// from the last to the first. Previous lines: commit e4b59d99.
+// Defined without initialiser in the original's order: with a precompiled header the compiler lays them out from the last to the first.
 static int s_tablesReady; // 0x563ec0
 Vec2 EffectTables::sinCos[1024];
 Vec2 EffectTables::uv8x8[64];
@@ -26,7 +24,7 @@ Effect::Effect()
 {
     texture = 0;
     particles = 0;
-    lightMask = 0; // 2026-12-15 (iteration 237): SceneNode::id (was Effect::unk8)
+    lightMask = 0;
     InitTables();
 }
 
@@ -49,7 +47,7 @@ void Effect::InitTables()
     int k, i, j;
     for (k = 0; k < 1024; k++) {
         Vec2* e = &EffectTables::sinCos[k];
-        // 2026-12-24 (iteration 345): the angle in two steps reads the shared literals 0x4e1358 and 0x4e1ec8; kInv1024 and kTwoPi are gone. Previous lines: commit e4b59d99.
+        // The angle in two steps reads the shared literals 0x4e1358 and 0x4e1ec8.
         float turn = k * 6.2831855f;
         float a = turn / 1024.0f;
         e->x = (float)cos(a);
@@ -83,7 +81,6 @@ void Effect::InitTables()
 void Effect::Clear()
 {
     Particle* p = particles;
-    // 2026-12-15 (iteration 237): boundsA.a / .b are the particle box (Effect::boxMin / boxMax with the SceneNode base)
     ownBounds.min.x = ownBounds.min.y = ownBounds.min.z = 0.0f;
     ownBounds.max.x = ownBounds.max.y = ownBounds.max.z = 0.0f;
     particles = 0;

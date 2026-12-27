@@ -1,5 +1,4 @@
 // Car environment-map draw (0x459230-0x45988f, stub 0x459860). Map: analysis/range-4563e0.md section 4.
-// Formerly src/unk_459230.cpp.
 #include <string>
 #include "car.h"
 #include "stage.h"
@@ -75,8 +74,6 @@ static DrawContext s_context;       // 0x508dc8
 
 // FUNCTION: RALLYTROPHY 0x459270
 // SYMBOL: ?DrawEnvironmentMap@Car@@QAEXPAVCamera@@PAVDrawContext@@@Z
-// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
-// 2026-12-18 (iteration 267): the view is the Camera Car::DrawCar passes (was ViewManager*; only local / world are read).
 void Car::DrawEnvironmentMap(Camera* view, DrawContext* context)
 {
     if (!cubeMap) {
@@ -85,15 +82,13 @@ void Car::DrawEnvironmentMap(Camera* view, DrawContext* context)
     int vx, vy, vw, vh;
     g_renderDevice->GetViewport(&vx, &vy, &vw, &vh);
     g_renderDevice->PushRenderTarget();
-    // 2026-12-15 (iteration 236): lv was a MirrorView and the view an EnvCamera: both are the Camera (local at 0x20, world at 0x60);
-    // the composition 0x4b55e0 is SceneTransform::Multiply (was LightViewEnv::Concat) and b is a SceneTransform (was EnvBuf).
     Camera lv;
     lv.fov = 1.5707964f;
     lv.nearPlane = 0.5f;
     lv.farPlane = 50.0f;
     lv.local = view->local;
     lv.world = view->world;
-    // 2026-12-24 (iteration 341): the point is the middle of the body's box, and the volatile read of the body is gone. Previous lines: commit 14e29c31.
+    // The point is the middle of the body's box.
     Vec3 p;
     p = body->ownBounds.min;
     p += body->ownBounds.max;
@@ -110,7 +105,6 @@ void Car::DrawEnvironmentMap(Camera* view, DrawContext* context)
     s_context.ambient = stage->scene.ambientColor;
     s_context.UpdateWorldTransforms(0);
     int oldTarget = g_renderDevice->GetRenderState(RS_NO_BLENDING);
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetRenderState(0xb, 1);`: commit f85f30c).
     g_renderDevice->SetRenderState(RS_NO_BLENDING, 1);
     int count = 1;
     unsigned start = 0;
@@ -130,7 +124,6 @@ void Car::DrawEnvironmentMap(Camera* view, DrawContext* context)
     }
     for (unsigned face = start; face < 6; face += count) {
         g_renderDevice->SetRenderTarget(cubeMap, face, 1, 1);
-        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->Slot24(2);`: commit f85f30c).
         g_renderDevice->Clear(CLEAR_DEPTH);
         Vec3 fwd, up;
         switch (face) {
@@ -185,9 +178,8 @@ void Car::DrawEnvironmentMap(Camera* view, DrawContext* context)
         }
         SceneTransform m;
         SceneTransform b;
-        // 2026-12-15 (iteration 219, EH findings C): the original's unwind map (tools/ehcheck.py) has no `pad` / `tmp` objects; its states 2 / 3 are fwd / up
-        // (Vec3, constructed after Slot24: EnvVec was a trivial stand-in) before m (4) and b (5). pad and tmp are gone, the code is the same bytes.
-        // 2026-12-25 (iteration 361): the three axes are the rows of the matrix, assigned whole. Previous lines: commit a957b479 and analysis/history/car_environment_map.md.
+        // The original's unwind map has states 2 / 3 for fwd / up, constructed after Clear, before m (4) and b (5).
+        // The three axes are the rows of the matrix, assigned whole.
         m.SetIdentity();
         m.Row(0) = CrossProduct(up, fwd);
         m.Row(1) = up;
@@ -197,27 +189,19 @@ void Car::DrawEnvironmentMap(Camera* view, DrawContext* context)
         lv.local = m;
         lv.local.Multiply(&b);
         lv.world = lv.local;
-        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetMatrix(lv.world.m, 1);`: commit f85f30c).
         g_renderDevice->SetCameraMatrix(lv.world.m, 1);
-        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetClear(lv.fov, 1.0f, lv.nearPlane, lv.farPlane, 1);`: commit f85f30c).
         g_renderDevice->SetPerspective(lv.fov, 1.0f, lv.nearPlane, lv.farPlane, 1);
-        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetRenderState(0xd, 0);`: commit f85f30c).
         g_renderDevice->SetRenderState(RS_FOG, 0);
-        // 2026-12-19 (iteration 276): the RenderDevice (previous line `s_context.FUN_004b7c80((RaceDeviceSlots*)DAT_0056b0ac, &lv);`: commit bed2c18).
         s_context.CullViews(g_renderDevice, &lv);
         if (g_renderDevice->BeginScene()) {
-            // 2026-12-19 (iteration 276): the RenderDevice (previous line `stage->RenderSky((RaceDeviceSlots*)DAT_0056b0ac, &lv);`: commit bed2c18).
             stage->RenderSky(g_renderDevice, &lv);
-            // 2026-12-19 (iteration 276): the RenderDevice (previous line `s_context.FUN_004b8160((RaceDeviceSlots*)DAT_0056b0ac, &lv);`: commit bed2c18).
             s_context.DrawViews(g_renderDevice, &lv);
             g_renderDevice->EndScene();
         }
     }
     g_renderDevice->PopRenderTarget();
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->SetRenderState(0xb, oldTarget);`: commit f85f30c).
     g_renderDevice->SetRenderState(RS_NO_BLENDING, oldTarget);
     g_renderDevice->SetViewport(vx, vy, vw, vh);
-    // 2026-12-18 (iteration 267): DrawContext::StampVisible on the context (was the EnvContext view).
     context->StampVisible();
 }
 
@@ -229,5 +213,5 @@ void Car::DrawEnvironmentMap(Camera* view, DrawContext* context)
 // FUNCTION: RALLYTROPHY 0x459880
 // SYMBOL: _$E27
 
-// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
+// Empty or one-line members the linker folded with an identical function of another class.
 void EmptyFunction() {}

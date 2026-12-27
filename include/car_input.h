@@ -1,9 +1,7 @@
 /* CarInput (0x458700-0x4591f4): the control state of the followed car (0x7c bytes), fed by the game
- * controllers (T_56b0b4::Poll, include/controller_input.h calls it `Controls`) and read by the race session.
+ * controllers (ControllerInput::Poll, include/controller_input.h calls it `Controls`) and read by the race session.
  * Map: analysis/range-4563e0.md section 3. Included by race.h and controller_input.h; the force-feedback
  * effects are only declared (ForceEffect is defined in controller_input.h). */
-// Formerly include/unk_458700.h.
-// 2026-12-18 (iteration 269): T_56b0b4 is now named ControllerInput (the DirectInput 8 game-controller manager).
 #ifndef CAR_INPUT_H
 #define CAR_INPUT_H
 
@@ -11,7 +9,6 @@
 
 class Car;
 class ForceEffect;
-// 2026-12-18 (iteration 269): T_56b0b4 is ControllerInput, the DirectInput 8 game-controller manager (NOTES iteration 268 near-miss section); forward declaration and CarInput::device renamed (previous text: commit 403cd46).
 class ControllerInput;
 
 struct InputExponents { // input.ini
@@ -63,21 +60,20 @@ public:
     int cameraButton;                  // 0x2c
     int resetButton;                   // 0x30
     int gearRequest;                   // 0x34: -10 = none
-    // 2026-12-24 (iteration 342): the digital left / right step: it also goes to ShiftBy as the gear step.
+    // The digital left / right step; it also goes to ShiftBy as the gear step.
     int step;                          // 0x38: gear step requested this frame; in a replay the step of the followed car
-    // 2026-12-25 (iteration 355): set to 1 by the constructor, never read.
+    // Set to 1 by the constructor, never read.
     float unk3c;                       // 0x3c: 1.0
     float throttle;                    // 0x40
     float brake;                       // 0x44
     float handbrake;                   // 0x48
     float steering;                    // 0x4c
-    // 2026-12-25 (iteration 355): only cleared, never read.
+    // Only cleared, never read.
     int unk50;                         // 0x50
     float shiftTimerUp;                // 0x54
     float shiftTimerDown;              // 0x58
     int timerA;                        // 0x5c: force-feedback timers (ms), 100 ms period
     int timerB;                        // 0x60: starts at -50
-// 2026-12-18 (iteration 269): renamed to ControllerInput.
     ControllerInput* device;                  // 0x64: deleted by the destructor (never assigned here)
     float feedback;                    // 0x68: force-feedback intensity 0..1
     ForceEffect* springEffect;         // 0x6c

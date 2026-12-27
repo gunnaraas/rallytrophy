@@ -3,29 +3,13 @@
 
 #include "scene_object.h"
 
-// 2026-12-25 (iteration 350): ViewMatrix is retired: previous / basis are SceneTransform like SceneNode's local and world. SceneNode::
-// UpdateWorldTransforms copies basis over both. Previous lines: commit 136fa465.
-
-// 2026-12-15 (iteration 236): one camera class. ViewObject (the class below, under its old name) is the engine's camera node
-// (SceneNode type 3; ctor 0x4b77b0, vtable 0x4e29c8, dtor 0x4b78e0, 0x1cc bytes; ModelFile::ReadCamera 0x4b18b0 creates it).
-// Its views were MirrorView (include/race.h: the rear-view mirror's static 0x509080 and the base of ViewManager), the
-// Camera field view of the renderers (include/car_particles.h: world rows 0x60..0x90, near / far bits, the previous-frame pose),
-// ViewPoint (include/race.h: position only) and G2_View (src/view_manager.cpp: the camera step's view of ViewManager).
-// The class is now Camera (the name the 60 Render / Update parameters already used).
-
-// The camera axes as the renderers that copy them read them: Vec3 members at 0x60 / 0x70 (SceneNode::world rows 0 / 1). The original's
-// copy `Vec3 right = camera-><row>` compiles to CarRain::Render 0x46e430's bytes only as a direct Vec3 member of the camera pointer:
-// Camera::Right() (an inline accessor), a cast float pointer, or a nested rows struct (`camera->world` seen as Vec3 rows) move one fadd
-// operand order (4 bytes; not count-driven: k-probes unchanged). Interim view (tagged at its two uses, CarRain::Render and
-// CityLight::Render); lead: SceneNode's world matrix declared with Vec3 row members.
-// 2026-12-20 (iteration 282): CarRain::Render reads camera->Right() / Up() (exact with its translation row named once); CityLight::Render
-// (src/unk_46eec0.cpp) is the one use left.
-// 2026-12-20 (iteration 283): CityLight::Render reads camera->Right() / Up() too (bytes unchanged); the view is retired.
-
-// The camera: a scene node whose world matrix (SceneNode::world, 0x60) is the view; rows right / up / forward and the eye
-// position (the translation row). The camera step (ViewManager::FUN_00456b10) keeps the previous frame's pose at
+// The engine's camera node (SceneNode type 3; ctor 0x4b77b0, vtable 0x4e29c8, dtor 0x4b78e0, 0x1cc bytes;
+// ModelFile::ReadCamera 0x4b18b0 creates it). previous / basis are SceneTransform like SceneNode's local and world;
+// SceneNode::UpdateWorldTransforms copies basis over both.
+//
+// Its world matrix (SceneNode::world, 0x60) is the view; rows right / up / forward and the eye
+// position (the translation row). The camera step (ViewManager::UpdatePose) keeps the previous frame's pose at
 // 0x134..0x183 and the frame time at 0x1c4; the particle and rain renderers stretch their sprites along that motion.
-// 2026-12-18 (iteration 270): the camera step ViewManager::FUN_00456b10 is now named ViewManager::UpdatePose.
 class Camera : public SceneNode {
 public:
     Camera();                       // 0x4b77b0
@@ -45,19 +29,17 @@ public:
         float value = fov;
         return value;
     }
-    // 2026-12-24 (iteration 343): inferred inline call sites of RaceSession::Run / RunAttract (include/game_state.h); the names are ours.
+    // Inferred inline call sites of RaceSession::Run / RunAttract (include/game_state.h); the names are ours.
     void SetNearPlane(float distance) { nearPlane = distance; }
     void SetFarPlane(float distance) { farPlane = distance; }
     void SetFov(float angle) { fov = angle; }
     float nearPlane;                // 0x124
     float farPlane;                 // 0x128
     float fov;                      // 0x12c
-    int autoFov;                    // 0x130: nonzero = the field of view follows the target distance (ViewManager::FUN_00456b10);
+    int autoFov;                    // 0x130: nonzero = the field of view follows the target distance (ViewManager::UpdatePose);
                                     //        copied from the stage camera zone (ViewManager::UpdateZone)
-                                    //        (2026-12-18, iteration 270: FUN_00456b10 is now UpdatePose)
     int hasPrevious;                // 0x134: the previous-frame pose below is valid (cleared when the camera is reset)
     Vec3 previousPosition;          // 0x138: last frame's position
-                                    //        (2026-12-24, iteration 335: was float[3]; previous lines: commit a23fb416)
     SceneTransform previous;        // 0x144: last frame's matrix (identity by the ctor)
     SceneTransform basis;           // 0x184
     float frameTime;                // 0x1c4: the frame time of the camera step (the renderers' sprite stretch scale)

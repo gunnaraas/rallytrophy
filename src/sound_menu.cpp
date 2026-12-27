@@ -1,6 +1,5 @@
 // SoundMenu (0x450ee0-0x45237f): the options screen. Map: analysis/range-450ee0.md section 1; classes in
 // include/menu_screen.h.
-// Formerly src/unk_450ee0.cpp.
 // Work groups: A (SoundMenu lifecycle: 0x450ee0-0x451430) and B (Frame, 0x451460), prefix SMA_/SMB_.
 #include <string>
 #include "race.h"
@@ -12,7 +11,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <vector>
-// 2026-12-16 (iteration 248): MenuGame is Game: the game object's members are read through include/unk_4303e0.h (and its prerequisites).
 #include "service_menu.h"
 #include "slot_menu.h"
 #include "race_options_menu.h"
@@ -30,16 +28,8 @@
 // SoundMenu file (0x450ee0-0x45237f, module end 0x452350). Map: analysis/range-450ee0.md section 1.
 // Group C: the soundmenu.ini layout loader (0x451c10) and the module-end stub (0x452350).
 // ---- Group C ----
-// The HUD rectangle constructor (0x4390a0) as this loader calls it: the lower right corner is copied inline from the
-// config vector.
-// 2026-12-15 (iteration 227): C_Point / C_Rect retired: include/hud_prims.h has the shared HudPointOut / HudRectNew pair (same 0x424300 / 0x4390a0 pins).
 #include "hud_prims.h"
-// 2026-12-15 (iteration 227 merge): HudPointOut / HudRectNew were retired the same round; the rects are built with the real Pair / A_Rect (include/hud_pair.h).
 #include "hud_pair.h"
-// A std::string (same layout) whose _Grow (0x402980) and _Eos (0x402960) stay out of line, as in the original.
-// 2026-12-24 (iteration 336): C_String is retired: the real std::string (include/hit_rects.h). Previous lines: commit f36ec135.
-// VC6 vector layout with each call/inline boundary pinned to the target loader.
-// 2026-12-24 (iteration 336): C_RectVector is retired: the real std::vector (include/hit_rects.h). Previous lines: commit f36ec135.
 #include "hit_rects.h"
 #include "config_type.h"
 #include "mouse_cursor.h"
@@ -97,7 +87,7 @@ SoundMenu::~SoundMenu()
 // FUNCTION: RALLYTROPHY 0x451040
 // Mutable statics preserve the target's literal-first x87 loads for the row scale products. The ten NOPs after
 // the target ret 4 are alignment padding, outside the 998-byte function body.
-// 2026-12-24 (iteration 345): the constants of this file in the order the original has them in .rdata (0x4e1a5c..0x4e1a7c). Previous lines: commit e4b59d99.
+// The constants of this file in the order the original has them in .rdata (0x4e1a5c..0x4e1a7c).
 static const float SMA_SetupListY = 262.0f;  // 0x4e1a5c
 static const float SMA_SetupStep = 42.0f;  // 0x4e1a60
 static const float SMA_SetupListX = 54.0f;  // 0x4e1a64
@@ -177,7 +167,6 @@ int SoundMenu::Frame()
             g_leftButtonPressed = 0;
             g_rightButtonPressed = 0;
             for (int i = 0; i < 7; i++) {
-                // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
                 if (m_items[i]->Contains(*g_mouseInput->GetPosition())) {
                     m_selected = i;
                 }
@@ -223,7 +212,6 @@ int SoundMenu::Frame()
             SetCursorPos((int)(cx * sx), (int)(cy * sy));
         }
         for (int i = 0; i < 7; i++) {
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             if (m_selected != i && m_items[i]->Contains(*g_mouseInput->GetPosition())) {
                 m_selected = i;
                 m_game->Play(0);
@@ -316,7 +304,6 @@ int SoundMenu::Frame()
                 }
             }
             g_game->DrawMenuFrame(1, 6, 0, 1, 1, -1.0f);
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             DrawCursor(*g_mouseInput->GetPosition());
             g_renderDevice->EndScene();
             g_renderDevice->Present();
@@ -334,11 +321,8 @@ int SoundMenu::Frame()
 }
 
 /* FUNCTION: RALLYTROPHY 0x451c10 */
-// Exact 1848-byte match with 97 relocations.
-// C_RectVector pins the first eight insertions out of line and expands the ninth with the target's helper-call policy.
 // Local objcmp observations and measured alternatives: docs/analysis/sound-menu-layout.md.
 // original: FUN_00451c10 (thiscall; SoundMenu layout loader)
-// 2026-12-24 (iteration 336): real std::string, std::vector push_back and UIRect (include/hit_rects.h). Previous lines: commit f36ec135.
 void SoundMenu::LoadLayout()
 {
     Config config;
@@ -365,10 +349,9 @@ void SoundMenu::LoadLayout()
 // FUNCTION: RALLYTROPHY 0x452370
 // SYMBOL: _$E33
 
-// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
-// 2026-12-24 (iteration 343): SoundMenu::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).
+// SoundMenu::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).
 
-// The linker folded this copy with RaceOptionsMenu::Release 0x43ff80 (2026-12-24, iteration 340).
+// The linker folded this copy with RaceOptionsMenu::Release 0x43ff80.
 void SoundMenu::Release()
 {
     if (m_state) {

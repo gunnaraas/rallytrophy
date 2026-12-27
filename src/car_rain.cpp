@@ -1,5 +1,4 @@
 // CarRain (0x46d830-0x46e84f, vtable 0x4e1f3c). Map: analysis/range-46d830.md section 3.
-// Formerly src/unk_46d830.cpp.
 #include "race.h"
 #include "net_session.h"
 #include "rallytrophy.h"
@@ -11,11 +10,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-// 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h; the old comment line follows.
-// Float to int with the x87 default rounding (inline assembler, as in the original).
 #include "float_to_int.h"
 
-// 2026-12-24 (iteration 345): the size step (0x4e1f60, 0.055 / 1024) lies behind the vtable, among the literals: no named constant. Previous lines: commit e4b59d99.
+// The size step (0x4e1f60, 0.055 / 1024) lies behind the vtable, among the literals: no named constant.
 static const float kDropPeriod = 0.25f;       // 0x4e1f38: seconds a drop takes to run its course
 
 // dst += o with the operands added in the original's order (o first).
@@ -28,7 +25,6 @@ inline void AddRev(Vec3* dst, const Vec3& o)
 }
 
 // AddRev with the operands of the x add the other way round, dst first.
-// 2026-12-25 (iteration 361): plain inline, __forceinline was not needed (also SetZero, SetDropVertex). Previous lines: commit a957b479.
 static inline void AddRevX(Vec3* d, const Vec3& o)
 {
     float a = o.x;
@@ -37,21 +33,16 @@ static inline void AddRevX(Vec3* d, const Vec3& o)
     d->z = o.z + d->z;
 }
 
-// 2026-12-24 (iteration 341): plain Vec3 assignments; the helper CopyBits (three dwords through int pointers) is gone. Previous lines: commit a8c87605.
-// Resets one rain mesh's saved transform to identity and its translation to zero (hood and trunk in the constructor).
-// 2026-12-17 (iteration 258): through this reference helper VC6 schedules the identity stores as in the original (m[0]
-// first among the 1.0 stores, then m[2], m[1], m[3], m[7], m[6], m[4], ...) and keeps the vptr store first; the direct
-// member call `savedTrunk.SetIdentity()` emits the chain order instead (406 differing bytes).
-// 2026-12-22 (iteration 309): ResetPart(matrix, position) became the two SetIdentity member calls and SetZero below. Both
-// matrices are reset before both positions: the stores go through references, so those at equal offsets get alias edges
-// (savedTrunk -> savedHood -> trunkPos -> hoodPos), which gives the original's scheduler order. Previous lines: commit ce65cf7e.
+// Resets a rain mesh's saved transform and position (hood and trunk, in the constructor). Both matrices are reset
+// before both positions: the stores go through references, so those at equal offsets get alias edges
+// (savedTrunk -> savedHood -> trunkPos -> hoodPos), which gives the original's scheduler order.
 static inline void SetZero(Vec3& p)
 {
     p.x = p.y = p.z = 0.0f;
 }
-// 2026-12-22 (iteration 308): one vertex of a drop's quad. The loop writes through `v`, one vertex pointer; the field
-// references are what give the original's six per-field induction pointers (member stores through `v` or an
-// EffectVertex& parameter keep one pointer: 1201 bytes).
+// One vertex of a drop's quad. The loop writes through `v`, one vertex pointer; the field references are what give
+// the original's six per-field induction pointers (member stores through `v` or an EffectVertex& parameter keep one
+// pointer: 1201 bytes).
 static inline void SetDropVertex(DWORD& color, Vec3& normal, float& u, float& v, float& u2, float& v2, float tu,
                                         float tv)
 {
@@ -66,7 +57,7 @@ static inline void SetDropVertex(DWORD& color, Vec3& normal, float& u, float& v,
 }
 
 // FUNCTION: RALLYTROPHY 0x46d830
-// 2026-12-22 (iteration 309): exact (39 -> 0), see SetZero above; the vertex loop is described at SetDropVertex. Previous lines: commit ce65cf7e.
+// Exact: see SetZero above; the vertex loop is described at SetDropVertex.
 // History: analysis/history/car_rain.md
 CarRain::CarRain(int count)
 {
@@ -119,7 +110,7 @@ CarRain::CarRain(int count)
         SetDropVertex(v->color, v->normal, v->u, v->v, v->u2, v->v2, .25f, 1.0f);
         v++;
     }
-    lightMask = 0; // 2026-12-15 (iteration 237): SceneNode::id (was unk8)
+    lightMask = 0; // SceneNode::id
 }
 
 // FUNCTION: RALLYTROPHY 0x46dc50
@@ -156,7 +147,6 @@ inline void CarRain::Respawn(CarDrop* drop)
 }
 
 // FUNCTION: RALLYTROPHY 0x46dd80
-// 2026-12-24 (iteration 341): plain Vec3 assignments. Previous lines: commit a8c87605.
 // totalCount is accumulated in the member itself (three += statements); a single sum expression
 // loads and adds the counts in a different order.
 void CarRain::Init(RainScene* scene)
@@ -222,9 +212,6 @@ void CarRain::Init(RainScene* scene)
 }
 
 
-// 2026-12-15 (iteration 237): SceneNode::boundsA (was CarRain::bounds, CarBounds: min / max / radius are a / b / d); the box is scaled by
-// ScaleBox (CarPoint::operator*= of the old view).
-
 // original: FUN_0046e1a0
 // FUNCTION: RALLYTROPHY 0x46e1a0
 // Bounds struct copied by an inline member-wise operator= (SceneBounds style), then scaled by an inline
@@ -239,7 +226,6 @@ void CarRain::SetBounds(CarBodyObject* body, CarBodyObject* trunk, CarBodyObject
     bodyObject = body;
     trunkObject = trunk;
     hoodObject = hood;
-    // 2026-12-24 (iteration 337): Vec3::operator*= (ScaleBox is gone). Previous lines: commit f36ec135.
     ownBounds.min *= 1.1f;
     ownBounds.max *= 1.1f;
 }
@@ -311,22 +297,14 @@ void CarRain::Update(float dt)
     __asm fstp dword ptr [eax+4]
 
 // FUNCTION: RALLYTROPHY 0x46e430
-// 2026-12-24 (iteration 341): plain Vec3 assignments. Previous lines: commit a8c87605.
-// 2026-12-20 (iteration 282, 6 compiles): the hood matrix's translation row is named once (`Vec3& hoodTranslation = liveHood.Row(3)`,
-// SceneTransform::Row) and written in both fallback arms (exact). `CopyBits(&liveHood.Row(3), ...)` or `liveHood.Row(3) = ...` at both
-// sites flips the x add of the first and third vertex's AddRev (`fld [esi]; fadd [eax]`, 4 bytes; one Row expansion per site, iteration 281).
-// The count of Row expansions decides it (not parity alone): casts + CameraAxes exact; Row at both sites off; casts + camera->Right() /
-// Up() off; hoodTranslation + camera->Right() / Up() exact (kept: no casts left in the function).
-// 2026-12-25 (iteration 363): the row's name, liveHood.position, needs no reference and no Row(); the matrices are assigned. Previous lines: commit d639a041.
 void CarRain::Render(RenderDevice* device, Camera* camera)
 {
     if (texture == 0) {
         return;
     }
     // fakematch: 2026-12-25 (iteration 363, untagged until now): the reference is read once; bodyObject->world itself gives 43 differing bytes.
-    const SceneTransform& bodyWorld = bodyObject->world; // 2026-12-17 (iteration 258): CarMatrix is SceneTransform
+    const SceneTransform& bodyWorld = bodyObject->world;
     liveBody = bodyWorld;
-    // 2026-12-24 (iteration 340): plain read, the volatile cast had no effect. Previous line: commit 2e8ec187.
     CarBodyObject* hood = hoodObject;
     if (hood != 0) {
         liveHood = hood->world;
@@ -344,8 +322,6 @@ void CarRain::Render(RenderDevice* device, Camera* camera)
         liveHood.Multiply(&liveBody);
     }
     mesh->material = texture;
-    // 2026-12-15 (iteration 236): interim view: the axes as direct Vec3 members of the camera (CameraAxes, include/view_object.h: with
-    // camera->Right() / Up() 4 bytes differ); was `camera->right` / `camera->up` of the retired Camera field view.
     Vec3 right = camera->Right();
     Vec3 up = camera->Up();
     SceneVertex* v = mesh->vertices;

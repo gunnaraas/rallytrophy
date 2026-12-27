@@ -1,5 +1,4 @@
 // MenuScreen8DC (0x4243b0-0x424a?? excluding the big draw routine 0x424960) and small accessors.
-// Formerly src/unk_4243b0.cpp.
 #include <string>
 #include "controller_input.h"
 #include "race.h"
@@ -13,7 +12,6 @@
 #include <string.h>
 #include <stddef.h>
 #include <vector>
-// 2026-12-16 (iteration 248): MenuGame is Game: the game object's members are read through include/unk_4303e0.h (and its prerequisites).
 #include "service_menu.h"
 #include "slot_menu.h"
 #include "lobby_screen.h"
@@ -26,21 +24,13 @@
 #include "config_type.h"
 #include "mouse_cursor.h"
 
-// The input object DAT_0056b0b4 (class T_56b0b4 in controller_input.h, which conflicts with rallytrophy.h).
-// 2026-12-18 (iteration 269): T_56b0b4 is now named ControllerInput (the DirectInput 8 game-controller manager).
-// 2026-12-24 (iteration 336): InputConfig was the ControllerInput. Previous lines: commit f36ec135.
-
-// 2026-12-15 (iteration 235): 0x4243b0 is the font's colour setter, not a MenuScreen8DC method: every caller passes a font
-// (Game's font pointers; its body stores the argb at WrappedGlyphFont::color 0x120) and no code calls SetValue120. The copy
-// here is the one the linker kept for the folded SetColor overloads (include/glyph_font.h).
+// The input object DAT_0056b0b4 (class ControllerInput in controller_input.h, which conflicts with rallytrophy.h).
 
 // 0x4243b0, WrappedGlyphFont::SetColor(ColorArg), is an inline member of include/glyph_font.h; its marker is in race_mode.cpp, which emits it.
 
 // FUNCTION: RALLYTROPHY 0x4243c0
-// 2026-12-19 (iteration 275): MouseInput::GetPosition (its callers load ecx = DAT_0056b0c0: a thiscall member, declared in
-// rallytrophy.h); the cursor 0x57ba00 is MouseInput's static cursor (declared in src/input_mouse.cpp's TU only, see there; its
-// first float is DAT_0057ba00).
-// 2026-12-24 (iteration 343): the cursor itself, include/mouse_cursor.h. Previous lines: commit 34835ac4.
+// MouseInput::GetPosition (its callers load ecx = DAT_0056b0c0: a thiscall member, declared in rallytrophy.h); the cursor
+// 0x57ba00 is MouseInput's static cursor (include/mouse_cursor.h; its first float is DAT_0057ba00).
 Vec2* MouseInput::GetPosition()
 {
     return &MouseState::cursor;
@@ -63,7 +53,7 @@ ControlMenu::~ControlMenu()
     Release();
 }
 
-// 2026-12-24 (iteration 345): the constants of this file in the order the original has them in .rdata (0x4e14f4..0x4e1514). Previous lines: commit e4b59d99.
+// The constants of this file in the order the original has them in .rdata (0x4e14f4..0x4e1514).
 static const float kFirstRowY = 262.0f;         // 0x4e14f4
 static const float kRowStep = 42.0f;            // 0x4e14f8
 static const float kTextX = 54.0f;           // 0x4e14fc
@@ -123,16 +113,8 @@ int ControlMenu::Run(Game* game, NetRace* net)
 // config vector.
 // A 2D point whose copy constructor is out of line (0x424300) and whose destructor is empty.
 #include "hud_pair.h"
-// A std::string (same layout) whose _Grow (0x402980) and _Eos (0x402960) stay out of line, as in the original.
-// 2026-12-24 (iteration 336): C_String is retired: the real std::string (include/hit_rects.h). Previous lines: commit f36ec135.
-// std::vector<UIRect*> (same layout) whose insert(pos, 1, x) stays an out-of-line call for the first four rectangles:
-// VC6 spends its inline budget per push_back site, so pinning them leaves the original's expansion of the last two.
-// The `items` reference is taken after the first new (C_ADDF). See study/FINDINGS.md.
-// 2026-12-24 (iteration 336): C_Vec is retired: the real std::vector (include/hit_rects.h). Previous lines: commit f36ec135.
 #include "hit_rects.h"
 
-// 2026-12-24 (iteration 348): C_Warp was the Vec2 (its constructor and empty destructor). Previous lines: commit 136fa465.
-// 2026-12-24 (iteration 340): C_Item was the UIRect, C_Pt its Vec2. Previous lines: commit a8c87605.
 ConfigKey g_controlMenuKeys[28] = {   // 0x4f64c8
     { "ConfigureControllersText_UpperLeft", CONFIG_VECTOR2 },
     { "ConfigureControllersText_LowerRight", CONFIG_VECTOR2 },
@@ -165,13 +147,7 @@ ConfigKey g_controlMenuKeys[28] = {   // 0x4f64c8
 };
 class MouseInput;
 
-// 2026-12-24 (iteration 343): LoopE is retired (nothing uses it). Previous lines: commit 8124cf5a.
-// 2026-12-24 (iteration 343): LoopCol is retired (nothing uses it). Previous lines: commit 8124cf5a.
-// 2026-12-24 (iteration 343): LoopScl is retired (nothing uses it). Previous lines: commit 8124cf5a.
-// 2026-12-24 (iteration 340): plain stores, the volatile casts had no effect. Previous line: commit 2e8ec187.
-// 2026-12-24 (iteration 343): LoopSclV is retired (nothing uses it). Previous lines: commit 8124cf5a.
 struct LoopCol0 { int v; LoopCol0() {} ~LoopCol0() {} };
-// 2026-12-25 (iteration 355): LoopSclQ was the Vec2. Previous lines: commit de751bd2.
 // FUNCTION: RALLYTROPHY 0x424960
 // original: FUN_00424960 (fastcall, SEH).
 // Title colour through the inline SetColorObj(Color(...)) setter; the (1, 1) scale object is assigned in both arms of
@@ -200,7 +176,6 @@ int ControlMenu::Frame()
             g_leftButtonPressed = 0;
             g_rightButtonPressed = 0;
             for (int i = 0; i < 6; i++) {
-                // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
                 if (m_selected != i && m_items[i]->Contains(*g_mouseInput->GetPosition())) {
                     m_selected = i;
                     m_game->Play(0);
@@ -243,11 +218,9 @@ int ControlMenu::Frame()
                            (m_items[m_selected]->GetBottomRight().x - m_items[m_selected]->GetTopLeft().x) * 0.5f);
             int cy = (int)(m_items[m_selected]->GetTopLeft().y +
                            (m_items[m_selected]->GetBottomRight().y - m_items[m_selected]->GetTopLeft().y) * 0.5f);
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             g_mouseInput->SetPosition(&Vec2(cx * sx, cy * sy));
         }
         for (int i = 0; i < 6; i++) {
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             if (m_selected != i && m_items[i]->Contains(*g_mouseInput->GetPosition())) {
                 m_selected = i;
                 m_game->Play(0);
@@ -261,21 +234,13 @@ int ControlMenu::Frame()
             dir++;
         }
         if (g_leftButtonPressed) {
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             if (m_items[8]->Contains(*g_mouseInput->GetPosition())) dir--;
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             if (m_items[6]->Contains(*g_mouseInput->GetPosition())) dir--;
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             if (m_items[10]->Contains(*g_mouseInput->GetPosition())) dir--;
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             if (m_items[12]->Contains(*g_mouseInput->GetPosition())) dir--;
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             if (m_items[9]->Contains(*g_mouseInput->GetPosition())) dir++;
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             if (m_items[7]->Contains(*g_mouseInput->GetPosition())) dir++;
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             if (m_items[11]->Contains(*g_mouseInput->GetPosition())) dir++;
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             if (m_items[13]->Contains(*g_mouseInput->GetPosition())) dir++;
             if (m_selected == 0) {
                 m_game->Play(1);
@@ -317,7 +282,7 @@ int ControlMenu::Frame()
             Vec2 scale = *game->GetScale();
             for (int i = 0; i < 6; i++) {
                 int selected = (i == m_selected);
-                // 2026-12-15 (iteration 219, EH findings C): col before sc (the original's unwind map has the 4-byte object in the lower slot, state 16, then the 8-byte one); same bytes.
+                // col before sc: the original's unwind map has the 4-byte object in the lower slot (state 16), then the 8-byte one.
                 LoopCol0 col;
                 Vec2 sc;
                 if (selected) { col.v = TextColors::selected.value; sc.x = 1.0f; sc.y = 1.0f; }
@@ -342,7 +307,6 @@ int ControlMenu::Frame()
                 }
             }
             g_game->DrawMenuFrame(1, 5, 0, 1, 1, -1.0f);
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             DrawCursor(*g_mouseInput->GetPosition());
             g_renderDevice->EndScene();
             g_renderDevice->Present();
@@ -361,10 +325,7 @@ int ControlMenu::Frame()
 
 // FUNCTION: RALLYTROPHY 0x425220
 // original: FUN_00425220 (SEH). Loads the 14 hit-test rectangles from data/menu/controlmenu.ini.
-// Three UIRect* locals (site 1 / 2-13 / 14) plus one discarded Bal(1) before the last site make the last two
-// push_backs inline. Loads the 14 hit-test rectangles from data/menu/controlmenu.ini.
 // History: analysis/history/control_menu.md
-// 2026-12-24 (iteration 336): real std::string, std::vector push_back and UIRect (include/hit_rects.h). Previous lines: commit f36ec135.
 void ControlMenu::LoadLayout()
 {
     Config config;
@@ -396,11 +357,9 @@ void ControlMenu::LoadLayout()
 // FUNCTION: RALLYTROPHY 0x4243f0
 // SYMBOL: ?GetBottomRight@UIRect@@QAE?AVVec2@@XZ
 
-// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
-// 2026-12-24 (iteration 343): MenuScreen8DC::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).
-// 2026-12-24 (iteration 343): the DWORD overload of WrappedGlyphFont::SetColor takes a Color and is defined in the class (include/glyph_font.h).
+// Empty or one-line members the linker folded with an identical function of another class.
 
-// The linker folded this copy with RaceOptionsMenu::Release 0x43ff80 (2026-12-24, iteration 340).
+// The linker folded this copy with RaceOptionsMenu::Release 0x43ff80.
 void ControlMenu::Release()
 {
     if (m_state) {

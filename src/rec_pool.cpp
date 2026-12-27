@@ -1,7 +1,4 @@
-// Early helpers (0x401000-0x4018d0): float formatter, file cipher, replay recorder pool.
-// Formerly src/unk_401270.cpp.
-// 2026-12-14 (iteration 173): split off unk_401000.cpp: replay recorder pool 0x401270..0x4018d0 (segment 0x401261..0x401c00, pair 0x401c00; same segment as the RecList of unk_4018f0.cpp).
-// 2026-12-14 (iteration 174): merged unk_4018f0.cpp back in (RecList 0x4018f0..0x401b00 + vector<void*> dtor 0x401bb0). Evidence: RecList is the same class as RecPool (RecList::Stop/Reset/Alloc are declared at 0x4013b0/0x401880/0x4018d0, the RecPool bodies here; Append 0x4018f0 follows Alloc 0x4018d0 directly), one segment 0x401261..0x401c00 with one pair.
+// Replay recorder pool and record list (0x401270..0x401bb0).
 #include <string>
 #include "car.h"
 #include "race.h"
@@ -10,11 +7,9 @@
 #include "rec_pool.h"
 #include "car_state.h"
 
-// 2026-12-24 (iteration 345): 0x4e1334 is read by this function group only, so it is a named constant, not the shared literal. Previous lines: commit e4b59d99.
+// 0x4e1334 is read by this function group only, so it is a named constant, not the shared literal.
 static const float kByteUnit = 1.0f / 255.0f;    // 0x004e1334
 static const float kSteerUnit = 1.0f / 127.0f;   // 0x004e1338
-
-// 2026-12-25 (iteration 361): RoundF is gone, nothing called it (same bytes). Previous lines: commit a957b479.
 
 // FUNCTION: RALLYTROPHY 0x401270
 RecPool::RecPool()
@@ -61,7 +56,6 @@ struct RecSample {
 
 // Stores one interpolated control value. The playback writes throttle, clutch, damage and handbrake through a
 // setter (the original sinks those fstp's past the next call's argument loads; a plain member store does not).
-// 2026-12-25 (iteration 361): plain inline, __forceinline was not needed. Previous lines: commit a957b479.
 // fakematch: 2026-12-25 (iteration 361, untagged until now): the helper is ours; plain assignments give 66 differing bytes in Push.
 static inline void SetControl(float& field, float value)
 {
@@ -176,19 +170,15 @@ RecSlot* RecPool::Alloc()
     return s;
 }
 
-
 // A recorded sample: the car state packet plus the player's flag state.
 #pragma pack(push, 1)
 #pragma pack(pop)
 
-// Replay record list (0x4018f0-0x401b00), pointer holder and interpolated mesh set (0x401bb0-0x4021b0).
-// 2026-12-14 (iteration 173): RecList 0x4018f0..0x401b00 + vector<void*> dtor 0x401bb0 stay (segment 0x401261..0x401c00, pair 0x401c00); the MeshSet code moved to unk_401c10.cpp.
+// Replay record list (0x4018f0-0x401b00) and the std::vector destructor 0x401bb0.
 #include "recorder_includes.h"
 #include "race.h"
 #include <math.h>
 #include <vector>
-// 2026-12-14: one TU with the old unk_401cf0.cpp (MeshSetLoader::Load 0x401cf0): the original places MeshSet::Interp 0x4021b0 after it
-// (0x4018f0..0x401c30, 0x401cf0, 0x4021b0 interleave).
 #include <string>
 #include <stdexcept>
 #include <string.h>
@@ -197,7 +187,6 @@ RecSlot* RecPool::Alloc()
 
 // FUNCTION: RALLYTROPHY 0x4018f0
 // SYMBOL: ?Insert@RecPool@@QAEXPAURecSlot@@@Z
-// 2026-12-16 (iteration 247): RecPool's (the RecList view is retired, include/unk_4018f0.h).
 void RecPool::Insert(RecSlot* s)
 {
     if (tail == 0) {
@@ -213,7 +202,6 @@ void RecPool::Insert(RecSlot* s)
 
 // FUNCTION: RALLYTROPHY 0x401920
 // SYMBOL: ?Save@RecPool@@QAEHPBD@Z
-// 2026-12-16 (iteration 247): RecPool's (the RecList view is retired, include/unk_4018f0.h).
 BOOL RecPool::Save(const char* name)
 {
     if (count == 0)
@@ -228,7 +216,6 @@ BOOL RecPool::Save(const char* name)
 
 // FUNCTION: RALLYTROPHY 0x4019e0
 // SYMBOL: ?WriteTo@RecPool@@QAEHPAVFile@@@Z
-// 2026-12-16 (iteration 247): RecPool's (the RecList view is retired, include/unk_4018f0.h).
 BOOL RecPool::WriteTo(File* f)
 {
     int magic = 0x42420008;
@@ -242,7 +229,6 @@ BOOL RecPool::WriteTo(File* f)
 
 // FUNCTION: RALLYTROPHY 0x401a40
 // SYMBOL: ?Load@RecPool@@QAEHPBD@Z
-// 2026-12-16 (iteration 247): RecPool's (the RecList view is retired, include/unk_4018f0.h).
 BOOL RecPool::Load(const char* name)
 {
     if (!File::Exists(name))
@@ -257,7 +243,6 @@ BOOL RecPool::Load(const char* name)
 
 // FUNCTION: RALLYTROPHY 0x401b00
 // SYMBOL: ?ReadFrom@RecPool@@QAEHPAVFile@@@Z
-// 2026-12-16 (iteration 247): RecPool's (the RecList view is retired, include/unk_4018f0.h).
 BOOL RecPool::ReadFrom(File* f)
 {
     int magic, n, ex;
@@ -284,4 +269,3 @@ BOOL RecPool::ReadFrom(File* f)
 // std::vector<T*>::~vector(), out of line; must be the real template instance (callers: stage.h StPtrVecOut,
 // shared_tri_collector_query.h).
 // History: analysis/history/unk_4018f0.md
-// 2026-12-24 (iteration 344): the lines that forced every member of vector<void*> are gone: the original's unit emits only what its own code uses. Previous lines: commit ae1c7ca7.

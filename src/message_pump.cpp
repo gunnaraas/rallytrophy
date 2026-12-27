@@ -1,17 +1,16 @@
-// Window message pump FUN_004b69f0. 2026-12-14 (iteration 173): split from unk_4b2530.cpp: the lone function between pairs 0x4b69c0 and 0x4b6a90.
-// Formerly src/unk_4b69f0.cpp.
+// Window message pump FUN_004b69f0, an original TU of its own (between the initialiser pairs 0x4b69c0 and 0x4b6a90).
 #include "triangle_projection_includes.h"
 #include <math.h>
 #include <string.h>
 #include "car_body_integration.h"
 #include "stage_cell.h"
 int g_messageLoopRunning = 1;  // 0x50243c
-// 2026-12-24 (iteration 345): the definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
-// from the last to the first. Previous lines: commit e4b59d99.
+// Definitions without initialiser, in the original's order (with a precompiled header the compiler lays them out from
+// the last to the first).
 char g_quitRequested;  // 0x57b9f4
 MSG g_message;  // 0x57b9d8
 // FUNCTION: RALLYTROPHY 0x4b69f0
-// 2026-12-24 (iteration 341): the argument is the RenderDevice (m_active, was a raw offset). Previous lines: commit a8c87605.
+// The argument is the RenderDevice (m_active).
 int __cdecl PumpMessages(int wait)
 {
     if(!g_messageLoopRunning)return 0;

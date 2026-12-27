@@ -2,11 +2,8 @@
  * a MenuScreen subclass embedded in the menu manager (vtable 0x4e17c8 object, ctor 0x43c590) at +0x11c, size 0x18c,
  * vtable 0x4e183c. Map: analysis/range-43d770.md section 2. Include after race.h, rallytrophy.h and
  * menu_screen.h (MenuScreen, MenuLabel, Game). */
-// Formerly include/unk_43f9e0.h.
 #ifndef RACE_OPTIONS_MENU_H
 #define RACE_OPTIONS_MENU_H
-
-// 2026-12-24 (iteration 343): g_raceMenuKeys is declared in its only user, src/unk_43f9e0.cpp.
 
 class RaceOptionsMenu : public MenuScreen {
 public:
@@ -18,8 +15,6 @@ public:
     int Run(Game* game, NetRace* net); // 0x43ffa0
     int Frame();                       // 0x43ffd0
     void LoadLayout();                 // 0x440890
-// 2026-12-15 (iteration 232): the phantom declaration of MenuScreen::DeleteItemRects removed; calls resolve to MenuScreen (include/unk_450ee0.h). Removing every MenuScreen-method phantom of the
-// screen headers winmain.cpp includes (-61 symbols) keeps FUN_004a2440 0x4a2440 exact (NOTES iteration 232).
 
     std::string title;                 // 0x20: text 0x46 "RACE OPTIONS"
     int unk30;                         // 0x30

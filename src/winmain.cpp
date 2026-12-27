@@ -1,16 +1,7 @@
-// 2026-12-14 (TU audit part 2): merged translation unit (0x4a1760..0x4a4af0, plus FUN_004a7d30 which stays here as before):
-// (file kept as src/winmain.cpp) former winmain_preinit.cpp + winmain_helper.cpp + winmain.cpp + winmain_setup.cpp + winmain_cleanup.cpp + winmain_init.cpp.
-// Evidence: the files interleave in address order (the static-initialiser stubs 0x4a1760..0x4a1810 and 0x4a19f0..0x4a1ab0 sit
-// around FUN_004a1820/FUN_004a18d0, FUN_004a2270 inside winmain's 0x4a1fe0..0x4a2440, FUN_004a3a00 inside 0x4a3930..0x4a3b10), and
-// the mutable globals DAT_0056b930/34/38 (written by winmain and setup), DAT_0056b944 and DAT_0056b970 (written, read by setup and
-// cleanup/preinit) are referenced only from this range. Layout deviation (not address order): the preamble block (the extra
-// includes, the static-initialiser globals, AdapterArray, SoundExitHandler) and the _$E anchors 0x4a1760..0x4a1ab0 sit
-// right before FUN_004a3060 instead of at the top: FUN_004a2440 (the setup dialog, a symbol-table reactor, see NOTES.md
-// "declared in rallytrophy.h") flips (3099 bytes, 1973 differing) when more symbols are declared before it (the extra includes of the old winmain_preinit.cpp). Measured
-// with this order: 44/44 as before (FUN_004a2270 461 bytes / 1 differing before and after); reloccheck 0 definite. The
-// globals stay `extern` in rallytrophy.h (removing declarations from it would flip the reactors).
-// 2026-12-14 (TU split, iteration 172): this file is now only the TU 0x4a19f0..0x4a49b0 (pair 0x4a4a80); the TUs 0x4a1760..0x4a19b0 and 0x4a4ae0 went to
-// winmain_preinit.cpp and winmain_init.cpp (see there): the interleave was the static-initialiser stubs of the first TU, not shared code.
+// The WinMain module (0x4a19f0..0x4a49b0, ctype pair 0x4a4a80). The static initialisers at 0x4a1760..0x4a19b0 are in
+// winmain_preinit.cpp, the unit at 0x4a4ae0 in winmain_init.c.
+// The symbol count before the setup dialog FUN_004a2440 has mattered for its bytes (NOTES.md "declared in rallytrophy.h"):
+// the globals stay `extern` in rallytrophy.h.
 #define _WIN32_DCOM // CoInitializeEx (before the first <windows.h>, as in rallytrophy.h)
 #include "race.h"
 #include "net_session.h"
@@ -30,7 +21,6 @@
 #include "bink_video.h"
 #include "fpu_control.h"
 
-// 2026-12-25 (iteration 354): private to this file; were in include/rallytrophy.h. Previous lines: commit 136fa465.
 struct AdapterEntry { // 0x14 bytes; array at DAT_0056b968
     RenderDevice* adapter; // 0x0
     DisplayMode* mode;       // 0x4: selected mode
@@ -51,9 +41,9 @@ struct Settings {
     int refresh;       // 0x74: refresh rate (Hz, 0 = default)
     int antialias;     // 0x78: anti-aliasing samples (0 = none)
     char tripleBuffered; // 0x7c: window creation flag (cleared if the mode fails)
-    // 2026-12-24 (iteration 342): was unk7d; the control 0x3fa is not in the setup dialog (neither 1.00 nor 1.01), so OK always stores 0.
+    // The control 0x3fa is not in the setup dialog (neither 1.00 nor 1.01), so OK always stores 0.
     char removedCheckBox; // 0x7d
-    // 2026-12-24 (iteration 342): both callers of SaveSettingsFile pass 1; nothing in this program reads it.
+    // Both callers of SaveSettingsFile pass 1; nothing in this program reads it.
     char unk7e;        // 0x7e: set by FUN_004a45c0
     int language;      // 0x80: index into the language list
     int textureQuality; // 0x84: 0 = 16 bits, 1 = 32 bits, 2 = compressed (render state 6)
@@ -63,7 +53,6 @@ struct Settings {
     int voices;         // 0x94: index into DAT_00501590 (8..64 voices)
 };
 
-// 2026-12-25 (iteration 351): private to this file; were in include/rallytrophy.h. Previous lines: commit 136fa465.
 struct Progress {
     DWORD magic;              // 0x000
     GameOptions options;      // 0x004
@@ -75,7 +64,6 @@ struct Progress {
     AssistOptions assists;    // 0x1bc
 };
 
-// 2026-12-25 (iteration 350): private to this file; were in include/rallytrophy.h. Previous lines: commit 136fa465.
 extern int g_setupOnly;  /* "setup" on the command line: only show the setup dialog */ // 0x56b998
 extern HICON g_appIcon; // 0x56b98c
 extern Array<AdapterEntry> g_adapterEntries; /* display adapters (setup dialog) */ // 0x56b968
@@ -111,7 +99,7 @@ void StoreProductKey(int keyAccepted);
 BOOL CALLBACK ProductKeyDlgProc(HWND dialog, UINT message, WPARAM wParam, LPARAM lParam);
 
 // Tables of the setup dialog and the quality levels, in the original's order (0x501590..0x501634).
-// 2026-12-24 (iteration 345): an array: the literal "None" of the setup dialog is a second copy (0x501820).
+// An array: the literal "None" of the setup dialog is a second copy (0x501820).
 static char s_none[] = "None";  // 0x501588
 int g_voiceCounts[8] = {8, 16, 24, 32, 40, 48, 56, 64};  // 0x501590
 int g_sampleRates[3] = {11025, 22050, 44100};            // 0x5015b0
@@ -121,9 +109,9 @@ int g_reflectionByLevel[5] = {0, 0, 1, 1, 1};            // 0x5015e4
 int g_effectDetailByLevel[5] = {0, 0, 1, 2, 2};          // 0x5015f8
 int g_playerDetailByLevel[5] = {1, 2, 3, 4, 4};          // 0x50160c
 int g_opponentDetailByLevel[5] = {0, 0, 0, 0, 1};        // 0x501620
-// 2026-12-24 (iteration 345): the definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
-// from the last to the first. Previous lines: commit e4b59d99.
-// 2026-12-24 (iteration 345): the original has these seven behind std::_Ios_init of <iostream>, so they have an initialiser. Previous lines: commit e4b59d99.
+// The definitions without initialiser are in the original's order: with a precompiled header the compiler
+// lays them out from the last to the first.
+// The original has these seven behind std::_Ios_init of <iostream>, so they have an initialiser.
 RenderPluginLoader* g_renderPluginLoader = 0;  // 0x56b980
 int g_selectedAdapter = 0;  // 0x56b984
 int g_selectedSoundDevice = 0;  // 0x56b988
@@ -136,7 +124,6 @@ int g_setupOnly = 0;  // 0x56b998
 #include <iostream>
 
 // The display adapter list: preallocates 64 entries.
-// 2026-12-24 (iteration 341): this defines g_adapterEntries itself; AdapterArray g_displayAdapters was a second storage for it, which nothing else read. Previous lines: commit 14e29c31.
 Array<AdapterEntry> g_adapterEntries(64, 64);  // 0x56b968
 HANDLE g_setupImage0;  // 0x56b964
 HANDLE g_setupImage1;  // 0x56b960
@@ -164,7 +151,6 @@ int g_setupAdvancedOptions;  // 0x56b0f8
 
 // FUNCTION: RALLYTROPHY 0x4a1ab0
 // SYMBOL: _$E31
-
 
 // FUNCTION: RALLYTROPHY 0x4a1ad0
 // Stores the directory containing RallyTrophy.exe in the registry as "HDPath".
@@ -344,10 +330,9 @@ int RunSetup(HINSTANCE instance)
 // Returns whether the saved device, adapter and display mode (including refresh
 // rate and anti-aliasing) are still available, selecting them if so.
 // FUNCTION: RALLYTROPHY 0x4a2270
-// 2026-12-23 (iteration 334): EXACT, no steering. Three scans one after the other, each with its own flag, as in the setup dialog FUN_004a2440 below: the adapter
-// scan stores DAT_0056b984, sets its flag and leaves the loop; the mode scan reads DAT_0056b984 back. All older forms had the mode scan inside the adapter loop or
-// indexed it with the loop's j, and the guard jump then never went to the early return. The device scan is the dialog's (`devices[i]`, no iterator, no `snd`).
-// Found by trying the sibling's structure (not computed). Previous lines: commit 64e2ee8e.
+// Three scans one after the other, each with its own flag, as in the setup dialog FUN_004a2440 below: the adapter scan stores
+// g_selectedAdapter, sets its flag and leaves the loop; the mode scan reads it back. The device scan is the dialog's
+// (`devices[i]`, no iterator).
 // History: analysis/history/winmain.md
 int SelectSavedDevice(void)
 {
@@ -399,13 +384,12 @@ int SelectSavedDevice(void)
     return 1;
 }
 
-
-// 2026-12-24 (iteration 339): the controls of the setup dialog, named after what SetupDlgProc does with them (they were numbers; the names
-// are ours). 0x3eb and 0x3fa are check boxes of unknown meaning, 0x3fe to 0x40b the labels of the advanced options.
+// The controls of the setup dialog, named after what SetupDlgProc does with them (the names are ours).
+// 0x3eb and 0x3fa are check boxes of unknown meaning, 0x3fe to 0x40b the labels of the advanced options.
 enum SetupControl {
     IDC_ADAPTER            = 0x3e8, // display adapter list
     IDC_DISPLAY_MODE       = 0x3e9, // width x height x depth list
-    IDC_TRIPLE_BUFFERING   = 0x3eb, // check box (2026-12-24, iteration 341: this one and IDC_PRODUCT_KEY; were numbers)
+    IDC_TRIPLE_BUFFERING   = 0x3eb, // check box
     IDC_TEXTURE_QUALITY    = 0x3ed,
     IDC_TEXTURE_FILTER     = 0x3ee,
     IDC_MIP_FILTER         = 0x3ef,
@@ -648,7 +632,6 @@ BOOL CALLBACK SetupDlgProc(HWND dialog, UINT message, WPARAM wParam, LPARAM lPar
     return FALSE;
 }
 
-
 // FUNCTION: RALLYTROPHY 0x4a3060
 // Fills the display mode combo box with the selected adapter's modes.
 void FillDisplayModeCombo(HWND dialog)
@@ -768,7 +751,7 @@ bool OpenWindowAndCreateSubsystems(HINSTANCE instance)
     int value = g_settings.mipFilter ? 12 : 0;
     g_renderDevice->SetRenderState(RS_MIP_LEVELS, value);
     g_screenScale.x = g_renderDevice->GetWidth() / 1024.0f;
-    g_screenScale.y = g_renderDevice->GetHeight() * (1.0f / 768.0f); // 2026-12-24 (iteration 345): the shared literal 0x4e1354. Previous lines: commit e4b59d99.
+    g_screenScale.y = g_renderDevice->GetHeight() * (1.0f / 768.0f); // the shared literal 0x4e1354
     g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 0);
     g_renderDevice->SetDepthFunc(DEPTH_ALWAYS);
     g_renderDevice->EnableLights(0);
@@ -809,11 +792,9 @@ bool OpenWindowAndCreateSubsystems(HINSTANCE instance)
     }
 
     g_keyboardInput = new KeyboardInput();
-// 2026-12-19 (iteration 275): T_56b0c0 is MouseInput (rallytrophy.h) (previous line `DAT_0056b0c0 = new T_56b0c0();`: commit 495f1c4).
     g_mouseInput = new MouseInput();
     SetKeyRepeatEnabled(1);
     LoadLanguageTexts(g_settings.language);
-// 2026-12-18 (iteration 269): T_56b0b4 is ControllerInput, the DirectInput 8 game-controller manager (NOTES iteration 268 near-miss section); the new-expression renamed (previous text: commit 403cd46).
     g_controllerInput = new ControllerInput(g_gameWindow, 1);
     g_netSession = new NetSession();
     g_netSession->EmptyStub();
@@ -880,7 +861,6 @@ void ShutdownSubsystems(void)
     FreeArchiveCaches();
     GetFpuControlWord();
 }
-
 
 // FUNCTION: RALLYTROPHY 0x4a3b10
 // Plays the Bugbear logo video until it ends or Escape/Enter/Space/a click skips it.
@@ -1283,6 +1263,3 @@ void AutoDetectDetail(void)
         g_detail.opponents = g_opponentDetailByLevel[level];
     }
 }
-
-// 2026-12-14: FUN_004a7d30 moved to model_triangle_cache.cpp (it writes the x87 control-word globals 0x577bc0/0x577bc4 that only that
-// TU's 0x4a7da0 reads, and the address lies inside its 0x4a65c0..0x4a94c0 range).

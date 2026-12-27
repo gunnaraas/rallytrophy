@@ -1,10 +1,7 @@
 /* TrackSelectMenu (0x441370-0x445e7f): the "Select Track" screen (country list, special stage list, Continue / Back),
  * a MenuScreen subclass embedded in the Game object at +0x3aec (0x1ef8 bytes, vtable 0x4e18b4). Map:
  * analysis/range-441370.md section 1. Include after race.h, rallytrophy.h and menu_screen.h (MenuScreen,
- * Game). The same object is seen as `StageTable` in race.h (GameView::stageTable); that view is left alone. */
-// Formerly include/unk_441370.h.
-// 2026-12-15 (iteration 241): StageTable is retired with GameView: its FUN_00443620 / FUN_00443580 callers call Game::trackSelect's
-// GetStageCount / GetRallyCount (src/unk_4856e0.cpp, src/unk_44d260.cpp).
+ * Game). */
 #ifndef TRACK_SELECT_MENU_H
 #define TRACK_SELECT_MENU_H
 
@@ -35,8 +32,6 @@ struct RallyInfo {
 
 #include "menu_point.h"
 
-// 2026-12-24 (iteration 343): g_trackInfoKeys is declared in its only user, src/unk_441370.cpp.
-
 class TrackSelectMenu : public MenuScreen {
 public:
     TrackSelectMenu();                 // 0x4413b0
@@ -48,11 +43,11 @@ public:
     int GetRallyCount();               // 0x443580
     int GetStageCount(int rally);      // 0x443620
     int GetArcadeStageCount(int rally); // 0x4436b0
-    // 2026-12-24 (iteration 340): the "per-stage records" at Game+0x3680 (stride 0x5e8, index from 1) are this field of rally[n - 1].
+    // The "per-stage records" at Game+0x3680 (stride 0x5e8, index from 1) are this field of rally[n - 1].
     int GetFirstArcadeStage(int n) { return rally[n - 1].firstArcade; }
     int GetNumExpert(int n) { return rally[n - 1].numExpert; }
     int GetNumArcade(int n) { return rally[n - 1].numArcade; }
-    // 2026-12-24 (iteration 340): the stage record texts of rally n, stage m (both from 1), as ServiceMenu::DrawInfo reads them.
+    // The stage record texts of rally n, stage m (both from 1), as ServiceMenu::DrawInfo reads them.
     std::string& GetRecordTime(int n, int m) { return rally[n - 1].recordTime[m - 1]; }
     std::string& GetRecordSpeed(int n, int m) { return rally[n - 1].recordSpeed[m - 1]; }
     std::string& GetRecordTopSpeed(int n, int m) { return rally[n - 1].recordTopSpeed[m - 1]; }
@@ -64,13 +59,8 @@ public:
     void BuildRects();                 // 0x4451c0
     void DrawRally(RallyInfo info);    // 0x445870 (ret 0x5e8: the copy is destroyed by the callee)
     void DrawTrackBook();              // 0x445c90
-    // MenuScreen methods, declared here like the sibling screens do
-// 2026-12-15 (iteration 232): the phantom declarations of MenuScreen::DrawSelector, AdjustValue (FUN_00438c40), DeleteItemRects removed; calls resolve to MenuScreen (include/unk_450ee0.h). Removing every MenuScreen-method phantom of the
-// screen headers winmain.cpp includes (-61 symbols) keeps FUN_004a2440 0x4a2440 exact (NOTES iteration 232).
 
     std::string title;                 // 0x20: text 0x101 "Select Track"
-    // 2026-12-24 (iteration 340): points, see MenuPoint.
-    // Previous lines (`int unk30, unk34; float textScaleX, textScaleY;`): commit 1a8123d8.
     MenuPoint unk30;                      // 0x30
     MenuPoint textScale;                  // 0x38: screen width / 1024 * 32, height / 768 * 16
     int selection;                      // 0x40: -1 after Setup (guess: highlighted item)

@@ -1,5 +1,4 @@
 // CityLight (0x46eec0-0x46fa7f): street-lamp glow and lens flare sprites of the city stages.
-// Formerly src/unk_46eec0.cpp.
 // Map: analysis/range-46d830.md section 6.
 #include "race.h"
 #include "net_session.h"
@@ -11,14 +10,10 @@
 #include "scene_object.h"
 #include <math.h>
 
-// 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h; the old comment line follows.
 // Float to int with the x87 default rounding (inline assembler, as in the original).
 #include "float_to_int.h"
 #include "texture_cache.h"
 
-// 2026-12-24 (iteration 341): the unused helper CopyV (a Vec3 through int registers) is gone. Previous lines: commit a8c87605.
-
-// 2026-12-25 (iteration 358): the old structs and the constructor on the LightSource view, with their tag lines, are in analysis/history/city_light.md.
 // fakematch: the volatile stores keep the three translation stores the original overwrites (16 sequential
 // load/store pairs, then position x/y on top); a plain copy lets VC6 drop them.
 struct ParentMatrix : public SceneTransform {
@@ -50,7 +45,6 @@ struct ParentMatrix : public SceneTransform {
 // on the SceneBounds alone move the y store of the position copy or the first flags store (2-38 B); the culling helper needs
 // the centre as its own reference (the old CullSphere sub-object began at the centre, 0xb8), the translation copy reads the
 // matrix (not translation()) and the clear goes through a float pointer; with all four the constructor is exact.
-// 2026-12-24 (iteration 347): CopyTranslation is gone (no user). Previous line: commit eb74bfbf.
 inline void ClearTriple(float* p) { p[0] = p[1] = p[2] = 0; }
 inline void SetCullSphere(SceneBounds& b, Vec3& centre, float r)
 {
@@ -64,22 +58,15 @@ inline void SetCullSphere(SceneBounds& b, Vec3& centre, float r)
 inline void EnableCull(SceneBounds& b) { b.flags |= 1; }
 
 // FUNCTION: RALLYTROPHY 0x46eec0
-// Shared `CullSphere bounds` (include/car_light.h); every store group is an inline member of its sub-object
-// (position14.Set, matrix.translation.Clear, bounds.SetSphere, bounds.Enable); the double flags store is two RMWs
-// through inline helpers taking `BYTE&` (ClearBit/SetBitOn); plain float copies of position14.
 // History: analysis/history/city_light.md
-// 2026-12-19 (iteration 276): on the SceneNode (EffectBase / LightSource views retired) the four store groups are the file's
-// inline helpers above (CopyTranslation, ClearTriple, SetCullSphere(bounds, centre), EnableCull: tagged there); the name copy is the
-// std::string the SceneName stands in for (`name = source->name` through SceneName::operator= puts the source address in edx and
-// swaps the glow / flare stores, 25 B). Exact, EH unchanged (the SceneNode members are the base constructor's states).
+// Every store group is an inline helper above (ClearTriple, SetCullSphere(bounds, centre), EnableCull: tagged there); the
+// name copy is a plain std::string assignment. Exact, EH unchanged.
 CityLight::CityLight(SceneNode* source, TextureCacheState* loader, Sprite* glowSprite, Sprite* flareSprite)
 {
     lightMask = 0;
-    // 2026-12-24 (iteration 343): resolved: the name is a real std::string. Previous lines: commit 8124cf5a.
     name = source->name;
     glow = glowSprite;
     flare = flareSprite;
-    // 2026-12-24 (iteration 344): whole assignments, the matrix read without a pointer of our own: the int copy of y and the volatile store of the type (tagged) are gone. Previous lines: commit fe3d8011.
     local = source->local;
     type = 5;
     local.position = source->position;
@@ -126,18 +113,12 @@ CityLight::~CityLight()
 {
 }
 
-// 2026-12-22 (iteration 310): scales R and U in Render (`R.x *= (s = size)` left an x87 copy entry in the scheduling window for each).
-
 inline float Dot(const Vec3& a, const Vec3& b)
 {
     return a.x * b.x + a.y * b.y + a.z * b.z;
 }
 
-// 2026-12-22 (iteration 293): the length summed x, z, y as statements (the original's order and association in Render's normalise;
-// the squared sum is the exact sibling 0x4a0420's `float sq = dir.x * dir.x; sq += dir.z * dir.z; sq += dir.y * dir.y;`, src/ai_obstacles.cpp).
-
-// 2026-12-22 (iteration 294): the squared length in the spelling of the exact sibling Car::PhysicsStep 0x45bc20 (src/unk_45ad10.cpp,
-// W5_LengthSqN: x and z squared into locals, then y * y + (x + z)); the same sum, (x + z) + y, as LengthXZY above (x87check: 0 regrouped).
+// The squared length summed (x + z) + y, as Car::PhysicsStep 0x45bc20 does it (x and z squared into locals first).
 // fakematch: 2026-12-25 (iteration 361, untagged until now): the order of the sum is for the bytes only; with Vec3::SquaredLength() 12 bytes of Render differ.
 inline float SquaredLengthXZY(const Vec3& v)
 {
@@ -147,8 +128,8 @@ inline float SquaredLengthXZY(const Vec3& v)
 }
 
 // Rotated texture coordinates of the flare quad: the unit square turned by (c, s) about its centre.
-// 2026-12-19 (iteration 275): ms by const reference: both calls pass the same caller variable, so `0.5f - ms` is one
-// expression (one CSE temp, one slot: the original's [ebp-0x38] in both calls).
+// ms by const reference: both calls pass the same caller variable, so `0.5f - ms` is one expression (one CSE temp, one
+// slot: the original's [ebp-0x38] in both calls).
 inline void FlareUV(SceneVertex* v, float c, const float& s, const float& ms)
 {
     v[0].u = 0.5f - c - s;
@@ -167,15 +148,13 @@ inline float ViewDepth(const float* m, const Vec3& p)
 }
 
 // FUNCTION: RALLYTROPHY 0x46f360
-// 2026-12-22 (iteration 310): exact (was 1767 / 48). The scheduling window before the first DrawQuad ended two entries early: each `x *= (k = size)` left an x87 copy (op 162) that
-// takes a place among the 81 entries and makes no code; ScaleVec for both R and U leaves none. The operand ties that then flipped follow whole-vector and uniform
-// spellings: `quad[i].position = c` in the init loop as in the corner loop, FlareUV's last corner written `0.5f - c + s` as the others, `Dot(-d, Forward())` as CarLight::Render.
-// Previous lines: commit 5acfd786.
+// Exact: R and U are scaled with Vec3::operator*= (`x *= (k = size)` leaves an x87 copy in the scheduling window), and the
+// operand ties follow whole-vector and uniform spellings: `quad[i].position = c` in the init loop as in the corner loop,
+// FlareUV's last corner written `0.5f - c + s` as the others, `Dot(-d, Forward())` as CarLight::Render.
 // History: analysis/history/city_light.md
 void CityLight::Render(RenderDevice* device, Camera* camera)
 {
     Vec3 d;
-    // 2026-12-19 (iteration 276): Position() / Forward() are the SceneNode world translation / row 2 (were the view's position / axis).
     d = Position();
     d -= camera->world.translation();
     float nearF = camera->nearPlane;
@@ -183,25 +162,20 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
         return;
     }
     const float* m = device->GetViewMatrix();
-    // 2026-12-19 (iteration 276): Position() / Forward() are the SceneNode world translation / row 2 (were the view's position / axis).
     float depth = ViewDepth(m, Position()) - size;
     float n = camera->nearPlane;
     if (*(int*)&depth <= *(int*)&n) {
         depth = n;
     }
     float inv;
-    // 2026-12-22 (iteration 309): sqrtf, and Dot(Forward(), -d) at the flare test below (together 68 -> 48 differing, 1767 B; neither
-    // alone). Previous lines: commit ce65cf7e.
     // fakematch: 2026-12-25 (iteration 361, untagged until now): the assignment inside the product; `inv = ..; d *= inv` gives 20 differing bytes.
     d.x *= (inv = 1.0f / sqrtf(SquaredLengthXZY(d)));
     d.y = d.y * inv;
     d.z = d.z * inv;
     SceneVertex quad[4];
-    // 2026-12-19 (iteration 276): Position() / Forward() are the SceneNode world translation / row 2 (were the view's position / axis).
     Vec3 c = Position();
     c -= d * 1.0f;
     for (int i = 0; i < 4; i++) {
-        // 2026-12-19 (iteration 276): Position() / Forward() are the SceneNode world translation / row 2 (were the view's position / axis).
         quad[i].normal = Forward();
         quad[i].v2 = quad[i].u2 = 0;
         quad[i].position = c;
@@ -209,12 +183,8 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
     }
     quad[0].u = quad[3].u = quad[0].v = quad[1].v = 0;
     quad[1].u = quad[2].u = quad[2].v = quad[3].v = 1.0f;
-    // 2026-12-15 (iteration 236): interim view: the axes as direct Vec3 members of the camera (CameraAxes, include/view_object.h: with
-    // camera->Right() / Up() 1209 instead of 1208 differing bytes); was `camera->right` / `camera->up` of the retired Camera field view.
     Vec3 R = camera->Right();
     Vec3 U = camera->Up();
-    // 2026-12-22 (iteration 310): both through ScaleVec. Previous lines: commit 5acfd786.
-    // 2026-12-24 (iteration 337): Vec3::operator*= (ScaleVec is gone). Previous lines: commit f36ec135.
     R *= size;
     U *= size;
     quad[0].position -= R;
@@ -226,8 +196,6 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
     quad[3].position -= R;
     quad[3].position -= U;
     device->DrawQuad(quad, glow, depth);
-    // 2026-12-19 (iteration 276): Position() / Forward() are the SceneNode world translation / row 2 (were the view's position / axis).
-    // 2026-12-22 (iteration 310): CarLight's argument order again.
     float f = Dot(-d, Forward());
     if (*(unsigned*)&f & 0x80000000) {
         return;
@@ -247,7 +215,6 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
     if (a <= 0.001f) {
         return;
     }
-        // 2026-12-19 (iteration 276): Position() / Forward() are the SceneNode world translation / row 2 (were the view's position / axis).
     c = Position();
     int v = FloatToInt(a * 255.0f) & 0xff;
     DWORD col = (v << 8) | v;
@@ -263,8 +230,7 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
     float rightAngle = (d.z * camera->Right().z + d.y * camera->Right().y + d.x * camera->Right().x) * 0.7f;
     float upAngle = (d.z * camera->Up().z + d.y * camera->Up().y + d.x * camera->Up().x) * 0.7f;
     float ang = (rightAngle + upAngle) * 3.1415927f;
-    // 2026-12-22 (iteration 308): cos in the spelling of sin below (82 -> 68 differing, 1767 B). Previous line (`float cs = cosf(ang) * 0.5f;`):
-    // commit a913c86d.
+    // cos in the spelling of sin below.
     float cs = (float)cos(ang) * 0.5f;
     float sn = (float)sin(ang) * 0.5f;
     float nsn = -sn;

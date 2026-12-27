@@ -1,16 +1,9 @@
 /* Drivetrain (0x46a8a0-0x46bb5f): engine, clutch, gearbox and differential of a Car, embedded
  * at Car+0xdb8 (0x1e8 bytes, no vtable). Map: analysis/range-46a8a0.md section 2.
  * Include after race.h (Vec3) and rallytrophy.h (Config). */
-// Formerly include/unk_46a8a0.h.
 #ifndef DRIVETRAIN_H
 #define DRIVETRAIN_H
 
-// One wheel of a Car as the drivetrain sees it: Car+0x28+n*0x330 (the CarWheel of race.h
-// is the tail of this object, starting at +0x298).
-// 2026-12-24 (iteration 343): DriveWheel was the Wheel. Previous lines: commit 8124cf5a.
-
-// The Car as the drivetrain sees it (view; the real class is Car in race.h).
-// 2026-12-24 (iteration 343): DriveCar was the Car (damage[1], damage[2], shiftLimit = damageZone2, damageZone3, damageZone1). Previous lines: commit 8124cf5a.
 class Car;
 
 // One point of the engine torque curve.
@@ -71,7 +64,6 @@ public:
     float engineTorque;                // 0x1cc
     float engineSpeed;                 // 0x1d0
     int gear;                          // 0x1d4: -1 reverse, 0 neutral
-    // 2026-12-24 (iteration 348): was reactionTorque; it is an inertia.
     float inertiaAtWheels;             // 0x1d8: inertia of engine and gears seen by the wheels
     int targetGear;                    // 0x1dc
     int shiftState;                    // 0x1e0: 0 idle, 1 clutch releasing, 2 changing, 3 engaging

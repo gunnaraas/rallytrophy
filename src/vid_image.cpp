@@ -1,23 +1,9 @@
-#define RT_FILE_CHUNK_HELPERS // 2026-12-18 (iteration 267): the real File::Skip / File::Error for LoadTga (see rallytrophy.h); every function of this file measured unchanged
-// Formerly src/unk_4aaca0.cpp.
-// Merged translation unit (0x4aaca0..0x4ac9xx): former unk_4aaca0.cpp + unk_4ab010.cpp + unk_4ab910.cpp.
-// 2026-12-14 (iteration 160, TU merge test): the three files are one original source file (an image module).
-// Evidence: 0x50216c is a pointer variable (-> "Out of memory" at 0x502190) referenced only from this range
-// (0x4aad85 Create, 7x in 0x4ab010, 0x4ab7bd/0x4ab95e FUN_004ab910, 0x4ac0e3/0x4ac2fb FUN_004abf30), so one file-static
-// serves all of them; the TU's .data block is contiguous: ptr 0x50216c, "Bugbear Entertainment Ltd. " 0x502170 (used by
-// FUN_004ac730), "Out of memory" 0x502190, "Bitmap not loaded" 0x5021a0 (FUN_004abf30), "Trying to downsample..." 0x5021b4
-// (0x4ad02e, inside the 0x4acd60 function: that file may belong to the same TU, untested). Merged with the extern
-// PTR_s_Out_of_memory_0050216c everything measured identical (all exact functions exact, same bytes); with the single
-// static `outOfMemory` (AStr takes `const char* const&`): FUN_004ab910 53 -> 51 differing bytes (insdiff --norm 8 -> 4:
-// the edi/esi string-pointer swap is gone), FUN_004abf30 478 -> 474 (110 -> 102), ConvertImageFormat 335 -> 331 lines.
-// 2026-12-14 (iteration 161, TU question): the former unk_4acd60.cpp functions at 0x4acd60 Downsample, 0x4ad110 Blit and 0x4ad1d0 FUN_004ad1d0 were appended
-// (their file kept only WrappedGlyphFont::PrintWrapped 0x4aa690, which lies inside the font TU unk_4aa430 and is not part of this range).
-// Evidence: 0x4ac920+1080 -> 0x4acd60 and 0x4acd60..0x4ade40 are contiguous with no unaccounted bytes; the "Trying to downsample..." literal 0x5021b4 (used at 0x4ad02e)
-// follows "Bitmap not loaded" 0x5021a0 with no gap and ends at 0x5021e8, where the next used block starts (vertexbuffer messages of 0x4ae4b0); no function of
-// 0x4acd60..0x4ade40 touches any other .data address; Downsample calls only this module (0x4ab910, ConvertImageFormat 0x4ab010). Weak points: the literals are COMDATs
-// (ordering in the PE is not first-use order, so adjacency alone cannot exclude a data-less TU in between) and 0x4ad1d0 (OBB overlap test, called from game code
-// 0x40a967/0x458637/0x481f0c/0x48f5b4) has no data reference at all, so its membership rests on contiguity only. Merged: every exact function stays exact, the NONMATCHING
-// sizes and insdiff --norm counts are unchanged (ConvertImageFormat 1241 bytes/333 lines, FUN_004ab910 51/6, FUN_004abf30 474/104, FUN_004ac920 886/6, FUN_004ad1d0 21/8).
+#define RT_FILE_CHUNK_HELPERS // File::Skip / File::Error for LoadTga (see rallytrophy.h)
+// The image module (0x4aaca0..0x4ade40) is one translation unit. Evidence: 0x50216c is a pointer variable (-> "Out of memory"
+// at 0x502190) referenced only from this range, so one file-static serves all; the .data block is contiguous: the pointer
+// 0x50216c, "Bugbear Entertainment Ltd. " 0x502170, "Out of memory" 0x502190, "Bitmap not loaded" 0x5021a0 and "Trying to
+// downsample..." 0x5021b4. Weak point: the literals are COMDATs, and 0x4ad1d0 (an OBB overlap test called from game code) has
+// no data reference, so its membership rests on contiguity only.
 #include <string.h>
 #include <string>
 #include <stdexcept>
@@ -28,12 +14,9 @@
 #include "race.h"
 
 // File-static in the original TU (0x50216c): an extern pointer gives the strlen copy the other register.
-// 2026-12-14 merge review: adopted. This resolves the open outOfMemory question (NOTES iteration 85 / 155): the earlier objection was that a second file-static in a separate file is a different object; in the merged TU there is one static, it resolves to 0x50216c (reloccheck 0 definite), and the original's references to it all come from this TU.
-// 2026-12-14 merge review (iteration 161): adopted Downsample 0x4acd60 (uses the pool string 0x5021b4) and Blit 0x4ad110 (image code, contiguous); FUN_004ad1d0 (an OBB overlap test called from game code, no data references: contiguity only) and its BoxWorldPoint helper stay in src/unk_4acd60.cpp with PrintWrapped. All bytes identical to before.
 static const char* outOfMemory = "Out of memory";
-// The id text of a written TGA file. 2026-12-24 (iteration 348): an array, it stands in front of the string literals (was a literal, four times).
+// The id text of a written TGA file: an array, it stands in front of the string literals.
 static char s_tgaId[] = "Bugbear Entertainment Ltd. \0";  // 0x502170
-// 2026-12-24 (iteration 348): the disabled prototypes of DecodeArgb32 and Convert as free functions are gone. Previous form: commit 2a3bc3cb.
 
 // FUNCTION: RALLYTROPHY 0x4aac50
 int __cdecl PixelFormatBytes(unsigned v)
@@ -63,7 +46,6 @@ VidImage::VidImage()
 }
 
 // FUNCTION: RALLYTROPHY 0x4aacd0
-// 2026-12-18 (iteration 268): the argument is the file name and the loader is VidImage::LoadTga (was `int a` / Sub4abf30(a); previous text: commit fcea41e).
 // SYMBOL: ??0VidImage@@QAE@PBD@Z
 VidImage::VidImage(const char* fileName)
 {
@@ -104,7 +86,6 @@ VidImage::VidImage(int w, int h, int fmt)
 }
 
 // FUNCTION: RALLYTROPHY 0x4aae80
-// 2026-12-18 (iteration 269): the convert branch calls DecodeArgb32 (was the fun_004ab910 alias of the same function; previous text: commit 403cd46). Same bytes.
 // SYMBOL: ??0VidImage@@QAE@PAV0@D@Z
 VidImage::VidImage(VidImage* src, char convert)
 {
@@ -166,23 +147,13 @@ void VidImage::Clear()
     }
 }
 
-
 // Image format conversion (0x4ab010): decodes to 32-bit via 0x4ab910, repacks to the requested format.
 
-// 2026-12-24 (iteration 348): the prototypes of PoolFree (operator delete) and operator new, which nothing here needs, are gone. Previous lines: commit 2a3bc3cb.
-
-// 2026-12-24 (iteration 345): AStr and ImgString (std::string stand-ins), the ALLOC macros and the helpers SetFormat, SetGrey, Green, RowBytes and
-// NewPalette are gone: Convert throws a real std::string. Previous lines: commit 21096e23.
-// 2026-12-14 (iteration 160, TU merge, ~8 compiles): now in the merged TU with the single file-static outOfMemory (the extern PTR_s_Out_of_memory_0050216c is gone): 2282/1241 bytes unchanged, insdiff --norm 335 -> 331 lines.
 // FUNCTION: RALLYTROPHY 0x4ab010
-// 2026-12-22 (iteration 304): EXACT (2302) with natural code; the attempt history is in the file named below. What differed: the old buffers and the
-// 32-bit copy are freed with delete[] (operator delete, 0x4bd000), not PoolFree calls; format 10 sets the format before rowBytes, has no `h` local,
-// and clears and walks img->data (through `row`); format 0 reads each pixel into `v` with `*sp++`. AStr / CStr stay: the real std::string throws
-// still need more caller nodes (iteration 303). Previous lines: commit f290d75b.
-// 2026-12-22 (iteration 304): ehcheck, open: the state 12 funclet calls ~CStr (same effect), the original std::string's destructor 0x430720.
-// 2026-12-23 (iteration 332): ehcheck finding gone: the stand-in CStr is renamed ImgString (the name CStr resolved its destructor to the real
-// char* wrapper's, 0x4bc8b0). Previous lines: commit b86f1ed4.
-// 2026-12-24 (iteration 345): the inline choice for the strings (assign(s, n) a call in the first six throws, expanded in the last) needs a function
+// Exact with natural code. The old buffers and the 32-bit copy are freed with delete[] (operator delete, 0x4bd000), not with
+// PoolFree calls; format 10 sets the format before rowBytes, has no `h` local, and clears and walks img->data (through `row`);
+// format 0 reads each pixel into `v` with `*sp++`.
+// The inline choice for the strings (assign(s, n) a call in the first six throws, expanded in the last) needs a function
 // of 1940 nodes or more: counted loops, pointer steps as statements of their own, sizes through bpp and an indexed palette give that.
 // History: analysis/history/vid_image.md
 void VidImage::Convert(int fmt)
@@ -314,15 +285,10 @@ void VidImage::Convert(int fmt)
     pitch = (bits * width + 7) >> 3;
 }
 
-
-// 2026-12-14 (iteration 160, TU merge, ~8 compiles): merged TU + file-static outOfMemory (the earlier rejection is void: one TU, one static): 1556 bytes, 53 -> 51 differing, insdiff --norm 8 -> 4 lines; the edi/esi string-pointer swap is fixed, only the two epilogue reload orders are left.
 // FUNCTION: RALLYTROPHY 0x4ab910
-// 2026-12-22 (iteration 305): EXACT (1556) with natural code: the x loops read img->width (no `w` local) and case 0 reads img->palette in place (no `pal`).
-// Two locals fewer put case 6's names in the next symbol block (from 256; before, 225), so the sort keys of a and g wrap at 16 bits and the OR order is
-// r, a, g (computed from traces of the old text and of a variant with one name fewer). The two row-end reload orders are web-number order; this text was
-// found by a variant scan, not computed. Previous lines: commit 43e1adac.
+// Exact: the x loops read img->width (no `w` local) and case 0 reads img->palette in place (no `pal`). Two locals fewer put
+// case 6's names in the next symbol block (from 256), so the sort keys of a and g wrap at 16 bits and the OR order is r, a, g.
 // History: analysis/history/vid_image.md
-// 2026-12-24 (iteration 348): was the free __fastcall DecodeArgb32(VidImage*). Previous form: commit 2a3bc3cb.
 unsigned int* VidImage::DecodeArgb32()
 {
     unsigned int* result = (unsigned int*)operator new(width*height*4);
@@ -400,9 +366,9 @@ unsigned int* VidImage::DecodeArgb32()
         for (; h>0; --h, row+=pitch) {
             unsigned short* s=(unsigned short*)row;
             for (int x=0; x<width; ++x) {
-                // 2026-12-22 (iteration 290): the alpha nibble as (v >> 12) << 28 and the nibble copies as (x >> 4) & byte mask; VC6 folds
-                // them into the asm's `and 0xfffff000; shl 16` and into one shr of the masked sum (rotl(0xff000000, 4) = 0xf000000f is the
-                // alpha mask there). Same bytes; the old spelling copied the folded masks. Previous text: commit a82c2e9.
+                // The alpha nibble as (v >> 12) << 28 and the nibble copies as (x >> 4) & byte mask; VC6 folds them into the
+                // asm's `and 0xfffff000; shl 16` and into one shr of the masked sum (rotl(0xff000000, 4) = 0xf000000f is the
+                // alpha mask there).
                 unsigned int v=s[x], b=(v&15)<<4, g=(v&0xf0)<<8, r=(v&0xf00)<<12, a=(v>>12)<<28;
                 *d++=(((r>>4)&0xff0000)|((a>>4)&0xff000000)|((g>>4)&0xff00)|(b>>4))|a|r|g|b;
             }
@@ -419,12 +385,11 @@ unsigned int* VidImage::DecodeArgb32()
     }
     return result;
 }
-// 2026-12-14 (iteration 160, TU merge, ~8 compiles): merged TU + file-static outOfMemory (same static as the rest of the file): 2034 bytes, 478 -> 474 differing, insdiff --norm 110 -> 102 lines; the other leads above are unchanged.
 // FUNCTION: RALLYTROPHY 0x4abf30
-// 2026-12-22 (iteration 303): EXACT (2034). The inline budget is 2 x the caller's node count (c2 0x107180fd, rules in NOTES iteration 303). The
+// The inline budget is 2 x the caller's node count (c2 0x107180fd). At the third throw the
 // original's calls at the third throw need a count of 1727..1790 (tools/c2trace/inlsim.py); the old body had 1668, 1645 with the switch. Braced bodies,
-// counted-up loops and explicit != 0 / == 0 tests give 1729 and no other code. With the calls right the rest was visible: `unsigned char top`,
-// total = width * height, a `last` row index, step before row. Previous lines: commit 416f2662.
+// counted-up loops and explicit != 0 / == 0 tests give 1729, with `unsigned char top`, total = width * height, a `last` row
+// index and the step before row.
 // History: analysis/history/vid_image.md
 int VidImage::LoadTga(const char* name)
 {
@@ -542,9 +507,7 @@ int VidImage::LoadTga(const char* name)
 
 // FUNCTION: RALLYTROPHY 0x4ac730
 // SYMBOL: ?Save@VidImage@@QAEHPBD@Z
-// 2026-12-15 (iteration 245): VidImage::Save (the fastcall SaveImageTga with its unused edx was this thiscall member; RaceSession saves the
-// F12 screenshot through it).
-// Previous form: commit 2a3bc3cb.
+// VidImage::Save (RaceSession saves the F12 screenshot through it).
 int VidImage::Save(const char* name)
 {
     unsigned char h[18];
@@ -579,7 +542,6 @@ int VidImage::Save(const char* name)
     return 1;
 }
 
-// 2026-12-25 (iteration 361): plain inline, __forceinline was not needed. Previous lines: commit a957b479.
 static inline int RoundF(float v)
 {
     int r;
@@ -587,15 +549,13 @@ static inline int RoundF(float v)
     __asm { fistp r }
     return r;
 }
-// 2026-12-25 (iteration 361): ClampChannel is gone, nothing called it (same bytes). Previous lines: commit a957b479.
 static const float fixed16ToFloat = 0.0000152587890625f; // 1 / 65536: fraction of a 16.16 source coordinate
-// 2026-12-24 (iteration 348): the original reads the shared literal 0.5f (0x4e138c); with the literal here Resize is 1085 bytes long, so the name stays.
+// The original reads the shared literal 0.5f (0x4e138c); with the literal here Resize is 1085 bytes long, so the name stays.
 static const float roundingBias = 0.5f;                  // added to each blended channel
 // FUNCTION: RALLYTROPHY 0x4ac920
-// 2026-12-24 (iteration 341): the right neighbour is indexed (was a byte offset). Previous lines: commit a8c87605.
-// 2026-12-22 (iteration 305): EXACT (1080). The original keeps the four fistp results at 2 references, below the PxQ copies; that needs a named float
-// constant in the function (rule from NOTES iteration 302, not traced here: without one each asm operand counts 3 references). With 1/65536 and 0.5 named
-// the slots, the y-loop head and the size agree; 1.0f stays a literal (naming it too: 1088 or more). Previous lines: commit 43e1adac.
+// The original keeps the four fistp results at 2 references, below the PxQ copies; that needs a named float constant in the
+// function (without one each asm operand counts 3 references). With 1/65536 and 0.5 named the slots, the y-loop head and the
+// size agree; 1.0f stays a literal (naming it too: 1088 or more).
 // History: analysis/history/vid_image.md
 void BitmapOps::Resize(unsigned int newWidth, unsigned int newHeight, unsigned int outputFormat)
 {
@@ -644,12 +604,10 @@ void BitmapOps::Resize(unsigned int newWidth, unsigned int newHeight, unsigned i
 struct TX { unsigned char b, g, r, a; };
 // FUNCTION: RALLYTROPHY 0x4acd60
 // Texel bytes via a plain struct (no Color EH state); output row cursor walks in the for-increment; ConvertImageFormat called through a thiscall twin so no edx is set.
-// 2026-12-18 (iteration 269): the decode is DecodeArgb32(this) (was the fun_004ab910 alias; previous text: commit 403cd46). Same bytes.
 void BitmapOps::Downsample(int xShift, int yShift, int outputFormat)
 {
     int shift = xShift + yShift;
     if (shift != 0) {
-        // 2026-12-24 (iteration 340): the width through a reference (was a volatile read). Previous line: commit 2e8ec187.
         // fakematch: 2026-12-25 (iteration 363, untagged until now): the reference is read once; `width >> xShift` gives 28 differing bytes.
         const int& columns = width;
         int w = columns >> xShift;
@@ -727,5 +685,5 @@ void BitmapOps::Blit(VidImage* source, int x, int y, int sourceX, int sourceY, i
     }
 }
 
-// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
+// Empty or one-line members the linker folded with an identical function of another class.
 void VidImage::Base() {}

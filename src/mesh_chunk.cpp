@@ -1,6 +1,4 @@
-// 2026-12-14 (TU split, iteration 172): the merged unk_4ba440.cpp held five original TUs, cut at the ctype<wchar_t>::id pairs 0x4ba5c0, 0x4baf10,
-// 0x4bb100, 0x4bb140 (tools/tu/boundary_map.py). This file: 0x4baf40..0x4baf90 (pair 0x4bb100): DynamicMesh.
-// Formerly src/unk_4baf40.cpp.
+// Translation unit 0x4baf40..0x4baf90 (ctype pair 0x4bb100).
 #include <string>
 #include "light.h"
 #include <math.h>

@@ -1,6 +1,6 @@
 #pragma once
-// 2026-12-24 (iteration 345): tables of the pace-note editor that nothing in the program reads. Every unit that includes this header has its own copy
-// in the original: 0x4f555c (src/unk_414fe0.cpp), 0x4ff918 (src/unk_491fb0.cpp) and 0x501138 (src/unk_4a1730.cpp).
+// Tables of the pace-note editor that nothing in the program reads. Every unit that includes this header has its own copy
+// in the original: 0x4f555c (src/stage_sounds.cpp), 0x4ff918 (src/race_session.cpp) and 0x501138 (src/unk_4a1730.cpp).
 // (static variables with an initialiser stay in the object file, used or not). The names are ours.
 struct StageIcon {
     const char* name;

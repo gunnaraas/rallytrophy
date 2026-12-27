@@ -1,19 +1,6 @@
-// 2026-12-14 (TU audit part 2): merged translation unit (0x409690..0x40c1xx): former unk_409690.cpp + unk_4097a0.cpp +
-// unk_40a7b0.cpp + unk_40a850.cpp + unk_40b560.cpp. Evidence: the files interleave in address order (0x4097a0 inside
-// 0x409690's range, 0x40a850 between the two pieces of 0x40a7b0), and the mutable objects are shared inside the range only:
-// Formerly src/unk_409690.cpp.
-// U40A850Pool::Shared 0x508298 (reserved by SceneXform::SceneXform 0x40a680, written/read by U40A850Prop::Fn 0x40a850), the
-// dynamically initialised HudVec2 globals 0x5083d0/d4/d8/dc and the uv table 0x5082d0 (constructed by the _$E stubs
-// 0x40b120..0x40b1c0, read by 0x40b46a and TrailQueue 0x40b5a3..0x40b7cb); the HUD globals are file-statics now (include/hud_layout.h
-// lost its externs). The _$E<n> SYMBOL numbers of the stubs were renumbered to the merged compile's counter (same bytes);
-// FillVideoTextures needs a forward declaration (defined at 0x40a560, used by Render at 0x40a0f0). Measured: 35/35 as before,
-// U40A850Prop::Fn 2074 bytes / 1657 differing before and after; reloccheck 0 definite.
-// 2026-12-04 readability: BinkVideoLayout (VidSlot union, slotCount, buffer) replaces F()/G() offset casts in ~BinkVideo, FillVideoTextures, Render.
-// Refcounted-string holder dtors and Bink video helpers (0x409690-0x40a680).
-// 2026-12-14 (TU split, iteration 172): the ctype<wchar_t>::id initialiser pairs inside the former merged unk_409690.cpp (0x40a600, 0x40b090, 0x40b8a0) and unk_40c280.cpp
-// 2026-12-14 (TU split, iteration 172): (0x40c4c0, 0x40c4f0, 0x40c6c0, 0x40c750) show it held several original TUs; the files are split at them (tools/tu/boundary_map.py).
-// 2026-12-14 (TU split, iteration 172): first TU of the split (0x409690..0x40a560, pair 0x40a600): refcounted-string holder dtors, BinkVideo ctor/dtor/Render/FillVideoTextures. The
-// 2026-12-14 (TU split, iteration 172): ConfigEntry constructor 0x409670 before it is a COMDAT of config.cpp.
+// Bink video: BinkVideo's constructor, destructor, Render and FillVideoTextures (0x409690..0x40a560), one original
+// TU ended by the ctype<wchar_t>::id initialiser pair 0x40a600. The ConfigEntry constructor 0x409670 before it is a
+// COMDAT of config.cpp.
 #include <string>
 #include "rallytrophy.h"
 #include "race.h"
@@ -37,16 +24,8 @@ __declspec(dllimport) int __stdcall BinkDoFrame(void*);
 __declspec(dllimport) int __stdcall BinkNextFrame(void*);
 __declspec(dllimport) int __stdcall BinkCopyToBuffer(void*, void*, int, int, int, int, int);
 }
-// 2026-12-24 (iteration 341): VidString, ErrStr and ColLogicError are retired: the three throws are std::runtime_error with a real std::string (the ThrowInfo
-// names it). The attempt of iteration 231 above BinkVideo lacked one inline site, Sprite::SetColor in its last loop. Previous lines: commit 14e29c31.
-// 2026-12-24 (iteration 342): EmptyCall::Run was BinkVideo::EmptyStub. Previous line: commit 1c250117.
-
-// 2026-12-24 (iteration 343): 0x409690..0x409720 are the destructors of ConfigEntry and ConfigValue<std::string>, emitted by config.cpp (their markers are there); NamedBase,
-// NamedHolder and NamedDerived were second copies of them. Previous lines: commit 34835ac4.
-
-// 2026-12-25 (iteration 350): BinkVideo has its members (include/bink_video.h); the macro vid() and the casts of `this` are gone. Previous lines: commit 136fa465.
-// 2026-12-15 (iteration 219): ehcheck reports no finding; the local CStr stand-in is the std::string-like temporary (destructor 0x430720), not the real CStr (0x4bc8b0, a char* wrapper), so it stays.
-// 2026-12-15 (iteration 231, rung 0b): the whole-tree ehcheck flags states 0/16/19 (funclets jump to 0x430720, the out-of-line std::string destructor; ours went to ??1CStr, whose marker is the real CStr 0x4bc8b0). The stand-in is renamed VidString and its destructor is declared out of line (the std::string one): exact, ehcheck identical. Tried first: real `throw std::logic_error(std::string("..."))` for all three throws: 2300 vs 2203 bytes (the first string expands _Eos inline, the original calls 0x402960; the exception object lands at ebp-0x28 instead of -0x44), not kept.
+// 0x409690..0x409720 are the destructors of ConfigEntry and ConfigValue<std::string>, emitted by config.cpp (their
+// markers are there).
 // FUNCTION: RALLYTROPHY 0x4097a0
 BinkVideo::BinkVideo(const char* name, RenderDevice* device, int flags)
 {
@@ -175,13 +154,11 @@ void BinkVideo::Render(RenderDevice* device)
         uv[1].x = uv[2].x = 1.0f;
         uv[2].y = uv[3].y = 0.9375f;
         g_renderDevice->SetMaterial(slots[0]);
-        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
         g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
         pos[0].x = pos[1].x;
         pos[3].x = pos[2].x;
         pos[2].x = pos[1].x = w;
         g_renderDevice->SetMaterial(slots[1]);
-        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
         g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
     } else if (width == 0x200) {
         if (slots[0]->texture->contentsValid == 0) {
@@ -196,26 +173,22 @@ void BinkVideo::Render(RenderDevice* device)
         uv[2].y = uv[3].y = 1.0f;
         pos[2].y = pos[3].y = h * 0.6666667f;
         g_renderDevice->SetMaterial(slots[0]);
-        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
         g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
         pos[0].x = pos[1].x;
         pos[3].x = pos[2].x;
         pos[2].x = pos[1].x = w;
         g_renderDevice->SetMaterial(slots[1]);
-        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
         g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
         pos[0].x = pos[3].x = 0;
         pos[0].y = pos[1].y = h * 0.6666667f;
         pos[1].x = pos[2].x = w * 0.5f;
         pos[2].y = pos[3].y = h;
         g_renderDevice->SetMaterial(slots[2]);
-        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
         g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
         pos[0].x = pos[1].x;
         pos[3].x = pos[2].x;
         pos[2].x = pos[1].x = w;
         g_renderDevice->SetMaterial(slots[3]);
-        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);`: commit f85f30c).
         g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
     }
 }
@@ -250,7 +223,6 @@ int BinkVideo::Update()
 }
 
 // FUNCTION: RALLYTROPHY 0x40a560
-// 2026-12-24 (iteration 348): was the free __fastcall FillVideoTextures(BinkVideo*). Previous form: commit 2a3bc3cb.
 void BinkVideo::FillVideoTextures()
 {
     void* h = bink;
@@ -270,5 +242,5 @@ void BinkVideo::FillVideoTextures()
     first->contentsValid = 1;
 }
 
-// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
+// Empty or one-line members the linker folded with an identical function of another class.
 void BinkVideo::EmptyStub() {}

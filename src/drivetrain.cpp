@@ -1,12 +1,10 @@
 // Drivetrain (0x46a8a0-0x46bb5f): engine, clutch, gearbox and differential of a Car.
-// Formerly src/unk_46a8a0.cpp.
 // Map: analysis/range-46a8a0.md section 2. File A of four (0x46bb90 CarSnapshot, 0x46c2c0 Wheel and
 // 0x46d720 SpringFollower follow in their own files).
 #include "race.h"
 #include "net_session.h"
 #include "rallytrophy.h"
 #include "drivetrain.h"
-// 2026-12-15 (iteration 241): DAT_0056b0c8 is the Game (was the GameView view): the Game class and its remaining prerequisite headers.
 #include "menu_screen.h"
 #include "service_menu.h"
 #include "race_options_menu.h"
@@ -24,15 +22,10 @@
 #include <string.h>
 #include <stddef.h>
 
-// 2026-12-24 (iteration 345): constants of this file (the literals 0.5f and 9.549296f have other places in .rdata). Previous lines: commit e4b59d99.
+// Constants of this file (the literals 0.5f and 9.549296f have other places in .rdata).
 static const float kClutchEngaged = 0.5f;        // 0x4e1ec0
 static const float kRadPerSecToRpm = 9.549296f;  // 0x4e1ec4
 
-// File-local view of the Game singleton (DAT_0056b0c8): the game.ini TorqueMultiplier (Game::torqueMultiplier in
-// game.h).
-// 2026-12-15 (iteration 200): the members of the former CarGameView now live in GameView (include/unk_481390.h):
-//     float torqueMultiplier;            // 0x13948c
-// 2026-12-15 (iteration 241): was `typedef char AssertCarGameTorque[offsetof(GameView, torqueMultiplier) == 0x13948c ? 1 : -1];` (GameView is Game).
 #ifdef RT_LAYOUT_CHECKS
 typedef char AssertCarGameTorque[offsetof(Game, torqueMultiplier) == 0x13948c ? 1 : -1];
 #endif
@@ -218,13 +211,10 @@ void Drivetrain::ResetState()
     shiftState = 0;
 }
 
-// 2026-12-24 (iteration 342): the fun_00... declarations (and their linker aliases) that nothing used are gone. Previous lines: commit 1c250117.
-
 // original: FUN_0046ae70
 // Vec3Slot built from its three values. The original constructed the spline parameter in one step:
 // stores made during construction stay ahead of the Spline argument loads (plain member stores sink to the call).
 // File-local because a constructor added to Vec3Slot in race.h shifts SnowFall::SnowFall (snow_fall.cpp).
-// 2026-12-25 (iteration 355): SplineParam was the Vec3Slot. Previous lines: commit de751bd2.
 
 // FUNCTION: RALLYTROPHY 0x46ae70
 // Build u with a three-float constructor `SplineParam u(x, x * x, x * x * x)` (file-local; on Vec3Slot it breaks
@@ -289,7 +279,6 @@ int Drivetrain::SelectGear()
 {
     CarBody* b = car->body;
     Vec3 v(*(const Vec3*)&b->vel);
-    // 2026-12-20 (iteration 281): the forward row through CarBody::Forward() (was `(const Vec3*)&b->local.m[8]`, commit 6c4453f).
     const Vec3* fwd = &b->Forward();
     float dot = v.x * fwd->x + v.y * fwd->y + v.z * fwd->z;
     if (*(unsigned*)&dot & 0x80000000)

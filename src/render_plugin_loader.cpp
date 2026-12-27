@@ -1,9 +1,7 @@
 // Renderer plugin loader T_56b980 (0x4bbdf0-0x4bc1db).
-// Formerly src/unk_4bbdf0.cpp.
 #include "rallytrophy.h"
 #include "fpu_control.h"
 
-// 2026-12-25 (iteration 355): was in include/rallytrophy.h.
 typedef List<RenderDevice*>* (*BeGetDevicesFunc)();
 
 
@@ -113,5 +111,5 @@ void RenderPluginLoader::UnloadPlugins()
     }
 }
 
-// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
+// Empty or one-line members the linker folded with an identical function of another class.
 List<RenderDevice*>* RenderPluginLoader::GetDevices() { return &m_devices; }

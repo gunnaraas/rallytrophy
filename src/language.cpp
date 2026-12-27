@@ -1,23 +1,11 @@
 // Languages and the game's text table, loaded from a simple text format:
 // statements end with ';', '#' starts a comment, words are separated by
 // whitespace, ',', '{' or '}'.
-// 2026-12-14 (TU merge): language.cpp (0x404d50..0x4054f0) merged in; the file keeps the config name. Evidence: the
-// statement-reader state 0x507e7c/80/84 and 0x508284/88/8c is read and written by both halves and nowhere else, so
-// the objects are file-statics (0x507e7c/80 here, their externs and include/statement_reader.h removed). The other four
-// (0x507e84, 0x508284/88/8c) stay extern in rallytrophy.h: removing those four lines flips StageConfigLoader::LoadConfig
-// 0x411600 (9 bytes, a declaration-count reactor, see analysis/NOTES.md global-cause audit).
-// language's functions sit contiguously before config's (no function-level interleave). `#define private public`
-// wraps the first include of rallytrophy.h (config's std::string::_Tidy block needs it). Effect: every function stays
-// exact, FUN_00404d50 included (it only broke when language went into unk_404ba0.cpp); std::operator+ 0x408fd0 is
-// unchanged by the merge (328 bytes / 48 differing before and after).
-// 2026-12-14 (TU split, iteration 172): language TU, 0x404c80..0x4053a0, ends with the ctype<wchar_t>::id initialiser pair 0x4053b0. The statement reader 0x4053e0.. is in
-// 2026-12-14 (TU split, iteration 172): the config TU after that pair (src/config.cpp); the iteration-168 merge of the two rested on reader state that only the reader half
-// 2026-12-14 (TU split, iteration 172): references, so the two halves are separate TUs again. The string arrays below and their _$E initialisers 0x404c80..0x404d20 (formerly in the
-// 2026-12-14 (TU split, iteration 172): merged unk_404ba0.cpp; the pair 0x404c40 ends the replay TU just before them) belong to this TU.
+// One original TU (0x404c80..0x4053a0), ended by the ctype<wchar_t>::id initialiser pair 0x4053b0; the string arrays
+// and their _$E initialisers 0x404c80..0x404d20 belong to it. The statement reader (0x4053e0 on) is in src/config.cpp.
 #include "rallytrophy.h"
 #include "config_type.h"
 
-// 2026-12-25 (iteration 349): private to this file; were in include/rallytrophy.h. Previous lines: commit 136fa465.
 extern char* g_texts[0x1a3]; /* texts of the current language */  // 0x5074e0
 extern int g_languageIds[20];      /* language ids (PRIMARYLANGID) */  // 0x507b70
 extern std::string g_languageInitials[20]; /* language initials */  // 0x507bc0
@@ -89,8 +77,8 @@ ConfigKey g_languageKeys[61] = {   // 0x4f2598
     { "LanguageInitials20", CONFIG_STRING },
     { "LanguageId20", CONFIG_INT },
 };
-// 2026-12-24 (iteration 345): the definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
-// from the last to the first. Previous lines: commit e4b59d99.
+// Definitions without initialiser, in the original's order (with a precompiled header the compiler lays them out from
+// the last to the first).
 int g_textsLoaded;  // 0x507e44
 int g_languageCount;  // 0x507e40
 std::string g_languageNames[20];  // 0x507d00
@@ -98,8 +86,7 @@ std::string g_languageInitials[20];  // 0x507bc0
 int g_languageIds[20];  // 0x507b70
 int g_currentLanguage;  // 0x507b6c
 
-// 2026-12-24 (units): in front of the functions, as their initialisers 0x404c80..0x404d40 show. They stood behind them until
-// LoadLanguageList had its `number` local.
+// In front of the functions, as their initialisers 0x404c80..0x404d40 show.
 char* g_texts[0x1a3];  // 0x5074e0
 char g_textLine[0x400];  // 0x5070e0
 
@@ -122,7 +109,7 @@ void Anchor3(int);
 // FUNCTION: RALLYTROPHY 0x404d50
 // original: FUN_00404d50
 // Reads data/language/language.ini: the language count and, per language, its name, initials and id.
-// 2026-12-24 (units): with the two arrays defined in front of it, as in the original, the plain text with `number` is exact.
+// With the two arrays defined in front of it, as in the original, the plain text with `number` is exact.
 // History: analysis/history/language.md
 void LoadLanguageList()
 {

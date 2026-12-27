@@ -1,6 +1,5 @@
 // TrackSelectMenu (0x441370-0x445e7f): the "Select Track" screen. Map: analysis/range-441370.md; class in
 // include/track_select_menu.h.
-// Formerly src/unk_441370.cpp.
 // Work groups: TS-A (statics, ctor, dtors, RallyInfo; prefix TA_) and six more.
 #include <string>
 #include "race.h"
@@ -8,11 +7,10 @@
 #include "rallytrophy.h"
 #include "text_colors.h"
 #include "menu_screen.h"
-// 2026-12-24 (iteration 345): the classes from here on are outside the precompiled part: TrackSelectMenu::Draw 0x4414c0 stands behind the first
-// function that needs it, as in the original, not behind the ctype guard.
+// The classes from here on are outside the precompiled part: TrackSelectMenu::Draw 0x4414c0 stands behind the first function that needs it, as in the original,
+// not behind the ctype guard.
 #pragma hdrstop
 #include "track_select_menu.h"
-// 2026-12-15 (iteration 241): the record table is read through the Game (was the GameView view): the Game class and its remaining prerequisite headers.
 #include "service_menu.h"
 #include "race_options_menu.h"
 #include "network_options_menu.h"
@@ -50,11 +48,9 @@ inline int TSB_FloatToInt(float f)
 // ---- from group draft W3 ----
 
 // ---- Group TS-C: Setup ----
-// 2026-12-24 (iteration 340): TC_Tmp, TC_Str and TC_Local (std::string stand-ins) are retired: Setup uses std::string and
-// Sprite::SetColor and is exact. Previous lines: commit 1a8123d8.
 
 // ---- from group draft W4 ----
-// 2026-12-24 (iteration 345): an array (the original has three copies of this text; a literal would exist once).
+// An array (the original has three copies of this text; a literal would exist once).
 static char s_digits[] = "0123456789";  // 0x4f92b8
 ConfigKey g_trackInfoKeys[66] = {   // 0x4f92c8
     { "NumberOfStages", CONFIG_INT },
@@ -127,9 +123,6 @@ ConfigKey g_trackInfoKeys[66] = {   // 0x4f92c8
 
 extern ConfigKey g_rallyInfoKeys[];       // info.ini keys (66 entries, table 0x4f92c8) [0x4f9d68]
 
-// 2026-12-25 (iteration 361): TD_Records is gone, nothing called it (same bytes). Previous lines: commit a957b479.
-// 2026-12-24 (iteration 345): TD_MsPerHour is the literal of a division: it stands behind the vtable (0x4e18c4). Previous line: commit e4b59d99.
-
 // The record entry fields LoadRallyData reads beyond RecordEntry (same object, 0x60 bytes).
 struct TrackRecordView {
     char name[0x1e];
@@ -141,17 +134,11 @@ struct TrackRecordView {
     float topSpeed;                    // 0x5c
 };
 
-// 2026-12-24 (iteration 345): TD_Str (std::string stand-in) is gone. Previous lines: commit 21096e23.
-
-
 // ---- from group draft W5 ----
-// 2026-12-24 (iteration 348): TSE_WarpPoint was the Vec2 (its constructor and empty destructor). Previous lines: commit 136fa465.
 
-// 2026-12-24 (iteration 340): the stand-ins for Run (TSE_Str, TSE_Str16, TSE_StrCp, TSE_RallyInfo, TSE_View) are gone. Previous lines:
-// commit 1742f9c1.
 // Layout values of the 1024x768 design space. The original keeps them in .rdata as data objects (0x4e184c..0x4e18a4),
 // so they stay loads (`fld [const]; fmul [scale]`) instead of folding into the multiply.
-// 2026-12-24 (iteration 345): the constants of this file in the order the original has them in .rdata (0x4e184c..0x4e18b4). Previous lines: commit e4b59d99.
+// The constants of this file in the order the original has them in .rdata (0x4e184c..0x4e18b4).
 static const float kFirstRowY = 262.0f;  // 0x4e184c: first row
 static const float kRowStep = 42.0f;    // 0x4e1850: row pitch
 static const float kTextX = 54.0f;   // 0x4e1854: row label x
@@ -181,7 +168,6 @@ static const float kSlideTime = 400.0f;  // 0x4e18b0
 
 // The slide animation length in milliseconds; a data object in the original (the division is not folded).
 
-// 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous text of TSE_WARP's SetPosition line: commit 495f1c4).
 #define TSE_WARP(items, sel, sx, sy)                                                                                  \
     do {                                                                                                             \
         float cx = (items)[sel]->GetTopLeft().x +                                                                    \
@@ -193,10 +179,6 @@ static const float kSlideTime = 400.0f;  // 0x4e18b0
 
 
 // ---- from group draft W6 ----
-// 2026-12-15 (iteration 222): kept: DrawDetails passes a Color (no copy constructor, so no temporary EH state);
-// TextRenderer::SetColor (include/race.h) takes ColorArg, whose copy constructor adds that state (DIFF 1184/1176).
-// Needs a TextRenderer::SetColor(Color) overload in the header.
-// 2026-12-15 (iteration 235): TF_Text retired: DrawDetails calls WrappedGlyphFont::SetColor(DWORD) (include/glyph_font.h).
 
 // Float to int with the x87 default rounding (the same inline assembler as FloatToInt in car_tyre_smoke.h).
 inline int TF_FloatToInt(float f)
@@ -215,16 +197,9 @@ inline int TF_FloatToInt(float f)
 
 
 // ---- from group draft W7 ----
-// 2026-12-15 (iteration 235): TSG_Font retired: wrap / wrapY / wrapW are WrappedGlyphFont::wrapping / wrapWidth / wrapLineHeight
-// (0x134 is the width PrintWrapped 0x4aa690 reads), and its SetColor(DWORD) is the font's DWORD overload.
 
 // Rect/point/string helpers of the rallymenu.ini loader (same shapes as the soundmenu.ini loader in sound_menu.cpp).
 #include "hud_pair.h"
-// 2026-12-25 (iteration 357): the tag lines of the retired std::string stand-ins are in analysis/history/track_select_menu.md.
-// 2026-12-24 (iteration 336): TSG_String is retired: the real std::string (include/hit_rects.h). Previous lines: commit f36ec135.
-// VC6 vector layout with each call/inline boundary pinned to the target loader.
-// 2026-12-24 (iteration 336): TSG_RectVector is retired: the real std::vector (include/hit_rects.h). Previous lines: commit f36ec135.
-    // 2026-12-15 (iteration 222): retired: the rect adds go through the real std::vector<UIRect*>::push_back (0x4bc680).
 #include "hit_rects.h"
 #include "game_options.h"
 #include "rec_pool.h"
@@ -278,10 +253,10 @@ TrackSelectMenu::TrackSelectMenu()
 }
 
 // FUNCTION: RALLYTROPHY 0x4414c0
-// 2026-12-19 (iteration 273): MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1) (previous line `void TrackSelectMenu::Slot3(int unused)`: commit bf7c959).
+// MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1).
 // SYMBOL: ?Draw@TrackSelectMenu@@UAEXH@Z
-// 2026-12-24 (iteration 343): defined in the class, as in the other eleven menus: the linker folds inline functions only with each other, and the original keeps this
-// copy apart from RaceMode's out-of-line 0x4890b0; it also stands where VC6 emits inline virtuals, between the constructor and the deleting destructor.
+// Defined in the class, as in the other eleven menus: the linker folds inline functions only with each other, and the original keeps this copy apart from
+// RaceMode's out-of-line 0x4890b0; it also stands where VC6 emits inline virtuals, between the constructor and the deleting destructor.
 
 // FUNCTION: RALLYTROPHY 0x4414d0
 // SYMBOL: ??_GTrackSelectMenu@@UAEPAXI@Z
@@ -302,7 +277,7 @@ TrackSelectMenu::~TrackSelectMenu()
     Release();
 }
 
-// 2026-12-24 (iteration 347): `!g_race.networkGame` three times (was `== 0` for the inline budget): exact with the real precompiled header. Previous form: commit eb74bfbf.
+// Exact with `!g_race.networkGame` (three times) and the real precompiled header.
 // FUNCTION: RALLYTROPHY 0x4418d0
 // Matches with one `type`/`amount` pair reused for both surfaces: VC6 packs frame slots per variable, and separate
 // type2/amount2 locals put type in the $T-temp slot and amount next to the time digit (original: the reverse).
@@ -425,9 +400,7 @@ void TrackSelectMenu::Setup(Game* game)
             sp->texture = new Texture(full.c_str(), 0x841, 0);
             sp->texture->Upload(g_renderDevice);
             full = path + "/textures/InfoPhotoFull.tga";
-            // 2026-12-20 (iteration 278): Sprite::texture2 (previous line `*(Texture**)&sp->unk04 = new Texture(full.c_str(), 0x841, 0);`: commit d3332be).
             sp->texture2 = new Texture(full.c_str(), 0x841, 0);
-            // 2026-12-20 (iteration 278): Sprite::texture2 (previous line `(*(Texture**)&sp->unk04)->Upload(DAT_0056b0ac);`: commit d3332be).
             sp->texture2->Upload(g_renderDevice);
             Sprite::SetColor(sp->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
             Sprite::SetColor(sp->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
@@ -459,9 +432,9 @@ void TrackSelectMenu::Setup(Game* game)
 }
 
 // FUNCTION: RALLYTROPHY 0x442b20
-// 2026-12-24 (iteration 345): EXACT with std::string: the unit option is read through UseImperialUnits (as in ServiceMenu::Init), whose three inline
-// results give the symbols that the operand order of the last two terminator stores needs. Previous lines: commit 21096e23.
-// `float speed = info->length[k]; speed /= time * TD_MsPerHour;` Per rally: re-reads
+// Exact with std::string: the unit option is read through UseImperialUnits (as in ServiceMenu::Init), whose three inline results give the symbols that
+// the operand order of the last two terminator stores needs.
+// Per rally: re-reads
 // data/tracks/track<n>/data/info.ini and fills the per-stage texts (length, record time, speeds, car class).
 // History: analysis/history/track_select_menu.md
 void TrackSelectMenu::LoadRallyData()
@@ -552,7 +525,6 @@ void TrackSelectMenu::Release()
         for (r = 0; r < rallyCount; r++) {
             if (rally[r].photo) {
                 delete rally[r].photo->texture;
-                // 2026-12-20 (iteration 278): Sprite::texture2 (previous line `delete *(Texture**)&rally[r].photo->unk04;`: commit d3332be).
                 delete rally[r].photo->texture2;
             }
             delete rally[r].photo;
@@ -710,8 +682,6 @@ public:
 
 // FUNCTION: RALLYTROPHY 0x443790
 // Run: the 4 rows go through the jump table at 0x444c30; the rally goes to DrawRally by value.
-// 2026-12-24 (iteration 340): std::string, DrawRally(rally[curRally]) and the accessors of include/input_state.h and glyph_font.h; no inline_depth
-// pragma and no pointer pair for the two scales any more. Previous lines: commit 1742f9c1.
 // DrawSelector's `selected` is int.
 // History: analysis/history/track_select_menu.md
 int TrackSelectMenu::Run()
@@ -749,7 +719,6 @@ int TrackSelectMenu::Run()
             g_keyboardInput->ClearKeys();
             SetLeftPressed(0);
             SetRightPressed(0);
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             if (m_items[1]->Contains(*g_mouseInput->GetPosition()) && g_race.gameMode >= MODE_SINGLE_STAGE) {
                 if ((m_selected == 0 || m_selected == 2) && slideDir != 1) {
                     slideTick = (int)((float)timeGetTime() - (float)(timeGetTime() - slideTick) / kSlideTime);
@@ -757,11 +726,9 @@ int TrackSelectMenu::Run()
                 }
                 m_selected = 1;
             }
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             if (m_items[2]->Contains(*g_mouseInput->GetPosition()) && m_selected != 2) {
                 m_selected = 2;
             }
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             if (m_items[3]->Contains(*g_mouseInput->GetPosition()) && m_selected != 3) {
                 m_selected = 3;
             }
@@ -806,7 +773,6 @@ int TrackSelectMenu::Run()
             }
             TSE_WARP(m_items, m_selected, sx, sy);
         }
-        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
         if (m_items[0]->Contains(*g_mouseInput->GetPosition())) {
             int sel = m_selected;
             if (sel == 1 || (vert < 0 && sel == 0) || sel == 2) {
@@ -820,7 +786,6 @@ int TrackSelectMenu::Run()
             }
             m_selected = 0;
         }
-        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
         if (m_items[1]->Contains(*g_mouseInput->GetPosition()) && g_race.gameMode >= MODE_SINGLE_STAGE) {
             int sel = m_selected;
             if (sel == 0 || sel == 2 || (vert > 0 && sel == 1) || (vert < 0 && sel == 1)) {
@@ -834,12 +799,10 @@ int TrackSelectMenu::Run()
             }
             m_selected = 1;
         }
-        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
         if (m_items[2]->Contains(*g_mouseInput->GetPosition()) && m_selected != 2) {
             m_selected = 2;
             m_game->Play(0);
         }
-        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
         if (m_items[3]->Contains(*g_mouseInput->GetPosition()) && m_selected != 3) {
             m_selected = 3;
             m_game->Play(0);
@@ -965,10 +928,8 @@ int TrackSelectMenu::Run()
                 }
                 y = kRowStep * sy + y;
             }
-            // fakematch (resolved 2026-12-24, iteration 340): scaleX/scaleY are adjacent floats; reading and writing them through a pointer pair gives the
+            // Through the font's accessors. scaleX/scaleY are adjacent floats: reading them through a pointer pair also gave the
             // original's scaleY-then-scaleX load order and slot layout (member reads in either order do not).
-            // 2026-12-24 (iteration 340): SetScale with one named constant gives the same code. Previous lines: commit 2e8ec187.
-            // 2026-12-24 (iteration 341): through the font's accessors; the named constant is not needed.
             text->SetColorObj(g_infoTextColor);
             float oldX = text->GetScaleX();
             float oldY = text->GetScaleY();
@@ -981,11 +942,8 @@ int TrackSelectMenu::Run()
             } else {
                 DrawDescription();
             }
-            // 2026-12-15 (iteration 241): was `((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, 2, 0, 0, 1, -1.0f);` (DAT_0056b0c8 is the Game; the view cast is gone).
             g_game->DrawMenuFrame(1, 2, 0, 0, 1, -1.0f);
-            // 2026-12-15 (iteration 241): was `((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(4, 1, 0, 1, 1, -1.0f);` (DAT_0056b0c8 is the Game; the view cast is gone).
             g_game->DrawMenuFrame(4, 1, 0, 1, 1, -1.0f);
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             DrawCursor(*g_mouseInput->GetPosition());
             g_renderDevice->EndScene();
             g_renderDevice->Present();
@@ -1093,7 +1051,7 @@ void TrackSelectMenu::DrawDetails()
 }
 
 // Constants of the rally photo block (file-scope const objects: .rdata 0x4e1890..0x4e18b0).
-// TF_SLIDE (400.0f, 0x4e18b0, stage picture slide duration in ms) is TSE_SLIDE_MS: one static serves both (iteration 188).
+// The stage picture slide duration (400.0f ms, 0x4e18b0) is one static for both uses.
 
 // A colour built from float channels (1.0 = 255); the original's inline constructor.
 class PhotoColor {
@@ -1132,10 +1090,9 @@ void TrackSelectMenu::DrawDescription()
 }
 
 /* FUNCTION: RALLYTROPHY 0x4451c0 */
-// Exact 1700-byte match with 89 relocations; TSG_RectVector fixes the seven-call/eighth-inline helper boundaries.
+// Exact 1700-byte match with 89 relocations.
 // Local comparison and target audit: docs/analysis/track-menu-layout.md.
 // original: FUN_004451c0
-// 2026-12-24 (iteration 336): real std::string, std::vector push_back and UIRect (include/hit_rects.h). Previous lines: commit f36ec135.
 void TrackSelectMenu::BuildRects()
 {
     Config config;
@@ -1183,7 +1140,6 @@ void TrackSelectMenu::DrawRally(RallyInfo info)
     pos[2].y = (kPhotoY + 256.0f) * g_screenScale.y;
     pos[3].x = g_screenScale.x * kPhotoX;
     pos[3].y = (kPhotoY + 256.0f) * g_screenScale.y;
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, *(Color*)&color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, *(Color*)&color, 1.0f, 1.0f);
     g_renderDevice->SetMaterial(info.stageInfo[curStage]);
     a = (float)(timeGetTime() - slideTick) / kSlideTime;
@@ -1196,14 +1152,13 @@ void TrackSelectMenu::DrawRally(RallyInfo info)
     if (slideDir == 0)
         a = 0.0f;
     color = PhotoColor(1.0f, 1.0f, 1.0f, a);
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, *(Color*)&color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, *(Color*)&color, 1.0f, 1.0f);
 }
 
 // FUNCTION: RALLYTROPHY 0x445c90
 // original: FUN_00445c90 (the track-book background quad)
 // History: analysis/history/track_select_menu.md
-// 2026-12-25 (iteration 357): every corner has its own products, as in DrawRally above. Previous lines: analysis/history/track_select_menu.md.
+// Every corner has its own products, as in DrawRally above.
 void TrackSelectMenu::DrawTrackBook()
 {
     Vec2 pos[4];
@@ -1226,7 +1181,6 @@ void TrackSelectMenu::DrawTrackBook()
     pos[2].y = (kBookY + 256.0f) * g_screenScale.y;
     pos[3].x = g_screenScale.x * kBookX;
     pos[3].y = (kBookY + 256.0f) * g_screenScale.y;
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, *(Color*)&color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, *(Color*)&color, 1.0f, 1.0f);
 }
 

@@ -1,16 +1,13 @@
-/* CarObject (0x45e480-0x464aaf): the complete layout of the Car object (0x1f30c bytes) as the real
- * Car constructor 0x45e480 / destructor 0x461a40 see it. Map: analysis/range-45e480.md.
+/* Car (0x45e480-0x464aaf): the complete layout of the object (0x1f30c bytes) as the
+ * constructor 0x45e480 / destructor 0x461a40 see it. Map: analysis/range-45e480.md.
  *
- * Why a second class: `Car` in race.h only names the fields the earlier modules read and is
- * viewed through file-local structs everywhere else. CarObject declares EVERY member that the
- * constructor's EH unwind table (handler 0x4db2a0, 78 member states 0..0x4d) lists, as its real
- * type, in construction order at its exact offset, so that
+ * Car declares EVERY member that the constructor's EH unwind table (handler 0x4db2a0, 78 member
+ * states 0..0x4d) lists, as its real type, in construction order at its exact offset, so that
  *   - the member construction sequence and the unwind state numbers of the constructor, and
  *   - the member destruction sequence and the unwind table of the destructor (handler 0x4db7c1)
- * come out of the compiler as in the original. CarObject::CarObject / CarObject::~CarObject ARE the
- * original Car::Car / Car::~Car; the class name is free (match.py compares by address).
+ * come out of the compiler as in the original.
  *
- * Rules for writers of other functions of this TU (the constructor, the three loaders):
+ * Rules for writers of other functions of this unit (the constructor, the three loaders):
  *   - Include order: "race.h" "net_session.h" "rallytrophy.h" "car.h" (this header includes
  *     them itself, and the headers of every member type, so it is self-contained).
  *   - Do not add data members with destructors: every embedded object below is one EH state, and
@@ -23,10 +20,7 @@
  *   - Classes whose ctor/dtor are out of line in the original (cache objects, recorder, mesh list,
  *     the emitters, Wheel, SkidMarks, Drivetrain...) are only declared here, never defined inline.
  * Verified against the original: construction order = member order, 78 states (0x4e members
- * 0..0x4d), see the table above CarObject::~CarObject in src/car.cpp.
- * 2026-12-15 (iteration 210, Car plan step 5): there is no second class any more. CarObject is renamed Car and is THE
- * Car: this layout plus every Car method. The text above describes the two-class state; read CarObject as Car. */
-// Formerly include/unk_45e480.h.
+ * 0..0x4d), see the table above Car::~Car in src/car.cpp. */
 #ifndef CAR_H
 #define CAR_H
 
@@ -48,13 +42,11 @@
 #include "model_triangle_cache.h"
 // wheel.h (Wheel) and car_sounds.h (SoundLayer) both define a NameString helper; rename the
 // one of the Wheel header so that the two can be included into one TU.
-// 2026-12-15 (iteration 207): the Wheel header's types are now WheelNameString / WheelTyreSurface themselves; the
-// `#define NameString NameString_46c2c0` / `#define TyreSurface TyreSurface_46c2c0` pair and its #undefs are gone.
 #include "wheel.h"
 #include "car_sounds.h"
 #include "light.h"
-#include "texture_cache.h"           // 2026-12-15 (iteration 239): TextureCacheState (the car's texture cache, CarTextureCache)
-#include "mesh_set.h"                // 2026-12-15 (iteration 239): MeshSet (the OwnedSet members)
+#include "texture_cache.h"           // TextureCacheState (the car's texture caches)
+#include "mesh_set.h"                // MeshSet
 #include <stddef.h>
 
 // ---------------------------------------------------------------------------------------------
@@ -67,24 +59,16 @@ struct QueuedSpeech {
     int aux;                           // 0x04: second QueueSpeech argument
     int timeout;                       // 0x08: race time until which it may still be spoken
 };
-// 2026-12-15 (iteration 211): tried CrashSlot (include/unk_4666a0.h, the same three ints) in its place: same layout, but -4 symbols flip FUN_004a2440
-// (winmain.cpp) and SaveGame::LoadSlot (unk_44d260.cpp); unused typedefs needed >= 16 (winmain) / 8 (LoadSlot) on top, no real set of that size
-// found; CarSlot12 stays until the residue is planned (analysis/NOTES.md iteration 211).
 
 // Anything the car owns through a pointer and deletes virtually (`push 1; call [vtable+0]`): the
 // car body (0x24, 0x284 bytes, ctor 0x41bab0), the shadow caster (0x1f18, 0x178 bytes, ctor
 // 0x4ba5a0), the shadow renderer (0x20ec, ParallelShadow, 0x330 bytes, ctor 0x4703c0) and 0x1bce4.
-// 2026-12-24 (iteration 341): PolyObject retired (no user left). Previous lines: commit 14e29c31.
 
 // A model-part object (0x12c bytes, ctor 0x4a6910(partName), vtable 0x4e2930): wipers, interior,
 // steering wheel, indicators, tyre shadows, crash parts, window/glow sprites. Virtual destructor.
-// 2026-12-15 (iteration 208): this is the same class as ModelObject in include/model_triangle_cache.h (ctor 0x4a6910, vtable 0x4e2930,
-// 0x12c bytes, mesh list at +0x124, triangle cache at +0x128, virtual destructor); that header is the one declaration now.
+// The class is ModelObject (include/model_object.h).
 
-// 2026-12-16 (iteration 246): CarList (and its comment) moved to include/car_list.h (the model loader's material list is the same template).
 #include "list.h"
-// 2026-12-25 (iteration 357): the notes on CarMaterialNode are in analysis/history/car.md.
-// 2026-12-25 (iteration 350): the typedef CarMaterialNode, which nothing used, is gone.
 
 // A 0xd4-byte sprite/material held by the three model lists. It is destroyed through the
 // compiler-style scalar deleting destructor 0x462330 (a direct call, `push 1`), see the .cpp.
@@ -93,18 +77,14 @@ public:
     MaterialSprite() {}
 };
 
-// 2026-12-15 (iteration 245): ModelFilePart is ModelObject (include/model_object.h): bits is SceneNode::id (0x08), pivot position (0x14), matrix
-// local (0x20), name the SceneNode::name pointer (0x118 in the string at 0x114), meshes ModelObject::meshes (0x124); FirstMesh 0x4649b0 is a
-// ModelObject member. ModelFile::parts are ModelObject*.
+// The parts of a loaded model are ModelObjects: bits = SceneNode::id (0x08), pivot position (0x14), matrix local (0x20),
+// name = the SceneNode::name pointer (0x118), meshes (0x124). FirstMesh 0x4649b0 is a ModelObject member.
 
 // The loaded .bmf model of a car part (stack object of the constructor, 0x80 bytes, ctor 0x4af950, dtor
 // 0x4afe20): the parts list at +0x28 and the owned objects at +0x48.
-// 2026-12-15 (iteration 244): the one definition is include/unk_4af950.h (parts are ModelFilePart*, objects SceneNode*: deleted
-// through the virtual destructor as PolyObject was); this copy made unk_4af950.h after this header a C2011.
 class ModelFile;                       // include/model_file.h
 
-// One row of the car class table at 0x4fb0f8 (12 bytes).
-// 2026-12-24 (iteration 342): the row is a detail level of a car (Car::detailLevel), no class of cars.
+// One row of the table at 0x4fb0f8 (12 bytes): a detail level of a car (Car::detailLevel), not a class of cars.
 struct CarDetailLevel {
     int textureDetail;                 // 0x00
     BYTE useBodyLod;                   // 0x04
@@ -116,26 +96,13 @@ struct CarDetailLevel {
 
 // The object behind Car+0xfa0 (0x3c bytes) and Car+0xfa4 (0x20 bytes): shared model/texture
 // caches, either borrowed from the game object (arg a) or owned by the car (Car+0xfa8 != 0).
-// 2026-12-15 (iteration 239): CarModelCache is ModelCacheState (include/model_cache.h: ctor 0x4ade40, dtor 0x4ade80, Release 0x4ae0e0 takes the
-// ModelObject; flag0 is `grouped`).
-#include "model_cache.h"             // 2026-12-15 (iteration 239): ModelCacheState (CarModelCache)
-// 2026-12-25 (iteration 361): the second name CarModelCache is gone; the Car, the Game and car.cpp name the class itself. Previous line: commit a957b479.
-// 2026-12-15 (iteration 239): CarTextureCache is TextureCacheState (include/texture_cache.h: ctor 0x4aee00, dtor 0x4aee20, SetDetail 0x4aeec0,
-// Load 0x4aef30, 0x20 bytes); the Stage's StTexCache is the same class.
-// 2026-12-25 (iteration 361): so is CarTextureCache. Previous line: commit a957b479.
+// ModelCacheState (ctor 0x4ade40, dtor 0x4ade80, Release 0x4ae0e0 takes the ModelObject; flag0 is `grouped`) and
+// TextureCacheState (ctor 0x4aee00, dtor 0x4aee20, SetDetail 0x4aeec0, Load 0x4aef30); the Stage uses the latter too.
+#include "model_cache.h"
 
-// 2026-12-15 (iteration 239): OwnedSet is MeshSet (include/mesh_set.h: dtor 0x401c30; LoadWipers / LoadDriver create them with ctor 0x401c10 and
-// fill them with Load 0x401cf0); the Car members below are MeshSet*.
-
-// 2026-12-15 (iteration 239): MeshHandleList is ChunkList (include/unk_4b8b10.h: dtor 0x4b9b20, AddFlagged 0x4b9b50; its constructor is the
-// shared 22-byte vector constructor 0x405580, declared there); Car::meshes is a ChunkList.
-
-// 2026-12-15 (iteration 208): the recorder at Car+0x1bed0 is RecPool (unk_401000.h, same ctor 0x401270 / dtor 0x4012d0, 0x2c bytes);
-// its old stand-in class is withdrawn; the comment lines stay:
-// The replay/ghost recorder at Car+0x1bed0 (0x2c bytes): ctor 0x401270, dtor 0x4012d0.
+// The replay/ghost recorder at Car+0x1bed0 (0x2c bytes) is a RecPool: ctor 0x401270, dtor 0x4012d0.
 
 // One of the four window records at Car+0x1bcf0 (0x10 bytes, inline zeroing ctor, no dtor).
-// 2026-12-24 (iteration 348): was CarLamp; the records belong to the four windows, not to lamps.
 struct CarWindow {
     CarWindow()
     {
@@ -144,7 +111,6 @@ struct CarWindow {
         damaged = 0;
         broken = 0;
     }
-    // 2026-12-15 (iteration 214): was `int* target; int off; int on;` (the constructor writes the material's texture slot, as LightRec::target).
     Texture** target;                  // 0x00: the material's texture slot
     Texture* intact;                   // 0x04
     Texture* damaged;                  // 0x08
@@ -154,12 +120,12 @@ struct CarWindow {
 
 // One light record (0x1c bytes; 12 per car in five arrays at Car+0x1bd40...): ctor 0x464a70 (the
 // vector constructor iterator calls it), empty destructor (0x402c90).
-// 2026-12-15 (iteration 213): the field roles, from the readers (UpdateLights 0x45de90, RebuildLights 0x45a980, AttachLights 0x4646c0,
-// the snapshot restore 0x46bb90) and the writer (the constructor's glow-material branches): `mesh` is MeshModel::Find(light position)
-// (0x4b9790, float* in include/unk_4b8b10.h; UpdateLights breaks the light when *mesh > 0.3), `target` is the glow material's texture slot
-// (the constructor stores the material and its first dword, `off`), `on` the value the broken light writes (never set: 0).
+// Field roles, from the readers (UpdateLights 0x45de90, RebuildLights 0x45a980, AttachLights 0x4646c0, the snapshot
+// restore 0x46bb90) and the writer (the constructor's glow-material branches): `mesh` is MeshModel::Find(light position)
+// (0x4b9790; UpdateLights breaks the light when *mesh > 0.3), `target` is the glow material's texture slot (the
+// constructor stores the material and its first dword, `off`), `on` the value the broken light writes (never set: 0).
 struct LightRec {
-    // 2026-12-25 (iteration 356): inline, it stands behind the guard of car.cpp among the inline members. Previous lines: commit 6ddca828.
+    // Inline: it stands behind the guard of car.cpp among the inline members.
     LightRec()                         // 0x464a70
     {
         light = 0;
@@ -171,19 +137,18 @@ struct LightRec {
         damaged = 0;
     }
     ~LightRec() {}
-    CarLight* light;                   // 0x00: the glow sprite (deleted by ~CarObject)
-    BYTE broken;                       // 0x04: set when the light is broken (was `flag`)
+    CarLight* light;                   // 0x00: the glow sprite (deleted by ~Car)
+    BYTE broken;                       // 0x04: set when the light is broken
     float* damage;                     // 0x08: the damage value of the body mesh nearest the light
     Texture** target;                  // 0x0c: the glow material's texture slot (the light is on while it holds `off`)
     Texture* intact;                   // 0x10: the texture while intact
-    // 2026-12-25 (iteration 355): only cleared, never read.
+    // Only cleared, never read.
     int unk14;                         // 0x14
     Texture* damaged;                  // 0x18: the texture when broken
 };
 
 // The queue at Car+0x1f160 (0xa8 bytes; ctor 0x40b4e0, push 0x40b580, flush 0x40b600): two arrays
 // with empty element ctor/dtor; the destructor is compiler-generated (0x4649f0).
-// 2026-12-24 (iteration 336): CarEventQueue was the TrailQueue. Previous lines: commit f36ec135.
 #include "trail_queue.h"
 
 // The glow parameters of one kind of light (car.ini: {Front,Rear,Brake,Reverse}Flare{Radius,Sharpness,AlphaMin}).
@@ -193,31 +158,23 @@ struct FlareParams {
     float bias;                        // 0x08
 };
 
-// 2026-12-15 (iteration 233): CarTrace is TriCollector (include/unk_418570.h, via unk_481390.h): Car::vec1430 / vec1464 are the sweep
-// query class (Cast 0x418b90, ContactList 0x419be0; its vector reserve 0x4bcf30 / erase 0x484380 out of line).
-
 // ---------------------------------------------------------------------------------------------
-// CarObject
-// 2026-12-15 (iteration 210): the class below is Car (was CarObject).
+// Car
 // ---------------------------------------------------------------------------------------------
 // One suspension record of the car (Car+0xce8 + n*0x34, one per wheel).
-// 2026-12-25 (iteration 355): the template EmptyBlock<N> ("members of unknown content") is gone: this is a struct of its own, whose empty constructor and destructor
-// are those of the anchor; the block of 0x10 bytes at Car+0x1498 is a Quat, EmptyInts8 a Vec2. CarStageRef (Car+0x14e8, 0x18 bytes) was no object either: the one
-// unwind state there is that of its first member, a Vec3; the rest are plain members of Car. Previous lines: commit de751bd2.
 struct CarSpring {
-    // 2026-12-17 (iteration 260): the minimum length as an inline accessor: Car::PlaceAt's spring clamp reads it twice
+    // The minimum length as an inline accessor: Car::PlaceAt's spring clamp reads it twice
     // (the original reloads suspMin for the clamped value: `fld top; fld ly; fsub st,st(1)` twice, which a plain re-read CSEs).
     float MinLength() const { return suspMin; }
-    // 2026-12-25 (iteration 361): name ours. Car::ApplySuspensionForces (52 lines off with the member) and CarInput::Update (132) both need the value as one of its own.
+    // Name ours. Car::ApplySuspensionForces (52 lines off with the member) and CarInput::Update (132) both need the value as one of its own.
     float Length() const { return length; }
-    Vec3 anchor;                       // 0x00: attachment point of the spring on the body (2026-12-25, iteration 350: was float[3])
+    Vec3 anchor;                       // 0x00: attachment point of the spring on the body
     float springConst;                 // 0x0c: frontConst/rearConst[setup[2]]
     float bump;                        // 0x10: frontBump/rearBump[setup[2]]
     float rebound;                     // 0x14: frontRebound/rearRebound[setup[2]]
     float rest;                        // 0x18: frontRest/rearRest[setup[2]]
     float suspMin;                     // 0x1c
     float suspMax;                     // 0x20
-    // 2026-12-24 (iteration 348): was compress, which said the opposite.
     float length;                      // 0x24: distance from the top of the travel (large = extended)
     float vel;                         // 0x28: its rate of change
     // 0x2c: the bump-stop length frontBumperLength/rearBumperLength. The constructor copies it as the int
@@ -230,7 +187,6 @@ struct CarSpring {
 };
 
 // One contact of the car in this step (Car::AddContact 0x459890 adds it, Car::ProcessContacts 0x459910 fills in the factors and turns it into dents and damage).
-// 2026-12-25 (iteration 350): was EmptyBlock<0x28> here, DmgContact with DmgVec3 in include/car_damage.h and HitRec with HitVec in src/car_damage.cpp. Previous lines: commit 136fa465.
 struct DamageContact {
     float strength;                    // 0x00
     Vec3 pos;                          // 0x04: local point
@@ -240,20 +196,12 @@ struct DamageContact {
     float outerRadius;                 // 0x24: factor * 0.7 + 0.1
 };
 
-// The 8-byte dashboard origin at Car+0x1ed0 (the EmptyBlock<8> instantiation, as for CarSpring: a separate struct would
-// give the constructor/destructor other symbols). Every gauge quad is scaled from it.
-// 2026-12-25 (iteration 357): the tag lines of the former union are in analysis/history/car.md.
-// 2026-12-24 (iteration 341): that fakematch is gone: dashPos is a Vec2, the EmptyBlock<8> specialization is retired. driverType is an int
-// (LoadCarIni stores all four bytes). Previous lines: commit a8c87605.
-
-// 2026-12-24 (iteration 348): many members have new names (analysis/fields.csv lists them). Previous lines: commit 136fa465.
 class Car {
 public:
     // Arguments (all but a are stored): a = shared cache block (Game+0x139404) or 0 = own caches,
-    // b = car model number (data/cars/car_<b>/), c = car class row, d = kind (0 local, 1 remote,
-    // 2 replay; guess), e, f = player slot / detail (+0x1ec0), g = flags (bit0 spectator view,
-    // bit1 no reflection object, bit2 no sounds).
-    // 2026-12-24 (iteration 342): corrected by Player::CreateCar: c = detail level (row of g_carDetailLevels, 4 = ghost car), d = reflection detail, e = 0 for the ghost car (never read), f = effect detail.
+    // b = car model number (data/cars/car_<b>/), c = detail level (row of g_carDetailLevels, 4 = ghost
+    // car), d = reflection detail, e = 0 for the ghost car (never read), f = effect detail, g = flags
+    // (bit0 spectator view, bit1 no reflection object, bit2 no sounds).
     Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g); // 0x45e480
     ~Car();                            // 0x461a40
     void ResetMessage()                // 0x464a50
@@ -267,12 +215,10 @@ public:
     void LoadTiresIni(const char* path, unsigned int checksum);  // 0x4634e0
     void LoadTextures(const std::string& dir);                   // 0x463940
     void SetLightIntensity(float level);                         // 0x4644b0
-    void CountHit() { bodyHits++; }    // 2026-12-25 (iteration 355): the name is ours
+    void CountHit() { bodyHits++; }    // the name is ours
     void AttachStage(Stage* stage, int b);                       // 0x464530
     void ResetControls();                                        // 0x464680
     void AttachLights();                                         // 0x4646c0
-    // 2026-12-15 (iteration 208): the declarations below are phantoms (CarObject has no such methods; the functions are Car::ResetState
-    // 0x464800 and Car::SetObjectField 0x464940 in unk_481390.h), so they are withdrawn; the constructor calls the Car methods through `this`.
     // Methods implemented elsewhere that the destructor and the constructor call.
     void ReleaseSounds();                                        // 0x466fe0
     void InitSounds(const std::string& dir);                     // 0x4666a0
@@ -285,18 +231,10 @@ public:
     void SetSteeringPreset(int value);                                // 0x466610
     void EmptyStub();                                         // 0x48e660 (empty, folded)
     void RepairAll();                                         // 0x45a850
-    // Methods of the update/physics module (src/car_physics.cpp, defined there as the Car methods of race.h).
-    // 2026-12-25 (iteration 357): the tag lines of four declarations withdrawn since are in analysis/history/car.md.
-    // 2026-12-15 (iteration 205 residue fix): the four car-method declarations that stood here (UpdateSteering 0x45ad40,
-    // ApplySuspensionForces 0x45c400, SetupBrakes 0x45cb80, SetBrake 0x45da60) are withdrawn: they are defined as Car:: methods
-    // (src/unk_45ad10.cpp), not CarObject methods, so the declarations were phantoms.
-    // 2026-12-25 (iteration 361): a tag on the choice of ten data members (iteration 205) is in analysis/history/car.md: every member is declared now.
-    // 2026-12-15 (iteration 210, Car plan step 5): the methods of the former partial Car view (include/unk_481390.h) that the
-    // declarations above lack, each defined as Car:: (the PlaceAt overload taking a Vec3 is a call-site spelling of 0x45cc30,
-    // used by src/unk_491fb0.cpp). Declaration lines as they stood there:
+    // Methods defined in src/car_physics.cpp.
     void ResetState();
     void SetBrake(float a);
-    // 2026-12-25 (iteration 361): names ours. SetThrottle: CarInput::Update and AIDriver::SetCarPedals both need the copy that an argument makes.
+    // Names ours. SetThrottle: CarInput::Update and AIDriver::SetCarPedals both need the copy that an argument makes.
     void SetThrottle(float value) { throttle = value; }
     // fakematch: 2026-12-25 (iteration 361): these two are needed by CarInput::Update alone (AIDriver::SetCarSteering writes the same pair and is exact either way).
     void SetHandbrake(float value) { handbrake = value; }
@@ -325,12 +263,10 @@ public:
     void StartSounds();
     void StopSounds();
     void UpdateSounds(int a);
-    // 2026-12-24 (iteration 341): one declaration: the position is a Vec3 (StartPosition was a view), the matrix a SceneTransform. Previous lines: commit 14e29c31.
     void PlaceAt(const class Vec3& start, const struct SceneTransform& world); // 0x45cc30
     void SetupMirrorCamera(class ViewManager* view);
     void DrawMirror(float dt);
-    // 2026-12-20 (iteration 282): the mirror's visibility test of another car's body (Car::DrawCar calls it on the viewer car; was
-    // declared on the MirrorCar / CarRenderView views):
+    // The mirror's visibility test of another car's body (Car::DrawCar calls it on the viewer car).
     int CanSee(class CarBody* body);     // 0x464ea0
     void DrawGauges();
     void FlushMessageQueue();
@@ -391,7 +327,6 @@ public:
     void LoadDriver(const char* dir);  // 0x455070
     // Work group G7 (src/car_environment_map.cpp, environment map)
     void DrawEnvironmentMap(class Camera* view, class DrawContext* context); // 0x459270
-    // 2026-12-25 (iteration 361): a tag on the choice of fourteen data members (iteration 210) is in analysis/history/car.md: every member is declared now.
 
     int setup[5];                      // 0x00: CarSetup values (default 2; +0x8 = 2 set by the ctor)
     float brakeFrontShare;             // 0x14: share of the brake torque on the front axle (selected from brakeBalance)
@@ -408,7 +343,7 @@ public:
     List<Sprite*> materials;           // 0xfac: state 0x03 (dtor 0x49ad30)
     List<Sprite*> materials2;          // 0xfc0: state 0x04
     List<Sprite*> savedMaterials;      // 0xfd4: state 0x05 (copies made by the constructor's last loop)
-    // 2026-12-24 (iteration 342): was unkfe8: car.ini WheelDisplacement (x) and WheelAligningTorqueLimits (y, z).
+    // car.ini WheelDisplacement (x) and WheelAligningTorqueLimits (y, z).
     Vec3 steeringShake;                // 0xfe8: state 0x06 (first car.ini field, LoadCarIni writes 0xfe8..0x1430)
     RawVec3 interiorLoc;               // 0xff4: car.ini interior camera location (CarIniView, car.cpp)
     RawVec3 bumperLoc;                 // 0x1000
@@ -420,11 +355,11 @@ public:
     RawVec3 momentOfInertia;           // 0x1038
     RawVec3 centerOfMass;              // 0x1044
     RawVec3 aero;                      // 0x1050: per body axis drag coefficients
-    // 2026-12-24 (iteration 342): the comments of the next points were swapped: 0x105c (AeroDragLoc) is where the drag acts, 0x1070 (CenterOfDownForce) the downforce.
-    RawVec3 aeroDragLoc;               // 0x105c: application point of the downforce
+    // AeroDragLoc (0x105c) is where the drag acts, CenterOfDownForce (0x1070) the downforce.
+    RawVec3 aeroDragLoc;               // 0x105c: application point of the drag
     float linearDamping;               // 0x1068
     float angularDamping;              // 0x106c
-    RawVec3 downForceCenter;           // 0x1070: application point of the drag
+    RawVec3 downForceCenter;           // 0x1070: application point of the downforce
     float downForceConst;              // 0x107c
     float damageSpeedMin;              // 0x1080: car.ini damage speed range (CarIniView damageSpeedRange)
     float damageSpeedMax;              // 0x1084
@@ -447,7 +382,7 @@ public:
     RawVec3 brakeBalance;                 // 0x1108
     float brakeTorque;                    // 0x1114
     float handBrakeTorque;                // 0x1118
-    // 2026-12-25 (iteration 355): only cleared by the constructor, never read.
+    // Only cleared by the constructor, never read.
     int unk111c;                          // 0x111c
     float frontCamberAngle;               // 0x1120
     float frontCamberTravelUp;            // 0x1124
@@ -531,31 +466,30 @@ public:
     float contactTimer;                // 0x1414: counts down 0.02 s steps of ProcessContacts (Car::Update)
     float effectsTimer;                // 0x1418: 0.02 s steps of EmitEffects
     float tracksTimer;                 // 0x141c: 0.02 s steps of UpdateTyreTracks
-    // 2026-12-25 (iteration 355): two counters that Car::DrawCar counts down by dt and sets to 40 at 0; nothing else reads them.
+    // Two counters that Car::DrawCar counts down by dt and sets to 40 at 0; nothing else reads them.
     int unk1420;                       // 0x1420: cleared by PlaceAt
     int unk1424;                       // 0x1424
     int cubeMapDraws;                  // 0x1428: draw counter of the environment map (Draw459270: even draws render two faces)
-    // 2026-12-24 (iteration 348): was airborne, which said the opposite: it is not 0 when the last CarBody::Collide found a contact.
     int bodyContact;                   // 0x142c: nonzero = the body touches (CarBody::Collide); cleared by ResetControls
     TriCollector placementQuery;       // 0x1430: state 0x13 (reserve(0x400) by the ctor); +0x1460 = 0x11
     TriCollector nearbyQuery;          // 0x1464: state 0x14 (reserve(0x400)); +0x1494 = 0x11
     Quat savedOrientation;             // 0x1498: state 0x15: the body's orientation, matrix and position before the step
     RawMatrix savedMatrix;             // 0x14a8: state 0x16
-    // 2026-12-15 (iteration 211): was blk14e8: the stage the car drives on (+0x14) with the contact bookkeeping around it (savedPos restored after
-    // a collision, applied = contacts already applied to the body; src/unk_45ad10.cpp PhysicsStep, unk_481390.cpp/unk_48f130.cpp race loops).
+    // The stage the car drives on, with the contact bookkeeping around it: savedPosition is restored after a
+    // collision (PhysicsStep).
     Vec3 savedPosition;                // 0x14e8: state 0x17
     int bodyHits;                      // 0x14f4: contacts of the body with other cars and stage signs since the last ApplyCarCollisions
     int hitsApplied;                   // 0x14f8: contacts already applied to the body
     Stage* stage;                      // 0x14fc
     RawMatrix tireSets[6];             // 0x1500: state 0x18
     RawMatrix tyreSurface[30];         // 0x1680: state 0x19 (30 surfaces)
-    // 2026-12-24 (iteration 342): was unk1e00; nothing in the program writes it, so only the speed shakes the wheel.
+    // Nothing in the program writes it, so only the speed shakes the wheel.
     float aligningTorque;              // 0x1e00: its size sets how much the steering wheel shakes (UpdateVisuals, between unkfe8.y and .z)
     Vec3 hitNormal[4];                 // 0x1e04: state 0x1a
     float lastLoad[4];                 // 0x1e34: spring load of each wheel in the last step
     int wheelSurface[4];               // 0x1e44
-    // 2026-12-25 (iteration 355): were hitPoint and hitDepth, which said something else: TriCollector::Contact / ContactList write the plane normal and the closest
-    // point of the first triangle there (UpdateTyreTracks moves the mark along the normal); hitNormal is the direction from the ground to the wheel centre.
+    // TriCollector::Contact / ContactList write the plane normal and the closest point of the first triangle here
+    // (UpdateTyreTracks moves the mark along the normal); hitNormal is the direction from the ground to the wheel centre.
     Vec3 contactNormal[4];                  // 0x1e54: state 0x1b
     Vec3 contactPoint[4];                  // 0x1e84: state 0x1c
     int cockpit;                       // 0x1eb4: set to 1 by the constructor
@@ -564,9 +498,8 @@ public:
     int detailLevel;                   // 0x1ebc: arg c
     int effectDetail;                  // 0x1ec0: arg f
     int tractionMask;                  // 0x1ec4: bit1 front traction wheels, bit0 rear
-    // 2026-12-20 (iteration 278): the dashboard Sprites (LoadTextures `new Sprite` OverlayMetersKmh.tga / OverlayMetersMph.tga, DrawGauges
-    // selects them with RenderDevice::vf35).
-    class Sprite* meters[2];           // 0x1ec8: km/h, mph (2026-12-24, iteration 343: was metersKmh, metersMph)
+    // The dashboard Sprites (LoadTextures: OverlayMetersKmh.tga / OverlayMetersMph.tga, drawn by DrawGauges).
+    class Sprite* meters[2];           // 0x1ec8: km/h, mph
     Vec2 dashPos;                      // 0x1ed0: state 0x1d (dashboard position x, y)
     float overlayRpmLocation[2];       // 0x1ed8: car.ini dashboard overlay (CarIniView, car.cpp)
     float overlaySpeedLocation[2];     // 0x1ee0
@@ -577,9 +510,8 @@ public:
     float overlaySpeedMax;             // 0x1f0c
     float interiorRpmMax;              // 0x1f10: interior gauge maxima (UpdateVisuals divides the rpm / speed by them)
     float interiorSpeedMax;            // 0x1f14
-    // 2026-12-15 (iteration 226): typed as the ShadowCaster (include/unk_4ba440.h).
-    // 2026-12-24 (iteration 342): the car's drive light, no shadow caster.
-    SpotLight* driveLight;          // 0x1f18: ShadowCaster (new 0x178, ctor 0x4ba5a0)
+    // The car's drive light, no shadow caster.
+    SpotLight* driveLight;          // 0x1f18: new 0x178, ctor 0x4ba5a0
     ModelObject* shadowTyre[4];        // 0x1f1c
     ModelObject* obj1f2c;              // 0x1f2c
     SpringFollower trunkSpring;        // 0x1f30: state 0x1e (250.0, 3.5, 0.1 set by the ctor)
@@ -593,7 +525,7 @@ public:
     MeshSet*  wiperAnim;               // 0x1ff8
     int rainy;                         // 0x1ffc
     float wiperPhase;                  // 0x2000: 0..1, the position in the wiper cycle
-    // 2026-12-24 (iteration 341): the rain on the windows and on the body (were ModelObject* obj2004 / obj2008; Car::LoadRainDrops creates them).
+    // The rain on the windows and on the body (Car::LoadRainDrops creates them).
     class WindowRain* windowRain;      // 0x2004
     class CarRain* bodyRain;           // 0x2008
     ModelObject* interior;             // 0x200c: interiorLo or interiorHi (SetCockpitView)
@@ -656,7 +588,7 @@ public:
     CarWindow windowLeft;                // 0x1bd10
     CarWindow windowRight;               // 0x1bd20
     MaterialSprite* windowsMaterial;   // 0x1bd30: the "windows" material (unk38 = state, unk88 = colour)
-    // 2026-12-24 (iteration 343): a texture and two texture effect numbers (RenderDevice::HasEffect); was int window[3]. Previous lines: commit 8124cf5a.
+    // A texture and two texture effect numbers (RenderDevice::HasEffect).
     Texture* windowTexture;            // 0x1bd34: windows_damaged of the interior
     int windowEffect[2];               // 0x1bd38: srcBlend of the windows with / without interior
     LightRec lightFrontLeft[3];        // 0x1bd40: state 0x35
@@ -665,7 +597,7 @@ public:
     LightRec lightBrake[2];            // 0x1be20: state 0x38
     LightRec lightReverse[2];          // 0x1be58: state 0x39
     Sprite* glowMaterial;              // 0x1be90 (deleted with ~Sprite + operator delete)
-    Texture* lightTex[2];              // 0x1be94: lit, braking (2026-12-24, iteration 343: was lightsLit, lightsBraking)
+    Texture* lightTex[2];              // 0x1be94: lit, braking
     ModelObject* glow[8];              // 0x1be9c: virtual-deleted
     Sprite* flareMaterials[4];         // 0x1bebc: front, rear, brake, reverse flare sprites (LoadTextures)
     Player* player;                    // 0x1becc
@@ -724,7 +656,6 @@ public:
     int dtMs;                          // 0x1f14c
     float dtSec;                       // 0x1f150
     int frameStartTime;                // 0x1f154
-    // 2026-12-24 (iteration 348): was tracks, set by EnableTyreTracks (now SuspendEffects), which said the opposite.
     BYTE effectsSuspended;             // 0x1f158: 1 = effects, tyre tracks and contacts off; cleared by the constructor
     BYTE unk1f159[0x1f15c - 0x1f159];
     struct PaceNote* lastPaceNote;  // 0x1f15c: the zone whose sounds were queued last (UpdateSurfaceSound)

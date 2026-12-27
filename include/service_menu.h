@@ -1,13 +1,11 @@
 /* ServiceMenu (0x445e80-0x44b92f): the rally service-area screen embedded in the Game object at +4 (0x11a0 bytes,
  * vtable 0x4e18e4). Map: analysis/range-445e80.md section 1. Include after race.h, rallytrophy.h and
  * menu_screen.h (MenuScreen, MenuLabel, UIRect, Game). */
-// Formerly include/unk_445e80.h.
 #ifndef SERVICE_MENU_H
 #define SERVICE_MENU_H
 
 class Car;
 
-// 2026-12-15 (iteration 227): HitPoint is Pair (0x424300) of include/hud_pair.h.
 #include "hud_pair.h"
 
 class ServiceMenu : public MenuScreen {
@@ -31,8 +29,6 @@ public:
     void DrawSavePage();               // 0x44acf0: page 3
     void DrawContinuePage();           // 0x44ae60: page 4
     void BuildRects();                 // 0x44afd0
-// 2026-12-15 (iteration 232): the phantom declarations of MenuScreen::HitTest, AdjustValue (FUN_00438c40), DeleteItemRects removed; calls resolve to MenuScreen (include/unk_450ee0.h). Removing every MenuScreen-method phantom of the
-// screen headers winmain.cpp includes (-61 symbols) keeps FUN_004a2440 0x4a2440 exact (NOTES iteration 232).
 
     int mode;                          // 0x20: right-hand panel sub-state
     int stageRow;                      // 0x24: selected row / stage index
@@ -48,7 +44,6 @@ public:
     float damage[7];                   // 0x17c
     int totalTime;                     // 0x198 (60 minutes)
     int timeLeft;                      // 0x19c
-    // 2026-12-16 (iteration 246): was `OverlayImage* overlay;` (OverlayImage is LoadingScreen)
     LoadingScreen* overlay;            // 0x1a0: data/menu/ImageRepair.tga
     Sprite damageIcons;                // 0x1a4
     Sprite damageBar;                  // 0x278

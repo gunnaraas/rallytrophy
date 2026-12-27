@@ -1,5 +1,4 @@
 #include <string>
-// Formerly src/unk_4acd60.cpp.
 #include <stdexcept>
 #include <string.h>
 #include <math.h>
@@ -7,13 +6,11 @@
 #include "race.h"
 #include "rallytrophy.h"
 
-// 2026-12-24 (iteration 348): the unused copies of QuadPoints, g_wrappedText and wcslen are gone. Previous lines: commit 136fa465.
 // Transform each coordinate separately into a float before subtracting the two
 // world-space points. These stores are significant on the x87.
 // World position of a box point: the point times the rotation rows of m, plus the translation t.
 // asm-kept: the original's hand-written x87 block: nine products, then fxch st(2); faddp st(5); faddp st(3); faddp st(1), the same instructions at 224 places
 // of the binary. VC6 compiles the plain C++ sums one at a time (faddp st(1) only; control compile 2026-12-24, iteration 344).
-// 2026-12-25 (iteration 361): plain inline, __forceinline was not needed. Previous lines: commit a957b479.
 static inline void BoxWorldPoint(Vec3* o, const float* p, const float* m, const float* t)
 {
     __asm {
@@ -61,10 +58,8 @@ static inline void BoxWorldPoint(Vec3* o, const float* p, const float* m, const 
 }
 
 // FUNCTION: RALLYTROPHY 0x4ad1d0
-// 2026-12-22 (iteration 304): 21 -> 0, exact, natural code. The scheduler's priority counts an instruction's later dependants, and an EH state marker is a
-// scheduling barrier: with centerB declared after the sum, its state marker stood between the B copy and the A.z add and hid most of the later x87 writes
-// from the x sum. Declared together, both markers come first, so the x sum outranks the y load and the B stores mix with the A.z add.
-// Previous lines: commit f290d75b.
+// Exact, natural code: centerA and centerB are declared together so that both EH state markers (scheduling barriers) come
+// first; the x sum then outranks the y load and the B stores mix with the A.z add.
 // History: analysis/history/boxes_overlap.md
 int BoxesOverlap(float* boxA, float* boxB, float* matrixA, float* matrixB,
                  float* positionA, float* positionB)
@@ -100,7 +95,6 @@ int BoxesOverlap(float* boxA, float* boxB, float* matrixA, float* matrixB,
         axisB[2].x = matrixB[8];
         axisB[2].y = matrixB[9];
         axisB[2].z = matrixB[10];
-        // 2026-12-22 (iteration 304): both centres declared first, then the copies, then the sums. Previous lines: commit f290d75b
         Vec3 centerA;
         Vec3 centerB;
         centerA.x = boxA[0]; centerA.y = boxA[1]; centerA.z = boxA[2];

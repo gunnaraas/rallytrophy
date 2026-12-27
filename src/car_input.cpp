@@ -1,10 +1,7 @@
 // CarInput (0x458700-0x4591f4, stub 0x459200): the control state of the followed car and the force-feedback
 // update. Map: analysis/range-4563e0.md section 3. Class: include/car_input.h.
-// Formerly src/unk_458700.cpp.
 #include <string>
-// 2026-12-15 (iteration 207, Car plan 3c): unk_495640.h (the full T_56b0b4) must come before rallytrophy.h, which
-// holds the opaque T_56b0b4 view; unk_45e480.h includes rallytrophy.h, so it comes after.
-// 2026-12-18 (iteration 269): T_56b0b4 is now named ControllerInput (the DirectInput 8 game-controller manager).
+// controller_input.h (the full ControllerInput) must come before rallytrophy.h, which holds an opaque view of it.
 #include "controller_input.h"
 #include "car.h"
 #include "race.h"
@@ -19,7 +16,7 @@ static const float kBrakeRise = 5.0f;   // 0x004e1bb4
 static const float kBrakeFall = 5.0f;   // 0x004e1bb8
 static const float kHandbrakeRise = 2.0f;   // 0x004e1bbc
 static const float kHandbrakeFall = 5.0f;   // 0x004e1bc0
-// 2026-12-24 (iteration 345): a constant of this file (the literal 0.001f is at 0x4e1398). Previous lines: commit e4b59d99.
+// A constant of this file (the literal 0.001f is at 0x4e1398).
 static const float kMsToSeconds = 0.001f;   // 0x4e1bc4
 
 // FUNCTION: RALLYTROPHY 0x458700
@@ -258,14 +255,6 @@ void CarInput::UpdateDemo()
     }
 }
 
-// 2026-12-15 (iteration 211): Car::ShiftToSelectedGear, CarInput::ShiftGears and ApplyGearRequests use Car members now. IC_Car
-// stays for CarInput::Update only: it reads floats at Car+0xcf4/0xd00/0xd0c/0xd14/0xd18 and 0xd28/0xd34/0xd40/0xd48/0xd4c,
-// i.e. spring[0..1] at +0xc/+0x18/+0x24/+0x2c/+0x30, and CarSpring is the opaque EmptyBlock<0x34> (a type question).
-// The Car as CarInput::FUN_00458b30 sees it (the real class is Car in race.h / CarObject).
-// 2026-12-15 (iteration 212): CarInput::Update reads Car members now (spring[0..1], wheel[n].steer / unk310 / unk314, maxStrength); IC_Car and IC_Body are gone.
-
-
-// 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h.
 #include "float_to_int.h"
 
 // The bits of a float, for the integer compares of the original (as in trace_ray.cpp and triangle_math.cpp).
@@ -275,8 +264,6 @@ static inline int FloatBits(const float& f) { return *(const int*)&f; }
 // The FloatToInt() helper must be used (not raw __asm fld/fistp blocks): inline asm in the body changes VC6's
 // register
 // choice (car leaves ebx); use plain `timerA -= dtMs; timerB -= dtMs;` with the bools in-block.
-// 2026-12-25 (iteration 361): the spring lengths come through CarSpring::Length(), the pedals and the steering go out through setters of Car, the bits through
-// FloatBits (was a macro); the three comma expressions `(0, value)` and three locals are gone. Previous lines: commit a957b479.
 // History: analysis/history/car_input.md
 void CarInput::Update(Car* car, int dtMs, int flag)
 {

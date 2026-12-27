@@ -1,19 +1,17 @@
 // Car wheel/slide emitter CarEmitterB (0x479170-0x47b48f, vtable 0x4e2204). Map:
-// Formerly src/unk_479170.cpp.
 // analysis/range-478870.md section 2.3.
 #include "race.h"
 #include "net_session.h"
 #include "rallytrophy.h"
 #include "car_particles.h"
 #include "effect_tables.h"           // EffectTables
-#include "wheel.h"           // 2026-12-20 (iteration 280): Wheel (the spawners' s_wheel)
+#include "wheel.h"           // Wheel (the spawners' s_wheel)
 #include "car_tyre_smoke.h"
 #include <math.h>
 #include <stdlib.h>
 
 // Statics set by Spawn and read by the spawn cores.
-// 2026-12-24 (iteration 345): the definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
-// from the last to the first. Previous lines: commit e4b59d99.
+// Defined without initialiser in the original's order: with a precompiled header the compiler lays them out from the last to the first.
 static int s_tablesReady;  // 0x563f44
 
 
@@ -31,7 +29,7 @@ static float s_fadeOut[5]; // 0x563f14: 1 / (1 - FADE_AT)
 TyreSmoke::TyreSmoke()
 {
     SetBaked(1);
-    ownBounds.flags |= 2; // 2026-12-15 (iteration 237): SceneNode::boundsA.flags (Effect::flags 0xcc)
+    ownBounds.flags |= 2;
     if (!s_tablesReady) {
         s_tablesReady = 1;
         for (int i = 0; i < 5; i++) {
@@ -62,7 +60,6 @@ void TyreSmoke::Update(float dt)
     Particle* p = particles;
     particles = 0;
     if (p != 0) {
-        // 2026-12-15 (iteration 237): boundsA.a / .b are the particle box (Effect::boxMin / boxMax with the SceneNode base)
         ownBounds.min = p->position;
         ownBounds.max.x = p->position.x;
         ownBounds.max.y = p->position.y;
@@ -221,7 +218,7 @@ void TyreSmoke::Render(RenderDevice* device, Camera* camera)
 }
 
 // Core 1 thresholds (the guarded function statics below are 1 / (hi - lo)).
-// 2026-12-24 (iteration 345): the constants of this file in the order the original has them in .rdata (0x4e218c..0x4e2204). Previous lines: commit e4b59d99.
+// The constants of this file in the order the original has them in .rdata (0x4e218c..0x4e2204).
 static const float C1_SLIP_LO = 1.0f;  // 0x4e218c
 static const float C1_SLIP_HI = 4.0f;  // 0x4e2190
 static const float C1_SPEED_LO = 5.0f;  // 0x4e2194
@@ -301,9 +298,8 @@ static const float F5_hi2 = 4.0f;  // 0x4e2200
 // Spawn core 1: emits one particle with a probability from the slips and the body speed.
 // slip/speed/lat are ONE float scratch `v` (as in SpawnCore2); separate floats change the slot order.
 // History: analysis/history/car_tyre_smoke.md
-// 2026-12-20 (iteration 280): s_wheel / s_body are the Wheel / CarBody (the ParticleWheel / ParticleCar / ParticleBody views retired); previous lines: commit 9fed5b1.
-// 2026-12-25 (iteration 358): in the five cores the pool lines and `p->age = age` are plain statements (were a volatile int copy of the age, tagged). Traced: the random number is a
-// local of its own, which takes no turn of the eax / ecx / edx rotor; read inside the condition it takes one, and every scratch register behind the pool is one off. Previous lines: commit 0f928b69.
+// In the five cores the pool lines and `p->age = age` are plain statements: the random number is a local of its own, which takes no
+// turn of the eax / ecx / edx rotor; read inside the condition it takes one, and every scratch register behind the pool is one off.
 float TyreSmoke::SpawnCore1(float scale, float age)
 {
     static float kSlip = 1.0f / (C1_SLIP_HI - C1_SLIP_LO);
@@ -342,7 +338,7 @@ float TyreSmoke::SpawnCore1(float scale, float age)
         total = 256;
     }
     float count = (float)total;
-    // 2026-12-24 (iteration 345): the original divides (the constant has its own place in .rdata, 0x4e200c: VC6 names an unrounded reciprocal differently). Previous lines: commit e4b59d99.
+    // The original divides (the constant has its own place in .rdata, 0x4e200c: VC6 names an unrounded reciprocal differently).
     float ratio = count / 255.0f;
     int roll = rand() & 0xff;
     if (roll >= total / 2) {
@@ -406,7 +402,7 @@ float TyreSmoke::SpawnCore1(float scale, float age)
 static const float kInv32767 = 1.0f / 32767.0f;
 
 // Core 2 constants (.rdata 0x4e21a4..0x4e21b8, 0x4e222c..0x4e2240).
-// 2026-12-24 (iteration 345): cores 2 and 3 read the shared literals of the other cores, so these are macros; 1 / 255 is a division in every core. Previous lines: commit e4b59d99.
+// Cores 2 and 3 read the shared literals of the other cores, so these are macros; 1 / 255 is a division in every core.
 #define C_inv512 (1.0f / 512.0f)                      // 0x4e222c
 #define C_spinScale (1.0f / 10240.0f)                 // 0x4e2230
 #define C_jit 9.1552734375e-5f                      // 0x4e2234
@@ -421,12 +417,11 @@ static const float kInv32767 = 1.0f / 32767.0f;
 #define C3_mixB 0.00253906241f                      // 0x4e224c
 #define C3_mixA 0.00134765625f                      // 0x4e2250
 
-// 2026-12-14 (iteration 187, reloccheck): the scale is the pooled literal 256.0 (0x4e14e0), applied after the static reciprocal.
+// The scale is the pooled literal 256.0 (0x4e14e0), applied after the static reciprocal.
 // FUNCTION: RALLYTROPHY 0x479f60
 // Spawn core 2 (tyre-slip dust): emission amount from slip, speed and lateral slip, one particle.
-// 2026-12-25 (iteration 358): the three jitters are plain floats, evaluated in the order x, y, z and then added (were a float, a double and a doubled store of velocity.y). Previous lines: commit 0f928b69.
+// The three jitters are plain floats, evaluated in the order x, y, z and then added.
 // History: analysis/history/car_tyre_smoke.md
-// 2026-12-20 (iteration 280): s_wheel / s_body are the Wheel / CarBody (the ParticleWheel / ParticleCar / ParticleBody views retired); previous lines: commit 9fed5b1.
 float TyreSmoke::SpawnCore2(float a, float b)
 {
     static float inv0 = 1.0f / (C2_hi0 - C2_lo0);
@@ -524,10 +519,9 @@ float TyreSmoke::SpawnCore2(float a, float b)
     return ret;
 }
 
-// 2026-12-14 (iteration 187, reloccheck): the scale is the pooled literal 256.0 (0x4e14e0), applied after the static reciprocal.
+// The scale is the pooled literal 256.0 (0x4e14e0), applied after the static reciprocal.
 // FUNCTION: RALLYTROPHY 0x47a4c0
 // Spawn core 3: like core 2 with longer slow particles (size 0.5, no y jitter).
-// 2026-12-20 (iteration 280): s_wheel / s_body are the Wheel / CarBody (the ParticleWheel / ParticleCar / ParticleBody views retired); previous lines: commit 9fed5b1.
 float TyreSmoke::SpawnCore3(float a, float b)
 {
     static float inv0 = 1.0f / (C3_hi0 - C3_lo0);
@@ -623,12 +617,10 @@ float TyreSmoke::SpawnCore3(float a, float b)
 
 // Cores 4 and 5 were drafted against the ParticleWheel view of the car state.
 
-
-// 2026-12-14 (iteration 187, reloccheck): inv1 is initialised before inv2 (0x4e21dc 5.0 comes ahead of 0x4e21e4 2.0).
+// inv1 is initialised before inv2 (0x4e21dc 5.0 comes ahead of 0x4e21e4 2.0).
 // The scale is the pooled literal 256.0 (0x4e14e0) and comes after the static reciprocal: `(v - lo) * inv * 256.0f`.
 // FUNCTION: RALLYTROPHY 0x47aa00
 // Spawn core 4: decides from wheel slip and body speed whether to emit; fills a particle.
-// 2026-12-20 (iteration 280): s_wheel / s_body are the Wheel / CarBody (the ParticleWheel / ParticleCar / ParticleBody views retired); previous lines: commit 9fed5b1.
 float TyreSmoke::SpawnCore4(float a, float b)
 {
     static float inv0 = 1.0f / (F4_hi0 - F4_lo0);
@@ -720,11 +712,9 @@ float TyreSmoke::SpawnCore4(float a, float b)
     return ratio;
 }
 
-
-// 2026-12-14 (iteration 187, reloccheck): the scale is the pooled literal 256.0 (0x4e14e0), applied after the static reciprocal.
+// The scale is the pooled literal 256.0 (0x4e14e0), applied after the static reciprocal.
 // FUNCTION: RALLYTROPHY 0x47af50
 // Spawn core 5: decides from wheel slip and body speed whether to emit; fills a particle.
-// 2026-12-20 (iteration 280): s_wheel / s_body are the Wheel / CarBody (the ParticleWheel / ParticleCar / ParticleBody views retired); previous lines: commit 9fed5b1.
 float TyreSmoke::SpawnCore5(float a, float b)
 {
     static float inv0 = 1.0f / (F5_hi0 - F5_lo0);

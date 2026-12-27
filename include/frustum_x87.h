@@ -1,8 +1,7 @@
 #ifndef FRUSTUM_X87_H
 #define FRUSTUM_X87_H
-// Formerly include/unk_4ba440_x87.h.
 // Shared by src/view_frustum.cpp (view frustum) and src/trace_ray.cpp (collision TU): the original TUs each had the
-// same hand-written inline-assembler helpers (iteration 172 split of the merged light.cpp).
+// same hand-written inline-assembler helpers.
 // Hand-written x87 blocks (inline assembler in the original; the pointers live in stack locals).
 // Point times a 4x4 row-vector matrix, translation in row 3.
 // asm-kept: the original's hand-written x87 block: nine products, then fxch st(2); faddp st(5); faddp st(3); faddp st(1), the same instructions at 224 places

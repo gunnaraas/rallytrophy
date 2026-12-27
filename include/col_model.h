@@ -1,5 +1,4 @@
 // Collision model (0x419f30 ctor family) and its helpers 0x41b190-0x41b990. Layout inferred from pseudocode.
-// Formerly include/unk_419f00.h.
 #ifndef COL_MODEL_H
 #define COL_MODEL_H
 #include <math.h>
@@ -7,10 +6,8 @@
 #include "model_object.h"
 #include "tri_collector.h"
 
-// 2026-12-25 (iteration 350): the element types are TVert and Tri (include/tri_collector.h; ColVert, ColTri and ColVec were second declarations of
-// them and of Vec3): their implicit constructor and destructor are the ones the array new / delete of the original call (0x490ad0, 0x402c90).
-// TriMesh, the collectors' and the tree's view of the model, is this class too. Previous lines: commit 136fa465.
-// 2026-12-22 (iteration 290): ColLocal retired: ColModel::centers is a Vec3 array (see the member).
+// The element types are TVert and Tri (include/tri_collector.h): their implicit constructor and destructor are the ones the array
+// new / delete of the original call (0x490ad0, 0x402c90).
 
 struct MeshModel;                 // include/mesh_model.h
 struct ColModel {
@@ -21,15 +18,13 @@ struct ColModel {
     TVert* verts;                // 0x10 local
     TVert* wverts;               // 0x14 world
     Tri* tris;                   // 0x18
-    // 2026-12-22 (iteration 290): the centres are Vec3 (ScenePoint), from every user: both constructors allocate them with the
-    // eh vector constructor iterator, element size 0xc, ctor 0x490ad0 / dtor 0x402c90 (the folded empty Vec3() / ~Vec3()), and
-    // ~ColModel 0x41b190 / FreeVerts 0x41b530 free them with dtor 0x402c90, size 0xc; the box constructor 0x41a890 copies a
-    // centre with Vec3's user operator= (x and y loaded ahead) and Transform 0x41b270 reads each as a 3-float point. The
-    // ColLocal / LL stand-ins had the same layout. All seven ColModel functions keep their bytes.
+    // The centres are Vec3: both constructors allocate them with the eh vector constructor iterator (element size 0xc, ctor 0x490ad0 /
+    // dtor 0x402c90, the folded empty Vec3() / ~Vec3()), ~ColModel 0x41b190 / FreeVerts 0x41b530 free them the same way, the box
+    // constructor 0x41a890 copies a centre with Vec3's user operator= (x and y loaded ahead) and Transform 0x41b270 reads each as a
+    // 3-float point.
     Vec3* centers;               // 0x1c local tri centres
     BoundsTree* root;            // 0x20
     int valid;
-    // 2026-12-25 (iteration 350): the source is the MeshModel (was void*).
     ColModel(MeshModel* mesh, int x);                    // 0x419f30
     ColModel(MeshModel* mesh, int a, int b);              // 0x41a890
     ~ColModel();                 // 0x41b190
@@ -39,26 +34,16 @@ struct ColModel {
     void ComputeSel();           // 0x41b590
     void BuildTree(int minTris); // 0x41b730
 };
-// 2026-12-24 (iteration 340): ColNode was the BoundsTree. Previous lines: commit a8c87605.
-
-
-// 2026-12-15 (iteration 218): ColOwner (pad[0x124] + ColMeshList meshes at 0x124, At 0x4a6800) is the ModelObject (include/model_object.h): the collision part.
-// Base of ColHolder: owns the model; its constructor clears the flag, and once it has run the derived
-// constructor is in EH state 0 (unwind calls ~ColPtr 0x41b990).
-// 2026-12-15 (iteration 219, EH findings B): the original's ColHolder ctors and ~ColPtr 0x41b990 unwind state 0 destroys an empty-destructor object at
-// this+4 (not a base at this+0): the 0x30 bytes after `p` (f[11], flag) are one member, ColBox, whose inline constructor clears the flag.
-// 2026-12-19 (iteration 274): ColBox is the SceneBounds (include/scene_object.h): the ColHolder constructors copy the collision mesh's
-// bounds (MeshModel::bounds, the first 0x30 bytes of the mesh node) into it, the inline constructor clears its flags byte and the empty
-// destructor is the state-0 unwind at this+4; StageSign::Step 0x40a850 and Car::CollectNearbyGeometry / CollideWithCar read its corners
-// a / b (holder + 4 / + 0x10) as the body's local box (the U40A850Box / M2_Box views).
-// ColPtr is gone as a base: the original's ctors and the destructor 0x41b990 are one class (state 0 = the member at +4), named ColHolder.
+// Owns a collision model. 0x04 is a member with an empty destructor (EH state 0 of the constructors and of the destructor 0x41b990):
+// the constructors copy the collision mesh's bounds (MeshModel::bounds, the first 0x30 bytes of the mesh node) into it.
+// StageSign::Step 0x40a850 and Car::CollectNearbyGeometry / CollideWithCar read its corners a / b as the body's local box.
 struct ColHolder {      // 0x34 bytes
     ColModel* model;
     SceneBounds box;             // 0x04: the collision mesh's bounds (a / b = local box corners)
     ~ColHolder();                // 0x41b990
     ColHolder(ModelObject* o, int);                          // 0x41b7f0
     ColHolder(ModelObject* o, int a, int b);                 // 0x41b8c0
-    // 2026-12-15 (iteration 239): was BodyAttachRef::Update (include/unk_41b9e0.h); the Stage constructor calls it on its collision holders.
+    // Called by the Stage constructor on its collision holders.
     void Update();                                           // 0x41b9e0: frees the model's local vertex / centre arrays
 };
 #endif

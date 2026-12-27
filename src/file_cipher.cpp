@@ -1,6 +1,5 @@
 // Early helpers (0x401000-0x4018d0): float formatter, file cipher, replay recorder pool.
-// Formerly src/unk_4010f0.cpp.
-// 2026-12-14 (iteration 173): own TU split off unk_401000.cpp: Cipher 0x4010f0/0x401180 (pair 0x401260).
+// Own TU: Cipher 0x4010f0/0x401180 (pair 0x401260).
 #include <string>
 #include "race.h"
 #include "net_session.h"
@@ -8,10 +7,6 @@
 #include "rec_pool.h"
 #include "car_state.h"
 
-
-// 2026-12-25 (iteration 361): RoundF is gone, nothing called it (same bytes). Previous lines: commit a957b479.
-
-// 2026-12-24 (iteration 336): the cipher class is in include/file_cipher.h. Previous lines: commit f36ec135.
 #include "file_cipher.h"
 
 // FUNCTION: RALLYTROPHY 0x4010f0

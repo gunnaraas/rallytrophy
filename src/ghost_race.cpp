@@ -1,13 +1,11 @@
 // Ghost race mode GhostRace (0x48f670-0x48fe1f, vtable 0x4e2708). Types are in
 // include/race.h; see analysis/racemode-base.md for the base class.
-// Formerly src/unk_48f670.cpp.
 #include "car.h"
 #include "stage.h"
 #include "race.h"
 #include "basis_matrix.h"
 #include "net_session.h"
 #include "rallytrophy.h"
-// 2026-12-15 (iteration 241): DAT_0056b0c8 is the Game (was the GameView view): the Game class and its remaining prerequisite headers.
 #include "menu_screen.h"
 #include "service_menu.h"
 #include "race_options_menu.h"
@@ -23,13 +21,11 @@
 #include <stdlib.h>
 #include <string.h>
 
-// 2026-12-25 (iteration 349): private to this file; were in include/race.h. Previous lines: commit 136fa465.
 int CompareSplits(const void* a, const void* b); // 0x48fcf0
 extern int g_ghostCompareSplitColumn;  // 0x5654e8
 
 // File-scope screen position (original: 0x48f670-0x48f6bf, the same four-function
 // pair per object as the base's statics).
-// 2026-12-25 (iteration 350): ScreenPoint was Vec2 (include/race.h: the same constructor and empty destructor). Previous lines: commit 136fa465.
 Vec2 g_unusedScreenPos(768.0f, 96.0f);  // 0x5654f0
 
 // ---------------------------------------------------------------------------
@@ -68,7 +64,6 @@ void GhostRace::Update(int dt)
         skip = 1;
     }
     if (!frozen) {
-        // 2026-12-18 (iteration 271): FUN_00417540 is Stage::UpdateAnimal (previous line `m_stage->FUN_00417540(local, time, dt);`: commit da8e196).
         m_stage->UpdateAnimal(local, time, dt);
     }
     if (car) {

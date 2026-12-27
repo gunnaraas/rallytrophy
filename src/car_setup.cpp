@@ -1,5 +1,4 @@
 // Car setup (0x465e90-0x46669f): tyre dynamics loader and the four preset setters.
-// Formerly src/unk_465e90.cpp.
 // Map: analysis/range-4649f0.md section 3 (file F4; stub 0x466670).
 #include "car.h"
 #include "race.h"
@@ -315,9 +314,7 @@ static inline void ScaleXF(float* d, const float* k)
     { float c_ = k[1]; d[1] = c_ * d[1]; }
 }
 // FUNCTION: RALLYTROPHY 0x465e90
-// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
-// 2026-12-24 (iteration 340): std::string, and each vector is assigned (TyreF2 / TyreF3::operator=) and then scaled: ten inline sites, which
-// the volatile store, the __forceinline Put helpers and six discarded Bal(1) calls stood for (commit 14e29c31).
+// std::string, and each vector is assigned (TyreF2 / TyreF3::operator=) and then scaled: ten inline sites.
 // History: analysis/history/car_setup.md
 void Car::LoadTyreDynamics(int value)
 {
@@ -394,7 +391,6 @@ static inline void SetRestLength(CarSpring& spring, float rate)
 }
 
 // FUNCTION: RALLYTROPHY 0x466520
-// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 // SYMBOL: ?SetSuspensionPreset@Car@@QAEXH@Z
 // original: FUN_00466520
 // Suspension preset: the four setup-derived values are stored before the four ApplyWheel calls.

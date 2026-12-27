@@ -1,13 +1,10 @@
 // Mesh container / deformation model (0x4b8b10-0x4b9b50). Layout notes from the pseudocode; see analysis/range-4b7a40.md.
-// Formerly include/unk_4b8b10.h.
 #ifndef MESH_MODEL_H
 #define MESH_MODEL_H
 #include <vector>
 #include "scene_object.h"
 
 #include "sprite.h"
-// 2026-12-24 (iteration 343): MeshMaterial was the Sprite (kind18 / kind1c = srcBlend / destBlend, transparency = emissive[0], flags98 = materialSources,
-// overlay = unkc0). MeshChunk is the one class of include/mesh_chunk.h. Previous lines: commit 8124cf5a.
 #include "mesh_chunk.h"
 struct DeformVertex {                  // 0x3c bytes
     int dirty;                         // 0x00
@@ -24,21 +21,17 @@ struct DeformList {
 
 class ChunkList {                      // vector<MeshChunk**> at +0 (first at +4)
 public:
-    // 2026-12-15 (iteration 239): the Car's mesh list (Car+0x20f0, was MeshHandleList) is constructed by the shared vector constructor 0x405580.
+    // The Car's mesh list (Car+0x20f0) is constructed by the shared vector constructor 0x405580.
     ChunkList();                       // 0x405580 (folded with Config::Config)
     ~ChunkList();                      // 0x4b9b20
     void AddFlagged(struct MeshModel* model); // 0x4b9b50
-    std::vector<MeshChunk*> items;     // 2026-12-24 (iteration 336): the elements are the chunks (was MeshChunk**)
+    std::vector<MeshChunk*> items;     // the chunks
 };
 
-// 2026-12-24 (iteration 346): MeshChunkVec was std::vector<MeshChunk*> (insert(pos, n, x) 0x4bc680). Previous lines: commit 0a468f49.
-
-// 2026-12-25 (iteration 350): moved here from include/col_model_source.h, whose ColSrcMesh and ColSrcObj were views of MeshModel and Sprite. Previous lines: commit 136fa465.
 struct ColSrcTri {                     // a collision triangle: its material and the numbers of its points in `extra`
     Sprite* obj;
     int a, b, c;
 };
-// 2026-12-25 (iteration 355): points and matrices are Vec3 / SceneTransform references (were pointers to float). Previous lines: commit de751bd2.
 struct MeshModel {
     SceneBounds bounds;                // 0x00 (min, max, center, radius, radius2, flags)
     std::vector<MeshChunk*> chunks;        // 0x30 (first at 0x34)

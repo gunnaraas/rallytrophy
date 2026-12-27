@@ -16,13 +16,10 @@
 #include <string>
 
 /* Globals */
-// 2026-12-25 (iteration 355): g_installPath is declared in its only user, src/winmain.cpp (its definition).
 extern HKEY g_registryKey;        /* HKLM\Software\Bugbear\Rally Trophy */  // 0x56b0a8
 
 // Display modes offered by a renderer adapter (setup dialog).
 struct DisplayMode {
-    // 2026-12-24 (iteration 342): GetRefreshCount(), which nothing called, is gone (keeps the symbol count LoadConfig 0x411600 depends on). Previous line: commit 1c250117.
-    // 2026-12-24 (iteration 347): GetRefresh, an accessor nothing called, removed. Previous line: commit eb74bfbf.
     DWORD GetAntialias() const { return antialias; }
 
     int unk0;
@@ -35,7 +32,7 @@ struct DisplayMode {
 };
 
 // The numbers of RenderDevice::SetRenderState, Clear and SetDepthFunc.
-// 2026-12-24 (iteration 341): read from the switch of bbdx8.dll (1.00) at 0x10009410; 2, 3, 4 and 10 do nothing there.
+// Read from the switch of bbdx8.dll (1.00) at 0x10009410; 2, 3, 4 and 10 do nothing there.
 enum RenderState {
     RS_CULL_MODE = 1,          // CullMode
     RS_DEPTH_WRITE = 5,    // D3DRS_ZWRITEENABLE
@@ -70,23 +67,17 @@ public:
                             DisplayMode* mode, int refresh, int antialias, int flags); // 0x2c
     virtual void Release(); // 0x30: also undoes a failed CreateWindow
     virtual void Present(); // 0x34
-    // 2026-12-19 (iteration 275): slots with their parameters as the device views of the mirror (include/unk_464ab0.h MirrorDevice),
-    // the environment map (include/unk_459230.h), the shadow (include/unk_46fdf0.h) and the race loop (include/unk_481390.h
-    // RaceDeviceSlots) call them: 0x38 / 0x3c here, Clear 0x58, SetOrtho 0xc8, DrawRect 0x10c below.
     virtual void SetViewport(int x, int y, int w, int h);       // 0x38
     virtual void GetViewport(int* x, int* y, int* w, int* h);   // 0x3c
     virtual void GetInverseAspect();
     virtual float GetAspect(); // 0x44: pixel aspect of the display mode
-    // 2026-12-19 (iteration 275): slots 18 / 19 named from RaceSession::RaceLoop 0x493650's F12 screenshot (`call [eax+0x48]`, the
-    // result wrapped in a new VidImage and saved as ScreenShots/rally_%i.tga, then `call [eax+0x4c]`), as the RaceDeviceSlots view
-    // (include/unk_481390.h) declares them.
+    // Slots 18 / 19 are named from RaceSession::RaceLoop 0x493650's F12 screenshot (`call [eax+0x48]`, the result wrapped
+    // in a new VidImage and saved as ScreenShots/rally_%i.tga, then `call [eax+0x4c]`).
     virtual class VidImage* GrabFrame(); // 0x48: the back buffer as an image (0 if unavailable)
     virtual void ReleaseFrame();         // 0x4c
     virtual void SetPaused(int paused); // 0x50
     virtual void ShowCursor();
     virtual void SetClearColor(class ColorF color); // 0x58: clear the target (the colour by value: r, g, b, a floats)
-    // 2026-12-17 (iteration 259): vf23 / vf24 / vf41 with their parameters, as the RaceDeviceSlots view calls them (Slot23(1.0f),
-    // Slot24(2), Slot41(5, 0.04f, 0.49f): unk_491fb0.cpp, unk_464ab0.cpp).
     virtual void SetClearDepth(float value); // 0x5c
     virtual void Clear(int flags);  // 0x60: ClearFlags
     virtual void Activate();
@@ -100,13 +91,12 @@ public:
     virtual void SetRenderState(int state, int value); // 0x84
     virtual int GetRenderState(int state); // 0x88
     virtual void SetMaterial(class Sprite* material); // 0x8c: select the material
-    // 2026-12-20 (iteration 278): slot 36 (0x90) with its parameters: DrawContext::DrawViews 0x4b8160 calls it on the device it is given
-    // (DAT_0056b0ac) with the fog mode, &its DrawWord 0x174 and the three floats at 0x178 (DrawDevice::Slot90, include/unk_4b7a40.h).
+    // Slot 36 (0x90): DrawContext::DrawViews 0x4b8160 calls it on the device it is given (DAT_0056b0ac) with the fog mode,
+    // the address of its word at 0x174 and the three floats at 0x178.
     virtual void SetFog(int mode, class Color* color, float a, float b, float c); // 0x90
     virtual void DisableLights();  // 0x94
     virtual void EnableLights(int value); // 0x98
-    // 2026-12-20 (iteration 278): slot 39 (0x9c) with its parameters: DrawViews hands each type-2 node (the lights) with its index to
-    // it (DrawDevice::Slot9c).
+    // Slot 39 (0x9c): DrawViews hands each type-2 node (the lights) with its index to it.
     virtual void SetLight(class SceneNode* light, int index); // 0x9c
     virtual void SetAmbient(const class Vec3* value); // 0xa0
     virtual void SetAlphaTest(int mode, float a, float b); // 0xa4
@@ -121,7 +111,6 @@ public:
     virtual void SetOrtho(const float* m, float a, float b, float c, int flag); // 0xc8
     virtual void SetPerspective(float a, float b, float c, float d, int flag); // 0xcc
     virtual void SetupFrustum(class ViewFrustum* frustum); // 0xd0
-    // 2026-12-20 (iteration 283): ViewFrustum::Init (src/unk_4ba5f0.cpp) calls it and GetMatrixB on the RenderDevice (the FrustumDevice view is retired).
     virtual void GetObjectToWorldMatrix();
     virtual void GetWorldViewMatrix();  // 0xd8
     virtual void GetWorldViewProjectionMatrix();  // 0xdc
@@ -130,15 +119,13 @@ public:
     virtual const float* GetCameraToWorldMatrix(); // 0xe8: the matrix of SetCameraMatrix (4x4, row vectors)
     virtual void GetTransposedWorldViewMatrix();
     virtual void GetViewToClipMatrix();
-    // 2026-12-20 (iteration 278): slots 61 / 62 (0xf4 / 0xf8) with their parameters: the sky's lens flare projects a world point to clip space and
-    // then to the screen through the device (SkyDevice::Project / ToScreen, include/unk_4758b0.h, src/unk_4758b0.cpp).
+    // Slots 61 / 62 (0xf4 / 0xf8): the sky's lens flare projects a world point to clip space and then to the screen
+    // through the device.
     virtual void ProjectPoint(class Vec4* out, const class Vec3& point); // 0xf4: world point to clip space (x, y, z, w)
     virtual void ClipToScreen(class Vec4* point); // 0xf8: clip space to screen, in place
     virtual void ScreenToWorld();
     virtual void DrawBufferedMesh(struct MeshChunk* mesh); // 0x100: draw a mesh
     virtual void DrawMesh(struct MeshChunk* mesh, int flags); // 0x104: draw a dynamic mesh
-    // 2026-12-19 (iteration 275): HudPoint is Vec2 (previous line
-    // `virtual void vf66(class HudPoint* positions, class HudPoint* uvs, DWORD color, float sx, float sy); // 0x108: textured quad`: commit 495f1c4).
     virtual void DrawTexturedQuad(class Vec2* positions, class Vec2* uvs, class Color color, float sx, float sy); // 0x108: textured quad
     virtual void DrawRect(class Vec2* position, class Color color, float sx, float sy); // 0x10c: untextured quad
     virtual void DrawSpriteQuad(class SpriteQuad* quad); // 0x110: draw one textured rectangle
@@ -170,7 +157,7 @@ public:
 
 // Programs the projection (field of view, aspect 1, near, far) through vf51. The original stores the three float
 // parameters to homes and pushes them from registers, which a direct vf51 call does not do (RainEffect::Update 0x473470,
-// the mirror 0x464ab0..). 2026-12-17 (iteration 259): one inline here for the copies of src/unk_464ab0.cpp and src/unk_472c90.cpp.
+// the mirror 0x464ab0..).
 inline void SetProjection(RenderDevice* device, float fov, float nearPlane, float farPlane)
 {
     device->SetPerspective(fov, 1.0f, nearPlane, farPlane, 1);
@@ -256,12 +243,7 @@ private:
 #endif
 };
 
-// 2026-12-25 (iteration 350): ArchiveHasEntry is private to src/file.cpp, WideToAnsi to src/string_convert.cpp. Previous lines: commit 136fa465.
-
-// 2026-12-24 (iteration 343): the alias DisplayAdapter is gone, the code says RenderDevice.
-
-
-#include "list.h"                      // List<T> (2026-12-24, iteration 343: moved there)
+#include "list.h"                      // List<T>
 
 typedef List<RenderDevice*>::Node AdapterNode;
 
@@ -293,7 +275,6 @@ public:
         m_end++;
     }
 
-    // 2026-12-24 (iteration 341): the destructor and the four accessors come from DrawArray (include/unk_4b7a40.h), the same template.
     ~Array() { operator delete(m_data); }
     void Clear() { m_end = m_data; m_count = 0; }
     T* Begin() { return m_data; }
@@ -317,10 +298,8 @@ public:
 // opaque view, because the full declaration changes the setup dialog's code
 // generation in winmain.cpp.
 #ifndef CONTROLLER_INPUT_H
-// 2026-12-18 (iteration 269): T_56b0b4 is ControllerInput, the DirectInput 8 game-controller manager (NOTES iteration 268 near-miss section); opaque view and extern renamed.
 class ControllerInput { // 0x188 bytes
 public:
-// 2026-12-18 (iteration 269): renamed to ControllerInput.
     ControllerInput(HWND window, int unk); // 0x495650
     ~ControllerInput();                    // 0x4959a0
 
@@ -328,10 +307,7 @@ private:
     char m_data[0x188];
 };
 #endif
-// Networking (DirectPlay 8): src/net_session.cpp sees the full class from
-// include/net_session.h (same layout); other files see this opaque view.
-// 2026-12-15 (iteration 244): the one definition is include/unk_4843e0.h (every user of NetSession includes it); this opaque
-// copy made `rallytrophy.h` then `unk_4843e0.h` a C2011 redefinition (src/unk_416f30.cpp could not include unk_45e480.h).
+// Networking (DirectPlay 8): the class is in include/net_session.h.
 class NetSession; // include/net_session.h
 class KeyboardInput { // input
 public:
@@ -339,10 +315,8 @@ public:
     ~KeyboardInput();      // 0x4b6f60
     void ClearKeys(); // 0x4b7390
 };
-// 2026-12-19 (iteration 275): T_56b0c0 is the MouseInput (below): the class of DAT_0056b0c0 (WinMain's `new`), whose
-// GetPosition 0x4243c0 / SetPosition 0x4b6d00 the menus call with `mov ecx, [0x56b0c0]`, and whose static cursor (0x57ba00)
-// the mouse hook writes. The view MouseInput of include/unk_481390.h and the file-local ones (MouseView, MouseHud,
-// src/input_mouse.cpp's) are retired onto it.
+// GetPosition 0x4243c0 / SetPosition 0x4b6d00 are called with `mov ecx, [0x56b0c0]`; the mouse hook writes the static
+// cursor (0x57ba00).
 class Vec2;
 // The mouse input (DAT_0056b0c0): a thread mouse hook (shared by every instance, counted) that keeps the cursor position
 // and the button edges.
@@ -353,7 +327,7 @@ public:
     Vec2* GetPosition();               // 0x4243c0: &cursor
     void SetPosition(Vec2* position);  // 0x4b6d00: moves the system cursor there
     // The original also declares `static Vec2 cursor;` (0x57ba00) here; it is declared in include/mouse_cursor.h (a
-    // static data member declaration in this header renumbers every TU's `_$E` symbols; see the dated note there).
+    // static data member declaration in this header renumbers every TU's `_$E` symbols; see the note there).
 };
 // A loaded renderer plugin DLL.
 struct Plugin { // 8 bytes
@@ -362,7 +336,7 @@ struct Plugin { // 8 bytes
 };
 
 
-// 2026-12-15 (iteration 196): renamed from T_56b980: loads device/bbdx8.dll (BeGetDevices) and keeps the renderer devices of the loaded plugins.
+// Loads device/bbdx8.dll (BeGetDevices) and keeps the renderer devices of the loaded plugins.
 class RenderPluginLoader { // renderer plugin loader (0x28 bytes), loads device/bbdx8.dll
 public:
     RenderPluginLoader();                                // 0x4bbdf0
@@ -376,15 +350,12 @@ public:
     List<Plugin*> m_plugins;       // 0x14
 };
 
-// Bink video player.
-// 2026-12-25 (iteration 350): the class is in include/bink_video.h, with its members. Previous lines: commit 136fa465.
+// Bink video player (include/bink_video.h).
 class BinkVideo;
 
-// The game itself (0x139894 bytes). The full layout is include/game.h (its TU defines GAME_FULL_LAYOUT).
-// 2026-12-15 (iteration 200): the opaque Game view that stood here under #ifndef GAME_FULL_LAYOUT is gone; the one
-// definition is include/unk_4303e0.h (winmain.cpp includes it; GAME_FULL_LAYOUT no longer exists). Its member comments:
+// The game itself (0x139894 bytes; include/game.h).
 // Game() 0x4303e0; ~Game() 0x430760; Run() runs the game (menus and races); RunNetworkGame() alternative entry used
-// when T_56b0b8::FUN_004853d0() is set.
+// when NetSession::IsLobbied (0x4853d0) returns true.
 
 // Full-screen image such as the loading screen (0x48 bytes). The typed layout is include/loading_screen.h
 // (its TU defines LOADING_SCREEN_FULL_LAYOUT).
@@ -393,7 +364,7 @@ class LoadingScreen {
 public:
     LoadingScreen(RenderDevice* device, const char* image, int alphaTextures, int shrinkToDevice); // 0x4a8ae0
     ~LoadingScreen();                                    // 0x4a8bb0
-    void SetBlend(int source, int dest);                 // 0x4a9280 (2026-12-16 (iteration 246): was OverlayImage::SetGrid of unk_481390.h)
+    void SetBlend(int source, int dest);                 // 0x4a9280
     void Draw(RenderDevice* device, int unk);            // 0x4a92c0
 
 private:
@@ -451,20 +422,16 @@ const char* GetLanguageName(int index);  /* language name */
 // call sites in winmain.cpp and the subsystem headers): sound, DirectInput
 // controllers, DirectPlay networking, keyboard hook, mouse hook, renderer DLL.
 extern SoundSystem* g_soundSystem;  // 0x56b0b0
-// 2026-12-18 (iteration 269): renamed to ControllerInput (previous line `extern T_56b0b4* DAT_0056b0b4;`: commit 403cd46).
 extern ControllerInput* g_controllerInput;  // 0x56b0b4
 extern NetSession* g_netSession;  // 0x56b0b8
 extern KeyboardInput* g_keyboardInput;  // 0x56b0bc
-// 2026-12-19 (iteration 275): the mouse input (previous line `extern T_56b0c0* DAT_0056b0c0;`: commit 495f1c4).
 extern MouseInput* g_mouseInput;  // 0x56b0c0
-// 2026-12-25 (iteration 355): g_renderPluginLoader too.
 void FreeLanguageTexts(void);
 void FreeArchiveCaches(void);
 extern RenderDevice* g_renderDevice; /* active renderer device */  // 0x56b0ac
 #define SETTINGS_MAGIC 0x20011015
 int GetLanguageCount(void);              /* language count */
 int GetLanguageId(int index);         /* language id (PRIMARYLANGID) */
-// 2026-12-24 (iteration 343): the six g_...ByLevel tables (0x5015bc...) are declared in their only user, src/winmain.cpp.
 // Option blocks (initialised data in .data; the original has them as objects: values of 0 lie between the others, where
 // VC6 puts a plain int without a value into .bss, and each block starts at a multiple of 8). The names are ours.
 struct RenderOptions {
@@ -563,12 +530,11 @@ extern UnlockState g_unlocks;  // 0x501498
 // Progress/options file (0x1c8 bytes): a snapshot of the blocks above.
 #define PROGRESS_MAGIC 0x20011217
 #define PROGRESS_MAGIC_OLD 0x20010918 /* 0x1bc bytes: lacks unk1c0/unk1c4 */
-// 2026-12-24 (iteration 342): the old file ends at 0x1bc: it lacks three fields, the pace note, speech and qualify switches.
+// The old file ends at 0x1bc: it lacks three fields, the pace note, speech and qualify switches.
 void SaveProgressFile(const char* name);
 void LimitFrameRate(int microseconds);
 extern HWND g_gameWindow;          /* game window */  // 0x56b0cc
 extern class Vec2 g_screenScale; /* screen size relative to 1024x768 */  // 0x56aea8
-// 2026-12-24 (iteration 343): g_sampleRates and g_voiceCounts too.
 void LoadLanguageTexts(int language);
 
 // Key/value configuration file (e.g. data/language/language.ini), 20 bytes.
@@ -589,18 +555,16 @@ public:
     int m_assigned;     // 0x18: set after parsing a value
 };
 
-// 2026-12-24 (iteration 344): GetVector2 / GetVector3 return the game's own Vec2 / Vec3 (the menu layouts, the stage and the car files copy them as such). Included here and
-// not at the top: std::operator+ 0x408fd0 (src/config.cpp) needs file_error declared before them. Previous lines: commit dcdc8784.
+// GetVector2 / GetVector3 return the game's own Vec2 / Vec3 (the menu layouts, the stage and the car files copy them as
+// such). Included here and not at the top: std::operator+ 0x408fd0 (src/config.cpp) needs file_error declared before them.
 #include "vec2.h"
 #include "vec3.h"
 // Vector2/3/4 storage, confirmed by FUN_00405f50/00406390/004067e0.
-// 2026-12-24 (iteration 343): the alias ConfigVector2 is gone, the code says Vec2.
-// 2026-12-24 (iteration 343): the alias ConfigVector3 is gone, the code says Vec3.
-// 2026-12-24 (iteration 341): the empty constructor: Stage::Stage 0x40c9b0 builds Stage::splashColor with the array constructor helper.
+// The empty constructor: Stage::Stage 0x40c9b0 builds Stage::splashColor with the array constructor helper.
 struct ConfigVector4 { ConfigVector4() {} ~ConfigVector4() {} float values[4]; };
 
-// 2026-12-25 (iteration 356): ordinary classes, were a template ConfigValue<T, Type>: the original has their destructors (0x4096e0, 0x409720) behind the guard of config.cpp, where
-// the members of classes of the precompiled header stand; template members stand in front of it. The setter SetType, which only their constructors called, is gone. Previous lines: commit 6ddca828.
+// Ordinary classes, not a template ConfigValue<T, Type>: the original has their destructors (0x4096e0, 0x409720) behind the guard of config.cpp, where
+// the members of classes of the precompiled header stand; template members stand in front of it.
 class ConfigStringEntry : public ConfigEntry {
 public:
     ConfigStringEntry() { m_type = 0; } // CONFIG_STRING
@@ -660,16 +624,11 @@ public:
 };
 
 // Original config data-integrity policy and CRC table (Load, 0x406ce0).
-// 2026-12-24 (iteration 343): g_crcTable is declared in its only user, src/config.cpp.
 
 /* language.cpp: languages and the game's text table */
-// 2026-12-25 (iteration 349): the parser's own variables and functions (g_statement, g_parsePos, g_parseBufferSize, g_parseBuffer, IsSeparator, SkipComment,
-// ReadStatement, ReadWord) are private to src/config.cpp, their only user. Previous lines: commit 136fa465.
 const char* GetLanguageInitials(int index);
 const char* GetText(int index); /* text by index */
 int GetLanguage(void);
-// 2026-12-25 (iteration 357): the x87 control word functions are declared once, in include/fpu_control.h; g_installPath and g_renderPluginLoader
-// are private to src/winmain.cpp. Previous lines: commit 6ddca828.
 void LoadLanguageList(void);
 extern unsigned char g_productKeyBlob[20]; /* stored product key blob (4 x {xor byte, 4 data bytes}) */  // 0x56b0d8
 const char* GetProductKey(void);

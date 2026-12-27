@@ -1,6 +1,5 @@
-// 2026-12-14 (TU split, iteration 172): fourth TU of the former unk_404ba0.cpp (0x403c90..0x404ba0, pair 0x404c40): the replay file code.
-// Formerly src/unk_403c90.cpp.
-#include "stage.h"               // 2026-12-16 (iteration 247): the real Stage (Save 0x416e70), RaceMode / Player (include/unk_481390.h)
+// The replay file code (0x403c90..0x404ba0, pair 0x404c40).
+#include "stage.h"               // Stage (Save 0x416e70), RaceMode / Player
 #include <windows.h>
 #include <stdlib.h>
 #include <string.h>
@@ -11,32 +10,18 @@
 #include "replay_files.h"
 #include "recorder_includes.h"
 #include "stage_zone_lookup.h"
-#include "car.h"          // 2026-12-16 (iteration 247): the Car (recorder 0x1bed0, snapshot[2] 0x1c874)
-
+#include "car.h"          // the Car (recorder 0x1bed0, snapshot[2] 0x1c874)
 
 void* __cdecl operator new(unsigned int bytes);
 #include "loading_replay.h"
-// 2026-12-15 (iteration 244): include/loading_replay.h's NetRace copy, moved here verbatim (the real class is include/unk_481390.h: session is
-// RaceMode::m_localPlayer, FUN_00485f60 RaceMode::AddPlayer, FUN_0048f600 ReplayRace::Load). This TU cannot include unk_481390.h yet: its
-// CarBody (Car), ReplayCar (Player) and Stage views clash with it (probed: C2011 CarBody, Stage).
-// 2026-12-16 (iteration 247): the TU includes unk_481390.h (via stage.h); its NetRace is the one definition.
-
-// Twin of PathText for ReplayHeader::Load alone: the destructor is _Tidy(true) with _Tidy defined inline, so each exit
-// can expand it or call it. A _Tidy that an earlier function of the TU has used loses the `mov state, -1` before the
-// out-of-line call (the target has it), hence a class of its own. See study/FINDINGS.md.
-// 2026-12-23 (iteration 322): ReplayPath is retired, Load uses std::string. Previous lines: commit 0ef44b3d.
-
 // FUNCTION: RALLYTROPHY 0x403c90
-// 2026-12-25 (iteration 356): the empty constructor stands in front of the class's first function; was a stand-in, LoadScreen::Self. Previous lines: commit 6ddca828.
+// The empty constructor stands in front of the class's first function.
 ReplayFiles::ReplayFiles() {}
 ReplayFiles::~ReplayFiles() {}
 
 // Opaque types for the replay loader (savegame/replay<n>.dat).
-// 2026-12-15 (iteration 227): ReplayFile is File (rallytrophy.h: ctor 0x4a4e00, dtor 0x4a4d90, Read 0x4a5e00, Close 0x4a5d00); the two
-// helpers are free functions (File gains no member for them: header-count effect).
-// 2026-12-25 (iteration 361): plain inline, __forceinline was not needed (also ReadArray). Previous lines: commit a957b479.
+// The two helpers are free functions (File gains no member for them: header-count effect).
 static inline void ReadInt(File* f, int& v) { f->Read(&v, 4); }
-// 2026-12-15 (iteration 237): CarSnapshot::buffer is float* (MeshModel::Save's weights).
 static inline void ReadArray(File* f, float*& dst, int n)  // allocate n floats and read them
 {
     dst = (float*)operator new(n * 4);
@@ -44,7 +29,7 @@ static inline void ReadArray(File* f, float*& dst, int n)  // allocate n floats 
 }
 
 // One car's record in the replay file (0x1d4 bytes).
-// 2026-12-24 (iteration 342): the members have the names of the Player members they go to (were a20 .. a1cc, blk, blk2, id).
+// The members have the names of the Player members they go to.
 struct CarRecord {
     char name[0x20];                                  // 0x00: Player::SetName
     int nationality, automaticGears, carModel;
@@ -53,18 +38,8 @@ struct CarRecord {
     int results[10];
     int resultCount, stagePlace, timeDifference, startSlot;
 };
-// 2026-12-16 (iteration 247): ReplayCar is Player (include/unk_481390.h: ctors 0x4909b0 / 0x490b90, ReadSetup = SetName 0x490fb0, Finish = CreateCar 0x491130,
-// Body() = car; blk = splitTimes[1..90], id = bestLapTime 0x1a14, blk2 = results, unk1a6c = startSlot).
-// 2026-12-16 (iteration 247): the CarBody view is the Car (include/unk_45e480.h: recorder 0x1bed0 is RecPool, track is snapshot[2] 0x1c874).
 
 static inline void CloseReplay(File* f) { f->Close(); delete f; }
-// 2026-12-16 (iteration 247): the replay's accessors of the car (the retired views' Body() / Track() / Log(), inline sites the original spends here)
-// 2026-12-24 (iteration 340): the two helpers tagged fakematch here (PlayerCar, SetReplayValues) were the real accessors: Player::GetCar and
-// RaceMode::SetStage, which SaveGame::LoadSlot needs too. Previous lines: commit 1a8123d8.
-
-// 2026-12-23 (iteration 322): EXACT. The scratch rotor was at eax at the first Read `lea` (original: ecx). SetReplayValues() for the two stores through
-// DAT_00501450 and the `int t2c` temp, plus CarRecord::A2c(). Then ReplayPath retired: `std::string name` with `+=` is exact, and of the three car
-// accessors only PlayerCar is still needed as an inline site (fakematch).
 // FUNCTION: RALLYTROPHY 0x403ca0
 // Loads savegame/replay<index>.dat: checks the magic numbers, sets the rally, stage and option globals, then creates each recorded car and reads its
 // setup, snapshot and recorder data. Returns false when the file is missing or not a replay.
@@ -97,7 +72,6 @@ bool ReplayFiles::Load(int index)
             g_race.arcadeMode = t6e;
             g_race.damageEnabled = damageEnabled;
             g_race.netRace->SetStage(rally, stage);
-            // 2026-12-16 (iteration 247): on the real Player / Car / RaceMode (the ReplayCar, CarBody and NetRace views are retired).
             RaceMode* race = g_race.netRace;
             int cars = otherPlayers + 1;
             for (int i = 0; i < cars; i++) {
@@ -148,12 +122,6 @@ bool ReplayFiles::Load(int index)
     }
 }
 
-// 2026-12-24 (iteration 341): the replay writer uses the real RaceMode, Player, Car and CarSnapshot (include/unk_481390.h, unk_45e480.h, unk_46bb90.h);
-// NetRace, Player, Car and H6Snapshot were views of them. Previous lines: commit 14e29c31.
-
-// 2026-12-24 (iteration 340): H6Str (a std::string stand-in) is retired: SaveChamp uses std::string. Previous lines: commit 1a8123d8.
-
-// 2026-12-23 (iteration 322): real std::string, exact. Previous lines: commit 0ef44b3d.
 // FUNCTION: RALLYTROPHY 0x404100
 // Exact only because this file also holds the TU's earlier functions: VC6 clones the epilogue at the dec-refcount
 // arm of the
@@ -172,8 +140,7 @@ bool ReplayFiles::SaveReplay(int index, const char* label)
     return Write(s.c_str(), label);
 }
 
-// 2026-12-23 (iteration 322): H6Str stays here only: plain std::string (also with `+=`, `=` init, direct return) gives 201 diff lines.
-// 2026-12-24 (iteration 340): real std::string, exact, once the rally and stage are read through accessors (two more inline call sites in the budget).
+// Exact once the rally and stage are read through accessors (two more inline call sites in the budget).
 // FUNCTION: RALLYTROPHY 0x4042c0
 bool ReplayFiles::SaveChamp(void)
 {
@@ -259,7 +226,7 @@ void ReplayFiles::WriteState(Player* p, File* f)
     memcpy(rec.tail, p->results, 0x28);
     rec.e = p->resultCount;
     memcpy(rec.block, &p->splitTimes[1], 0x168);
-    // 2026-12-24 (iteration 344): Player's accessor: its result is copied as a float, as in SaveGame::SaveStats (was the member in parentheses). Previous lines: commit fe3d8011.
+    // Player's accessor: its result is copied as a float, as in SaveGame::SaveStats.
     rec.d = p->GetMaxSpeed();
     rec.g = p->stagePlace;
     rec.h = p->timeDifference;
@@ -280,7 +247,6 @@ void ReplayFiles::WriteState(Player* p, File* f)
     car->recorder.WriteTo(f);
 }
 
-// 2026-12-23 (iteration 322): real std::string, exact. Previous lines: commit 0ef44b3d.
 // FUNCTION: RALLYTROPHY 0x404930
 // SYMBOL: ?Load@ReplayFiles@@QAEDHPAUReplayRecord@@@Z
 char ReplayFiles::Load(int index, ReplayRecord* record)

@@ -1,13 +1,11 @@
 // Collision triangle tree and sphere-query collector (0x418570-0x419be0).
-// Formerly src/unk_418760.cpp.
-// 2026-12-14 (iteration 173): split off unk_418570.cpp: TriCollector/SweepQuery 0x418760..0x419be0 (segment 0x418751..0x419ef0).
+// TriCollector/SweepQuery 0x418760..0x419be0 (segment 0x418751..0x419ef0).
 #include "tri_collector.h"
 #include "col_model.h"
 #include "triangle_math.h"
 #include <math.h>
 
 Tri* g_walkTriangles;  // 0x508500
-// 2026-12-15 (iteration 230): V3Diff retired (its Sub is Vec3::operator- 0x414330; Contact / ContactList now write `s += *(Vec3*)pos - cp;`, exact).
 
 #define IN_BOX(t, s) \
     (!((t)->v[((s) >> 2) & 3]->position.x < mn[0]) && (t)->v[(s) & 3]->position.x <= mx[0] && \
@@ -16,7 +14,6 @@ Tri* g_walkTriangles;  // 0x508500
 
 // std::vector<Tri*> as Walk uses it: push_back expands VC6's insert(end(), 1, x) inline, with _Construct,
 // _Ucopy, _Ufill, _Destroy and size() left as calls (0x403140, 0x424320, 0x424350, 0x403130, 0x414460).
-// 2026-12-23 (iteration 324): HitVec retired, Walk uses the real push_back (same bytes, same calls). Previous lines: commit 56a4a7e1.
 
 // FUNCTION: RALLYTROPHY 0x418760
 void TriCollector::Walk(BoundsNode* n)
@@ -64,9 +61,8 @@ void TriCollector::Gather(ColModel* m)
     int c = m->nTris;
     for (; c != 0; c--) {
         if (t->surfaceId < limit && Overlaps(t, 0) && Overlaps(t, 2) && Overlaps(t, 1)) {
-            // 2026-12-19 (iteration 275): TriVector::Insert (previous line `InsN(hits.end(), 1, &t);`: commit 495f1c4).
-            // 2026-12-23 (iteration 324): the real push_back; the box test is TriCollector::Overlaps per axis (was IN_BOX_XZY). Its inline cost leaves
-            // the fill insert (469 nodes) out of the budget, so 0x4bc680 is called as in the original. Previous lines: commit 56a4a7e1.
+            // The box test is TriCollector::Overlaps per axis. Its inline cost leaves the fill insert (469 nodes) out of the budget, so 0x4bc680 is called
+            // as in the original.
             hits.push_back(t);
         }
         t++;
@@ -79,26 +75,21 @@ void TriCollector::Gather(ColModel* m)
 #include "tri_collector.h"
 
 
-// 2026-12-19 (iteration 272): Cast's dead sweep sphere is the real SceneSphere (centre + radius, scene_object.h) and its state-7
-// placeholder a ScenePoint as in Closest; the two file-local stand-ins are unused.
-// 2026-12-24 (iteration 343): SphX is retired (nothing uses it). Previous lines: commit 8124cf5a.
 // FUNCTION: RALLYTROPHY 0x418b90
-// 2026-12-22 (iteration 307): EXACT (922 -> 0). Read from traces (reference weights of hook 10725b42), each step tested:
+// What makes it match (tested step by step from traces, reference weights of hook 10725b42):
 // - `continue` after the face hit instead of an else around the edge sweeps (922 -> 33, size 2054): the zero constant's web weighed 2 and had
 //   only edi left, so outPt avoided edi (cost 100 * 2) and edge took it. With the continue its weight no longer counts against edi.
 // - sph declared with e / dv, sm declared then assigned (33 -> 24, then the last 9 bytes): schedule of the sum.
 // - `ScenePoint& n` in loop 1 as in loop 2: one more named local moves loop 2's n to a number whose sort key is above org's (n.x first).
-// Previous lines: commit 75f23497.
 // History: analysis/history/tri_collector.md
 float TriCollector::Cast(float r, Vec3* org, Vec3* dir, Vec3* outPt, Vec3* outN)
 {
     float d2 = dir->x * dir->x + dir->y * dir->y + dir->z * dir->z;
     if (d2 == 0.0f)
         return Closest(r, org, outPt, outN);
-// 2026-12-19 (iteration 276): e and dv declared together as the exact sibling Closest 0x4193a0 declares lo / hi (previous lines
-// `ScenePoint e;` and `ScenePoint dv = *(ScenePoint*)dir;`: commit bed2c18): the state-0 store comes first, as in the original.
+// e and dv are declared together as the sibling Closest 0x4193a0 declares lo / hi: the state-0 store comes first, as in the original.
     Vec3 e, dv;
-    SceneSphere sph; // 2026-12-22 (iteration 307): declared with e / dv (its EH state marker is a scheduling barrier)
+    SceneSphere sph; // declared with e / dv (its EH state marker is a scheduling barrier)
     e = *org;
     e += *dir;
     dv = *dir;
@@ -122,7 +113,7 @@ float TriCollector::Cast(float r, Vec3* org, Vec3* dir, Vec3* outPt, Vec3* outN)
     for (; i < hits.size(); i++, it++) {
         Tri* t = *it;
         // fakematch: 2026-12-25 (iteration 363, untagged until now): the reference; with t->n at the three reads, or dv.Dot(t->n), 4 bytes differ.
-        Vec3& n = t->n; // 2026-12-22 (iteration 307): named as in the second loop (was t->n.x / .y / .z: commit 75f23497)
+        Vec3& n = t->n; // named as in the second loop
         if (dv.x * n.x + dv.y * n.y + dv.z * n.z >= -1e-5f)
             continue;
         unsigned s = t->sel;
@@ -181,7 +172,7 @@ float TriCollector::Cast(float r, Vec3* org, Vec3* dir, Vec3* outPt, Vec3* outN)
             bestTri = first;
             edge = 0;
             hitPtV.x = q.x; hitPtV.y = q.y; hitPtV.z = q.z;
-            continue; // 2026-12-22 (iteration 307): was an else around the edge sweeps (previous lines: commit 75f23497); see above
+            continue; // an else around the edge sweeps gives other register choices (see above)
         }
         if (*first->e[0] == 0) {
             *first->e[0] = 1;
@@ -206,7 +197,6 @@ float TriCollector::Cast(float r, Vec3* org, Vec3* dir, Vec3* outPt, Vec3* outN)
                 outN->x = bestTri->n.x; outN->y = bestTri->n.y; outN->z = bestTri->n.z;
             } else {
                 Vec3 e = *org + *dir * bestT;
-                // 2026-12-25 (iteration 358): copy, -=, *= on the result itself (was three component locals and the helper RecipLength). Previous lines: commit 0f928b69.
                 *outN = e;
                 *outN -= *outPt;
                 *outN *= 1.0f / outN->Length();
@@ -217,14 +207,13 @@ float TriCollector::Cast(float r, Vec3* org, Vec3* dir, Vec3* outPt, Vec3* outN)
 }
 
 // Query sphere: centre and radius, filled in after construction (declare-then-assign gives the original store order).
-// 2026-12-25 (iteration 350): Sph419 (the sphere P below) was the SceneSphere. Previous lines: commit 136fa465.
 
-// 2026-12-15 (iteration 219): ehcheck: the original's state-4 object is at ebp-0xc, the built `unused` at ebp-0x28 (res/unused swapped: res -0x4c, unused -0x28; an empty-class stand-in: -0x20). Not found; left.
-// 2026-12-15 (iteration 231, rung 0b): the state-4 local is unreferenced, so VC6 gives it a slot by symbol-table order, which depends on its NAME (bytes unchanged for every name): unused/tmp/c -0x28, a/best -0x20, zz/hitPt -0x48, n/normal -0x50, nrmV/pt/point -0x4c, closest/nearest -0x54, v -0x34, hitPos -0x44; `p` and `hit3` give -0xc (the original's slot, the top of the frame). Renamed `p` (ehcheck identical). The block-scoped form `{ ScenePoint unused; for ... }` gave -0x7c, `const ScenePoint& unused = ScenePoint()` -0x50, 4-byte / empty / int z[] classes -0x20, Sph419 -0x2c.
+// The state-4 local is unreferenced, so VC6 gives it a slot by symbol-table order, which depends on its name (bytes unchanged for every name); `p` gives
+// the original's ebp-0xc.
 // FUNCTION: RALLYTROPHY 0x4193a0
-// Loops use `continue` exits and declare-then-assign copies (Sph419 P; P.c = pos; P.d = r; ScenePoint lo, hi).
+// Loops use `continue` exits and declare-then-assign copies (SceneSphere P; P.c = pos; P.d = r; ScenePoint lo, hi).
 // Hit loop builds e1 by copy-ctor with pa/p1/p2 pointers up front; loop 2 walks headT itself; res copied last.
-// ScenePoint res replaces float cp[3] and an unused ScenePoint supplies EH state 4.
+// res is a ScenePoint and an unused ScenePoint supplies EH state 4.
 // History: analysis/history/unk_418570.md
 float TriCollector::Closest(float r, Vec3* pos, Vec3* out, Vec3* nrm)
 {
@@ -272,7 +261,7 @@ float TriCollector::Closest(float r, Vec3* pos, Vec3* out, Vec3* nrm)
     int hit = -1;
     Tri* found = 0;
     Vec3 res;
-    Vec3 p; // (tag removed 2026-12-24, iteration 344: the original's unwind table shows this object, so it is evidence and not steering) 2026-12-15 (iteration 231) unreferenced local (EH state 4); its frame slot follows the name (symbol-table order): `p` gives ebp-0xc as the original
+    Vec3 p; // unreferenced local (EH state 4; the original's unwind table shows this object): its frame slot follows the name, `p` gives ebp-0xc as the original
     for (; headT != 0; headT = headT->next) { // walks the list variable itself, as the original (one register)
         Vec3* pa = &headT->v[0]->position;
         Vec3* p1 = &headT->v[1]->position;
@@ -486,5 +475,3 @@ int TriCollector::ContactList(float r, Vec3* pos, Vec3* direction, Vec3* point, 
     *direction = ss;
     return n;
 }
-
-// 2026-12-23 (iteration 324): the out-of-line TriVector members (Erase, Reserve) that stood here are retired with the class. Previous lines: commit 56a4a7e1.

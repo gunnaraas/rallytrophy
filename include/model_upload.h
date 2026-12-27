@@ -1,10 +1,9 @@
 #ifndef MODEL_UPLOAD_H
 #define MODEL_UPLOAD_H
-// Formerly include/unk_4ae4b0.h.
 #include "rallytrophy.h"
 #include "model_cache.h"
 #include "shadow_updater.h"
-#include "xstring_rep.h"         // 2026-12-17 (iteration 261): ModelUploadCreateMessage's shared std::string part
+#include "xstring_rep.h"
 // Plugin buffer interface shared by vertex and index buffers.
 class ModelUploadBuffer {
 public:
@@ -14,12 +13,7 @@ public:
     virtual void Finish();
     virtual void SetVertices(int start, const void* vertices, int count);
 };
-// 2026-12-24 (iteration 341): ModelUploadDevice was the RenderDevice (include/rallytrophy.h). Previous lines: commit 14e29c31.
-// 2026-12-24 (iteration 343): ModelBufferVector is retired (nothing uses it). Previous lines: commit 8124cf5a.
-// Adds operations to the existing cache layout without changing its storage.
 struct MeshChunk;
-// 2026-12-15 (iteration 240): ModelCacheUpload is retired: UploadVertices / UploadIndices are ModelCacheState members (include/model_cache.h;
-// ModelCacheState::Reload calls them with its batch of cache entries).
 // The two vertex formats of the uploaded buffers: a SceneVertex without and with the second texture's coordinates.
 struct ModelUploadVertex {
     Vec3 position;                     // 0x00
@@ -34,9 +28,4 @@ struct ModelUploadVertexUV {
     float u, v;                        // 0x1c
     float u2, v2;                      // 0x24
 };
-// 2026-12-17 (iteration 261): the allocator/ptr/len/res members (were ptr, size, capacity) and the destructor's TidyIn are the
-// shared XStringRep (include/xstring_rep.h); the destructor is <xstring>'s `~basic_string() {_Tidy(true); }` shape instead of
-// the real destructor called through a cast. No function uses this stand-in at present (no bytes involved).
-// 2026-12-24 (iteration 336): ModelUploadCreateMessage (unused) is retired. Previous lines: commit f36ec135.
-// 2026-12-24 (iteration 343): MeshBufferSlots was the end of the MeshChunk (include/mesh_chunk.h). Previous lines: commit 8124cf5a.
 #endif

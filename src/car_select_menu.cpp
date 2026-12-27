@@ -1,5 +1,4 @@
-// Module 1 of 0x420490-0x4243af: body helpers, StageScreen screen helpers, STL stubs. Types: include/car_select_menu.h.
-// Formerly src/unk_420490.cpp.
+// Module 1 of 0x420490-0x4243af: body helpers, car selection screen helpers, STL stubs. Types: include/car_select_menu.h.
 #include <string>
 #include "race.h"
 #include "net_session.h"
@@ -8,7 +7,6 @@
 #include "menu_screen.h"
 #include "car_select_menu.h"
 #include "profile_names.h"
-// 2026-12-16 (iteration 248): MenuGame is Game: the game object's members are read through include/unk_4303e0.h (and its prerequisites).
 #include "service_menu.h"
 #include "slot_menu.h"
 #include "race_options_menu.h"
@@ -22,7 +20,6 @@
 #include "hud_prims.h"
 #include "game.h"
 #include "input_state.h"
-// 2026-12-15 (iteration 199): ProfileNamesView moved to include/profile_names.h (it was duplicated in unk_420490.cpp and unk_43d770.cpp).
 #include "stage_cell.h"
 
 #include "color.h"
@@ -31,7 +28,6 @@
 #include "game_options.h"
 
 // FUNCTION: RALLYTROPHY 0x420490
-// 2026-12-24 (iteration 341): CarBody::SetScale with a Vec3 (was the view ScaleBody with three dwords). Previous lines: commit a8c87605.
 void CarBody::SetScale(Vec3 s)
 {
     scale = s;
@@ -69,13 +65,11 @@ inline void CrossAsm(float* cresult, const float* ca, const float* cb)
 }
 
 // FUNCTION: RALLYTROPHY 0x4204f0
-// CrossAsm must take the result pointer first (inline params get slots in declaration order); returns ScenePoint
+// CrossAsm must take the result pointer first (inline params get slots in declaration order); returns Vec3
 // by value.
 // History: analysis/history/car_select_menu.md
-// 2026-12-19 (iteration 275): CarBody::PointVel, the velocity of a world point: angVel x (point - centre) (BodyAxis retired;
-// previous lines `ScenePoint BodyAxis::PointVel(const ScenePoint& point)`, `rel -= pos;`, `float* o = &axis.x;`: commit 495f1c4).
-// 2026-12-25 (iteration 350): the velocity is (point - centre) x angVel, as CrossAsm(r, rel, angVel) computes it.
-// Callers: the contact code of CarBody (RespBody::Respond 0x41ef60), the wheels (0x46c2c0), the particles (0x47c460).
+// CarBody::PointVel, the velocity of a world point: (point - centre) x angVel, as CrossAsm(r, rel, angVel) computes it.
+// Callers: the contact code of CarBody (CarBody::Respond 0x41ef60), the wheels (0x46c2c0), the particles (0x47c460).
 Vec3 CarBody::PointVel(const Vec3& point)
 {
     Vec3 rel = point;
@@ -87,21 +81,17 @@ Vec3 CarBody::PointVel(const Vec3& point)
 
 // FUNCTION: RALLYTROPHY 0x424300
 // SYMBOL: ??0Vec2@@QAE@ABV0@@Z
-// 2026-12-24 (iteration 340): the copy constructor itself (was Pair::Assign with linker aliases, which VC6's linker ignores).
-// 2026-12-24 (iteration 343): it is Vec2's own inline copy constructor (include/vec2.h), called where the inline budget is used up; the stand-in Pair, which made a second
-// copy of it (tools/link.py --list folds), is gone. Previous lines: commit 34835ac4.
+// Vec2's own inline copy constructor (include/vec2.h), called where the inline budget is used up.
 
-// 2026-12-24 (iteration 343): the next two are the helpers of std::vector<UIRect*>::insert, which this file expands; were the hand-written Fun_00424320 / Fun_00424350.
-// Previous lines: commit 34835ac4.
+// The next two are the helpers of std::vector<UIRect*>::insert, which this file expands.
 // FUNCTION: RALLYTROPHY 0x424320
 // SYMBOL: ?_Ucopy@?$vector@PAVUIRect@@V?$allocator@PAVUIRect@@@std@@@std@@IAEPAPAVUIRect@@PBQAV3@0PAPAV3@@Z
 
 // FUNCTION: RALLYTROPHY 0x424350
 // SYMBOL: ?_Ufill@?$vector@PAVUIRect@@V?$allocator@PAVUIRect@@@std@@@std@@IAEXPAPAVUIRect@@IABQAV3@@Z
 
-// 2026-12-24: the _$E block is the initialiser of this global colour (wrapper 0x4205a0, ctor thunk 0x4205b0, atexit
-// registration 0x4205c0, empty destructor 0x4205d0); the hand-written Fun_004205b0 / Fun_004205c0 are gone.
-// Previous lines: commit 0d22901a.
+// The _$E block is the initialiser of this global colour (wrapper 0x4205a0, ctor thunk 0x4205b0, atexit registration
+// 0x4205c0, empty destructor 0x4205d0).
 static Color g_opaqueBlack(0xff000000);  // 0x50892c
 
 // FUNCTION: RALLYTROPHY 0x4205a0
@@ -137,8 +127,6 @@ CarSelectMenu::~CarSelectMenu()
 
 extern const char* __cdecl GetText(int id);              // string-table lookup
 
-// 2026-12-24 (iteration 340): Layout uses std::string and the input and font accessors (the stand-in StagePathText: commit 14e29c31).
-
 // FUNCTION: RALLYTROPHY 0x4208c0
 void CarSelectMenu::Setup(Game* game)
 {
@@ -173,9 +161,6 @@ void CarSelectMenu::Setup(Game* game)
     LoadLayout();
 }
 
-// 2026-12-15 (iteration 225): CarTex retired: its ctor / Bind (0x4a8030 / 0x4a8350) are Texture::Texture / Texture::Upload (texture.h).
-// 2026-12-24 (iteration 346): SetQuad4 and the UiItem view (LoadCars was 1 byte off with the Sprite until every item was written through its member:
-// e->h1, carBookNo and carNo without locals, the wire photo through one pointer after its textures) were Sprite::SetColor and the Sprite. Previous lines: commit 0a468f49.
 static inline void SetItem(Sprite* sprite)
 {
     sprite->flags = 2;
@@ -187,7 +172,7 @@ static inline void SetItem(Sprite* sprite)
     sprite->alphaOp = 2;
 }
 extern "C" char* __cdecl _itoa(int v, char* buf, int radix);
-// 2026-12-24 (iteration 345): nothing reads this copy.
+// Nothing reads this copy.
 static char s_digits[] = "0123456789";  // 0x4f6068
 ConfigKey g_carInfoKeys[11] = {   // 0x4f6078
     { "Name", CONFIG_STRING },
@@ -204,7 +189,6 @@ ConfigKey g_carInfoKeys[11] = {   // 0x4f6078
 };
 
 // FUNCTION: RALLYTROPHY 0x420db0
-// 2026-12-24 (iteration 348): plain for loops, `entries[i]` and no second path.c_str() (a fakematch line): exact. Previous lines: commit 136fa465.
 // History: analysis/history/car_select_menu.md
 void CarSelectMenu::LoadCars()
 {
@@ -217,7 +201,7 @@ void CarSelectMenu::LoadCars()
         CarMenuEntry* e = &entries[i];
         Config ini;
         ini.Define(g_carInfoKeys, 0xb);
-        char num[32]; // 32 again once e is stack-resident (the 2026-11-11 +4 padding compensated for e in a register)
+        char num[32]; // sized to the original frame
         char buf[256];
         _itoa(i + 1, num, 10);
         std::string dir("data/cars/car_");
@@ -226,9 +210,6 @@ void CarSelectMenu::LoadCars()
         path += "/info.ini";
         ini.Load(path.c_str(), true, false, 0);
 
-        // 2026-12-17 (iteration 262): StageEntry's strings are real std::string members (include/unk_420490.h), so the fields are
-        // assigned directly; was the S(f) cast view `*(std::string*)&e->f` of the StrT / OutStr / FullStr stand-ins. Bytes
-        // unchanged (all 22 functions of the file, StageEntry's constructor and destructor included).
         e->name = ini.GetString("Name");
         e->fullName = ini.GetString("FullName");
         _itoa(ini.GetInt("Year"), buf, 10);
@@ -315,8 +296,6 @@ void CarSelectMenu::Release()
     for (int i = 0; i < count; i++) {
         CarMenuEntry* e = &entries[i];
         if (e->photo != 0) {
-            // 2026-12-20 (iteration 278): the textures of the Sprites (previous lines `delete e->h0->a;` / `delete e->h0->b;` /
-            // `delete e->h1->a;`: commit d3332be).
             delete e->photo->texture;
             delete e->photo->texture2;
             delete e->photo;
@@ -325,11 +304,9 @@ void CarSelectMenu::Release()
         }
     }
     delete[] entries;
-    // 2026-12-20 (iteration 278): Sprite::texture (previous line `delete carBookNo->a;`: commit d3332be).
     delete carBookNo->texture;
     delete carBookNo;
     carBookNo = 0;
-    // 2026-12-20 (iteration 278): Sprite::texture (previous line `delete carNo->a;`: commit d3332be).
     delete carNo->texture;
     delete carNo;
     carNo = 0;
@@ -338,8 +315,7 @@ void CarSelectMenu::Release()
     DeleteItemRects();
 }
 
-// 2026-12-16 (iteration 248): DAT_005014e0 (int[]) comes from include/unk_43a390.h now; was declared DWORD[] on the line below.
-// 2026-12-24 (iteration 345): the data in the order of the original. Previous place: commit 2ab26e6c.
+// The data is in the order of the original.
 ConfigKey g_carMenuKeys[16] = {   // 0x4f60d0
     { "CarSelectionText_UpperLeft", CONFIG_VECTOR2 },
     { "CarSelectionText_LowerRight", CONFIG_VECTOR2 },
@@ -364,8 +340,7 @@ extern int g_carOrder[];  // 0x4f6150
 // Shift loop is a counted `for (k = 0; k < car; k++)` so sel stays in edx; the head reads the globals directly.
 // Head is an else-if chain with mode != 3 first.
 // History: analysis/history/car_select_menu.md
-// 2026-12-16 (iteration 246): returns Layout()'s result (the original's tail is `call 0x421fa0; pop esi; pop ebp; ret 0xc`); was
-// `void StageScreen::Start(DWORD mask, int a, int b)` with `unk238 = a; unk248 = b; Setup((MenuGame*)mask);` and a plain `Layout();` at the end.
+// Returns Frame()'s result (the original's tail is `call 0x421fa0; pop esi; pop ebp; ret 0xc`).
 int CarSelectMenu::Run(Game* game, int index, NetRace* race)
 {
     player = index;
@@ -409,20 +384,14 @@ int CarSelectMenu::Run(Game* game, int index, NetRace* race)
 }
 int g_carOrder[22] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 13, 14, 15, 16, 17, 10, 11, 18, 19, 20, 21};  // 0x4f6150: car index per place in the menu
 
-
-
-
-// ---- StageScreen::RefreshUnits (0x423b90) and StageScreen::Layout (0x421fa0) ----
-
-// 2026-12-24 (iteration 342): declarations nothing used removed here. Previous lines: commit 5498de5a.
-// 2026-12-24 (iteration 342): declarations nothing used removed here. Previous lines: commit 5498de5a.
+// ---- CarSelectMenu::RefreshUnits (0x423b90) and CarSelectMenu::Frame (0x421fa0) ----
 
 // One-line std::string helpers used by RefreshUnits for every unit string.
 // fakematch: 2026-12-25 (iteration 363, untagged until now): both helpers are ours and serve RefreshUnits only; without SetText 1 byte differs, without AddText it is 1801 bytes long instead of 1800.
 static inline void SetText(std::string& s, const char* text) { s = text; }
 static inline void AddText(std::string& s, const char* text) { s += text; }
 
-// 2026-12-24 (iteration 345): the constants of this file in the order the original has them in .rdata (0x4e144c..0x4e14ac). Previous lines: commit e4b59d99.
+// The constants of this file in the order the original has them in .rdata (0x4e144c..0x4e14ac).
 static const float kTitleX = 54.0f;  // title position; the original has a second 54.0f pool entry for it (0x4e144c)
 static const float kTitleY = 142.0f;  // 0x4e1450
 static const float kFirstRowY = 262.0f;  // 0x4e1454
@@ -471,7 +440,7 @@ int CarSelectMenu::Frame()
     int avail = cars[carSel[0]].available;
     RenderDevice* wait = 0;
     while (PumpMessages((int)wait) && !exitFlag && !done) {
-        if (net) {   // 2026-12-16 (iteration 246): was `if (unk248) { ((NetRace*)unk248)->ServiceNetwork(); }`
+        if (net) {
             net->ServiceNetwork();
         }
         if (first) {
@@ -480,7 +449,6 @@ int CarSelectMenu::Frame()
             SetLeftPressed(0);
             SetRightPressed(0);
             for (int i = 0; i < 4; i++) {
-                // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
                 if (m_items[i]->Contains(*g_mouseInput->GetPosition())) {
                     m_selected = i;
                 }
@@ -528,7 +496,6 @@ int CarSelectMenu::Frame()
             int cx = (int)(m_items[m_selected]->GetTopLeft().x + (m_items[m_selected]->GetBottomRight().x - m_items[m_selected]->GetTopLeft().x) * 0.5f);
             int cy = (int)(m_items[m_selected]->GetTopLeft().y + (m_items[m_selected]->GetBottomRight().y - m_items[m_selected]->GetTopLeft().y) * 0.5f);
             Vec2 p((float)cx * sx, (float)cy * sy);
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             g_mouseInput->SetPosition(&p);
         }
         int delta = 0;
@@ -539,19 +506,15 @@ int CarSelectMenu::Frame()
             delta++;
         }
         if (GetLeftPressed()) {
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             if (m_items[4]->Contains(*g_mouseInput->GetPosition())) {
                 delta--;
             }
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             if (m_items[5]->Contains(*g_mouseInput->GetPosition())) {
                 delta++;
             }
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             if (m_items[6]->Contains(*g_mouseInput->GetPosition())) {
                 delta--;
             }
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             if (m_items[7]->Contains(*g_mouseInput->GetPosition())) {
                 delta++;
             }
@@ -590,7 +553,6 @@ int CarSelectMenu::Frame()
             }
         }
         for (int i = 0; i < 4; i++) {
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             if (m_selected != i && m_items[i]->Contains(*g_mouseInput->GetPosition())) {
                 m_selected = i;
                 m_game->Play(0);
@@ -617,7 +579,7 @@ int CarSelectMenu::Frame()
                 bool selected = (m_selected == r4);
                 Color rc;
                 Vec2 one;
-                // 2026-12-25 (iteration 357): the scale of the row, passed to its Print calls below, as in the sibling menus. Previous lines: analysis/history/car_select_menu.md.
+                // The scale of the row, passed to its Print calls below, as in the sibling menus.
                 if (selected) {
                     rc = Color(TextColors::selected.value);
                     one.x = 1.0f;
@@ -678,7 +640,6 @@ int CarSelectMenu::Frame()
             float ib = text->scaleY;
             text->SetScaleX(ia * 0.85f);
             text->SetScaleY(ib * 0.85f);
-            // 2026-12-17 (iteration 262): entry->s1 is a real std::string: c_str() (the same `ptr ? ptr : _Nullstr()` code).
             if (avail) {
                 text->Print(g_renderDevice, kCarNameX * sx, kCarNameY * sy, entry->fullName.c_str(), 0, 1.0f, 1.0f);
             }
@@ -693,8 +654,6 @@ int CarSelectMenu::Frame()
             float sa = ia * 1.25f;
             float sb = ib * 1.25f;
             for (r4 = 0; r4 < 4; r4++) {
-                // 2026-12-17 (iteration 262): the entry strings are real std::string members (the `(OutStr*)&entry->c` cast and the
-                // `ptr ? ptr : NullStr::Get()` reads below became c_str()); bytes unchanged.
                 std::string* v;
                 std::string* u;
                 x = kInfoLeftX * sx;
@@ -722,12 +681,11 @@ int CarSelectMenu::Frame()
                 text->SetScale(g_screenScale.x * 0.75f, g_screenScale.y * 0.75f);
                 text->SetColorObj(Color(0x99000000));
                 text->Printf(g_renderDevice, g_screenScale.x * 58.0f, g_screenScale.y * 184.0f, "%s %i: %s", GetText(0x94),
-                             player + 1, g_options.playerNames[player]); // 2026-12-16 (iteration 246): was unk238 (twice)
+                             player + 1, g_options.playerNames[player]);
                 text->SetScale(g_screenScale.x, g_screenScale.y);
             }
             g_game->DrawMenuFrame(1, 2, 0, 0, 1, -1.0f);
             g_game->DrawMenuFrame(4, 1, 0, 1, 1, -1.0f);
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             DrawCursor(*g_mouseInput->GetPosition());
             g_renderDevice->EndScene();
             g_renderDevice->Present();
@@ -744,57 +702,20 @@ int CarSelectMenu::Frame()
     return ret;
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 // ---- 0x422fc0 / 0x423670 / 0x4239c0 ----
 #include <string.h>
 #include <vector>
 #include <windows.h>
 #include <mmsystem.h>
 
-// 2026-12-25 (iteration 357): the tag lines of the retired std::string stand-ins are in analysis/history/car_select_menu.md.
-// 2026-12-24 (iteration 336): C_String is retired: the real std::string (include/hit_rects.h). Previous lines: commit f36ec135.
-// 2026-12-24 (iteration 336): StageInsert / LLVec (unused) are retired. Previous lines: commit f36ec135.
-
 #include "hit_rects.h"
 
-// The vector view that matched the twin TrackSelectMenu::BuildRects 0x4451c0 (tools/twins.py): seven out-of-line
-// push_back calls, the eighth expanded.
-// 2026-12-24 (iteration 336): C_RectVector is retired: the real std::vector (include/hit_rects.h). Previous lines: commit f36ec135.
 // FUNCTION: RALLYTROPHY 0x422fc0
 // original: FUN_00422fc0. Loads the 8 hit-test rectangles from data/menu/carmenu.ini.
 // Loads the 8 hit-test rectangles from data/menu/carmenu.ini.
-// Same shape as its twin TrackSelectMenu::BuildRects 0x4451c0: PushBack for sites 1-7, PushBackExpanded for the
-// 8th, three rect locals.
+// Same shape as its twin TrackSelectMenu::BuildRects 0x4451c0: seven out-of-line push_back calls, the eighth expanded; three
+// rect locals.
 // History: analysis/history/car_select_menu.md
-// 2026-12-24 (iteration 336): real std::string, std::vector push_back and UIRect (include/hit_rects.h). Previous lines: commit f36ec135.
 void CarSelectMenu::LoadLayout()
 {
     Config config;
@@ -839,8 +760,8 @@ struct FColor {
 // Each branch has its own FColor and quad; the time call must be the real timeGetTime import (nothrow, no EH state).
 // Widths/heights are pooled float literals shared with game; a literal is loaded second (`left + 417.0f`).
 // History: analysis/history/car_select_menu.md
-// 2026-12-25 (iteration 357): every corner has its own products, as in TrackSelectMenu::DrawTrackBook and DrawRally. The compiler shares them itself; our named copies were what
-// made it need the word stores. Previous lines: analysis/history/car_select_menu.md.
+// Every corner has its own products, as in TrackSelectMenu::DrawTrackBook and DrawRally: the compiler shares them itself
+// (named copies made it need the word stores).
 void CarSelectMenu::DrawPhoto(CarMenuEntry* e, int flag)
 {
     Vec2 pos[4];
@@ -853,7 +774,6 @@ void CarSelectMenu::DrawPhoto(CarMenuEntry* e, int flag)
             fade = 0.0f;
         }
         FColor color(fade);
-        // 2026-12-20 (iteration 278): h0 is a Sprite (previous line `DAT_0056b0ac->vf35((Sprite*)e->h0);`: commit d3332be).
         g_renderDevice->SetMaterial(e->photo);
         pos[0].x = kPhotoX * g_screenScale.x;
         pos[0].y = kPhotoY * g_screenScale.y;
@@ -865,11 +785,9 @@ void CarSelectMenu::DrawPhoto(CarMenuEntry* e, int flag)
         pos[3].y = (kPhotoY + 256.0f) * g_screenScale.y;
         uv[3].x = 0.0f; uv[1].y = 0.0f; uv[0].y = 0.0f; uv[0].x = 0.0f;
         uv[1].x = 1.0f; uv[3].y = 1.0f; uv[2].y = 1.0f; uv[2].x = 1.0f;
-        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(pos, uv, *(Color*)&color, 1.0f, 1.0f);`: commit f85f30c).
         g_renderDevice->DrawTexturedQuad(pos, uv, *(Color*)&color, 1.0f, 1.0f);
     } else {
         FColor color;
-        // 2026-12-20 (iteration 278): carNo is a Sprite (previous line `DAT_0056b0ac->vf35((Sprite*)carNo);`: commit d3332be).
         g_renderDevice->SetMaterial(carNo);
         pos[0].x = kPhotoX * g_screenScale.x;
         pos[0].y = kPhotoY * g_screenScale.y;
@@ -881,26 +799,22 @@ void CarSelectMenu::DrawPhoto(CarMenuEntry* e, int flag)
         pos[3].y = (kPhotoY + 256.0f) * g_screenScale.y;
         uv[3].x = 0.0f; uv[1].y = 0.0f; uv[0].y = 0.0f; uv[0].x = 0.0f;
         uv[1].x = 1.0f; uv[3].y = 1.0f; uv[2].y = 1.0f; uv[2].x = 1.0f;
-        // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(pos, uv, *(Color*)&color, 1.0f, 1.0f);`: commit f85f30c).
         g_renderDevice->DrawTexturedQuad(pos, uv, *(Color*)&color, 1.0f, 1.0f);
     }
 }
-
 
 // FUNCTION: RALLYTROPHY 0x4239c0
 // The widths/heights are float literals (pooled constants shared with game); a literal loads second, so
 // `left + 417.0f`.
 // History: analysis/history/car_select_menu.md
-// 2026-12-25 (iteration 357): every corner has its own products, as in TrackSelectMenu::DrawTrackBook and DrawRally. The compiler shares them itself; our named copies were what
-// made it need the word stores. Previous lines: analysis/history/car_select_menu.md.
+// Every corner has its own products, as in TrackSelectMenu::DrawTrackBook and DrawRally: the compiler shares them itself
+// (named copies made it need the word stores).
 void CarSelectMenu::DrawBook(CarMenuEntry* e, int flag)
 {
     Vec2 pos[4];
     Vec2 uv[4];
     FColor color;
-    // 2026-12-20 (iteration 278): the RenderDevice (RaceDeviceSlots retired) (previous line `RaceDeviceSlots* dev = (RaceDeviceSlots*)DAT_0056b0ac;`: commit d3332be).
     RenderDevice* dev = g_renderDevice;
-    // 2026-12-20 (iteration 278): RenderDevice::vf35 takes the Sprite (previous line `if (flag) dev->SetTexture(e->h1); else dev->SetTexture(carBookNo);`: commit d3332be).
     if (flag) dev->SetMaterial(e->book); else dev->SetMaterial(carBookNo);
     pos[0].x = kBookX * g_screenScale.x;
     pos[0].y = kBookY * g_screenScale.y;
@@ -912,13 +826,11 @@ void CarSelectMenu::DrawBook(CarMenuEntry* e, int flag)
     pos[3].y = (kBookY + 256.0f) * g_screenScale.y;
     uv[3].x = 0.0f; uv[1].y = 0.0f; uv[0].y = 0.0f; uv[0].x = 0.0f;
     uv[1].x = 1.0f; uv[3].y = 1.0f; uv[2].y = 1.0f; uv[2].x = 1.0f;
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad(pos, uv, *(Color*)&color, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad(pos, uv, *(Color*)&color, 1.0f, 1.0f);
 }
 // FUNCTION: RALLYTROPHY 0x423b90
 // All four units are plain real std::string code (no hand twins). Assign/append go through the two one-line helpers above.
-// 2026-12-24 (iteration 348): the ballast call Bal(1) after the loop (a fakematch) is gone: the one inline call the function needs there is the GetCount of the
-// loop's end condition. Previous lines: commit 136fa465.
+// The function needs one inline call after the loop: the GetCount of the loop's end condition.
 // History: analysis/history/car_select_menu.md
 void CarSelectMenu::RefreshUnits()
 {
@@ -938,7 +850,6 @@ void CarSelectMenu::RefreshUnits()
         std::string path(dir);
         path += "/info.ini";
         ini.Load(path.c_str(), true, false, 0);
-        // 2026-12-17 (iteration 262): e->field is a real std::string (include/unk_420490.h); was the S(f) cast view.
 #define UNIT(field, key, metric, imperial, K)                  \
         { v = ini.GetInt(key);                                  \
         if (g_options.imperialUnits != 0) v = (int)((float)v * K);    \
@@ -971,7 +882,7 @@ int CarSelectMenu::IsOddCar(int car)
 
 // FUNCTION: RALLYTROPHY 0x4242f0
 // SYMBOL: ??A?$vector@PAVUIRect@@V?$allocator@PAVUIRect@@@std@@@std@@QAEAAPAVUIRect@@I@Z
-// 2026-12-25 (iteration 356): std::vector<UIRect*>::operator[], which this file emits; the stand-in PtrArray::At is gone. Previous lines: commit 6ddca828.
+// std::vector<UIRect*>::operator[], which this file emits.
 
-// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
-// 2026-12-24 (iteration 343): StageScreen::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).
+// Empty or one-line members the linker folded with an identical function of another class.
+// CarSelectMenu::Draw is defined in the class (0x4414c0 is the inline copy).

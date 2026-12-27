@@ -1,5 +1,4 @@
 // Sky (0x4758b0-0x47648f): cloud/sky layers of a Stage (Stage+0x6ac, 0xf70 bytes).
-// Formerly src/unk_4758b0.cpp.
 // Map: analysis/range-4741a0.md.
 #include "race.h"
 #include "net_session.h"
@@ -9,16 +8,11 @@
 #include "trace_ray.h"
 #include <math.h>
 
-// 2026-12-24 (iteration 342): the fun_00... declarations (and their linker aliases) that nothing used are gone. Previous lines: commit 1c250117.
-
-// 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h; the old comment line follows.
-// Float to int with the x87 default rounding (inline assembler, as in the original).
 #include "float_to_int.h"
 #include "texture_cache.h"
 
 // A matrix with an empty constructor over a base that has one: VC6 leaves the constructor and the implicit destructor out of line in the static
 // initialisers of the instance at 0x561b08, which jump to them (0x490ad0 / 0x402c90, folded with the other empty functions).
-// 2026-12-25 (iteration 355): SkyMatrix was the SceneTransform. Previous lines: commit de751bd2.
 
 #include "trace_ray.h"             // TraceRay
 
@@ -40,7 +34,7 @@ static SceneTransform s_skyMatrix;
 // FUNCTION: RALLYTROPHY 0x4758e0
 // SYMBOL: _$E19
 
-// 2026-12-14 (iteration 187): chained stores written in ascending index order; the chain stores right to left, so the
+// Chained stores written in ascending index order; the chain stores right to left, so the
 // original's first store per group is the highest index (reloccheck consistency finding).
 // FUNCTION: RALLYTROPHY 0x4758f0
 Sky::Sky()
@@ -97,7 +91,6 @@ void Sky::SetBase(const char* path, TextureCacheState* loader, float scale_)
 }
 
 // The render-state words of a sprite from +0x10 (unk10, unk14, unk18, ...).
-// 2026-12-25 (iteration 361): plain inline, __forceinline was not needed (also Normalize, Length3). Previous lines: commit a957b479.
 static inline int* SpriteStates(Sprite* s)
 {
     return &s->unk10;
@@ -132,7 +125,7 @@ void Sky::AddLayer(const char* path, TextureCacheState* loader, float p0, float 
     layer.materialSources = 0xf;
     layer.colorOp = 4;
     layer.alphaOp = 1;
-    // 2026-12-25 (iteration 358): the word at 0x18 is srcBlend. `layer.srcBlend = 2;` (also through a Sprite& or a setter) lets the first parameter store go ahead: 35 bytes.
+    // the word at 0x18 is srcBlend. `layer.srcBlend = 2;` (also through a Sprite& or a setter) lets the first parameter store go ahead: 35 bytes.
     SpriteStates(&layer)[2] = 2; // unk18; fakematch: pins it ahead of the parameter stores (see above)
     layer.params[SkyParams::Scale] = p0;
     layer.params[SkyParams::AlphaExponent] = p1;
@@ -195,21 +188,18 @@ void Sky::Render(RenderDevice* device, Camera* camera)
 }
 
 // Scales v to unit length.
-// 2026-12-17 (iteration 257): Sky::Update's normalisation of the projected sun position; through the reference the
-// n.y product loads n.y first (`fld n.y; fmul inv`), as in the original (inline, the n.y operands were swapped).
+// Sky::Update's normalisation of the projected sun position; through the reference the n.y product loads n.y first (`fld n.y; fmul inv`), as in the original
+// (inline, the n.y operands are swapped).
 static inline void Normalize(Vec3& v)
 {
-    // 2026-12-22 (iteration 305): sqrtf (previous lines: commit 7e984d50).
     // fakematch: 2026-12-25 (iteration 361, untagged until now): the z, x, y order of the sum and the two locals; `v *= 1.0f / sqrtf(v.SquaredLength())` gives 1419 bytes instead of 1441.
     float len = sqrtf(v.z * v.z + v.x * v.x + v.y * v.y);
     float inv = 1.0f / len;
     v *= inv;
 }
 
-// 2026-12-25 (iteration 361): GroupedLength is gone, nothing called it (same bytes). Previous lines: commit a957b479.
-
-// 2026-12-23 (iteration 329): Length3, the helper of the exact Stage::UpdateAnimal (src/unk_416f30.cpp), for GroupedLength(r - q) above: the
-// original loads z, y, x and sums (x*x + y*y) + z*z. Previous lines: commit d1a538c5.
+// The length for Sky::Update, in three locals: the
+// original loads z, y, x and sums (x*x + y*y) + z*z.
 // fakematch: 2026-12-25 (iteration 361, untagged until now): the three locals set the order of the loads; with Vec3::Length() Update is 1424 bytes instead of 1441.
 static inline float Length3(const Vec3& v)
 {
@@ -219,9 +209,8 @@ static inline float Length3(const Vec3& v)
 
 // FUNCTION: RALLYTROPHY 0x475eb0
 // Updates the sky for the camera and draws the lens flare sprites of the sun when the line of sight to it is free.
-// 2026-12-23 (iteration 329): EXACT (49 -> 0 of 1441), 30 variants in this iteration. Read from the diff: the length sum is Length3 with its result
-// held in a local (56 -> 38 differing lines). Found by trying on top of it: the lead of iteration 257 (v reused for the y half extent) with
-// (float)cos beside sinf; neither gives 0 without the other. Both are tagged fakematch below.
+// The length sum is Length3 with its result held in a local. v reused for the y half extent and (float)cos beside sinf are both needed; both are
+// tagged fakematch below.
 // History: analysis/history/sky.md
 void Sky::Update(RenderDevice* device, Camera* camera, DrawContext* world, float dt)
 {
@@ -253,7 +242,7 @@ void Sky::Update(RenderDevice* device, Camera* camera, DrawContext* world, float
     Vec3 q = camera->world.translation();
     Vec3 r = q + direction;
     Vec3 d = r - q;
-    // 2026-12-23 (iteration 329): the length is a value of its own: the original divides by st(1) and pops it afterwards (fstp st(0)). Previous lines: commit d1a538c5.
+    // The length is a value of its own: the original divides by st(1) and pops it afterwards (fstp st(0)).
     float length = Length3(r - q);
     float sc = 150.0f / length;
     r = q + sc * d;
@@ -300,18 +289,15 @@ void Sky::Update(RenderDevice* device, Camera* camera, DrawContext* world, float
         // tx stays on the x87 stack across cos/sin, so it is a double.
         // fakematch: 2026-12-25 (iteration 361, untagged until now): a double only for the bytes; as a float 403 bytes differ.
         double tx = s * prev;
-        // 2026-12-17 (iteration 257 merge): reusing v for the y half-extent (`v = y * s`, A.y/B.y reading v) gives the original's
-        // loop frame (55 -> 41 before the renames) but was NOT merged: a variable reused for a second meaning only for bytes is
-        // steering (as iteration 143's `s *= y`), allowed only once the function goes exact. Variant kept in NOTES iteration 257.
         // fakematch: 2026-12-23 (iteration 329): v holds the y half extent from here on (was `float ty = y * s;`). One variable for both values has
-        // the references that put it in the original's slot [ebp+0x10], with y at +0x14 and cs at -0x14. Previous lines: commit d1a538c5.
+        // the references that put it in the original's slot [ebp+0x10], with y at +0x14 and cs at -0x14.
         v = y * s;
         Vec2 P;
         P.x = corner.x * l->params[SkyParams::Parallax] + half.x;
         P.y = corner.y * l->params[SkyParams::Parallax] + half.y;
         float ang = phase * l->params[SkyParams::RotationGain];
         // fakematch: 2026-12-23 (iteration 329): (float)cos beside sinf (was cosf): one entry fewer in the scheduling window of the four quad
-        // corners. cosf / sinf leaves 10 differing lines, (float)cos / (float)sin 14. Previous lines: commit d1a538c5.
+        // corners. cosf / sinf leaves 10 differing lines, (float)cos / (float)sin 14.
         float cs = (float)cos(ang);
         float sn = sinf(ang);
         Vec2 A, B;
@@ -341,5 +327,5 @@ extern const float kEight = 8.0f;  // 0x4e2048
 
 // FUNCTION: RALLYTROPHY 0x476490
 // SYMBOL: ??HVec2@@QBE?AV0@ABV0@@Z
-// 2026-12-24 (iteration 344): an inline member of include/vec2.h, never expanded (it returns or takes a class with a destructor by value, which VC6 does not
-// inline under /GX): emitted behind the ctype guard of this unit, the first that calls it. Previous lines: commit ae1c7ca7 (src/unk_476490.cpp).
+// An inline member of include/vec2.h, never expanded (it returns or takes a class with a destructor by value, which VC6 does not inline under /GX):
+// emitted behind the ctype guard of this unit, the first that calls it.

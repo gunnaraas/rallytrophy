@@ -3,11 +3,10 @@
  * analysis/range-4266c0.md module 3. Include after race.h, rallytrophy.h and menu_screen.h (MenuScreen,
  * MenuLabel, Game). Member layout from the constructor/destructor and their unwind tables (FuncInfo 0x4e7090,
  * 0x4e70f8: state 1 = title, states 2-9 = the eight label arrays). */
-// Formerly include/unk_4295c0.h.
 #ifndef GRAPHICS_MENU_H
 #define GRAPHICS_MENU_H
 
-// 2026-12-24 (iteration 348): was MenuScreen2A8 (data/menu/graphicsmenu.ini). Previous lines: commit 136fa465.
+// data/menu/graphicsmenu.ini.
 class GraphicsMenu : public MenuScreen {
 public:
     GraphicsMenu();                   // 0x4295f0

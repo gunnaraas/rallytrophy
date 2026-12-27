@@ -13,8 +13,6 @@ typedef char SceneNodeSizeCheck[sizeof(SceneNode) == 0x124 ? 1 : -1];
 
 extern int g_drawStamp;  // 0x502470
 
-// 2026-12-24 (iteration 343): SceneStringView was the name itself (plain assignment is exact). Previous lines: commit 8124cf5a.
-
 // Both work on a sub-object through its address, as the constructor's stores show (offsets of `position`, the matrices and the bounds alias).
 static inline void SetZero(Vec3& v)
 {
@@ -29,10 +27,7 @@ static inline void ClearValid(SceneBounds& bounds) // bits 0 and 1: sphere and b
 // FUNCTION: RALLYTROPHY 0x4b2830
 // original: FUN_004b2830
 // Evidence: ev_10517f3127cb2180a7660aaf933f4be1b46ec86260f54c5ed748a4e00f32acbc
-// Member layout follows the five EH unwind states. Volatile stores preserve
-// the observed initialization order; ordinary stores retain VC6 scheduling
-// of the identity constant and bounds-flag mask. 0x3f800000 is float 1.0.
-// 2026-12-24 (iteration 341): written with the members (was raw offsets through volatile pointers). Previous lines: commit a8c87605.
+// Member layout follows the five EH unwind states.
 SceneNode::SceneNode()
 {
     type = 0;
@@ -134,8 +129,6 @@ void SceneNode::UpdateWorldTransforms(Camera* view)  // 0x4
     UpdateSceneWorldTransforms(this, view);
 }
 
-// 2026-12-25 (iteration 350): the view is the Camera (SceneViewBasis, a view of its `basis`, is retired). Previous lines: commit 136fa465.
-
 // FUNCTION: RALLYTROPHY 0x4b2c30
 // original: FUN_004b2c30
 void __cdecl UpdateSceneWorldTransforms(SceneNode* root, Camera* view)
@@ -220,12 +213,11 @@ void SceneNode::AppendToSphere(SceneSphere* sphere)  // 0x10
 
 // FUNCTION: RALLYTROPHY 0x4b3000
 // original: FUN_004b3000
-// 2026-12-15 (iteration 215): was `void SceneNode::Slot5(void* renderer, void* view)`; now the typed render hook.
 void SceneNode::Render(RenderDevice* device, Camera* camera)
 {
 }
 
-// 2026-12-24 (iteration 344): out of line, because the linker folded it with the out-of-line DebugOverlay::DrawDebugText (0x4031e0, which holds the
+// Out of line, because the linker folded it with the out-of-line DebugOverlay::DrawDebugText (0x4031e0, which holds the
 // marker): LINK 6 never merges an inline body with an out-of-line one. The vtables name 0x4031e0 in slot 6.
 void SceneNode::Draw(RenderDevice* device, Camera* camera, DrawQueue* queue)
 {
@@ -246,29 +238,24 @@ int SceneNode::IsCurrent()
     return stamp == g_drawStamp;
 }
 
-// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
+// Empty or one-line members the linker folded with an identical function of another class.
 void SceneNode::UpdateBoundsFromMesh() {}
 int SceneNode::CheckTriangles() { return 1; }
 
-
-// 2026-12-24 (units): from here on the former src/unk_4b3050.cpp, the same object of the original (no ctype guard between them).
-// 2026-12-14 (iteration 173): SpecialsMask is in the segment 0x4b2821..0x4b3460 (pair 0x4b3440) of scene_object.cpp, i.e. probably that TU; kept apart because merging
-// clashes with scene_object.h's DrawContext view (class redefinition via unk_4b7a40.h). The sweep code 0x4b3470.. (pair 0x4b44a0) is unk_4b3470.cpp.
+// From here on also the same object of the original (no ctype guard between them).
 
 static inline int FloatBits(const float& f) { return *(const int*)&f; } // same helper as triangle_math.cpp
-// 2026-12-25 (iteration 361): plain inline, __forceinline was not needed. Previous lines: commit a957b479.
 static inline float Row(const Vec3& d, const float* m) { return d.x * m[0] + d.y * m[1] + d.z * m[2]; }
 // FUNCTION: RALLYTROPHY 0x4b3050
-// Why it matches (2026-12-09, iteration 118, rung 3b): VC6 ranks register candidates by their reference counts before it merges
+// Why it matches: VC6 ranks register candidates by their reference counts before it merges
 // identical tails. The original's mask is the one that loses (stack slot, `or [esp+0x10],edi`), `end` takes ebx and node->id is hoisted
-// into ebp; the old source had six `mask |= bit` statements (the flag-4 loop's case 1 is merged into the inner-sphere one only later), so mask won
+// into ebp; with six `mask |= bit` statements (the flag-4 loop's case 1 is merged into the inner-sphere one only later) mask wins
 // ebx. Five statements flip the choice. Three fakematch pieces get there with the original's code layout: (1) `end` is not a local, the loop
 // condition reads ctx->specials.m_end (a CSE'd temp that outranks mask); (2) in the flag-4 loop kind 1 jumps into the inner-sphere
 // `mask |= bit` (goto hit; d/distSq/reach declared above so the jump skips no initialiser); (3) the dispatch is `k = kind - 1; if (k == 0)
 // goto hit; switch (k) { case 1: }`, which gives the original's dec/je/dec/jne (a switch on kind with `case 1: goto hit` instead makes VC6 merge the
 // inner-sphere and cone `or` blocks, one `or` short).
 // History: analysis/history/unk_4b3050.md
-// 2026-12-24 (iteration 348): was the free __fastcall LightMask(SceneNode*). Previous form: commit 2a3bc3cb.
 unsigned int SceneNode::LightMask()
 {
     DrawContext* ctx = g_drawContext;

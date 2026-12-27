@@ -1,13 +1,9 @@
 #ifndef VEC2_H
 #define VEC2_H
 
-// 2026-12-19 (iteration 275): Vec2 moved here from include/unk_481390.h (included there, where it was), so the mouse input
-// (src/input_mouse.cpp) can define its cursor without the race-mode header.
 // A 2D point with empty out-of-line constructor/destructor (arrays of it
 // go through the EH vector constructor iterator; ctor folds to 0x490ad0,
 // dtor to 0x402c90).
-// A 3D point with empty out-of-line constructor/destructor (arrays of it go
-// through the EH vector constructor iterator, like Vec2).
 
 class Vec2 {
 public:

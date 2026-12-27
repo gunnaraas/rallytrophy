@@ -1,5 +1,4 @@
 // SpringFollower (0x46d720-0x46d7f8, stub 0x46d800). Map: analysis/range-46a8a0.md section 5.
-// Formerly src/unk_46d720.cpp.
 #include "race.h"
 #include "net_session.h"
 #include "rallytrophy.h"

@@ -1,10 +1,5 @@
-// 2026-12-14 (iteration 173): Sample::~Sample 0x49b5f0 is an implicit COMDAT placed after the pair 0x49b5c0; not split.
+// Sample::~Sample 0x49b5f0 is an implicit COMDAT placed after the pair 0x49b5c0.
 // SoundSystem (0x4982c0-0x49b630): Miles Sound System wrapper.
-// 2026-12-14: one TU with the former sound_ctor/_generated/_load_sample/_play/_play3d/_queue_speech/_release_sample/_update
-// files: their functions interleave with this file's in the original's address order (0x498360..0x49b5f0, all of
-// them). sound_dtor.cpp (0x4985b0, 0x49ada0, 0x49b000) stays apart: it needs the SOUND_DEVICELIST_TWIN layout of sound.h.
-// 2026-12-14 (later): sound_dtor.cpp merged too (0x498650, 0x4985b0, 0x49ada0, 0x49b000); the twin layout is gone, sound.h's DeviceList
-// (vector<DeviceInfo> with a derived destructor body) keeps ~vector's _Destroy out of line for every function.
 #include "rallytrophy.h"
 #include <math.h>
 #include "sound_transform.h"
@@ -13,11 +8,10 @@
 // SoundSystem::LoadSample (0x498ec0): Miles Sound System wrapper.
 #include "debug_log.h"
 
-// 2026-12-25 (iteration 350): private to this file; were in include/sound.h. Previous lines: commit 136fa465.
 extern int g_audibleSourceCount;     // number of sources in DAT_00569e74 [0x569e70]
 extern SoundSource* g_audibleSources[]; // audible 3D sources sorted by priority [0x569e74]
 
-// 2026-12-24 (iteration 345): an array: it lies in front of the table, while the literals of this file follow it.
+// An array: it lies in front of the table, while the literals of this file follow it.
 static char s_noSound[] = "No Sound";  // 0x50031c
 char* g_speechFiles[68] = {   // 0x500328
     "data/speech/left1_eng.wav",
@@ -99,8 +93,8 @@ int g_speakerTypes[4] = {   // 0x500478: Miles speaker type per Settings::speake
     2, // AIL_3D_SURROUND
     3, // AIL_3D_4_SPEAKER
 };
-// 2026-12-24 (iteration 345): the definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
-// from the last to the first. Previous lines: commit e4b59d99.
+// The definitions without initialiser are in the original's order: with a precompiled header the compiler
+// lays them out from the last to the first.
 SoundSource* g_audibleSources[1024];  // 0x569e74: audible 3D sources sorted by priority
 int g_audibleSourceCount;  // 0x569e70
 // SoundSystem::~SoundSystem (0x498650): Miles Sound System wrapper destructor.
@@ -111,16 +105,10 @@ int g_audibleSourceCount;  // 0x569e70
 // SoundSystem::QueueSpeech (0x49a680): Miles Sound System wrapper.
 // Compiler-generated helper entries identified in the Sound module.
 
-// Element access of the listener matrix (row, column); the vector has its own operator[] (2026-12-25, iteration 355).
+// Element access of the listener matrix (row, column); the vector has its own operator[].
 static inline float& At(SceneTransform& m, int r, int c) { return m.m[r * 4 + c]; }
 
 int ComparePriority(const void* a, const void* b); // 0x498360 (sound.cpp), qsort comparator, descending priority
-
-// 2026-12-25 (iteration 350): the points in listener space of Update are RawVec3 (Point3 was a second declaration of it). Previous lines: commit 136fa465.
-// LEAD (2026-12-25, iteration 350): Vector3, as in Play3D and Update3D: no EH frame either, but its destructor is one more inline site per loop: the last NegatedDot
-// of InvertRigid is a call then (4 bytes short); with two sites less in the loops the function is 92 bytes too long.
-
-// 2026-12-25 (iteration 355): they are Vec3 now: with NegatedDot __forceinline their destructors cost it nothing. Previous lines: commit de751bd2.
 
 // Negated dot product of a rotation row and the translation row (one translation term of the rigid inverse).
 // fakematch: 2026-12-25 (iteration 361, untagged until now): as plain inline 983 bytes of Update differ.
@@ -131,11 +119,9 @@ static __forceinline float NegatedDot(const float* row, const float* translation
 
 // Inverts a rotation + translation matrix in place (inlined in Update). Each dot product is summed from the
 // z term down (the original's x87 order; one-expression sums are reordered by VC6 whatever their spelling).
-// 2026-12-22 (iteration 306): the dot products go through NegatedDot and both translation writes (here and Update's
-// m_position copy) through a row pointer: 60 -> 6 differing. Previous lines: commit b939dcff.
-// 2026-12-22 (iteration 307): the inverse's translation is written through matrix.m[3][i] and the dot product names the translation
-// first: 6 -> 0 differing. Traced: written through a float* row, m[3][2] shares its alias key (offset 8) with the read of
-// row[2] of x's dot product, and that false edge keeps the store below `fmul [ebx+8]`. Previous lines: commit 75f23497.
+// The dot products go through NegatedDot, and the translation is written through matrix.m[], with the translation named first
+// in the dot product. Written through a float* row, m[3][2] shares its alias key (offset 8) with the read of row[2] of x's dot
+// product, and that false edge keeps the store below `fmul [ebx+8]`.
 static inline void InvertRigid(SceneTransform& matrix)
 {
     float y = NegatedDot(&matrix.m[4], &matrix.m[12]);
@@ -146,10 +132,6 @@ static inline void InvertRigid(SceneTransform& matrix)
     matrix.m[14] = z;
     matrix.Transpose3x3();
 }
-
-// 2026-12-25 (iteration 361): AddTailInline is gone, Update calls List::AddTail (same bytes). Previous lines: commit a957b479.
-
-// 2026-12-25 (iteration 356): the wrapper PopFront (a fakematch) is gone: with std::queue the plain loop gives the original's calls. Previous lines: commit 6ddca828.
 
 // FUNCTION: RALLYTROPHY 0x498360
 // qsort comparator: orders 3D sources by descending priority.
@@ -185,7 +167,6 @@ SoundSystem::SoundSystem()
     m_speechPriority = -1;
     // fakematch: row 0 goes through the At() accessor, position.x through operator[]. A store to an inline accessor's result is a point `mov ecx,esi` (Startup's this) is not
     // hoisted above, and the accessors spend the inline budget that keeps one deque iterator ctor out of line.
-    // 2026-12-25 (iteration 356): with std::queue rows 1-3 and the rest of the position are plain stores (was the helper SetIdentityRows). Previous lines: commit 6ddca828.
     At(m_listener, 0, 1) = At(m_listener, 0, 2) = At(m_listener, 0, 3) = 0.0f;
     At(m_listener, 0, 0) = 1.0f;
     m_position[0] = m_position.y = m_position.z = 0.0f;
@@ -215,7 +196,6 @@ SoundSystem::~SoundSystem()
     Shutdown();
     DeleteCriticalSection(&m_lock);
 }
-
 
 // FUNCTION: RALLYTROPHY 0x498860
 // Starts Miles and lists the 3D providers after a leading "No Sound" entry.
@@ -442,7 +422,6 @@ Sample* SoundSystem::LoadSample(const char* name)
     return sample;
 }
 
-
 // FUNCTION: RALLYTROPHY 0x499340
 // Matches with two fakematch pieces (below): the refs temp decremented through the argument before `result`
 // exists (one more source reference ranks it into edi, as in the original), and m_samples.m_head cached in a
@@ -456,8 +435,8 @@ Sample* SoundSystem::ReleaseSample(Sample* sample)
     if (!sample) {
         return 0;
     }
-    // fakematch (resolved 2026-12-24, iteration 340: an ordinary named count): refs temp read through the argument before `result` exists (VC6 ranks it into edi); the local head
-    // and the expanded Remove below keep the head test in ebp.
+    // refs temp read through the argument before `result` exists (VC6 ranks it into edi); the local head and the expanded
+    // Remove below keep the head test in ebp.
     int refs = --sample->refs;
     Sample* result = sample;
     if (refs <= 0) {
@@ -476,8 +455,7 @@ Sample* SoundSystem::ReleaseSample(Sample* sample)
                 m_voices3D[j].sample = 0;
             }
         }
-        // fakematch (resolved 2026-12-24, iteration 340): ObjectList::Remove itself; the list by reference keeps its head in a register, as in
-        // the original. Previous lines: commit 2e8ec187.
+        // ObjectList::Remove itself; the list by reference keeps its head in a register, as in the original.
         // fakematch: 2026-12-25 (iteration 363, untagged until now): a second name for m_samples; without it 404 bytes instead of 402.
         List<Sample*>& samples = m_samples;
         List<Sample*>::Node* node = samples.Find(sample);
@@ -607,7 +585,6 @@ void SoundSystem::Play(SoundSource* source)
     AIL_start_sample(m_voices[index].handle);
 }
 
-
 // FUNCTION: RALLYTROPHY 0x499720
 void SoundSystem::Stop(SoundSource* source)
 {
@@ -694,7 +671,6 @@ void SoundSystem::Play3D(SoundSource* source)
     voice->active = 1;
     AIL_start_3D_sample((H3DSAMPLE)voice->handle);
 }
-
 
 // FUNCTION: RALLYTROPHY 0x4999c0
 void SoundSystem::Stop3D(SoundSource* source)
@@ -832,8 +808,6 @@ void SoundSystem::RemoveSource(SoundSource* source)
 }
 
 // FUNCTION: RALLYTROPHY 0x499f80
-// 2026-12-22 (iteration 307): exact. The two changes are described above InvertRigid.
-// Previous lines: commit 75f23497.
 // History: analysis/history/sound.md
 void SoundSystem::Update()
 {
@@ -845,14 +819,12 @@ void SoundSystem::Update()
     }
     PlayNextSpeech(1);
     m_view = m_listener;
-    // fakematch (resolved 2026-12-24, iteration 338): the copy is an inline helper, whose stores have those edges. Previous lines: commit 4b5812f9.
-    // Was: 2026-12-22 (iteration 307) the row pointer (InvertRigid writes matrix.m[3][i] directly) gives the store of [2] the alias
-    // edge that keeps the inlined read of m[1][2] below it, as in the original; m_view.m[3][i] here: 128 differing lines.
+    // Copied with the row's operator=: its stores have the alias edges that keep InvertRigid's read of m[1][2] below them, as in
+    // the original (m_view.m[3][i] here: 128 differing lines).
     m_view.position = m_position;
-    // 2026-12-25 (iteration 355): the copy is the row's operator=. Previous lines: commit de751bd2.
     InvertRigid(m_view);
     // fakematch: 2026-12-24 (iteration 343): Remove stays a call here because its budget share is 151 (it needs 152): twelve accessor sites
-    // (Head, Next, Data, Count) follow (one more or less and it is expanded, or NegatedDot is not) and the two unbraced statements below take 2 nodes each. Was a RemoveNode view: commit 8124cf5a.
+    // (Head, Next, Data, Count) follow (one more or less and it is expanded, or NegatedDot is not) and the two unbraced statements below take 2 nodes each.
     m_audible.RemoveAll();
     List<SoundSource*>::Node* node;
     for (node = m_sources3D.Head(); node; node = node->Next()) {
@@ -1040,7 +1012,6 @@ void SoundSystem::ReleaseSpeech(int index)
 // FUNCTION: RALLYTROPHY 0x49a680
 // Exact: m_speechPriority is volatile (include/sound.h), so its final store stays after push_back; the queued sample
 // is a scalar local (the original keeps it in the dead `index` argument slot, no SpeechItem until the push).
-// 2026-12-25 (iteration 356): std::queue and a SpeechItem with a constructor, no steering left. Previous lines: commit 6ddca828.
 // History: analysis/history/sound_queue_speech.md
 // original: T_56b0b0::QueueSpeech
 // Queues speech sample `index`. A lower priority than the queued speech is
@@ -1145,7 +1116,6 @@ void SoundSystem::PlayNextSpeech(int lock)
 // SYMBOL: ??_GNode@?$List@PAUSample@@@@QAEPAXI@Z
 // ObjectList<Sample*>::Node scalar deleting destructor
 
-
 // FUNCTION: RALLYTROPHY 0x49adc0
 // SYMBOL: ?insert@?$vector@UDeviceInfo@@V?$allocator@UDeviceInfo@@@std@@@std@@QAEXPAUDeviceInfo@@IABU3@@Z
 // std::vector<DeviceInfo>::insert(it, n, x)
@@ -1153,7 +1123,6 @@ void SoundSystem::PlayNextSpeech(int lock)
 // FUNCTION: RALLYTROPHY 0x49b000
 // SYMBOL: ?pop_front@?$deque@USpeechItem@@V?$allocator@USpeechItem@@@std@@@std@@QAEXXZ
 // std::deque<SpeechItem>::pop_front
-
 
 // FUNCTION: RALLYTROPHY 0x49b090
 // SYMBOL: ?insert@?$vector@UVoice@@V?$allocator@UVoice@@@std@@@std@@QAEXPAUVoice@@IABU3@@Z
@@ -1181,18 +1150,15 @@ void SoundSystem::PlayNextSpeech(int lock)
 // FUNCTION: RALLYTROPHY 0x49b540
 // SYMBOL: ??0const_iterator@?$deque@USpeechItem@@V?$allocator@USpeechItem@@@std@@@std@@QAE@XZ
 // std::deque<SpeechItem>::const_iterator(), which the SoundSystem constructor calls for m_speechQueue's first iterator.
-// 2026-12-25 (iteration 356): was a stand-in class DequeIterator. Previous lines: commit 6ddca828.
 
 // FUNCTION: RALLYTROPHY 0x49b550
 // SYMBOL: ??0const_iterator@?$deque@USpeechItem@@V?$allocator@USpeechItem@@@std@@@std@@QAE@PAUSpeechItem@@PAPAU3@@Z
 // std::deque<SpeechItem>::const_iterator(ptr, map)
 
-
 // FUNCTION: RALLYTROPHY 0x49b570
 // LEAD (2026-12-25, iteration 358): inline in the class it would stand where the original has it, among the template members, but SoundSystem::Update
 // then expands it (1323 of 1298 bytes); as a member of the former stand-in class with float m[4][4] it stayed a call.
 // original: FUN_0049b570
-// 2026-12-24 (iteration 348): was the free __fastcall Transpose3x3(Matrix&). Previous form: commit 2a3bc3cb.
 void SceneTransform::Transpose3x3()
 {
     float t = m[1];
@@ -1209,8 +1175,6 @@ void SceneTransform::Transpose3x3()
 // FUNCTION: RALLYTROPHY 0x49b5a0
 // SYMBOL: ?_Construct@std@@YAXPAUVoice@@ABU2@@Z
 // std::_Construct<Voice>
-
-
 
 // Compiler-generated functions emitted by this function (STL / implicit members).
 

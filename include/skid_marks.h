@@ -2,7 +2,6 @@
  * object per wheel, 4 embedded in a Car at +0x2748. A ring of 128 (64 at
  * quality 1, 32 at 0) quads. Map: analysis/range-4741a0.md section 2.1.
  * Include after rallytrophy.h, race.h and car_particles.h. */
-// Formerly include/unk_4741a0.h.
 #ifndef SKID_MARKS_H
 #define SKID_MARKS_H
 
@@ -14,12 +13,6 @@ struct SkidSegment {
     SceneVertex v[4];                 // 0x18: a+side, a-side, b-side, b+side
 };
 
-// 2026-12-20 (iteration 283): the frustum is ViewFrustum (include/unk_4ba440.h: Init 0x4ba620, TestBounds 0x4ba9d0, planes
-// FrustumPlane) and the sphere argument the SceneBounds TestBounds takes (the same 0x30 bytes: centre c at 0x18, radius d at 0x24,
-// flags at 0x2c).
-
-// 2026-12-15 (iteration 237): the base is SceneNode (EffectBase was its stand-in): unk8 is SceneNode::id, flags 0xcc is boundsA.flags,
-// the name at 0x114 is SceneNode::name.
 class SkidMarks : public SceneNode {
 public:
     SkidMarks();                       // 0x4741a0 (scalar deleting dtor 0x474460)

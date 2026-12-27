@@ -1,7 +1,6 @@
 /* SlotMenu (0x44ea60-0x450edf): the eight-slot list screen embedded in the Game object at +0x2008. Map:
  * analysis/range-44ea60.md. Include after race.h, rallytrophy.h and menu_screen.h (MenuScreen, MenuLabel,
  * UIRect, Game). */
-// Formerly include/unk_44ea60.h.
 #ifndef SLOT_MENU_H
 #define SLOT_MENU_H
 
@@ -17,7 +16,7 @@ struct SlotRecord {
     int rank;                          // 0x44
     char text[0x20];                   // 0x48: pre-built value text (the first player's name in a slot file header)
     int remaining;                     // 0x68: players that are not in the first group (slot file header)
-    // 2026-12-24 (iteration 340): accessors; the DrawField functions need their inline call sites for the original's std::string calls.
+    // Accessors: the DrawField functions need their inline call sites for the original's std::string calls.
     int GetRally() const { return rally; }
     int GetStage() const { return stage; }
     int GetPlace() const { return place; }
@@ -25,11 +24,8 @@ struct SlotRecord {
 };
 
 // The profile manager at Game+0x2dcc (module 0x44e3e0).
-// 2026-12-15 (iteration 239): SlotStore was a data-less view of SaveGame (include/unk_44d260.h, the object at Game+0x2dcc); its four methods
-// are SaveGame's.
 
 // The hit test takes its point by value; the copy (0x424300) is out of line and the class has no destructor.
-// 2026-12-15 (iteration 227): HitPoint is Pair (0x424300) of include/hud_pair.h.
 #include "hud_pair.h"
 
 // The slot screen (0x4f4 bytes; vtable 0x4e1a4c).
@@ -46,7 +42,6 @@ public:
     void DrawField(int slot);          // 0x44fd30
     void RefreshSlots();               // 0x450920
     void DrawCaret(RenderDevice* device, float x, float y, Color color); // 0x450a70 (never reads this)
-// 2026-12-15 (iteration 227): HitTest is MenuScreen::HitTest (0x438f90, include/unk_450ee0.h); the screen declaration was a phantom.
 
     MenuLabel labels[10];              // 0x20: title (0x170), back (0x18), eight slot names
     SlotRecord records[8];             // 0x188: stride 0x6c

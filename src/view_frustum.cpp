@@ -1,6 +1,4 @@
-// 2026-12-14 (TU split, iteration 172): the merged unk_4ba440.cpp held five original TUs, cut at the ctype<wchar_t>::id pairs 0x4ba5c0, 0x4baf10,
-// 0x4bb100, 0x4bb140 (tools/tu/boundary_map.py). This file: 0x4ba5f0..0x4bad30 (pair 0x4baf10): the ShadowObject destructor (COMDAT-able virtual dtor, linker-placed here) and the view frustum.
-// Formerly src/unk_4ba5f0.cpp.
+// The view frustum (0x4ba620..0x4bad30; ctype<wchar_t>::id initialiser pair 0x4baf10).
 #include <string>
 #include "light.h"
 #include "view_frustum.h"
@@ -10,8 +8,6 @@
 
 #include "frustum_x87.h"
 
-// 2026-12-24 (iteration 348): 0x4ba5f0 and 0x4ba600, the destructors of the lights, belong to light.cpp. Previous lines: commit 136fa465.
-
 // LEAD (2026-12-25, iteration 355): as a Vec3 with its own Length() ViewFrustum::Init is 15 of 523 bytes off (the order of the sum).
 struct FrW { float x, y, z; FrW(float a, float b, float c) { x = a; y = b; z = c; }
     void operator*=(float s) { x *= s; y *= s; z *= s; }
@@ -20,7 +16,6 @@ struct FrW { float x, y, z; FrW(float a, float b, float c) { x = a; y = b; z = c
 // FUNCTION: RALLYTROPHY 0x4ba620
 // FrW (ctor z=1.0f, inline operator*=, Len() = y*y + z*z, then + x*x), then f = sqrt(w.Len()); radius = f.
 // History: analysis/history/light.md
-// 2026-12-20 (iteration 283): the planes are FrustumPlane (normal, d) and the device the RenderDevice (SetupFrustum 0xd0, GetMatrixB 0xe8).
 void ViewFrustum::Init(RenderDevice* device)
 {
     // fakematch: 2026-12-25 (iteration 361, untagged until now): a second name for this, used for the camera only; without it 525 bytes instead of 523.
@@ -30,7 +25,6 @@ void ViewFrustum::Init(RenderDevice* device)
     for (int i = 0; i < 6; i++) {
         Vec3 t = planes[i].normal * planes[i].d;
         XformSelf(&t.x, &t.x, self->camera);
-        // 2026-12-25 (iteration 361): an unused local is gone, same bytes. Previous lines: commit a957b479.
         FrustumPlane* T = &worldPlanes[i];
         Rot(&worldPlanes[i].normal.x, &planes[i].normal.x, self->camera);
         float q = t.y * T->normal.y;
@@ -50,9 +44,8 @@ void ViewFrustum::Init(RenderDevice* device)
     radius = f;
 }
 
-// A vector with an empty destructor and the out-of-line operator- (0x414330): the live copy gives the original its EH frame.
-// 2026-12-25 (iteration 355): FrVec was the Vec3. Previous lines: commit de751bd2.
-// 2026-12-15 (iteration 230): FrVec::operator- retired (it was 0x414330, Vec3::operator-); TestSphereMargin uses `Vec3 pt(b->c); ... Vec3 dv = pt - *(const Vec3*)(cam + 12);`, exact (a three-float Vec3 constructor for pt is 19 bytes off).
+// TestSphereMargin: `Vec3 pt(b->c); ... Vec3 dv = pt - *(const Vec3*)(cam + 12);` is exact (a three-float Vec3 constructor
+// for pt is 19 bytes off); the live copy of the operator- (0x414330) result gives the original its EH frame.
 
 // FUNCTION: RALLYTROPHY 0x4ba830
 int ViewFrustum::TestSphere(const SceneBounds* b, const float* m)
@@ -75,7 +68,6 @@ int ViewFrustum::TestSphere(const SceneBounds* b, const float* m)
         if (*(int*)&f > *(int*)&fs)
             return 0;
         int i = 0;
-        // 2026-12-20 (iteration 283): typed planes (previous line `const float* p = &tplanes[8] + 1;`: commit 6fad110).
         const float* p = &worldPlanes[2].normal.y;
         for (; i < 4; i++, p += 4) {
             if (pt.z * p[1] + pt.x * p[-1] + pt.y * p[0] + b->radius < p[2])
@@ -117,7 +109,6 @@ int ViewFrustum::TestBounds(const SceneBounds* b)
         if (*(int*)&f > *(int*)&fs)
             return 0;
         int i = 0;
-        // 2026-12-20 (iteration 283): typed planes (previous line `const float* p = &tplanes[8] + 1;`: commit 6fad110).
         const float* p = &worldPlanes[2].normal.y;
         for (; i < 4; i++, p += 4) {
             float t = p[-1] * b->center.x;
@@ -130,12 +121,10 @@ int ViewFrustum::TestBounds(const SceneBounds* b)
     }
     if (b->flags & 2) {
         int i = 0;
-        // 2026-12-20 (iteration 283): typed planes (previous line `const int* e = (const int*)((const char*)this + 0xe8);`: commit 6fad110).
         const int* e = &cornerIndex[6];
-        // 2026-12-20 (iteration 283): typed planes (previous line `const float* p = (const float*)((const char*)this + 100);`: commit 6fad110).
         const float* p = &worldPlanes[0].normal.y;
         for (; i < 6; i++, e++, p += 4) {
-            // 2026-12-24 (iteration 341): the box corner farthest along the plane's normal (was three volatile reads). Previous lines: commit a8c87605.
+            // The box corner farthest along the plane's normal.
             Vec3 corner;
             corner.x = bf[e[-6]];
             corner.y = bf[e[0]];
@@ -148,20 +137,16 @@ int ViewFrustum::TestBounds(const SceneBounds* b)
     return 1;
 }
 
-// 2026-12-25 (iteration 361): PlaneDot is gone, nothing called it (same bytes). Previous lines: commit a957b479.
-
 // FUNCTION: RALLYTROPHY 0x4bab80
 int ViewFrustum::TestTreeBounds(const SceneBounds* b)
 {
     const float* bf = (const float*)b;
     if (b->flags & 2) {
         int i = 0;
-        // 2026-12-20 (iteration 283): typed planes (previous line `const int* e = (const int*)((const char*)this + 0xe8);`: commit 6fad110).
         const int* e = &cornerIndex[6];
-        // 2026-12-20 (iteration 283): typed planes (previous line `const float* p = (const float*)((const char*)this + 100);`: commit 6fad110).
         const float* p = &worldPlanes[0].normal.y;
         for (; i < 6; i++, e++, p += 4) {
-            // 2026-12-24 (iteration 341): the box corner farthest along the plane's normal (was three volatile reads). Previous lines: commit a8c87605.
+            // The box corner farthest along the plane's normal.
             Vec3 corner;
             corner.x = bf[e[-6]];
             corner.y = bf[e[0]];
@@ -193,7 +178,6 @@ int ViewFrustum::TestTreeBounds(const SceneBounds* b)
         if (*(int*)&f > *(int*)&fs)
             return 0;
         int i = 0;
-        // 2026-12-20 (iteration 283): typed planes (previous line `const float* p = &tplanes[8] + 1;`: commit 6fad110).
         const float* p = &worldPlanes[2].normal.y;
         for (; i < 4; i++, p += 4) {
             { float t = b->center.z * p[1]; t = b->center.x * p[-1] + t; if (t + b->center.y * p[0] + b->radius < p[2]) return 0; }
@@ -203,10 +187,10 @@ int ViewFrustum::TestTreeBounds(const SceneBounds* b)
 }
 
 // FUNCTION: RALLYTROPHY 0x4bad30
-// 2026-12-20 (iteration 282): the `*(const Vec3*)(cam + 12)` row is left: cam is the frustum's camera matrix from the device
-// (FrustumDevice::GetCameraMatrix, slot 0xe8 = RenderDevice::GetMatrixB, `const float*` in rallytrophy.h; its owner is not decompiled),
-// not a SceneTransform member, so SceneTransform::Row would need a float* -> SceneTransform* cast. Retype camera only with evidence of the
-// device's matrix type (the Vec3::operator- 0x414330 call taking cam + 0x30 by reference says the row is a Vec3-like object).
+// The `*(const Vec3*)(cam + 12)` row is left: cam is the frustum's camera matrix from the device (slot 0xe8 =
+// RenderDevice::GetMatrixB, `const float*` in rallytrophy.h; its owner is not decompiled), not a SceneTransform member, so
+// SceneTransform::Row would need a float* -> SceneTransform* cast. Retype camera only with evidence of the device's matrix
+// type (the Vec3::operator- 0x414330 call taking cam + 0x30 by reference says the row is a Vec3-like object).
 int ViewFrustum::TestSphereMargin(const SceneBounds* b, const float* m, float margin)
 {
     if (b->flags & 1) {
@@ -227,7 +211,6 @@ int ViewFrustum::TestSphereMargin(const SceneBounds* b, const float* m, float ma
             if (f > rr + farD)
                 return 0;
             int i = 0;
-            // 2026-12-20 (iteration 283): typed planes (previous line `const float* p = &tplanes[8] + 1;`: commit 6fad110).
             const float* p = &worldPlanes[2].normal.y;
             for (; i < 4; i++, p += 4) {
                 if (pt.y * p[0] + pt.x * p[-1] + pt.z * p[1] + rr < p[2])

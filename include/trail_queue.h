@@ -1,38 +1,35 @@
 /* Sprite trail queue (0x40b560-0x40b600, 0xa8 bytes, W7_Queue in car_physics.cpp) and a five-vector holder (0x40b8d0-0x40c0d0). */
-// Formerly include/unk_40b560.h.
 #ifndef TRAIL_QUEUE_H
 #define TRAIL_QUEUE_H
 #include <vector>
 #include <string.h>
 #include "vec2.h"
-#include "color.h"                   // 2026-12-19 (iteration 277): TrailQueue::color
+#include "color.h"                   // TrailQueue::color
 
 class TrailQueue {
 public:
     TrailQueue();                      // 0x40b4e0
-    // 2026-12-24 (iteration 344): written out: it stands behind the ctype guard of src/unk_45e480.cpp, where VC6 puts explicit inline members.
+    // Written out: it stands behind the ctype guard of src/car.cpp, where VC6 puts explicit inline members.
     ~TrailQueue() {}                   // 0x4649f0
     void Clear();                      // 0x40b560
     void Push(int corner, int time);   // 0x40b580
     void Draw(int now);                // 0x40b600
     Color color[4];                    // 0x00: alpha is the top byte (Color::a)
-    // 2026-12-24 (iteration 336): Vec2 (the constructor builds 16 eight-byte elements). Previous lines: commit f36ec135.
     Vec2 quad[4][4];                   // 0x10: the four corners of each slot
     int time[4];                       // 0x90
     char used[4];                      // 0xa0
     int head;                          // 0xa4
 };
 
-// 2026-12-24 (iteration 348): was TimedEntry (an entry of these lists with its distance). Previous lines: commit 136fa465.
+// One entry of the lists below with its distance.
 struct NearbyEntry {
     int entry;
     float distance;
 };
 
-// 2026-12-24 (iteration 341): GrowArray was the DrawContext (its `roots`, an Array<SceneNode*> at +0x124). Previous lines: commit 14e29c31.
 class DrawContext;
 
-// 2026-12-24 (iteration 348): was TimedLists (the things near a grid cell (Stage::FillCells); nothing in it is a time). Previous lines: commit 136fa465.
+// The things near a grid cell (Stage::FillCells).
 class NearbyLists {
 public:
     NearbyLists();                      // 0x40b8d0

@@ -1,10 +1,10 @@
 #include <string>
-// Formerly src/unk_43a390.cpp.
 #include "race.h"
 #include "net_session.h"
 #include "rallytrophy.h"
-// 2026-12-24 (iteration 343): these three are TextColors::title / item / selected (include/text_colors.h). LobbyScreen::Draw stands on the limit of
-// VC6's inline budget: read as `.value` of the class members its caller size is 2629 instead of 2623 nodes and one _Eos is expanded too many.
+// These three are TextColors::title / item / selected (include/text_colors.h). LobbyScreen::Draw stands on the limit of
+// VC6's inline budget: read as `.value` of the class members its caller size is 2629 instead of 2623 nodes and one _Eos
+// is expanded too many.
 extern DWORD g_menuTitleColor, g_menuItemColor, g_menuSelectedColor;  // 0x508bfc, 0x508c04, 0x508c0c
 #include "menu_screen.h"
 #include "lobby_screen.h"
@@ -25,7 +25,7 @@ extern DWORD g_menuTitleColor, g_menuItemColor, g_menuSelectedColor;  // 0x508bf
 #include "mouse_cursor.h"
 
 // The layout of this menu, as in src/game_settings_menu.cpp; nothing reads the sum, in the original either.
-// 2026-12-24 (iteration 345): the constants of this file in the order the original has them in .rdata (0x4e1740..0x4e1764). Previous lines: commit e4b59d99.
+// The constants of this file, in the order of the original's .rdata (0x4e1740..0x4e1764).
 static const float kTitleX = 54.0f;  // 0x4e1740
 static const float kTitleY = 142.0f;  // 0x4e1744
 static const float kFirstRowY = 262.0f;  // 0x4e1748
@@ -46,27 +46,6 @@ static float s_toggleX = kListWidth - kToggleWidth + kListX; // 0x508c10
 // ---- Group C1 ----
 
 
-// ---- from group draft Z6 ----
-// 2026-12-15 (iteration 203): Z6_Game is gone: Game::ConfirmExit (include/unk_4303e0.h).
-// class Z6_Game : public MenuGame {
-// public:
-//     int ConfirmExit(MenuScreen* screen);
-// };
-// 2026-12-24 (iteration 343): Z6_Mouse is retired (nothing uses it; it was a partial copy of Vec2). Previous lines: commit 8124cf5a.
-// 2026-12-24 (iteration 345): Z6_GameData was the Game (its car selection screen: carSel, list, automaticGears). Previous lines: commit 21096e23.
-// 2026-12-15 (iteration 203): Z6_MenuView is gone: Game::menu (0x2df4).
-// struct Z6_MenuView {
-//     BYTE unk0[0x2df4];
-//     MenuManager menu;                  // 0x2df4
-// };
-// #define Z6_MENU ((Z6_MenuView*)DAT_0056b0c8)
-
-
-// ---- from group draft Z7 ----
-
-// ---- from group draft Z8 ----
-// 2026-12-19 (iteration 273): C4_Icon was a view of SpriteCell (include/unk_43d770.h; LobbyScreen::Draw reads Game::playerName.cells).
-
 int g_rallyOptionTextIds[4] = {53, 54, 55, 56};             // text ids by m_rallyInfo[3] [0x4f8d14]
 int g_ghostModeTextIds[2] = {2, 1};             // by m_ghostMode [0x4f8d24]
 int g_damageTextIds[2] = {2, 1};             // by m_damage [0x4f8d2c]
@@ -80,12 +59,11 @@ const char* g_kickoutTexts[7] = {   // 0x4f8d44
     "2.5s",
     "3.0s",
 };
-// ": " (": ", 0x4f75c8) and " " (" ", 0x4f2e40) are pooled string literals in the original: written as the literals (iteration 188).
-// 2026-12-23 (iteration 321): the std::string stand-ins below are gone: LobbyScreen::Draw uses std::string itself, and VC6 then makes the
+// ": " (": ", 0x4f75c8) and " " (" ", 0x4f2e40) are pooled string literals in the original: written as the literals.
+// LobbyScreen::Draw uses std::string itself, which gives the
 // original's inline / call choice at every row.
 
 // FUNCTION: RALLYTROPHY 0x43a3c0
-// 2026-12-19 (iteration 273): Screen1378 is LobbyScreen (Game::lobby, the network lobby) (previous line `Screen1378::Screen1378()`: commit bf7c959).
 LobbyScreen::LobbyScreen()
 {
     networkBox1 = 0;
@@ -96,11 +74,10 @@ LobbyScreen::LobbyScreen()
 
 // FUNCTION: RALLYTROPHY 0x43a420
 // SYMBOL: ??_GScreen1378@@UAEPAXI@Z
-// 2026-12-19 (iteration 273): Screen1378 is LobbyScreen; the symbol is now
+// Screen1378 is LobbyScreen; the symbol is now
 // SYMBOL: ??_GLobbyScreen@@UAEPAXI@Z
 
 // FUNCTION: RALLYTROPHY 0x43a440
-// 2026-12-19 (iteration 273): Screen1378 is LobbyScreen (Game::lobby, the network lobby) (previous line `Screen1378::~Screen1378()`: commit bf7c959).
 LobbyScreen::~LobbyScreen()
 {
     Release();
@@ -120,7 +97,6 @@ static inline void SetFour(float* v, float f)
 // copies,
 // so each sprite's stores keep source order; the colours go through an inline four-store helper.
 // History: analysis/history/lobby_screen.md
-// 2026-12-19 (iteration 273): Screen1378 is LobbyScreen (Game::lobby, the network lobby) (previous line `void Screen1378::Setup(MenuGame* game)`: commit bf7c959).
 void LobbyScreen::Setup(Game* game)
 {
     if (m_state) {
@@ -150,7 +126,6 @@ void LobbyScreen::Setup(Game* game)
 }
 
 // FUNCTION: RALLYTROPHY 0x43a640
-// 2026-12-19 (iteration 273): Screen1378 is LobbyScreen (Game::lobby, the network lobby) (previous line `void Screen1378::Release()`: commit bf7c959).
 void LobbyScreen::Release()
 {
     if (!m_state) {
@@ -172,7 +147,6 @@ void LobbyScreen::Release()
 
 // FUNCTION: RALLYTROPHY 0x43a6b0
 // Entry dispatch is reconstructed; modal frame body is implemented by the parallel group.
-// 2026-12-19 (iteration 273): Screen1378 is LobbyScreen (Game::lobby, the network lobby) (previous line `int Screen1378::Open(MenuGame* game, NetRace* net)`: commit bf7c959).
 int LobbyScreen::Open(Game* game, NetRace* net)
 {
     Setup(game);
@@ -183,11 +157,9 @@ int LobbyScreen::Open(Game* game, NetRace* net)
 
 // FUNCTION: RALLYTROPHY 0x43a6e0
 // original: FUN_0043a6e0 (Screen1378::Frame: modal loop; returns -1 (back), 1 or 2)
-// Screen1378::Frame: modal loop; returns -1 (back), 1 or 2.
 // Set unk2c = 1 in each arm of the click-on-Start branch (no shared `goto skip`): the extra `this` use keeps this
 // in esi, zero in edi.
 // History: analysis/history/lobby_screen.md
-// 2026-12-19 (iteration 273): Screen1378 is LobbyScreen (Game::lobby, the network lobby) (previous line `int Screen1378::Frame()`: commit bf7c959).
 int LobbyScreen::Frame()
 {
     int wait = 0;
@@ -261,7 +233,6 @@ int LobbyScreen::Frame()
             switch (m_selected) {
             case 0:
                 if (readySent == 0) {
-                    // 2026-12-15 (iteration 241): was `((Game*)DAT_0056b0c8)->menu.Run((MenuGame*)DAT_0056b0c8, net);` (DAT_0056b0c8 is the Game; the `(Game*)` cast is gone, the argument stays the MenuGame view).
                     g_game->menu.Run((Game*)g_game, net);
                     g_keyboardInput->ClearKeys();
                 }
@@ -330,22 +301,18 @@ int LobbyScreen::Frame()
             m_selected = hit;
         }
         if (g_leftButtonPressed) {
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             if (m_items[2]->Contains(*g_mouseInput->GetPosition())) {
                 m_game->Play(1);
                 if (m_game->ConfirmExit(this)) {
                     quit = 1;
                 }
             }
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             if (m_items[0]->Contains(*g_mouseInput->GetPosition())) {
                 m_game->Play(1);
                 if (readySent == 0) {
-                    // 2026-12-15 (iteration 241): was `((Game*)DAT_0056b0c8)->menu.Run((MenuGame*)DAT_0056b0c8, net);` (DAT_0056b0c8 is the Game; the `(Game*)` cast is gone, the argument stays the MenuGame view).
                     g_game->menu.Run((Game*)g_game, net);
                 }
             }
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             if (m_items[1]->Contains(*g_mouseInput->GetPosition())) {
                 m_game->Play(1);
                 if (readySent == 0) {
@@ -383,7 +350,6 @@ int LobbyScreen::Frame()
 
 // FUNCTION: RALLYTROPHY 0x43ad80
 // w and h are accumulated (w = scale; w *= 512.0f): a single product stores the two scaled sizes in another order.
-// 2026-12-19 (iteration 273): Screen1378 is LobbyScreen (Game::lobby, the network lobby) (previous line `void Screen1378::BuildRects()`: commit bf7c959).
 void LobbyScreen::BuildRects()
 {
     Vec2 uv[4];
@@ -401,7 +367,6 @@ void LobbyScreen::BuildRects()
     pos[2].y = pos[3].y = g_screenScale.y * 256.0f + y;
     white.value = -1;
     g_renderDevice->SetMaterial(networkBox1);
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, white, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, white, 1.0f, 1.0f);
     float w = g_screenScale.x; w *= 512.0f;
     float h = g_screenScale.y; h *= 256.0f;
@@ -412,20 +377,18 @@ void LobbyScreen::BuildRects()
     pos[1].x = pos[2].x = w + x2;
     pos[2].y = pos[3].y = h + y2;
     g_renderDevice->SetMaterial(networkBox2);
-    // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, white, 1.0f, 1.0f);`: commit f85f30c).
     g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, white, 1.0f, 1.0f);
 }
 
 #include "hud_pair.h"
-// 2026-12-23 (iteration 318): Draw's title position, 0x4e1740 / 0x4e1744, directly before LL_Y (0x4e1748), LL_Step and LL_BackY
-// (0x4e1750); Draw loads them from memory with the constant first, as it does LL_BackY for the third button.
+// Draw's title position, 0x4e1740 / 0x4e1744, directly before LL_Y (0x4e1748), LL_Step and LL_BackY (0x4e1750); Draw
+// loads them from memory with the constant first, as it does LL_BackY for the third button.
 #define LL_Margin 20.0f
 #define LL_BackMargin 10.0f
 
 /* FUNCTION: RALLYTROPHY 0x43afa0 */
 // Exact 557-byte match / 34 relocations; 12 calls and 18 float operands audited.
 // Evidence: docs/analysis/lobby-hit-boxes.md.
-// 2026-12-19 (iteration 273): Screen1378 is LobbyScreen (Game::lobby, the network lobby) (previous line `void Screen1378::Layout()`: commit bf7c959).
 void LobbyScreen::Layout()
 {
     Vec2 top, bottom;
@@ -450,26 +413,21 @@ void LobbyScreen::Layout()
     m_items.push_back(r);
 }
 
-// 2026-12-23 (iteration 321): the members LobbyScreen::Draw reads through accessors. A member read through an inlined accessor is a register
-// web of its own and takes no turn of the eax / ecx / edx rotor; the original's scratch registers behind each of these reads show it. They
-// also give the inliner's count of call sites, which decides where std::string's _Eos is expanded (see the comment of Draw).
-// 2026-12-24 (iteration 344): they are members of NetSession, NetRace and Player now (were free functions of this file, eight of them tagged). Previous lines: commit fe3d8011.
+// The members LobbyScreen::Draw reads through accessors. A member read through an inlined accessor is a register web of
+// its own and takes no turn of the eax / ecx / edx rotor; the original's scratch registers behind each of these reads
+// show it. They also count as call sites for the inliner, which decides where std::string's _Eos is expanded (see the
+// comment of Draw).
 // The start button's text id: 0x12f once the start / ready message was sent.
 inline int ReadyText(const LobbyScreen* screen, int before) { return screen->readySent ? 0x12f : before; }
 inline int Selected(const LobbyScreen* screen) { return screen->m_selected; }
 
 // FUNCTION: RALLYTROPHY 0x43b1d0
-// 2026-12-23 (iteration 321): EXACT (4985 / 2422 -> 5003 / 0). Previous lines: commit 2339871e. In the order of the gain:
-// (1) accessors for the session's, net race's, player's and screen's members (above): raw insdiff 728 -> 358 lines;
-// (2) std::string itself instead of the C4_* stand-ins. The inliner's budget is 2 x the caller's nodes, shared among the call sites left, so
-//     the call set (_Eos called or expanded, append called in row 1) depends on both. Replayed with inlsim.py: this many call sites need
-//     2610 to 2623 nodes; the function has 2623 (one more and the cars row's `": "` expands _Eos);
-// (3) the status switch reads GetStatus() into a local before `status = 0` (the original clears esi after the call), joined arm first;
-// (4) ReadyText(): the id is ready before the 1.0 arguments are pushed, so the host / client Print tails no longer merge;
-// (5) the title and button colours through SetColorObj, `selected ? :` as in the exact 0x43df70, m_game read each time (one symbol less:
-//     the operand order of the 24 `lea [ptr + len]` of the string rows follows the symbol numbers).
+// What makes it match: the accessors above, std::string itself, the status switch reading GetStatus() into a local
+// before `status = 0`, ReadyText(), SetColorObj with `selected ? :` for the title and button colours, and m_game read
+// each time. The inliner's budget is 2 x the caller's nodes: this many call sites need 2610 to 2623 nodes and the
+// function has 2623 (one more and the cars row's `": "` expands _Eos).
 // original: FUN_0043b1d0 (vtable slot 3, Draw)
-// 2026-12-19 (iteration 273): named LobbyScreen::Draw (previous line `void Screen1378::Slot3(int noPresent)`: commit bf7c959). Evidence:
+// Evidence that this is the network lobby:
 // - the screen: Game::lobby (Game + 0x1378), opened by the front-end state machine's state 2 = lobby (Game::RunNetworkGame, src/game.cpp:
 //   `lobby.Open(this, &net)`) with the NetRace; Setup loads data/menu/network_box1.tga / network_box2.tga; this function draws the joined
 //   players (snapshot of NetRace::m_players under the session lock: name, car icon, the car's name once the player's state is 2, ping from
@@ -480,8 +438,6 @@ inline int Selected(const LobbyScreen* screen) { return screen->m_selected; }
 //   Game::ConfirmExit draws the current screen under its confirmation box with Draw(1) (the same pattern as its DrawMainMenu(1)); Draw skips
 //   Present only for 1. Most screens draw inside Frame and leave slot 3 as the shared empty 0x4414c0.
 // History: analysis/history/lobby_screen.md
-// 2026-12-24 (iteration 348): the one GetScreenScaleY of the back row (a fakematch of iteration 347) is gone: SetScaleX and SetScaleY one after the other, and
-// uv[0] / uv[2] copied as whole Vec2, give the inline choice of every string row. Previous lines: commit 136fa465.
 void LobbyScreen::Draw(int noPresent)
 {
     WrappedGlyphFont* big = m_game->rankText;
@@ -553,13 +509,11 @@ void LobbyScreen::Draw(int noPresent)
                 pos[0].y = pos[1].y = ly;
                 pos[1].x = pos[2].x = x1 + x0;
                 pos[2].y = pos[3].y = hh + ly;
-                // 2026-12-19 (iteration 277): the RenderDevice (previous line `((RaceDeviceSlots*)DAT_0056b0ac)->DrawQuad((Vec2*)pos, (Vec2*)uv, col, 1.0f, 1.0f);`: commit f85f30c).
                 g_renderDevice->DrawTexturedQuad(pos, uv, col, 1.0f, 1.0f);
                 big->Print(g_renderDevice, colA, ly, e->name, 0, 1.0f, 1.0f);
                 big->Printf(g_renderDevice, colD, ly, "%i", e->ping);
-                // 2026-12-23 (iteration 318): the state text chosen per arm, as in the exact RaceMode::DrawPlayerStatus 0x488690
-                // (`const char* s; if (...) s = GetText(..); else s = GetText(..);`): the original's push id / shared GetText
-                // before the 1.0 arguments. Previous lines: commit 66df2da8.
+                // The state text is chosen per arm, as in the exact RaceMode::DrawPlayerStatus 0x488690: the original
+                // pushes the id and calls GetText once before the 1.0 arguments.
                 const char* state;
                 if (e->state == 2) {
                     big->Print(g_renderDevice, colB, ly, GetText(e->carModel + 0x138), 0, 1.0f, 1.0f);
@@ -637,15 +591,12 @@ void LobbyScreen::Draw(int noPresent)
             }
             break;
         }
-        // 2026-12-22 (iteration 304): one local, updated in place, as in the original (previous lines: commit 9fb7134f).
-        // 2026-12-23 (iteration 321): one expression (raw insdiff 261 -> 129 lines, measured, not traced). Previous lines: commit 2339871e.
         float x = g_screenScale.x * 512.0f - text->GetWidth(status, 0) * 0.5f;
         text->Print(g_renderDevice, x, rowBot, status, 0, 1.0f, 1.0f);
 
         // The three buttons.
         float bx = g_screenScale.x * 54.0f; // original: both read before FUN_00435b60, bx kept for all three rows
         float by = g_screenScale.y * 262.0f;
-        // 2026-12-15 (iteration 241): was `((MenuGame*)DAT_0056b0c8)->DrawMenuFrame(1, 2, 1, 1, 0, -1.0f);` (DAT_0056b0c8 is the Game; the view cast is gone).
         g_game->DrawMenuFrame(1, 2, 1, 1, 0, -1.0f);
         for (int j = 0; j < 3; j++) {
             int selected = (j == Selected(this));
@@ -670,7 +621,6 @@ void LobbyScreen::Draw(int noPresent)
             }
             by += g_screenScale.y * 42.0f;
         }
-        // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
         DrawCursor(*g_mouseInput->GetPosition());
         g_renderDevice->EndScene();
         if (noPresent != 1) {

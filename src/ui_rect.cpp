@@ -1,5 +1,4 @@
 // Shared HUD geometry helpers (0x439080-0x43916f).
-// Formerly src/unk_439080.cpp.
 #include "race.h"
 #include "net_session.h"
 #include "rallytrophy.h"
@@ -18,16 +17,12 @@ Vec2 GetDefaultPoint()
     return FontPen::end;
 }
 
-// The standalone copy of UIRect's constructor (callers elsewhere inline it from include/menu_screen.h), defined on a
-// layout twin so the shared inline definition stays as it is.
-// 2026-12-15 (iteration 227): the layout-twin struct that stood here is A_Rect in include/hud_pair.h (the upper left corner is a Pair).
+// The class's own constructor, out of line as its place between the functions of this file says. The symbols with A_Rect are
+// those under an earlier class name.
 
 // FUNCTION: RALLYTROPHY 0x4390a0
 // SYMBOL: ??0A_Rect@@QAE@UPair@@VHudPoint@@@Z
-// 2026-12-19 (iteration 275): HudPoint is a typedef of Vec2, so the parameter mangles as Vec2 (the line above is the old symbol):
 // SYMBOL: ??0A_Rect@@QAE@UPair@@VVec2@@@Z
-// 2026-12-24 (iteration 343): the class's own constructor, out of line as its place between the functions of this file says; the layout twin A_Rect beside an inline
-// constructor in unk_450ee0.h made two copies of it (tools/link.py --list folds). Previous lines: commit 34835ac4.
 // SYMBOL: ??0UIRect@@QAE@VVec2@@0@Z
 UIRect::UIRect(Vec2 topLeft, Vec2 bottomRight)
 {

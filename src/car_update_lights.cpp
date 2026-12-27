@@ -1,5 +1,4 @@
 // Car::UpdateLights (0x45de90-0x45e44d, stub 0x45e450). Map: analysis/range-459890.md section 4.
-// Formerly src/unk_45de90.cpp.
 #include "car.h"
 #include "race.h"
 #include "net_session.h"
@@ -51,7 +50,6 @@
     __asm fstp dword ptr [eax+4]
 
 // FUNCTION: RALLYTROPHY 0x45de90
-// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 void Car::UpdateLights()
 {
     int i;

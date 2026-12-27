@@ -1,14 +1,13 @@
-// 2026-12-14 (TU split, iteration 172): third TU of the split (0x40b0c0..0x40b600, pair 0x40b8a0): Vec3 scale operator, the dynamically initialised HudVec2 globals (file-statics: only
-// 2026-12-14 (TU split, iteration 172): read in this range) and the trail queue.
-// Formerly src/unk_40b0c0.cpp.
+// TU 0x40b0c0..0x40b600 (pair 0x40b8a0): Vec3 scale operator, the dynamically initialised HudVec2 globals (file-statics: only
+// read in this range) and the trail queue.
 #include <string>
 #include <vector>
 #include <windows.h>
 #include "stage_sign.h"
 #include "race.h"
-#include "net_session.h"                 // 2026-12-15 (iteration 241): before rallytrophy.h, for unk_4303e0.h (the Game)
+#include "net_session.h"                 // before rallytrophy.h, for the Game
 #include "rallytrophy.h"
-// 2026-12-15 (iteration 241): DAT_0056b0c8 is the Game (was the GameView view): the Game class and its remaining prerequisite headers.
+// The Game class and its remaining prerequisite headers.
 #include "menu_screen.h"
 #include "service_menu.h"
 #include "race_options_menu.h"
@@ -39,20 +38,16 @@ static inline int TrailFloatToInt(float value)
 }
 // FUNCTION: RALLYTROPHY 0x40b0c0
 // SYMBOL: ??DScenePoint@@QBE?AU0@M@Z
-// 2026-12-15 (iteration 223): ScenePoint is a typedef of Vec3; the symbol is now
 // SYMBOL: ??DVec3@@QBE?AV0@M@Z
 Vec3 Vec3::operator*(float scale) const
 {
     return Vec3(scale * x, scale * y, scale * z);
 }
 
-// 2026-12-19 (iteration 274): 0x40b0f0 is TriCollector's inline constructor emitted out of line for the dynamic initialiser of the shared
-// query U40A850Pool::Shared (a TriCollector now); its marker moved to src/unk_40a640.cpp, where $E19 references it.
+// 0x40b0f0 is TriCollector's inline constructor emitted out of line for the dynamic initialiser of the shared query
+// SharedTriCollector::Shared; its marker is in src/stage_sign.cpp, where $E19 references it.
 
 // Compiler-generated $E initialiser and atexit registration of this global.
-// File-local view of the Game singleton (DAT_0056b0c8): the pace-note overlay sprite (Game::paceNotes in game.h).
-// 2026-12-15 (iteration 200): the members of the former HudGameView now live in GameView (include/unk_481390.h):
-//     Sprite* paceNotes;                 // 0x139488: data/global/overlay/pacenotes.tga
 static Vec2 g_paceNoteOrigin(512.0f, 100.0f);  // 0x5083d8
 static Vec2 g_paceNoteSize(64.0f, 64.0f);  // 0x5083d0
 
@@ -166,12 +161,11 @@ void TrailQueue::Draw(int now)
             } else {
                 int age = now - t;
                 if (age < 500) {
-                    // 2026-12-24 (iteration 345): the original divides (the constant has its own place in .rdata, 0x4e13b0: VC6 names an unrounded reciprocal differently). Previous lines: commit e4b59d99.
+                    // The original divides (the constant has its own place in .rdata, 0x4e13b0: VC6 names an unrounded reciprocal differently).
                     float scaled = (float)age / 500.0f; // original: (age * 0.002) * 255, VC6 regroups the one-liner
                     scaled = scaled * 255.0f;
                     int a = TrailFloatToInt(scaled);
                     BYTE alpha = (BYTE)a;
-                    // 2026-12-19 (iteration 277): Color::a (previous line `((BYTE*)&color[k])[3] = alpha;`: commit f85f30c).
                     color[k].a = alpha;
                     total += alpha;
                 }
@@ -180,12 +174,10 @@ void TrailQueue::Draw(int now)
                     float scaled = (float)(age - 0x1194) / 500.0f;
                     scaled = scaled * 255.0f;
                     int delta = TrailFloatToInt(scaled);
-                    // 2026-12-19 (iteration 277): Color::a (previous line `((BYTE*)&color[k])[3] = (BYTE)(0xff - delta);`: commit f85f30c).
                     color[k].a = (BYTE)(0xff - delta);
                     total += 0x1fe - (BYTE)(0xff - delta);
                 }
                 else {
-                    // 2026-12-19 (iteration 277): Color::a (previous line `((BYTE*)&color[k])[3] = 0xff;`: commit f85f30c).
                     color[k].a = 0xff;
                     total += 0xff;
                 }
@@ -222,7 +214,6 @@ void TrailQueue::Draw(int now)
         if (used[i]) {
             uv[0].x = uv[3].x = y;
             uv[1].x = uv[2].x = y + h;
-            // 2026-12-19 (iteration 277): the RenderDevice (previous line `DAT_0056b0ac->vf66(uv, (HudPoint*)&quad[i][0], color[i], 1.0f, 1.0f);`: commit f85f30c).
             g_renderDevice->DrawTexturedQuad(uv, (Vec2*)&quad[i][0], color[i], 1.0f, 1.0f);
             y += step;
         }

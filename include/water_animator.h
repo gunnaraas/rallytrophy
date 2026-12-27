@@ -2,12 +2,10 @@
  * through the 32-entry texture table of the Stage and scrolls two texture coordinate layers.
  * Map: analysis/range-46d830.md section 7.
  * Include after rallytrophy.h, race.h, car_particles.h and tex_scroller.h. */
-// Formerly include/unk_46fa80.h.
 #ifndef WATER_ANIMATOR_H
 #define WATER_ANIMATOR_H
 
-// The part of the Stage the animator reads: the texture handle table at +0x884.
-// 2026-12-24 (iteration 343): WaterOwner was the Stage (lakeFrames). Previous lines: commit 8124cf5a.
+// The animator reads the Stage's texture handle table at +0x884 (Stage::lakeFrames).
 class Stage;
 
 class WaterAnimator : public StageAnimator {

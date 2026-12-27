@@ -1,5 +1,4 @@
 // WaterAnimator (0x46fa80-0x46fdbb, vtable 0x4e1fac) and the module end. Map: analysis/range-46d830.md section 7.
-// Formerly src/unk_46fa80.cpp.
 #include "race.h"
 #include "net_session.h"
 #include "rallytrophy.h"
@@ -10,8 +9,6 @@
 #include <math.h>
 #include <stdlib.h>
 
-// 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h; the old comment line follows.
-// Float to int with the x87 default rounding (inline assembler, as in the original).
 #include "float_to_int.h"
 
 // original: FUN_0046fa80
@@ -51,7 +48,6 @@ WaterAnimator::~WaterAnimator()
 // fakematch: 2026-12-25 (iteration 361, untagged until now): the helper is ours and used once; `uv2 = ..` as for uv1 gives 61 differing bytes.
 static inline void CopyV2(Vec2& d, const Vec2& o) { d.x = o.x; d.y = o.y; }
 // FUNCTION: RALLYTROPHY 0x46fc10
-// 2026-12-24 (iteration 341): StageAnimator::stamp is an int. Previous lines: commit a8c87605.
 // Texture goes to the material's second slot (+4); the clock stamp is read as an int into a local; the frame index is
 // masked into its own int; `saved[i]` is indexed and v stepped in the for increment; uv2 assigned field by field
 // (CopyV2).
@@ -63,7 +59,6 @@ void WaterAnimator::Update()
     float t = (float)(g_raceLoopTime & 0xffff);
     int frame = FloatToInt(t * rate * 0.00048828125f) & 31;
     Texture* tex = owner->lakeFrames[frame];
-    // 2026-12-20 (iteration 278): Sprite::texture2 (previous line `*(Texture**)&mesh->material->unk04 = tex;`: commit d3332be).
     mesh->material->texture2 = tex;
     Vec2 d1 = (velocity1 * (float)(g_raceLoopTime & 0xffff)) / 65536.0f;
     Vec2 d2 = (velocity2 * (float)(g_raceLoopTime & 0xffff)) / 65536.0f;
@@ -89,15 +84,15 @@ void WaterAnimator::Update()
 
 // FUNCTION: RALLYTROPHY 0x46fdf0
 // SYMBOL: ??GVec2@@QBE?AV0@ABV0@@Z
-// 2026-12-24 (iteration 344): an inline member of include/vec2.h, never expanded (it returns or takes a class with a destructor by value, which VC6 does not
-// inline under /GX): emitted behind the ctype guard of this unit, the first that calls it. Previous lines: commit ae1c7ca7 (src/unk_46fdf0.cpp).
+// An inline member of include/vec2.h, never expanded (it returns or takes a class with a destructor by value, which VC6 does
+// not inline under /GX): emitted behind the ctype guard of this unit, the first that calls it.
 
 // FUNCTION: RALLYTROPHY 0x46fe20
 // SYMBOL: ??DVec2@@QBE?AV0@M@Z
-// 2026-12-24 (iteration 344): an inline member of include/vec2.h, never expanded (it returns or takes a class with a destructor by value, which VC6 does not
-// inline under /GX): emitted behind the ctype guard of this unit, the first that calls it. Previous lines: commit ae1c7ca7 (src/unk_46fdf0.cpp).
+// An inline member of include/vec2.h, never expanded (it returns or takes a class with a destructor by value, which VC6 does
+// not inline under /GX): emitted behind the ctype guard of this unit, the first that calls it.
 
 // FUNCTION: RALLYTROPHY 0x46fe50
 // SYMBOL: ??KVec2@@QBE?AV0@M@Z
-// 2026-12-24 (iteration 344): an inline member of include/vec2.h, never expanded (it returns or takes a class with a destructor by value, which VC6 does not
-// inline under /GX): emitted behind the ctype guard of this unit, the first that calls it. Previous lines: commit ae1c7ca7 (src/unk_46fdf0.cpp).
+// An inline member of include/vec2.h, never expanded (it returns or takes a class with a destructor by value, which VC6 does
+// not inline under /GX): emitted behind the ctype guard of this unit, the first that calls it.

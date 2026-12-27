@@ -1,5 +1,4 @@
 // MenuScreen2A8 (0x4295c0-0x42c2af): the graphics/detail options screen at MenuManager+0x2a8. Map:
-// Formerly src/unk_4295c0.cpp.
 // analysis/range-4266c0.md module 3; class in include/graphics_menu.h.
 // Work groups: H3a (UIRect setters, lifecycle, Setup, detail apply, Run, module-end stubs; prefix H3a_).
 #include <string>
@@ -14,7 +13,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <vector>
-// 2026-12-16 (iteration 248): MenuGame is Game: the game object's members are read through include/unk_4303e0.h (and its prerequisites).
 #include "service_menu.h"
 #include "slot_menu.h"
 #include "race_options_menu.h"
@@ -31,22 +29,11 @@
 // ---- Group H3a ----
 // UIRect's corner setters (called by GameScreen11A4's layout code 0x4286d0). The points are passed as POD pairs: the
 // original has no EH frame for a by-value HudPoint (empty dtor).
-// 2026-12-24 (iteration 343): H3a_Point is retired (nothing uses it; it was a partial copy of Vec2). Previous lines: commit 8124cf5a.
-// 2026-12-24 (iteration 336): H3a_Rect was the UIRect (include/unk_450ee0.h). Previous lines: commit f36ec135.
 
 
 // ---- from group draft H3b ----
 
 // ---- from group draft H3c ----
-// 2026-12-15 (iteration 203): H3c_Point is HudPointOut in include/hud_prims.h.
-// 2026-12-15 (iteration 203): H3c_Rect is HudRectNew in include/hud_prims.h.
-// A std::string (same layout) whose _Grow (0x402980) and _Eos (0x402960) stay out of line, as in the original.
-// 2026-12-15 (iteration 203): H3c_String is PinnedString in include/hud_prims.h.
-
-// 2026-12-24 (iteration 340): the linker alias of the retired H3c_Point copy constructor is gone. Previous line: commit a8c87605.
-// VC6 vector layout with each call/inline boundary pinned to the target loader.
-// 2026-12-24 (iteration 336): H3c_RectVector is retired: the real std::vector (include/hit_rects.h). Previous lines: commit f36ec135.
-    // Keep the range operation separate, as std::fill is in the original header.
 
 ConfigKey g_graphicsMenuKeys[50] = {   // 0x4f6e18
     { "ViewDistanceText_UpperLeft", CONFIG_VECTOR2 },
@@ -136,7 +123,7 @@ GraphicsMenu::~GraphicsMenu()
 }
 
 // Layout constants the original reads from .rdata as separate objects (literal * scale: fld const; fmul var).
-// 2026-12-24 (iteration 345): the constants of this file in the order the original has them in .rdata (0x4e1594..0x4e15b4). Previous lines: commit e4b59d99.
+// The constants of this file in the order the original has them in .rdata (0x4e1594..0x4e15b4).
 static const float kFirstRowY = 262.0f;      // 0x4e1594
 static const float kRowStep = 42.0f;         // 0x4e1598
 static const float kTextX = 54.0f;        // 0x4e159c
@@ -210,14 +197,12 @@ void GraphicsMenu::Setup(Game* game)
 // original: FUN_0042a210
 // FUNCTION: RALLYTROPHY 0x42a210
 // Applies the detail options of the graphics menu to the renderer and to the global drawing settings.
-// 2026-12-23 (iteration 332): EXACT with if / else. Traced (hooks 10728587, 107285f0, 10728ee5, 1072906a, 1072930f): any `>> 2 & 1` or `?:` form is one shift tree
+// EXACT with if / else. Traced (hooks 10728587, 107285f0, 10728ee5, 1072906a, 1072930f): any `>> 2 & 1` or `?:` form is one shift tree
 // before the unused-bits pass 0x1072865c, which drops a mask whose upper 24 bits nobody reads. With if / else that pass sees only a branch: it loads
 // the dword and narrows the test to its low byte; the branch becomes ((byte) >> 2) & 1 one pass later, and the byte's widening is the `and ecx,0xff`.
 // History: analysis/history/graphics_menu.md
 void GraphicsMenu::ApplyDetailSettings(int arg)
 {
-    // 2026-12-23 (iteration 322): the dword is loaded and masked as in the original (was `((BYTE)*DAT_0056b0ac->GetCaps() >> 2) & 1`, a byte load).
-    // 2026-12-23 (iteration 332): if / else. Previous line (commit b86f1ed4): `DAT_005012e4 = ((*DAT_0056b0ac->GetCaps() & 0xff) >> 2) & 1;`.
     if (*g_renderDevice->GetCaps() & 4) { // bit 2: render-to-texture support
         g_renderOptions.renderToTexture = 1;
     } else {
@@ -226,7 +211,7 @@ void GraphicsMenu::ApplyDetailSettings(int arg)
     g_renderOptions.alphaBlendingOff = g_detail.alphaBlending == 0;
     g_renderDevice->SetRenderState(RS_NO_BLENDING, g_renderOptions.alphaBlendingOff);
     g_renderOptions.loadCarEnvMaps = 0;
-    // 2026-12-24 (iteration 345): the original divides (the constant has its own place in .rdata, 0x4e15c8: VC6 names an unrounded reciprocal differently). Previous lines: commit e4b59d99.
+    // The original divides (the constant has its own place in .rdata, 0x4e15c8: VC6 names an unrounded reciprocal differently).
     float distance = g_detail.viewDistance / 100.0f;
     g_renderOptions.drawDistance = distance * 400.0f + 100.0f;
     if (!g_renderOptions.standardReflections && g_detail.reflections >= 1) {
@@ -261,7 +246,6 @@ int GraphicsMenu::Run(Game* game, NetRace* net_)
 
 struct LoopCol0 { int v; LoopCol0() {} ~LoopCol0() {} };
 
-// 2026-12-25 (iteration 355): LoopSclQ was the Vec2. Previous lines: commit de751bd2.
 // FUNCTION: RALLYTROPHY 0x42a330
 // Title colour through inline SetColorObj(Color(...)); the (1, 1) scale object is assigned in both arms of the
 // selected test. Frame of the 9-row options screen (rows 0-7 sliders/selectors, row 8 Back; 16 arrow rects at
@@ -290,7 +274,6 @@ int GraphicsMenu::Frame()
             g_leftButtonPressed = 0;
             g_rightButtonPressed = 0;
             for (int i = 0; i < 9; i++) {
-                // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
                 if (m_selected != i && m_items[i]->Contains(*g_mouseInput->GetPosition())) {
                     m_selected = i;
                 }
@@ -336,7 +319,6 @@ int GraphicsMenu::Frame()
             SetCursorPos((int)(cx * sx), (int)(cy * sy));
         }
         for (int i = 0; i < 9; i++) {
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             if (m_selected != i && m_items[i]->Contains(*g_mouseInput->GetPosition())) {
                 m_selected = i;
                 m_game->Play(0);
@@ -446,7 +428,7 @@ int GraphicsMenu::Frame()
             Vec2 scale = *game->GetScale();
             for (int i = 0; i < 9; i++) {
                 int selected = (i == m_selected);
-                // 2026-12-15 (iteration 219, EH findings C): col before sc (the original's unwind map has the 4-byte object in the lower slot, state 16, then the 8-byte one); same bytes.
+                // col before sc (the original's unwind map has the 4-byte object in the lower slot, state 16, then the 8-byte one); same bytes.
                 LoopCol0 col;
                 Vec2 sc;
                 if (selected) { col.v = TextColors::selected.value; sc.x = 1.0f; sc.y = 1.0f; }
@@ -484,7 +466,6 @@ int GraphicsMenu::Frame()
                 }
             }
             g_game->DrawMenuFrame(1, 8, 0, 1, 1, -1.0f);
-            // 2026-12-19 (iteration 275): DAT_0056b0c0 is the MouseInput (previous line: commit 495f1c4).
             DrawCursor(*g_mouseInput->GetPosition());
             g_renderDevice->EndScene();
             g_renderDevice->Present();
@@ -505,7 +486,7 @@ int GraphicsMenu::Frame()
 // Exact 5014-byte match / 251 relocations. Final two insertion helper boundaries are explicit.
 // Local comparison and call audit: docs/analysis/graphics-menu-layout.md.
 // original: FUN_0042aee0 (thiscall; graphics menu layout loader, called from 0x42a330)
-// 2026-12-24 (iteration 336): real std::string, std::vector push_back and UIRect (include/hit_rects.h). Previous lines: commit f36ec135.
+// Real std::string, std::vector push_back and UIRect (include/hit_rects.h).
 void GraphicsMenu::LoadLayout()
 {
     Config config;
@@ -546,10 +527,10 @@ void GraphicsMenu::LoadLayout()
 // FUNCTION: RALLYTROPHY 0x42c2a0
 // SYMBOL: _$E33
 
-// Empty or one-line members the linker folded with an identical function of another class (2026-12-24, iteration 340).
-// 2026-12-24 (iteration 343): MenuScreen2A8::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).
+// Empty or one-line members the linker folded with an identical function of another class.
+// MenuScreen2A8::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).
 
-// The linker folded this copy with RaceOptionsMenu::Release 0x43ff80 (2026-12-24, iteration 340).
+// The linker folded this copy with RaceOptionsMenu::Release 0x43ff80.
 void GraphicsMenu::Release()
 {
     if (m_state) {

@@ -5,7 +5,7 @@
 #include "rallytrophy.h"
 #include "car_particles.h"
 
-// 2026-12-24 (iteration 348): the constants of an emitter whose functions the linker dropped: nothing in the image reads them (`extern` keeps them
+// The constants of an emitter whose functions the linker dropped: nothing in the image reads them (`extern` keeps them
 // without a reader). The six at the end have the shape of the ranges in car_particles.cpp (slip, speed, second slip: from, to); the names follow from
 // that and from the neighbours, they are inferences.
 extern const float kUnusedSpriteCell = 0.0625f;      // 0x4e2290

@@ -1,16 +1,14 @@
 // Tyre marks SkidMarks (0x4741a0-0x474c4f, vtable 0x4e2014): one object per
 // wheel, embedded in the Car at +0x2748. Map: analysis/range-4741a0.md.
-// Formerly src/unk_4741a0.cpp.
 #include "race.h"
 #include "net_session.h"
 #include "rallytrophy.h"
 #include "car_particles.h"
 #include "skid_marks.h"
 #include "car_tyre_smoke.h"
-#include "view_frustum.h"           // 2026-12-20 (iteration 283): ViewFrustum
+#include "view_frustum.h"
 
 
-// 2026-12-25 (iteration 361): plain inline, __forceinline was not needed (also SkCopy, SkVertA, SkLink). Previous lines: commit a957b479.
 static inline void SetZero(Vec3& v) { v.x = v.y = v.z = 0; }
 // FUNCTION: RALLYTROPHY 0x4741a0
 // This constructor has to be the first function emitted in the translation unit: the target clones the full epilogue
@@ -33,11 +31,7 @@ SkidMarks::SkidMarks()
     width = 0.2f;
     lastLength = 0;
     markKind = 0;
-    SceneNode::lightMask = 0; // 2026-12-15 (iteration 237): was unk8 (SkidMarks::id at 0x140 hides the base's)
-// 2026-12-24 (iteration 340): typed members, and the name is assigned as a string (the raw walk and the stand-in SkStr: commit 14e29c31).
-// 2026-12-15 (iteration 197): the per-vertex stores through `mark` as typed seg[i].v[j] members (position/normal/color/u/v/u2/v2)
-// built 660 bytes against 696 (original) with the same store order, so the raw walk stays; cur = seg - 1 replaced this+0x90 (exact).
-// 2026-12-24 (iteration 341): typed members are exact once the zero vectors go through the inline SetZero. Previous lines (raw walk): commit a8c87605.
+    SceneNode::lightMask = 0;
     for (int i = 0; i < 128; i++) {
         seg[i].v[0].color = 0xffffffff;
         seg[i].v[1].color = 0xffffffff;
@@ -60,9 +54,9 @@ SkidMarks::SkidMarks()
         seg[i].v[3].u = seg[i].v[3].v = 1.0f;
         seg[i].v[3].u2 = seg[i].v[3].v2 = 0;
     }
-    ownBounds.flags &= 0xfc; // 2026-12-15 (iteration 237): was flags (0xcc)
+    ownBounds.flags &= 0xfc;
     SetBaked(1);
-    name = "SkidMark"; // 2026-12-24 (iteration 341): std::string (its stand-in SkStr: commit a8c87605)
+    name = "SkidMark";
 }
 
 // FUNCTION: RALLYTROPHY 0x474520
@@ -157,7 +151,7 @@ inline void SkCopy(Vec3& d, const Vec3& r)
 }
 
 // Vertex k of a mark: tyre alpha byte and the v texture coordinate. The int index makes VC6 interleave the stores
-// the way the original does (NOTES iteration 77).
+// the way the original does.
 inline void SkVertA(SkidSegment* s, int k, BYTE a)
 {
     ((BYTE*)&s->v[k].color)[3] = a;
@@ -173,7 +167,6 @@ inline void SkLink(SkidSegment* s, SkidSegment* p)
     float v = p->v[3].v;
     SkVertA(s, 0, pa);
     SkVertA(s, 1, pa);
-    // 2026-12-24 (iteration 337): two plain stores (the chained form was tagged fakematch; same bytes). Previous lines: commit f36ec135.
     s->v[1].v = v;
     s->v[0].v = v;
     *(int*)&s->start.y = y;
@@ -298,7 +291,6 @@ void SkidMarks::Render(RenderDevice* device, Camera* camera)
     if (count < n)
         n = count;
     const float* view = device->GetViewMatrix();
-    // 2026-12-20 (iteration 283): ViewFrustum and its SceneBounds argument (were the SkidFrustum / SkidSphere views).
     ViewFrustum frustum;
     SceneBounds sphere;
     // The bit is set as `|= 1` over the constructor's 0 (the spelling of the exact CarLight::CarLight 0x46e8e0,

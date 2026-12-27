@@ -2,14 +2,13 @@
 // section 4. Work groups F (lamp points 0x452b20, interior tilt 0x454d10), G (springs 0x452eb0), H (0x453940 and its
 // static thunks), I (LoadDriver 0x455070) and J (wipers 0x455ec0, rain 0x4560a0); file-local helpers carry the
 // group prefix.
-// Formerly src/unk_452b20.cpp.
 #include <string>
 #include "race.h"
 #include "net_session.h"
 #include "rallytrophy.h"
 #include "car.h"
 #include "stage.h"
-#include "model_file.h"             // ModelFile (2026-12-15, iteration 244: its one definition)
+#include "model_file.h"             // ModelFile
 #include "car_setup.h"
 #include "tex_scroller.h"
 #include "window_rain.h"
@@ -79,17 +78,11 @@ inline void F_Set(Vec3& v, float x, float y, float z)
     v.y = y;
     v.z = z;
 }
-// A plain vector (copied as three dwords).
-// The body as the lamp-point code sees it: the velocity of a point comes back through a hidden pointer.
-// 2026-12-24 (iteration 336): F_Body was the CarBody (include/unk_41b9e0.h). Previous lines: commit f36ec135.
-// 2026-12-24 (iteration 341): F_CarView was the Car. Previous lines: commit 14e29c31.
-
 // Copies the point velocity of w (returned through the hidden pointer t) into a Car vector member.
 #define F_STORE(dst) \
     H_Cp(dst, body->PointVel(w))
 
 static inline void H_Cp(Vec3& d, const Vec3& r) { d = r; }
-// 2026-12-24 (iteration 341): the helper H_P (offset plus location, copied through int pointers) is gone: `p = location; p += offset;`. Previous lines: commit a8c87605.
 /* FUNCTION: RALLYTROPHY 0x452b20 */
 void Car::UpdatePointVelocities()
 {
@@ -116,12 +109,6 @@ void Car::UpdatePointVelocities()
 }
 
 // ---- G: Car springs (0x452eb0) ----
-
-// The body of a car (Car+0x24) as the spring update reads it.
-// 2026-12-24 (iteration 336): G_Body was the CarBody (include/unk_41b9e0.h). Previous lines: commit f36ec135.
-
-// The Car members this function touches.
-// 2026-12-24 (iteration 343): G_Car is retired (nothing uses it; it was a partial copy of the Car). Previous lines: commit 8124cf5a.
 
 // Transforms the vector `in` by the 3x3 rows at `mat` and adds `trans` (the inline matrix multiply of the original).
 // asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
@@ -218,11 +205,8 @@ static inline void G_Mul(Vec3& v, float k) { v *= k; }
 static inline void G_Set(Vec3& v, float x, float y, float z) { v.x = x; v.y = y; v.z = z; }
 
 // FUNCTION: RALLYTROPHY 0x452eb0
-// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
-// The p = vec copies use plain G_Copy (not the int/float G_Copy3).
 // History: analysis/history/car_animation.md
 // Body-frame accelerations of the four spring points and the two SpringFollower updates.
-// 2026-11-11: the second spring point reads body+0xa8 (was body+0x88, a wrong field): 1899 -> 200 bytes, size exact.
 void Car::UpdateSpringPoints(float dt)
 {
     Vec3 p;
@@ -234,8 +218,8 @@ void Car::UpdateSpringPoints(float dt)
         if (sp2 > 0.25f) {
             factor = 1.0f;
         } else {
-            // 2026-12-24 (iteration 348): a division (from 0.1 up to the 0.5 of the test above). Its reciprocal is not exactly 2.5, so it has
-            // a constant of its own among the literals (0x4e1ae4) beside the 2.5f of the other files (0x4e1eb8). Previous lines: commit 136fa465.
+            // A division (from 0.1 up to the 0.5 of the test above). Its reciprocal is not exactly 2.5, so it has
+            // a constant of its own among the literals (0x4e1ae4) beside the 2.5f of the other files (0x4e1eb8).
             factor = ((float)sqrt(sp2) - 0.1f) / 0.4f;
         }
     }
@@ -349,19 +333,9 @@ void Car::UpdateSpringPoints(float dt)
 
 // ---- H: Car::FUN_00453940 (wipers, hood/trunk flaps, driver, lamps) ----
 
-// A 4x4 matrix with an empty constructor and destructor (EH state per local).
-// 2026-12-15 (iteration 222): FromAxisAngle 0x4b5760 and Multiply 0x4b5540 are RawMatrix's (include/unk_46c2c0.h); H_Matrix derives from it.
-// Concat 0x4b55e0 is SceneTransform::Multiply (include/scene_object.h), a header change away (RawMatrix / SceneTransform as one matrix); it stays
-// declared here until then.
-// 2026-12-15 (iteration 232): H_Matrix is retired: RawMatrix is SceneTransform (include/unk_46c2c0.h), and Concat 0x4b55e0 is
-// SceneTransform::Multiply(const SceneTransform*). The matrices below are SceneTransform.
-
-// 2026-12-24 (iteration 347): H_V3, a plain vector without destructor (once the result type of Vec3 operator-, 0x414330), is gone: no user. Previous lines: commit eb74bfbf.
 // The Vec3 that UpdateVisuals copies from Car::ctrl10, moved as dwords.
 // fakematch: 2026-12-24 (iteration 341): the copy moves dwords; `Vec3 d(ctrl10);` or a plain float copy leaves
 // UpdateVisuals at 5024 of 5036 bytes (1597 differ).
-// 2026-12-25 (iteration 350): derives from Vec3 (was a second vector class; its other two uses are Vec3 now). Previous lines: commit 136fa465.
-// 2026-12-15 (iteration 230): the two difference sites in Car::UpdateVisuals use Vec3 temporaries (Vec3::operator- 0x414330); the stand-in operator is retired.
 // LEAD (2026-12-25, iteration 350): `d` lives in memory in the original (every read is an `fld [ebp-..]`), so something bound its address. Tried on a plain Vec3:
 // operator*=, operator[], Length(), scale / length / "compress" helpers by reference, pointer and value: 4880..5024 bytes; memcpy 5030; dword stores
 // through a free helper 5036 with 23 differing. Not found.
@@ -374,21 +348,7 @@ struct H_Vec : Vec3 {
     }
 };
 
-// A model part of the interior (0x12c bytes): position at +0x14, matrix at +0x20, flag bits at +0xc.
-// 2026-12-25 (iteration 350): H_Rgba was RawVec4 (include/car_render.h). Previous lines: commit 136fa465.
-// 2026-12-15 (iteration 240): H_Part is the ModelObject (0x12c bytes, include/model_object.h): pos / matrix / boxMin / boxMax are
-// SceneNode::position / local / boundsA.a.z / boundsA.b.z, Show 0x4b2b90 is SceneNode::Detach and SetParent 0x4b2b30 SceneNode::AttachTo
-// (the parent is the CarBody).
-
-
-// 2026-12-15 (iteration 222): the three one-method views below were phantoms (0x4021b0 is MeshSet::Interp, 0x476fa0 WindowRain::Update,
-// 0x46e2d0 CarRain::Update); the Car members at 0x1ff8 / 0x2004 / 0x2008 are the real classes.
-// 2026-12-15 (iteration 240): H_Body is the CarBody (include/unk_41b9e0.h): m is SceneNode::local, vel CarBody::vel.
-
-// 2026-12-24 (iteration 341): H_Car, H_Slot, H_Flap, H_Colours, H_Lamp and H_PtrVec were the Car, MeshSet, ModelObject, Stage and Sprite. Previous lines: commit 14e29c31.
-
 // Adds the offset to a position (inline function with pointer arguments in the original).
-// 2026-12-15 (iteration 240): takes the part's SceneNode::position (was `inline void H_AddPos(H_Vec* p, const Vec3* o)`).
 inline void H_AddPos(Vec3* p, const RawVec3* o)
 {
     float a = o->x; p->x = a + p->x;
@@ -396,8 +356,8 @@ inline void H_AddPos(Vec3* p, const RawVec3* o)
     a = o->z; p->z = a + p->z;
 }
 
-// 2026-12-24 (iteration 344): the names of the parts of the driver models: constant arrays of this unit, which lie in .rdata in the order below (a string literal lies in .data).
-// The names are ours. Previous lines, with the literals in place: commit ae1c7ca7.
+// The names of the parts of the driver models: constant arrays of this unit, which lie in .rdata in the order below (a
+// string literal lies in .data). The names are ours.
 static const char kDriverBodyName[] = "driver_body";  // 0x4e1aa0
 static const char kDriverHeadName[] = "driver_head";  // 0x4e1aac
 static const char kCoDriverBodyName[] = "co_driver_body";  // 0x4e1ab8
@@ -405,12 +365,9 @@ static const char kCoDriverHeadName[] = "co_driver_head";  // 0x4e1ac8
 static const float H_kSpeedLo = 5.0f;   // 0x4e1ad8
 static const float H_kSpeedHi = 20.0f;  // 0x4e1adc
 
-// 2026-12-25 (iteration 361): H_Ratio is gone, nothing called it (same bytes). Previous lines: commit a957b479.
-
 // Unit-length scaling of a three-float vector (inline function in the original).
 inline void H_Normalize(float* v)
 {
-    // 2026-12-24 (iteration 337): Vec3's own Length() and operator*= (was the H_V3 view, a steering tag, resolved here, not in H_NormalizeDriver). Previous lines: commit f36ec135.
     Vec3& row = *(Vec3*)v;
     row *= 1.0f / row.Length();
 }
@@ -418,7 +375,7 @@ inline void H_Normalize(float* v)
 // The same scaling at the driver basis, where the original multiplies x as `fld x; fmul st,st(1)`.
 inline void H_NormalizeDriver(float* v)
 {
-    // 2026-12-24 (iteration 347): a Vec3 and its Length(), as in H_Normalize (was the H_V3 view): exact with the real precompiled header. Previous form: commit eb74bfbf.
+    // A Vec3 and its Length(), as in H_Normalize: exact with the real precompiled header.
     Vec3* p = (Vec3*)v;
     float len = p->Length();
     // fakematch: a double inv used for x and narrowed for y/z gives the original's x operand order
@@ -447,7 +404,7 @@ inline void H_NormalizeZYX(float* v)
 }
 
 // FUNCTION: RALLYTROPHY 0x453940
-// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`); the squared length is one sum, written the same way for all three square roots. Previous lines: commit a8c87605.
+// The squared length is one sum, written the same way for all three square roots.
 // Matches: basis rows normalised through an x/y/z view (square order), the driver row through a double inv (x operand order),
 // and part2020/2024 build A and B by member copies after default construction, so the A.x load is not held behind
 // copy-constructor stores. This function reacts to its local-symbol count: one added or merged local flips the x87
@@ -820,15 +777,8 @@ scaled:
 
 // ---- F: interior tilt (0x454d10) ----
 
-// A plain vector (no destructor: the function has no unwind frame).
-// 2026-12-24 (iteration 341): the views F2_V, F2_Rot, F2_Part, F2_CarView and F2_BodyView are gone: Vec3, SceneTransform, ModelObject, Car and CarBody. Previous lines: commit a8c87605.
-
-// 2026-12-24 (iteration 341): the helpers F2_Copy3 / F2_Copy4 are plain Vec3 assignments. Previous lines: commit a8c87605.
-
 // FUNCTION: RALLYTROPHY 0x454d10
-// 2026-12-24 (iteration 341): on the Car's own members (was the view F2_CarView); the arm's rows are read through SceneTransform::Row. Previous lines: commit a8c87605.
-// The volatile v.y/v.z scales stay (`v.y *= k` with a k local in both branches); `static axis` is declared after the
-// second normalise (plain `d.x *= -0.3f; d.y = 1.0f; d.z *= -0.2f`); r1 is copied by F2_Copy4 before the r1 pointer.
+// The volatile v.y/v.z scales stay (tagged below); `static axis` is declared after the second normalise.
 // History: analysis/history/car_animation.md
 void Car::UpdateDriverTilt()
 {
@@ -896,35 +846,19 @@ void Car::UpdateDriverTilt()
 // FUNCTION: RALLYTROPHY 0x455060
 // SYMBOL: _$E22
 
-// 2026-12-23 (iteration 320): `#pragma function(strcmp)` retired with the strcmp calls of LoadDriver (they are _stricmp).
-
 // ---- group I: LoadDriver (0x455070) ----
 
-// 2026-12-15 (iteration 222): LoadDriverPoly, LoadDriverPart and LoadDriverModelFile were views of PolyObject, ModelFilePart and ModelFile
-// (include/unk_45e480.h; the constructor and destructor 0x4af950 / 0x4afe20 are ModelFile's), so LoadDriver uses those. LoadDriverObject is
-// the model-part object ModelObject (SceneNode::AttachTo 0x4b2b30, position at +0x14); only its constructor 0x4a6910, which takes the
-// ModelFilePart, stays declared here (ModelObject's takes a ModelObject*; needs ModelFile::parts typed as ModelObject* in the header).
-// 2026-12-15 (iteration 245): LoadDriverObject is ModelObject (its constructor 0x4a6910 is ModelObject(const ModelObject*); ModelFilePart is
-// ModelObject).
-// 2026-12-15 (iteration 239): LoadDriverMeshSet is MeshSet (include/mesh_set.h: ctor 0x401c10, Load 0x401cf0); the arm / transmission
-// members are MeshSet*.
-// Car fields written by LoadDriver.
-// 2026-12-24 (iteration 343): LoadDriverView is retired (nothing uses it; it was a partial copy of the Car). Previous lines: commit 8124cf5a.
-
-
-// 2026-12-24 (iteration 345): LDStd (std::string stand-in), LDRaw and the Bal() ballast are gone. Previous lines: commit 21096e23.
 // Sets a position to the origin.
 static inline void SetZero(Vec3& v) { v.x = v.y = v.z = 0; }
 // The list that the model loader adds the materials to.
 static inline List<Sprite*>* CarMaterials(Car* car) { return &car->materials; }
 
 // FUNCTION: RALLYTROPHY 0x455070
-// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 // Car::LoadDriver(dir): loads <dir>driver.bmf and co_driver.bmf (bodies, heads, pivots), then the optional arm and
 // transmission models.
-// 2026-12-24 (iteration 345): EXACT with std::string. The material list comes from an accessor (one inline site per optional set decides which string
-// operations are calls), and there is no local for the new part or set: the operand order of the last five appends follows the numbers of
-// the function's own symbols modulo 2048 (not those of the temporaries, as the note of iteration 344 said). Previous lines: commit 21096e23.
+// Exact with std::string. The material list comes from an accessor (one inline site per optional set decides which string
+// operations are calls), and there is no local for the new part or set: the operand order of the last five appends follows
+// the numbers of the function's own symbols modulo 2048.
 // History: analysis/history/car_animation.md
 void Car::LoadDriver(const char* dir)
 {
@@ -940,7 +874,7 @@ void Car::LoadDriver(const char* dir)
     for (i = 0; i < (int)driver.parts.size(); i++) {
         ModelObject* part = driver.parts[i];
         const char* name = part->name.c_str();
-        // 2026-12-23 (iteration 320): bug fix, the four name tests are _stricmp (0x4ce290 folds case); they were strcmp. The byte match cannot see a call target.
+        // The four name tests are _stricmp (0x4ce290 folds case). The byte match cannot see a call target.
         if (!stricmp(name, kDriverBodyName)) {
             driverBody = new ModelObject(part);
             driverBodyPosition.x = driverBody->position.x;
@@ -1043,16 +977,8 @@ void Car::LoadDriver(const char* dir)
 
 // ---- J: wiper and rain loaders ----
 
-// A part node of a loaded wiper/rain set: flags at +0x0c, parent link 0x4b2b30.
-// 2026-12-15 (iteration 222): J_Node was a view of SceneNode (flags at +0x0c, SetParent is SceneNode::AttachTo 0x4b2b30); the node is a SceneNode.
-// 2026-12-15 (iteration 239): J_WiperSet is MeshSet (include/mesh_set.h); its node at +0x0c is MeshSet::owner (a ModelObject).
-// 2026-12-24 (iteration 341): J_CarView was the Car. Previous lines: commit 14e29c31.
-
-// 2026-12-24 (iteration 340): LoadWipers uses std::string (its stand-in J_Path: commit 14e29c31).
-
 // original: FUN_00455ec0 (thiscall, loads wipers.bmf of the car directory)
 // FUNCTION: RALLYTROPHY 0x455ec0
-// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 void Car::LoadWipers(const std::string& dir)
 {
     rainy = 0;
@@ -1065,31 +991,20 @@ void Car::LoadWipers(const std::string& dir)
     if (!File::Exists(path.c_str())) {
         return;
     }
-    // 2026-12-15 (iteration 244): interim view cast: ModelFile is the one class of include/unk_4af950.h, whose constructor takes the List<Sprite*>
-    // the loader fills; Car::materials (CarList<MaterialSprite*>, 0xfac) is that list (same layout, AddTail 0x4aecf0) until CarList is List.
-    // 2026-12-16 (iteration 246): the interim cast is gone (ModelFile takes CarList<Sprite*>*, Car::materials is CarList<Sprite*>); was `(List<Sprite*>*)&materials`.
     ModelFile file(path.c_str(), dir.c_str(), textureCache, &materials, 0);
-    MeshSet* wipers = new MeshSet;     // 2026-12-15 (iteration 239): was `J_WiperSet* wipers = new J_WiperSet; set1ff8 = (OwnedSet*)wipers;`
+    MeshSet* wipers = new MeshSet;
     wiperAnim = wipers;
     wipers->Load(&file);
     for (int i = 0; i < (int)file.objects.size(); i++) {
         delete file.objects[i];
     }
-    SceneNode* node = wipers->GetOwner();   // 2026-12-15 (iteration 239): was wipers->node
+    SceneNode* node = wipers->GetOwner();
     node->AttachTo(body);
     node->flags |= 1;
 }
 
-// 2026-12-24 (iteration 341): J_RainView was the Car. Previous lines: commit 14e29c31.
-// An effect attached to the car body (non-virtual 0x4b2b30).
-// 2026-12-24 (iteration 336): J_Effect::SetParent was SceneNode::AttachTo. Previous lines: commit f36ec135.
-
-// 2026-12-25 (iteration 358): the tag lines of the stand-in are in analysis/history/car_animation.md.
-// 2026-12-24 (iteration 336): J_Path2 is a real std::string now. Previous lines: commit f36ec135.
-
 // original: FUN_004560a0 (thiscall, loads rain_drop.bmf: the windscreen rain and the body rain)
 // FUNCTION: RALLYTROPHY 0x4560a0
-// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 // Evidence: ev_046b6a95d3842d3fb060ae2ee4e5601ea23699ece8452983e9576767a3153def.
 // A named append destination preserves the target pointer/count register allocation.
 void Car::LoadRainDrops(const std::string& dir)
@@ -1103,9 +1018,6 @@ void Car::LoadRainDrops(const std::string& dir)
         return;
     }
     {
-        // 2026-12-15 (iteration 244): interim view cast: ModelFile is the one class of include/unk_4af950.h, whose constructor takes the List<Sprite*>
-        // the loader fills; Car::materials (CarList<MaterialSprite*>, 0xfac) is that list (same layout, AddTail 0x4aecf0) until CarList is List.
-        // 2026-12-16 (iteration 246): the interim cast is gone (ModelFile takes CarList<Sprite*>*, Car::materials is CarList<Sprite*>); was `(List<Sprite*>*)&materials`.
         ModelFile file(path.c_str(), dir.c_str(), textureCache, &materials, 0);
         WindowRain* rain = new WindowRain(0x80);
         windowRain = rain;

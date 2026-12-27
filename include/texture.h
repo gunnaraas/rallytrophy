@@ -7,8 +7,6 @@
 class RenderDevice;
 class Texture;
 
-// Heap string holder (a single char* ; same layout as CStr of draw_queue_includes.h, which cannot be included here).
-// 2026-12-24 (iteration 336): TextureName was the CStr (include/cstr.h). Previous lines: commit f36ec135.
 #include "cstr.h"
 
 // Texture factory found at RenderDevice+0x20 (only the slots used so far are named).
@@ -56,9 +54,9 @@ public:
     int uploaded;                      // 0x0c: bit 0 = uploaded to the device
     int mipMode;                       // 0x10: 1 = created from an image with a mip chain
     unsigned id;                       // 0x14: the draw queue sorts by it (0x4bcd50)
-    // 2026-12-25 (iteration 355): not written by the program (bbdx8.dll makes the texture); ParallelShadow::RenderToTexture draws only when both are not 0.
+    // Not written by the program (bbdx8.dll makes the texture); ParallelShadow::RenderToTexture draws only when both are not 0.
     int unk18, unk1c;                  // 0x18, 0x1c
-    // 2026-12-25 (iteration 355): set to 0 by Init, not read by the program.
+    // Set to 0 by Init, not read by the program.
     int unk20;                         // 0x20
     RenderDevice* device;              // 0x24
     VidImage* image;                   // 0x28: decoded file, freed after the upload
@@ -70,10 +68,6 @@ public:
     int wantAlpha;                     // 0x5c
     int alphaBoost;                    // 0x60: added to every alpha byte on load
     int refCount;                      // 0x64
-    // Other translation units see the same-sized opaque storage: the typed members (a VidImage and a string
-    // holder with destructors) would change unrelated callers' code.
-    // 2026-12-14 (iteration 180): the TEXTURE_FULL_LAYOUT switch is gone; every translation unit now sees the layout above
-    // (the two lines above describe the former opaque `unsigned char data[0x68 - 4];` view).
 };
 
 #endif

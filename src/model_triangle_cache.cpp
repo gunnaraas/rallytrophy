@@ -1,9 +1,7 @@
 // Model-part objects and the texture/sprite/loading-screen helpers that share their address range
 // (0x4a65c0-0x4a9b00). Data structures: analysis/mesh-triangle-cache.md, analysis/model-name-state.md;
 // layouts: include/model_triangle_cache.h, include/texture.h, include/loading_screen.h.
-// 2026-12-14 (iteration 173): this file is now only the ModelObject TU (0x4a6890..0x4a7b80, pair 0x4a7d00). The rest of the former
-// 0x4a65c0..0x4a9b00 file was eight TUs (pairs 0x4a6860, 0x4a7d00, 0x4a7f00, 0x4a7fa0, 0x4a8530, 0x4a8ab0, 0x4a9490): MeshList unk_4a65c0,
-// x87 helpers unk_4a7d30, spline unk_4a7f30, Texture unk_4a7fd0, Sprite unk_4a8560, LoadingScreen unk_4a8ae0.
+// This file is the ModelObject TU (0x4a6890..0x4a7b80, pair 0x4a7d00).
 #define LOADING_SCREEN_FULL_LAYOUT
 #define SPRITE_EH_LAYOUT
 #include <math.h>
@@ -19,8 +17,7 @@
 #include "race.h"
 #include "scene_object.h"
 
-
-// 2026-12-24 (iteration 339): kind-1 materials and the flagged ones go into the sorted opaque list, the rest is drawn after it (overlay or transparent).
+// Kind-1 materials and the flagged ones go into the sorted opaque list, the rest is drawn after it (overlay or transparent).
 inline void DrawQueue::Add(MeshChunk* const& chunk)
 {
     Sprite* material = chunk->material;
@@ -123,7 +120,7 @@ void ModelObject::UpdateBoundsFromMesh()
 }
 
 // FUNCTION: RALLYTROPHY 0x4a6e50
-// 2026-12-24 (iteration 339): slot 3 (SceneNode::Slot3 0x4b2d50 is the plain node's): the bounds of the object and its children. boundsB
+// Slot 3 (SceneNode::Slot3 0x4b2d50 is the plain node's): the bounds of the object and its children. boundsB
 // starts as the own bounds and grows by the box of every child in world space; the sphere around it has the box's centre and half diagonal.
 // The inliner's budget (2 x the body's nodes, shared by the call sites left) decides the form: the third Vec3 copy of `boundsB = boundsA` stays
 // inline only without SetSphere, and the last scaling is written by component because a second `*=` would be one site too many.
@@ -161,7 +158,7 @@ void ModelObject::UpdateBounds()  // 0xc
 }
 
 // FUNCTION: RALLYTROPHY 0x4a70e0
-// 2026-12-24 (iteration 339): slot 4: hands the children's and the own first mesh's vertices to the sphere's point list.
+// Slot 4: hands the children's and the own first mesh's vertices to the sphere's point list.
 void ModelObject::AppendToSphere(SceneSphere* sphere)  // 0x10
 {
     for (SceneNode* child = firstChild; child; child = child->next) {
@@ -175,10 +172,9 @@ void ModelObject::AppendToSphere(SceneSphere* sphere)  // 0x10
 }
 
 // FUNCTION: RALLYTROPHY 0x4a7170
-// 2026-12-24 (iteration 339): slot 6: queues the chunks of the mesh whose radius band contains the camera distance, each with its depth
+// Slot 6: queues the chunks of the mesh whose radius band contains the camera distance, each with its depth
 // along the camera axis (DrawContext::DrawViews 0x4b8160 calls it with the global queue; Render 0x4a73d0 is the direct counterpart).
 // fakematch: 2026-12-24 the second loop copies *it for the queue after the light store (scheduler tie).
-// 2026-12-25 (iteration 358): the depth is Vec3::Dot; its terms had to stand as x, z, y only when written out. Previous lines: commit 0f928b69.
 void ModelObject::Draw(RenderDevice* device, Camera* camera, DrawQueue* queue)
 {
     if (queue) {
@@ -324,16 +320,14 @@ void ModelObject::SetBaked(int baked)
 
 // FUNCTION: RALLYTROPHY 0x4a7920
 // Returns 0 when any triangle repeats a vertex index or has a zero-length edge.
-// The mesh assignment must sit inside j's initialiser (`j = (mesh = At(i), 0)`) for the back-edge reload order.
-// 2026-12-15 (iteration 224): no longer: since Vec3 = ScenePoint the plain `mesh = meshes.At(i)` before the j loop is exact.
 // History: analysis/history/model_triangle_cache.md
 int ModelObject::CheckTriangles()
 {
     int ok = 1;
     int count = meshes.Count();
     for (int i = 0; i < count; i++) {
-        // 2026-12-15 (iteration 224): with Vec3 = ScenePoint the plain mesh fetch is exact (the reload order is a symbol-count
-        // tie: the initialiser form `for (unsigned j = (mesh = meshes.At(i), 0); ...)` gives the other order).
+        // The plain mesh fetch is exact; the reload order is a symbol-count tie
+        // (`for (unsigned j = (mesh = meshes.At(i), 0); ...)` gives the other order).
         MeshNode* mesh = meshes.At(i);
         for (unsigned j = 0; j < mesh->chunks.size(); j++) {
             const SceneVertex* vertices = mesh->chunks[j]->vertices;

@@ -1,6 +1,5 @@
 // SoundSource member functions (0x49b630-0x49b8df). The class is declared in
 // sound.h; the sound system that drives it is in sound.cpp.
-// Formerly src/unk_49b630.cpp.
 #include "race.h"
 #include "net_session.h"
 #include "rallytrophy.h"
@@ -12,15 +11,12 @@ SoundSource::SoundSource()
 }
 
 // Zeroes a vector.
-// 2026-12-24 (iteration 338): with both vectors cleared here the 0.1f pair needs no int-indexed store helper (fakematch resolved). Previous lines: commit 4b5812f9.
 static inline void Clear(Vec3& v)
 {
     v.x = v.y = v.z = 0.0f;
 }
 
 // FUNCTION: RALLYTROPHY 0x49b670
-// (Until iteration 338; see Clear above.) Exact: the 0.1f distance pair goes through the int-indexed SetDistance helper, which VC6 schedules after the
-// sample/flag stores like the original (constant member addresses are scheduled first).
 // History: analysis/history/sound_source.md
 void SoundSource::Reset()
 {
@@ -103,7 +99,7 @@ void SoundSource::SetVolume(int v)
         }
         volume = v;
         if (is3D) {
-            // 2026-12-24 (iteration 345): the original divides (the constant has its own place in .rdata, 0x4e27b0: VC6 names an unrounded reciprocal differently). Previous lines: commit e4b59d99.
+            // The original divides (the constant has its own place in .rdata, 0x4e27b0: VC6 names an unrounded reciprocal differently).
             rolloff = v / 127.0f;
             baseMinDistance = nearDistance * rolloff + 0.001f;
             baseMaxDistance = farDistance * rolloff + 0.1f;

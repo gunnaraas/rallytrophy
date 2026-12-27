@@ -2,15 +2,10 @@
  * Car::RestoreSnapshot (3 slots at Car+0x1c75c). Map: analysis/range-46a8a0.md section 3.
  * Include after rallytrophy.h and race.h.
  */
-// Formerly include/unk_46bb90.h.
 #ifndef CAR_SNAPSHOT_H
 #define CAR_SNAPSHOT_H
 #include "mesh_list.h"
 
-// 2026-12-15 (iteration 217): SaveSnapshot / RestoreSnapshot read the Car's LightRec lights and glow objects (SceneNode::Detach / AttachTo(body), CarBody is
-// a ModelObject): SnapEffect and SnapLight are unused.
-// 2026-12-15 (iteration 237): SnapMesh is MeshModel (include/unk_4b8b10.h: Save 0x4b99c0, Load 0x4b9a60) reached as the MeshNode that
-// MeshList::At 0x4a6800 returns, and SnapMeshList is MeshList (include/mesh_list.h).
 struct CarSnapshot {
     CarSnapshot();                     // 0x46bb90
     ~CarSnapshot();                    // 0x46bbb0
@@ -30,15 +25,10 @@ struct CarSnapshot {
     BYTE frontRightBroken[3];          // 0x6d
     BYTE brakeBroken[2];               // 0x70
     BYTE reverseBroken[2];             // 0x72
-    // 2026-12-24 (iteration 342): was size; the numbers count floats, not bytes.
     int floatCount[3];                 // 0x74: number of floats in each of the three deformation buffers
     float* buffer[3];                  // 0x80
     float BrakeDamage(int i) const { return brakeDamage[i]; }
     float SteerDamage(int i) const { return steerDamage[i]; }
-    // 2026-12-24 (iteration 346): GetGearboxDamage (an accessor nothing called) removed. Previous line: commit 0a468f49.
 };
-
-// 2026-12-24 (iteration 341): CarSnapView, SnapObject, SnapWheel, SnapLamp and SnapMarker were views of the Car, its ModelObjects, Wheels, CarLamps and
-// the "windows" sprite: SaveSnapshot / RestoreSnapshot use the Car's own members. Previous lines: commit 14e29c31.
 
 #endif

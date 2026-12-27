@@ -1,5 +1,4 @@
 // Replay recorder pool (0x401270-0x4018d0). Record = 0x60 bytes, next-free link at +0x5c.
-// Formerly include/unk_401000.h.
 #ifndef REC_POOL_H
 #define REC_POOL_H
 #include <vector>
@@ -21,7 +20,7 @@ public:
     void Reset();                      // 0x401880
     RecSlot* Alloc();                  // 0x4018d0
     void Insert(RecSlot* s);           // 0x4018f0
-    // 2026-12-16 (iteration 247): the file methods of the former RecList view (include/unk_4018f0.h; same object, Car+0x1bed0) are RecPool's.
+    // The file methods (the pool is at Car+0x1bed0).
     BOOL Save(const char* name);       // 0x401920
     BOOL WriteTo(class File* f);       // 0x4019e0
     BOOL Load(const char* name);       // 0x401a40

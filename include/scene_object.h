@@ -1,15 +1,13 @@
 #ifndef SCENE_OBJECT_H
 #define SCENE_OBJECT_H
 
-// 2026-12-15 (iteration 223): ScenePoint and Vec3 are one class (include/vec3.h); the struct below is the old text.
 #include <string>
 #include "vec3.h"
-// 2026-12-24 (iteration 343): the alias ScenePoint is gone, the code says Vec3.
 
-// 2026-12-23 (iteration 331): the vector part of one row of the 4x4 matrix. Not a Vec3: VC6 accepts Vec3 rows beside m[], but Vec3's own
+// The vector part of one row of the 4x4 matrix. Not a Vec3: VC6 accepts Vec3 rows beside m[], but Vec3's own
 // operator= then turns every matrix copy into a copy member by member, where the original copies 64 bytes as a block (measured: 21 functions
 // differ, among them SceneNode::CopyFrom 0x4b2a10 and CarBody::UpdateInertia 0x41bed0).
-// 2026-12-24 (iteration 348): empty constructor and destructor, as Vec3 has; the copy stays implicit, so a matrix copy is still one block copy. They leave no
+// Empty constructor and destructor, as Vec3 has; the copy stays implicit, so a matrix copy is still one block copy. They leave no
 // instructions, but VC6 numbers their temporaries, and ShadowUpdater::Update 0x4b9d30 needs those numbers for the order of its sums.
 struct MatrixRow {
 #ifndef __clang__ // standard C++ has no such class inside an anonymous struct; VC6 allows it (tools/ci.py checks the sources with clang)
@@ -35,12 +33,11 @@ struct MatrixRow {
 };
 
 struct SceneTransform {
-    // 2026-12-24 (iteration 348): __forceinline, because with the rows' constructors VC6 calls this one in Car::Car, CityLight and CarEmitterC::Render.
+    // __forceinline, because with the rows' constructors VC6 calls this one in Car::Car, CityLight and CarEmitterC::Render.
     __forceinline SceneTransform() {}
     __forceinline ~SceneTransform() {}
     void Multiply(const SceneTransform* other); // original: FUN_004b55e0
-    void Mul(const SceneTransform& o); // 0x4b5490: this = this * o (2026-12-15, iteration 217: was Mat4::Mul, include/unk_41b9e0.h)
-    // 2026-12-15 (iteration 232): RawMatrix (include/unk_46c2c0.h) is this class; its methods (src/unk_4b5360.cpp):
+    void Mul(const SceneTransform& o); // 0x4b5490: this = this * o
     void SetIdentity()
     {
         m[1] = m[2] = m[3] = 0.0f;
@@ -51,9 +48,7 @@ struct SceneTransform {
     }
     void FromAxisAngle(const Vec3& axis, float angle); // 0x4b5760
     void FromEuler(float rx, float ry, float rz);      // 0x4b5670
-    void Multiply(const SceneTransform* a, const SceneTransform* b); // 0x4b5540: this = a * b (defined as Mat4Local::Multiply, a view of this matrix)
-    // 2026-12-17 (iteration 260): Mat4Local (include/unk_4b9d30.h) is retired; 0x4b5540 is defined as this member (src/unk_4b5360.cpp).
-    // 2026-12-15 (iteration 233): ViewMat (include/unk_47b4c0.h) is this class; its SetInverseOf (src/unk_472c90.cpp):
+    void Multiply(const SceneTransform* a, const SceneTransform* b); // 0x4b5540: this = a * b
     void SetInverseOf(const SceneTransform& src); // 0x472c90: transposes the 3x3 part, copies the rest
     void Transpose3x3(); // 0x49b570 (src/sound.cpp): transposes the rotation part in place
     void Identity()
@@ -65,8 +60,8 @@ struct SceneTransform {
         m[12] = m[13] = m[14] = 0;
     }
     const Vec3& translation() const { return *(const Vec3*)&m[12]; } // row 3
-    // 2026-12-20 (iteration 281): row i (0 right, 1 up, 2 forward, 3 translation) as a vector: the 4x4 matrix is four rows of
-    // Vec3 + float; the users' `*(Vec3*)&m[i * 4]` casts read the rows through these.
+    // Row i (0 right, 1 up, 2 forward, 3 translation) as a vector: the 4x4 matrix is four rows of
+    // Vec3 + float.
     Vec3& Row(int i) { return *(Vec3*)&m[i * 4]; }
     const Vec3& Row(int i) const { return *(const Vec3*)&m[i * 4]; }
     // 2026-12-23 (iteration 331): m[] and the rows by name. fakematch: only the spelling is a residue choice (NOTES iteration 199): `MatrixRow row[4]`
@@ -105,9 +100,9 @@ struct SceneBounds {
         radius = r;
         flags |= 3;
     }
-    // 2026-12-15 (iteration 215): CarLight's culling sphere (0x46e8e0): both radii r around the origin, bit 1 cleared. The stores are an
-    // inline member of the sub-object (the old CullSphere::SetSphere), which keeps the flags byte and z stores ahead of the vptr store; the
-    // ctor sets bit 0 with a plain `boundsA.flags |= 1` (exact; an Enable() member is not needed).
+    // CarLight's culling sphere (0x46e8e0): both radii r around the origin, bit 1 cleared. An inline member keeps the
+    // flags byte and z stores ahead of the vptr store; the ctor sets bit 0 with a plain `boundsA.flags |= 1`
+    // (exact; an Enable() member is not needed).
     void SetOriginSphere(float r)
     {
         flags &= ~2;
@@ -120,8 +115,7 @@ struct SceneBounds {
     unsigned char flags;
 };
 
-// A mesh vertex (0x2c bytes). 2026-12-24 (iteration 343): EffectVertex (include/unk_47c460.h), CasterVertex (include/unk_46fdf0.h)
-// were this class; ShadowVertex (include/unk_4b9d30.h) still is a view of it. Previous lines: commit 8124cf5a.
+// A mesh vertex (0x2c bytes). ShadowVertex (include/shadow_updater.h) is a view of it.
 struct SceneVertex {
     SceneVertex() {}
     ~SceneVertex() {}
@@ -145,15 +139,13 @@ struct SceneSphere {
     void SetTriple(const Vec3* a, const Vec3* b, const Vec3* c); // original: FUN_004b4cd0
     void SetQuad(const Vec3* a, const Vec3* b, const Vec3* c, const Vec3* d); // original: FUN_004b4e80
     int Contains(const Vec3* point) const; // original: FUN_004b50c0
-    // 2026-12-19 (iteration 274): 0x414370 (was S414Sphere::Contains, include/unk_414330.h): every caller of Stage::CollectNearPoint /
-    // CollectInSphere passes the SceneSphere it also stores as the query's TriCollector::sphere (Car 0x4581f0, ViewManager 0x456b10,
-    // StageSign::Step 0x40a850), and 0x414370 reads it as centre (+0 / +4 / +8) and radius (+0xc).
+    // 0x414370: every caller of Stage::CollectNearPoint / CollectInSphere passes the SceneSphere it also stores as the
+    // query's TriCollector::sphere (Car 0x4581f0, ViewManager 0x456b10, StageSign::Step 0x40a850), and 0x414370 reads it
+    // as centre (+0 / +4 / +8) and radius (+0xc).
     int Contains(const Vec3& p, float extra) const; // original: FUN_00414370: |centre - p| <= radius + extra
     Vec3 center;
     float radius;
 };
-
-// 2026-12-24 (iteration 343): SceneName (a std::string stand-in for SceneNode::name) is retired. Previous lines: commit 8124cf5a.
 
 // Local layout of the common scene-object base. See docs/analysis/scene-object.md.
 class SceneNode {
@@ -161,13 +153,10 @@ public:
     SceneNode();
     virtual ~SceneNode();
     virtual void UpdateWorldTransforms(class Camera* view);  // 0x4
-    // 2026-12-24 (iteration 339): slots 2, 7 and 8 have the names of ModelObject's overrides (include/model_object.h; they were Slot2, SetFlag04
-    // and Slot8), slot 4 takes the SceneSphere its two callers pass (was void*) and slot 6 the RenderDevice and Camera of slot 5 (was DrawDevice*, void*):
-    // ModelObject and the effects hand them on to Render. Previous lines: commit 0d22901a
     virtual void UpdateBoundsFromMesh();   // slot 2: empty here
     virtual void UpdateBounds();  // 0xc
     virtual void AppendToSphere(struct SceneSphere* sphere);  // 0x10
-    // 2026-12-15 (iteration 215): slot 5 is the render hook (CarLight::Render overrides it).
+    // Slot 5 is the render hook (CarLight::Render overrides it).
     virtual void Render(class RenderDevice* device, class Camera* camera);
     virtual void Draw(class RenderDevice* device, class Camera* camera, class DrawQueue* queue); // vtable +0x18
     virtual void SetBaked(int baked);      // slot 7: flag bit 4, the node is already in world space
@@ -198,8 +187,8 @@ public:
     std::string name;                  // 0x114
 };
 
-// 2026-12-19 (iteration 274): TriangleCircumcircle is the SceneSphere: its Calculate 0x4b4cd0 is SceneSphere::SetTriple (the Welzl helper
-// SphereBoundary3 0x4b4bd0 calls it on the sphere it grows with SetPoint / SetPair / SetQuad, and it lies between SetPair 0x4b4c60 and
-// SetQuad 0x4b4e80); center_radius is centre + radius. TriangleRecord::circle is a SceneSphere.
+// SceneSphere::SetTriple 0x4b4cd0 computes a triangle's circumcircle (the Welzl helper SphereBoundary3 0x4b4bd0 calls it
+// on the sphere it grows with SetPoint / SetPair / SetQuad); center_radius is centre + radius. TriangleRecord::circle
+// is a SceneSphere.
 
 #endif

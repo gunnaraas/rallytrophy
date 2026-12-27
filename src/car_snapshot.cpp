@@ -1,5 +1,4 @@
 // CarSnapshot (0x46bb90-0x46c28f, stub 0x46c290). Map: analysis/range-46a8a0.md section 3.
-// Formerly src/unk_46bb90.cpp.
 #include "car.h"
 #include "race.h"
 #include "net_session.h"
@@ -68,7 +67,6 @@ void CarSnapshot::Clear()
 }
 
 // FUNCTION: RALLYTROPHY 0x46bc90
-// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 CarSnapshot* Car::SaveSnapshot(int slot)
 {
     CarSnapshot* s = &snapshot[slot];
@@ -108,8 +106,6 @@ CarSnapshot* Car::SaveSnapshot(int slot)
         if (lightReverse[i].light)
             s->reverseBroken[i] = lightReverse[i].broken;
     }
-    // 2026-12-15 (iteration 237): the mesh is the MeshNode of MeshList::At (MeshModel::Save); the view lines were
-    // `SnapMesh* mesh = body->meshes.At(0);` and `mesh->Save((void**)&s->buffer[k], &s->size[k]);`
     MeshNode* mesh = body->meshes.At(0);
     if (mesh)
         mesh->Save(&s->buffer[0], &s->floatCount[0]);
@@ -127,7 +123,6 @@ CarSnapshot* Car::SaveSnapshot(int slot)
 }
 
 // FUNCTION: RALLYTROPHY 0x46be50
-// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 void Car::RestoreSnapshot(int slot)
 {
     int i;
@@ -260,7 +255,6 @@ void Car::RestoreSnapshot(int slot)
             }
         }
     }
-    // 2026-12-15 (iteration 237): MeshModel::Load 0x4b9a60 on the MeshNode (was `SnapMesh* mesh` and `mesh->Restore(...)`)
     MeshNode* mesh = body->meshes.At(0);
     if (mesh)
         mesh->Load(s->buffer[0], s->floatCount[0]);

@@ -2,8 +2,6 @@
 #define MESH_CHUNK_H
 // MeshChunk: the vertices and triangles of a mesh that share one material (0x38 bytes); the element of MeshModel::chunks, of the draw
 // queue and of the model cache, and the mesh of the effects (rain, snow, shadow). The render device's slots 0x100 / 0x104 draw it.
-// 2026-12-24 (iteration 343): the one definition. DynamicMesh (include/dynamic_mesh.h), CacheMesh (include/unk_4ade80.h) and MeshBufferSlots
-// (include/unk_4ae4b0.h) were this class. Previous lines: commit 8124cf5a.
 class Sprite;
 class SceneNode;
 class ModelUploadBuffer;

@@ -1,5 +1,4 @@
 // Car replay and network state glue (0x4654f0-0x465e5f, stub 0x465e60). Map: analysis/range-4649f0.md section 2.
-// Formerly src/unk_4654f0.cpp.
 #include "car.h"
 #include "race.h"
 #include "net_session.h"
@@ -7,17 +6,14 @@
 #include "car_state.h"
 #include "stage.h"
 
-// 2026-12-15 (iteration 207): FloatToInt is the one in include/float_to_int.h; the old comment line follows.
-// Float to int with the x87 default rounding (inline assembler, as in the original).
 #include "float_to_int.h"
 
-// 2026-12-24 (iteration 345): the two scales are constants of this file, not shared literals (their own places in .rdata). Previous lines: commit e4b59d99.
+// The two scales are constants of this file, not shared literals (their own places in .rdata).
 static const float kByteUnit = 1.0f / 255.0f;   // 0x4e1e8c
 static const float kSteerUnit = 1.0f / 127.0f;  // 0x4e1e90
 
 // original: FUN_004654f0
 // FUNCTION: RALLYTROPHY 0x4654f0
-// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 void Car::SetReplayMode(int mode)
 {
     if (replayMode)
@@ -28,14 +24,12 @@ void Car::SetReplayMode(int mode)
 }
 
 // FUNCTION: RALLYTROPHY 0x465530
-// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 void Car::LoadReplay(const char* name)
 {
     recorder.Load(name);
 }
 
 // FUNCTION: RALLYTROPHY 0x465550
-// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 void Car::SaveReplay(const char* name)
 {
     recorder.Save(name);
@@ -61,8 +55,6 @@ inline int ClampShort(float f)
         i = -0x7fff;
     return i;
 }
-
-// 2026-12-24 (iteration 341): CarStateData reads and writes the Car members; the macro V (this as CarStateView) is gone. Previous lines: commit a8c87605.
 
 // FUNCTION: RALLYTROPHY 0x465570
 void Car::GetState(CarState* packet)
@@ -92,7 +84,7 @@ void Car::GetState(CarState* packet)
     state->gear = g;
     state->rpm = FloatToInt(drivetrain.engineSpeed);
     CarBody* b = body;
-    // 2026-12-24 (iteration 341): the packet holds a quaternion and three vectors (were int body[13]). Previous lines: commit a8c87605.
+    // The packet holds a quaternion and three vectors.
     state->rotation.x = b->orientation.x;
     state->rotation.y = b->orientation.y;
     state->rotation.z = b->orientation.z;
@@ -163,24 +155,19 @@ inline float ByteToUnitF(int b)
 // The controls block (Car+0x1338) and the drivetrain block as SetState reaches them: through inline accessors that
 // return a sub-object pointer. VC6 keeps a store through such a pointer (plus a non-zero offset) in source order,
 // which is what the original shows for the handbrake, steer and rpm stores.
-// 2026-12-24 (iteration 341): the overlays StateControls / StateDrive are gone: the Car members, and its drivetrain through this accessor. Previous lines: commit a8c87605.
-// 2026-12-25 (iteration 361): plain inline, __forceinline was not needed. Previous lines: commit a957b479.
 // fakematch: 2026-12-25 (iteration 361, untagged until now): the accessor is ours; with the member drivetrain 114 bytes of SetState differ (order of the stores).
 static inline Drivetrain* Drive(Car* car)
 {
     return &car->drivetrain;
 }
 
-// 2026-12-25 (iteration 361): CopyVector is gone, nothing called it (same bytes). Previous lines: commit a957b479.
-
 // original: FUN_004658a0 (declared with PlayerSample*, the same packet seen from the player side)
 // FUNCTION: RALLYTROPHY 0x4658a0
-// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 // The wheel position is copied by the Vec3 copy constructor, then
 // `local.y -= ...`;
 // control stores stay in source order via the inline accessor Drive, rpm/gear read into locals rpm first;
 // the 13 body dwords are in plain packet order (rotation words through local `b`, position/velocities through
-// V->body).
+// body).
 // History: analysis/history/car_state.md
 void Car::SetState(PlayerSample* packet)
 {
@@ -245,7 +232,6 @@ static unsigned char ClampScale(float v, float scale, int lo, int hi);
 static float ByteToUnit(int b);
 
 // FUNCTION: RALLYTROPHY 0x465c40
-// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 void Car::GetState2(CarState2* packet)
 {
     CarWearData* state = (CarWearData*)packet;
@@ -274,7 +260,6 @@ static unsigned char ClampScale(float v, float scale, int lo, int hi)
 
 // original: FUN_00465d80 (declared with CarSetup*, really the wear packet)
 // FUNCTION: RALLYTROPHY 0x465d80
-// 2026-12-24 (iteration 341): on the Car's own members (was a view cast of `this`). Previous lines: commit a8c87605.
 void Car::SetState2(CarSetup* setup)
 {
     CarWearData* state = (CarWearData*)setup;
