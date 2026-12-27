@@ -32,7 +32,7 @@ CFLAGS = ["/nologo", "/c", "/O2", "/Oa", "/G6", "/W3", "/I", "..\\..\\include"]
 # /YX stands for a precompiled header here; compile_source() makes a real one (/Yc, then /Yu) of each file's leading #includes, up to
 # "#pragma hdrstop" if there is one. The original was built so (analysis/linking.md, iteration 345): only with /Yu does VC6 lay out the
 # variables without initialiser from the last to the first; without it, and with /YX, their order is a hash of the names. As with /YX the
-# out-of-line copies of header inline functions come at the end of the object (analysis/NOTES.md, "Emission order").
+# out-of-line copies of header inline functions come at the end of the object (analysis/NOTES-log.md, "Emission order").
 CXXFLAGS = CFLAGS + ["/GX", "/YX"]
 # Extra flags for experiments, e.g. RT_EXTRA_FLAGS="/Oa" (not for normal use).
 CFLAGS += os.environ.get("RT_EXTRA_FLAGS", "").split()

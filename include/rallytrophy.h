@@ -198,7 +198,7 @@ public:
     int GetSize();                      // 0x4a5ff0
     int ReadLine(char* buffer, int size); // 0x4a5ee0
 #if defined(RT_FILE_TYPED_LAYOUT) || defined(RT_FILE_CHUNK_HELPERS)
-    // Declared only where used: more public declarations flip FUN_004a2440 (header-count effect, NOTES.md).
+    // Declared only where used: more public declarations flip FUN_004a2440 (header-count effect, NOTES-log.md).
     int Tell();                         // 0x4a5fc0
     char ReadByte();                    // 0x4a5ec0
     bool Skip(int count);               // 0x4a5f40
@@ -213,7 +213,7 @@ private:
     int OpenArchiveEntry(const char* name, int mode, int probe);
 #ifdef RT_FILE_TYPED_LAYOUT
     // Private helpers are declared only for the File sources: one more declaration
-    // here flips FUN_004a2440 and SnowFall::SnowFall (header-count effect, NOTES.md).
+    // here flips FUN_004a2440 and SnowFall::SnowFall (header-count effect, NOTES-log.md).
     void Reset();       // 0x4a4e60
     void Refill();      // 0x4a6090
     void CheckRead();   // 0x4a63b0

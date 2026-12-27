@@ -21,9 +21,9 @@ Functions of c2.dll 12.0.8966 (image base 0x10700000) known so far:
 | 0x1070da9a / 0x1070db59 | sort key / its low 16 bits (`key.py`) |
 | 0x107079c3 | symbol pool: 32 symbols per block, number = DAT_1079bc4c++ |
 | 0x1072930f, 0x1072ac94 | address-mode folding: base = first operand of the add, index = second |
-| 0x10730ab7 and neighbours | color.c, register colouring (not read yet) |
-| 0x10751ea0 | schedmd.c, scheduling (not read yet) |
-| 0x10733b7b | stack.c, frame layout (not read yet) |
+| 0x10730ab7 and neighbours | color.c, register colouring (read: analysis/NOTES.md, section 2) |
+| 0x10751ea0 | schedmd.c, scheduling (read: analysis/NOTES.md, section 2) |
+| 0x10733b7b | stack.c, frame layout (read: analysis/NOTES.md, section 2) |
 
 `DumpAll.java` is the headless Ghidra script that writes the decompilation (`c2.c`) and the function index.
 
@@ -42,7 +42,7 @@ Extra hooks; always list `10733b7b` too, it gives the function:
 - `1073c97c,1073cc74`: block-local scratch registers (`@T`): hint, rotor position, free registers, then the register taken.
 
 Register numbers: 1 eax, 2 ecx, 3 edx, 4 ebx, 6 ebp, 7 esi, 8 edi. Let one trace finish building the proxy before starting others in
-parallel. The rules read with these hooks are in analysis/NOTES.md, iteration 302.
+parallel. The rules read with these hooks are in analysis/NOTES-log.md, iteration 302.
 
 c2 0x10707e22 numbers the shared-expression temps: one per distinct (opcode, type, operands), in block-walk order.
 
@@ -125,4 +125,4 @@ Two files in OUT, for causal tests only (the result is not the real build); hook
   number and the count. Scan N: if some N makes the function exact, the difference is only the amount of code in front.
 - `size.txt` (`NAME_PART N`): the caller's inline node count. With it, `int zz0; zz0 = 0; ...` at the top of the function adds own symbols without moving the budget.
 
-The rule and the results are in analysis/NOTES.md, iteration 344.
+The rule and the results are in analysis/NOTES-log.md, iteration 344.

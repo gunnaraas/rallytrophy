@@ -6,7 +6,7 @@ Compiles SOURCE with /FAs into build/slotmap/, reads every local's frame offset 
 and aligns them, so each original slot is labelled with the source variable that lands
 on it in our build. Slots are offsets from the entry esp (more negative = deeper).
 VC6 orders plain locals by reference count, highest count at the lowest offset
-(analysis/NOTES.md), so the refs columns say which variable needs one more or one fewer
+(analysis/NOTES-log.md), so the refs columns say which variable needs one more or one fewer
 source reference.
 
 Check the "frames anchored" line first: on an exact match nearly all accesses agree, and the
@@ -14,7 +14,7 @@ only flagged rows are objects initialised in the prologue. Below ~70% the table 
 
 --lines adds, per slot, the instruction numbers that touch it on each side: compare which
 variables share a slot, not only where a slot is (splitting one variable into two changes VC6's
-slot packing and shifts the whole frame; TrackSelectMenu::Setup, analysis/NOTES.md iteration 100).
+slot packing and shifts the whole frame; TrackSelectMenu::Setup, analysis/NOTES-log.md iteration 100).
 
 esp frames only: an ebp-frame function reports "0/0 aligned accesses" (CarLight::Render, SnowFall);
 for those read the `_name$ = -N` lines of the /FAs listing in build/slotmap/ and the [ebp-N] uses.

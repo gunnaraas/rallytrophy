@@ -4,7 +4,7 @@
 Trace first: tools/c2trace/trace.sh FILE.cpp OUT 107180fd,107181a8,107181e3,1071870d,10718765,10718890,10718bf5,10762258
 usage: inlsim.py OUT/c2t.out NAME_PART [LOW HIGH]
 Without LOW HIGH: checks that the replay gives the traced decisions and prints the calls left. With them: prints each
-range of caller sizes that leaves the same calls. The rule is in analysis/NOTES.md (iteration 303).
+range of caller sizes that leaves the same calls. The rule is in analysis/NOTES-log.md (iteration 303).
 """
 import re, sys
 

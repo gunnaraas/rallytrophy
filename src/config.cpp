@@ -520,7 +520,7 @@ const ConfigVector4& Config::GetVector4(const char* key)
 // state stores in front of the calls: the empty logger (an inline function in rallytrophy.h, emitted just
 // before this constructor) and std::string::_Tidy. The
 // inlined copies in Parse*/Load are compiled earlier and keep the stores, as in the original. Needs /YX,
-// which moves this copy to the end of the object. Measurements: analysis/NOTES.md, "Emission order".
+// which moves this copy to the end of the object. Measurements: analysis/NOTES-log.md, "Emission order".
 // SYMBOL: ??0file_error@@QAE@ABV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@0@Z
 // file_error::file_error(filename, message)
 

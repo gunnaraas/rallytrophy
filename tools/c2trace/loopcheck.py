@@ -1,4 +1,4 @@
-# loopcheck.py TRACE...: checks the loop rules of analysis/NOTES.md (iteration 306) on the @H lines of proxy.c and prints the counts.
+# loopcheck.py TRACE...: checks the loop rules of analysis/NOTES-log.md (iteration 306) on the @H lines of proxy.c and prints the counts.
 # Needs the hooks listed in README.md, iteration 306.
 import re,sys,collections
 c=collections.Counter(); bad=[]
