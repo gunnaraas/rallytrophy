@@ -290,14 +290,15 @@ OWN_HEADERS = os.path.join(TOOLS, "clang")
 CLANG_C = ["-x", "c", "-std=gnu89"]
 CLANG_CPP = ["-x", "c++", "-std=gnu++98", "-nostdinc++", "-Xclang", "-fno-wchar",
              "-I" + os.path.join(OWN_HEADERS, "include"), "-include", os.path.join(OWN_HEADERS, "compat.h")]
+MINGW_HEADERS = "/usr/i686-w64-mingw32/include"     # Debian and Ubuntu: mingw-w64-i686-dev
 LAYOUT_CHECK = re.compile(r"\s*typedef char \w+\[")
 
 
 def windows_headers():
-    """Options for the Windows headers: mingw's, which clang finds by itself, or VC6's in $RT_WINDOWS_HEADERS."""
+    """Options for the Windows headers: mingw's, or VC6's in $RT_WINDOWS_HEADERS."""
     folder = os.environ.get("RT_WINDOWS_HEADERS")
-    if not folder:
-        return []
+    if not folder:      # clang finds mingw's by itself only when mingw's GCC is installed too
+        return ["-idirafter", MINGW_HEADERS] if os.path.isdir(MINGW_HEADERS) else []
     return ["-nostdinc", "-isystem", os.path.abspath(folder),
             "-D_MSC_VER=1200", "-D_MSC_EXTENSIONS", "-D_M_IX86=600", "-U__STDC__"]    # what cl.exe defines
 
@@ -318,7 +319,7 @@ def check_compile(root):
     status, errors, output = clang(root, CLANG_CPP, "-", "#include <windows.h>\n")
     if status:
         reason = errors[0][2] if errors else (output.strip().split("\n")[0] or f"exit status {status}")
-        raise Missing(f"clang cannot read <windows.h> ({reason}): install g++-mingw-w64-i686-win32 or set RT_WINDOWS_HEADERS")
+        raise Missing(f"clang cannot read <windows.h> ({reason}): install mingw-w64-i686-dev or set RT_WINDOWS_HEADERS")
     files = [p for p in source_files(root) if p.startswith("src/") and p.endswith((".c", ".cpp"))]
     with ThreadPoolExecutor(min(4, os.cpu_count() or 1)) as pool:
         results = list(pool.map(lambda p: clang(root, CLANG_C if p.endswith(".c") else CLANG_CPP, p), files))

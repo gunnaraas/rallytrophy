@@ -183,7 +183,7 @@ They expect locally supplied game files and toolchain components; see
 
   Old findings that are accepted for now stand in [`ci_baseline.txt`](ci_baseline.txt); take a line out when it is fixed, add none.
   `compile` needs clang and Windows headers; without them the default run leaves it out. GitHub takes mingw's
-  (`apt install clang g++-mingw-w64-i686-win32`); with a VC6 toolchain at hand:
+  (`apt install clang mingw-w64-i686-dev`); with a VC6 toolchain at hand:
   `RT_WINDOWS_HEADERS=toolchain/vc98/include python3 -I tools/ci.py compile` (about 15 s). The C++ library is our own in
   [`clang/include/`](clang/include/): declarations with the members and sizes of VC6's, only what the game code uses. If the check
   does not know a header or member that VC6 has, add it there. It proves neither a match nor that VC6 accepts the code.
