@@ -318,7 +318,7 @@ def check_compile(root):
     status, errors, output = clang(root, CLANG_CPP, "-", "#include <windows.h>\n")
     if status:
         reason = errors[0][2] if errors else (output.strip().split("\n")[0] or f"exit status {status}")
-        raise Missing(f"clang cannot read <windows.h> ({reason}): install g++-mingw-w64-i686-win32 or set RT_WINDOWS_HEADERS")
+        raise Missing(f"clang cannot read <windows.h> ({reason}): install mingw-w64-i686-dev or set RT_WINDOWS_HEADERS")
     files = [p for p in source_files(root) if p.startswith("src/") and p.endswith((".c", ".cpp"))]
     with ThreadPoolExecutor(min(4, os.cpu_count() or 1)) as pool:
         results = list(pool.map(lambda p: clang(root, CLANG_C if p.endswith(".c") else CLANG_CPP, p), files))
