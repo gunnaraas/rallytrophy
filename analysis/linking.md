@@ -13,6 +13,20 @@ pairs of equal ones stay in the other library object: `setbuf`, `_Init` and `flu
 `_strncnt` (a_map.obj, a_cmp.obj). The padding behind them makes the 16 bytes. Nothing in our sources is wrong or missing for it, and nothing was changed to steer it. The strict number will jump like this with every change of the list.
 (Iteration 359, only function bodies changed: the pairs fell the other way again, the runtime part has the original's 75696 bytes, and the numbers are 98.56 %, 24.55 % and 67.34 % with 2068 functions in order.)
 
+## Start-up and shut-down tables (2026-12-28, iteration 364)
+
+`python3 -I tools/initorder.py` (after `match.py`): **the C runtime calls the same functions in the same order as in the original**, in the link by units and in the ordered link.
+
+| table | original | ours | how an entry is identified |
+|---|---:|---:|---|
+| C++ initializers `__xc_a`.. | 288 | 288 | 265 of the game: our function has the original's bytes and names the same variables; 23 of libcimt / libcpmt: linked bytes |
+| C initializers `__xi_a`.. | 5 | 5 | 2 by linked bytes, 3 (`__onexitinit`, `__inittime`, `__initstdio`) by place only: encrypted in the original |
+| pre-terminators `__xp_a`.. | 1 | 1 | by place only (`__endstdio`, encrypted) |
+| terminators `__xt_a`.. | 1 | 1 | linked bytes |
+
+No entry is moved, extra or missing, and no entry of the tables is a folded body. The destructors run at exit are registered with `atexit` from inside these entries, and the functions they register are followed too, so their order is equal as well.
+Limits: 157 game entries are the `ctype<wchar_t>::id` guards, identical functions on one shared guard byte, so their order among themselves cannot be seen and cannot matter. The library entries with equal code are told apart by place only. Nothing is run.
+
 ## Where it stood (2026-12-25, iteration 356)
 
 **98.44 % of the readable bytes are right wherever the linker put them, 24.07 % stand at the original's address as well; with the function order forced 67.33 %.** (Iteration 355: 98.46 %, 24.15 %, 67.33 %.)
