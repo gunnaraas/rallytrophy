@@ -22,6 +22,7 @@ import carstate  # noqa: E402
 import cipher  # noqa: E402
 import font  # noqa: E402
 import ini  # noqa: E402
+import initorder  # noqa: E402
 import keys_doc  # noqa: E402
 import language  # noqa: E402
 import match  # noqa: E402
@@ -273,6 +274,17 @@ class Sums(unittest.TestCase):
 
     def test_commuted_sum_is_the_same(self):
         self.assertEqual(self.regrouped(self.function(4, 8, 0), self.function(8, 4, 0)), [])
+
+
+class Tables(unittest.TestCase):
+    def test_initializer_tables(self):
+        def against(ours, theirs):
+            return initorder.compare(len(ours), len(theirs), lambda i, j: ours[i] == theirs[j])[1:]
+
+        self.assertEqual(against("abc", "abc"), ([], [], []))
+        self.assertEqual(against("acb", "abc"), ([(1, 2)], [], []))          # moved
+        self.assertEqual(against("abx", "abc"), ([], [2], [2]))              # one extra, one missing
+        self.assertEqual(against("aac", "aabc"), ([], [], [2]))
 
 
 class Source(Folder):
