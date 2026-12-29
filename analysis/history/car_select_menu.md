@@ -186,3 +186,10 @@ Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the 
     float* o = &angVel.x;
     CrossAsm(&r.x, &rel.x, o);
 ```
+
+## 2026-12-28 (iteration 364): spellings replaced
+
+`RefreshUnits` 0x423b90: the helpers SetText / AddText, the unit macro, the do / while and the accessor GetCount are gone. The cause was the inline budget: the plain loop is exact
+when the body stays small enough (`v *= 0.0393701f`, no `!= 0`, no braces round single statements, `path = dir`).
+
+`Frame` 0x421fa0: one counter `i` declared at the top serves all loops.

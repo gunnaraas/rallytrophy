@@ -71,3 +71,13 @@ static __forceinline void AddToViaLocals(
 // ----
 (*(const Vec3*)up) * ny
 ```
+
+## 2026-12-28 (iteration 364): spellings replaced
+
+`CarSparks::Update` 0x47b560: AddTo is gone. FloatBelow(age, lifetime), `position += velocity * dt`, SceneBounds::Extend (three users) and `velocity.y += g` are exact together.
+
+`CarSparks::Render` 0x47b730: the helper PreviousCameraView, both `__forceinline` and the assignment inside `?:` are gone. The previous camera is written out in the
+function as if / else, and the loop reads the position through `const Vec3& pos` (the last 4 bytes, one operand order of the depth sum). One tag is left: the divisor is a
+second local beside `scale` (2106 bytes without). Not exact: one helper with two returns (2088), k computed in both arms (2114).
+
+`CarSparks::SpawnOne` 0x47c1a0, still tagged: AddToViaLocals. With `+=` 28 bytes / 14 lines in every order of the factors, with a random-number helper 498 bytes.

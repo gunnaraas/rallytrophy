@@ -260,6 +260,11 @@ void CarInput::UpdateDemo()
 // The bits of a float, for the integer compares of the original (as in trace_ray.cpp and triangle_math.cpp).
 static inline int FloatBits(const float& f) { return *(const int*)&f; }
 
+// The strongest contact of the step.
+// fakematch: 2026-12-28 (iteration 364): the accessor is ours and has one user; with the member read directly Update is 1389 bytes long instead of 1393 (each of the two
+// reads is a value of its own, as an accessor's is).
+static inline float MaxStrength(const Car* car) { return car->maxStrength; }
+
 // FUNCTION: RALLYTROPHY 0x458b30
 // The FloatToInt() helper must be used (not raw __asm fld/fistp blocks): inline asm in the body changes VC6's
 // register
@@ -269,11 +274,8 @@ void CarInput::Update(Car* car, int dtMs, int flag)
 {
     float dt = dtMs * kMsToSeconds;
     feedback = feedback - dt * 0.7f;
-    // fakematch: 2026-12-25 (iteration 363, untagged until now): lim and l2 both name maxStrength; without lim 1389 bytes instead of 1393, without l2 3 bytes differ, with lim for both 19.
-    float lim = car->maxStrength;
-    if (lim > feedback) {
-        float l2 = car->maxStrength;
-        feedback = l2;
+    if (MaxStrength(car) > feedback) {
+        feedback = MaxStrength(car);
     }
     if (FloatBits(feedback) < 0) {
         feedback = 0;

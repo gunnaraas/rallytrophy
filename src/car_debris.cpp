@@ -31,16 +31,6 @@ CarSparks::~CarSparks()
 {
 }
 
-// position += delta with the x87 operand order of the original (position loaded first).
-// fakematch: 2026-12-25 (iteration 363, untagged until now): Vec3::operator+= with the operands swapped; with += or `a.x = a.x + b.x` 4 bytes of Update differ.
-static inline void AddTo(Vec3& a, const Vec3& b)
-{
-    float x = a.x;
-    a.x = x + b.x;
-    a.y = a.y + b.y;
-    a.z = a.z + b.z;
-}
-
 // FUNCTION: RALLYTROPHY 0x47b560
 // original: FUN_0047b560
 // Evidence: ev_27a2d8ad32636283d00b95ea2b308f322150e36a81c01426369e98981315993d
@@ -59,28 +49,14 @@ void CarSparks::Update(float dt)
     }
     while (p != 0) {
         Particle* next = p->next;
-        if (*(int*)&p->age < *(int*)&p->lifetime) {
+        if (FloatBelow(p->age, p->lifetime)) {
             ((BYTE*)&p->color)[3] = (BYTE)FloatToInt((1.0f - p->age / p->lifetime) * p->alphaScale * 255.0f);
             p->age = dt + p->age;
-            AddTo(p->position, p->velocity * dt);
-            if (p->position.x > ownBounds.max.x) {
-                ownBounds.max.x = p->position.x;
-            } else if (p->position.x < ownBounds.min.x) {
-                ownBounds.min.x = p->position.x;
-            }
-            if (p->position.y > ownBounds.max.y) {
-                ownBounds.max.y = p->position.y;
-            } else if (p->position.y < ownBounds.min.y) {
-                ownBounds.min.y = p->position.y;
-            }
-            if (p->position.z > ownBounds.max.z) {
-                ownBounds.max.z = p->position.z;
-            } else if (p->position.z < ownBounds.min.z) {
-                ownBounds.min.z = p->position.z;
-            }
+            p->position += p->velocity * dt;
+            ownBounds.Extend(p->position);
             p->next = particles;
             particles = p;
-            p->velocity.y = g + p->velocity.y;
+            p->velocity.y += g;
         } else {
             p->next = g_particlePool.head;
             g_particlePool.head = p;
@@ -124,8 +100,7 @@ static const float kInv32767 = 1.0f / 32767.0f;
 // The camera lens as a matrix: the constructor copies the rotation rows and w, SetPos the position
 // (built by a constructor, so the EH state store follows the copy as in the original).
 struct PreviousCameraMatrix : SceneTransform {
-    // fakematch: 2026-12-25 (iteration 363, untagged until now): __forceinline: without it Render is 1973 bytes long instead of 2113.
-    __forceinline PreviousCameraMatrix(const Camera* camera)
+    PreviousCameraMatrix(const Camera* camera)
     {
         m[0] = camera->previous.m[0];
         m[1] = camera->previous.m[1];
@@ -143,32 +118,9 @@ struct PreviousCameraMatrix : SceneTransform {
     }
 };
 
-// fakematch: helper so the lens scale stays on the x87 stack across the ?: arms
-// fakematch: 2026-12-25 (iteration 363, untagged until now): its __forceinline; without it Render is 2095 bytes long instead of 2113.
-static __forceinline float PreviousCameraView(const Camera* camera, SceneTransform& cam)
-{
-    PreviousCameraMatrix lens(camera);
-    lens.position = camera->previousPosition;
-    cam.SetInverseOf(lens);
-    // chained x, z, y like the original (VC6 re-associates the one-line form)
-    const float* L = lens.m;
-    float t0 = L[12] * L[0];
-    t0 += L[14] * L[2];
-    t0 += L[13] * L[1];
-    cam.m[12] = -t0;
-    float t1 = L[12] * L[4];
-    t1 += L[14] * L[6];
-    t1 += L[13] * L[5];
-    cam.m[13] = -t1;
-    float t2 = L[12] * L[8];
-    t2 += L[14] * L[10];
-    t2 += L[13] * L[9];
-    cam.m[14] = -t2;
-    return camera->frameTime;
-}
 
 // FUNCTION: RALLYTROPHY 0x47b730
-// Why it matches: the lens is constructor-built (EH state after the copy); the rest is fakematch steering of VC6 operand ranks.
+// Why it matches: the lens is constructor-built (EH state after the copy), and the loop reads the position through one reference.
 // Draws every live particle as a streak (a quad stretched along its screen-space velocity).
 // History: analysis/history/car_debris.md
 void CarSparks::Render(RenderDevice* device, Camera* camera)
@@ -200,18 +152,47 @@ void CarSparks::Render(RenderDevice* device, Camera* camera)
     const float* viewB = device->GetCameraToWorldMatrix();
     SceneTransform cam;
     float scale;
-    float k = 0.03f / (camera->hasPrevious ? (scale = PreviousCameraView(camera, cam)) : (cam = *(const SceneTransform*)view, scale = 1.0f)); // fakematch: scale assigned inside ?: arms
+    // fakematch: 2026-12-28 (iteration 364): the second copy of the frame time; with `0.03f / scale` Render is 2106 bytes long instead of 2113 (the original keeps the divisor on
+    // the x87 stack where the two arms join, and stores the scale in each arm).
+    float frames;
+    if (camera->hasPrevious) {
+        PreviousCameraMatrix lens(camera);
+        lens.position = camera->previousPosition;
+        cam.SetInverseOf(lens);
+        // chained x, z, y like the original (VC6 re-associates the one-line form)
+        const float* L = lens.m;
+        float t0 = L[12] * L[0];
+        t0 += L[14] * L[2];
+        t0 += L[13] * L[1];
+        cam.m[12] = -t0;
+        float t1 = L[12] * L[4];
+        t1 += L[14] * L[6];
+        t1 += L[13] * L[5];
+        cam.m[13] = -t1;
+        float t2 = L[12] * L[8];
+        t2 += L[14] * L[10];
+        t2 += L[13] * L[9];
+        cam.m[14] = -t2;
+        scale = camera->frameTime;
+        frames = scale;
+    } else {
+        cam = *(const SceneTransform*)view;
+        scale = 1.0f;
+        frames = 1.0f;
+    }
+    float k = 0.03f / frames;
     int nearZ = *(int*)&camera->nearPlane;
     int farZ = *(int*)&camera->farPlane;
     for (; p; p = p->next) {
-        float depth = p->position.z * view[10];
-        depth = p->position.y * view[6] + depth;
-        depth = view[2] * p->position.x + depth;
+        const Vec3& pos = p->position;
+        float depth = pos.z * view[10];
+        depth += pos.y * view[6];
+        depth += pos.x * view[2];
         depth += view[14];
         if (*(int*)&depth > nearZ && *(int*)&depth < farZ) {
             Vec3 w1, w2, pt;
             X87Xform((float*)&w1, (const float*)&p->position, view);
-            pt = p->position;
+            pt = pos;
             pt -= p->velocity * scale;
             X87Xform((float*)&w2, (const float*)&pt, (const float*)&cam);
             float dx = (w1.x - w2.x) * k;
@@ -234,7 +215,7 @@ void CarSparks::Render(RenderDevice* device, Camera* camera)
                 X87Cross((float*)&rb, (const float*)&camera->Forward(), (const float*)&ra);
             }
             Vec3 pc, q;
-            pc = p->position;
+            pc = pos;
             X87Xform((float*)&q, (const float*)&w2, viewB);
             float size = p->size;
             Vec3 t1 = rb * size;

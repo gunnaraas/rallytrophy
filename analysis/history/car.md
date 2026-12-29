@@ -246,3 +246,10 @@ Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the 
 static inline void SetTyre3(TyreF3& d, const Vec3& c) { d.v[0] = c.x; d.v[1] = c.y; d.v[2] = c.z; }
 static inline void SetTyre2(TyreF2& d, const Vec2& c) { d.v[0] = c.x; d.v[1] = c.y; }
 ```
+
+## 2026-12-28 (iteration 364): `Car::LoadCarIni` 0x462350 and `Car::AttachStage` 0x464530
+
+LoadCarIni: the double and the local `mass` are gone. The mass goes straight into bodyMass, and both uses (the moment of inertia, the load) read bodyMass; with a
+local for either use it is 4488 bytes long instead of 4484.
+
+AttachStage: the sprites are passed directly. SetEffectTexture stays tagged: every plain store form gives the same 26 bytes.

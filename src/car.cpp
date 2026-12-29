@@ -1204,15 +1204,9 @@ void Car::LoadCarIni(const char* path, unsigned int checksum)
     ffFrictionOffset = config.GetFloat("FFFrictionOffset");
     ffCenteringNominalLoad = config.GetFloat("FFCenteringNominalLoad");
     ffCenteringOffset = config.GetFloat("FFCenteringOffset");
-    float mass = config.GetFloat("Mass");
-    bodyMass = mass;
-    // mass held as a double across the copy keeps it on the x87 stack (fld st(0) per axis)
-    // fakematch: 2026-12-25 (iteration 363, untagged until now): that double; with `*= mass` or `*= bodyMass` LoadCarIni is 4488 bytes long instead of 4484.
-    const Vec3& r_ = config.GetVector3("MomentOfInertia");
-    double kd = mass;
-    float k = (float)kd;
-    Copy3(momentOfInertia, r_);
-    (Vec3&)momentOfInertia *= k;
+    bodyMass = config.GetFloat("Mass");
+    COPY3(momentOfInertia, config.GetVector3("MomentOfInertia"));
+    (Vec3&)momentOfInertia *= bodyMass;
     COPY3(centerOfMass, config.GetVector3("CenterOfMass"));
     COPY3(aero, config.GetVector3("AeroDrag"));
     COPY3(aeroDragLoc, config.GetVector3("AeroDragLoc"));
@@ -1291,7 +1285,7 @@ void Car::LoadCarIni(const char* path, unsigned int checksum)
     frontCamberTravelDown = config.GetFloat("FrontCamberTravelDown") * DEG_TO_RAD;
     rearCamberTravelUp = config.GetFloat("RearCamberTravelUp") * DEG_TO_RAD;
     rearCamberTravelDown = config.GetFloat("RearCamberTravelDown") * DEG_TO_RAD;
-    float load = mass * 2.4525f;
+    float load = bodyMass * 2.4525f;
     for (int i = 0; i < 5; i++) {
         frontStatic[i] = frontRest[i] - load / frontConst[i];
         rearStatic[i] = rearRest[i] - load / rearConst[i];
@@ -1591,13 +1585,11 @@ void Car::AttachStage(Stage* stage, int)
     if (driveLight) {
         driveLight->intensity = PassFloat(stage->scene.driveLightIntensity);
     }
-    Sprite* smoke = stage->particleSprites[1];
-    Sprite* dirt = stage->particleSprites[0];
-    SetEffectTexture(&dust, smoke);
-    SetEffectTexture(&spray, smoke);
-    SetEffectTexture(&tyreSmoke, smoke);
-    SetEffectTexture(&sparks, dirt);
-    SetEffectTexture(&exhaust, smoke);
+    SetEffectTexture(&dust, stage->particleSprites[1]);
+    SetEffectTexture(&spray, stage->particleSprites[1]);
+    SetEffectTexture(&tyreSmoke, stage->particleSprites[1]);
+    SetEffectTexture(&sparks, stage->particleSprites[0]);
+    SetEffectTexture(&exhaust, stage->particleSprites[1]);
     dust.SetColor((const Vec3*)stage->scene.particleColor.v);
     if (windowsMaterial) {
         memcpy(windowsMaterial->factorColor, this->stage->scene.interiorWindowColor.v, sizeof(windowsMaterial->factorColor));

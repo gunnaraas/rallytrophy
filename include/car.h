@@ -236,8 +236,9 @@ public:
     void SetBrake(float a);
     // Names ours. SetThrottle: CarInput::Update and AIDriver::SetCarPedals both need the copy that an argument makes.
     void SetThrottle(float value) { throttle = value; }
-    // fakematch: 2026-12-25 (iteration 361): these two are needed by CarInput::Update alone (AIDriver::SetCarSteering writes the same pair and is exact either way).
+    // SetHandbrake: CarInput::Update and the playback of RecPool (0x4013c0) both need the copy.
     void SetHandbrake(float value) { handbrake = value; }
+    // fakematch: 2026-12-25 (iteration 361): needed by CarInput::Update alone (AIDriver::SetCarSteering, Car::SetState and RecPool's playback write the same pair and are exact either way).
     void SetSteering(float value) { steerAnalog = value; analog = 1; }
     void SetReplayMode(int mode);
     void ClearDirt();

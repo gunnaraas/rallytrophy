@@ -13,10 +13,13 @@ struct TyreF2 {
         v[1] = o.y;
         return *this;
     }
-    union {
-        float v[2];
-        int i[2];
-    };
+    TyreF2& operator*=(const TyreF2& scale)
+    {
+        v[0] *= scale.v[0];
+        v[1] *= scale.v[1];
+        return *this;
+    }
+    float v[2];
 };
 struct TyreF3 {
     TyreF3& operator=(const Vec3& o)
@@ -26,10 +29,14 @@ struct TyreF3 {
         v[2] = o.z;
         return *this;
     }
-    union {
-        float v[3];
-        int i[3];
-    };
+    TyreF3& operator*=(const TyreF3& scale)
+    {
+        v[0] *= scale.v[0];
+        v[1] *= scale.v[1];
+        v[2] *= scale.v[2];
+        return *this;
+    }
+    float v[3];
 };
 
 // Tyre force constants of one surface (0x40 bytes). The 30 records at Car+0x1680 are the

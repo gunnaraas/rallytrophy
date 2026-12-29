@@ -284,37 +284,8 @@ ConfigKey TyreKeys[270] = {
 
 char g_tireSetNumberText[32];  // 0x5093f8: _itoa scratch buffer for the set number
 
-// fakematch: 2026-12-24 (iteration 340): one scale helper per field, its named factors give the original's operand orders; the natural
-// form is one `d[i] *= k[i]` per vector (32 bytes differ, operand orders only).
-static inline void ScaleZ(float* d, const float* k)
-{
-    { float c_ = k[0]; d[0] = c_ * d[0]; }
-    { float c_ = d[1]; d[1] = k[1] * c_; }
-    { float c_ = d[2]; d[2] = k[2] * c_; }
-}
-static inline void ScaleX(float* d, const float* k)
-{
-    { float c_ = k[0]; d[0] = c_ * d[0]; }
-    { float c_ = k[1]; d[1] = c_ * d[1]; }
-    { float c_ = k[2]; d[2] = c_ * d[2]; }
-}
-static inline void ScaleC(float* d, const float* k)
-{
-    { float c_ = d[0]; d[0] = k[0] * c_; }
-    { float c_ = k[1]; d[1] = c_ * d[1]; }
-}
-static inline void ScaleZF(float* d, const float* k)
-{
-    { float c_ = k[0]; d[0] = c_ * d[0]; }
-    { float c_ = d[1]; d[1] = k[1] * c_; }
-}
-static inline void ScaleXF(float* d, const float* k)
-{
-    { float c_ = k[0]; d[0] = c_ * d[0]; }
-    { float c_ = k[1]; d[1] = c_ * d[1]; }
-}
 // FUNCTION: RALLYTROPHY 0x465e90
-// std::string, and each vector is assigned (TyreF2 / TyreF3::operator=) and then scaled: ten inline sites.
+// Loads the dynamics of a tyre set: each value of the 30 surfaces is multiplied by the car's own scale for that set.
 // History: analysis/history/car_setup.md
 void Car::LoadTyreDynamics(int value)
 {
@@ -337,7 +308,8 @@ void Car::LoadTyreDynamics(int value)
     char cStiffness[] = "Dyn00CStiffness";
     char zFriction[] = "Dyn00ZFriction";
     char xFriction[] = "Dyn00XFriction";
-    const TyreSurface* scale = (TyreSurface*)&tireSets[value];
+    TyreSurface* surfaces = (TyreSurface*)tyreSurface;
+    const TyreSurface& scale = ((TyreSurface*)tireSets)[setup[0]];
     for (int i = 0; i < 30; i++) {
         int tens = i / 10;
         int ones = i % 10;
@@ -359,21 +331,20 @@ void Car::LoadTyreDynamics(int value)
         cStiffness[4] = (char)(ones + '0');
         zFriction[4] = (char)(ones + '0');
         xFriction[4] = (char)(ones + '0');
-        TyreSurface* s_ = (TyreSurface*)&tyreSurface[i];
-        s_->rollingResistance = config.GetFloat(rollingResistance) * scale->rollingResistance;
-        s_->inducedDrag = config.GetFloat(inducedDrag) * scale->inducedDrag;
-        s_->pneumaticTrail = config.GetFloat(pneumaticTrail) * scale->pneumaticTrail;
-        s_->pneumaticOffset = config.GetFloat(pneumaticOffset) * scale->pneumaticOffset;
-        s_->zStiffness = config.GetVector3(zStiffness);
-        ScaleZ(s_->zStiffness.v, scale->zStiffness.v);
-        s_->xStiffness = config.GetVector3(xStiffness);
-        ScaleX(s_->xStiffness.v, scale->xStiffness.v);
-        s_->cStiffness = config.GetVector2(cStiffness);
-        ScaleC(s_->cStiffness.v, scale->cStiffness.v);
-        s_->zFriction = config.GetVector2(zFriction);
-        ScaleZF(s_->zFriction.v, scale->zFriction.v);
-        s_->xFriction = config.GetVector2(xFriction);
-        ScaleXF(s_->xFriction.v, scale->xFriction.v);
+        surfaces[i].rollingResistance = config.GetFloat(rollingResistance) * scale.rollingResistance;
+        surfaces[i].inducedDrag = config.GetFloat(inducedDrag) * scale.inducedDrag;
+        surfaces[i].pneumaticTrail = config.GetFloat(pneumaticTrail) * scale.pneumaticTrail;
+        surfaces[i].pneumaticOffset = config.GetFloat(pneumaticOffset) * scale.pneumaticOffset;
+        surfaces[i].zStiffness = config.GetVector3(zStiffness);
+        surfaces[i].zStiffness *= scale.zStiffness;
+        surfaces[i].xStiffness = config.GetVector3(xStiffness);
+        surfaces[i].xStiffness *= scale.xStiffness;
+        surfaces[i].cStiffness = config.GetVector2(cStiffness);
+        surfaces[i].cStiffness *= scale.cStiffness;
+        surfaces[i].zFriction = config.GetVector2(zFriction);
+        surfaces[i].zFriction *= scale.zFriction;
+        surfaces[i].xFriction = config.GetVector2(xFriction);
+        surfaces[i].xFriction *= scale.xFriction;
     }
 }
 // original: FUN_00466500

@@ -66,6 +66,8 @@ public:
     void LoadSaveBlock(void* data);     // 0x416ec0
     void SetReplayMode(int mode);       // 0x416ef0
     int GetReplayMode() const { return replayMode; }
+    // Name ours: Car::SetState, Car::PlaceAt and Car::UpdateWheelContact all copy the value through the FPU, as an accessor's value is.
+    float Roughness(int surface) const { return roughness[surface]; }
     void UpdateAnimal(class Player* player, int time, int dt); // 0x417540: the roaming animal (spawn near the player, walk its path record)
     ResetPoint* NearestResetPoint(Vec3* position, int flag); // nearest reset point
     void StepElements(int dt);

@@ -56,9 +56,6 @@ public:
     Sprite* carBookNo;                 // 0x230: carbook_no.tga item
     Sprite* carNo;                     // 0x234: car_no.tga item
     int player;                        // 0x238: the player choosing a car (Run)
-    // Name ours; inferred from RefreshUnits (0x423b90): the loop's end condition is one inline call, which leaves _Eos a call in
-    // the last assignment, as in the original.
-    int GetCount() const { return count; }
     int count;                         // 0x23c
     CarMenuEntry* entries;               // 0x240
     int photoFadeStart;  // 0x244

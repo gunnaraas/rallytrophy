@@ -57,3 +57,11 @@ Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the 
     float* out = (float*)&p->position;
     X87XformT(out, in, mat, trans);
 ```
+
+## 2026-12-28 (iteration 364): spellings replaced
+
+`CarParticles::Update` 0x47c5a0: AddTo and the local FloatBelow are gone; raw integer compare of age and lifetime, `+=`, whole assignment of the first position to both
+corners of the box, SceneBounds::Extend.
+
+`CarParticles::SpawnCoreA` 0x47cd60: the four operand locals of the transform are gone and `p->velocity = v` is whole. The cause is a symbol count: with `s_body->local.m`
+one operand order (`fld [eax]; fadd [esi+0x1c]`) is reversed, with the matrix through BODY_RIGHT it is right. Tag kept.

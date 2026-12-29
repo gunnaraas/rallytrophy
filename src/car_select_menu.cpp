@@ -386,11 +386,6 @@ int g_carOrder[22] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 13, 14, 15, 16, 17, 10, 
 
 // ---- CarSelectMenu::RefreshUnits (0x423b90) and CarSelectMenu::Frame (0x421fa0) ----
 
-// One-line std::string helpers used by RefreshUnits for every unit string.
-// fakematch: 2026-12-25 (iteration 363, untagged until now): both helpers are ours and serve RefreshUnits only; without SetText 1 byte differs, without AddText it is 1801 bytes long instead of 1800.
-static inline void SetText(std::string& s, const char* text) { s = text; }
-static inline void AddText(std::string& s, const char* text) { s += text; }
-
 // The constants of this file in the order the original has them in .rdata (0x4e144c..0x4e14ac).
 static const float kTitleX = 54.0f;  // title position; the original has a second 54.0f pool entry for it (0x4e144c)
 static const float kTitleY = 142.0f;  // 0x4e1450
@@ -418,13 +413,14 @@ static const float kPhotoFadeTime = 800.0f;   // 0x004e14a4
 static const float kPhotoFadeDelay = 500.0f;   // 0x004e14a8
 // FUNCTION: RALLYTROPHY 0x421fa0
 // Matches because: the `one` stores sit in both arms of the colour select (cross-jumped back into one tail, so VC6
-// cannot hoist them out of the row loop), the colour stores come before the ia/ib float reads, and both row loops
-// share the r4 counter (its counts lead the delta slot, so y/sx/sa take the original's frame slots).
+// cannot hoist them out of the row loop), the colour stores come before the ia/ib float reads, and all loops
+// share the counter i (its references lead those of delta, so y/sx/sa take the original's frame slots).
 // History: analysis/history/car_select_menu.md
 int CarSelectMenu::Frame()
 {
     float x;
     int exitFlag = 0;
+    int i;
     g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 0);
     g_renderDevice->SetDepthFunc(DEPTH_ALWAYS);
     float sx = g_renderDevice->GetWidth() * 0.0009765625f;
@@ -448,7 +444,7 @@ int CarSelectMenu::Frame()
             g_keyboardInput->ClearKeys();
             SetLeftPressed(0);
             SetRightPressed(0);
-            for (int i = 0; i < 4; i++) {
+            for (i = 0; i < 4; i++) {
                 if (m_items[i]->Contains(*g_mouseInput->GetPosition())) {
                     m_selected = i;
                 }
@@ -552,7 +548,7 @@ int CarSelectMenu::Frame()
                 break;
             }
         }
-        for (int i = 0; i < 4; i++) {
+        for (i = 0; i < 4; i++) {
             if (m_selected != i && m_items[i]->Contains(*g_mouseInput->GetPosition())) {
                 m_selected = i;
                 m_game->Play(0);
@@ -571,12 +567,9 @@ int CarSelectMenu::Frame()
             DrawPhoto(entry, avail);
             DrawBook(entry, avail);
             float y = kFirstRowY * sy;
-            // fakematch: one counter shared by both row loops (the second loop reuses r4 only for its frame slot)
-            // 2026-12-25 (iteration 357): `for (int r4 = 0; ...)` here, used on by the second loop as VC6 allows, is exact too, and likely the original's; tools/ci.py (clang) rejects it.
-            int r4;
-            for (r4 = 0; r4 < 4; r4++) {
+            for (i = 0; i < 4; i++) {
                 x = kTextX * sx;
-                bool selected = (m_selected == r4);
+                bool selected = (m_selected == i);
                 Color rc;
                 Vec2 one;
                 // The scale of the row, passed to its Print calls below, as in the sibling menus.
@@ -591,7 +584,7 @@ int CarSelectMenu::Frame()
                 }
                 text->SetColorObj(rc);
                 std::string s;
-                switch (r4) {
+                switch (i) {
                 case 0: {
                     text->Print(g_renderDevice, x, y, carSelectionText.c_str(), 0, one.x, one.y);
                     x = kCounterX * sx;
@@ -653,14 +646,14 @@ int CarSelectMenu::Frame()
             text->SetScaleY(ib);
             float sa = ia * 1.25f;
             float sb = ib * 1.25f;
-            for (r4 = 0; r4 < 4; r4++) {
+            for (i = 0; i < 4; i++) {
                 std::string* v;
                 std::string* u;
                 x = kInfoLeftX * sx;
-                text2->Print(g_renderDevice, x, y, infoLabels[r4].c_str(), 0, 1.0f, 1.0f);
+                text2->Print(g_renderDevice, x, y, infoLabels[i].c_str(), 0, 1.0f, 1.0f);
                 x = kInfoRightX * sx;
-                text2->Print(g_renderDevice, x, y, infoLabels[4 + r4].c_str(), 0, 1.0f, 1.0f);
-                switch (r4) {
+                text2->Print(g_renderDevice, x, y, infoLabels[4 + i].c_str(), 0, 1.0f, 1.0f);
+                switch (i) {
                 case 0: v = &entry->year; u = &entry->length; break;
                 case 1: v = &entry->engine; u = &entry->width; break;
                 case 2: v = &entry->power; u = &entry->height; break;
@@ -829,40 +822,63 @@ void CarSelectMenu::DrawBook(CarMenuEntry* e, int flag)
     g_renderDevice->DrawTexturedQuad(pos, uv, *(Color*)&color, 1.0f, 1.0f);
 }
 // FUNCTION: RALLYTROPHY 0x423b90
-// All four units are plain real std::string code (no hand twins). Assign/append go through the two one-line helpers above.
-// The function needs one inline call after the loop: the GetCount of the loop's end condition.
+// Rewrites the length, width, height and weight texts of every entry in the chosen units.
 // History: analysis/history/car_select_menu.md
 void CarSelectMenu::RefreshUnits()
 {
-    int i = 0;
-    if (GetCount() <= 0) return;
-    CarMenuEntry* list = entries;
-    do {
-        CarMenuEntry* e = &list[i];
+    for (int i = 0; i < count; i++) {
+        CarMenuEntry* e = &entries[i];
         char buf[32];
         char num[32];
-        int v;
         Config ini;
         ini.Define(g_carInfoKeys, 0xb);
-        _itoa(i + 1, num, 10);                         // car number i + 1
+        _itoa(i + 1, num, 10);
         std::string dir("data/cars/car_");
         dir += num;
-        std::string path(dir);
+        std::string path = dir;
         path += "/info.ini";
         ini.Load(path.c_str(), true, false, 0);
-#define UNIT(field, key, metric, imperial, K)                  \
-        { v = ini.GetInt(key);                                  \
-        if (g_options.imperialUnits != 0) v = (int)((float)v * K);    \
-        _itoa(v, buf, 10);                             \
-        SetText(e->field, buf);                               \
-        if (g_options.imperialUnits != 0) { AddText(e->field, " "); AddText(e->field, GetText(imperial)); } \
-        else AddText(e->field, GetText(metric)); }
-        UNIT(length, "Length", 0x12, 0x13, 0.0393701f)
-        UNIT(width, "Width", 0x12, 0x13, 0.0393701f)
-        UNIT(height, "Height", 0x12, 0x13, 0.0393701f)
-        UNIT(weight, "Weight", 0x10, 0x11, 2.2046225f)
-#undef UNIT
-    } while (++i < GetCount());
+        int v = ini.GetInt("Length");
+        if (g_options.imperialUnits)
+            v *= 0.0393701f;
+        _itoa(v, buf, 10);
+        e->length = buf;
+        if (g_options.imperialUnits) {
+            e->length += " ";
+            e->length += GetText(0x13);
+        } else
+            e->length += GetText(0x12);
+        v = ini.GetInt("Width");
+        if (g_options.imperialUnits)
+            v *= 0.0393701f;
+        _itoa(v, buf, 10);
+        e->width = buf;
+        if (g_options.imperialUnits) {
+            e->width += " ";
+            e->width += GetText(0x13);
+        } else
+            e->width += GetText(0x12);
+        v = ini.GetInt("Height");
+        if (g_options.imperialUnits)
+            v *= 0.0393701f;
+        _itoa(v, buf, 10);
+        e->height = buf;
+        if (g_options.imperialUnits) {
+            e->height += " ";
+            e->height += GetText(0x13);
+        } else
+            e->height += GetText(0x12);
+        v = ini.GetInt("Weight");
+        if (g_options.imperialUnits)
+            v *= 2.2046225f;
+        _itoa(v, buf, 10);
+        e->weight = buf;
+        if (g_options.imperialUnits) {
+            e->weight += " ";
+            e->weight += GetText(0x11);
+        } else
+            e->weight += GetText(0x10);
+    }
 }
 
 // FUNCTION: RALLYTROPHY 0x4242a0

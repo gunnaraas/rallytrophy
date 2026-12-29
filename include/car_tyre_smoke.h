@@ -8,12 +8,6 @@
 // Float to int with the x87 default rounding (inline assembler, as in the original).
 #include "float_to_int.h"
 
-// A float compared as an integer (the original orders non-negative floats by their bit patterns).
-inline bool FloatBelow(const float& a, const float& b)
-{
-    return *(const int*)&a < *(const int*)&b;
-}
-
 class TyreSmoke : public Effect {
 public:
     TyreSmoke();                     // 0x479170 (scalar deleting dtor 0x479220)

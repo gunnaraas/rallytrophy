@@ -126,3 +126,10 @@ Moved from the source on 2026-12-25 (iteration 361); plainer spellings with the 
     pv->y = vel.y;
     pv->z = vel.z;
 ```
+
+## 2026-12-28 (iteration 364): spellings replaced
+
+`TyreSmoke::Update` 0x479250: SceneBounds::Extend for the written-out box growth.
+
+`TyreSmoke::Render` 0x479530: the parentheses in the depth sum are gone. The loop reads the position through `const Vec3& pos` everywhere (depth and the four corners);
+then the sum is exact in any order of its terms. With the reference in the depth sum only it is not.

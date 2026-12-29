@@ -46,3 +46,7 @@ Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the 
         const Vec3& velocity = carPtr->body->vel;
         if (velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z < 100.0f) {
 ```
+
+## 2026-12-28 (iteration 364): `CarInput::Update` 0x458b30
+
+`lim` and `l2` stood for two reads through an accessor: `if (MaxStrength(car) > feedback) feedback = MaxStrength(car);`. A reference accessor or a maximum helper is not exact.

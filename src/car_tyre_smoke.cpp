@@ -73,21 +73,7 @@ void TyreSmoke::Update(float dt)
         if (FloatBelow(p->age, p->lifetime)) {
             Vec3* vel = &p->velocity;
             p->position += *vel * dt;
-            if (p->position.x > ownBounds.max.x) {
-                ownBounds.max.x = p->position.x;
-            } else if (p->position.x < ownBounds.min.x) {
-                ownBounds.min.x = p->position.x;
-            }
-            if (p->position.y > ownBounds.max.y) {
-                ownBounds.max.y = p->position.y;
-            } else if (p->position.y < ownBounds.min.y) {
-                ownBounds.min.y = p->position.y;
-            }
-            if (p->position.z > ownBounds.max.z) {
-                ownBounds.max.z = p->position.z;
-            } else if (p->position.z < ownBounds.min.z) {
-                ownBounds.min.z = p->position.z;
-            }
+            ownBounds.Extend(p->position);
             int row = (p->frame >> 4) - 0x11;
             float d = damp[row];
             vel->x = d * vel->x;
@@ -170,8 +156,8 @@ void TyreSmoke::Render(RenderDevice* device, Camera* camera)
         if (((BYTE*)&p->color)[3] == 0) {
             continue;
         }
-        // fakematch: 2026-12-25 (iteration 361, untagged until now): the parentheses round the products mean nothing to a reader; without them 6 bytes differ.
-        float depth = ((m[10] * p->position.z) + (m[6] * p->position.y)) + (m[2] * p->position.x) + m[14];
+        const Vec3& pos = p->position;
+        float depth = pos.x * m[2] + pos.y * m[6] + pos.z * m[10] + m[14];
         if (*(int*)&depth > nearZ && *(int*)&depth < farZ) {
             Vec3 a, b;
             int idx = FloatToInt(p->rotation) & 0x3ff;
@@ -186,15 +172,15 @@ void TyreSmoke::Render(RenderDevice* device, Camera* camera)
             d.x = a.x - b.x;
             d.y = a.y - b.y;
             d.z = a.z - b.z;
-            v[0].position = p->position;
+            v[0].position = pos;
             v[0].position -= d;
-            v[1].position = p->position;
+            v[1].position = pos;
             v[1].position += c;
-            v[2].position = p->position;
+            v[2].position = pos;
             v[2].position += d;
-            v[3].position.x = p->position.x;
-            v[3].position.y = p->position.y;
-            v[3].position.z = p->position.z;
+            v[3].position.x = pos.x;
+            v[3].position.y = pos.y;
+            v[3].position.z = pos.z;
             v[3].position -= c;
             v[0].color = p->color;
             v[1].color = p->color;

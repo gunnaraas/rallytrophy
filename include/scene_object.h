@@ -100,6 +100,25 @@ struct SceneBounds {
         radius = r;
         flags |= 3;
     }
+    // Grows the box by a point it did not start from: a coordinate above the maximum is not compared with the minimum.
+    void Extend(const Vec3& point)
+    {
+        if (point.x > max.x) {
+            max.x = point.x;
+        } else if (point.x < min.x) {
+            min.x = point.x;
+        }
+        if (point.y > max.y) {
+            max.y = point.y;
+        } else if (point.y < min.y) {
+            min.y = point.y;
+        }
+        if (point.z > max.z) {
+            max.z = point.z;
+        } else if (point.z < min.z) {
+            min.z = point.z;
+        }
+    }
     // CarLight's culling sphere (0x46e8e0): both radii r around the origin, bit 1 cleared. An inline member keeps the
     // flags byte and z stores ahead of the vptr store; the ctor sets bit 0 with a plain `boundsA.flags |= 1`
     // (exact; an Enable() member is not needed).

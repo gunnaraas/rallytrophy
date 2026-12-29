@@ -117,24 +117,6 @@ void CarParticles::SetColor(const Vec3* rgb)
     color.a = 255;
 }
 
-// Compares two non-negative floats as integers (their bit patterns order the same way).
-inline bool FloatBelow(const float& a, const float& b)
-{
-    return *(const int*)&a < *(const int*)&b;
-}
-
-// a = b + a, b * a per component (the operand order the original compiled).
-// Only Update's position step still needs it (`position += velocity * dt` there swaps one add); the other sums are
-// Vec3::operator+=.
-// fakematch: 2026-12-25 (iteration 361, untagged until now): Vec3::operator+= with the operands swapped; with += 4 bytes of Update differ.
-inline void AddTo(Vec3& a, const Vec3& b)
-{
-    a.x = b.x + a.x;
-    a.y = b.y + a.y;
-    a.z = b.z + a.z;
-}
-
-
 // local point -> world: point * rotation (rows at matrix) + trans, a hand-written x87 block in the original
 // asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
 #define TRANSFORM_POINT() \
@@ -244,36 +226,18 @@ void CarParticles::Update(float dt)
     Particle* p = particles;
     particles = 0;
     if (p != 0) {
-        ownBounds.min.x = p->position.x;
-        ownBounds.min.y = p->position.y;
-        ownBounds.min.z = p->position.z;
-        ownBounds.max.x = p->position.x;
-        ownBounds.max.y = p->position.y;
-        ownBounds.max.z = p->position.z;
+        ownBounds.min = p->position;
+        ownBounds.max = p->position;
     } else {
         ownBounds.min.x = ownBounds.min.y = ownBounds.min.z = 0;
         ownBounds.max.x = ownBounds.max.y = ownBounds.max.z = 0;
     }
     while (p != 0) {
         Particle* next = p->next;
-        if (FloatBelow(p->age, p->lifetime)) {
+        if (*(int*)&p->age < *(int*)&p->lifetime) {
             p->age = dt + p->age;
-            AddTo(p->position, p->velocity * dt);
-            if (p->position.x > ownBounds.max.x) {
-                ownBounds.max.x = p->position.x;
-            } else if (p->position.x < ownBounds.min.x) {
-                ownBounds.min.x = p->position.x;
-            }
-            if (p->position.y > ownBounds.max.y) {
-                ownBounds.max.y = p->position.y;
-            } else if (p->position.y < ownBounds.min.y) {
-                ownBounds.min.y = p->position.y;
-            }
-            if (p->position.z > ownBounds.max.z) {
-                ownBounds.max.z = p->position.z;
-            } else if (p->position.z < ownBounds.min.z) {
-                ownBounds.min.z = p->position.z;
-            }
+            p->position += p->velocity * dt;
+            ownBounds.Extend(p->position);
             p->next = particles;
             particles = p;
             p->velocity *= damping;
@@ -456,17 +420,12 @@ Particle* CarParticles::SpawnCoreA(float rate)
     float h = s_wheel->tireRadius;
     local.y -= h;
     local.x += 0.05f - (rand() & 0xff) * 0.000390625f;
-    // fakematch: 2026-12-25 (iteration 363, untagged until now): trans, mat, in and out are read once each, for the order of the asm operands; without them, as in SpawnCoreB, 4 bytes differ.
-    const float* trans = &s_body->position.x;
-    const float* mat = s_body->local.m;
-    const float* in = (const float*)&local;
-    float* out = (float*)&p->position;
-    X87XformT(out, in, mat, trans);
+    // fakematch: 2026-12-25 (iteration 363, untagged until now): the matrix through BODY_RIGHT; with s_body->local.m, as in SpawnCoreB, 4 bytes differ: the operand order of the
+    // `+= BODY_RIGHT * ..` below depends on the number of symbols before it, and the accessor is one more.
+    X87XformT(&p->position.x, &local.x, &BODY_RIGHT.x, &s_body->position.x);
     Vec3 v = BODY_VELOCITY * ((rand() * kInv32767) * 0.25f + 0.7f);
     v += s_body->PointVel(p->position);
-    p->velocity.x = v.x;
-    p->velocity.y = v.y;
-    p->velocity.z = v.z;
+    p->velocity = v;
     float r1 = rand() * kInv32767;
     float r2 = rand() * kInv32767;
     rand();

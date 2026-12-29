@@ -155,7 +155,8 @@ inline float ByteToUnitF(int b)
 // The controls block (Car+0x1338) and the drivetrain block as SetState reaches them: through inline accessors that
 // return a sub-object pointer. VC6 keeps a store through such a pointer (plus a non-zero offset) in source order,
 // which is what the original shows for the handbrake, steer and rpm stores.
-// fakematch: 2026-12-25 (iteration 361, untagged until now): the accessor is ours; with the member drivetrain 114 bytes of SetState differ (order of the stores).
+// fakematch: 2026-12-25 (iteration 361, untagged until now): the accessor is ours; with the member drivetrain 114 bytes of SetState differ (order of the stores). Setters SetClutch,
+// SetGear and SetEngineSpeed of the Drivetrain are exact too (all three are needed); RecPool's playback needs the same copy for the clutch.
 static inline Drivetrain* Drive(Car* car)
 {
     return &car->drivetrain;
@@ -172,12 +173,11 @@ static inline Drivetrain* Drive(Car* car)
 void Car::SetState(PlayerSample* packet)
 {
     CarStateData* state = (CarStateData*)packet;
-    throttle = ByteToUnitF(state->throttle);
+    SetThrottle(ByteToUnitF(state->throttle));
     SetBrake(ByteToUnitF(state->brake));
-    handbrake = ByteToUnitF(state->handbrake);
+    SetHandbrake(ByteToUnitF(state->handbrake));
     Drive(this)->clutch = ByteToUnitF(state->clutch);
-    analog = 1;
-    steerAnalog = (float)(state->steer - 128) * kSteerUnit;
+    SetSteering((float)(state->steer - 128) * kSteerUnit);
     int rpm = state->rpm;
     int gear = (signed char)state->gear;
     Drive(this)->gear = gear;
@@ -219,7 +219,7 @@ void Car::SetState(PlayerSample* packet)
             int tyre = stage->scene.dynamics[wheelSurface[i]];
             w->normal = hitNormal[i];
             w->surface = (WheelTyreSurface*)&tyreSurface[tyre];
-            { float fr = stage->roughness[wheelSurface[i]]; w->roughness = fr; }
+            w->roughness = stage->Roughness(wheelSurface[i]);
             const Vec2& forceRange = stage->forceRange[wheelSurface[i]];
             w->params.x = forceRange.x;
             w->params.y = forceRange.y;
