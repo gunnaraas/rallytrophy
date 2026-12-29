@@ -114,11 +114,13 @@ static inline void AddText(std::string& s, const char* text, int length) { s.app
 // - Exact with std::string, std::vector::push_back, List::Next / Data and ModelObject::FirstMesh.
 // - Every inline decision follows from the share budget / sites left (tools/c2trace/plan.py): first `+=` at most 110 and the second at least 111, "drive light" at
 //   most 369, "rearlights left" 416 to 493, the last push_back 1320 to 1431, the path copy 1348 is enough, total before the path append 34110 to 34355.
-//   Here: 110, 111, 328, 417, 1327, 1348, 34337. Braces count (2 nodes each), so a brace around a single statement can move a share. No DEBUG_LOG lines: with the
+//   Here: 110, 111, 328, 417, 1327, 1348, 34323. Braces count (2 nodes each), so a brace around a single statement can move a share. No DEBUG_LOG lines: with the
 //   29 of 1.00 the total is 35545, past the limit of 35000, and the first `+=` gets 116.
 // - The operands of the window flags: the load goes first when the number of the temporary that holds &m->flags is 2 or 3 modulo 4 (key: number << 14).
 // - MatrixRow has a constructor and destructor, so each of the three SceneTransform members costs 80 nodes (total before the path append 34354). A one-use
 //   local for the model cache flips two operand orders of the path append (3 bytes).
+// - LEAD (2026-12-28): with the 29 logs, plain `dir += "/"` and a member setter for every helper (CarLight::SetTexture, SetBias, SetExponent too) every share is the
+//   original's; only the total is about 1500 nodes too high. Empty __forceinline constructors and destructors of Vec3, Vec2 and MatrixRow would save 957 of them.
 // Several other combinations of the same neutral spellings are exact too, so the helpers above are one consistent choice, not a proof.
 // History: analysis/history/car.md
 Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g)
@@ -391,15 +393,13 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
         shadowBody = new ModelObject(bodyLod);
     body = new CarBody(bodyPart, bodyMass, (const Vec3*)&momentOfInertia, (const Vec3*)&centerOfMass);
     body->name = "Rigidbody of the car";
-    {
-        for (i = 0; i < 4; i++) {
-            ModelObject* t = tyre[i];
-            MeshNode* mesh = t->FirstMesh();
-            spring[i].anchor = t->position;
-            wheel[i].position = t->position;
-            wheel[i].suspensionTop = t->position;
-            wheel[i].LoadModel(mesh); // the tyre mesh
-        }
+    for (i = 0; i < 4; i++) {
+        ModelObject* t = tyre[i];
+        MeshNode* mesh = t->FirstMesh();
+        spring[i].anchor = t->position;
+        wheel[i].position = t->position;
+        wheel[i].suspensionTop = t->position;
+        wheel[i].LoadModel(mesh); // the tyre mesh
     }
     for (i = 0; i < (int)collisionFile.parts.size(); i++) {
         ModelObject* part = collisionFile.parts[i];
