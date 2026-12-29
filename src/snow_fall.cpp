@@ -61,7 +61,6 @@ static inline void FillSnowVerts(SceneVertex* v, int n)
     }
 }
 
-// original: FUN_00474c50
 // FUNCTION: RALLYTROPHY 0x474c50
 // The vertex loop is the inline FillSnowVerts(mesh->vertices, n).
 // History: analysis/history/snow_fall.md
@@ -121,7 +120,6 @@ SnowFall::SnowFall(TextureCacheState* loader, int count_)
 // FUNCTION: RALLYTROPHY 0x474f90
 // SYMBOL: ??_GSnowFall@@UAEPAXI@Z
 
-// original: FUN_00474fb0
 // FUNCTION: RALLYTROPHY 0x474fb0
 SnowFall::~SnowFall()
 {
@@ -132,9 +130,9 @@ SnowFall::~SnowFall()
 
 // 0x4e1b40: 1.0f / 16384.0f, the compiler's reciprocal of `/ 16384.0f`
 
-// original: FUN_00475030
 // FUNCTION: RALLYTROPHY 0x475030
-// Exact. The constants are literals. A `static const float` that is read as an object joins the compiler's "other
+// Places the flakes at random with a fall speed of 0.7 to 2.2 and fills the two sway tables (radius 0.2).
+// The constants are literals. A `static const float` that is read as an object joins the compiler's "other
 // memory" group; with that group empty c2 counts every operand of an asm statement twice (0x10793c6f), so the
 // FloatToInt locals rank above i and the rand temps when frame slots are handed out.
 // History: analysis/history/snow_fall.md
@@ -191,9 +189,9 @@ void SnowFall::InitParticles()
     __asm fstp dword ptr [eax+8]
 
 static inline void CpV(Vec3& d, const Vec3& s){ d.x=s.x; d.y=s.y; d.z=s.z; }
-// original: FUN_004751b0
 /* FUNCTION: RALLYTROPHY 0x4751b0 */
-// Levers: rel declared before fx (x first, y/z after), camera position ints assigned after decls, vf51 args via plain locals.
+// Moves the flakes in a wrapping 16-bit box around the camera and draws those in front of it. a and b are not used.
+// Levers: rel declared before fx (x first, y/z after), camera position ints assigned after decls, SetPerspective's arguments via plain locals.
 void SnowFall::Update(RenderDevice* device, Camera* camera, int a, int b, float dt)
 {
     if (g_detail.effects == 0) {

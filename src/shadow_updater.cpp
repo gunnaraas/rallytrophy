@@ -11,12 +11,11 @@
 #include "vec2.h"
 
 // FUNCTION: RALLYTROPHY 0x4b9b20
-// original: FUN_004b9b20
 ChunkList::~ChunkList() {}
 
 // FUNCTION: RALLYTROPHY 0x4b9b50
 // push_back is really an inlined vector::insert(end(), 1, x) with x a reference to the chunk element
-// original: FUN_004b9b50
+// Adds the chunks of `model` whose material has flag 0x100: the reflecting parts (Car adds body, trunk and hood meshes).
 void ChunkList::AddFlagged(MeshModel* model)
 {
     for (unsigned i = 0; i < model->chunks.size(); i++) {
@@ -24,7 +23,7 @@ void ChunkList::AddFlagged(MeshModel* model)
     }
 }
 
-// ShadowUpdater::Update (0x4b9d30): fpatan-based shadow UV projection over a mesh list.
+// ShadowUpdater::Update (0x4b9d30): texture coordinates of the environment reflection for a list of meshes.
 
 // fakematch: 2026-12-25 (iteration 363, untagged until now): __forceinline of Dot and SetInverseTranslation: as plain inline Update is 1670 and 1494 bytes long instead of 1750.
 static __forceinline float Dot(const MatrixRow& a, const MatrixRow& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
@@ -52,7 +51,8 @@ static inline void ScaleUV(float* row, float k)
 }
 
 // FUNCTION: RALLYTROPHY 0x4b9d30
-// Projects the shadow texture coordinates of a body's meshes: the light's frame looks from the camera node to `centre`, u also carries the camera's heading.
+// Computes the texture coordinates of the environment reflection (not of a shadow) on a body's meshes. The frame looks from the camera to
+// `centre`; u and v come from vertex position and normal in that frame, and u also carries the camera's heading.
 // The rows of SceneTransform have an empty constructor and destructor (include/scene_object.h): that changes VC6's symbol
 // numbers, which order the terms of the sums. One SetInverse for the four matrices, one MatrixRow::Normalize for the three rows.
 // fakematch: 2026-12-24 (iteration 348): spellings chosen by the bytes among equal ones: q's rows scaled in place and clip's through ScaleUV (both through
@@ -82,7 +82,7 @@ void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre,
     float uOffset = (float)((atan2(z, x) + 3.1415927f) * (1.0 / 3.1415927f));
 
     X87XformT(&w.x, centre, &body->local.right.x, &body->position.x);
-    // axes: the light's frame, rows right, up, view direction and eye position (inverted like the matrices above)
+    // axes: the frame of the camera looking at the centre: rows right, up, view direction and eye position (inverted like the matrices above)
     SceneTransform axes, invAxes, clip, q;
     // fakematch: 2026-12-25 (iteration 363, untagged until now): the reference `eye`, as `view` above; with cam->position at the two reads 14 bytes differ.
     const Vec3& eye = cam->position;

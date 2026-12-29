@@ -2,11 +2,12 @@
 #include <math.h>
 
 // Constants verified in the executable: 0x4e1348 = 1, 0x4e134c = 0,
-// 0x4e138c = 0.5; DAT_00502430 is the cyclic index table {1, 2, 0}.
+// 0x4e138c = 0.5; g_nextAxis is the cyclic index table {1, 2, 0}.
 int g_nextAxis[3] = {1, 2, 0};  // 0x502430
 
 
 // FUNCTION: RALLYTROPHY 0x4b5140
+// Makes the quaternion of the rotation part of a matrix (Shoemake's method: from the trace, or from the largest diagonal element).
 void Quat::Init(const SceneTransform* rot)
 {
     const float* m = rot->m;

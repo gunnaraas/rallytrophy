@@ -23,6 +23,7 @@ int g_modelLoadFlags;  // 0x57b95c
 inline const std::string& Name(File* f) { return f->GetName(); }
 static inline void Zero3(Vec3& v) { v.x = v.y = v.z = 0; }
 
+// The readers of the basic types. The ones that return a pointer return a static object: it is valid until the next call.
 // FUNCTION: RALLYTROPHY 0x4af230
 int __cdecl ReadModelInt(File* file)
 {
@@ -92,6 +93,8 @@ ModelNamedValue* __cdecl ReadModelNamedValue(File* file)
     return &result;
 }
 
+// Skips the rest of a chunk whose size and name were just read: the size counts from the start of the chunk, so the 4 bytes of the
+// size and the name with its 0 byte are taken off.
 // FUNCTION: RALLYTROPHY 0x4af710
 void __cdecl SkipModelChunkRest(File* file, ModelChunk* chunk)
 {
@@ -120,6 +123,8 @@ ModelPartRecord::ModelPartRecord()
 {
 }
 
+// Node flags given by a part's name: a leading '_' gives 0x20; three leading decimal digits are a number whose bits 0..3 give
+// 0x20, 0x10, 0x40 and 0x80 (0x10: UpdateSceneWorldTransforms turns the node to the camera).
 // FUNCTION: RALLYTROPHY 0x4af890
 unsigned int __cdecl ModelPartFlagsFromName(const std::string& name)
 {
@@ -253,7 +258,7 @@ Sprite* ModelFile::ReadMaterial(File* file)
     }
     result->surfaceId = f;
     result->effectKind = g;
-    if (result->power < 0.99f) result->power = 0;  // unk80 is the power * 100 float (header declared int)
+    if (result->power < 0.99f) result->power = 0;  // power is the file's value * 100
     result->flags = i;
     result->unkb4 = j;
     result->name = name.c_str();
@@ -308,8 +313,8 @@ void ModelFile::ReadTrack(File* file)
     }
 }
 
+// One block of the track. The second parameter is the chunk's size, passed as a pointer.
 // FUNCTION: RALLYTROPHY 0x4b0a30
-// m_v38.push_back is an inlined vector::insert(end(), 1, x) with out-of-line Size() (BlkInsert, see StageInsert).
 void ModelFile::ReadBlock(File* file, unsigned int* size)
 {
     MeshModel* entry = ReadMeshChunk(file, (unsigned int)size);
@@ -344,7 +349,7 @@ void ModelFile::ReadHierarchy(File* file)
 }
 
 // FUNCTION: RALLYTROPHY 0x4b0e90
-// Second position copy is field-wise (not Cp/operator=); translation clear via a ScenePoint& after a plain memcpy.
+// The second copy of the position is field-wise; the translation row is cleared through a Vec3& after a plain memcpy.
 // History: analysis/history/unk_4af960.md
 void ModelFile::ReadMesh(File* file)
 {
@@ -355,7 +360,7 @@ void ModelFile::ReadMesh(File* file)
     object->flags |= (unsigned char)ModelPartFlagsFromName(record->name);
     object->position = record->position;
     memcpy(&object->local, &record->transform, sizeof(object->local));
-    // As in ModelLoader::ReadLight: the translation clear through a reference is issued ahead of the copy.
+    // As in ModelFile::ReadLight: the translation clear through a reference is issued ahead of the copy.
     Vec3& translation = object->local.Row(3);
     translation.x = translation.y = translation.z = 0;
     object->position.x = record->position.x;
@@ -395,10 +400,9 @@ void ModelFile::ReadMesh(File* file)
 }
 
 // FUNCTION: RALLYTROPHY 0x4b13c0
-// All three are Vec3. min is copied field by field: with a third operator= the inline budget no longer expands the name
-// comparisons of the loop as in the original (579 of 626 bytes); chosen by the bytes.
-// The entry's first 0x30 bytes are a SceneBounds (same fields ModelFile::ReadMesh fills); the third vector is stored
-// through its typed members (a plain field-wise copy that VC6 forwards).
+// Reads a MODEL chunk of `size` bytes: bounds, then VERTEXLIST, POLYLIST, BATCH and BATCH2 chunks.
+// min is copied field by field: with a third Vec3 operator= the inline budget no longer expands the name comparisons of the loop as in
+// the original.
 // History: analysis/history/unk_4b13c0.md
 MeshModel* ModelFile::ReadMeshChunk(File* file, unsigned int size)
 {
@@ -437,9 +441,8 @@ MeshModel* ModelFile::ReadMeshChunk(File* file, unsigned int size)
 }
 
 // FUNCTION: RALLYTROPHY 0x4b1640
-// sizeof(ShadowObject) is 0x178 (its empty-destructor members sit at 0x128/0x138/0x148 as in the unwind table).
-// Plain memcpy into o->local; the translation clear goes through a ScenePoint& (not the copy through a
-// SceneTransform&).
+// sizeof(Light) is 0x178 (its members with empty destructors sit at 0x128/0x138/0x148 as in the unwind table).
+// Plain memcpy into o->local; the translation clear goes through a Vec3&.
 // History: analysis/history/unk_4b13c0.md
 void ModelFile::ReadLight(File* file)
 {
@@ -493,8 +496,8 @@ void ModelFile::ReadLight(File* file)
 }
 
 // FUNCTION: RALLYTROPHY 0x4b18b0
-// ReadLight form: translation cleared through a ScenePoint& after a plain memcpy; second position copy is field-wise,
-// the first an operator= copy.
+// As in ReadLight, the translation row is cleared through a Vec3& after a plain memcpy; the second copy of the position is
+// field-wise, the first an operator= copy.
 // History: analysis/history/unk_4b13c0.md
 void ModelFile::ReadCamera(File* file)
 {
@@ -515,6 +518,7 @@ void ModelFile::ReadCamera(File* file)
     Attach(view, rec->parent);
 }
 
+// CAMERA2 has one more flag and other axes: up is the file's row 2 and forward its negated row 1.
 // FUNCTION: RALLYTROPHY 0x4b19b0
 void ModelFile::ReadCamera2(File* file)
 {
@@ -534,6 +538,8 @@ void ModelFile::ReadCamera2(File* file)
     Attach(view, rec->parent);
 }
 
+// BATCH: 0x2c-byte vertices and 8-byte triangles (three indices and an unused word). Both pairs of texture coordinates are
+// set from the first pair of the file.
 // FUNCTION: RALLYTROPHY 0x4b1af0
 // History: analysis/history/unk_4b1af0.md
 void ModelFile::ReadBatch(File* file, MeshModel* out)
@@ -571,9 +577,10 @@ void ModelFile::ReadBatch(File* file, MeshModel* out)
     mesh->indices = idx;
     mesh->vertices = v;
     mesh->material = (Sprite*)materialRefs[mat];
-    out->chunks.push_back(mesh); // the chunk view of the DynamicMesh
+    out->chunks.push_back(mesh);
 }
 
+// BATCH2: as BATCH with 0x24-byte vertices (one pair of texture coordinates) and 6-byte triangles.
 // FUNCTION: RALLYTROPHY 0x4b1ec0
 // History: analysis/history/unk_4b1af0.md
 void ModelFile::ReadBatchSmall(File* file, MeshModel* out)
@@ -611,7 +618,7 @@ void ModelFile::ReadBatchSmall(File* file, MeshModel* out)
     mesh->indices = idx;
     mesh->vertices = v;
     mesh->material = (Sprite*)materialRefs[mat];
-    out->chunks.push_back(mesh); // the chunk view of the DynamicMesh
+    out->chunks.push_back(mesh);
 }
 
 // FUNCTION: RALLYTROPHY 0x4b2290
@@ -643,6 +650,7 @@ void ModelFile::ReadPolylist(File* file, MeshModel* out)
     }
 }
 
+// parent is the 1-based number of an object read before; 0 makes the node a part of its own.
 // FUNCTION: RALLYTROPHY 0x4b2530
 void ModelFile::Attach(SceneNode* obj, int parent)
 {

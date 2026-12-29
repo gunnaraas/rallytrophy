@@ -42,6 +42,8 @@ MeshChunk::~MeshChunk()
         delete animator;
 }
 
+// Copies material, vertices and indices into new arrays. The buffers and the animator are not shared: the copy has none. The old
+// arrays are not freed (only the copy constructor calls it).
 // FUNCTION: RALLYTROPHY 0x4bafe0
 MeshChunk* MeshChunk::Copy(const MeshChunk* o)
 {

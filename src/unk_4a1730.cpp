@@ -12,7 +12,7 @@
 // SYMBOL: _$E22
 
 // 0x500ea0..0x5012cf, data that nothing in the program reads: the tables of a pace-note editor. They lie between the data of
-// src/unk_49fee0.cpp (0x500e98) and src/winmain_preinit.cpp (0x5012d0), and the only units between these two are the seven without functions
+// src/ai_obstacles.cpp (0x500e98) and src/winmain_preinit.cpp (0x5012d0), and the only units between these two are the seven without functions
 // (0x4a1500..0x4a1750). That it is this one of the seven is a guess.
 // The tables are static in two headers; other units have their own copies. They stand behind the precompiled part: with /Yu the
 // compiler drops unread statics of precompiled headers, and the original has every copy (0x4f52c8, 0x4ff918, 0x500180).

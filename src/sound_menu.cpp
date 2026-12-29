@@ -1,6 +1,5 @@
-// SoundMenu (0x450ee0-0x45237f): the options screen. Map: analysis/range-450ee0.md section 1; classes in
+// SoundMenu (0x450ee0-0x45237f): the sound options screen. Map: analysis/range-450ee0.md section 1; classes in
 // include/menu_screen.h.
-// Work groups: A (SoundMenu lifecycle: 0x450ee0-0x451430) and B (Frame, 0x451460), prefix SMA_/SMB_.
 #include <string>
 #include "race.h"
 #include "net_session.h"
@@ -24,10 +23,6 @@
 #include "hud_prims.h"
 #include "game.h"
 
-// ---- layout loader (0x451c10) helpers ----
-// SoundMenu file (0x450ee0-0x45237f, module end 0x452350). Map: analysis/range-450ee0.md section 1.
-// Group C: the soundmenu.ini layout loader (0x451c10) and the module-end stub (0x452350).
-// ---- Group C ----
 #include "hud_prims.h"
 #include "hud_pair.h"
 #include "hit_rects.h"
@@ -85,8 +80,6 @@ SoundMenu::~SoundMenu()
 }
 
 // FUNCTION: RALLYTROPHY 0x451040
-// Mutable statics preserve the target's literal-first x87 loads for the row scale products. The ten NOPs after
-// the target ret 4 are alignment padding, outside the 998-byte function body.
 // The constants of this file in the order the original has them in .rdata (0x4e1a5c..0x4e1a7c).
 static const float SMA_SetupListY = 262.0f;  // 0x4e1a5c
 static const float SMA_SetupStep = 42.0f;  // 0x4e1a60
@@ -142,7 +135,7 @@ int SoundMenu::Run(Game* game, NetRace* net_)
 
 // FUNCTION: RALLYTROPHY 0x451460
 // Title colour goes through the inline SetColorObj(Color(...)) setter; the (1, 1) scale object is set in both arms.
-// 400.0f is the plain float DAT_004e1a74; `selected` is declared before the colour and scale objects.
+// 400.0f is the plain float kToggleWidth; `selected` is declared before the colour and scale objects.
 // History: analysis/history/sound_menu.md
 int SoundMenu::Frame()
 {
@@ -322,7 +315,7 @@ int SoundMenu::Frame()
 
 /* FUNCTION: RALLYTROPHY 0x451c10 */
 // Layout and frame loop: docs/behaviour/menus.md.
-// original: FUN_00451c10 (thiscall; SoundMenu layout loader)
+// Reads the hit rectangles from data/extras/soundmenu.ini: the seven rows and the two arrows of the first row.
 void SoundMenu::LoadLayout()
 {
     Config config;

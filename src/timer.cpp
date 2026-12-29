@@ -1,4 +1,4 @@
-// Timer, string conversion and registry helpers (0x4b7390-0x4b777f).
+// Timer (0x4b7520-0x4b766f).
 #include "rallytrophy.h"
 
 // The definitions without initialiser are in the original's order: with a precompiled header the compiler lays them out
@@ -8,7 +8,7 @@ UINT Timer::s_period;  // 0x57bc7c
 BOOL Timer::s_hasPerfCounter;  // 0x57bc78
 LARGE_INTEGER Timer::s_frequency;  // 0x57bc70
 
-// 0x4b73c0-0x4b751f: std::deque instances emitted in input_deque.cpp.
+// 0x4b73c0-0x4b751f: the std::queue instances of input.cpp.
 
 // FUNCTION: RALLYTROPHY 0x4b7520
 Timer::Timer()

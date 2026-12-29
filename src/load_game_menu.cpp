@@ -1,6 +1,5 @@
-// GameScreen24FC (0x42e930-0x4303df): the second eight-slot list screen embedded in the Game object at +0x24fc.
+// LoadGameMenu (0x42e930-0x4303df): the load-game screen with its eight slots, embedded in the Game object at +0x24fc.
 // Map: analysis/range-4266c0.md module 5; class in include/load_game_menu.h.
-// Work groups: H5a (lifecycle, Setup, Run, module end: prefix H5a_), and the others.
 #include <string>
 #include <stddef.h>
 #include "race.h"
@@ -28,8 +27,7 @@
 #include "game.h"
 #include "mouse_cursor.h"
 
-// Layout constants of the 1024x768 design space (the same values as SlotMenu's: 0x4e1678, 0x4e1664, 0x4e1674,
-// 0x4e167c, 0x4e1698, 0x4e1668).
+// Layout constants of the 1024x768 design space (the first rows have the same values as SlotMenu's).
 // The constants of this file in the order the original has them in .rdata (0x4e1664..0x4e1688).
 static const float kFirstRowY = 262.0f;     // title y (0x4e1664)
 static const float kRowStep = 42.0f;    // row pitch (0x4e1668)
@@ -101,9 +99,9 @@ int LoadGameMenu::Run(Game* game)
     return Frame();
 }
 
-// Module end: guard-bit initialiser of the STL header statics and its atexit registration.
 
-// original: FUN_0042ec70
+// The menu loop. Rows: 0 title, 1 "Back", 2..9 the slots. Returns the row of the slot that was loaded, or -1 when the player
+// left with "Back" or Escape. Escape on a slot only moves the selection to "Back".
 // FUNCTION: RALLYTROPHY 0x42ec70
 int LoadGameMenu::Frame()
 {
@@ -235,8 +233,8 @@ int LoadGameMenu::Frame()
     return r;
 }
 
-// The title rect bottom is pitch + top, the back rect bottom is pitch + backY and the column rect is 430 wide: the constants
-// the original reads here.
+// Hit rectangles: 0 title, 1 "Back", 2..9 the slots. The title rect bottom is kRowStep + top, the back rect bottom
+// kRowStep + kBackY, and the slot column is 430 wide.
 // FUNCTION: RALLYTROPHY 0x42f360
 // History: analysis/history/load_game_menu.md
 void LoadGameMenu::BuildRects()
@@ -268,7 +266,8 @@ void LoadGameMenu::BuildRects()
     }
 }
 
-// original: FUN_0042f5c0
+// The details of slot k under the list: the player's name (one player) or the number of players, rally and stage, for one
+// player also the place and the rank, then the date and time of the save. An empty slot (kind 0) draws nothing.
 // FUNCTION: RALLYTROPHY 0x42f5c0
 // History: analysis/history/load_game_menu.md
 void LoadGameMenu::DrawField(int k)
@@ -402,6 +401,7 @@ void LoadGameMenu::Draw(int skipPresent)
     }
 }
 
+// Module end: guard-bit initialiser of the STL header statics and its atexit registration.
 // FUNCTION: RALLYTROPHY 0x4303b0
 // SYMBOL: _$E34
 

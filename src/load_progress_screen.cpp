@@ -1,6 +1,6 @@
-// The loading screen TU (0x403230..0x403ba0, pair 0x403c60). std::string::append 0x403ba0 is the instance the replay TU calls too.
-// Loading screen object (0x403270-0x403ca0): background quads, "LoadingT<n>.tga" textures, progress bar,
-// plus the replay file code of 0x403ca0-0x404b9f (loader, SaveReplay/SaveChamp/Write/WriteState/Load; one TU) and the std::string::append(const char*, size_t) instantiation.
+// LoadScreen (0x403230..0x403ba0, ctype pair 0x403c60): the screen shown while a stage loads: two full-screen images
+// "LoadingT<n>.tga" / "LoadingT<n>C.tga" (the second one fades in), a text line and the progress bar.
+// std::string::append 0x403ba0 is the instance the replay file code (src/replay_files.cpp) calls too.
 #include <windows.h>
 #include <stdlib.h>
 #include <string.h>
@@ -128,6 +128,9 @@ void LoadScreen::SetText(const char* s)
     text = s;
 }
 
+// Draws the screen for the progress t (0..1) of the current half of the loading, at most every 40 ms (always at t >= 1).
+// Every 150 ms a network game also sends the total progress in percent: t * 50, plus 50 when mode is not 0 (the second half).
+// front's alpha (float 0xf, +0x3c) is t * scale + offset. The bar covers y 687..719 of the 1024 x 768 screen.
 // FUNCTION: RALLYTROPHY 0x403890
 void LoadScreen::Draw(float t)
 {

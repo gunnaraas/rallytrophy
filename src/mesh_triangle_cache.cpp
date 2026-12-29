@@ -6,14 +6,13 @@
 #include "x87_cross.h"
 #include "mesh_model.h"
 #include "model_triangle_cache.h"
-// TriangleCircumcircle::Calculate (0x4b4cd0) is in scene_sphere.cpp: it sits between SceneSphere::SetPair 0x4b4c60 and SetQuad
-// 0x4b4e80 in the original (that TU); this file is the separate TU of 0x4bc390/0x4bc5d0.
+// SceneSphere::SetTriple (0x4b4cd0) is in scene_sphere.cpp; this file is the separate TU of 0x4bc390/0x4bc5d0.
 
 static inline const float* Floats(const Vec3& v) { return &v.x; }
 
+// One record per triangle of every chunk: circumcircle, unit normal and plane offset (normal . p0).
 // FUNCTION: RALLYTROPHY 0x4bc390
-// Exact: the push_back argument is a void* local (insert takes its address), the record pointer is
-// recomputed from it per triangle, the loop is a for with triangle++ at the bottom, and the plane offset keeps its
+// The record pointer is recomputed per triangle, the loop is a for with triangle++ at the bottom, and the plane offset keeps its
 // explicit (z + y) + x grouping.
 // History: analysis/history/mesh_triangle_cache.md
 MeshTriangleCache::MeshTriangleCache(const MeshModel* source)
@@ -48,4 +47,4 @@ MeshTriangleCache::~MeshTriangleCache()
 
 // FUNCTION: RALLYTROPHY 0x4bc680
 // SYMBOL: ?insert@?$vector@PAUTriangleRecord@@V?$allocator@PAUTriangleRecord@@@std@@@std@@QAEXPAPAUTriangleRecord@@IABQAU3@@Z
-// std::vector<void*>::insert(it, n, x)
+// std::vector<TriangleRecord*>::insert(it, n, x)

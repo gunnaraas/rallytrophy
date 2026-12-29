@@ -1,6 +1,4 @@
 // Save-game file code (0x44d260-0x44ea5f). Map: analysis/range-44b930.md section 2; classes in include/save_game.h.
-// Work groups: FB-1 (SaveSlot, GetSlotInfo, FillHeader, module end: prefix FB1_), FB-2 (LoadSlot), FB-3 (LoadRelay,
-// SaveRelay, SaveStats).
 #include <string>
 #include "car.h"
 #include "race.h"
@@ -15,31 +13,27 @@
 #include <vector>
 #include "car_snapshot.h"
 
-// ---- Group FB-1 ----
-// ---- Group FB-2: LoadSlot ----
-// Nationalities, not player ids.
 
-// One 0x74-byte player record of a slot file (written by SaveSlot, read by LoadSlot); the tail mirrors Player+0x1a50.
+// One 0x74-byte player record of a slot file (written by SaveSlot, read by LoadSlot); the tail mirrors Player::resultCount and the members after it.
 struct SlotPlayerRecord {
     int size;                          // 0x00: 0x74
     char name[0x20];                   // 0x04
-    int nationality;                   // 0x24: Player::unk20
-    int automaticGears;                // 0x28: Player::unk24
-    int carModel;                      // 0x2c: Player::unk2c (bit 0 = LoadSlot's single-player test)
-    int results[10];                   // 0x30: stage results (Player+0x1a28)
-    int resultCount;                   // 0x58: entries used in results (Player::unk1a50)
-    int points;                        // 0x5c: Player::unk1a54
-    int place;                         // 0x60: Player::unk1a5c
-    int rank;                          // 0x64: Player::unk1a60 (championship rank)
+    int nationality;                   // 0x24: Player::nationality
+    int automaticGears;                // 0x28: Player::automaticGears
+    int carModel;                      // 0x2c: Player::carModel (an even number is a car of an FTC race)
+    int results[10];                   // 0x30: Player::results (stage results)
+    int resultCount;                   // 0x58: Player::resultCount (entries used in results)
+    int points;                        // 0x5c: Player::points
+    int place;                         // 0x60: Player::place
+    int rank;                          // 0x64: Player::rank (championship rank)
     int startSlot;                     // 0x68
-    int savedPoints;                   // 0x6c: Player::unk1a68
-    int savedRank;                     // 0x70: Player::unk1a64
+    int savedPoints;                   // 0x6c: Player::savedPoints
+    int savedRank;                     // 0x70: Player::savedRank
 };
 #ifdef RT_LAYOUT_CHECKS
 typedef char SlotPlayerRecord_size[(sizeof(SlotPlayerRecord) == 0x74) ? 1 : -1];
 #endif
 
-// ---- Group FB-3: LoadRelay, SaveRelay, SaveStats ----
 DWORD g_relayCipherKey[4] = {0x87fa658f, 0xae89b2c4, 0x7ab568e1, 0x1871a5a};           // cipher key of relay.sav [0x4fa2e4]
 
 // The file cipher (empty class; 0x4010f0 / 0x401180).
@@ -54,7 +48,6 @@ struct RelayResults {
 SaveGame::SaveGame() {}
 SaveGame::~SaveGame() {}
 
-// original: FUN_0044d260
 // FUNCTION: RALLYTROPHY 0x44d260
 // The itoa buffer is `char buf[2]` at function scope (original slot map); per-branch `RaceMode* race` locals.
 // History: analysis/history/save_game.md
@@ -138,7 +131,6 @@ void SaveGame::SaveSlot(int slot)
     delete file;
 }
 
-// original: FUN_0044d6a0
 // FUNCTION: RALLYTROPHY 0x44d6a0
 // The path destructor is _Tidy(true): the failure exit (the `fail:` label sits inside the third header check, i.e. textually
 // before the success exit) calls it out of line and the success exit expands it. That choice is the inline budget: it needs about 58 inline
@@ -305,6 +297,7 @@ fail:
 #include "game.h"
 
 // FUNCTION: RALLYTROPHY 0x44deb0
+// Reads savegame/relay.sav and rebuilds the race of a relay from it. ftcRace is set only while the opponents are made.
 // The target deletes the file (dtor 0x4a4d90 + operator delete, no Close call) on bad headers; it Closes only on success.
 // Scope decides the stack layout: the size/read/close/delete/decrypt steps and the cipher share one block, and the
 // stats temp `tmp` is declared in the else block, so the stage==1 loop temp reuses the cipher's slot (NOTES-log.md).
@@ -425,8 +418,9 @@ int SaveGame::LoadRelay()
 
 
 // FUNCTION: RALLYTROPHY 0x44e3e0
+// Writes savegame/relay.sav: `level` is the stage to start with, `advance` says that a leg of the relay is done.
 // ONE function-scope `RelayResults tmp` filled by an element loop through a `Player* p` local, written with memcpy.
-// The three size blocks read `snap->size[k]` uniformly (no n0 local); `out` is taken after the header memcpy.
+// The three size blocks read `snap->floatCount` uniformly (no n0 local); `out` is taken after the header memcpy.
 // History: analysis/history/save_game.md
 void SaveGame::SaveRelay(int level, bool advance)
 {
@@ -489,6 +483,7 @@ void SaveGame::SaveRelay(int level, bool advance)
 }
 
 // FUNCTION: RALLYTROPHY 0x44e650
+// Keeps the top speed and the split times of the stage just driven. Rally 1 has eight stages in the table, the others six.
 void SaveGame::SaveStats()
 {
     RaceMode* race = g_race.netRace;
@@ -504,8 +499,8 @@ void SaveGame::SaveStats()
     memcpy(body.splitTimes[step - 1], &player->splitTimes[1], sizeof(body.splitTimes[0]));
 }
 
-// original: FUN_0044e6a0 (never reads this)
 // FUNCTION: RALLYTROPHY 0x44e6a0
+// Reads only the header of a slot file; kind = 0 when there is no file.
 void SaveGame::GetSlotInfo(int index, SlotRecord* record)
 {
     std::string path;
@@ -532,9 +527,9 @@ void SaveGame::GetSlotInfo(int index, SlotRecord* record)
     delete file;
 }
 
-// original: FUN_0044e960
 // FUNCTION: RALLYTROPHY 0x44e960
-// Read the two career counters through one int* (position[0], position[1]): that keeps the game pointer in esi.
+// Fills the header from the running race and the service menu.
+// The rally and stage are read through one reference: that keeps the game pointer in esi.
 // History: analysis/history/save_game.md
 void SaveGame::FillHeader()
 {

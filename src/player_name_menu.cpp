@@ -1,7 +1,5 @@
 // PlayerNameMenu (0x43d770-0x43f9df): the "Enter your name" screen. Map: analysis/range-43d770.md section 1; classes in
 // include/player_name_menu.h.
-// Work groups: A1 (lifecycle: ctor/dtors/SpriteCell/Release/Open, module-end stubs; prefix A1_), A2 (Setup, SetupLabels,
-// CheckCheatName, DrawTextCursor, DrawPlate), A3 (BuildRects), A4 (Run).
 #include <string>
 #include "race.h"
 #include "net_session.h"
@@ -46,9 +44,8 @@ int g_continueBackTextIds[3] = {148, 23, 24};  // 0x4f8f18: ?, Continue, Back
 
 // Constants the original reads from .rdata as separate objects.
 #define A4_ONE 1.0f
-// The player profile global g_options (0x501300): the six default names are 30-byte slots at +0x38 (0x501338), the six icon
-// indices follow at +0xec (0x5013ec) and the row count is the dword at +0x34. Run writes names and icons back through
-// this one array (separate externs let VC6 turn the icon copy into a rep movs).
+// The player profile g_options (0x501300) holds the default names (playerNames), the flags (playerNationalities) and the
+// number of rows (playerCount). Run writes names and flags back.
 
 // FUNCTION: RALLYTROPHY 0x43d770
 // Copies the six default names and icon indices from the profile and lays out the "Player n:" captions and name
@@ -79,7 +76,7 @@ PlayerNameMenu::PlayerNameMenu()
 
 // FUNCTION: RALLYTROPHY 0x43db40
 // SYMBOL: ??0SpriteCell@@QAE@XZ
-// Implicit constructor of SpriteCell: the vector constructor of its two HudPoints.
+// Implicit constructor of SpriteCell: the vector constructor of its two uv points.
 
 // FUNCTION: RALLYTROPHY 0x43db60
 // SYMBOL: ??1SpriteCell@@QAE@XZ
@@ -93,7 +90,6 @@ PlayerNameMenu::~PlayerNameMenu()
 
 // FUNCTION: RALLYTROPHY 0x43dc70
 // Uses (col + 1) / (row + 1) expression temporaries so the int->float conversions share one stack slot.
-// original: FUN_0043dc70 (vtable slot 1)
 void PlayerNameMenu::Setup(Game* game)
 {
     if (m_state) {
@@ -138,7 +134,6 @@ void PlayerNameMenu::Setup(Game* game)
 
 // FUNCTION: RALLYTROPHY 0x43de10
 // Frees the name plate sprite and its texture; does nothing if the screen was never set up.
-// original: FUN_0043de10 (vtable slot 2)
 void PlayerNameMenu::Release()
 {
     if (m_state) {
@@ -151,9 +146,8 @@ void PlayerNameMenu::Release()
 }
 
 // FUNCTION: RALLYTROPHY 0x43de50
-// Entry point: loads the default names into the edit buffers, shows one row in career mode, builds the captions and
+// Entry point: loads the default names into the edit buffers, shows one row in arcade mode, builds the captions and
 // runs the screen; returns the selected item, or -1 when cancelled.
-// original: FUN_0043de50
 int PlayerNameMenu::Open(Game* game, NetRace* net_)
 {
     net = net_;
@@ -174,8 +168,7 @@ int PlayerNameMenu::Open(Game* game, NetRace* net_)
 // ---- module end: guard-bit initialiser of the STL header statics and its atexit registration ----
 
 // FUNCTION: RALLYTROPHY 0x43df70
-// original: FUN_0043df70
-// `int rows = rowCount + 1;` as a named local before the FUN_00435b60 call fixes the register choice and loop-
+// `int rows = rowCount + 1;` as a named local before the Game::DrawMenuFrame call fixes the register choice and loop-
 // pointer setup order.
 // History: analysis/history/player_name_menu.md
 int PlayerNameMenu::Run()
@@ -459,10 +452,8 @@ int PlayerNameMenu::Run()
 // Module end: guard-bit initialiser of the STL header statics and its atexit registration.
 
 // FUNCTION: RALLYTROPHY 0x43ee70
-// Evidence: ev_da7ed8b81af567d9496d671ab8bdb1d8721ec075f7a0c69f6cf4463f594c899a.
 // Reuse the row counter for arrow rectangles to reproduce the original temporary slots.
 // Pushes the hit rectangles: a row per name, Continue, Back, then a left and a right arrow per used row.
-// original: FUN_0043ee70 (builds the hit rectangles: 6 name rows, Continue, Back, 2 arrow rects per row)
 void PlayerNameMenu::BuildRects()
 {
     float top;
@@ -518,7 +509,7 @@ void PlayerNameMenu::BuildRects()
 
 // FUNCTION: RALLYTROPHY 0x43f400
 // Draws the 12x24 pixel text cursor quad at (x, y) from the cursor cell of the font material.
-// original: FUN_0043f400 (thiscall that reads only this->game; the by-value Color parameter gives EH state 0)
+// The by-value Color parameter gives EH state 0.
 void PlayerNameMenu::DrawTextCursor(RenderDevice* device, float x, float y, Color color)
 {
     void* material = m_game->GetMenuItems();
@@ -554,7 +545,6 @@ void PlayerNameMenu::SetupLabels()
 }
 
 // FUNCTION: RALLYTROPHY 0x43f740
-// Evidence: ev_458b690eef42d1cb1d8756b8afed275ba2a1f4a75d7b04d9eb77dc29442b42b0.
 // Draws the 512x256 "linename" plate behind the name rows with its top left corner at (x, y) in 1024x768 units.
 // Construct Color after the arrays; assign it later to preserve EH and store scheduling.
 void PlayerNameMenu::DrawPlate(float x, float y)
@@ -576,8 +566,7 @@ void PlayerNameMenu::DrawPlate(float x, float y)
 }
 
 // FUNCTION: RALLYTROPHY 0x43f8b0
-// Cheat names: "KALJAKOPPA" unlocks the profile (returns 1), "QUALIFY" toggles DAT_00501480.
-// original: FUN_0043f8b0 (thiscall that never reads this; the two strcmp loops are the inlined intrinsic)
+// Cheat names: "KALJAKOPPA" unlocks everything (returns 1), "QUALIFY" switches g_assists.qualifyRequired.
 int PlayerNameMenu::CheckCheatName(const char* name)
 {
     if (strcmp(name, "KALJAKOPPA") == 0) {

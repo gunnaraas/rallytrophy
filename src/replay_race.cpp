@@ -27,8 +27,8 @@ ReplayRace::~ReplayRace()
     delete m_data;
 }
 
-// PE transcription preserves the original initializer register timing and player update loop.
 // FUNCTION: RALLYTROPHY 0x48f1b0
+// Puts every car on its start slot, holds the clock at -3000 ms and loads the stage state of the replay.
 void ReplayRace::PlaceAtStart(int)  // 0x10
 {
     m_splitsShown = 0;

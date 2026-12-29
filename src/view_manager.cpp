@@ -1,9 +1,7 @@
 // ViewManager camera file (0x4563e0-0x4581ef, module end 0x4581c0): the camera preset table, the ViewManager
 // constructor/destructor and its per-frame helpers, the camera step, the camera offsets, the preset loader. Map:
-// analysis/range-4563e0.md section 1; layout: ViewManager and MirrorView in include/race.h, CameraPreset in
+// analysis/range-4563e0.md section 1; layout: ViewManager in include/race.h, CameraPreset in
 // include/camera_preset.h.
-// Work groups: G1/G1b (statics, 0x456490-0x4569e0), G2 (0x456b10; helpers G2_), G3 (0x4578c0, 0x457b10, 0x458150, module
-// end; helpers G3).
 // The full Stage first (Stage::FindCameraZone / CollectInSphere).
 #include "net_session.h"   // before rallytrophy.h (stage.h includes it): the full NetSession
 #include "stage.h"
@@ -20,7 +18,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-// ---- G1: statics ----
 
 // The nine camera presets (static array with an empty constructor and destructor).
 CameraPreset CameraTable::presets[9];
@@ -28,10 +25,8 @@ CameraPreset CameraTable::presets[9];
 // The configured in-car look-at. As a Vec3 it has an empty constructor and an empty destructor: 0x456460 and 0x456480.
 Vec3 g_inCarCameraLookAt;  // 0x508c98
 
-// ---- G1 helpers ----
 
-// The std::vector<Car*> of the ViewManager as the constructor expands vector::reserve inline: _Construct (0x403140)
-// stays a call.
+// std::_Construct for a Car*; nothing here uses the declaration.
 void G1_ConstructPtr(Car** p, Car* const& v); // 0x403140 (std::_Construct, cdecl)
 
 // Compiler-generated pieces of the two file-scope statics (four per static: init-table wrapper, constructor,
@@ -80,7 +75,6 @@ inline void G1_Set(Vec3& d, const Vec3& s)
     d = s;
 }
 
-// original: FUN_00456490
 ViewManager::ViewManager()
 {
     localPlayer = 1;
@@ -99,13 +93,11 @@ ViewManager::ViewManager()
 // SYMBOL: ??_GViewManager@@UAEPAXI@Z
 // Scalar deleting destructor (vtable slot 0).
 
-// original: FUN_00456620
 // FUNCTION: RALLYTROPHY 0x456620
 ViewManager::~ViewManager()
 {
 }
 
-// original: FUN_00456660
 // FUNCTION: RALLYTROPHY 0x456660
 // Sets the followed Car and Stage; the previous Car leaves the cockpit view.
 void ViewManager::SetTarget(Car* car, Stage* s)
@@ -118,7 +110,6 @@ void ViewManager::SetTarget(Car* car, Stage* s)
     stage = s;
 }
 
-// original: FUN_004566e0
 // FUNCTION: RALLYTROPHY 0x4566e0
 // Places the camera at the preset of the current view and restarts the smoothing.
 void ViewManager::PlaceCamera()
@@ -131,7 +122,6 @@ void ViewManager::PlaceCamera()
     UpdatePose(0);
 }
 
-// original: FUN_00456780
 // FUNCTION: RALLYTROPHY 0x456780
 // Selects the camera view 0..8, or -1 for the automatic zone-driven selection.
 void ViewManager::SelectView(int v)
@@ -161,7 +151,6 @@ done:
 }
 
 // FUNCTION: RALLYTROPHY 0x456820
-// original: FUN_00456820
 // Follow step (every 4 ms car step): eases the smoothed eye/look offsets towards the preset's offsets (relative to the car) by
 // 1 - stiffness^dt, then places the camera at the car position plus the smoothed offsets.
 // Keep `dt = (float)pow(stiffness, dt); dt = 1.0f - dt;` as two statements: it moves the scheduler's `push ebp` slot.
@@ -185,7 +174,6 @@ void ViewManager::UpdateFollowCamera(float dt)
     }
 }
 
-// original: FUN_004569e0
 // FUNCTION: RALLYTROPHY 0x4569e0
 // Zone scan: with the automatic camera, finds the camera zone at the car position and, after the same zone has been
 // seen for more than five frames, switches to it (no zone: a random preset).
@@ -220,7 +208,6 @@ void ViewManager::UpdateZone()
     }
 }
 
-// ---- G2: camera step ----
 
 // out = point * mtx (rotation rows 0x10 apart) + trans; inline assembler in the original.
 // asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
@@ -328,9 +315,7 @@ inline void G2_NormalizeZXY(float* p)
     p[2] *= inv;
 }
 
-// Written as the exact sibling Car::PhysicsStep 0x45bc20 normalises its velocity
-// (`vel.x *= (inv = 1.0f / (float)sqrt(..)); vel.y = vel.y * inv; vel.z = vel.z * inv;`): both expansions in UpdatePose keep inv in
-// st0 for the x multiply as the original does (view 6 `fst inv; fmulp`, look-at `fst inv; fmul st,st(1)`).
+// Normalises p.
 inline void G2_Normalize(float* p)
 {
     float inv = 1.0f / sqrtf(p[0] * p[0] + p[1] * p[1] + p[2] * p[2]);
@@ -340,7 +325,7 @@ inline void G2_Normalize(float* p)
 }
 
 // The unit direction from `to` towards `from` written into a matrix row (row = from - to, normalised). View 6 and the look-at tail
-// both build their forward row this way (row2 = eye - position): as one shared inline function the two expansions give the
+// both build their forward row this way (row2 = look - position): as one shared inline function the two expansions give the
 // frame of the original (the this home at [ebp-0x1c], the three asm-operand slot groups at -0x10 / -0x14 / -0x18).
 // Each component of the difference is a local that is stored and then used for the length, and the normalisation is written out
 // here: named locals sort after inv, temps before it (key 0x10000 + 32 * number against 64 * number), which gives the original's
@@ -620,7 +605,6 @@ finish:
     nearPlane = G2_kNearMount;
 }
 
-// ---- G3: camera offsets, camera.txt loader, fixed camera, module end ----
 
 // Keys of camera.txt (0x4fa8f0, 9 cameras x 4 keys).
 ConfigKey G3CameraKeys[36] = {
@@ -706,6 +690,8 @@ ConfigKey G3CameraKeys[36] = {
     __asm fstp dword ptr [eax+4]
 
 // FUNCTION: RALLYTROPHY 0x4578c0
+// The point looked at and the camera position of the current preset in world space. View 6 is fixed to the car; the others follow only its
+// heading. Without a car: from the origin along z.
 // The forward vector is a Vec3 (the matrix row with its y cleared) normalised by the member operator. The first test needs the
 // X() / Z() accessors (their results are values of their own, as in the original).
 // Each G3_TRANSFORM sits in its own inner block with its own locals.
@@ -765,8 +751,7 @@ void ViewManager::GetPresetPosition(float* look, float* eye)
 }
 
 // FUNCTION: RALLYTROPHY 0x457b10
-// std::string, and SetVector for the 18 vectors (inline call sites the original spends).
-// original: FUN_00457b10 (stdcall; ViewManager camera.txt loader)
+// Loads the nine camera presets from data/settings/camera.txt; the field of view is given there in degrees.
 void LoadCameraPresets()
 {
     Config config;
@@ -796,7 +781,6 @@ void LoadCameraPresets()
 }
 
 // FUNCTION: RALLYTROPHY 0x458150
-// original: FUN_00458150 (thiscall that never reads this; the fixed in-car camera, preset 7)
 // Camera7 (presets[6], hood view) follows the car's hood position: position = pos, look-at = pos + Camera7 look-at from the config.
 // History: analysis/history/view_manager.md
 void ViewManager::SetInCarCamera(void* hoodPosition)

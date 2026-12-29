@@ -19,7 +19,7 @@ struct SegmentInfo {
     Vec3 dir;                          // 0x24: diff at unit length
     float dist;                        // 0x30
     float len;                         // 0x34
-    void Update();                                  // original: FUN_004bb170
+    void Update();
 };
 // The constructor and destructor of the global at 0x581de8 are the linker's folded empty functions 0x490ad0 and 0x402c90.
 
@@ -54,7 +54,7 @@ static SegmentInfo g_segment;  // 0x581de8
 // FUNCTION: RALLYTROPHY 0x4bb240
 // SYMBOL: _$E16
 
-// Sky ray tracing (cdecl), 0x4bb260-0x4bbdef (bb3a0 lives elsewhere). Map: analysis/range-4b7a40.md.
+// Ray tracing against the triangles of the scene (0x4bb260-0x4bbdef); Sky uses it for the sight of the sun. Map: analysis/range-4b7a40.md.
 #include "race.h"
 #include "light.h"
 #include "trace_ray.h"
@@ -73,8 +73,8 @@ static inline int RoundF(float v)
 }
 
 // FUNCTION: RALLYTROPHY 0x4bb260
-// Traces the segment from -> to against every flagged node of the scene tree (depth-first over firstChild/next);
-// returns the nearest hit fraction left in DAT_00581e20, or 1.0 as soon as a node reports no closer hit.
+// How much of the segment from -> to is covered by the scene (0 free, 1.0 blocked). Goes through every node of type 1 with a bounding sphere
+// (depth-first over firstChild/next); TraceNodeSweep adds the coverage of each triangle hit to g_traceCoverage.
 float TraceRay(DrawContext* world, const Vec3* from, const Vec3* to)
 {
     g_segment.start = *from;
@@ -119,7 +119,8 @@ static inline int FloatBits(const float& f) { return *(const int*)&f; }
 // The local SegmentInfo has an empty constructor and destructor (state 0 at the lowest frame slot, 0x38 bytes).
 extern const float g_floatZero;  // 0x4e134c
 // FUNCTION: RALLYTROPHY 0x4bb3a0
-// Sweeps a segment against the triangles of a model and its children; returns the nearest hit as a fraction of the segment.
+// Tests g_segment against the triangles of one model. g_traceMode 0: returns the nearest hit as a fraction of the segment; 1: the same without
+// the transparent texels; 2 (the only one used): adds the coverage of every hit to g_traceCoverage. Returns 0 once that reaches 1, 1.0 without a hit.
 // What makes it match: count (own loop counter) takes ecx and the
 // list's data eax; material's web takes edx, which splits the index web early (edi). With twoSided computed before the record is read, the records' begin is left ebx only.
 // Then only s[k] * normal[k] ties were left: the inlined parameters' numbers mod 8 (start 0, record 1) and the record pointers' numbers 0 mod 4. The segment's named
@@ -222,7 +223,7 @@ float __cdecl TraceNodeSweep(ModelObject* n)
 }
 
 // FUNCTION: RALLYTROPHY 0x4bba10
-// Nearest-texel lookup in the 1-bit shade map under the point (barycentric weights of the triangle).
+// Nearest-texel lookup in the 1-bit alpha image of the texture (Texture::alphaImage) under the point (barycentric weights of the triangle).
 int SkySampleBit(Sprite* t, const unsigned short* tri, SceneVertex* verts, const Vec3* point)
 {
     VidImage* m;
@@ -244,8 +245,8 @@ int SkySampleBit(Sprite* t, const unsigned short* tri, SceneVertex* verts, const
 }
 
 // FUNCTION: RALLYTROPHY 0x4bbb30
-// Bilinear filter of the 1-bit shade map: the four corner texels weight (1-fx)(1-fy), fx(1-fy), (1-fx)fy, fx*fy.
-// Why it matches: the tests read m->bits directly; with the p0/p1/b0/b1 locals VC6 held pitch in a register, spilled r0 and gave r1 eax.
+// Bilinear filter of the 1-bit alpha image: the four corner texels weight (1-fx)(1-fy), fx(1-fy), (1-fx)fy, fx*fy. 1.0 without such an image.
+// Why it matches: the tests read m->data directly; with the p0/p1/b0/b1 locals VC6 held pitch in a register, spilled r0 and gave r1 eax.
 // History: analysis/history/unk_4bb260.md
 float SkySampleBilinear(Sprite* t, const unsigned short* tri, SceneVertex* verts, const Vec3* point)
 {
@@ -304,7 +305,6 @@ float SkySampleBilinear(Sprite* t, const unsigned short* tri, SceneVertex* verts
     }
 }
 
-// 0x4bb3a0: sweep a segment-vs-sphere test over a scene node's model triangles.
 #include <string>
 #include "triangle_projection.h"
 #include "trace_node_sweep.h"

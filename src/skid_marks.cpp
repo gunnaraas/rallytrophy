@@ -14,7 +14,7 @@ static inline void SetZero(Vec3& v) { v.x = v.y = v.z = 0; }
 // This constructor has to be the first function emitted in the translation unit: the target clones the full epilogue
 // at each `return` of the inlined string assign, and VC6 only does that for the first emitted function (with any
 // function compiled before it the three returns merge into one shared epilogue, jmp 0x474406). SetQuality (0x474590)
-// therefore sits after it in this file. See study/FINDINGS.md.
+// therefore sits after it in this file.
 SkidMarks::SkidMarks()
 {
     int q = g_detail.effects;
@@ -65,6 +65,7 @@ SkidMarks::~SkidMarks()
 }
 
 // FUNCTION: RALLYTROPHY 0x474590
+// Sets the number of marks from the effect detail: 32, 64 or 128 for q = 0, 1, 2.
 void SkidMarks::SetQuality(int q)
 {
     quality = q;
@@ -150,7 +151,7 @@ inline void SkCopy(Vec3& d, const Vec3& r)
     d = r;
 }
 
-// Vertex k of a mark: tyre alpha byte and the v texture coordinate. The int index makes VC6 interleave the stores
+// Vertex k of a mark: sets the alpha byte only. The int index makes VC6 interleave the stores
 // the way the original does.
 inline void SkVertA(SkidSegment* s, int k, BYTE a)
 {
@@ -175,7 +176,8 @@ inline void SkLink(SkidSegment* s, SkidSegment* p)
 // FUNCTION: RALLYTROPHY 0x4746b0
 // Matches through int copies of the a.y (and a.z) fields: VC6 loads them early and stores them late, as the
 // original does; the scratch registers of later temps follow the count of such locals (x, y, z in the else arm).
-// Appends one tyre-mark quad at pos; pos == 0 closes the current mark.
+// Appends one tyre-mark quad at pos; pos == 0 closes the current mark. axis is the surface normal, fallback the side direction
+// for a mark shorter than 0.001, alpha runs from 0 to 1, newId is the 1-based quarter of the texture.
 // History: analysis/history/skid_marks.md
 void SkidMarks::AddSegment(Vec3* pos, Vec3* axis, Vec3* fallback, float alpha, int newId)
 {

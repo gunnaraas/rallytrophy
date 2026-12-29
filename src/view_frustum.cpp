@@ -44,10 +44,11 @@ void ViewFrustum::Init(RenderDevice* device)
     radius = f;
 }
 
-// TestSphereMargin: `Vec3 pt(b->c); ... Vec3 dv = pt - *(const Vec3*)(cam + 12);` is exact (a three-float Vec3 constructor
+// TestSphereMargin: `Vec3 pt(b->center); ... Vec3 dv = pt - *(const Vec3*)(cam + 12);` (a three-float Vec3 constructor
 // for pt is 19 bytes off); the live copy of the operator- (0x414330) result gives the original its EH frame.
 
 // FUNCTION: RALLYTROPHY 0x4ba830
+// 0 when the bounding sphere, moved by the matrix m, lies outside the frustum. Bounds without a sphere (flag 1) count as visible.
 int ViewFrustum::TestSphere(const SceneBounds* b, const float* m)
 {
     if (b->flags & 1) {
@@ -85,6 +86,7 @@ static inline int Negative(float f)
 }
 
 // FUNCTION: RALLYTROPHY 0x4ba9d0
+// The same for bounds in world space: by the sphere (flag 1), else by the box (flag 2).
 int ViewFrustum::TestBounds(const SceneBounds* b)
 {
     const float* bf = (const float*)b;
@@ -138,6 +140,7 @@ int ViewFrustum::TestBounds(const SceneBounds* b)
 }
 
 // FUNCTION: RALLYTROPHY 0x4bab80
+// As TestBounds, but the box is preferred to the sphere.
 int ViewFrustum::TestTreeBounds(const SceneBounds* b)
 {
     const float* bf = (const float*)b;
@@ -187,10 +190,8 @@ int ViewFrustum::TestTreeBounds(const SceneBounds* b)
 }
 
 // FUNCTION: RALLYTROPHY 0x4bad30
-// The `*(const Vec3*)(cam + 12)` row is left: cam is the frustum's camera matrix from the device (slot 0xe8 =
-// RenderDevice::GetMatrixB, `const float*` in rallytrophy.h; its owner is not decompiled), not a SceneTransform member, so
-// SceneTransform::Row would need a float* -> SceneTransform* cast. Retype camera only with evidence of the device's matrix
-// type (the Vec3::operator- 0x414330 call taking cam + 0x30 by reference says the row is a Vec3-like object).
+// TestSphere with a sphere larger by margin. cam is the device's camera-to-world matrix (RenderDevice::GetCameraToWorldMatrix, a const float*); its
+// fourth row, cam + 12, is the camera's position.
 int ViewFrustum::TestSphereMargin(const SceneBounds* b, const float* m, float margin)
 {
     if (b->flags & 1) {

@@ -1,4 +1,4 @@
-// GameSpy nonport.c portability helpers reconstructed for byte matching.
+// GameSpy nonport.c: the portability helpers of the SDK.
 #include <windows.h>
 #include <stdlib.h>
 #include <string.h>

@@ -112,6 +112,8 @@ void Texture::CreateAlpha()
 }
 
 // FUNCTION: RALLYTROPHY 0x4a8350
+// Loads the picture and makes the device texture. Flag 0x400 keeps the full size, 0x200 halves the sides, 0x100
+// quarters them (under 64 only halved; at most 256). Sides of 16 and less stay.
 // The x-shift loop halves a fresh copy `int w = width`, like `int h` below: the extra variable gives the original's
 // regalloc.
 // History: analysis/history/model_triangle_cache.md

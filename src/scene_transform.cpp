@@ -183,8 +183,8 @@ void SceneTransform::Multiply(const SceneTransform* a, const SceneTransform* b)
 // asm-kept: the original's hand-written inline assembly: asm-body frame (push ecx; mov [ebp-4],ecx; mov ecx,[ebp-4]),
 // a dec/jne row loop counted in eax and an fxch/faddp st(4) x87 schedule VC6 does not emit from C or C++.
 // FUNCTION: RALLYTROPHY 0x4b55e0
-// this = this * other for affine matrices (see Mat4Local::Multiply), in place.
-// Matches as the original's own __asm body (same block as Mat4Local::Multiply with the output row in ecx).
+// this = this * other for affine matrices (see Multiply(a, b) above), in place.
+// The same block as there with the output row in ecx.
 // History: analysis/history/quat.md
 // SYMBOL: ?Multiply@SceneTransform@@QAEXPBU1@@Z
 void SceneTransform::Multiply(const SceneTransform* other)
@@ -245,6 +245,7 @@ void SceneTransform::Multiply(const SceneTransform* other)
     }
 }
 
+// Rotation about x, then y, then z (row vectors, radians); no translation.
 // FUNCTION: RALLYTROPHY 0x4b5670
 void SceneTransform::FromEuler(float rx,float ry,float rz)
 {
@@ -260,9 +261,10 @@ void SceneTransform::FromEuler(float rx,float ry,float rz)
 }
 
 // FUNCTION: RALLYTROPHY 0x4b5760
-// History: 224/230 bytes with float temporaries (VC6 reloaded s*z and t*z*y from memory); `double` temporaries for the
-// two shared products, narrowed with (float) casts at the subtractions, keep them in x87 registers (exact).
-// Rotation matrix about the (unit) axis by angle radians.
+// Rotation matrix about the (unit) axis by angle radians. The sense is opposite to FromEuler's: about z, m[1] is -sin here and
+// +sin there.
+// The two shared products are `double` temporaries, narrowed with (float) casts at the subtractions, which keeps them in x87
+// registers.
 void SceneTransform::FromAxisAngle(const Vec3& axis, float angle)
 {
     float s = (float)sin(angle);

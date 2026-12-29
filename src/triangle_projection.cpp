@@ -40,7 +40,7 @@ void Tri3::Init(const float* a, const float* b, const float* c, const float* nor
 const float* g_otherTriangleA;  // 0x57b9d0
 const float* g_otherTriangleB;  // 0x57b9cc
 // Executable constants: 0x4e29b8 = float 1e-6, 0x4e29c0 = double zero,
-// 0x4e1b30 = double 9.999999747378752e-6; 0x4e1344 holds the empty string.
+// 0x4e1b30 = double 9.999999747378752e-6.
 extern const int g_triangleEpsilonBits;  // 0x4e29b8
 const float* g_otherTriangleC;  // 0x57b9c8
 int g_projectedAxisX;  // 0x57b9c4
@@ -78,6 +78,8 @@ inline void Cross(float* o,const float* a,const float* b)
     }
 }
 // FUNCTION: RALLYTROPHY 0x4b59b0
+// 1 when the triangle a, b, c (its plane given by normal and plane) cuts this one: the overlap of the two pieces of the line in
+// which the planes meet.
 // History: analysis/history/unk_4b2530.md
 int Tri3::Overlap(const float* a,const float* b,const float* c,const float* normal,float plane)
 {
@@ -100,7 +102,8 @@ int Tri3::Overlap(const float* a,const float* b,const float* c,const float* norm
     // fabsf: its own float parameter holds the axis=0 init back.
     float x=fabsf(direction.x),y=fabsf(direction.y),z=fabsf(direction.z);
     unsigned int axis=0;
-    // Original converts the absolute-value float bit patterns to signed integers before comparison.
+    // The integer bit pattern of y and z is converted to float, not reinterpreted: any y or z that is not zero counts as larger than
+    // what it is compared with, so axis is the last one with a component. A slip of the original.
     if((float)*(int*)&y>x) {axis=1;x=y;} if((float)*(int*)&z>x) axis=2;
     float aa,bb,cc,xx0,xx1,dd,ee,ff,yy0,yy1;
     float p0=t->v[0][axis],p1=t->v[1][axis],p2=t->v[2][axis];
@@ -133,6 +136,7 @@ int Tri3::Overlap(const float* a,const float* b,const float* c,const float* norm
 }
 
 // FUNCTION: RALLYTROPHY 0x4b5fc0
+// Triangles in one plane: projects both along the largest component of the normal, then tests the edges and the corners.
 int TriangleProjection::Coplanar()
 {
     Vec3 absolute;
@@ -157,6 +161,7 @@ int TriangleProjection::Coplanar()
         d=cy*ax-cx*ay; \
         if(f>0) {if(d>=0 && d<=f)return 1;} else if(d<=0 && d>=f)return 1; }
 // FUNCTION: RALLYTROPHY 0x4b6140
+// 1 when the projected edge a-b crosses an edge of the other triangle.
 int TriangleProjection::Edges(const float* a,const float* b)
 {
     int ix=g_projectedAxisX,iy=g_projectedAxisY;
@@ -168,6 +173,7 @@ int TriangleProjection::Edges(const float* a,const float* b)
     return 0;
 }
 // FUNCTION: RALLYTROPHY 0x4b64e0
+// 1 when the projected point p lies inside the projected triangle a, b, c.
 int TriangleProjection::Point(const float* p,const float* a,const float* b,const float* c)
 {
     int iy=g_projectedAxisY,ix=g_projectedAxisX;
@@ -181,6 +187,7 @@ int TriangleProjection::Point(const float* p,const float* a,const float* b,const
     return 0;
 }
 // FUNCTION: RALLYTROPHY 0x4b65d0
+// 1 when p, a point in the plane of the triangle, lies inside it.
 int TriangleProjection::Contains(const float* p)
 {
     Vec3 cross;Cross((float*)&cross,n,e);
@@ -198,6 +205,8 @@ int TriangleProjection::Contains(const float* p)
     int neg=*(int*)&side&0x80000000;return !neg;
 }
 // FUNCTION: RALLYTROPHY 0x4b6800
+// Where the segment a-b passes through the triangle: returns its fraction (1 = it does not), out gets the point and endpoint the end of the
+// segment behind the plane.
 float Tri3::EdgeDist(const float* a,const float* b,float* out,float* endpoint)
 {
     // fakematch: 2026-12-25 (iteration 361, untagged until now): a second name for this; with the members directly 4 bytes differ.

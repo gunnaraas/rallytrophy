@@ -1,6 +1,5 @@
 // MenuManager (0x43c590-0x43d76f): the top-level menu screen. Map: analysis/range-43c590.md; class in
 // include/menu_manager.h.
-// Work groups: M1 (lifecycle, Setup, module-end stubs; prefix M1_), M2 (Release, dispatch), M3 (Frame), M4 (BuildRects).
 #include <string>
 #include "race.h"
 #include "net_session.h"
@@ -25,7 +24,6 @@
 #include "game.h"
 #include "config_type.h"
 
-// ---- Group M1 ----
 // Layout constants of Setup (the original reads each from .rdata as a separate object: fld const; fmul scale).
 // The constants of this file in the order the original has them in .rdata (0x4e17b0..0x4e17c8).
 static const float kFirstRowY = 262.0f;         // 0x4e17b0
@@ -150,9 +148,9 @@ int MenuManager::Run(Game* game, NetRace* session)
     }
 }
 
-// Item scale of MenuManager::Frame: assigned in both arms of the selected test (see the function's notes).
 // FUNCTION: RALLYTROPHY 0x43cc50
-// original: FUN_0043cc50 (thiscall; MenuManager::Frame)
+// The options menu loop: returns the chosen row 0..4 (race, graphics, sound, controls, multiplayer), or -1 for "Back", Escape
+// or a quit request.
 // Item scale is an empty-ctor object assigned (1, 1) in BOTH arms of the selected test (refcount slot rule, NOTES).
 // Title colour goes through the inline SetColorObj setter; keep `!= 0` in the second Contains loop.
 // History: analysis/history/menu_manager.md

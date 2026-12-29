@@ -40,9 +40,9 @@
 #include "editor_stage_icons.h"
 
 // FUNCTION: RALLYTROPHY 0x414870
-// Nearest-zone scan. Use `continue` exits with the `always` case in an else arm (gives the original's edi/ebx
-// registers). Sum each dot product in three statements like d2 (one expression makes VC6 emit the z term first);
-// `double best` seeded from DAT_004e13e0.
+// The camera zone nearest to p among those whose farPlane reaches p, or null. A zone with flag 0 has a fixed pose: p must also lie in the
+// 90-degree pyramid in front of it, widened by 3 units.
+// Each dot product is summed in three statements like d2 (one expression makes VC6 emit the z term first).
 // History: analysis/history/unk_414750.md
 Camera* Stage::FindCameraZone(const float* p)
 {
@@ -89,10 +89,7 @@ Camera* Stage::FindCameraZone(const float* p)
     return found;
 }
 
-// Vector with an empty destructor and the out-of-line operator- (0x414330); the live copies give the original its EH frame.
-// `Vec3 pos(*(Vec3*)&body->m[12])` copies as ints like the original; the three-float constructor gives fld/fstp (32 bytes
-// differ).
-
+// Vec3's operator- (0x414330) is called out of line; its live result gives the original its EH frame.
 // Appends a track point at the body's current position once it is more than 10 units from the last one.
 // FUNCTION: RALLYTROPHY 0x4149d0
 // History: analysis/history/unk_414750.md
@@ -136,7 +133,7 @@ void Stage::LoadReset()
     if (0 < count) trackLength = recs[count - 1].distance;
 }
 
-// The checkpoint handed out when there is none: the layout of Checkpoint (include/race.h) in plain floats. A Checkpoint
+// The reset point handed out when there is none: the layout of ResetPoint (include/race.h) in plain floats. A ResetPoint
 // itself (its position is a Vec3) or a TrackPoint gives a constructor call that the original does not have.
 // LEAD (2026-12-25, iteration 355): the layout of the ResetPoint; as a ResetPoint NearestResetPoint has 488 of 478 bytes.
 struct DefaultResetPoint {
@@ -197,7 +194,6 @@ ResetPoint* Stage::GetResetPoint(int index)
 }
 
 
-// Stage sound helpers 0x414fe0-0x416220. Stage sound loader (0x415370): map analysis/range-409690.md.
 
 
 
@@ -255,8 +251,8 @@ static inline int RoundF(float v)
     SET.volRange *= 0.2777778f;
 
 // FUNCTION: RALLYTROPHY 0x414fe0
-// Stores the placement's position (f[5..7]) into the checkpoint slot numbered by the 7th character of its 7-character
-// name ('0'-based digit; slot 0 for other names).
+// Stores the object's position as a start position; the slot is the digit at the end of a 7-character name (slot 0 for
+// other names).
 // History: analysis/history/stage_sounds.md
 void Stage::AddStart(PlaceObj* o)
 {
@@ -267,6 +263,8 @@ void Stage::AddStart(PlaceObj* o)
 }
 
 // FUNCTION: RALLYTROPHY 0x4150b0
+// Adds a split line from an object whose name ends in its two-digit number: the two ends of the object's x extent at the height of its position, the
+// unit direction and length between them, the side vector and a radius around it.
 // History: analysis/history/stage_sounds.md
 void Stage::AddSplit(PlaceObj* o)
 {
@@ -300,7 +298,8 @@ void Stage::AddSplit(PlaceObj* o)
 }
 
 // FUNCTION: RALLYTROPHY 0x415370
-// Surface sets are five SurfSlot[16] member arrays indexed `roll[k]`; the ranges are scaled with Vec2::operator*=.
+// Loads the ambient sounds of data/stage<N>.snd (one loop and the random events) and the five sounds of each road surface. The speeds of the
+// ranges are turned from km/h into m/s (0.2777778); volumes are in percent of the effects volume.
 // History: analysis/history/unk_415370.md
 void Stage::LoadSounds()
 {
@@ -342,7 +341,7 @@ void Stage::LoadSounds()
             e->SetSample(smp);
             CopyVector(*(Vec2*)&e->minTime, cfg.GetVector2(Event1Delay));
             CopyVector(*(Vec2*)&e->minVol, cfg.GetVector2(Event1Volume));
-            // A division, as in CarEmitterC::SpawnOne, which reads the same constant 0x4e13ec.
+            // A division, as in CarSparks::SpawnOne, which reads the same constant 0x4e13ec.
             float rt = (float)(rand() & 0x7fff) / (float)RAND_MAX;
             rt = rt * e->maxTime;
             ambient[i].timer = RoundF(rt * 1000.0f);
@@ -422,6 +421,7 @@ void Stage::StopAll()
 }
 
 // FUNCTION: RALLYTROPHY 0x4160c0
+// Counts the random events down by dt ms; one that is due plays with a random volume and gets a new random delay (seconds).
 void Stage::UpdateAmbient(int dt)
 {
     for (int i = 0; i < ambientCount; i++) {
@@ -436,7 +436,7 @@ void Stage::UpdateAmbient(int dt)
     }
 }
 
-// The four 16-entry sound tables of the stage (0x2c bytes per entry): samples1608 / 18c8 / 1b88 / 1e48.
+// The five 16-entry sound tables of the stage (0x2c bytes per entry): roll, ground, slide, brake, acceleration.
 #ifdef RT_LAYOUT_CHECKS
 typedef char SampleHolder_size_check[sizeof(SampleHolder) == 0x2c ? 1 : -1];
 typedef char Stage_brake_check[offsetof(Stage, brakeSounds) == 0x1e48 ? 1 : -1];
@@ -476,8 +476,8 @@ SampleHolder* Stage::GetBrakeSound(int i)
 
 
 
-// Stage sound-point loader (0x416260): data/stage<N>.npf (0x2c-byte records at +0x24c8, count +0x24cc)
-// and data/stage<N>.spf (SoundSource array at +0x24d4, count +0x24d0).
+// LoadSoundFiles (0x416260) reads the pace notes of data/stage<N>.npf (0x2c-byte records at +0x24c8, count +0x24cc) and the
+// positional sounds of data/stage<N>.spf (SoundSource array at +0x24d4, count +0x24d0).
 
 extern void* __cdecl S10Alloc(int bytes);   // 0x4c1276
 extern void __cdecl S10Free(void* p);       // 0x4bd000
@@ -587,7 +587,7 @@ void Stage::LoadSoundFiles()
 
 
 // FUNCTION: RALLYTROPHY 0x416980
-// Nearest zone (XZ distance squared < 1e6) of the stage cell under p, or null.
+// Nearest pace note (XZ distance squared < 1e6) of the stage cell under p, or null.
 // lists->paceNotes is a std::vector and p is copied into a local float[3] per iteration.
 // History: analysis/history/unk_416240.md
 PaceNote* Stage::FindPaceNote(float* p)
@@ -621,4 +621,3 @@ PaceNote* Stage::FindPaceNote(float* p)
 // SYMBOL: ?_Construct@std@@YAXPAUTrackPoint@@ABU2@@Z
 // Copy-constructs a 0x48-byte record from b into a (no-op for a null a).
 
-// Forces the instance into this object (Stage::AddPoint is what calls it); nothing calls this function.

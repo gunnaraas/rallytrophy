@@ -50,8 +50,8 @@ void RecPool::Stop()
 float __cdecl Lerp8(float t, BYTE a, BYTE b);
 struct RecSample {
     CarStateData state;                // 0x00
-    BYTE remoteMask;                   // 0x57: Player::unk50 [0x50]
-    int ghostTime;                     // 0x58: Player::flagTime
+    BYTE remoteMask;                   // 0x57: Player::remoteMask
+    int ghostTime;                     // 0x58: Player::ghostTime
 };
 
 // Stores the interpolated shift progress.
@@ -63,8 +63,9 @@ static inline void SetControl(float& field, float value)
 }
 
 // FUNCTION: RALLYTROPHY 0x4013c0
-// Typed program (Player* player = car->player, RecSample/CarStateView members); no volatile `self` copy (it moves
-// registers).
+// One step of the recorder. Mode 1 records a sample every 40 ms. Mode 2 plays back: the whole state at the time of a
+// sample, in between only interpolated controls. As in the original the hand brake is interpolated from the BRAKE bytes,
+// although CarStateData has a hand brake byte of its own (0x06).
 // `t = clock - a; t /= b - a;` and the throttle, handbrake and clutch stores through the inline setters of Car and Drivetrain are
 // load-bearing.
 // History: analysis/history/format_decimal.md
@@ -169,7 +170,6 @@ RecSlot* RecPool::Alloc()
     return s;
 }
 
-// A recorded sample: the car state packet plus the player's flag state.
 #pragma pack(push, 1)
 #pragma pack(pop)
 
@@ -265,6 +265,5 @@ BOOL RecPool::ReadFrom(File* f)
 
 // FUNCTION: RALLYTROPHY 0x401bb0
 // SYMBOL: ??1?$vector@PAURecSlot@@V?$allocator@PAURecSlot@@@std@@@std@@QAE@XZ
-// std::vector<T*>::~vector(), out of line; must be the real template instance (callers: stage.h StPtrVecOut,
-// shared_tri_collector_query.h).
+// std::vector<T*>::~vector(), out of line; must be the real template instance.
 // History: analysis/history/unk_4018f0.md

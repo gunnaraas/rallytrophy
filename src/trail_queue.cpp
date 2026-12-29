@@ -1,5 +1,5 @@
-// TU 0x40b0c0..0x40b600 (pair 0x40b8a0): Vec3 scale operator, the dynamically initialised HudVec2 globals (file-statics: only
-// read in this range) and the trail queue.
+// TU 0x40b0c0..0x40b600 (pair 0x40b8a0): Vec3's scale operator, the place and size of the pace-note pictures (Vec2 file-statics) and
+// TrailQueue, the queue of the pace-note pictures on the screen.
 #include <string>
 #include <vector>
 #include <windows.h>
@@ -123,8 +123,7 @@ TrailQueue::TrailQueue()
 
 
 // FUNCTION: RALLYTROPHY 0x40b560
-// History: memset(used) gave the right size but the wrong store order. head = 0 first, then a k < 4 clear loop
-// (unrolled to one dword store through lea) is exact.
+// Empties the queue. head = 0 first, then a loop to 4, which VC6 unrolls to one dword store.
 void TrailQueue::Clear()
 {
     head = 0;
@@ -133,6 +132,7 @@ void TrailQueue::Clear()
 }
 
 // FUNCTION: RALLYTROPHY 0x40b580
+// Queues picture `corner`, a cell of the 4 x 4 sheet (g_paceNoteCells), shown from time t (ms). The queue is a ring of four.
 void TrailQueue::Push(int corner, int t)
 {
     int i = head;
@@ -146,6 +146,7 @@ void TrailQueue::Push(int corner, int t)
 }
 
 // FUNCTION: RALLYTROPHY 0x40b600
+// Draws the pictures in a row centred on g_paceNoteOrigin. A picture fades in for 500 ms, fades out from 4500 ms and is dropped after 5000 ms.
 // The cutoff is a named local (cut = now - 5000) and the loop is k < 4: without the local, k < 4 materialises
 // the used[] cursor through eax and only k <= 3 keeps the original's register use (with cmp 3/jle).
 void TrailQueue::Draw(int now)

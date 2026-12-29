@@ -195,6 +195,7 @@ void WheelSpray::Render(RenderDevice* device, Camera* camera)
 }
 
 // FUNCTION: RALLYTROPHY 0x477b60
+// scale is the time (s) by which the new particle is moved back along its velocity, age its age at birth.
 // Emits spray for kind 0 only.
 void WheelSpray::Spawn(int type, float scale, float age, Wheel* wheel, CarBody* body)
 {

@@ -90,7 +90,7 @@ int g_currentLanguage;  // 0x507b6c
 char* g_texts[0x1a3];  // 0x5074e0
 char g_textLine[0x400];  // 0x5070e0
 
-// Compiler-generated static-init stubs of the two arrays above (vector ctor, atexit vector dtor);
+// Compiler-generated static-init stubs of g_languageNames and g_languageInitials (vector ctor, atexit vector dtor);
 // the dummy declarations only anchor the match markers.
 // FUNCTION: RALLYTROPHY 0x404c80
 // SYMBOL: _$E18
@@ -107,7 +107,6 @@ void Anchor3(int);
 
 
 // FUNCTION: RALLYTROPHY 0x404d50
-// original: FUN_00404d50
 // Reads data/language/language.ini: the language count and, per language, its name, initials and id.
 // With the two arrays defined in front of it, as in the original, the plain text with `number` is exact.
 // History: analysis/history/language.md
@@ -137,7 +136,8 @@ void LoadLanguageList()
     config.Close();
 }
 // FUNCTION: RALLYTROPHY 0x405090
-// Loads the texts of a language from data/language/language_<name>.txt, one per line.
+// Loads the texts of a language from data/language/language_<name>.txt, one per line. An empty line leaves its g_texts entry
+// as it was (null, or the freed pointer of the language loaded before: FreeLanguageTexts does not clear them).
 void LoadLanguageTexts(int language)
 {
     g_currentLanguage = language;

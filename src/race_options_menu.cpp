@@ -1,5 +1,5 @@
 // RaceOptionsMenu (0x43f9e0-0x44136f): the race options screen. Map: analysis/range-43d770.md section 2; class in
-// include/race_options_menu.h. Work group B1 (lifecycle, Setup, Run, module end), prefix B1_.
+// include/race_options_menu.h.
 #include <string>
 #include "race.h"
 #include "net_session.h"
@@ -64,11 +64,8 @@ static const float kTitleY = 142.0f;  // 0x4e1830
 static const float kListWidth = 400.0f;   // value column width (0x4e1834; plain static: the original multiplies const * scale)
 static const float kBackY = 610.0f;        // 0x4e1838
 
-// ---- from group draft X7 ----
 
-// ---- from group draft X7 (helpers) ----
 
-// ---- layout loader (0x440890) helpers ----
 #include "hit_rects.h"
 #include "mouse_cursor.h"
 
@@ -91,7 +88,6 @@ RaceOptionsMenu::~RaceOptionsMenu()
 // Layout constants the original reads from .rdata as separate objects (literal * scale: fld const; fmul var).
 
 // FUNCTION: RALLYTROPHY 0x43fba0
-// Evidence: ev_661facc1a875ec8b1093b9b1f68ce6eea90333c45f5b7b898d8fc7b7becb3766.
 void RaceOptionsMenu::Setup(Game* game)
 {
     if (m_state) {
@@ -322,9 +318,9 @@ int RaceOptionsMenu::Frame()
 }
 
 /* FUNCTION: RALLYTROPHY 0x440890 */
-// Exact 2722-byte match / 138 relocations. Final insertion uses inline size and pointer destruction.
+// Reads the hit rectangles from data/extras/racemenu.ini: the rows, Back, then the two arrows of each row.
 // Layout and frame loop: docs/behaviour/menus.md.
-// original: FUN_00440890 (thiscall; RaceOptionsMenu layout loader)
+// Builds the hit rectangles of the menu from its layout file.
 void RaceOptionsMenu::LoadLayout()
 {
     Config config;

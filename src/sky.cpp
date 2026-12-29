@@ -1,4 +1,4 @@
-// Sky (0x4758b0-0x47648f): cloud/sky layers of a Stage (Stage+0x6ac, 0xf70 bytes).
+// Sky (0x4758b0-0x47648f): the picture of the sun and the lens flare rings of a Stage (Stage+0x6ac, 0xf70 bytes).
 // Map: analysis/range-4741a0.md.
 #include "race.h"
 #include "net_session.h"
@@ -65,6 +65,7 @@ Sky::~Sky()
 }
 
 // FUNCTION: RALLYTROPHY 0x475a70
+// Loads the picture of the sun's glow.
 void Sky::SetBase(const char* path, TextureCacheState* loader, float scale_)
 {
     scale = scale_;
@@ -90,8 +91,8 @@ void Sky::SetBase(const char* path, TextureCacheState* loader, float scale_)
     hasBase = 1;
 }
 
-// original: FUN_00475b20
 // FUNCTION: RALLYTROPHY 0x475b20
+// Adds one ring of the lens flare. p0: size, p1: exponent of the alpha, p2: gain of the offset, p3: parallax, p4: gain of the rotation.
 // History: analysis/history/sky.md
 void Sky::AddLayer(const char* path, TextureCacheState* loader, float p0, float p1, float p2, float p3, float p4)
 {
@@ -130,6 +131,7 @@ extern const float kEight; // 0x4e2048 (8.0f)
 
 #define kHalfPi 1.5707964f  // 0x4e1b28
 // FUNCTION: RALLYTROPHY 0x475c00
+// Draws the picture of the sun in the direction `direction`; Update draws the rings.
 void Sky::Render(RenderDevice* device, Camera* camera)
 {
     if (!hasBase) {
@@ -291,7 +293,7 @@ void Sky::Update(RenderDevice* device, Camera* camera, DrawContext* world, float
 // FUNCTION: RALLYTROPHY 0x476480
 // SYMBOL: _$E27
 
-// Behind their use, as the other constants of this kind (kTwoPi, effect.cpp).
+// Behind its use, as the other constants of this kind.
 extern const float kEight = 8.0f;  // 0x4e2048
 
 // FUNCTION: RALLYTROPHY 0x476490

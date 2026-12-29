@@ -1,7 +1,4 @@
 #define STAGE_FULL_LAYOUT   // stage.h defines it too; the TU needs it before race.h
-// 2026-12-14 (iteration 175, type B): one TU with the former unk_4137c0.cpp (SceneSetup::FUN_004137c0 0x4137c0): its only caller in .text is inside this Stage body and FlareKeys 0x4f3000 is referenced only inside it
-// (iteration 174). Blocker removed: TextureLoader was defined twice (unk_4758b0.h, unk_474c50.h; the old source renamed one copy), now once in include/texture_loader.h. The raw-offset SceneSetup view of the
-// Stage stays a separate class (it does not redefine Stage). Appended at its address position (after StageScene::LoadEffect 0x410720..0x4110c0).
 #include "race.h"
 #include "net_session.h"
 #include "rallytrophy.h"
@@ -32,7 +29,7 @@
 // Stage grid cell population (0x40f390).
 #include "trail_queue.h"
 #include "x87_xform.h"
-// StageScene::LoadEffect (0x410720): picks the river/waterfall/water material effect for a mesh by name.
+// Stage::LoadEffect (0x410720): picks the river/waterfall/water material effect for a mesh by name.
 #include "car_particles.h"
 #include "tex_scroller.h"
 #include "water_animator.h"
@@ -42,7 +39,6 @@
 #include "car_sounds.h"
 #include <memory>
 #include "rain_effect.h"
-// 2026-12-24 (iteration 341): include/unk_4137c0.h (the FlareString stand-ins, no user left) is gone.
 #include "car.h"
 #include "menu_screen.h"
 #include "slot_menu.h"
@@ -64,17 +60,15 @@
 #include "game_options.h"
 #include "stage_base.h"
 // The Stage module (0x40c280..0x411110) is one translation unit: its pieces (0x40c830.., 0x40eb80, 0x410380..0x4110c0) surround
-// Stage::Stage, Stage::~Stage, StageGrid and StageScene::LoadEffect in address order, and the loading-bar LoadSpan globals
+// Stage::Stage, Stage::~Stage, Stage::FillCells and Stage::LoadEffect in address order, and the loading-bar LoadSpan globals
 // 0x508460..0x508494 (dynamically initialised by the _$E stubs 0x40c790..0x40c990, 7 objects) are read only from Stage::Stage and
-// StageGrid::FillCells: file statics. The Stage body 0x40c790..0x4110c0 has no ctype<wchar_t>::id initialiser pair.
+// Stage::FillCells: file statics. The Stage body 0x40c790..0x4110c0 has no ctype<wchar_t>::id initialiser pair.
 
 extern class Game* g_game;  // 0x56b0c8
 
 #include "config_type.h"
-// 2026-12-23 (iteration 323): StPath retired: Stage::InitEnvironment takes the std::string.
 
-// __forceinline as the identical helper of the exact Stage::UpdateAnimal: its two uses then take nothing from the inliner's
-// budget in Stage::Stage.
+// Length of a vector. __forceinline: its two uses then take nothing from the inliner's budget in Stage::Stage.
 // fakematch: 2026-12-25 (iteration 363, untagged until now): the helper is ours; as plain inline 606 bytes of Stage::Stage differ, with Vec3::Length() 622.
 static __forceinline float Length3(const Vec3& v)
 {
@@ -90,10 +84,9 @@ static inline void SetStart(Vec3& s, float x, float y, float z)
     s.z = z;
 }
 
+// Place of the loading bar at the fraction t (0..1) of a phase.
 static inline float SpanAt(const LoadSpan& phase, float t) { return t * phase.span + phase.start; }
-// Loading-bar update of one phase: `done / total` of the phase's span.
 
-// The scene-node subclasses of the stage models keep per-kind words behind the name (SceneNode ends at 0x124).
 static const float kCellMargin = 15.0f;   // 0x004e13b4
 
 // fakematch: 2026-12-25 (iteration 363, untagged until now): __forceinline: as plain inline 412 bytes of Stage::Stage differ.
@@ -170,13 +163,8 @@ ConfigKey FlareKeys[51] = {
     { "Ring15ScaleLocRot", CONFIG_VECTOR3 },
 };
 
-// The skid sprite's vector is read straight from this+offset: any struct view of it makes VC6 share this+0x1a0 across the function (213 -> 982 differing).
 // fakematch: 2026-12-25 (iteration 363, untagged until now): integer copies of three floats; `sunPosition = p->position` gives 6251 differing bytes in Stage::Stage, plain inline 412.
 static __forceinline int& Bits(float& f) { return *(int*)&f; }   // the int bit pattern of a float member (the original copies them with integer moves)
-// 2026-12-18 (iteration 263): a Sprite colour (r, g, b, a) through the engine's inline four-float setter, as Sprite::InitDefaults
-// (src/unk_4a8560.cpp SetColor) and ParallelShadow::Create (src/unk_46fdf0.cpp SetColour) write them; by-value floats, so the
-// arguments are loaded right to left (the original's fld 0x1c0 / 0x1bc / 0x1b8 order for the skid colour).
-// 2026-12-18 (iteration 264): SetColor4 is the shared Sprite::SetColor (include/sprite.h).
 
 // FUNCTION: RALLYTROPHY 0x40c790
 // SYMBOL: _$E18
@@ -191,8 +179,7 @@ static __forceinline int& Bits(float& f) { return *(int*)&f; }   // the int bit 
 // SYMBOL: _$E25
 
 
-// Compiler-generated $E initialisers and atexit registrations of the loading-bar spans and of 11 unreferenced
-// objects with an empty constructor and destructor.
+// Compiler-generated $E initialisers and atexit registrations of the loading-bar spans.
 static LoadSpan g_loadSpanColBlocks(0.1f, 0.1f);  // 0x508480
 static LoadSpan g_loadSpanColModels(0.2f, 0.3f);  // 0x508478
 static LoadSpan g_loadSpanColParts(0.5f, 0.3f);  // 0x508470
@@ -232,11 +219,12 @@ char g_stageNumberText[32];  // 0x508440: _itoa scratch buffer
 
 // FUNCTION: RALLYTROPHY 0x40c9b0
 // Loads a stage: the track, object and collision models, the grid, start positions, signs and checkpoints, sprites, environment and AI path.
+// a: rally (track number), b: stage number, c: the LoadScreen* as an int, d != 0: loads the path of the AI drivers too.
 // Exact (8656 bytes). What makes it match, each computed from a trace:
-// - `texCache.deferred = 1` through a reference (SetDeferred): the scheduler then ranks the member stores before it above `push a` of _itoa(a, ...);
+// - texCache.enableAlpha = 1 through a reference (SetEnableAlpha): the scheduler then ranks the member stores before it above `push a` of _itoa(a, ...);
 // - sunPosition through SetStart, as the seven start positions;
 // - the light's rows: m[8], m[10], then m[4..6], by element (five Row() sites less);
-// - Length3 forced inline, as in the exact Stage::UpdateAnimal: 128 nodes less from the budget. The total before `ai += "data/stage"` is then 28471 (it has to be in
+// - Length3 forced inline: 128 nodes less from the budget. The total before `ai += "data/stage"` is then 28471 (it has to be in
 //   (28463, 28499] with the three appends expanding max_size), root's share 67 (below 69), and the total before the last c_str 34972 (in (34964, 35000]).
 // The `node` local in the loop over blockObjs is part of it.
 // History: analysis/history/stage.md
@@ -254,7 +242,7 @@ Stage::Stage(int a, int b, int c, int d)
     waterfallLoaded = 0; waterfallTex[0] = 0; waterfallTex[1] = 0; river1Loaded = 0; river1Tex[0] = 0;
     river1Tex[1] = 0; river2Loaded = 0; river2Tex[0] = 0; river2Tex[1] = 0; lakeLoaded = 0;
     animalMesh = 0; replayMode = 0; animalLogCount = 0; trackLength = 0;
-    texCache.SetEnableAlpha(1);                                 // StTexCache + 0x14 (0xe8)
+    texCache.SetEnableAlpha(1);
     trackNumber = a;
     stageNumber = b;
 
@@ -273,7 +261,7 @@ Stage::Stage(int a, int b, int c, int d)
     cfg += ".txt";
     LoadConfig(cfg.c_str());
 
-    viewRadius = g_renderOptions.drawDistance * 1.42f; // DAT_004e13cc: the pooled literal 1.42
+    viewRadius = g_renderOptions.drawDistance * 1.42f; // the pooled literal at 0x4e13cc
     // start grid positions (7 starts)
     SetStart(starts[0], 0.0f, 5.0f, 3.0f);
     SetStart(starts[1], 1.5f, 5.0f, 3.0f);
@@ -355,7 +343,7 @@ Stage::Stage(int a, int b, int c, int d)
     // stage objects (model 1, list at +0x48)
     for (i = 0; i < (int)mf1.objects.size(); i++) {
         SceneNode* node = mf1.objects[i];
-        SceneNode* p = node;                       // the untyped handle the lists take by reference (lives in memory)
+        SceneNode* p = node;                       // the copy that the lists take by reference (lives in memory)
         if (node->type == 2) {
             if (((Light*)node)->kind == 1) {
                 node->lightMask = 126;
@@ -593,11 +581,6 @@ Stage::Stage(int a, int b, int c, int d)
         modelCache.Release(blockObjs[n]);
     modelCache.Release((ModelObject*)skyObject);
     SetFpuControlWord(fpcw);
-    // 2026-12-15 (iteration 234): Stage::InitEnvironment (texDir's StPath and FlareString are both std::string stand-ins); old line:
-    // RAW->SetTextures((const std::string*)&texDir);
-    // 2026-12-21 (iteration 286): the cast goes with a header change (InitEnvironment / MissingText2 on `const StPath&`, measured byte-identical in a scratch copy; NOTES iteration 286).
-    // 2026-12-21 (iteration 286): StPath (texDir's type) instead of FlareString -- the cast at Stage::Stage's call is retired; all 42 functions of src/unk_40c790.cpp and the 110 in the other stage.h TUs identical. Old line (commit b870862):
-    // InitEnvironment(*(const FlareString*)&texDir);
     InitEnvironment(texDir);
     aiPath = new AiPath;
     if (d != 0) {
@@ -678,9 +661,7 @@ Stage::~Stage()
 
 
 // FUNCTION: RALLYTROPHY 0x40f390
-// Real types throughout: GridCell is the whole 0xb0-byte cell with typed vectors, loop 2 declares its bounds like the
-// other loops, i steps in the for header, no alias of `this`.
-// Enters every object, collision model, reset point and speech record of each cell into the timed lists of all cells within its radius.
+// Enters every object, collision model, reset point and pace note of each cell into the lists of all cells within its radius.
 // History: analysis/history/stage.md
 void Stage::FillCells()
 {
@@ -829,8 +810,10 @@ void Stage::FillCells()
 
 
 // FUNCTION: RALLYTROPHY 0x40fcc0
+// Puts the objects into their cells: an object that touches the first node of its cell is attached to that node, any other gets an entry of its
+// own. Then the reset points and the pace notes are put into their cells.
 // One counter for all four loops, SpanAt() as in Stage::Stage for the bar, and the two progress values that the 1.00 build still
-// uses (see the fakematch line). Traced: the `records` read of loop 4 needs a number 0 mod 4 and that of loop 3 must not be 0 mod 4;
+// uses (see the fakematch line). Traced: the `paceNotes` read of loop 4 needs a number 0 mod 4 and that of loop 3 must not be 0 mod 4;
 // the inline sites settle that together with the budget.
 // History: analysis/history/stage.md
 void Stage::Build()
@@ -998,12 +981,13 @@ float g_waterAnimationRate;  // 0x5083e0
 // FUNCTION: RALLYTROPHY 0x4106f0
 // SYMBOL: _$E104
 
-// original: FUN_00410720
 // FUNCTION: RALLYTROPHY 0x410720
+// Gives a mesh of moving water its animator and effect: kinds 2 and 3 are waterfalls, 4 and 5 rivers, 6 a lake or the sea.
+// The material names waterfall_1, waterfall_2 and water set the kind too.
 // The name tests read the material through the mesh (`mesh->material->name`) and the local `m` is taken after them. That load
 // stands in front of `kind == 2` while VC6 threads jumps (c2 0x10708fa7: only a target block whose first instruction is the compare is threaded) and is dropped later as
-// a repeated load; so the arms jump to the join. Each branch stores its own animator into mesh->obj (no shared STORE label), one order of the material fields in all four
-// branches (unk38 last, as it already was for the lake), lakeLoaded set before the strlen.
+// a repeated load; so the arms jump to the join. Each branch stores its own animator into mesh->animator (no shared STORE label), one order of the material fields in all four
+// branches (effect last, as for the lake), lakeLoaded set before the strlen.
 // History: analysis/history/stage.md
 void Stage::LoadEffect(MeshChunk* mesh)
 {
@@ -1141,8 +1125,7 @@ void Stage::LoadEffect(MeshChunk* mesh)
 
 
 // FUNCTION: RALLYTROPHY 0x410f70
-// Appends the handle of every owner (plus the stage's timed lists) to `out`.
-// Index through a reference to the member (`first[i]`) to keep the per-iteration re-read of `first`.
+// Adds the nodes of the cell's lists and the bodies of all signs to `out`.
 // History: analysis/history/unk_40c830.md
 void Stage::CollectHandles(StageCell* cell, DrawContext* out)
 {
@@ -1155,6 +1138,7 @@ void Stage::CollectHandles(StageCell* cell, DrawContext* out)
 }
 
 // FUNCTION: RALLYTROPHY 0x411080
+// The grid cell under pos.
 StageCell* Stage::Cell(float* pos)
 {
     int x, z;
@@ -1165,6 +1149,7 @@ StageCell* Stage::Cell(float* pos)
 
 
 // FUNCTION: RALLYTROPHY 0x4110c0
+// Column and row of the grid cell under pos, clamped to the grid.
 void Stage::CellCoords(float* pos, int* x, int* z)
 {
     int cx = RoundF((pos[0] - gridMin.x) / cellSize.x - 0.5f);
@@ -1200,8 +1185,6 @@ static __forceinline void SetTint(float* c, float r, float g, float b, float a) 
 
 // Race scene small methods (0x411170-0x411520).
 #pragma intrinsic(memcpy)
-// Sky
-// WeatherEffect
 
 
 // FUNCTION: RALLYTROPHY 0x411170
@@ -1214,7 +1197,7 @@ void Stage::CollectVisible(Camera* view, DrawContext* context)
         AddPoint();
 }
 // FUNCTION: RALLYTROPHY 0x411260
-// Plain `i < signs.size()` / signs[i] is exact.
+// Puts every sign back to its place and resets the animal.
 // History: analysis/history/unk_411170.md
 void Stage::SyncElements()
 {
@@ -1232,7 +1215,7 @@ void Stage::SetRace(RaceMode* race)
 }
 
 // FUNCTION: RALLYTROPHY 0x4112e0
-// Exact with std::vector elems and plain `i < elems.size()`.
+// One step of `a` ms for every sign.
 // History: analysis/history/unk_411170.md
 void Stage::StepElements(int a)
 {
@@ -1241,6 +1224,7 @@ void Stage::StepElements(int a)
 }
 
 // FUNCTION: RALLYTROPHY 0x411320
+// a is the RenderDevice* passed as an int.
 void Stage::ReloadModels(int a)
 {
     modelCache.Reload((RenderDevice*)a);
@@ -1319,7 +1303,6 @@ void Stage::CollectInSphere(TriCollector* out, SceneSphere* sph)
 }
 
 // Stage config parser (0x411600): reads the stage ini into the Stage object, then data/stagetimes<N>.ini.
-// Field offsets are raw (the Stage class is declared elsewhere, see race.h).
 
 enum { STAGE_INI_KEY_COUNT = 0x11d, STAGE_TIMES_KEY_COUNT = 0x1a,   // entries of the two tables
        SPLIT_KEY_DIGIT = 8, FTC_SPLIT_KEY_DIGIT = 11 };              // place of the digit in "CPUSplit0" and "CPUFTCSplit0"
@@ -1329,7 +1312,7 @@ extern float g_cpuGapsNovice, g_cpuGapsIntermediate, g_cpuGapsExpert;  // 0x5015
 extern char g_cpuSplitKey[];          // "CPUSplit0": the digit at [8] is patched in the loop [0x4f3bd8]
 extern char g_cpuFtcSplitKey[];          // "CPUFTCSplit0": digit at [11] [0x4f3bc8]
 
-// Float member copy of a config vector (as Copy3 in LoadCarIni); the CP macros copy as ints.
+// Stores four floats into a colour.
 // fakematch: 2026-12-25 (iteration 363, untagged until now): the helper is ours and used by LoadConfig only; four plain stores give 82 differing bytes, plain inline 1242.
 static __forceinline void Set4(float* d, float a, float b, float c, float e) { d[0] = a; d[1] = b; d[2] = c; d[3] = e; }
 
@@ -1341,14 +1324,12 @@ enum StageSurface {
     SURFACE_COUNT
 };
 // FUNCTION: RALLYTROPHY 0x411600
-// Why it matches: the sun colours are copied with CopyVector and the static one is scaled with Vec3::operator*= (LoadCarIni
-// 0x462350 does the same with its wiper angles): VC6 then issues the static x load after the first dynamic store, as the original.
-// The FTC default splits `q = v; q = q * G; q = q * 1000` (fld v first); the split times are indexed off this, buf is char[8],
-// v is declared once per branch.
+// Reads the stage ini and data/stagetimes<N>.ini. Colours are scaled by 1/255, times from seconds to ms; time trial and network games take the
+// times of the intermediate level. The split times are indexed off this, buf is char[8], v is declared once per branch.
 // Symbol-count tie: c2 keeps the constant webs (here nearly all of them string literals) in 64 buckets keyed by symbol number
-// mod 64 (0x10727f41), and the bucket order decides which of t.n / t.p of each AppS tail gets its register first. The original
+// mod 64 (0x10727f41), and the bucket order decides which of t.n / t.p of each appended string gets its register first. The original
 // sits on a tie: p first in "data/stagetimes" and buf but n first in ".ini". Three equal expansions with different results mean the
-//    original sat on the same tie, so no spelling of AppS can fix it: a form with a fixed order would treat all three alike.
+//    original sat on the same tie, so no spelling of the append can fix it: a form with a fixed order would treat all three alike.
 // So any change of the number of symbols in front can bring it back; this body is exact at first-literal residues 24, 35 and 40.
 // History: analysis/history/unk_411170.md
 // All six gap products are the plain `v.x * gap * 1000.0f`. Which operand is loaded first follows from the inline budget: the
@@ -1926,7 +1907,6 @@ static const char kDigits[] = "0123456789";
 
 void Stage::InitEnvironment(const std::string& dir)
 {
-    // 2026-12-18 (iteration 264): path, layer and the throw message are real std::string (were FlareString stand-ins; commit 26f2d14).
     if (scene.lensFlare) {
         char mapKey[10] = "Ring00Map";
         char sizeKey[20] = "Ring00SizeSharpness";
@@ -1936,25 +1916,18 @@ void Stage::InitEnvironment(const std::string& dir)
         Config config;
         config.Define(FlareKeys, 0x33);
         if (!config.Load(path.c_str(), true, false, 0)) {
-            // 2026-12-24 (iteration 336): without the locals pp and msg.
             throw std::runtime_error(std::string("Invalid storage file: ") + path.c_str());
         }
-        // 2026-12-24 (iteration 336): the Sky through the member, without a local.
         this->sky = new Sky;
         this->sky->direction = sunPosition;
         int rings = config.GetInt("NumberOfRings");
         path = "data/global/flares/";
-        // 2026-12-17 (iteration 252): was `FlareString layer(*(TmpString*)&path);` (default allocator temp at [esp+0x13]); the original
-        // copies path's allocator byte ([esp+0x28] = path) before Tidy(false) + assign: std::string's copy constructor.
         std::string layer(path);
-        // 2026-12-24 (iteration 336): without the locals glow, and map in the loop.
         const char* glowMap = config.GetString("GlowMap");
         layer += glowMap;
         float glowSize = config.GetFloat("GlowSize");
         this->sky->SetBase(layer.c_str(), &texCache, glowSize);
         for (int i = 0; i < rings; i++) {
-            // 2026-12-24 (iteration 336): the digits written straight into each key (the spelling of src/unk_441370.cpp and src/unk_445e80.cpp),
-            // without locals.
             mapKey[4] = kDigits[i / 10];
             mapKey[5] = kDigits[i % 10];
             sizeKey[4] = kDigits[i / 10];
@@ -1966,8 +1939,6 @@ void Stage::InitEnvironment(const std::string& dir)
             layer += map;
             Vec2 size = config.GetVector2(sizeKey);
             Vec3 loc = config.GetVector3(locKey);
-            // 2026-12-17 (iteration 254): was `const char* lp = layer.ptr; if (lp == 0) lp = NullStr::Get();` passed as lp; layer.c_str() (the
-            // ternary) gives identical bytes. The pp fallback above stays in its default-first form (ternary 186, path.c_str() 1939 differing).
             this->sky->AddLayer(layer.c_str(), &texCache, size.x, size.y, loc.x, loc.y, loc.z);
         }
     }
@@ -1981,10 +1952,6 @@ void Stage::InitEnvironment(const std::string& dir)
     }
     std::string skid;
     skid = dir + "SkidMark1.tga";
-    // 2026-12-18 (iteration 263): the sprite blocks below (skid, particles a / b, the two glow sprites) are written per sprite as
-    // texture, int fields, then each colour through SetColor4; they were per-field SetI / SetF / SetV3 / Bits stores in a
-    // search-derived order (see src/unk_40c790.cpp at commit 0795377, lines 1905-2005 of that version): 183 -> 63 differing.
-    // 2026-12-24 (iteration 336): without the locals sk.
     skidSprites[0].texture = texCache.Load(skid.c_str(), 0x40);
     skidSprites[0].alphaOp = 4;
     skidSprites[0].materialSources = 0xd;
@@ -1999,8 +1966,7 @@ void Stage::InitEnvironment(const std::string& dir)
 
     std::string env;
     env = dir + "CarBodyEnv";
-    // 2026-12-17 (iteration 252): the original's frame has a 4-byte slot of its own for num ([esp+0x5c], between the msg/loc
-    // group and layer): a 4-byte buffer at function scope (a block-local one joins another slot group).
+    // num stands at function scope: the original's frame has a 4-byte slot of its own for it.
     char num[4];
     _itoa(stageNumber, num, 10);
     env += num;
@@ -2009,8 +1975,7 @@ void Stage::InitEnvironment(const std::string& dir)
     env = name;
     env += "textures/particles.tga";
     SceneColor rc = scene.particleColor;
-    // 2026-12-24 (iteration 344): sprite9dc / sprite9e0 are an array (dirt, smoke). With Vec2 `size` copy-constructed the inline budget needs 1915 to 1918 nodes for both builds:
-    // the array gives 38 more, the names of the two maps above 10 (1916).
+    // The two dust sprites of the cars: 0 dirt, 1 smoke.
     particleSprites[0] = new Sprite;
     particleSprites[0]->texture = texCache.Load(env.c_str(), 0x40);
     particleSprites[0]->materialSources = 0xd;
@@ -2020,8 +1985,6 @@ void Stage::InitEnvironment(const std::string& dir)
     Sprite::SetColor(particleSprites[0]->emissive, rc.v[0], rc.v[1], rc.v[2], 0);
     Sprite::SetColor(particleSprites[0]->ambient, 0, 0, 0, 0);
     particleSprites[0]->alphaOp = 4;
-    // 2026-12-23 (iteration 329): the second particle sprite is written through the member like sprite9dc (was a local `Sprite* b`). Previous
-    // lines: commit d1a538c5.
     particleSprites[1] = new Sprite;
     particleSprites[1]->texture = particleSprites[0]->texture;
     particleSprites[1]->materialSources = 0xd;
@@ -2049,7 +2012,7 @@ void Stage::InitEnvironment(const std::string& dir)
     cityFlareSprite.fogColorMode = 1;
 }
 
-// The key tables of LoadConfig (0x4f3198, 0x4f3a80).
+// The key tables of LoadConfig (0x4f3198, 0x4f3a80). The keys <surface>Damage are defined but never read.
 ConfigKey g_stageIniKeys[285] = {   // 0x4f3198
     { "AnimalSpeed", CONFIG_VECTOR2 },
     { "AnimalAnimationSpeed", CONFIG_FLOAT },
@@ -2411,6 +2374,7 @@ Sprite* Stage::WeatherMaterial()
 }
 
 // FUNCTION: RALLYTROPHY 0x414370
+// 1 when a sphere of radius `extra` at p touches this sphere; the squares are compared as integer bit patterns.
 int SceneSphere::Contains(const Vec3& p, float extra) const
 {
     float rr = extra + radius;

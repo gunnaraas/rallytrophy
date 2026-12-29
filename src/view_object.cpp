@@ -6,7 +6,6 @@ typedef char CameraSizeCheck[sizeof(Camera) == 0x1cc ? 1 : -1];
 #endif
 
 // FUNCTION: RALLYTROPHY 0x4b77b0
-// original: FUN_004b77b0
 Camera::Camera()
 {
     type = 3;
@@ -20,7 +19,6 @@ Camera::Camera()
 }
 
 // FUNCTION: RALLYTROPHY 0x4b78e0
-// original: FUN_004b78e0
 Camera::~Camera()
 {
 }
@@ -32,7 +30,8 @@ Camera::~Camera()
 
 // asm-kept: the cross product is the original's hand-written x87 block (fsubp st(5) schedule; same as W7_CROSS).
 // FUNCTION: RALLYTROPHY 0x4b78f0
-// original: FUN_004b78f0
+// The basis for sprites that turn to the camera about the vertical: forward is minus the z row of world with y = 0 (minus the y row when the
+// camera looks straight up or down), up is (0, 1, 0), right = up x forward, not normalised.
 void Camera::UpdateBasis()
 {
     MatrixRow& forward = basis.forward;

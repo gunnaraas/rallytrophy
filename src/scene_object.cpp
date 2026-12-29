@@ -20,7 +20,6 @@ static inline void ClearValid(SceneBounds& bounds) // bits 0 and 1: sphere and b
 }
 
 // FUNCTION: RALLYTROPHY 0x4b2830
-// original: FUN_004b2830
 // Evidence: ev_10517f3127cb2180a7660aaf933f4be1b46ec86260f54c5ed748a4e00f32acbc
 // Member layout follows the five EH unwind states.
 SceneNode::SceneNode()
@@ -44,13 +43,11 @@ SceneNode::SceneNode()
 }
 
 // FUNCTION: RALLYTROPHY 0x4b29c0
-// original: FUN_004b29c0
 SceneNode::~SceneNode()
 {
 }
 
 // FUNCTION: RALLYTROPHY 0x4b2a10
-// original: FUN_004b2a10
 SceneNode& SceneNode::CopyFrom(const SceneNode& source)
 {
     name = source.name;
@@ -74,14 +71,12 @@ SceneNode& SceneNode::CopyFrom(const SceneNode& source)
 // SYMBOL: ??_GSceneNode@@UAEPAXI@Z
 
 // FUNCTION: RALLYTROPHY 0x4b2b20
-// original: FUN_004b2b20
 void SceneNode::Assign(const SceneNode* source)
 {
     CopyFrom(*source);
 }
 
 // FUNCTION: RALLYTROPHY 0x4b2b30
-// original: FUN_004b2b30
 void SceneNode::AttachTo(SceneNode* target)
 {
     if (target) {
@@ -101,7 +96,6 @@ void SceneNode::AttachTo(SceneNode* target)
 }
 
 // FUNCTION: RALLYTROPHY 0x4b2b90
-// original: FUN_004b2b90
 void SceneNode::Detach()
 {
     if (parent) {
@@ -118,14 +112,14 @@ void SceneNode::Detach()
 void __cdecl UpdateSceneWorldTransforms(SceneNode* root, Camera* view);
 
 // FUNCTION: RALLYTROPHY 0x4b2c10
-// original: FUN_004b2c10
 void SceneNode::UpdateWorldTransforms(Camera* view)  // 0x4
 {
     UpdateSceneWorldTransforms(this, view);
 }
 
+// Walks the tree below root and computes the world matrices: a baked node (flag 4) keeps its own, a node with flag 0x10 takes the
+// camera's rotation, every other one is local * parent's world.
 // FUNCTION: RALLYTROPHY 0x4b2c30
-// original: FUN_004b2c30
 void __cdecl UpdateSceneWorldTransforms(SceneNode* root, Camera* view)
 {
     SceneNode* ancestors[128];
@@ -166,8 +160,9 @@ void __cdecl UpdateSceneWorldTransforms(SceneNode* root, Camera* view)
     }
 }
 
+// The bounds of the node and its children: the box grows by every child with a valid box, the sphere is built from the vertices that
+// AppendToSphere collects. Only children that have children themselves are updated and give vertices.
 // FUNCTION: RALLYTROPHY 0x4b2d50
-// original: FUN_004b2d50
 void SceneNode::UpdateBounds()  // 0xc
 {
     treeBounds = ownBounds;
@@ -198,7 +193,6 @@ void SceneNode::UpdateBounds()  // 0xc
 }
 
 // FUNCTION: RALLYTROPHY 0x4b2fc0
-// original: FUN_004b2fc0
 void SceneNode::AppendToSphere(SceneSphere* sphere)  // 0x10
 {
     for (SceneNode* child = firstChild; child; child = child->next) {
@@ -207,7 +201,6 @@ void SceneNode::AppendToSphere(SceneSphere* sphere)  // 0x10
 }
 
 // FUNCTION: RALLYTROPHY 0x4b3000
-// original: FUN_004b3000
 void SceneNode::Render(RenderDevice* device, Camera* camera)
 {
 }
@@ -219,7 +212,6 @@ void SceneNode::Draw(RenderDevice* device, Camera* camera, DrawQueue* queue)
 }
 
 // FUNCTION: RALLYTROPHY 0x4b3010
-// original: FUN_004b3010
 void SceneNode::SetBaked(int baked)
 {
     if (baked) flags |= 4;
@@ -227,7 +219,6 @@ void SceneNode::SetBaked(int baked)
 }
 
 // FUNCTION: RALLYTROPHY 0x4b3030
-// original: FUN_004b3030
 int SceneNode::IsCurrent()
 {
     return stamp == g_drawStamp;
@@ -241,6 +232,10 @@ int SceneNode::CheckTriangles() { return 1; }
 
 static inline int FloatBits(const float& f) { return *(const int*)&f; } // same helper as triangle_math.cpp
 static inline float Row(const Vec3& d, const float* m) { return d.x * m[0] + d.y * m[1] + d.z * m[2]; }
+// One bit per light of the draw context that reaches the node (0 outside of a draw). A light counts when the light masks meet; a
+// directional light (kind 1) always reaches it, any other within its range and inside a fixed cone of 30 degrees around its axis (the factor
+// 1/3 is the squared tangent), unless the light is inside the node's sphere. A baked node (flag 4) is tested with its bounding sphere,
+// any other with its origin and originRadius.
 // FUNCTION: RALLYTROPHY 0x4b3050
 // Why it matches: VC6 ranks register candidates by their reference counts before it merges
 // identical tails. The original's mask is the one that loses (stack slot, `or [esp+0x10],edi`), `end` takes ebx and node->id is hoisted

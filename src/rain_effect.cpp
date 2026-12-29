@@ -25,12 +25,11 @@ static inline void ClearVec(Vec3* p)
     p->z = 0;
 }
 
-// original: FUN_00472d00
 // FUNCTION: RALLYTROPHY 0x472d00
 // Codegen notes: int w = (WORD)count and `i << 2` in the splash index loop. The mesh counts and both array pointers
 // are read back through dropMesh/splashMesh (the local from new Mesh is used only for the material and array
-// stores); that gives the original reload placement without volatile. queryKind is set by the TrackQuery member
-// constructor, which puts its store between the vector init and the member's EH state.
+// stores); that gives the original reload placement without volatile. The constructor of the TriCollector member stores
+// `limit` (0x11), between the vector init and the member's EH state.
 RainEffect::RainEffect(TextureCacheState* loader, int dropCount_, int splashCount_)
 {
     dropCount = dropCount_;
@@ -163,7 +162,6 @@ RainEffect::RainEffect(TextureCacheState* loader, int dropCount_, int splashCoun
 // FUNCTION: RALLYTROPHY 0x4732d0
 // SYMBOL: ??_GRainEffect@@UAEPAXI@Z
 
-// original: FUN_004732f0
 // FUNCTION: RALLYTROPHY 0x4732f0
 RainEffect::~RainEffect()
 {
@@ -176,7 +174,6 @@ RainEffect::~RainEffect()
 
 #define kFixedScale 3.9999390f // 0x4e2008: 16383 * this = 65535
 
-// original: FUN_004733d0
 // FUNCTION: RALLYTROPHY 0x4733d0
 void RainEffect::InitDrops()
 {
@@ -213,9 +210,9 @@ static inline float Dot(const Vec3& a, const Vec3& b) { return a.z * b.z + a.y *
 
 static inline void SetZero(Vec3& v) { v.x = v.y = v.z = 0; }
 
-// original: FUN_00473470
 // FUNCTION: RALLYTROPHY 0x473470
 // Draws the falling rain streaks around the camera and the splashes on the track triangles near it.
+// b is the Stage, passed as an int.
 // The whole function uses the one vocabulary of Vec3 (=, +=, -=, *=), SetZero for all zeroed vectors and the real SceneTransform,
 // and moves the box corners by Vec3(20, 20, 20). `A *= size` is a member (include/vec3.h) and not a free Scale(Vec3&, float):
 // a member's `this` is typed as the address of the first float (4 bytes), a Vec3& argument as that of the whole object (12);

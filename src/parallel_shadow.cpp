@@ -20,8 +20,8 @@
 #include "float_to_int.h"
 
 
-// The class below is named after ShadowInterface, which is StageAnimator (stage_animator.h).
-// The abstract base's out-of-line destructor (0x46fe80, no callers) and scalar deleting destructor (0x46fe90).
+// The abstract base StageAnimator (stage_animator.h): its out-of-line destructor (0x46fe80, no callers) and scalar
+// deleting destructor (0x46fe90).
 // fakematch: the classes deriving from ShadowInterface are not in this module's code, so a throwaway derived class
 // emits the vtable and the deleting destructor, and a call with inlining off keeps the destructor out of line.
 class ShadowInterfaceImpl : public StageAnimator {
@@ -211,7 +211,6 @@ FrustumPlane g_shadowPlanes[3];        // 0x509500
 
 
 
-// original: FUN_004701b0
 // FUNCTION: RALLYTROPHY 0x4701b0
 // Builds the three 256-entry colour tables (B, G, R) from the light colour.
 // Each table is the light-falloff curve of one channel (dim = 0.9 * channel) sampled at i / 255, zero beyond 1 - channel; a black channel clears it.
@@ -271,7 +270,6 @@ void BuildColourLuts(const Vec3* light)
     }
 }
 
-// original: FUN_004703c0
 // FUNCTION: RALLYTROPHY 0x4703c0
 // The arrays are assigned and read through this->mesh (not the local from new Mesh): VC6 then reloads
 // mesh->vertices after the second operator new instead of forwarding the stored pointer. The loop keeps one vertex
@@ -303,11 +301,9 @@ ParallelShadow::ParallelShadow()
     lightMask = 1;
 }
 
-// original: FUN_00470540
 // FUNCTION: RALLYTROPHY 0x470540
 // SYMBOL: ??_GParallelShadow@@UAEPAXI@Z
 
-// original: FUN_00470560
 // FUNCTION: RALLYTROPHY 0x470560
 ParallelShadow::~ParallelShadow()
 {
@@ -316,11 +312,10 @@ ParallelShadow::~ParallelShadow()
     delete shadowMaterial.texture;
 }
 
-// original: FUN_00470610
 // FUNCTION: RALLYTROPHY 0x470610
-// The four colour quads go through an inline setter with float parameters (SetColour); no volatile stores.
-// unk18/unk24 = 1 are written before the first quad. Allocates the shadow texture: a render target when the device
-// can draw into textures, else a texture filled by the software rasteriser through a system-memory copy.
+// The four colours go through Sprite::SetColor; srcBlend and alphaOp = 1 are written before the first of them.
+// Allocates the shadow texture: a render target when the device can draw into textures, else a texture filled by the
+// software rasteriser through a system-memory copy.
 // History: analysis/history/parallel_shadow.md
 void ParallelShadow::Create(RenderDevice* device, int size)
 {
@@ -377,7 +372,6 @@ void ParallelShadow::Create(RenderDevice* device, int size)
 }
 
 
-// original: FUN_004708e0
 // FUNCTION: RALLYTROPHY 0x4708e0
 void ParallelShadow::Render(RenderDevice* device, Camera* camera)
 {
@@ -437,7 +431,7 @@ static inline void SetAffineColumn(SceneTransform& out)
 // Sets up the shadow volume of a caster for this frame: the three box sides that face the light, the light-space matrices and extents, and the side planes.
 // What makes it match: with the rows read directly, the two arguments of a light test are the last number of one symbol block and the first of the next,
 // which is the original's order of tests 1 and 2 with nothing declared. Test 3 needs the light row numbered after the caster's row: only `right` is named.
-// Plane 0, x before z, needs number(c.z) + 2 * number(DAT_00509508) >= 2048; the numbers come in blocks of 32 in the order the pools run out.
+// Plane 0, x before z, needs number(c.z) + 2 * number(g_shadowPlanes[0].normal.z) >= 2048; the numbers come in blocks of 32 in the order the pools run out.
 // fakematch: 2026-12-23 (iteration 332): what repairs (3) was found by a grid of 256 readable forms: the caster loop reads
 // casters[i] without a local. The six names are a computed set, not evidence of the authors' declarations.
 // History: analysis/history/parallel_shadow.md
@@ -623,7 +617,6 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
     }
 }
 
-// original: FUN_00471650
 // FUNCTION: RALLYTROPHY 0x471650
 // Software back end: fills the system texture, rasterises the lead object and the four casters, uploads.
 void ParallelShadow::RasteriseSoftware(ModelObject* lead)
@@ -684,7 +677,6 @@ void ParallelShadow::RasteriseSoftware(ModelObject* lead)
     shadowMaterial.texture->CopyFrom(sysTexture, 0, 0);
 }
 
-// original: FUN_004717e0
 // FUNCTION: RALLYTROPHY 0x4717e0
 // Hardware back end: renders the casters orthographically into the render-target texture.
 void ParallelShadow::RenderToTexture(ModelObject* lead)
@@ -735,7 +727,8 @@ void ParallelShadow::RenderToTexture(ModelObject* lead)
 }
 
 
-// Adds a caster vertex to the output mesh unless its remap slot already holds an index.
+// Adds a vertex of the receiving model to the output mesh unless its remap slot already holds an index: moved 0.005 along
+// its normal, coloured through the look-up tables, texture coordinates from its place on the light-space axes.
 // One exit, __forceinline (plain inline: the budget refuses calls inside it).
 // fakematch: 2026-12-25 (iteration 361, untagged until now): as plain inline 1176 bytes of ProjectMeshes differ.
 __forceinline WORD EmitVertex(WORD vi, SceneVertex* src)
@@ -770,7 +763,8 @@ static inline float PlaneDistance(const FrustumPlane& plane, const Vec3& p)
 }
 
 // FUNCTION: RALLYTROPHY 0x471ab0
-// Projects a model along the light: collects the triangles that face away from it and lie inside the shadow volume, with their colours and texture coordinates.
+// Lays the shadow over a piece of scenery that receives it: collects the triangles of `obj` that face the light and are not
+// wholly outside one of the three planes of the shadow volume, with their colours and texture coordinates.
 // What makes it match: `outside` is declared ahead of the three vertices, both light distances go through DotFromZ and the shadow centre is read
 // through one reference. Operand order goes by the number (mod 4) of a shared expression.
 // History: analysis/history/parallel_shadow.md
@@ -866,13 +860,12 @@ static const float kInvFixed = 1.0f / 65536.0f; // 0x4e1fc0
 #define kFixedOne 65536.0f // 0x4e1ff4
 #define kTwo 2.0f          // 0x4e1b44
 
-// original: FUN_004721b0
 // FUNCTION: RALLYTROPHY 0x4721b0
-// Projects the back-facing triangles of a caster's meshes into the shadow plane (16.16 fixed point) and
+// Projects the triangles of a caster's meshes that face the light into the shadow plane (16.16 fixed point) and
 // fills them into the locked shadow surface.
-// g_origin is minus the translation row dotted with each rotation row through the inline DotZYX, and the scale / shift block names the matrix entries directly
-// (DAT_00509600.m[k]). By the operand-order rule (NOTES) the entries reached only through the inline
-// helper rank above the directly named ones, which gives the original's g_origin loads (translation first, m[6] / m[10]
+// The translation of g_shadowLightToObject is minus the translation row dotted with each rotation row through the inline DotZYX, and the scale / shift
+// block names the matrix entries directly (g_shadowObjectToLight.m[k]). By the operand-order rule (NOTES) the entries reached only through the inline
+// helper rank above the directly named ones, which gives the original's loads of that translation (translation first, m[6] / m[10]
 // before m[14]); written out with `float* m` the sums load the row element first (with the helper too: other orders). The
 // same IL also moves the At() call's `push 0` / `lea ecx` to the original's place after the m[12] store: VC6 schedules
 // in fixed-size windows counted from the function start (probes: 82-84 instructions before the push in every variant,
@@ -881,11 +874,11 @@ static const float kInvFixed = 1.0f / 65536.0f; // 0x4e1fc0
 void ParallelShadow::RasteriseObject(ModelObject* obj)
 {
     g_shadowObjectToLight.Multiply(&obj->world, &g_shadowViewInverse);
-    // g_origin 0x5095b0 is row 3 of g_shadowLightToObject (0x509580), so SetInverse writes it.
+    // The translation 0x5095b0 is row 3 of g_shadowLightToObject (0x509580), so SetInverse writes it.
     SetInverse(g_shadowLightToObject, g_shadowObjectToLight);
     VidImage* surf = surface;
     int half = surf->width >> 1;
-    // The original keeps (a + b) + c in the g_origin sums and the v2 projection; VC6 re-associates them without the inner parentheses (found with
+    // The original keeps (a + b) + c in the sums of that translation and the v2 projection; VC6 re-associates them without the inner parentheses (found with
     // insdiff --resolve / x87check --resolve).
     float h = (float)half;
     float t = (float)half - kTwo;
@@ -972,7 +965,6 @@ void ParallelShadow::RasteriseObject(ModelObject* obj)
     }
 }
 
-// original: FUN_00472710
 // FUNCTION: RALLYTROPHY 0x472710
 // Fill a triangle with the 16-bit colour: scan the two edges row by row (16.16 fixed point).
 void FillTriangle(ProjVertex** tri)
@@ -1051,7 +1043,6 @@ void FillTriangle(ProjVertex** tri)
     }
 }
 
-// original: FUN_004728b0
 // FUNCTION: RALLYTROPHY 0x4728b0
 // Advance edge A to the next vertex (index + 1, wrapping) and set its row count, x step and start x.
 void StepEdgeA()
@@ -1073,7 +1064,6 @@ void StepEdgeA()
     }
 }
 
-// original: FUN_00472970
 // FUNCTION: RALLYTROPHY 0x472970
 // The same for edge B, walking backwards.
 void StepEdgeB()
@@ -1095,8 +1085,8 @@ void StepEdgeB()
     }
 }
 
-// original: FUN_00472a30
 // FUNCTION: RALLYTROPHY 0x472a30
+// The same triangle fill for a 32-bit surface; the colour is constant over the triangle, as in FillTriangle.
 void FillTriangleFlat(ProjVertex** tri)
 {
     int top = 0;
@@ -1173,7 +1163,6 @@ void FillTriangleFlat(ProjVertex** tri)
     }
 }
 
-// original: FUN_00472bb0
 // FUNCTION: RALLYTROPHY 0x472bb0
 // Draws every mesh of a caster with the shadow material, in its world matrix.
 void ParallelShadow::DrawCaster(ModelObject* caster)
@@ -1189,14 +1178,12 @@ void ParallelShadow::DrawCaster(ModelObject* caster)
     }
 }
 
-// original: FUN_00472c20
 // FUNCTION: RALLYTROPHY 0x472c20
 void ParallelShadow::SetLightMatrix(const float* m)
 {
     memcpy(lightMatrix.m, m, 0x40);
 }
 
-// original: FUN_00472c40
 // FUNCTION: RALLYTROPHY 0x472c40
 void ParallelShadow::SetCaster(ModelObject* caster, int index)
 {

@@ -5,11 +5,9 @@
 #include "miles_sound.h"
 #include "sound_transform.h"
 #include "raw_vec3.h"
-// SoundSystem::SoundSystem (0x4983a0): Miles Sound System wrapper constructor.
-// SoundSystem::LoadSample (0x498ec0): Miles Sound System wrapper.
 #include "debug_log.h"
 
-extern int g_audibleSourceCount;     // number of sources in DAT_00569e74 [0x569e70]
+extern int g_audibleSourceCount;     // number of sources in g_audibleSources [0x569e70]
 extern SoundSource* g_audibleSources[]; // audible 3D sources sorted by priority [0x569e74]
 
 // An array: it lies in front of the table, while the literals of this file follow it.
@@ -98,13 +96,6 @@ int g_speakerTypes[4] = {   // 0x500478: Miles speaker type per Settings::speake
 // lays them out from the last to the first.
 SoundSource* g_audibleSources[1024];  // 0x569e74: audible 3D sources sorted by priority
 int g_audibleSourceCount;  // 0x569e70
-// SoundSystem::~SoundSystem (0x498650): Miles Sound System wrapper destructor.
-// SoundSystem::ReleaseSample (0x499340): Miles Sound System wrapper.
-// SoundSystem::Play (0x4995d0): Miles Sound System wrapper.
-// SoundSystem::Play3D (0x499770): Miles Sound System wrapper.
-// SoundSystem::Update (0x499f80): Miles Sound System wrapper.
-// SoundSystem::QueueSpeech (0x49a680): Miles Sound System wrapper.
-// Compiler-generated helper entries identified in the Sound module.
 
 static inline void SetZero(Vec3& v) { v.x = v.y = v.z = 0.0f; }
 
@@ -145,7 +136,6 @@ int ComparePriority(const void* a, const void* b)
 // The three inline calls behind the members leave the queue's constructor a budget share of 159: enough for one of its two
 // iterator constructors, the other (0x49b540) is called. The stores through SetZero's reference order the identity's row 0 before the position.
 // History: analysis/history/sound_ctor.md
-// original: T_56b0b0::T_56b0b0
 SoundSystem::SoundSystem()
 {
     m_provider = 0;
@@ -174,7 +164,6 @@ SoundSystem::SoundSystem()
 // std::queue<SpeechItem>::~queue (constructor unwind), implicit
 
 // FUNCTION: RALLYTROPHY 0x498650
-// original: T_56b0b0::~T_56b0b0
 // History: analysis/history/sound_dtor.md
 SoundSystem::~SoundSystem()
 {
@@ -278,7 +267,6 @@ static void __stdcall OnSampleEndCallback(HSAMPLE handle);
 static void __stdcall On3DSampleEndCallback(H3DSAMPLE handle);
 
 // FUNCTION: RALLYTROPHY 0x498b20
-// original: FUN_00498b20
 // The template's volatile unk4/active (include/sound.h) keep the clears in this order.
 // Allocates up to the requested number of 2D and 3D sample handles and keeps
 // the counts actually obtained.
@@ -342,7 +330,6 @@ void SoundSystem::ReleaseVoices()
 // fakematch: the macro's spelling is a guess (`1 ? (void)0 : DebugLog` and `if (0) DebugLog` give other _Eos choices).
 
 // FUNCTION: RALLYTROPHY 0x498ec0
-// original: T_56b0b0::LoadSample
 // Returns the loaded sample with this name (adding a reference), or loads it; ADPCM/MP3 are decompressed by Miles.
 // Needs the compiled-out log statements restored, and `sample->name = name; sample->refs = 1;` before `message`;
 // VC6's _Eos inlining depends on the non-inline code following a site.
@@ -411,7 +398,6 @@ Sample* SoundSystem::LoadSample(const char* name)
 // History: analysis/history/sound_release_sample.md
 // Drops one reference; frees the sample when none remain. Returns the sample
 // if it is still referenced, otherwise 0.
-// original: T_56b0b0::ReleaseSample
 Sample* SoundSystem::ReleaseSample(Sample* sample)
 {
     if (!sample) {
@@ -509,7 +495,6 @@ void SoundSystem::SetVolume(int volume)
 // Exact: with SoundSource::flags and playing volatile (include/sound.h) the flag clear is a load/and/store and the
 // playing store stays before the active store and the handle load, as in the original.
 // History: analysis/history/sound_play.md
-// original: T_56b0b0::Play
 // Plays a 2D source on its voice, or on a free voice other than the speech
 // voice 0 (preferring one that already holds the source's sample).
 void SoundSystem::Play(SoundSource* source)
@@ -586,7 +571,6 @@ void SoundSystem::Stop(SoundSource* source)
 // History: analysis/history/sound_play3d.md
 // Plays a 3D source on its voice or on a free 3D voice, positioned in
 // listener space (m_view) by an inline x87 transform.
-// original: T_56b0b0::Play3D
 void SoundSystem::Play3D(SoundSource* source)
 {
     if (m_paused || m_disabled) {
@@ -669,7 +653,6 @@ void SoundSystem::Stop3D(SoundSource* source)
 }
 
 // FUNCTION: RALLYTROPHY 0x499a10
-// original: FUN_00499a10
 // Pushes changed parameters of a playing 3D source to its voice.
 // History: analysis/history/sound.md
 void SoundSystem::Update3D(SoundSource* source)
@@ -787,6 +770,8 @@ void SoundSystem::RemoveSource(SoundSource* source)
 }
 
 // FUNCTION: RALLYTROPHY 0x499f80
+// One step per frame: takes over the listener's view, then plays, stops and updates the sources. When more 3D sources are audible
+// than there are voices, they are sorted by priority and the rest is stopped.
 // History: analysis/history/sound.md
 void SoundSystem::Update()
 {
@@ -990,7 +975,6 @@ void SoundSystem::ReleaseSpeech(int index)
 // Exact: m_speechPriority is volatile (include/sound.h), so its final store stays after push_back; the queued sample
 // is a scalar local (the original keeps it in the dead `index` argument slot, no SpeechItem until the push).
 // History: analysis/history/sound_queue_speech.md
-// original: T_56b0b0::QueueSpeech
 // Queues speech sample `index`. A lower priority than the queued speech is
 // dropped; a higher one flushes the queue and stops the speech voice. *done
 // is set once the sample starts (immediately when sound is disabled).
@@ -1026,7 +1010,6 @@ void SoundSystem::QueueSpeech(int index, int priority, int* done)
 }
 
 // FUNCTION: RALLYTROPHY 0x49aa00
-// original: FUN_0049aa00
 // Stops the speech voice and empties the speech queue.
 void SoundSystem::StopSpeech()
 {
@@ -1045,8 +1028,7 @@ void SoundSystem::StopSpeech()
 }
 
 // FUNCTION: RALLYTROPHY 0x49ab20
-// original: FUN_0049ab20
-// Starts the next queued speech sample on voice 0 unless it is still playing.
+// Starts the next queued speech sample on voice 0 unless it is still playing. lock = 0: the caller already holds the lock.
 void SoundSystem::PlayNextSpeech(int lock)
 {
     if (m_disabled || m_speechQueue.empty() || m_voices.empty()) {
@@ -1086,12 +1068,11 @@ void SoundSystem::PlayNextSpeech(int lock)
 
 // FUNCTION: RALLYTROPHY 0x49ad30
 // SYMBOL: ??1?$List@PAUSoundSource@@@@QAE@XZ
-// original: FUN_0049ad30
 // List<SoundSource*>::~List (inline RemoveAll, then frees the recycled nodes)
 
 // FUNCTION: RALLYTROPHY 0x49ada0
 // SYMBOL: ??_GNode@?$List@PAUSample@@@@QAEPAXI@Z
-// ObjectList<Sample*>::Node scalar deleting destructor
+// List<Sample*>::Node scalar deleting destructor
 
 // FUNCTION: RALLYTROPHY 0x49adc0
 // SYMBOL: ?insert@?$vector@UDeviceInfo@@V?$allocator@UDeviceInfo@@@std@@@std@@QAEXPAUDeviceInfo@@IABU3@@Z
@@ -1120,9 +1101,7 @@ void SoundSystem::PlayNextSpeech(int lock)
 // std::vector<Voice>::_Ufill
 
 // Compiler-generated functions VC6 emits for this module (STL template
-// instances and implicit members). They match as compiled; each marker names
-// the exact COFF symbol, and the typedef under it only gives match.py a
-// definition line to anchor on.
+// instances and implicit members); each marker names the COFF symbol.
 
 // FUNCTION: RALLYTROPHY 0x49b540
 // SYMBOL: ??0const_iterator@?$deque@USpeechItem@@V?$allocator@USpeechItem@@@std@@@std@@QAE@XZ
@@ -1135,7 +1114,6 @@ void SoundSystem::PlayNextSpeech(int lock)
 // FUNCTION: RALLYTROPHY 0x49b570
 // LEAD (2026-12-25, iteration 358): inline in the class it would stand where the original has it, among the template members, but SoundSystem::Update
 // then expands it (1323 of 1298 bytes); as a member of the former stand-in class with float m[4][4] it stayed a call.
-// original: FUN_0049b570
 void SceneTransform::Transpose3x3()
 {
     float t = m[1];

@@ -43,7 +43,6 @@ static float s_toggleX = kListWidth - kToggleWidth + kListX; // 0x508c10
 // FUNCTION: RALLYTROPHY 0x43a3a0
 // SYMBOL: _$E19
 
-// ---- Group C1 ----
 
 
 int g_rallyOptionTextIds[4] = {53, 54, 55, 56};             // text ids by m_rallyInfo[3] [0x4f8d14]
@@ -83,7 +82,7 @@ LobbyScreen::~LobbyScreen()
     Release();
 }
 
-// Fills a four-float colour of a sprite (as RM_Quad in race_mode.cpp).
+// Fills a four-float colour of a sprite.
 static inline void SetFour(float* v, float f)
 {
     v[0] = f;
@@ -93,9 +92,8 @@ static inline void SetFour(float* v, float f)
 }
 
 // FUNCTION: RALLYTROPHY 0x43a490
-// Setup resource initialization and the two Sprite layouts. Store through the members (`unk24->...`), not local
-// copies,
-// so each sprite's stores keep source order; the colours go through an inline four-store helper.
+// Creates the two box sprites (network_box1.tga, network_box2.tga). The stores go through the members, not through local
+// copies, so each sprite's stores keep source order; the colours go through an inline four-store helper.
 // History: analysis/history/lobby_screen.md
 void LobbyScreen::Setup(Game* game)
 {
@@ -145,8 +143,8 @@ void LobbyScreen::Release()
     m_game = 0;
 }
 
+// Opens the lobby for a network game and runs its loop; returns Frame's result.
 // FUNCTION: RALLYTROPHY 0x43a6b0
-// Entry dispatch is reconstructed; modal frame body is implemented by the parallel group.
 int LobbyScreen::Open(Game* game, NetRace* net)
 {
     Setup(game);
@@ -156,8 +154,9 @@ int LobbyScreen::Open(Game* game, NetRace* net)
 }
 
 // FUNCTION: RALLYTROPHY 0x43a6e0
-// original: FUN_0043a6e0 (Screen1378::Frame: modal loop; returns -1 (back), 1 or 2)
-// Set unk2c = 1 in each arm of the click-on-Start branch (no shared `goto skip`): the extra `this` use keeps this
+// The lobby loop. Rows: 0 options, 1 start (host) / ready (client), 2 leave. Returns -1 when the player left or the session is
+// gone, 1 when the race starts, 2 when the session does not allow the player's current car.
+// readySent = 1 stands in each arm of the click-on-Start branch (no shared `goto skip`): the extra `this` use keeps this
 // in esi, zero in edi.
 // History: analysis/history/lobby_screen.md
 int LobbyScreen::Frame()
@@ -349,6 +348,7 @@ int LobbyScreen::Frame()
 }
 
 // FUNCTION: RALLYTROPHY 0x43ad80
+// Despite its name this draws the two box images: network_box1 behind the player table, network_box2 behind the settings.
 // w and h are accumulated (w = scale; w *= 512.0f): a single product stores the two scaled sizes in another order.
 void LobbyScreen::BuildRects()
 {
@@ -381,13 +381,12 @@ void LobbyScreen::BuildRects()
 }
 
 #include "hud_pair.h"
-// Draw's title position, 0x4e1740 / 0x4e1744, directly before LL_Y (0x4e1748), LL_Step and LL_BackY (0x4e1750); Draw
-// loads them from memory with the constant first, as it does LL_BackY for the third button.
+// The margins of Layout's rectangles.
 #define LL_Margin 20.0f
 #define LL_BackMargin 10.0f
 
 /* FUNCTION: RALLYTROPHY 0x43afa0 */
-// Exact 557-byte match / 34 relocations; 12 calls and 18 float operands audited.
+// Hit rectangles of the three buttons: options, start / ready, leave.
 // Layout and frame loop: docs/behaviour/menus.md.
 void LobbyScreen::Layout()
 {
@@ -426,17 +425,9 @@ inline int Selected(const LobbyScreen* screen) { return screen->m_selected; }
 // before `status = 0`, ReadyText(), SetColorObj with `selected ? :` for the title and button colours, and m_game read
 // each time. The inliner's budget is 2 x the caller's nodes: this many call sites need 2610 to 2623 nodes and the
 // function has 2623 (one more and the cars row's `": "` expands _Eos).
-// original: FUN_0043b1d0 (vtable slot 3, Draw)
-// Evidence that this is the network lobby:
-// - the screen: Game::lobby (Game + 0x1378), opened by the front-end state machine's state 2 = lobby (Game::RunNetworkGame, src/game.cpp:
-//   `lobby.Open(this, &net)`) with the NetRace; Setup loads data/menu/network_box1.tga / network_box2.tga; this function draws the joined
-//   players (snapshot of NetRace::m_players under the session lock: name, car icon, the car's name once the player's state is 2, ping from
-//   GetLatency), the session settings of the DirectPlay session object DAT_0056b0b8 (rally, stage count, ghost mode, damage, cars, option 4),
-//   the connection status (GetStatus -1 / 0 / 1, joined, host or client) and three buttons (button 1 reads host / client texts) -- the
-//   network lobby, so the class is LobbyScreen;
-// - the slot: MenuScreen vtable slot 3 is the screen's Draw(int noPresent): Frame calls Draw(0) once per frame after the input, and
-//   Game::ConfirmExit draws the current screen under its confirmation box with Draw(1) (the same pattern as its DrawMainMenu(1)); Draw skips
-//   Present only for 1. Most screens draw inside Frame and leave slot 3 as the shared empty 0x4414c0.
+// Draws the joined players (a snapshot of NetRace::m_players taken under the lock: name, flag, car once the player's state
+// is 2, ping), the session settings of g_netSession, the connection status (GetStatus -1 / 0 / 1; for 1: host, client or not
+// joined) and the three buttons. Game::ConfirmExit calls it with 1 to draw the lobby under its question box; only then is Present left out.
 // History: analysis/history/lobby_screen.md
 void LobbyScreen::Draw(int noPresent)
 {
@@ -595,7 +586,7 @@ void LobbyScreen::Draw(int noPresent)
         text->Print(g_renderDevice, x, rowBot, status, 0, 1.0f, 1.0f);
 
         // The three buttons.
-        float bx = g_screenScale.x * 54.0f; // original: both read before FUN_00435b60, bx kept for all three rows
+        float bx = g_screenScale.x * 54.0f; // original: both read before Game::DrawMenuFrame, bx kept for all three rows
         float by = g_screenScale.y * 262.0f;
         g_game->DrawMenuFrame(1, 2, 1, 1, 0, -1.0f);
         for (int j = 0; j < 3; j++) {

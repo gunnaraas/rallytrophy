@@ -64,6 +64,7 @@ MeshList::~MeshList()
     }
 }
 
+// Adds a copy of the mesh, sorted by ascending radius.
 // FUNCTION: RALLYTROPHY 0x4a66e0
 void MeshList::Insert(const MeshModel* mesh, float radius)
 {
@@ -85,6 +86,8 @@ void MeshList::Insert(const MeshModel* mesh, float radius)
     node->next = following;
 }
 
+// The last node whose radius is below the given one, or the first node; 0 for an empty list. The radii are compared as the
+// bit patterns of the floats, which order like the values as long as they are not negative.
 // FUNCTION: RALLYTROPHY 0x4a6790
 MeshNode* MeshList::FindByRadius(float radius)
 {
@@ -99,7 +102,7 @@ MeshNode* MeshList::FindByRadius(float radius)
 }
 
 // FUNCTION: RALLYTROPHY 0x4a67d0
-// Defined after ModelObject::Draw on purpose: see the 0x4a73d0 note (nothrow deduction removes Draw's EH frame).
+// As FindByRadius, with the squared radius.
 MeshNode* MeshList::FindByRadiusSquared(float radiusSquared)
 {
     MeshNode* found = head;

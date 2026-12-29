@@ -11,7 +11,6 @@
 
 #include "float_to_int.h"
 
-// original: FUN_0046fa80
 // FUNCTION: RALLYTROPHY 0x46fa80
 WaterAnimator::WaterAnimator(MeshChunk* m, Stage* o, float r, Vec2* s, Vec2* v1, Vec2* v2)
 {
@@ -33,20 +32,19 @@ WaterAnimator::WaterAnimator(MeshChunk* m, Stage* o, float r, Vec2* s, Vec2* v1,
     }
 }
 
-// original: FUN_0046fb70
 // FUNCTION: RALLYTROPHY 0x46fb70
 // SYMBOL: ??_GWaterAnimator@@UAEPAXI@Z
 
-// original: FUN_0046fb90
 // FUNCTION: RALLYTROPHY 0x46fb90
 WaterAnimator::~WaterAnimator()
 {
     delete[] saved;
 }
 
-// original: FUN_0046fc10
 // FUNCTION: RALLYTROPHY 0x46fc10
-// Texture goes to the material's second slot (+4); the clock stamp is read as an int into a local; the frame index is
+// Shows one of the 32 lake pictures and moves two texture layers over the mesh: uv = saved * scale - velocity * time / 65536, with
+// scale.x and velocity1 for the first layer, scale.y and velocity2 for the second (which is shifted by 0.5).
+// The picture goes to the material's texture2; the clock stamp is read as an int into a local; the frame index is
 // masked into its own int; `saved[i]` is indexed and v stepped in the for increment.
 // History: analysis/history/water_animator.md
 void WaterAnimator::Update()

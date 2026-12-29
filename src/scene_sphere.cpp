@@ -20,7 +20,6 @@ static std::vector<Vec3*> s_spherePoints;
 // SYMBOL: _$E19
 
 // FUNCTION: RALLYTROPHY 0x4b4530
-// original: FUN_004b4530
 // Evidence: ev_44ce6879226232bef8d09d13cf61fca678c7b7fff2086db9282a1d70f6dcbe48
 // The cursor is initialized only after the positive-count test; VC6 retains
 // the observed stack-slot copy. Vertex records have the observed 44-byte stride.
@@ -41,14 +40,12 @@ void SceneSphere::AppendVertices(SceneVertex* vertices, int count, int build)
 }
 
 // FUNCTION: RALLYTROPHY 0x4b47e0
-// original: FUN_004b47e0
 void SceneSphere::ResetPoints()
 {
     s_spherePoints.resize(0);
 }
 
 // FUNCTION: RALLYTROPHY 0x4b4820
-// original: FUN_004b4820
 void SceneSphere::Build()
 {
     int count = s_spherePoints.size();
@@ -69,8 +66,8 @@ static void __cdecl SphereBoundary3(SceneSphere*, int, Vec3**, const Vec3*, cons
 #define kInitialSquaredRadius 0.0f // original bits at 0x4e134c
 
 // FUNCTION: RALLYTROPHY 0x4b4870
-// original: FUN_004b4870
-// Randomized support-point sphere, with the original five-attempt fallback.
+// Smallest sphere around the points (Welzl's method): shuffles the points and grows the sphere through SphereBoundary1..3. A result larger
+// than the sphere around the box's midpoint is tried again with another order; after five attempts that sphere is taken.
 void SceneSphere::BuildFromPoints(int count)
 {
     Vec3** points = s_spherePoints.begin();
@@ -122,7 +119,6 @@ void SceneSphere::BuildFromPoints(int count)
 }
 
 // FUNCTION: RALLYTROPHY 0x4b4b00
-// original: FUN_004b4b00
 static void __cdecl SphereBoundary1(SceneSphere* sphere, int count, Vec3** points,
                                     const Vec3* a)
 {
@@ -134,7 +130,6 @@ static void __cdecl SphereBoundary1(SceneSphere* sphere, int count, Vec3** point
 }
 
 // FUNCTION: RALLYTROPHY 0x4b4b60
-// original: FUN_004b4b60
 static void __cdecl SphereBoundary2(SceneSphere* sphere, int count, Vec3** points,
                                     const Vec3* a, const Vec3* b)
 {
@@ -146,7 +141,6 @@ static void __cdecl SphereBoundary2(SceneSphere* sphere, int count, Vec3** point
 }
 
 // FUNCTION: RALLYTROPHY 0x4b4bd0
-// original: FUN_004b4bd0
 static void __cdecl SphereBoundary3(SceneSphere* sphere, int count, Vec3** points,
                                     const Vec3* a, const Vec3* b, const Vec3* c)
 {
@@ -158,7 +152,6 @@ static void __cdecl SphereBoundary3(SceneSphere* sphere, int count, Vec3** point
 }
 
 // FUNCTION: RALLYTROPHY 0x4b4c40
-// original: FUN_004b4c40
 void SceneSphere::SetPoint(const Vec3* point)
 {
     center = *point;
@@ -168,7 +161,6 @@ void SceneSphere::SetPoint(const Vec3* point)
 #define kSphereHalf 0.5 // original double at 0x4e2958
 
 // FUNCTION: RALLYTROPHY 0x4b4c60
-// original: FUN_004b4c60
 void SceneSphere::SetPair(const Vec3* a, const Vec3* b)
 {
     center.x = (a->x + b->x) * kSphereHalf;
@@ -214,12 +206,10 @@ void SceneSphere::SetTriple(const Vec3* p0, const Vec3* p1, const Vec3* p2)
         radius = (float)sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
     }
 }
-// The third circle reads the same literal 0.000001 (0x4e29b0) as the other two.
 
 #define kSphereOne 1.0       // original: 0x4e2978
 
 // FUNCTION: RALLYTROPHY 0x4b4e80
-// original: FUN_004b4e80
 // Four-point circumsphere from a double-precision cofactor inverse.
 void SceneSphere::SetQuad(const Vec3* a, const Vec3* b,
                           const Vec3* c, const Vec3* d)
@@ -266,7 +256,6 @@ void SceneSphere::SetQuad(const Vec3* a, const Vec3* b,
 }
 
 // FUNCTION: RALLYTROPHY 0x4b50c0
-// original: FUN_004b50c0
 int SceneSphere::Contains(const Vec3* point) const
 {
     float x = point->x - center.x;

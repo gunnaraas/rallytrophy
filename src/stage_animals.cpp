@@ -1,4 +1,4 @@
-// Stage save block / mode setters (0x416e70..0x416ef0).
+// The running animal of a stage: loading, save block, replay mode and update (0x416e70..0x4182d0).
 // Segment 0x416e61..0x4182d0.
 #include "stage.h"
 #include <vector>
@@ -21,7 +21,7 @@
 #include "car.h"              // Car (the player's car; its body is CarBody)
 
 // FUNCTION: RALLYTROPHY 0x416e70
-// Writes the save block: version 0x204, the word at +0x13f0 and the 0x200 bytes at +0x13f8.
+// Writes the save block: its size 0x204, the number of log entries and 0x200 bytes of entries (path, time).
 void Stage::Save(File* f)
 {
     // The size of the block that follows. ReplayRace::Load 0x48f600 reads it as such.
@@ -32,7 +32,7 @@ void Stage::Save(File* f)
 }
 
 // FUNCTION: RALLYTROPHY 0x416ec0
-// Loads the save block (word + 0x80 words) written by S10Stage::Save.
+// Loads the save block (animalLogCount + 0x80 words) written by Stage::Save.
 void Stage::LoadSaveBlock(void* data)
 {
     int* s = (int*)data;
@@ -41,7 +41,7 @@ void Stage::LoadSaveBlock(void* data)
 }
 
 // FUNCTION: RALLYTROPHY 0x416ef0
-// Sets the stage mode (+0x13ec); mode 1 also clears +0x13f0, modes 1 and 2 clear +0x13f4.
+// Sets replayMode; mode 1 also clears animalLogCount, modes 1 and 2 clear animalLogCursor.
 void Stage::SetReplayMode(int mode)
 {
     switch (mode) {
@@ -57,8 +57,7 @@ void Stage::SetReplayMode(int mode)
 }
 
 
-// Stage animals / props (0x416f30 group). Stage::UpdateAnimal (0x417540) sits between Stage::Reset 0x417430 and NearSphere 0x417e60 in the original.
-// 0x417540: per-player update of the roaming animal (picks a path record near the player, walks it, drops a hit sphere).
+// Stage::UpdateAnimal (0x417540) sits between Stage::Reset 0x417430 and NearSphere 0x417e60 in the original.
 
 char g_propStageNumberText[12];  // 0x5084f4: _itoa scratch buffer
 extern int g_minSplitTriangles;  // 0x4f6048
@@ -77,8 +76,8 @@ static inline int RoundF(float v)
 // The locals of the update have an empty destructor (cleanup states 0-8 in the original), the hit sphere too.
 
 /* FUNCTION: RALLYTROPHY 0x416f30 */
-// Exact on real std::strings, with the log call of the 1.00 build, the middle point in Vec3 operators and props.push_back (the out-of-line insert 0x417ee0).
-// Loads data/stage<N>.apf props, then models/animal_run.bmf.
+// Loads the animal paths of data/stage<N>.apf, then models/animal_run.bmf. The log call of the 1.00 build is still in it.
+// animalPaths.push_back calls the out-of-line insert 0x417ee0.
 void Stage::Load()
 {
     animalMesh = 0;
@@ -142,8 +141,7 @@ void Stage::Load()
 
 
 // FUNCTION: RALLYTROPHY 0x417430
-// The 0x1378 centre is written through a Vec3 view (cx/cy/cz are adjacent floats) so the cy store schedules before
-// the ptrs load.
+// Back to the start of a run: no path chosen, the log read from its begin, every path free again.
 // History: analysis/history/stage_animals.md
 void Stage::Reset()
 {
@@ -162,7 +160,8 @@ void Stage::Reset()
 // FUNCTION: RALLYTROPHY 0x417540
 // The up axis is a Vec3 temporary: with a named local the scheduler gets three more possible-alias edges, and local30 would not be loaded first. The zero
 // of animalDir.y stands after animalPhase (see the line).
-// The roaming animal: picks the path record nearest to a car that comes close (or the replay's record), walks the animal along it and scares it off.
+// The running animal: takes the free path whose start is nearest among those between (activate - scare) and activate distance of the car
+// (or the path of the replay's log), with the chance animalPropability, and moves the animal along it, faster when the car is near.
 // History: analysis/history/stage_animals.md
 void Stage::UpdateAnimal(Player* player, int time, int dt)
 {
@@ -315,7 +314,7 @@ tail:
         b += animalDir * obj->ownBounds.min.z;
         Vec3 frontNormal;
         Vec3 backNormal;
-        Vec3 ray(0.0f, kGroundProbe * -2.0f, 0.0f); // -2.0f is the pooled literal DAT_004e13fc
+        Vec3 ray(0.0f, kGroundProbe * -2.0f, 0.0f); // -2.0f is the pooled literal at 0x4e13fc
         float h1 = trace->Cast(0.1f, &a, &ray, &frontNormal, 0);
         float h2 = trace->Cast(0.1f, &b, &ray, &backNormal, 0);
         animalMesh->Interp(animalPhase);
@@ -338,9 +337,9 @@ tail:
 }
 
 
-// PE transcription preserves the original stack-spilled vector components and x87 evaluation order.
+// Returns 1 when the animal runs and is within r of p.
 // FUNCTION: RALLYTROPHY 0x417e60
-// ScenePoint declared then assigned, `d -= centre`; the named `float sq = d.SquaredLength();` keeps the dead dz
+// Vec3 declared then assigned, `d -= centre`; the named `float sq = d.SquaredLength();` keeps the dead dz
 // store.
 // History: analysis/history/stage_animals.md
 int Stage::NearSphere(const float* p, float r)
@@ -358,9 +357,9 @@ int Stage::NearSphere(const float* p, float r)
 }
 
 // FUNCTION: RALLYTROPHY 0x417ee0
-// Exact: StageProp's points are PropPoint (ScenePoint + a __forceinline operator=), so the inlined
-// StageProp::operator= copies a/b singly instead of calling ScenePoint::operator= twice per site. The call
-// pattern and all 818 bytes then match; the dtor call resolves to the folded empty function 0x402c90.
+// AnimalPath's points are PropPoint (Vec3 + a __forceinline operator=), so the inlined
+// AnimalPath::operator= copies a/b singly instead of calling Vec3::operator= twice per site; the dtor call
+// resolves to the folded empty function 0x402c90.
 // fakematch: the __forceinline PropPoint::operator= (plain ScenePoint::operator= is not inlined at that depth).
 // SYMBOL: ?insert@?$vector@UAnimalPath@@V?$allocator@UAnimalPath@@@std@@@std@@QAEXPAUAnimalPath@@IABU3@@Z
 // History: analysis/history/stage_animals.md
@@ -374,5 +373,5 @@ int Stage::NearSphere(const float* p, float r)
 
 // FUNCTION: RALLYTROPHY 0x418270
 // SYMBOL: ??4AnimalPath@@QAEAAU0@ABU0@@Z
-// StageProp's implicit operator= (ScenePoint::operator= inlined, then the length/checkpoint/flag tail).
+// AnimalPath's implicit operator= (Vec3::operator= inlined, then the length/resetPoint/available tail).
 // History: analysis/history/stage_animals.md

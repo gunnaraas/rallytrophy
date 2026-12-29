@@ -29,6 +29,7 @@ HashMap::~HashMap()
         operator delete(pool[i]);
 }
 
+// Empties the buckets. It is called before the first block exists, so its Reset has nothing to link.
 // FUNCTION: RALLYTROPHY 0x402d70
 void HashMap::Init()
 {
@@ -69,6 +70,7 @@ void HashMap::Insert(unsigned int key, int val)
     }
 }
 
+// 1 if the pair (key, val) is stored. hits counts the successful calls.
 // FUNCTION: RALLYTROPHY 0x402e40
 int HashMap::Find(unsigned int key, int val)
 {
@@ -85,6 +87,7 @@ int HashMap::Find(unsigned int key, int val)
     return 0;
 }
 
+// Puts the nodes of every block back on the free list; the buckets and the count are not cleared.
 // FUNCTION: RALLYTROPHY 0x402eb0
 void HashMap::Reset()
 {
@@ -92,6 +95,7 @@ void HashMap::Reset()
         LinkBlock(pool[i]);
 }
 
+// Links the 0x400 nodes of a block in address order and puts them in front of the free list.
 // FUNCTION: RALLYTROPHY 0x402ef0
 void HashMap::LinkBlock(HashNode* p)
 {
@@ -109,8 +113,7 @@ void HashMap::LinkBlock(HashNode* p)
     p->dup = 0;
 }
 
-// VC6's vector layout and insert(count, value) body, copied from the local VC6 vector header's algorithm.
-// The target expands this call in HashMap::Grow while retaining the allocator helpers as calls.
+// Adds a block of 0x400 nodes (0x4000 bytes) to the pool and to the free list.
 
 // FUNCTION: RALLYTROPHY 0x402f30
 void HashMap::Grow()
