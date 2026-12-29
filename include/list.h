@@ -27,8 +27,8 @@ public:
     ~List()
     {
 #ifdef LIST_DESTRUCTOR_KEEPS_NEXT
-        // fakematch: 2026-12-24 (iteration 343): the same loop with the next node in a local; ~Car 0x461a40 is exact only with it (else 2285 of 2276
-        // bytes, 373 differ), ~List 0x49ad30, ~ModelCacheState and ~RenderPluginLoader only without. Ten common spellings tried.
+        // fakematch: 2026-12-24 (iteration 343): the same loop with Remove written out and the next node in a local; ~Car 0x461a40 is exact only with it
+        // (else 2285 of 2276 bytes, 373 differ), the other destructors with a list only without: they read m_head again after each node, ~Car does not.
         Node* head = m_head;
         while (head) {
             Node* next = head->next;
@@ -46,8 +46,8 @@ public:
             head = next;
         }
 #else
-        while (m_head) {
-            Remove(m_head);
+        while (Head()) {
+            Remove(Head());
         }
 #endif
         Node* node = m_free;

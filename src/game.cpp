@@ -30,6 +30,7 @@
 #include "bitmap_ops.h"
 #include "config_type.h"
 #include "game_options.h"
+#include "game_state.h"
 
 // One menu music set (0x10 bytes, table at 0x4f7ae8): the tracks are played in turn.
 struct MusicSet {
@@ -243,29 +244,16 @@ static float g_mainMenuTitleX = 54.0f;       // 0x4f75e4
 static float g_mainMenuTitleY = 142.0f;      // 0x4f75e8
 static float g_mainMenuBackY = 610.0f;          // 0x4f75ec
 
-// Sets all four components of a colour quad (four consecutive stores through the pointer).
-static inline void G3_Quad(float* v, float f)
-{
-    v[0] = f;
-    v[1] = f;
-    v[2] = f;
-    v[3] = f;
-}
-
-// fakematch: the four line sprites' quads are open-coded while the later three go through G3_Quad (and only the
-// first Setup goes through G3_Setup); this mix reproduces the original's inlining decisions for the string code.
-#define G3_QUADM(v, f) do { float* q_ = (v); q_[0] = (f); q_[1] = (f); q_[2] = (f); q_[3] = (f); } while (0)
-
-static inline void G3_Setup(MenuScreen* screen, Game* game)
-{
-    screen->Setup(game);
-}
+// fakematch: 2026-12-28: Sprite::SetColor under another name, __forceinline, ours and used by BuildFrontEnd only: its 14 calls must take nothing from the
+// inline budget. With Sprite::SetColor itself (49 nodes a call) the caller would need 2574 nodes and has 2237; a __forceinline Sprite::SetColor breaks
+// CreateUiResources, Car::LoadTextures and ModelFile::ReadMaterial.
+static __forceinline void SetFrontEndColor(float* c, float r, float g, float b, float a) { c[0] = r; c[1] = g; c[2] = b; c[3] = a; }
 
 // FUNCTION: RALLYTROPHY 0x430f60
-// Plain std::string code (labels[i].text = ..., name += ...); style stores go through this->sprite->field, colour
-// quads via a float* helper. Builds the front-end once: background image, line sprites, cursor, the seven main-menu
-// labels, the embedded screens' Setup, and a random background video data/video/menu<1..11>.bik.
-// Inline budget: 8 open-coded colour quads + 1 wrapped Setup call + SetX is what keeps this exact.
+// Builds the front-end once: background image, line sprites, cursor, the seven main-menu labels, the embedded screens' Setup, and a random background
+// video data/video/menu<1..11>.bik.
+// What makes it match: exactly two inline calls without cost (IsNetworkGame) between the label loop and `name`, and the log statement of the 1.00 build at
+// the end: without its nodes the string calls expand differently.
 // History: analysis/history/game.md
 void Game::BuildFrontEnd()
 {
@@ -291,31 +279,31 @@ void Game::BuildFrontEnd()
     lineLong->texture->Upload(g_renderDevice);
     lineMain->flags = 2;
     lineMain->materialSources = 15;
-    G3_QUADM(lineMain->emissive, 1.0f);
+    SetFrontEndColor(lineMain->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
     lineMain->srcBlend = 5;
     lineMain->destBlend = 6;
-    G3_QUADM(lineMain->diffuse, 1.0f);
+    SetFrontEndColor(lineMain->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
     lineMain->alphaOp = 2;
     lineQuit->flags = 2;
     lineQuit->materialSources = 15;
-    G3_QUADM(lineQuit->emissive, 1.0f);
+    SetFrontEndColor(lineQuit->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
     lineQuit->srcBlend = 5;
     lineQuit->destBlend = 6;
-    G3_QUADM(lineQuit->diffuse, 1.0f);
+    SetFrontEndColor(lineQuit->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
     lineQuit->alphaOp = 2;
     lineSelect->flags = 2;
     lineSelect->materialSources = 15;
-    G3_QUADM(lineSelect->emissive, 1.0f);
+    SetFrontEndColor(lineSelect->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
     lineSelect->srcBlend = 5;
     lineSelect->destBlend = 6;
-    G3_QUADM(lineSelect->diffuse, 1.0f);
+    SetFrontEndColor(lineSelect->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
     lineSelect->alphaOp = 2;
     lineLong->flags = 2;
     lineLong->materialSources = 15;
-    G3_QUADM(lineLong->emissive, 1.0f);
+    SetFrontEndColor(lineLong->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
     lineLong->srcBlend = 5;
     lineLong->destBlend = 6;
-    G3_QUADM(lineLong->diffuse, 1.0f);
+    SetFrontEndColor(lineLong->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
     lineLong->alphaOp = 2;
     lineBox = new Sprite();
     lineBox->texture = new Texture("data/menu/linebox.tga", 0x841, 0);
@@ -323,9 +311,9 @@ void Game::BuildFrontEnd()
     lineBox->flags = 2;
     lineBox->materialSources = 15;
     lineBox->srcBlend = 5;
-    G3_Quad(lineBox->emissive, 1.0f);
+    SetFrontEndColor(lineBox->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
     lineBox->destBlend = 6;
-    G3_Quad(lineBox->diffuse, 1.0f);
+    SetFrontEndColor(lineBox->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
     lineBox->alphaOp = 2;
     lineLoadSave = new Sprite();
     lineLoadSave->texture = new Texture("data/menu/lineloadsave.tga", 0x841, 0);
@@ -333,9 +321,9 @@ void Game::BuildFrontEnd()
     lineLoadSave->flags = 2;
     lineLoadSave->materialSources = 15;
     lineLoadSave->srcBlend = 5;
-    G3_Quad(lineLoadSave->emissive, 1.0f);
+    SetFrontEndColor(lineLoadSave->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
     lineLoadSave->destBlend = 6;
-    G3_Quad(lineLoadSave->diffuse, 1.0f);
+    SetFrontEndColor(lineLoadSave->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
     lineLoadSave->alphaOp = 2;
     mouseCursor = new Sprite("MouseCursor");
     mouseCursor->texture = new Texture("data/menu/MouseCursor.tga", 0x41, 1);
@@ -343,9 +331,9 @@ void Game::BuildFrontEnd()
     mouseCursor->flags = 2;
     mouseCursor->materialSources = 15;
     mouseCursor->srcBlend = 5;
-    G3_Quad(mouseCursor->emissive, 1.0f);
+    SetFrontEndColor(mouseCursor->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
     mouseCursor->destBlend = 6;
-    G3_Quad(mouseCursor->diffuse, 1.0f);
+    SetFrontEndColor(mouseCursor->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
     mouseCursor->alphaOp = 2;
     labels[0].text = GetText(0x29);
     labels[1].text = GetText(0x2a);
@@ -359,18 +347,18 @@ void Game::BuildFrontEnd()
         labels[i].unk20 = -1;
         labels[i].height = (float)smallText->lineHeight;
         labels[i].width = smallText->GetWidth(labels[i].text.c_str(), 1);
-        labels[i].SetX(g_mainMenuTextX * xs);
+        labels[i].x = g_mainMenuTextX * xs;
         labels[i].y = y;
         y += g_mainMenuRowStep * ys;
     }
     labels[6].y = g_mainMenuBackY * ys;
-    G3_Setup(&menu, this);
-    if (!g_race.networkGame) {
+    ((MenuScreen*)&menu)->Setup(this);
+    if (!IsNetworkGame()) {
         ((MenuScreen*)&gameModes)->Setup(this);
     }
     ((MenuScreen*)&lobby)->Setup(this);
     ((MenuScreen*)&playerName)->Setup(this);
-    if (!g_race.networkGame) {
+    if (!IsNetworkGame()) {
         ((MenuScreen*)&gameSettings)->Setup(this);
         ((MenuScreen*)&highScores)->Setup(this);
         ((MenuScreen*)&loadGame)->Setup(this);
@@ -385,6 +373,7 @@ void Game::BuildFrontEnd()
     video = new BinkVideo(name.c_str(), g_renderDevice, 0);
     videoFinished = 0;
     LoadMainMenuLayout();
+    DEBUG_LOG("load ok");
 }
 
 // ---- Group G4 ----
@@ -1118,7 +1107,7 @@ int Game::RunMainMenu()
 extern int g_carsCreated;               // number of cars created so far [0x508f60]
 
 // FUNCTION: RALLYTROPHY 0x433220
-// Matches with: case 0 sets state, then limit from `r != 0` in its own if/else; the selection copied from the screen into locals; saved
+// Matches with: case 0 sets state, then limit from `r != 0` in its own if/else; the selection read through the screens' accessors; saved
 // stages/first stored after the player loops; the car local before service.Run and the split SaveRelay test.
 // History: analysis/history/game.md
 // Front-end race start: runs the mode / career / name / car / track screens as a state machine, creates the
@@ -1211,13 +1200,10 @@ int Game::StartRace()
             if (trackSelect.Open(this, 0) == -1) {
                 state = 3;
             } else {
-                // fakematch: 2026-12-28: the locals chosenRally and chosenStage are ours; with the member curStage used directly StartRace is 2452 bytes long instead of 2435.
-                int chosenRally = trackSelect.curRally;
-                rally = chosenRally + 1;
+                rally = trackSelect.SelectedRally() + 1;
                 state = 5;
                 if (g_race.gameMode >= MODE_SINGLE_STAGE) {
-                    int chosenStage = trackSelect.curStage;
-                    stage = chosenStage + 1;
+                    stage = trackSelect.SelectedStage() + 1;
                 }
             }
             break;
@@ -1421,9 +1407,9 @@ extern int g_carsCreated;  // 0x508f60
 
 // FUNCTION: RALLYTROPHY 0x433bc0
 // What makes it match:
-// - Case 3 sets `state = 4` first and reads the choice through SelectedCar() / SelectedPair(), as StartRace does: state is then live while the screen's
+// - Case 3 sets `state = 4` first and reads the choice through SelectedCar() / SelectedAutomaticGears(), as StartRace does: state is then live while the screen's
 //   address is held, so the address takes ebx, the zero is reloaded on the back edge and the state loop has the original's shape.
-// - `this` has to outrank r2 (a tie goes to r2): the local for the chosen rally adds one web in a block with `this`.
+// - `this` has to outrank r2 (a tie goes to r2): the accessor SelectedRally() adds one web in a block with `this`.
 // - The four exits are `return -1;` as in StartRace, not `goto done`: with the gotos every definition of rally was stored to memory at once, now the state
 //   loop keeps rally in ebp.
 // - The opponents go through Player's setters; first, leg and tyres are values of their own.
@@ -1499,13 +1485,10 @@ int Game::RunArcade()
             if (trackSelect.Open(this, 1) == -1) {
                 state = 3;
             } else {
-                // fakematch: 2026-12-28: the locals chosenRally and chosenStage are ours; with the member curRally used directly 1096 bytes of RunArcade differ.
-                int chosenRally = trackSelect.curRally;
-                rally = chosenRally + 1;
+                rally = trackSelect.SelectedRally() + 1;
                 state = 5;
                 if (g_race.gameMode == MODE_SINGLE_STAGE) {
-                    int chosenStage = trackSelect.curStage;
-                    stage = chosenStage + 1;
+                    stage = trackSelect.SelectedStage() + 1;
                 }
             }
             break;
@@ -2220,7 +2203,7 @@ void Game::DrawFlag(float x, float y, float w, float h, int flag)
 // cancels.
 // Returns 1 for Yes. Real std::string (ctor, += twice, c_str) and the house inline TextRenderer::SetColorObj for
 // the five
-// text colours; the last two colour assignments are Color temporaries (sets the back-edge 1-before-0 reload order).
+// text colours; the last colour assignment is a Color temporary (sets the back-edge 1-before-0 reload order).
 // History: analysis/history/game.md
 int Game::RunConfirmDialog(MenuScreen* screen)
 {
@@ -2312,9 +2295,9 @@ int Game::RunConfirmDialog(MenuScreen* screen)
         x = x + t->GetWidth(GetText(0x22), 0);
         t->Print(g_renderDevice, x, y, "/", 0, 1.0f, 1.0f);
         x = x + t->GetWidth("/", 0);
-        // fakematch: the last colour is assigned as a Color temporary (the other four store the member); the one inline call more
-        // sets the inline budget that decides how the string members expand (6 bytes; which of the five assignments copies a
-        // Color makes no difference).
+        // fakematch: the last colour is assigned as a Color temporary (the other four store the member); without it the strings
+        // expand the same way and only one `xor ebx, ebx` stands elsewhere (6 bytes; which of the five assignments copies a Color makes no
+        // difference).
         if (choice == 1) {
             color = TextColors::selected.value;
         }

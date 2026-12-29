@@ -342,3 +342,8 @@ restore, which gives the same two sites. Not exact: `_cpp_min` (702), a Vec2 for
 `double range` (a tagged trick) is now `float range = g_renderOptions.drawDistance * 1.5;` with the test `S < range * range`:
 a float local with a double constant, which is the original's `fmul qword`. With `1.5f` exactly one opcode byte differs, and
 with `range * range > S` 14 bytes differ.
+
+## RaceMode::DrawSetup 0x488aa0, DrawSetupExcept 0x488c70: the alpha (2026-12-28, tags kept)
+
+11 more forms without the reference (S, range or expiry reused, in one to three statements, an int distance): ten push the float straight
+from the x87 stack (21 lines), `sqrtf(S)` is further off.

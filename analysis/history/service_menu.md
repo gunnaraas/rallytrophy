@@ -116,3 +116,17 @@ Moved unchanged from the comment above the function.
 // 2026-12-22 (iteration 306, traced, 212 variants, nothing kept): the loop pass puts every hoisted expression before every start value it makes, so the original has
 // stageNo + 1 evaluated between the guard and the loop (live into it), or R not hoisted by that pass, while i is still replaced by number + (-1 - stageNo). No form found.
 ```
+
+## ServiceMenu::BuildRects 0x44afd0 (2026-12-28, tag kept)
+
+Cause found: `m_items.push_back(rect)` needs 1076 to 1201 caller nodes for the original's expansion, the source has 940, and 1.00 has no
+dropped log call here. `__forceinline Vec2(const Vec2&)` makes this function exact with push_back but breaks 18 others, among them
+HighScoreMenu::Frame, SlotMenu::Frame and TrackSelectMenu::Run.
+
+## ServiceMenu::DrawRepair 0x44a420 (2026-12-28, tag kept)
+
+28 natural statement orders without the volatile store: all differ, by 40 lines or more.
+
+## ServiceMenu::Init 0x4470a0 (2026-12-28, tag kept)
+
+The window is 1425 to 1447 caller nodes; the source has 1446, the fully braced form with `rallyNo == 0` has 1456.

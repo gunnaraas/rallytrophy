@@ -99,3 +99,8 @@ Moved unchanged from the comment above the function.
 // before the exit, where 0x1073d701 merges the early return into it (451 bytes). The other way (iteration 304) needs an instruction without code in the `!found` arm: a constructor-only
 // local, a dead local with a destructor and __assume leave none there; `while (found) { ...; found = false; }` is rotated and its exit still follows the loop.
 ```
+
+## ShutdownSubsystems 0x4a3a00 (2026-12-28, tag kept)
+
+Ten more plain forms of the plug-in loader's delete (in, outside and without the test, local before or inside it, store first, the
+renderer's store outside its test): all hold the pointer in esi. 1.00 has none of this block.

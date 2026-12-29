@@ -1497,6 +1497,7 @@ void ServiceMenu::BuildRects()
         b.y = g_tuneCellY + 32.0f;
         rect = new UIRect(a, b);
         // fakematch: 2026-12-25 (iteration 363, untagged until now): a second name for m_items; m_items.insert(m_items.end(), rect) gives 1334 bytes instead of 1331, push_back 1003.
+        // Cause: the caller is too small. With push_back the string and vector calls expand as the original's from 1076 to 1201 nodes; it has 940.
         std::vector<UIRect*>& v = m_items;
         v.insert(v.end(), rect);
     }

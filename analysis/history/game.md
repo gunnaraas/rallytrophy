@@ -196,3 +196,23 @@ own. The member used directly in `rally = trackSelect.curRally + 1` (or `++` aft
   3302. No plain mix found.
 
 The locals `chosenRally`, `chosenStage` and `tyres` are used once and are there for the bytes, so they keep a tag each.
+
+## Game::StartRace 0x433220, Game::RunArcade 0x433bc0: chosen rally and stage (2026-12-28, second pass)
+
+Two tags retired. The locals `chosenRally` and `chosenStage` are replaced by the accessors `TrackSelectMenu::SelectedRally()` and
+`SelectedStage()` (names ours), the counterpart of `CarSelectMenu::SelectedCar()` that both functions already use. A member read through
+an inline accessor is a register web of its own; the member read directly is not. `tyres` in RunArcade keeps its tag: about 20 forms
+tried, the table read written as the argument differs only in the register turn.
+
+## Game::BuildFrontEnd 0x430f60 (2026-12-28, second pass, one tag left)
+
+Replaced: `G3_Quad`, the macro `G3_QUADM`, `G3_Setup`, `SetX` on the labels, and both direct `g_race.networkGame` tests. Present form: one
+__forceinline quad helper for all 14 quads (tagged), plain `Setup` call, `labels[i].x = ...`, `IsNetworkGame()`, and `DEBUG_LOG("load ok")`,
+which 1.00 has at this place. Without the log statement the form is not exact. With `Sprite::SetColor` (49 nodes, charged) the caller
+would need 2574 to 2607 nodes and has 2237. A __forceinline `Sprite::SetColor` breaks Game::CreateUiResources 0x431f40,
+Car::LoadTextures 0x463940 and ModelFile::ReadMaterial 0x4b0180, none of which has a dropped 1.00 log call.
+
+## Game::RunConfirmDialog 0x436250 (2026-12-28, tag kept)
+
+With `color = TextColors::item.value;` for the last colour only one `xor ebx, ebx` stands elsewhere; the string calls are the same. The
+same two lines differ with whole Color objects assigned (all five or the last), with `x += ...`, and with one log statement more.

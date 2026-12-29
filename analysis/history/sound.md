@@ -115,3 +115,23 @@ static __forceinline void AddTailInline(List<SoundSource*>& list, SoundSource* i
 - Update: the three sums written out in `InvertRigid` (no `NegatedDot`) give 1298 bytes and 86 differences; `Vec3::Dot` on the
   rows gives 1293 or 1294 bytes. The 2 bytes of `position.Length()` are an operand order inside `InvertRigid`.
 - ReleaseSample: `m_samples.Find` with `Remove` or `DeleteNode` on the member gives 404 bytes for 402.
+
+## SoundSystem::Update 0x499f80, SoundSystem 0x4983a0, ~SoundSystem 0x498650, ReleaseSample 0x499340 (2026-12-28, second pass)
+
+This replaces the "tags kept" section above for the constructor and most of Update.
+
+- **Update.** Replaced: `NegatedDot(const float*, const float*)` with the results y, z, x; two doubles in the distance; two unbraced `if`s;
+  `node->data` in one of three loops. Now `Dot(const MatrixRow&, const MatrixRow&)` as in shadow_updater.cpp, x, y, z in order and
+  `position.Length()`. Only all of it together is exact: `Length()` with the old helper leaves 2 bytes, the new `Dot` with y, z, x 8 lines.
+  Left: `__forceinline` on `Dot`. Traced: InvertRigid costs 102 nodes and has a share of 114 behind it, three `Dot`s of 50 need 150. As plain
+  inline it would need 14 call sites from InvertRigid on and a caller of 1130 to 1170 nodes (ours: 18 sites, 1117 nodes). `Dot` written directly into
+  Update is exact as plain inline, but only with a reference to m_view (378 lines without). The sums written out in InvertRigid: 30 to 54 lines.
+- **Constructor.** `At()` on row 0, `m_position[0]` and the rest in plain stores became `SetIdentity()` and `SetZero` for position and velocity,
+  the helper that wheel, car, car_rain, rain_effect, skid_marks and scene_object have too. Traced: the queue's constructor calls one of its two
+  iterator constructors at a share of 131 to 178; three sites behind it give 159. The stores through the references order `m[0]` and the position.
+- **Destructor.** `DeviceList` (a class derived from std::vector with an empty `Destroy`) is a plain `std::vector<DeviceInfo>` again. Traced: its
+  `_Destroy` stays a call when at least 34 more nodes are spent in front of it. `~List` with `while (Head()) Remove(Head())` spends them in the
+  four lists; `while (m_head) Remove(m_head)` did not (502 of 524 bytes).
+- **ReleaseSample.** `int refs = --sample->refs` became `sample->refs--` and a test of `sample->refs`; `delete node->data; Remove(node)` became
+  `DeleteNode`. The reference `samples` stays: as `m_samples.` 25 lines differ. A List member `DeleteItem(item)` beside RemoveItem is exact.
+- **Headers.** The Miles and Bink imports moved from sound.h to miles_sound.h (only sound.cpp calls them), Sample's destructor is implicit.

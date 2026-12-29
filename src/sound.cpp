@@ -2,6 +2,7 @@
 // SoundSystem (0x4982c0-0x49b630): Miles Sound System wrapper.
 #include "rallytrophy.h"
 #include <math.h>
+#include "miles_sound.h"
 #include "sound_transform.h"
 #include "raw_vec3.h"
 // SoundSystem::SoundSystem (0x4983a0): Miles Sound System wrapper constructor.
@@ -105,32 +106,23 @@ int g_audibleSourceCount;  // 0x569e70
 // SoundSystem::QueueSpeech (0x49a680): Miles Sound System wrapper.
 // Compiler-generated helper entries identified in the Sound module.
 
-// Element access of the listener matrix (row, column); the vector has its own operator[].
-static inline float& At(SceneTransform& m, int r, int c) { return m.m[r * 4 + c]; }
+static inline void SetZero(Vec3& v) { v.x = v.y = v.z = 0.0f; }
 
 int ComparePriority(const void* a, const void* b); // 0x498360 (sound.cpp), qsort comparator, descending priority
 
-// Negated dot product of a rotation row and the translation row (one translation term of the rigid inverse).
-// fakematch: 2026-12-25 (iteration 361, untagged until now): as plain inline 983 bytes of Update differ.
-// The three sums written out in InvertRigid give the right size and 86 differing bytes (load order and stores).
-static __forceinline float NegatedDot(const float* row, const float* translation)
-{
-    return -(translation[2] * row[2] + translation[1] * row[1] + translation[0] * row[0]);
-}
+// fakematch: 2026-12-28: the __forceinline, as on Dot in shadow_updater.cpp. As plain inline the third Dot of InvertRigid stays a call: with the
+// 17 call sites that follow in Update its share of the inline budget is 114 nodes, the three need 150.
+static __forceinline float Dot(const MatrixRow& a, const MatrixRow& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
 
-// Inverts a rotation + translation matrix in place (inlined in Update). Each dot product is summed from the
-// z term down (the original's x87 order; one-expression sums are reordered by VC6 whatever their spelling).
-// The dot products go through NegatedDot, and the translation is written through matrix.m[], with the translation named first
-// in the dot product. Written through a float* row, m[3][2] shares its alias key (offset 8) with the read of row[2] of x's dot
-// product, and that false edge keeps the store below `fmul [ebx+8]`.
+// Inverts a rotation + translation matrix in place (inlined in Update).
 static inline void InvertRigid(SceneTransform& matrix)
 {
-    float y = NegatedDot(&matrix.m[4], &matrix.m[12]);
-    float z = NegatedDot(&matrix.m[8], &matrix.m[12]);
-    float x = NegatedDot(matrix.m, &matrix.m[12]);
-    matrix.m[12] = x;
-    matrix.m[13] = y;
-    matrix.m[14] = z;
+    float x = -Dot(matrix.right, matrix.position);
+    float y = -Dot(matrix.up, matrix.position);
+    float z = -Dot(matrix.forward, matrix.position);
+    matrix.position.x = x;
+    matrix.position.y = y;
+    matrix.position.z = z;
     matrix.Transpose3x3();
 }
 
@@ -150,8 +142,8 @@ int ComparePriority(const void* a, const void* b)
 }
 
 // FUNCTION: RALLYTROPHY 0x4983a0
-// Why it matches: the accessor stores fence `mov ecx,esi` after position.x, and the accessor/helper expansions spend
-// the inline budget that makes VC6 call the deque's const_iterator() (0x49b540) out of line, as the original does.
+// The three inline calls behind the members leave the queue's constructor a budget share of 159: enough for one of its two
+// iterator constructors, the other (0x49b540) is called. The stores through SetZero's reference order the identity's row 0 before the position.
 // History: analysis/history/sound_ctor.md
 // original: T_56b0b0::T_56b0b0
 SoundSystem::SoundSystem()
@@ -166,16 +158,9 @@ SoundSystem::SoundSystem()
         m_speech[i] = 0;
     }
     m_speechPriority = -1;
-    // fakematch: row 0 goes through the At() accessor, position.x through operator[]. A store to an inline accessor's result is a point `mov ecx,esi` (Startup's this) is not
-    // hoisted above, and the accessors spend the inline budget that keeps one deque iterator ctor out of line.
-    At(m_listener, 0, 1) = At(m_listener, 0, 2) = At(m_listener, 0, 3) = 0.0f;
-    At(m_listener, 0, 0) = 1.0f;
-    m_position[0] = m_position.y = m_position.z = 0.0f;
-    m_listener.m[4] = m_listener.m[6] = m_listener.m[7] = 0.0f;
-    m_listener.m[8] = m_listener.m[9] = m_listener.m[11] = 0.0f;
-    m_listener.m[12] = m_listener.m[13] = m_listener.m[14] = 0.0f;
-    m_listener.m[5] = m_listener.m[10] = m_listener.m[15] = 1.0f;
-    m_velocity.x = m_velocity.y = m_velocity.z = 0.0f;
+    m_listener.SetIdentity();
+    SetZero(m_position);
+    SetZero(m_velocity);
     Startup();
     InitializeCriticalSection(&m_lock);
     m_volume = 0x7f;
@@ -190,7 +175,6 @@ SoundSystem::SoundSystem()
 
 // FUNCTION: RALLYTROPHY 0x498650
 // original: T_56b0b0::~T_56b0b0
-// m_devices is a DeviceList twin (sound.h) whose destructor keeps Destroy() out of line.
 // History: analysis/history/sound_dtor.md
 SoundSystem::~SoundSystem()
 {
@@ -424,9 +408,6 @@ Sample* SoundSystem::LoadSample(const char* name)
 }
 
 // FUNCTION: RALLYTROPHY 0x499340
-// Matches with two fakematch pieces (below): the refs temp decremented through the argument before `result`
-// exists (one more source reference ranks it into edi, as in the original), and m_samples.m_head cached in a
-// local with Remove expanded in place (the original compares the node with that local head in ebp).
 // History: analysis/history/sound_release_sample.md
 // Drops one reference; frees the sample when none remain. Returns the sample
 // if it is still referenced, otherwise 0.
@@ -436,15 +417,13 @@ Sample* SoundSystem::ReleaseSample(Sample* sample)
     if (!sample) {
         return 0;
     }
-    // refs temp read through the argument before `result` exists (VC6 ranks it into edi); the local head and the expanded
-    // Remove below keep the head test in ebp.
-    int refs = --sample->refs;
+    sample->refs--;
     Sample* result = sample;
-    if (refs <= 0) {
-        if (result->milesMemory) {
-            AIL_mem_free_lock(result->data);
+    if (sample->refs <= 0) {
+        if (sample->milesMemory) {
+            AIL_mem_free_lock(sample->data);
         } else {
-            operator delete(result->data);
+            operator delete(sample->data);
         }
         for (unsigned i = 0; i < m_voices.size(); i++) {
             if (m_voices[i].sample == sample) {
@@ -456,13 +435,12 @@ Sample* SoundSystem::ReleaseSample(Sample* sample)
                 m_voices3D[j].sample = 0;
             }
         }
-        // ObjectList::Remove itself; the list by reference keeps its head in a register, as in the original.
-        // fakematch: 2026-12-25 (iteration 363, untagged until now): a second name for m_samples; without it 404 bytes instead of 402.
+        // fakematch: 2026-12-25 (iteration 363): a second name for m_samples; without it 404 bytes instead of 402. A member of List that finds and
+        // deletes an item, next to RemoveItem, gives the original's bytes too, but this would be its only user.
         List<Sample*>& samples = m_samples;
         List<Sample*>::Node* node = samples.Find(sample);
         if (node) {
-            delete node->data;
-            samples.Remove(node);
+            samples.DeleteNode(node);
         }
         result = 0;
     }
@@ -824,12 +802,10 @@ void SoundSystem::Update()
     // the original (m_view.m[3][i] here: 128 differing lines).
     m_view.position = m_position;
     InvertRigid(m_view);
-    // fakematch: 2026-12-24 (iteration 343): Remove stays a call here because its budget share is 151 (it needs 152): twelve accessor sites
-    // (Head, Next, Data, Count) follow (one more or less and it is expanded, or NegatedDot is not) and the two unbraced statements below take 2 nodes each.
     m_audible.RemoveAll();
     List<SoundSource*>::Node* node;
     for (node = m_sources3D.Head(); node; node = node->Next()) {
-        SoundSource* source = node->data;
+        SoundSource* source = node->Data();
         if (source->state == 1 || source->playing || source->culled) {
             m_audible.AddTail(source);
         }
@@ -851,10 +827,12 @@ void SoundSystem::Update()
             TRANSFORM_POINT();
             float distanceSq = position.x * position.x + position.z * position.z + position.y * position.y;
             if (distanceSq > source->farDistance * source->farDistance) {
-                if (!source->culled)
+                if (!source->culled) {
                     Stop3D(source);
-                if (source->loop)
+                }
+                if (source->loop) {
                     source->culled = 1;
+                }
                 source->state = 0;
             } else {
                 float oldMin = source->minDistance;
@@ -888,10 +866,7 @@ void SoundSystem::Update()
             float oldMin = source->minDistance;
             source->minDistance = source->baseMinDistance;
             source->maxDistance = source->baseMaxDistance;
-            // fakematch: 2026-12-25 (iteration 361, untagged until now): two doubles read once and summed z before y; position.Length() gives 2 differing bytes.
-            // The 2 bytes are not here: they are one operand order in InvertRigid above, so the doubles only move symbol numbers.
-            double y = position.y, z = position.z;
-            float distance = (float)sqrt(position.x * position.x + z * z + y * y) + 0.001f;
+            float distance = position.Length() + 0.001f;
             float nearDistance = source->nearDistance;
             if (distance > nearDistance) {
                 if (source->farDistance < distance) {

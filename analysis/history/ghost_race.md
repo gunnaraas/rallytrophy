@@ -6,3 +6,8 @@ Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the 
     Player* local = m_localPlayer;
     int split = local->splitsPassed;
 ```
+
+## GhostRace::UpdateStandings 0x48fb10 (2026-12-28, tag kept)
+
+A pointer or reference to `g_game->records` read first is what is needed; `record` is not. Direct use (54 lines), a local for `g_game` (14) and an
+inline accessor returning `&records` (472 bytes for 471) differ.

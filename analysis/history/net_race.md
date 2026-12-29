@@ -118,3 +118,7 @@ of its own reads it there) and `id` in the clock loop (11 forms without it: 42 t
 The dead clamp `if (tensOfMinutes > 9) tensOfMinutes = 9;` and the locals `tensOfMinutes` / `ones` are gone. The plain form is
 `tens = minutes / 10; minutes %= 10; tens %= 10;`, with `minutes` itself used as the ones digit. A third variable for the
 ones digit (`ones = minutes % 10`, or `ones = minutes` afterwards) is what recomputed the quotient.
+
+## NetRace 0x4831c0: `peer` and `id` (2026-12-28, tags kept)
+
+Six more forms without `peer` (8 to 150 lines) and three without `id` (50 lines; `delta` or `offset` reused for `half` changes nothing).

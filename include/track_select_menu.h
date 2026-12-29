@@ -52,6 +52,9 @@ public:
     std::string& GetRecordSpeed(int n, int m) { return rally[n - 1].recordSpeed[m - 1]; }
     std::string& GetRecordTopSpeed(int n, int m) { return rally[n - 1].recordTopSpeed[m - 1]; }
     int GetRecordCarModel(int n, int m) { return rally[n - 1].recordCarModel[m - 1]; }
+    // The chosen rally and stage (from 0), read by Game after Open; the counterpart of CarSelectMenu::SelectedCar.
+    int SelectedRally() { return curRally; }
+    int SelectedStage() { return curStage; }
     int Open(Game* game, int mode); // 0x443700
     int Run();                         // 0x443790
     void DrawDetails();                // 0x444c40

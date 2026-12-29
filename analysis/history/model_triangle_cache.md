@@ -131,3 +131,9 @@ Moved from the source on 2026-12-25 (iteration 358).
         for (unsigned j = (mesh = meshes.At(i), 0); j < mesh->chunks.size(); j++) {
 #endif
 ```
+
+## ModelObject::UpdateBounds 0x4a6e50, ModelObject::Draw 0x4a7170 (2026-12-28, tags kept)
+
+- UpdateBounds: `treeBounds.flags |= 3` differs only in the address (6 lines); a helper with a `SceneBounds&` for the flags 74 lines, for the
+  whole sphere block 87.
+- Draw: all 24 orders of the four statements in both loops at once; the best two leave 2 lines, each exact in one of the loops.
