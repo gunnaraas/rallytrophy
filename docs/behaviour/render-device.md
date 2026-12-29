@@ -143,6 +143,7 @@ Indices are 16-bit, always triangle lists. Meshes share buffers of up to 65 000 
 - The car's shadow ([parallel_shadow.cpp](../../src/parallel_shadow.cpp)) is a picture of the car seen from the light, drawn with `SetOrtho` into a texture; without render targets the **processor** draws it into an
   image. The triangles of the road below are then drawn once more, 0.005 m above the ground, with that texture.
 - The reflection is a cube map of 128 pixels. After the first pictures three of the six faces are renewed per picture, the even ones and the odd ones in turn (`car_environment_map.cpp`).
+  Each face is a view of 90 degrees from the middle of the car's box, from 0.5 to 50 m, along the axes of the camera. It shows the sky and the stage, not the other cars.
 
 ## Effect files
 

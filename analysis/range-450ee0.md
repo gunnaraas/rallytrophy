@@ -84,8 +84,7 @@ Both use `BinkVideo` (0xac bytes; rallytrophy.h: ctor 0x4097a0 `(name, RenderDev
 Decompile: one worker, 2 functions; 0x4526e0 first for the font/overlay field usage (Game+0x1390c0 / 0x1390c4 are two `Font` objects, `Game+0x1390c4` the larger one).
 
 `ShowCountryVideo` (`0x4526e0`) now matches exactly at 1,040 bytes / 78
-relocations. See [`docs/analysis/country-video-caption-order.md`](../docs/analysis/country-video-caption-order.md)
-for the coordinate-store scheduling probe.
+relocations. The comments at the function in `src/front_end_videos.cpp` explain the store of the caption coordinate.
 
 ## 4. F4: Car visuals and model loaders, 0x452b20 - 0x4563df
 

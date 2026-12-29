@@ -14,6 +14,9 @@ These formats are not the game's own. The program hands the files to libraries; 
 - Extra RIFF chunks (LIST, acid, bext, elmo, minf, ovwf, regn, umid) are tags of the sound editor. No code reads them.
 - Shaders go unread into the renderer DLL (device/bbdx8.dll, `LoadFileData`). 24 files belong to 64 slots (`g_shaderFiles`); the list of names is in
   winmain.cpp, around the calls of `LoadShaderFile`. The grammar is Direct3D's.
+- Who plays which film: `bugbear`, `JoWooD`, `intro` at the start ([winmain.cpp](../../src/winmain.cpp)); one of `menu1` to `menu11` at random behind the menus ([game.cpp](../../src/game.cpp));
+  `country1` to `country5` before a rally and `victory` after the last one ([front_end_videos.cpp](../../src/front_end_videos.cpp), [career.md](../behaviour/career.md)); `credits` ([credits.cpp](../../src/credits.cpp)).
+  `menu.bik` is not opened by name anywhere in the source.
 - The picture data in `.bik` and the meaning of the shader text are **not described here**: they are outside our source.
 
 ## Speech files

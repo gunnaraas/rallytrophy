@@ -32,6 +32,20 @@ archives. No function of the game writes one. Reader: `tools/formats/bzf.py`.
 | 0x09 | u32 | storedSize | size of the payload in the archive, **with** the signature |
 | 0x0d | char[0x28] | name | ends with NUL, the rest is NUL; at most 39 characters; compared without case |
 
+## Shipped archives
+
+Below `Data/`, version 1.00. Case as in the file names.
+
+| Archives | Contents |
+|---|---|
+| `language`, `menu`, `settings`, `shaders`, `soundfx`, `speech` | texts; menu pictures and layouts; settings; effect files; sounds; co-driver |
+| `Cars/car_1` to `car_22` | models, textures, sounds and settings of one car |
+| `Drivers/driver1`, `driver2` | models and textures of the driver and co-driver |
+| `Global/dynamics`, `effects`, `flares`, `fonts`, `overlay`, `surfacesounds`, `weather` | tyre dynamics; the rest as the names say |
+| `Tracks/track1` to `track5`, each with `data`, `models`, `textures` | the stages of one country |
+
+Music and films are loose files ([media.md](media.md)).
+
 ## XOR
 
 `plain[i] = stored[i] ^ key[i % 256]`, where `i` counts from the first byte of the **block** (the directory, or one payload), not of the file. The key

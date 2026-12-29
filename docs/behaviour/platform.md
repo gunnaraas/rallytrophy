@@ -23,7 +23,8 @@ are accepted. The three Nordic letters are on fixed key codes, whatever the keyb
 
 Default keys: arrows steer, throttle and brake; Space handbrake; Z, A gears; C camera; R reset; Esc pause; left Ctrl reverse; M mirror; N name tags; G gauges.
 
-- Axis range: ±1000 in the code, replaced by `data/settings/input.ini` (±100 in the 1.01 patch). Also there: exponents, forced digital steering.
+- Axis range: with `OverrideRanges` = 0 the device is asked for the range of each axis (`DIPROP_RANGE`). With 1, or if the device does not answer, the range for the type of the axis is used
+  (`GetAxisRange` in [controller_input.cpp](../../src/controller_input.cpp)): ±1000 in the code, replaced by `data/settings/input.ini` (±100 in the 1.01 patch). Also there: exponents, forced digital steering.
 - `ControllerInput::Poll`: `value = sign(x) * |x|^exponent`, x from -1 to 1.
 - The following is in [car_input.cpp](../../src/car_input.cpp).
 - Buttons are turned into pedals by ramps, per second: throttle +4 / -10, brake 5 / 5, handbrake 2 / 5. The steering ramp is in the physics.

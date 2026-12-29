@@ -1,6 +1,7 @@
 # PROGRESS log archive
 
 Log entries moved out of `analysis/PROGRESS.md`, newest first, verbatim.
+Many pages in `docs/analysis` that the entries name no longer exist: what still holds is in `docs/behaviour`, `docs/formats` and the remaining pages, the rest is in the git history.
 
 - 2026-11-04 (Claude, agent wave 3; NOTES "Agent wave 3"): seven agents on 15 functions. MATCH: 0x487b50 `RaceMode::FUN_00487b50` (char buffer[4] + load order + sx/sy form). Merged partials (norm): 0x411600 2740->301 (two rounds), 0x40a850 622->352, 0x433bc0 405->372, 0x433220 697->654, 0x44deb0 227->208. Not merged: 0x4831c0 (fitted union pad only; saved in analysis/scratches/wave-2026-11-04/best_4831c0_msgpool.cpp), 0x48d7f0/0x48a070/0x48a920/0x48b080 (slot order; the original has extra real dwords the source lacks), 0x401cf0, 0x44d6a0 (`char number[4]` matches the frame but would overflow _itoa; left at [10]), 0x41ef60 (pending).
 - 2026-11-04 (Claude, wave 2 follow-up): 0x495a60 `T_56b0b4::Init` MATCHED (`char number[32]` at function scope: the resize temp then sits above it at esp+0x60). 20-round permuter pass over the 57 inst-delta-0 functions finished: 0 new matches (the only MATCH it printed was 0x495a60, already matched by source before the pass reached it). Register/scheduling-only near misses remain immune to statement permutation; see NOTES wave 3 for the slot-map method instead.
