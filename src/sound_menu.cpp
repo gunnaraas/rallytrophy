@@ -28,6 +28,7 @@
 #include "hit_rects.h"
 #include "config_type.h"
 #include "mouse_cursor.h"
+#include "debug_log.h"
 ConfigKey g_soundMenuKeys[34] = {   // 0x4fa330
     { "EngineText_UpperLeft", CONFIG_VECTOR2 },
     { "EngineText_LowerRight", CONFIG_VECTOR2 },
@@ -91,15 +92,18 @@ static const float kToggleWidth = 400.0f;   // 0x004e1a74
 static const float SMA_SetupBackY = 610.0f;  // 0x4e1a78
 void SoundMenu::Setup(Game* game)
 {
+    DEBUG_LOG("trying to load soundmenu resources");
     if (m_state) {
+        DEBUG_LOG("resources already available!");
         return;
     }
+    DEBUG_LOG("Loading Soundmenu resources");
     float xs = g_renderDevice->GetWidth() * 0.0009765625f;
     float ys = g_renderDevice->GetHeight() * 0.0013020834f;
-    head.text = GetText(0x5b);
-    head.x = xs * 32.0f;
-    head.y = ys * 16.0f;
-    head.unk20 = -1;
+    title = GetText(0x5b);
+    titleX = xs * 32.0f;
+    titleY = ys * 16.0f;
+    unk88 = -1;
     items[0].text = GetText(0x5c);
     items[1].text = GetText(0x5d);
     items[2].text = GetText(0x5e);
@@ -119,6 +123,7 @@ void SoundMenu::Setup(Game* game)
     Begin(game);
     items[6].y = SMA_SetupBackY * ys;
     LoadLayout();
+    DEBUG_LOG("Soundmenu resources loaded");
 }
 
 // FUNCTION: RALLYTROPHY 0x451430
@@ -318,6 +323,7 @@ int SoundMenu::Frame()
 // Reads the hit rectangles from data/extras/soundmenu.ini: the seven rows and the two arrows of the first row.
 void SoundMenu::LoadLayout()
 {
+    DEBUG_LOG("Starting soundmenu selection");
     Config config;
     UIRect* rect;
     config.Define(g_soundMenuKeys, 0x22);

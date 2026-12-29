@@ -23,6 +23,7 @@
 #include "hud_prims.h"
 #include "game.h"
 #include "config_type.h"
+#include "debug_log.h"
 
 
 // ---- Data of the unit, in the order of the original (0x4f9ca8..0x4fa010) ----
@@ -307,6 +308,7 @@ void ServiceMenu::Setup(Game* game)
     path += "/textures/infomap.tga";
     infoMap.texture = new Texture(path.c_str(), 0x841, 1);
     infoMap.texture->Upload(g_renderDevice);
+    DEBUG_LOG("firstindex: %i", stage);
     for (int i = 0; i < stageCount; i++) {
         path = base;
         path += "/textures/RTMStage";
@@ -315,6 +317,7 @@ void ServiceMenu::Setup(Game* game)
         path += ".tga";
         stageSprites[i].texture = new Texture(path.c_str(), 0x841, 1);
         stageSprites[i].texture->Upload(g_renderDevice);
+        DEBUG_LOG("loaded image: %s", path.c_str());
     }
 }
 

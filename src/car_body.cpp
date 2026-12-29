@@ -16,6 +16,7 @@
 // 0x41d7d0: body-vs-body collision (triangle model against triangle model). Types: include/triangle_projection.h.
 #include "triangle_projection.h"
 #include "col_model.h"
+#include "debug_log.h"
 
 // Compiler-generated $E initialiser and atexit registration of this global.
 HashMap g_edgePairs;  // 0x508510
@@ -497,6 +498,7 @@ void CarBody::SetCollision(ModelObject* part)
 {
     depth = part->ownBounds.min.y;
     attach = new ColHolder(part, 0);
+    DEBUG_LOG("groundlevel: %f", depth);
 }
 
 // FUNCTION: RALLYTROPHY 0x41c990

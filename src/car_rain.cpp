@@ -11,6 +11,7 @@
 #include <string.h>
 
 #include "float_to_int.h"
+#include "debug_log.h"
 
 // The size step (0x4e1f60, 0.055 / 1024) lies behind the vtable, among the literals: no named constant.
 static const float kDropPeriod = 0.25f;       // 0x4e1f38: seconds a drop takes to run its course
@@ -136,6 +137,7 @@ void CarRain::Init(RainScene* scene)
         ModelObject* obj = scene->objects[i];
         if (obj->type == 1) {
             const char* name = obj->name.c_str();
+            DEBUG_LOG("obj name: %s", name);
             if (stricmp(name, "rain_body") == 0) {
                 body = obj->meshes.At(0);
                 memcpy(&savedBody, &obj->local, sizeof(savedBody));

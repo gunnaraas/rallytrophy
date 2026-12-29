@@ -25,6 +25,7 @@
 #include <vector>
 #include "mouse_cursor.h"
 #include "input_state.h"
+#include "debug_log.h"
 
 // `text = GetText(id)` has the original's calls (the first four _Eos out of line, the last three inline) with six inline calls after
 // the last text: the two Sprite::SetColor, the two TrackSelectMenu accessors and these two (inferred, the names are ours).
@@ -177,6 +178,7 @@ int HighScoreMenu::Frame()
     int done = 0;
     std::string str;
     char buf[32];
+    DEBUG_LOG("loadmenu");
     g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 0);
     g_renderDevice->SetDepthFunc(DEPTH_ALWAYS);
     float s = g_renderDevice->GetWidth() * 0.0009765625f;

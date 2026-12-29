@@ -21,6 +21,7 @@
 #include "car.h"
 #include "game.h"
 #include "bink_video.h"
+#include "debug_log.h"
 
 // 0x5089b0: vector of credit lines (allocator byte, start, finish, end of storage)
 // RunCredits is exact with g_creditLines.resize(0) when the input is cleared by an inline function (ClearInput, inferred):
@@ -190,6 +191,7 @@ void AddCreditLine()
         line->text = new char[g_creditTextLength + 1];
         memcpy(line->text, g_creditText, g_creditTextLength);
         line->text[g_creditTextLength] = 0;
+        DEBUG_LOG("[%i] %s", g_creditTextLength, line->text);
     }
     for (int i = 0; i < g_creditFlagCount; i++) {
         switch (g_creditFlags[i]) {

@@ -76,3 +76,12 @@ struct DefStr : XStringRep {               // std::string(const char*) as the or
 };
 #endif
 ```
+
+## Log statements of the 1.00 build (2026-12-28)
+
+1.00 calls its log at these places (tools/v100log.py; place and arguments read from its code); 1.01 emits nothing for them:
+
+- 0x4b99c0: "GetDeformationData: %i vertices"
+- 0x4b9a60: "Model::SetDeformationData() failed because vertex counts differ"
+
+Load 0x4b9a60: 1.00 returns early when the counts differ, with the log.

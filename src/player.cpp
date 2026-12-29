@@ -20,6 +20,7 @@
 #include "track_select_menu.h"
 #include "game.h"
 #include "config_type.h"
+#include "debug_log.h"
 
 // 0x491c10 (cdecl): derive the interpolation slopes between two samples.
 void BuildSampleSlopes(SampleBuffer* buffer, PlayerSample* from, PlayerSample* to, int copyFrom);
@@ -121,6 +122,7 @@ Player::Player(int a, int remote)
     } else {
         kind = 0;
     }
+    DEBUG_LOG("pl type: %i", kind);
 }
 
 // FUNCTION: RALLYTROPHY 0x490ae0
@@ -157,6 +159,7 @@ Player::Player(PlayerKind tag, int index)
     local = 0;
     kind = 3;
     aiTable = new float[50];
+    DEBUG_LOG("Create cpu driver");
     g_cpuIniPath[0x11] = '0' + index / 10;
     g_cpuIniPath[0x12] = '0' + index % 10;
     Config config;
@@ -403,6 +406,7 @@ void Player::ResetRallyProgress()
 // FUNCTION: RALLYTROPHY 0x491410
 void Player::ClearChampionship()
 {
+    DEBUG_LOG("player::ResetChampionship()");
     points = 0;
     rank = 0;
     savedPoints = 0;
@@ -412,6 +416,7 @@ void Player::ClearChampionship()
 // FUNCTION: RALLYTROPHY 0x491430
 void Player::RestoreChampionship()
 {
+    DEBUG_LOG("restore championship: rank/points %i/%i", savedRank, savedPoints);
     rank = savedRank;
     points = savedPoints;
 }
@@ -419,6 +424,7 @@ void Player::RestoreChampionship()
 // FUNCTION: RALLYTROPHY 0x491450
 void Player::SaveChampionship()
 {
+    DEBUG_LOG("backup championship: rank/points %i/%i", rank, points);
     savedRank = rank;
     savedPoints = points;
 }
@@ -447,9 +453,11 @@ int Player::HandleMessage(const void* data, int size)
     case 0:
         splitTimes[0]++;
         QueueSample(p);
+        DEBUG_LOG("-RTNET_PCMD_KEYFRAME: id/time [%i / %i]", id, ((const MsgCarState*)p)->state.time);
         return offsetof(MsgCarState, fixType);
     case 1: {
         const MsgCarFix* msg = (const MsgCarFix*)p;
+        DEBUG_LOG("-RTNET_PCMD_DAMAGEFRAME: %i / %i", id, msg->fix.value[0]);
         Lock();
         if (msg->fix.value[0] > samples.newestFix.value[0]) {
             samples.newestFix = msg->fix;
@@ -461,6 +469,7 @@ int Player::HandleMessage(const void* data, int size)
     case 2: {
         const MsgSplit* msg = (const MsgSplit*)p;
         Lock();
+        DEBUG_LOG("-RTNET_PCMD_CHECKPOINT %i %i", id, msg->split);
         float distance = msg->maxSpeed;
         splitTimes[1 + msg->split] = msg->time;
         splitsPassed = msg->split + 1;
@@ -487,11 +496,13 @@ int Player::HandleMessage(const void* data, int size)
     }
     case 3:
         Lock();
+        DEBUG_LOG("-RTNET_PCMD_SETUP %i", id);
         memcpy(setupMessage, data, sizeof(setupMessage));
         setupReceived = 1;
         Unlock();
         return 8;
     case 4:
+        DEBUG_LOG("-RTNET_PCMD_PROGRESS %i: %i", id, p[2]);
         loadProgress = p[2];
         length = 3;
         break;

@@ -59,6 +59,7 @@
 #include "fpu_control.h"
 #include "game_options.h"
 #include "stage_base.h"
+#include "debug_log.h"
 // The Stage module (0x40c280..0x411110) is one translation unit: its pieces (0x40c830.., 0x40eb80, 0x410380..0x4110c0) surround
 // Stage::Stage, Stage::~Stage, Stage::FillCells and Stage::LoadEffect in address order, and the loading-bar LoadSpan globals
 // 0x508460..0x508494 (dynamically initialised by the _$E stubs 0x40c790..0x40c990, 7 objects) are read only from Stage::Stage and
@@ -1088,6 +1089,7 @@ void Stage::LoadEffect(MeshChunk* mesh)
             mesh->animator = new TexScroller(mesh, sx, sy, vx, vy);
         } else if (kind == 6) {
             if (st.lakeLoaded == 0) {
+                DEBUG_LOG("loading lake textures");
                 st.lakeLoaded = 1;
                 int len = strlen(g_waterLoopPath);
                 Texture** slot = st.lakeFrames;

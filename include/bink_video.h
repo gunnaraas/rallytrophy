@@ -12,11 +12,11 @@ struct BinkHandle {
     int frameNum;    // 0x0c
 };
 
-// What BinkGetSummary fills in (0x7c bytes). Only the size of the video is read.
+// What BinkGetSummary fills in (0x7c bytes). Only the size of the video is used; three counters go to the log.
 struct BinkSummary {
     int width;       // 0x00
     int height;      // 0x04
-    int unk08[29];   // 0x08: counters and timings
+    int unk08[29];   // 0x08: counters and timings; [10] sound skips, [25] total I/O memory, [26] highest I/O memory used
 };
 
 class RenderDevice;

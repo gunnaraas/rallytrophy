@@ -4,6 +4,9 @@
 #include "net_session.h"
 #include "rallytrophy.h"
 #include "dplay8.h"
+#include "debug_log.h"
+
+const char* DXErrorString(HRESULT hr);  // 0x49e390 in the 1.00 build
 
 // DPN_PLAYER_INFO.
 struct PlayerInfo {
@@ -284,8 +287,11 @@ HRESULT NetSession::Initialize()
     ProviderCaps providerCaps;
     providerCaps.size = sizeof(providerCaps);
     peer->GetSPCaps(&g_serviceProvider, &providerCaps, 0);
+    DEBUG_LOG("num threads: %i", providerCaps.threads);
+    DEBUG_LOG("sysbuf size: %i", providerCaps.systemBufferSize);
     providerCaps.systemBufferSize = 0;
-    peer->SetSPCaps(&g_serviceProvider, &providerCaps, 0);
+    hr = peer->SetSPCaps(&g_serviceProvider, &providerCaps, 0);
+    DEBUG_LOG("setcaps: %s", DXErrorString(hr));
     return 0;
 }
 
@@ -327,6 +333,7 @@ void NetSession::ParseCommandLine()
                 if (!m_port) {
                     m_port = 0x7274;
                 }
+                DEBUG_LOG("connecting to: %s  (%i)", g_connectArgument, m_port);
                 i++;
                 connect = 1;
             }
@@ -347,6 +354,7 @@ void NetSession::ParseCommandLine()
             if (!m_port) {
                 m_port = 0x7274;
             }
+            DEBUG_LOG("host at: %i", m_port);
             break;
         case 3:
             if (hasArg) {
@@ -413,6 +421,9 @@ void NetSession::ParseCommandLine()
 int NetSession::FindCommand(const char* name)
 {
     int i;
+    if (name) {
+        DEBUG_LOG(name);
+    }
     for (i = 0; i < 8; i++) {
         if (stricmp(g_commandNames[i], name) == 0) {
             break;
@@ -559,6 +570,8 @@ HRESULT NetSession::OnPeerMessage(DWORD type, void* message)
         m_asyncOperation = 0;
         if (hr >= 0) {
             m_joined = 1;
+        } else {
+            DEBUG_LOG("Connect failed");
         }
         m_result = hr;
         break;
@@ -654,6 +667,7 @@ HRESULT NetSession::Start()
     m_rallyInfo[1] = g_rallyTable[m_rally].info[1];
     m_rallyInfo[2] = g_rallyTable[m_rally].info[2];
     m_rallyInfo[3] = g_rallyTable[m_rally].info[3];
+    DEBUG_LOG("Connecting");
     PlayerInfo info;
     LobbyConnectSettings ls;
     SessionSettings ss;
@@ -665,33 +679,42 @@ HRESULT NetSession::Start()
     deviceAddress = 0;
     HRESULT hr = CoCreateInstance(CLSID_DirectPlay8Address, 0, 1, IID_IDirectPlay8Address, (void**)&deviceAddress);
     if (hr < 0) {
+        DEBUG_LOG("Failed to create device address: %s", DXErrorString(hr));
         return hr;
     }
     hr = deviceAddress->SetSP(&g_serviceProvider);
     if (hr < 0) {
+        DEBUG_LOG("Failed to set service provider: %s", DXErrorString(hr));
         return hr;
     }
     if (host && m_port) {
+        DEBUG_LOG("create host port");
         hr = deviceAddress->AddComponent(L"port", &m_port, 4, 2);
         if (hr < 0) {
+            DEBUG_LOG("Failed to set port: %s", DXErrorString(hr));
             return hr;
         }
     } else {
+        DEBUG_LOG("create host address");
         hr = CoCreateInstance(CLSID_DirectPlay8Address, 0, 1, IID_IDirectPlay8Address, (void**)&hostAddress);
         if (hr < 0) {
+            DEBUG_LOG("Failed to create host address: %s", DXErrorString(hr));
             return hr;
         }
         hr = hostAddress->SetSP(&g_serviceProvider);
         if (hr < 0) {
+            DEBUG_LOG("Failed to set service provider: %s", DXErrorString(hr));
             return hr;
         }
         hr = hostAddress->AddComponent(L"hostname", m_hostName, (wcslen(m_hostName) + 1) * 2, 1);
         if (hr < 0) {
+            DEBUG_LOG("Failed to set ip address: %s", DXErrorString(hr));
             return hr;
         }
         if (m_port) {
             hr = hostAddress->AddComponent(L"port", &m_port, 4, 2);
             if (hr < 0) {
+                DEBUG_LOG("Failed to set port: %s", DXErrorString(hr));
                 return hr;
             }
         }
@@ -726,26 +749,55 @@ HRESULT NetSession::Start()
     }
     m_connected = 1;
     if (m_host) {
+        DEBUG_LOG("Hosting...");
         ls.session.flags |= 4;
         m_race->m_host = m_host;
         hr = m_peer->Host(&ls.session, ls.deviceAddresses, ls.deviceAddressCount, 0, 0, 0, 0);
         m_result = hr;
         if (hr < 0) {
+            DEBUG_LOG("failed");
             return hr;
         }
+        DEBUG_LOG("hosting ok");
         m_joined = 1;
     } else {
+        DEBUG_LOG("Connecting host...");
         hr = m_peer->Connect(&ls.session, ls.hostAddress, *ls.deviceAddresses, 0, 0, &g_connectVersion, 4, 0, 0,
                              &m_asyncOperation, 0);
+        DEBUG_LOG("connect hr: %s", DXErrorString(hr));
         m_result = hr;
         if (hr < 0) {
+            switch (hr) {
+            case 0x80158320: DEBUG_LOG("invalid device address"); break;
+            case 0x80158300: DEBUG_LOG("invalid application"); break;
+            case 0x80158260: DEBUG_LOG("host rejected connection"); break;
+            case 0x80158340: DEBUG_LOG("invalid flags"); break;
+            case 0x80158380: DEBUG_LOG("invalid instance"); break;
+            case 0x80158370: DEBUG_LOG("invalid host address"); break;
+            case 0x80158390: DEBUG_LOG("invalid interface"); break;
+            case 0x80158480: DEBUG_LOG("no connection"); break;
+            case 0x80158410: DEBUG_LOG("invalid password"); break;
+            case 0x80158530: DEBUG_LOG("not host"); break;
+            case 0x80158610: DEBUG_LOG("session full"); break;
+            case 0x15800e: DEBUG_LOG("pending..."); break;
+            default:
+                DEBUG_LOG(DXErrorString(hr));
+                DEBUG_LOG("unknown error code %x", hr);
+                DEBUG_LOG("nothost %x", 0x80158530);
+                DEBUG_LOG("invalid flags %x", 0x80158340);
+            }
             if (hr == 0x15800e) {
+                DEBUG_LOG("Pending");
                 hr = 0;
             }
             return hr;
         }
+        if (hr == 0x15800e) {
+            DEBUG_LOG("Pending");
+        }
         result = 0;
     }
+    DEBUG_LOG("Connection OK.");
     if (hostAddress) {
         hostAddress->Release();
         hostAddress = 0;
@@ -755,6 +807,7 @@ HRESULT NetSession::Start()
         deviceAddress = 0;
     }
     delete[] ls.deviceAddresses;
+    DEBUG_LOG("ConnectResult: %s", DXErrorString(result));
     return result;
 }
 
@@ -782,6 +835,7 @@ int NetSession::GetStatus()
 void NetSession::HostSendSettings()
 {
     if (m_host) {
+        DEBUG_LOG("update session settings");
         SessionDesc desc;
         SessionSettings settings;
         memset(&desc, 0, sizeof(desc));
@@ -798,7 +852,8 @@ void NetSession::HostSendSettings()
         desc.applicationData = &settings;
         desc.applicationDataSize = sizeof(settings);
         if (m_peer) {
-            m_peer->SetApplicationDesc(&desc, 0);
+            HRESULT hr = m_peer->SetApplicationDesc(&desc, 0);
+            DEBUG_LOG("hr: %s", DXErrorString(hr));
         }
         SettingsMessage message;
         BufferDesc buffer;

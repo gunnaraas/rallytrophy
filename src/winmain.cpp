@@ -20,6 +20,7 @@
 #include "game.h"
 #include "bink_video.h"
 #include "fpu_control.h"
+#include "debug_log.h"
 
 struct AdapterEntry { // 0x14 bytes; array at g_adapterEntries
     RenderDevice* adapter; // 0x0
@@ -191,18 +192,25 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR commandLine
             g_race.relayRace = 1;
         }
     }
+    DEBUG_LOG("load icon");
     g_appIcon = LoadIconA(instance, MAKEINTRESOURCE(0x66));
+    DEBUG_LOG("munge");
     SaveFpuControlWord();
+    DEBUG_LOG("ok");
 
     try {
         try {
             remove("data/highscores/sessionscores.hs");
+            DEBUG_LOG("init translator");
             LoadLanguageList();
+            DEBUG_LOG("load settings");
             LoadSettingsFile("data/device.cfg");
+            DEBUG_LOG("load options");
             LoadProgressFile("data/options.cfg");
             if (!g_setupOnly && !(g_productKeyBlob[0] & 1) && !PromptProductKey(instance)) {
                 return -1;
             }
+            DEBUG_LOG("config");
             int result = RunSetup(instance);
             if (g_setupOnly) {
                 if (result == 1) {
@@ -212,6 +220,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR commandLine
                 MessageBoxA(NULL, "No suitable 3d-devices found", "ERROR", MB_ICONHAND);
             } else if (result == 1 && g_renderPluginLoader->SelectDevice(g_adapterEntries[g_selectedAdapter].adapter) && OpenWindowAndCreateSubsystems(instance)) {
                 if (g_progressInvalid) {
+                    DEBUG_LOG("set default options");
                     AutoDetectDetail();
                 }
                 SaveSettingsFile("data/device.cfg", 1);
@@ -271,6 +280,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR commandLine
         MessageBoxA(NULL, e.what(), "ERROR", MB_ICONHAND);
     }
     ShutdownSubsystems();
+    DEBUG_LOG("game exit ok!\n");
     CoUninitialize();
     if (g_commandLine) {
         delete g_commandLine;
@@ -797,6 +807,7 @@ bool OpenWindowAndCreateSubsystems(HINSTANCE instance)
     LoadLanguageTexts(g_settings.language);
     g_controllerInput = new ControllerInput(g_gameWindow, 1);
     g_netSession = new NetSession();
+    DEBUG_LOG("Creating connection");
     g_netSession->EmptyStub();
     return true;
 }
@@ -836,10 +847,12 @@ void ShutdownSubsystems(void)
         delete g_controllerInput;
     }
     g_controllerInput = 0;
+    DEBUG_LOG("input closed");
     if (g_soundSystem) {
         delete g_soundSystem;
     }
     g_soundSystem = 0;
+    DEBUG_LOG("audio closed");
     if (g_renderDevice) {
         g_renderDevice->Release();
         g_renderDevice = 0;
@@ -856,6 +869,7 @@ void ShutdownSubsystems(void)
         delete g_netSession;
     }
     g_netSession = 0;
+    DEBUG_LOG("net closed");
     FreeLanguageTexts();
     FreeArchiveCaches();
     GetFpuControlWord();
@@ -943,7 +957,7 @@ void RunGameFlow(const char* commandLine)
 }
 
 // FUNCTION: RALLYTROPHY 0x4a3e40
-// Plays the JoWooD logo video (same loop as PlayBugbearLogo, plus unused cycle counts).
+// Plays the JoWooD logo video (same loop as PlayBugbearLogo, plus the drawing time for the log).
 void PlayJoWooDLogo(void)
 {
     BinkVideo* video = new BinkVideo("data/video/jowood.bik", g_renderDevice, 1);
@@ -965,15 +979,17 @@ void PlayJoWooDLogo(void)
         case -1:
             done = 1;
             break;
-        case 1:
-            Timer::GetCycles();
+        case 1: {
+            int start = (int)Timer::GetCycles();
             if (g_renderDevice->m_active && g_renderDevice->BeginScene()) {
                 video->Render(g_renderDevice);
                 g_renderDevice->EndScene();
                 g_renderDevice->Present();
             }
-            Timer::GetCycles();
+            int time = (int)Timer::GetCycles() - start;
+            DEBUG_LOG("update dt: %i", time);
             break;
+        }
         default:
             LimitFrameRate(500);
             break;
@@ -1124,6 +1140,7 @@ void LoadSettingsFile(const char* name)
             file.Read(&g_settings, sizeof(Settings));
             if (g_settings.magic == SETTINGS_MAGIC) {
                 valid = true;
+                DEBUG_LOG("lang: %i", g_settings.language);
             }
         }
     }

@@ -104,3 +104,17 @@ Moved unchanged from the comment above the function.
 
 Ten more plain forms of the plug-in loader's delete (in, outside and without the test, local before or inside it, store first, the
 renderer's store outside its test): all hold the pointer in esi. 1.00 has none of this block.
+
+## Log statements of the 1.00 build (2026-12-28)
+
+1.00 calls its log at these places (tools/v100log.py; place and arguments read from its code); 1.01 emits nothing for them:
+
+- 0x4a1b40: "load icon", "munge", "ok", "init translator", "load settings", "load options", "config", "set default options", "game exit ok!\n"
+- 0x4a3390: "Creating connection"
+- 0x4a3a00: "input closed", "audio closed", "net closed"
+- 0x4a3e40: "update dt: %i"
+- 0x4a4440: "lang: %i"
+
+WinMain 0x4a1b40: 1.00 inlines the setup dialog and the settings file. "init translator", "config", "set default options" and "load icon" stand in front of the call they
+announce; the order is 1.00's. LoadSettingsFile 0x4a4440: "lang: %i" after the test of the magic number (1.00 0x49b093). PlayJoWooDLogo 0x4a3e40: the two GetCycles
+calls are the measured drawing time of the log. ShutdownSubsystems 0x4a3a00 with its logs: `delete g_renderPluginLoader` still gives 3 bytes, the tag stays.

@@ -137,3 +137,14 @@ Moved from the source on 2026-12-25 (iteration 358).
 - UpdateBounds: `treeBounds.flags |= 3` differs only in the address (6 lines); a helper with a `SceneBounds&` for the flags 74 lines, for the
   whole sphere block 87.
 - Draw: all 24 orders of the four statements in both loops at once; the best two leave 2 lines, each exact in one of the loops.
+
+## Log statements of the 1.00 build (2026-12-28)
+
+1.00 calls its log at these places (tools/v100log.py; place and arguments read from its code); 1.01 emits nothing for them:
+
+- 0x4a7920: "indices: %i %i %i", "locations: %f %f %f   %f %f %f   %f %f %f"
+
+CheckTriangles 0x4a7920: the third argument p0.x is the original's own slip. UpdateBounds 0x4a6e50 has none: 1.00 logs "%s: has no ha box" and "%s: not static sub mesh" with
+child->name.c_str(). With both 620 bytes instead of 642, 520 differ: `treeBounds = ownBounds` gets 1304 / 8 = 163 nodes and its third Vec3 needs 171, that is 684 nodes in the
+function instead of 652. Tried: no reference, `*=`, SetSphere, no block, a square root by hand (638 bytes, 119 differ), `+=` by component (618, 124),
+half by component (650, 142), braces and `!= 0` everywhere (676 nodes). A dummy call with 40 more arguments is exact, so only the size is missing.

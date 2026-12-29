@@ -9,6 +9,7 @@
 #include "rallytrophy.h"
 #include "drivetrain.h"
 #include <math.h>
+#include "debug_log.h"
 
 static const float kThrottleRise = 4.0f;   // 0x004e1bac
 static const float kThrottleFall = 10.0f;   // 0x004e1bb0
@@ -66,9 +67,11 @@ CarInput::~CarInput()
     if (slowRumbleEffect) {
         slowRumbleEffect->Stop();
     }
+    DEBUG_LOG("deinit inputdevice");
     if (g_controllerInput) {
         g_controllerInput->Unacquire();
     }
+    DEBUG_LOG("deinit ok");
     if (device) {
         delete device;
     }

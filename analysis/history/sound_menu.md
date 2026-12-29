@@ -21,3 +21,14 @@ Setup, the row loop:
         y += step;
     }
 ```
+
+## Log statements of the 1.00 build (2026-12-28)
+
+1.00 calls its log at these places (tools/v100log.py; place and arguments read from its code); 1.01 emits nothing for them:
+
+- 0x451040: "trying to load soundmenu resources", "resources already available!", "Loading Soundmenu resources", "Soundmenu resources loaded"
+- 0x451c10: "Starting soundmenu selection"
+
+Setup 0x451040: the four logs gave 999 bytes instead of 998, 220 differ, while the title was a MenuLabel. With the title as a string and single members, as in
+GraphicsMenu, MenuManager and RaceOptionsMenu, exact with and without logs. That adds members to menu_screen.h. SetupDlgProc (winmain.cpp) with all its file's logs
+then failed (1973 bytes); the two unused words of these titles are one array `unk30[2]` / `unk78[2]` in all four classes, as one class had it already.

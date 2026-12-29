@@ -24,6 +24,7 @@
 #include "x87_cross.h"
 #include "x87_xform.h"
 #include "game_options.h"
+#include "debug_log.h"
 
 // ---- W3 helpers ----
 // The constants of this file, in the order of the original's .rdata (0x4e1c1c..0x4e1c2c).
@@ -1016,6 +1017,7 @@ void Car::UpdateWheelContact()
             // sibling Car::SetState (0x4658a0).
             if (!nearbyQuery.ContactList(radius + 0.01f, &world, &hitNormal[i], &contactPoint[i], &contactNormal[i], &wheelSurface[i])) {
                 active = 0;
+                DEBUG_LOG("false contact");
             } else {
                 Stage* st = this->stage;
                 int tyre = st->scene.dynamics[wheelSurface[i]];

@@ -193,3 +193,9 @@ void CarRain::SetBounds(CarBodyObject* body, CarBodyObject* trunk, CarBodyObject
         AddRev(&v->position, right * h);
         AddRev(&v->position, right * h);
 ```
+
+## Log statements of the 1.00 build (2026-12-28)
+
+1.00 calls its log at these places (tools/v100log.py; place and arguments read from its code); 1.01 emits nothing for them:
+
+- 0x46dd80: "obj name: %s"

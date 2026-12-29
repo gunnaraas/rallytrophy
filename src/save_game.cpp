@@ -12,6 +12,7 @@
 #include <stdlib.h>
 #include <vector>
 #include "car_snapshot.h"
+#include "debug_log.h"
 
 
 // One 0x74-byte player record of a slot file (written by SaveSlot, read by LoadSlot); the tail mirrors Player::resultCount and the members after it.
@@ -132,9 +133,8 @@ void SaveGame::SaveSlot(int slot)
 }
 
 // FUNCTION: RALLYTROPHY 0x44d6a0
-// The path destructor is _Tidy(true): the failure exit (the `fail:` label sits inside the third header check, i.e. textually
-// before the success exit) calls it out of line and the success exit expands it. That choice is the inline budget: it needs about 58 inline
-// sites, which are the setters of Player, RaceMode::SetStage, Player::GetCar and Car::GetSnapshot.
+// Inline budget: the path destructor stays a call at the failure exit and is expanded at the success exit, and the second path assignment is
+// expanded. That needs the setters of Player and RaceMode, and Player::GetCar called at both places where the car is used.
 int SaveGame::LoadSlot(int slot)
 {
     int magic1, magic2;
@@ -150,15 +150,15 @@ int SaveGame::LoadSlot(int slot)
     path += number;
     path += ".SAV";
     File* file;
-    if (!File::Exists(path.c_str())) goto fail;
-    file = new File(path.c_str(), 0x81);
-    file->Read(&magic1, 4);
-    if (magic1 != 0x8195) goto fail;
-    file->Read(&magic2, 4);
-    if (magic2 != 0x20011010) {
-fail:
+    if (!File::Exists(path.c_str())) {
+        DEBUG_LOG("savefile not found!");
         return 0;
     }
+    file = new File(path.c_str(), 0x81);
+    file->Read(&magic1, 4);
+    if (magic1 != 0x8195) return 0;
+    file->Read(&magic2, 4);
+    if (magic2 != 0x20011010) return 0;
     file->Read(this, 0x6c);
     g_options.difficulty = difficulty;
     int n = kind;
@@ -237,8 +237,7 @@ fail:
             p->SetSavedRank(rec.savedRank);
             p->CreateCar();
             race->AddPlayer(p);
-            Car* car = p->GetCar();
-            CarSnapshot* s = car->GetSnapshot(2);
+            CarSnapshot* s = p->GetCar()->GetSnapshot(2);
             s->Clear();
             file->Read(s, 0x8c);
             if (s->floatCount[0]) {
@@ -253,7 +252,7 @@ fail:
                 s->buffer[2] = (float*)operator new(s->floatCount[2] * 4);
                 file->Read(s->buffer[2], s->floatCount[2] * 4);
             }
-            car->RestoreSnapshot(2);
+            p->GetCar()->RestoreSnapshot(2);
         }
         for (int j = 0; j < remaining; j++) {
             file->Read(&rec, 0x74);

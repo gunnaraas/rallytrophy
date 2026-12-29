@@ -121,3 +121,9 @@ static inline void SetDropVertex(DWORD& color, Vec3& normal, float& u, float& v,
         SetDropVertex(vx->color, vx->normal, vx->u, vx->v, vx->u2, vx->v2, u1, v1);
         SetDropVertex(vx->color, vx->normal, vx->u, vx->v, vx->u2, vx->v2, u0, v1);
 ```
+
+## Log statements of the 1.00 build (2026-12-28)
+
+1.00 calls its log at these places (tools/v100log.py; place and arguments read from its code); 1.01 emits nothing for them:
+
+- 0x476be0: "Cannot find rain_window object", "obj name: %s"

@@ -1,5 +1,6 @@
 // Command-line parser (0x4bc210-0x4bc35f).
 #include "rallytrophy.h"
+#include "debug_log.h"
 
 // FUNCTION: RALLYTROPHY 0x4bc210
 CommandLine::CommandLine(const char* commandLine)
@@ -22,6 +23,7 @@ void CommandLine::Parse(const char* commandLine)
     if (!commandLine) {
         return;
     }
+    DEBUG_LOG("cmd: %s", commandLine);
     int length = strlen(commandLine);
     m_buffer = new char[length + 1];
     memcpy(m_buffer, commandLine, length + 1);
@@ -63,5 +65,9 @@ void CommandLine::Parse(const char* commandLine)
         }
         m_args[m_count] = m_buffer + start;
         m_count++;
+    }
+    DEBUG_LOG("commandline:");
+    for (int k = 0; k < m_count; k++) {
+        DEBUG_LOG("  %s", m_args[k]);
     }
 }

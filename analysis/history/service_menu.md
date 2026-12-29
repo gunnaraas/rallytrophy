@@ -130,3 +130,9 @@ HighScoreMenu::Frame, SlotMenu::Frame and TrackSelectMenu::Run.
 ## ServiceMenu::Init 0x4470a0 (2026-12-28, tag kept)
 
 The window is 1425 to 1447 caller nodes; the source has 1446, the fully braced form with `rallyNo == 0` has 1456.
+
+## Log statements of the 1.00 build (2026-12-28)
+
+1.00 calls its log at these places (tools/v100log.py; place and arguments read from its code); 1.01 emits nothing for them:
+
+- 0x4466b0: "firstindex: %i", "loaded image: %s"

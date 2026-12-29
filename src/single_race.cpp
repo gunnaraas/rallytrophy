@@ -316,13 +316,16 @@ void SingleRace::SetTyreDynamics(int value)
 void SingleRace::SendGrid(int newRace)
 {
     unsigned int i;
+    DEBUG_LOG("set raceorder");
     if (!newRace && (m_players[0]->place || m_players[0]->rank)) {
         unsigned int count = m_players.size();
         if (m_players[0]->place) {
+            DEBUG_LOG("race order");
             for (i = 0; i < m_players.size(); i++) {
                 m_players[i]->startSlot = count - m_players[i]->place + 1;
             }
         } else {
+            DEBUG_LOG("champ order");
             for (i = 0; i < m_players.size(); i++) {
                 m_players[i]->startSlot = count - m_players[i]->rank + 1;
             }
@@ -331,6 +334,7 @@ void SingleRace::SendGrid(int newRace)
             m_players[i]->assignedStartSlot = m_players[i]->startSlot;
         }
     } else {
+        DEBUG_LOG("random order");
         for (i = 0; i < m_players.size(); i++) {
             m_players[i]->startSlot = i + 1;
         }

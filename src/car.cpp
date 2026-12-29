@@ -1599,10 +1599,12 @@ void Car::AttachStage(Stage* stage, int)
     if (bodyRain) {
         bodyRain->texture = stage->WeatherMaterial();
     }
+    DEBUG_LOG("weather query");
     int wet = 0;
     if (this->stage && this->stage->scene.weatherEffect == 1) {
         wet = 1;
     }
+    DEBUG_LOG("activate wipers");
     rainy = wet;
 }
 
@@ -1677,6 +1679,7 @@ void Car::ResetState()
     }
     unk1bcbc.x = 0;
     unk1bcbc.y = 0;
+    DEBUG_LOG("reset skidmarks");
     for (int i = 0; i < 4; i++) {
         skid[i].Reset();
     }
@@ -1699,6 +1702,7 @@ void Car::ResetState()
     hardCount = 0;
     softCount = 0;
     contactCount = 0;
+    DEBUG_LOG("reset collisionlist");
     placementQuery.hits.clear();
     nearbyQuery.hits.clear();
     speechQueueHead = 0;

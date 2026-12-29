@@ -14,6 +14,7 @@
 #include "fpu_control.h"
 #include "race.h"
 #include "scene_object.h"
+#include "debug_log.h"
 
 // Materials without blending (destBlend 1) and the flagged ones go into the opaque list, the rest is drawn after it (drawLast or
 // transparent).
@@ -124,6 +125,8 @@ void ModelObject::UpdateBoundsFromMesh()
 // has the box's centre and half diagonal.
 // The inliner's budget (2 x the body's nodes, shared by the call sites left) decides the form: the third Vec3 copy of `treeBounds = ownBounds` stays
 // inline only without SetSphere, and the last scaling is written by component because a second `*=` would be one site too many.
+// The 1.00 build logs "%s: has no ha box" and "%s: not static sub mesh" (child->name.c_str()) in the else branches of the two flag tests. With both
+// 520 bytes differ: the c_str calls are two more sites, and the copy of the bounds then gets 163 nodes, where its third Vec3 needs 171.
 void ModelObject::UpdateBounds()  // 0xc
 {
     treeBounds = ownBounds;
@@ -346,8 +349,11 @@ int ModelObject::CheckTriangles()
                 if (edge.SquaredLength() == 0)
                     good = 0;
                 edge = p2 - p1;
-                if (edge.SquaredLength() == 0 || !good)
+                if (edge.SquaredLength() == 0 || !good) {
+                    DEBUG_LOG("indices: %i %i %i", a, b, c);
+                    DEBUG_LOG("locations: %f %f %f   %f %f %f   %f %f %f", p0.x, p0.y, p0.x, p1.x, p1.y, p1.z, p2.x, p2.y, p2.z);
                     ok = 0;
+                }
             }
         }
     }

@@ -135,3 +135,11 @@ This replaces the "tags kept" section above for the constructor and most of Upda
 - **ReleaseSample.** `int refs = --sample->refs` became `sample->refs--` and a test of `sample->refs`; `delete node->data; Remove(node)` became
   `DeleteNode`. The reference `samples` stays: as `m_samples.` 25 lines differ. A List member `DeleteItem(item)` beside RemoveItem is exact.
 - **Headers.** The Miles and Bink imports moved from sound.h to miles_sound.h (only sound.cpp calls them), Sample's destructor is implicit.
+
+## Log statements of the 1.00 build (2026-12-28)
+
+1.00 calls its log at these places (tools/v100log.py; place and arguments read from its code); 1.01 emits nothing for them:
+
+- 0x4989c0: "miles guessed wrong window"
+- 0x498b20: "%i 3d handles allocated"
+- 0x499ec0: "release sound", "release ok"

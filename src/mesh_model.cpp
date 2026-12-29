@@ -8,6 +8,7 @@
 #include <stdexcept>
 #include "mesh_model.h"
 #include "fpu_control.h"
+#include "debug_log.h"
 
 // FUNCTION: RALLYTROPHY 0x4b83a0
 void IntVec::Resize(unsigned int n, const int& x)
@@ -476,6 +477,7 @@ void MeshModel::Save(float** out, int* count)
     int total = 0;
     for (unsigned i = 0; i < deform.size(); i++)
         total += deform[i]->count;
+    DEBUG_LOG("GetDeformationData: %i vertices", total);
     if (total != 0) {
         float* p = new float[total];
         *out = p;
@@ -495,7 +497,11 @@ void MeshModel::Load(const float* src, int count)
 {
     int total = 0;
     for (unsigned i = 0; i < deform.size(); i++) total += deform[i]->count;
-    if (total == count && count != 0) {
+    if (total != count) {
+        DEBUG_LOG("Model::SetDeformationData() failed because vertex counts differ");
+        return;
+    }
+    if (count != 0) {
         for (unsigned i = 0; i < deform.size(); i++) {
             DeformList* l = deform[i];
             DeformVertex* d = l->verts;

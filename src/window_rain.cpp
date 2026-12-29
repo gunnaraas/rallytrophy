@@ -8,6 +8,7 @@
 #include "window_rain.h"
 #include <math.h>
 #include <stdlib.h>
+#include "debug_log.h"
 
 // One vertex of a drop's quad. The normal is set through Vec3::Set, which gives the loop one induction pointer per field.
 static inline void SetDropVertex(SceneVertex* vertex, float u, float v)
@@ -117,11 +118,13 @@ void WindowRain::Init(RainScene* scene)
     ModelObject* obj;
     for (;;) {
         if (i >= (int)scene->objects.size()) {
+            DEBUG_LOG("Cannot find rain_window object");
             return;
         }
         obj = scene->objects[i];
         if (obj->type == 1) {
             const char* name = obj->name.c_str();
+            DEBUG_LOG("obj name: %s", name);
             if (stricmp(name, "rain_window") == 0) {
                 break;
             }

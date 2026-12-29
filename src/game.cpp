@@ -160,9 +160,11 @@ void Game::Run() {
             case 0:
                 SaveProgressFile("data/options.cfg"); g_race.arcadeMode = 0; g_race.damageEnabled = 1; g_race.dataCorrupted = 0;
                 StartRace(); g_race.relayRace = 0;
+                DEBUG_LOG("unload caches");
                 textures1.Clear();
                 textures2.Clear();
                 models.Clear();
+                DEBUG_LOG("caches unloaded");
                 break;
             case 1:
                 g_race.relayRace = 0; SaveProgressFile("data/options.cfg"); g_race.arcadeMode = 1; g_race.damageEnabled = 0; g_race.dataCorrupted = 0;
@@ -186,6 +188,7 @@ void Game::Run() {
         }
     }
 G2_cleanup:
+    DEBUG_LOG("exit mainmenu loop");
     StopMusic();
     records.Save(g_highscoresFile);
     ReleaseMenus();
@@ -1532,6 +1535,7 @@ int Game::RunArcade()
     trackSelect.LoadRallyData();
     for (; count > 0; count--, rally++) {
         int s, n, s0, n0;
+        DEBUG_LOG("countries left: %i", count);
         if (g_race.gameMode == MODE_SINGLE_STAGE) {
             s = stage;
             n = 1;
@@ -1737,20 +1741,30 @@ void Game::RunNetworkGame()
         }
         if (state != 99) {
             trackSelect.LoadRallyData();
+            DEBUG_LOG("bugijahti: get modes");
             NetSession* n = g_netSession;
             g_race.arcadeMode = n->m_rallyInfo[2];
             g_race.gameMode = n->m_rallyInfo[3];
             g_options.ghostMode = n->m_ghostMode;
             g_race.damageEnabled = n->m_damage;
             int rally = n->m_rallyInfo[0];
+            DEBUG_LOG("track selected by host: %i", rally);
             int firstStage = n->m_rallyInfo[1];
-            g_race.lapCount = n->m_rallyInfo[2] ? 3 : 1;
+            DEBUG_LOG("stage selected by host: %i", firstStage);
+            if (g_race.arcadeMode) {
+                g_race.lapCount = 3;
+                DEBUG_LOG("ArcadeMode");
+            } else {
+                g_race.lapCount = 1;
+                DEBUG_LOG("RallyMode");
+            }
             int tracks = 1;
             if (g_race.gameMode == MODE_CHAMPIONSHIP) {
                 tracks = trackSelect.rallyCount;
             }
             Player* local = net.m_localPlayer;
             local->CreateCar();
+            DEBUG_LOG("bugijahti: champ loop");
             if (tracks > 0) {
                 // Walks trackSelect.rally[] from rally - 1 onwards (rally numbers are 1-based here): table[0] is firstArcade, table[-1] numArcade.
                 int* table = &trackSelect.rally[rally - 1].firstArcade;
@@ -1769,6 +1783,7 @@ void Game::RunNetworkGame()
                             stageCount = table[-1];
                         }
                     }
+                    DEBUG_LOG("numStages: %i", stageCount);
                     if (g_race.arcadeMode != 0) {
                         offset = table[0];
                     }
@@ -1835,7 +1850,9 @@ void Game::RunNetworkGame()
             }
         }
     done:
+        DEBUG_LOG("disconnect");
         net.CloseSession();
+        DEBUG_LOG("disconnect ok");
         StopMusic();
         records.Save(g_highscoresFile);
         ReleaseMenus();
@@ -1844,6 +1861,8 @@ void Game::RunNetworkGame()
         textures1.Clear();
         textures2.Clear();
         models.Clear();
+    } else {
+        DEBUG_LOG("Connection failed");
     }
 }
 
@@ -2551,7 +2570,7 @@ int Game::ConfirmDialog(int a)
     }
     t->SetColorObj(color);
     t->Print(g_renderDevice, x, y, GetText(0x22), 0, 1.0f, 1.0f);
-    color.value = TextColors::item.value;
+    color = TextColors::item;
     t->SetColorObj(color);
     x += t->GetWidth(GetText(0x22), 0);
     t->Print(g_renderDevice, x, y, "/", 0, 1.0f, 1.0f);
@@ -2562,7 +2581,11 @@ int Game::ConfirmDialog(int a)
     t->SetColorObj(color);
     t->Print(g_renderDevice, x, y, GetText(0x23), 0, 1.0f, 1.0f);
     t->SetColorObj(Color(TextColors::item.value));
-    if (pressed) return dialogChoice;
+    if (pressed) {
+        DEBUG_LOG("return selected");
+        return dialogChoice;
+    }
+    DEBUG_LOG("return unselected");
     return -1;
 }
 

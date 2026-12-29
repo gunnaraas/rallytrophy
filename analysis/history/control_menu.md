@@ -17,3 +17,9 @@ Tried 2026-10-31: three UIRect* locals (site 1 / 2-13 / 14) give the original's 
 Tried 2026-11-01 re-pass: per-site rect slots fixed (one shared local for all sites except two own locals at sites 7/8 = ForceFeedbackStateArrow1/2; 77->68 insns differ, slots all match); 30+ variants of Bal(1) position/count and Bal inside the macro (between new and push_back) all worse; still differs: the first inlined insert (site 13) calls size() out of line for max(size(),1) where the original inlines it, plus a swapped add ecx,eax at site 14 that follows from it.
 Tried 2026-11-01 night: site 13 as a hand-written VC6 vector insert (forceinline, LLVec view: SizeCall() + inline max, out-of-line Ucopy/Ufill/Destroy, SizeCall in last=) fixes site 13's size()/max shape exactly (the original's out-of-line call is the FIRST size() term), but the freed inline budget then inlines site 14's middle-arm Ufill (68->65 insns, built 2857->2861 bytes, away from 2852); 2+ Bal before site 14 overshoots (96), and a hand-written site 14 (inline Ucopy loops via a by-value helper, Ufill/deallocate variants) gives 85-86 with s kept in ebp where the original spills it to [esp+0x20] and an 8-byte shift of every C_Point temp slot; blocker is the per-function inline budget being all-or-nothing around site 14.
 Tried 2026-11-15 round 17 (no gain, 68 insns kept): insert(end,1,x)/insert(end,x) spelled at site 13/14 (78-380), other rect locals at sites 13/14 (71-75), Bal dropped/moved to site 12-14 or doubled (84-258); Bal argument forms are dead-code eliminated so only the call count matters.
+
+## Log statements of the 1.00 build (2026-12-28)
+
+1.00 calls its log at these places (tools/v100log.py; place and arguments read from its code); 1.01 emits nothing for them:
+
+- 0x424590: "Loading Controlmenu resources"

@@ -30,6 +30,7 @@
 #include <stdarg.h>
 #include <string.h>
 #include <stdlib.h>
+#include "debug_log.h"
 
 int FormatHudText(const char* format, ...);
 void FormatSplitTime(int time, char* text);   // 0x4885a0
@@ -2693,6 +2694,7 @@ int RaceMode::PauseMenu(int reset, int noRestart)
                             best = g_game->trackSelect.GetNumArcade(stage);
                             time -= g_game->trackSelect.GetFirstArcadeStage(m_rally);
                         }
+                        DEBUG_LOG("curstage/numstages %i/%i", time, best);
                         if (time == best) {
                             if (stage == g_game->trackSelect.GetRallyCount()) {
                                 text.assign(GetText(0x17));
@@ -2769,6 +2771,7 @@ done:
 // History: analysis/history/race_mode.md
 int RaceMode::OptionsMenu(bool init)
 {
+    DEBUG_LOG("Starting soundmenu selection");
     float scaleX = g_renderDevice->GetWidth() * 0.0009765625f;
     float scaleY = g_renderDevice->GetHeight() * (1.0f / 768.0f);
     WrappedGlyphFont* text = g_game->GetBigText();
@@ -2809,6 +2812,7 @@ int RaceMode::OptionsMenu(bool init)
         } else if (m_selectedItem >= 5) {
             m_selectedItem = 0;
         }
+        DEBUG_LOG("mCurSelection: %i", m_selectedItem);
         int x = (int)(m_ui[m_selectedItem]->GetTopLeft().x + (m_ui[m_selectedItem]->GetBottomRight().x - m_ui[m_selectedItem]->GetTopLeft().x) * 0.5f);
         int y = (int)(m_ui[m_selectedItem]->GetTopLeft().y + (m_ui[m_selectedItem]->GetBottomRight().y - m_ui[m_selectedItem]->GetTopLeft().y) * 0.5f);
         g_mouseInput->SetPosition(&Vec2(x * scaleX, y * scaleY));
@@ -2856,9 +2860,11 @@ int RaceMode::OptionsMenu(bool init)
             break;
         }
     }
+    DEBUG_LOG("menusound: start drawing");
     m_image->Draw(g_renderDevice, 0);
     text->SetScale(g_screenScale.x, g_screenScale.y);
     text->SetColorObj(Color(TextColors::title.value));
+    DEBUG_LOG("menusound: start drawing, selections");
     for (i = 0; i < 5; i++) {
         int selected = i == m_selectedItem;
         Color color;
@@ -2869,6 +2875,7 @@ int RaceMode::OptionsMenu(bool init)
         Vec2 position;
         position.x = g_screenScale.x * 600.0f;
         position.y = (i * 43.0f + 233.0f) * g_screenScale.y;
+        DEBUG_LOG("menusound: start drawing, selections 2");
         switch (i) {
         case 0:
             DrawSlider(position.x, position.y, g_volumes.engine, selected);
@@ -3057,6 +3064,7 @@ void RaceMode::SaveSnapshots(int a, int b)  // 0x28
         Player* player = m_players[i];
         Car* car = player->car;
         if (car && player->kind != 3) {
+            DEBUG_LOG("host:save snapshot for car[%i]", i);
             car->SaveSnapshot(a);
         }
     }
@@ -3069,6 +3077,7 @@ void RaceMode::RestoreSnapshots(int a, int b)  // 0x2c
         Player* player = m_players[i];
         Car* car = player->car;
         if (car && player->kind != 3) {
+            DEBUG_LOG("host:load snapshot for car[%i]", i);
             car->RestoreSnapshot(a);
         }
     }

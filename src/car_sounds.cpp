@@ -10,6 +10,7 @@
 #include <math.h>
 #include <stdlib.h>
 #include <stddef.h>
+#include "debug_log.h"
 
 // The body velocity with the second speed sound's length: (y*y + z*z) + x*x.
 // LEAD (2026-12-25, iteration 355): Vec3::Length() here is 6 of 4039 bytes off in Car::UpdateSounds (the order of the sum).
@@ -95,6 +96,7 @@ static inline void InitCrash(Car* car, int k, unsigned priority)
 void Car::InitSounds(const std::string& dir)
 {
     int i;
+    DEBUG_LOG("audioinit");
     for (i = 0; i < 4; i++) {
         engineLayer[i].sample = 0;
         engineLayer[i].source.loop = engineLayer[i].source.is3D = true;
@@ -173,6 +175,7 @@ void Car::InitSounds(const std::string& dir)
 // FUNCTION: RALLYTROPHY 0x466fe0
 void Car::ReleaseSounds()
 {
+    DEBUG_LOG("audiodeinit");
     StopSounds();
     if (g_soundSystem) {
         int i;
@@ -201,14 +204,19 @@ void Car::StartSounds()
     for (i = 0; i < 8; i++) {
         speechQueue[i].id = 0;
     }
+    DEBUG_LOG("audiostart");
     for (i = 1; i <= 3; i++) {
+        DEBUG_LOG("set volumes");
         engineLayer[i].source.SetVolume(0);
         exhaustLayer[i].source.SetVolume(0);
+        DEBUG_LOG("add engine sounds");
         g_soundSystem->AddSource(&engineLayer[i].source);
         g_soundSystem->AddSource(&exhaustLayer[i].source);
+        DEBUG_LOG("play");
         engineLayer[i].source.Play();
         exhaustLayer[i].source.Play();
     }
+    DEBUG_LOG("dummy samples");
     Sample* idle = engineLayer[1].sample;
     slotSound0.SetSample(idle);
     slotSound2.SetSample(idle);
@@ -221,6 +229,7 @@ void Car::StartSounds()
     slotSurface4 = 0;
     slotSurface1 = 0;
     if (player->local) {
+        DEBUG_LOG("add surface sounds");
         g_soundSystem->AddSource(&slotSound0);
         g_soundSystem->AddSource(&slotSound2);
         g_soundSystem->AddSource(&slotSound3);
@@ -229,6 +238,7 @@ void Car::StartSounds()
         g_soundSystem->AddSource(&windowSmashSound);
         g_soundSystem->AddSource(&impactSound);
         g_soundSystem->AddSource(&lightSmashSound);
+        DEBUG_LOG("start sounds");
         slotSound0.fadeLevel = 0;
         slotSound0.Play();
         slotSound0.SetVolume(0);
@@ -244,6 +254,7 @@ void Car::StartSounds()
         slotSound1.fadeLevel = 0;
         slotSound1.Play();
         slotSound1.SetVolume(0);
+        DEBUG_LOG("audio start ok");
     }
 }
 
@@ -385,6 +396,7 @@ void Car::UpdateSounds(int dt)
         for (i = 0; i < 8; i++) {
             QueuedSpeech* q = &speechQueue[i];
             if (q->id > 0 && q->timeout >= raceTime) {
+                DEBUG_LOG("pending: %i", q->id);
                 g_soundSystem->QueueSpeech(q->id, q->aux, 0);
                 q->id = 0;
             }

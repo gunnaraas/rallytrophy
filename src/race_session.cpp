@@ -605,12 +605,15 @@ int RaceSession::RaceLoop(int demo)
         m_paused = 0;
     }
     m_mode->StartSounds();
+    DEBUG_LOG("Call mpTrack->audiostart");
     m_stage->PlayAll();
     int speech = 0;
     quit = 0;
     m_mode->PlaceAtStart(demo);
     m_view->SelectView(view);
+    DEBUG_LOG("clear events");
     m_input->ClearOneShots();
+    DEBUG_LOG("enter gameloop");
     int awards;
     int soundTimer = 0;
     int resumed = 1;
@@ -1274,6 +1277,7 @@ int RaceSession::RaceLoop(int demo)
         g_soundSystem->StopSpeech();
         g_soundSystem->Update();
     }
+    DEBUG_LOG("Exit gameloop");
     return result;
 }
 

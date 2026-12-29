@@ -84,3 +84,19 @@ Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the 
 // ----
 device->EnumEffects(AddEffectType, &entry, 0)
 ```
+
+## Log statements of the 1.00 build (2026-12-28)
+
+1.00 calls its log at these places (tools/v100log.py; place and arguments read from its code); 1.01 emits nothing for them:
+
+- 0x495a60: "input: forced enumeration"
+- 0x496240: "add device: ref"
+- 0x496300: "release"
+- 0x496460: "input addref[%i]", "release [%i]", "release [%i]"
+- 0x497060: "stop forces", "unacquire devices", "cleanup devices"
+- 0x4974c0: "WARNING!! SetForce failed for frictional force.", "WARNING!! SetForce failed for constant force.", "WARNING!! SetForce failed for periodic force."
+- 0x497a50: "failed to set gain"
+- 0x497c60: "delete effect - numefus: %i", "numref %i"
+
+AddDevice 0x496240: 1.00 has Acquire, AddRef, log; 1.01 has AddRef, Acquire. The log stands behind AddRef. MapDevice 0x496460: 1.00 counts after the log,
+in the AddRef call. The SetParameters, SetProperty and Release results are only used by the log. "cannot disable autocenter" of 1.00 has no place in 1.01.

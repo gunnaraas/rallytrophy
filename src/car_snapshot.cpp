@@ -6,6 +6,7 @@
 #include "rallytrophy.h"
 #include "car_snapshot.h"
 #include <stddef.h>
+#include "debug_log.h"
 
 // FUNCTION: RALLYTROPHY 0x46bb90
 CarSnapshot::CarSnapshot()
@@ -73,6 +74,7 @@ CarSnapshot* Car::SaveSnapshot(int slot)
 {
     CarSnapshot* s = &snapshot[slot];
     int i;
+    DEBUG_LOG("make snapshot: %i", slot);
     s->Clear();
     int a = setup[0], b = setup[1], d = setup[2], e = setup[3], f = setup[4];
     s->setup[0] = a;
@@ -97,10 +99,14 @@ CarSnapshot* Car::SaveSnapshot(int slot)
     s->trunkLoose = trunkLoose != 0;
     s->hoodLoose = hoodLoose != 0;
     for (i = 0; i < 3; i++) {
-        if (lightFrontLeft[i].light)
+        if (lightFrontLeft[i].light) {
             s->frontLeftBroken[i] = lightFrontLeft[i].broken;
-        if (lightFrontRight[i].light)
+            DEBUG_LOG("front left[%i]: %i", i, lightFrontLeft[i].broken);
+        }
+        if (lightFrontRight[i].light) {
             s->frontRightBroken[i] = lightFrontRight[i].broken;
+            DEBUG_LOG("front right[%i]: %i", i, lightFrontRight[i].broken);
+        }
     }
     for (i = 0; i < 2; i++) {
         if (lightBrake[i].light)
@@ -129,6 +135,7 @@ CarSnapshot* Car::SaveSnapshot(int slot)
 void Car::RestoreSnapshot(int slot)
 {
     int i;
+    DEBUG_LOG("restore snapshot: %i", slot);
     LoadTyreDynamics(snapshot[slot].setup[0]);
     CarSnapshot* s = &snapshot[slot];
     SetGearingPreset(s->setup[1]);
@@ -150,6 +157,8 @@ void Car::RestoreSnapshot(int slot)
     windowFront.broken = l0;
     windowBack.broken = l1;
     windowLeft.broken = l2;
+    DEBUG_LOG("win f: %i", s->windowBroken[0]);
+    DEBUG_LOG("win b: %i", s->windowBroken[1]);
     if (windowFront.target) {
         if (l0)
             *windowFront.target = windowFront.damaged;

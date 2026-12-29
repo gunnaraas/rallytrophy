@@ -62,3 +62,14 @@ Same size and flow; VC6 gives the four live values (a, b, setup, mode) other reg
 (original: ebx=0x501428 value, edi=0x50142c value, ebp=setup pointer, esi=mode).
 Tried 2026-10-30 night: local declaration reorders, a/b clamp order and forms, mode/branch/zeroing restructures, Car* temp, permute -r 20 (no MATCH, best 18); register allocation of a/b/setup/mode still differs (22 insns), hand edits only reach 20-21.
 Tried 2026-10-31 re-pass: ~20 variants (decl order, clamp forms, zeroing-store order, volatile flag, early mode=1); zeroing order setup,flag,b,mode,a gave 22->17; permute -r 40 no MATCH; a/b/setup/mode still get other registers.
+
+## Log statements of the 1.00 build (2026-12-28)
+
+1.00 calls its log at these places (tools/v100log.py; place and arguments read from its code); 1.01 emits nothing for them:
+
+- 0x4909b0: "pl type: %i"
+- 0x490c30: "Create cpu driver"
+- 0x491410: "player::ResetChampionship()"
+- 0x491430: "restore championship: rank/points %i/%i"
+- 0x491450: "backup championship: rank/points %i/%i"
+- 0x491490: "-RTNET_PCMD_KEYFRAME: id/time [%i / %i]", "-RTNET_PCMD_DAMAGEFRAME: %i / %i", "-RTNET_PCMD_CHECKPOINT %i %i", "-RTNET_PCMD_SETUP %i", "-RTNET_PCMD_PROGRESS %i: %i"

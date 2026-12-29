@@ -234,6 +234,7 @@ DeviceInfo* SoundSystem::OpenOutput(int rate, int bits, int channels, int voices
     if (m_driver) {
         BinkSetSoundSystem(BinkOpenMiles, (unsigned long)m_driver);
         if (AIL_HWND() != g_gameWindow) {
+            DEBUG_LOG("miles guessed wrong window");
             AIL_set_DirectSound_HWND(m_driver, g_gameWindow);
         }
         if (wanted) {
@@ -307,6 +308,7 @@ void SoundSystem::AllocateVoices()
             AIL_register_3D_EOS_callback(handle, On3DSampleEndCallback);
         }
         m_voices3DCount = i;
+        DEBUG_LOG("%i 3d handles allocated", m_voices3DCount);
     }
 }
 
@@ -747,6 +749,7 @@ void SoundSystem::RemoveSource(SoundSource* source)
     if (!source) {
         return;
     }
+    DEBUG_LOG("release sound");
     if (source->registered) {
         source->registered = false;
         if (source->is3D) {
@@ -766,6 +769,7 @@ void SoundSystem::RemoveSource(SoundSource* source)
             m_voices[source->voice].sample = 0;
         }
     }
+    DEBUG_LOG("release ok");
     source->voice = -1;
 }
 

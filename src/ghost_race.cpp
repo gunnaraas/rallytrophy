@@ -20,6 +20,7 @@
 #include "game_options.h"
 #include <stdlib.h>
 #include <string.h>
+#include "debug_log.h"
 
 int CompareSplits(const void* a, const void* b); // 0x48fcf0
 extern int g_ghostCompareSplitColumn;  // 0x5654e8
@@ -283,6 +284,7 @@ void GhostRace::SaveSnapshots(int a, int b)  // 0x28
         Player* player = m_players[i];
         Car* car = player->car;
         if (car && player->kind != 3 && (b || player->active)) {
+            DEBUG_LOG("host:save snapshot for car[%i]", i);
             car->SaveSnapshot(a);
         }
     }
@@ -296,6 +298,7 @@ void GhostRace::RestoreSnapshots(int a, int b)  // 0x2c
         Player* player = m_players[i];
         Car* car = player->car;
         if (car && player->kind != 3 && (b || player->active)) {
+            DEBUG_LOG("host:load snapshot for car[%i]", i);
             car->RestoreSnapshot(a);
         }
     }

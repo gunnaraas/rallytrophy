@@ -23,6 +23,7 @@
 #include "car.h"
 #include "game.h"
 #include "config_type.h"
+#include "debug_log.h"
 
 
 ConfigKey g_raceMenuKeys[26] = {   // 0x4f8f58
@@ -93,6 +94,7 @@ void RaceOptionsMenu::Setup(Game* game)
     if (m_state) {
         return;
     }
+    DEBUG_LOG("Loading Racemenu resources");
     float xs = g_renderDevice->GetWidth() * 0.0009765625f;
     float ys = g_renderDevice->GetHeight() * 0.0013020834f;
     title = GetText(0x46);

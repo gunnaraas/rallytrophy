@@ -17,3 +17,9 @@ Pass 2026-11-16 (r21, 47 insns unchanged): no source gain; i stays in eax (orig 
 2026-12-05 (rung 10, second pass): 49 -> 0, exact. The eight 1.00 debug-log calls restored (no byte change on their own). Levers: (1) `before += progress` at the end of each of the three branches instead of once after them: VC6 orders the frame slots by reference count before it tail-merges the three copies, which gives `before` its own slot -0x24 and leaves the FloatToInt argument in the d2 temp slot; 1.00 agrees (after the join it stores `before` with fstp and reloads it for the 'driven dist' log, where the in-block logs use fst). (2) `int finished = player->unk30;` as a named local takes eax first, so the loop counter gets ecx. With those in place the older steering went: a plain loop-scope `float span` (was a float& alias on next), `prev = last - 1;` as a statement, float d1/d2 in branch 2 (were doubles).
 Estimates the stage time of every player who is still driving: the distance along
 the stage is interpolated between the nearest checkpoints.
+
+## Log statements of the 1.00 build (2026-12-28)
+
+1.00 calls its log at these places (tools/v100log.py; place and arguments read from its code); 1.01 emits nothing for them:
+
+- 0x4811c0: "set raceorder", "race order", "champ order", "random order"

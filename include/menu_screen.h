@@ -96,7 +96,11 @@ public:
     void LoadLayout();                 // 0x451c10
 
     MenuLabel labels[2];               // 0x20: texts 2 and 1 ("off"/"on")
-    MenuLabel head;                    // 0x68: text 0x5b
+    std::string title;                 // 0x68: text 0x5b
+    int unk78[2];                      // 0x78
+    float titleX;                      // 0x80
+    float titleY;                      // 0x84
+    int unk88;                         // 0x88: -1 after Setup
     MenuLabel items[7];                // 0x8c: texts 0x5c .. 0x18
     NetRace* net;                      // 0x188: network session serviced every frame (may be null)
 };

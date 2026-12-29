@@ -57,3 +57,8 @@ PlaceTransform(&ext.x, pm1, dst, pt1)
 AddSplit 0x4150b0: X87XformT and X87Cross of the shared headers instead of PlaceTransform and PlaceCross; the pointers dst, pt1, pm, pt, pe, pd, pu and the double `inv` are gone
 (three tags). Causes: the parameter order (result first), `rec` declared behind ext, `rec->length = rec->dir.Length(); rec->dir *= 1.0f / rec->length;` without a local.
 LoadSounds 0x415370: SurfSlot's ranges are Vec2, copied with CopyVector and scaled with Vec2::operator*= (include/vec2.h), instead of the file's own struct V2 and casts to it.
+
+## AddSplit and the log macro (2026-12-28)
+
+With the two logs of 1.00 ("loc: ...", "axis: ...") AddSplit 0x4150b0 got an exception frame: 728 bytes instead of 697. 1.00 itself has the frame, 1.01 has not. With
+`extern "C"` on DebugLog in include/debug_log.h it is exact and no other function changes (`throw()`, tried here only, does the same). So the statement that 1.01's macro leaves cannot throw.

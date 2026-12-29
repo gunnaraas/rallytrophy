@@ -23,6 +23,7 @@
 #include "game.h"
 #include "config_type.h"
 #include "mouse_cursor.h"
+#include "debug_log.h"
 
 // 0x4243b0, WrappedGlyphFont::SetColor(ColorArg), is an inline member of include/glyph_font.h; its marker is in race_mode.cpp, which emits it.
 
@@ -66,6 +67,7 @@ void ControlMenu::Setup(Game* game)
     if (m_state) {
         return;
     }
+    DEBUG_LOG("Loading Controlmenu resources");
     float xs = g_renderDevice->GetWidth() * 0.0009765625f;
     float ys = g_renderDevice->GetHeight() * 0.0013020834f;
     title = GetText(0x40);

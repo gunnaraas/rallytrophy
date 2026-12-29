@@ -42,3 +42,9 @@ RaceOptionsMenu::Setup 0x43fba0:
 // A volatile sentinel store preserves the target order before the x-coordinate load.
 // 2026-12-24 (iteration 341): MenuLabel::SetPos (was a file-local copy with that volatile store). Previous lines: commit a8c87605.
 ```
+
+## Log statements of the 1.00 build (2026-12-28)
+
+1.00 calls its log at these places (tools/v100log.py; place and arguments read from its code); 1.01 emits nothing for them:
+
+- 0x43fba0: "Loading Racemenu resources"

@@ -24,6 +24,7 @@
 #include "car.h"
 #include "game.h"
 #include "config_type.h"
+#include "debug_log.h"
 
 // ---- Group H3a ----
 // UIRect's corner setters below are called by GameSettingsMenu::LoadLayout 0x4286d0.
@@ -130,13 +131,14 @@ static const float kTitleY = 142.0f;   // 0x004e15ac
 static const float kBackY = 610.0f;       // 0x4e15b0
 
 // FUNCTION: RALLYTROPHY 0x4298c0
-// Plain stores in the label loop (not SetPos: its three inline calls spend VC6's inline budget) leave exactly the
-// first eight string assigns out of line, as in the original.
+// The log statement and the one SetX in the label loop leave exactly the first eight string assigns out of line, as in the
+// original (inline budget).
 void GraphicsMenu::Setup(Game* game)
 {
     if (m_state) {
         return;
     }
+    DEBUG_LOG("Loading Graphicsmenu resources");
     float xs = g_renderDevice->GetWidth() * 0.0009765625f;
     float ys = g_renderDevice->GetHeight() * 0.0013020834f;
     title = GetText(0x4d);
@@ -175,13 +177,11 @@ void GraphicsMenu::Setup(Game* game)
     reflectionTexts[1].text = GetText(0x58);
     reflectionTexts[2].text = GetText(0x5a);
     float y = kFirstRowY * ys;
-    float x = kTextX * xs;
-    float step = kRowStep * ys;
     for (int i = 0; i < 9; i++) {
         items[i].unk20 = -1;
-        items[i].x = x;
+        items[i].SetX(kTextX * xs);
         items[i].y = y;
-        y += step;
+        y += kRowStep * ys;
     }
     Begin(game);
     items[8].y = kBackY * ys;

@@ -18,6 +18,7 @@
 
 
 #include "float_to_int.h"
+#include "debug_log.h"
 
 
 // The abstract base StageAnimator (stage_animator.h): its out-of-line destructor (0x46fe80, no callers) and scalar
@@ -556,6 +557,7 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         }
         // An early return when no triangle was projected: the return reaches the function exit, which is why the
         // original saves edi at entry (before the ready test) and restores esi right after the roots loop.
+        DEBUG_LOG("numpolys: %i", g_shadowTriangleCount);
         if (g_shadowTriangleCount == 0)
             return;
         flags &= 0xfe;

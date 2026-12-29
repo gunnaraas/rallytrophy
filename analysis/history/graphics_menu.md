@@ -49,3 +49,12 @@ Moved unchanged from the comment above the function.
 // (6 bytes; the other differing bytes are shifted jump targets). Scanned: 8 accessor forms x 16 mask and bit helpers, direct and through a local: the mask survives only through a one-element array or a
 // bit-field struct copy, and then the value is in eax (18 lines).
 ```
+
+## Log statements of the 1.00 build (2026-12-28)
+
+1.00 calls its log at these places (tools/v100log.py; place and arguments read from its code); 1.01 emits nothing for them:
+
+- 0x4298c0: "Loading Graphicsmenu resources"
+
+Setup 0x4298c0: with the log and the old plain stores with two step locals 2426 bytes instead of 2384. With SetX in the loop, as in the other menus, and
+without the locals exact. The plain stores had stood in for the log.

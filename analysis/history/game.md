@@ -216,3 +216,19 @@ Car::LoadTextures 0x463940 and ModelFile::ReadMaterial 0x4b0180, none of which h
 
 With `color = TextColors::item.value;` for the last colour only one `xor ebx, ebx` stands elsewhere; the string calls are the same. The
 same two lines differ with whole Color objects assigned (all five or the last), with `x += ...`, and with one log statement more.
+
+## Log statements of the 1.00 build (2026-12-28)
+
+1.00 calls its log at these places (tools/v100log.py; place and arguments read from its code); 1.01 emits nothing for them:
+
+- 0x4309d0: "unload caches", "caches unloaded", "exit mainmenu loop"
+- 0x433bc0: "countries left: %i"
+- 0x434300: "bugijahti: get modes", "track selected by host: %i", "stage selected by host: %i", "ArcadeMode", "RallyMode", "bugijahti: champ loop", "numStages: %i", "disconnect", "disconnect ok", "Connection failed"
+- 0x437220: "return selected", "return unselected"
+
+RunNetworkGame 0x434300: 1.00 logs "ArcadeMode" / "RallyMode" in an if / else on arcadeMode that sets lapCount 3 / 1; this replaces `n->m_rallyInfo[2] ? 3 : 1`.
+"get modes" stands in front of the reads from the session; 1.00 has other statements around it, so this place is within one statement only.
+ConfirmDialog 0x437220: both logs with the old text: 1348 bytes instead of 1346, 462 differ; `color = TextColors::item` instead of `color.value = ...value` for the slash
+makes it exact (the same change at the second `selected` instead does too). All three colour lines plain: 1346 bytes, 9 differ, one register pair (text pointer
+and choice); nine orders and locals tried, no gain. FrameConfirmDialog 0x437770 has no partner in 1.00, so nothing is known about logs in it.
+RunArcade 0x433bc0 with its log: without the local `tyres` still 12 bytes differ, the tag stays.

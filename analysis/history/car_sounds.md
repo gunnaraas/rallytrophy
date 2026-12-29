@@ -52,3 +52,12 @@ Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the 
 // ----
         Vec3 d(*pos);
 ```
+
+## Log statements of the 1.00 build (2026-12-28)
+
+1.00 calls its log at these places (tools/v100log.py; place and arguments read from its code); 1.01 emits nothing for them:
+
+- 0x4666a0: "audioinit"
+- 0x466fe0: "audiodeinit"
+- 0x4670c0: "audiostart", "set volumes", "add engine sounds", "play", "dummy samples", "add surface sounds", "start sounds", "audio start ok"
+- 0x467440: "pending: %i"
