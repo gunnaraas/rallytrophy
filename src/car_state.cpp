@@ -165,7 +165,7 @@ void Car::SetState(PlayerSample* packet)
             w->params.y = forceRange.y;
         }
     }
-    shiftProgress = (float)state->shiftProgress * kByteUnit;
+    SetShiftProgress((float)state->shiftProgress * kByteUnit);
 }
 
 static unsigned char ClampScale(float v, float scale, int lo, int hi);

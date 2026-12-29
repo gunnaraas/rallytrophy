@@ -12896,3 +12896,33 @@ uses, 23 blocks it only passes). Priority of the new Sky: `4 + 56 + 14 - 8 = 66`
   address, and the weather or glow part as an inline member of Stage: the same code, 2 = 69 (68 with carEnvTex in a local). The flare, skid
   and particle parts as inline members do not give the original's calls at any caller size from 1500 to 2800 nodes.
 - So the free webs reach 68 against 66. The lead needs something other than a renamed value; no source form is known.
+
+## The header rule (2026-12-28): small members of the math classes as `__forceinline`, not adopted
+
+Question: is there one rule for the headers that replaces the tricks against the inline budget? Found one that comes near; it is not in the source.
+Patch: analysis/leads/math_forceinline_rule.patch (its base: the tree with the forced Vec2 copy constructor and the menu changes that came with it).
+
+**The rule**: every small in-class member of Vec3, Vec2, MatrixRow and SceneTransform is `__forceinline`, except the assignment operators (`=`, `+=`, `-=`,
+`*=`, and MatrixRow's `=` from a Vec3). FloatToInt and SetTint are plain inline.
+
+Whole tree compiled per rule; Stage::Stage with its plain body and logs (history/stage.md):
+
+| rule | functions not exact |
+| --- | --- |
+| Vec3, all members | 15: Car::Car, 0x461a10, CollectNearbyGeometry, UploadVertices, ReadBlock, ReadMesh, ReadMeshChunk, ReadBatch, ReadBatchSmall, Stage::Stage, LoadConfig, InitEnvironment, _Nullstr, LoadAnimal, UpdateAnimal |
+| Vec3, all but `operator=` | 10: Car::Car, 0x461a10, CollectNearbyGeometry, ReadMesh, Stage::Stage (412 bytes), LoadConfig, InitEnvironment (its usual 6), _Nullstr, LoadAnimal, UpdateAnimal |
+| Vec3, all but the assignment operators | Car::Car, 0x461a10, ReadMesh; stage.cpp was not counted in this run |
+| S2 (constructors, destructor, Length, SquaredLength, Row) | Car::Car, 0x461a10, ReadMesh, LoadConfig (tie) |
+| **the rule above**, with the plain body of Car::Car too | Car::Car (4 bytes), ReadMesh (16), LoadConfig (tie), InitEnvironment (its usual 6) |
+| the rule and Color, ColorArg, ColorF, Vec4 | as above, and Stage::Stage (130 bytes) |
+
+Except in the row of the rule itself Car::Car had its present body. Not run over the whole tree: constructors and destructors only, `#pragma inline_depth` / `inline_recursion`.
+
+- Stage::Stage is exact with the rule if `light->local.m[9]` is written `light->local.Row(2).y`. Length3, SetStart and Bits are not needed then.
+- InitEnvironment has 878 differing bytes with a forced SetTint and its usual 6 with a plain inline one, which also brings 0x414480 back.
+- Car::Car: the 29 logs, `dir += "/"`, setters as class members instead of the free helpers, `exhaustPos = part->position`. Every inline decision and the size
+  (13705) are right. Left are operand orders: `lea eax,[ecx+edi]` in `dir += "/"` and three in `path += "dirt.tga"`. See history/car.md.
+- ReadMesh: a scheduling difference of two instructions. See history/unk_4af960.md.
+
+Why it is not adopted: two functions that are exact today would not be. How many tags the rule would save is not measured either: the setters it needs in
+Car::Car are one-user members of ours, which need tags of their own. It is evidence, not proof: S2 makes Stage::Stage exact as well.

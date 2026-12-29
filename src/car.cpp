@@ -88,8 +88,7 @@ inline float PassFloat(float v)
 }
 
 
-// fakematch: 2026-12-25 (iteration 363, untagged until now): Set2f and Set3f are ours and serve the constructor only; with plain member stores for either it is 13809 to 13821 bytes long instead of 13705.
-static inline void Set2f(float* d, float a, float b) { d[0] = a; d[1] = b; }
+// fakematch: 2026-12-25 (iteration 363, untagged until now): Set3f is ours and serves the constructor only; with plain member stores it is 13809 to 13821 bytes long instead of 13705.
 static inline void Set3f(float* d, float a, float b, float c) { d[0] = a; d[1] = b; d[2] = c; }
 // A store through a wheel reference: VC6 keeps the later `|=` on the flags word as a read-modify-write.
 static inline void SetDriven(Wheel& w) { w.driven = 1; }
@@ -445,10 +444,10 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
     SetInertia(wheel[1], frontTireMomentOfInertia);
     SetInertia(wheel[3], rearTireMomentOfInertia);
     SetInertia(wheel[2], rearTireMomentOfInertia);
-    Set2f(&spring[0].bump, frontBump[setup[2]], frontRebound[setup[2]]);
-    Set2f(&spring[1].bump, frontBump[setup[2]], frontRebound[setup[2]]);
-    Set2f(&spring[3].bump, rearBump[setup[2]], rearRebound[setup[2]]);
-    Set2f(&spring[2].bump, rearBump[setup[2]], rearRebound[setup[2]]);
+    spring[0].SetDamping(frontBump[setup[2]], frontRebound[setup[2]]);
+    spring[1].SetDamping(frontBump[setup[2]], frontRebound[setup[2]]);
+    spring[3].SetDamping(rearBump[setup[2]], rearRebound[setup[2]]);
+    spring[2].SetDamping(rearBump[setup[2]], rearRebound[setup[2]]);
     spring[0].SetSpringConst(frontConst[setup[2]]);
     spring[1].SetSpringConst(frontConst[setup[2]]);
     spring[3].SetSpringConst(rearConst[setup[2]]);

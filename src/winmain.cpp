@@ -701,7 +701,7 @@ void FillRefreshAndAntialiasCombos(HWND dialog)
     SendDlgItemMessageA(dialog, IDC_ANTIALIASING, CB_SETITEMDATA, item, 0);
     SendDlgItemMessageA(dialog, IDC_ANTIALIASING, CB_SETCURSEL, item, 0);
     for (int samples = 2; samples <= 16; samples++) {
-        if (mode->GetAntialias() & (1 << samples)) {
+        if (mode->antialias & (1 << samples)) {
             sprintf(text, "%i samples", samples);
             item = SendDlgItemMessageA(dialog, IDC_ANTIALIASING, CB_ADDSTRING, 0, (LPARAM)text);
             SendDlgItemMessageA(dialog, IDC_ANTIALIASING, CB_SETITEMDATA, item, samples);

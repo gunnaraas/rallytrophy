@@ -167,11 +167,12 @@ struct CarSpring {
     float MinLength() const { return suspMin; }
     // Name ours. Car::ApplySuspensionForces (52 lines off with the member) and CarInput::Update (132) both need the value as one of its own.
     float Length() const { return length; }
-    // fakematch: 2026-12-28 (iteration 365): the three setters are ours, with one user each. Car::SetSuspensionPreset is 102 bytes long instead of 111 without SetRest; without the
-    // other two the values in Car::Car lose their copy through the FPU.
+    // fakematch: 2026-12-28 (iteration 365): the four setters are ours, with one user each. Car::SetSuspensionPreset is 102 bytes long instead of 111 without SetRest; without the
+    // other three the values in Car::Car lose their copy through the FPU.
     void SetRest(float value) { rest = value; }
     void SetSpringConst(float value) { springConst = value; }
     void SetBumper(float length, float stiffness) { limit = length; bumperConst = stiffness; }
+    void SetDamping(float bumpValue, float reboundValue) { bump = bumpValue; rebound = reboundValue; }
     Vec3 anchor;                       // 0x00: attachment point of the spring on the body
     float springConst;                 // 0x0c: frontConst/rearConst[setup[2]]
     float bump;                        // 0x10: frontBump/rearBump[setup[2]]
@@ -244,6 +245,8 @@ public:
     void SetHandbrake(float value) { handbrake = value; }
     // fakematch: 2026-12-25 (iteration 361): needed by CarInput::Update alone (AIDriver::SetCarSteering, Car::SetState and RecPool's playback write the same pair and are exact either way).
     void SetSteering(float value) { steerAnalog = value; analog = 1; }
+    // fakematch: 2026-12-28: needed by the playback of RecPool alone (plain assignment: 11 differing bytes); Car::SetState is exact either way.
+    void SetShiftProgress(float value) { shiftProgress = value; }
     void SetReplayMode(int mode);
     void ClearDirt();
     void RespawnAtIndex(int index);

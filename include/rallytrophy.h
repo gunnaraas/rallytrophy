@@ -18,8 +18,6 @@ extern HKEY g_registryKey;        /* HKLM\Software\Bugbear\Rally Trophy */  // 0
 
 // Display modes offered by a renderer adapter (setup dialog).
 struct DisplayMode {
-    DWORD GetAntialias() const { return antialias; }
-
     int unk0;
     long width;       // 0x4
     long height;      // 0x8

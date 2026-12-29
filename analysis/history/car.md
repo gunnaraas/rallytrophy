@@ -278,7 +278,7 @@ AttachStage: Effect::SetTexture (was SetEffectTexture) and Light::SetIntensity (
 ## 2026-12-28 (iteration 369): `Car::Car` 0x45e480
 
 Changed: the brace block around the wheel loop is gone (size 13269, total before the path append 34323). A member CarSpring::SetDamping instead of Set2f(&spring[i].bump, ..) is exact
-as well, but its five symbols in car.h use up the nearest spare position of Stage::LoadConfig (+5), so it is left out.
+as well, but its five symbols in car.h use up the nearest spare position of Stage::LoadConfig (+5), so it was left out at first. In use since 2026-12-29 (see the end of analysis/history/headers.md).
 
 Method: each spelling was compiled with the inliner's caller size held at 13271 (size.txt of tools/c2trace), which separates "other code" from "other budget", and
 combinations were replayed offline. Spellings that change the code by themselves at an equal size and number of sites: the `row` pointer in the fullEffects test, fullEffects as one
@@ -297,3 +297,16 @@ it is 34836, still 480 to 620 too high; compiled, 13644 bytes and 824 differ. Ev
 - Combinations that reach every decision exist (for example with all of Vec3's constructors forced and named flare values instead of flare[4]), but they use spellings of the first list
   above, and compiled they are 3576 or more bytes off. Not a solution. `dir += "/"` also still has the operand order of one `lea`.
 The logger macro itself is right: with `1 ? (void)0 :`, `if (0)`, `while (0)`, `(void)` or an empty inline function 5 to 10 exact functions of the 37 files with the header break.
+
+## Car::Car 0x45e480, 2026-12-28: the plain body with the header rule, 4 bytes left
+
+Body and headers: analysis/leads/math_forceinline_rule.patch (rule: NOTES-log.md, "The header rule"). 13705 bytes, all inline decisions right, 4 bytes of operand order
+differ: instruction 549 (`lea eax,[ecx+edi]`, the append of `dir += "/"`) and 3436, 3489, 3491 (`path += "dirt.tga"`).
+
+- The order follows the numbers of the function's own symbols. With the caller's size held at 13892 nodes and extra assigned locals at the top: 11 to 18 more fix the
+  path append, and only 549 is left; from 19 on 2780 (`go->name = "rearlights left"`) changes. 144, 176, 208 leave only 2780; 496 to 624 in steps of 32 only 2356
+  (`so->name = "drive light"`); 784 only 1861. No count fixes all. Declarations outside the function (1 to 1984) and temporaries (64 to 928) change nothing.
+- 22 combinations of the plain and helper spellings that keep every inline decision (found by replaying the trace), all compiled: 4 bytes at best. All of them write
+  `dir += "/"`. With AddText kept, 196,000 sampled combinations replayed: none keeps the decisions.
+- AddText with the local `slash` puts 549 right but costs an inline decision later: 11 bytes at best (2961 to 3034) in 56 combinations.
+- An empty constructor of RawVec3 (21 more sites) allows other combinations; the 44 compiled leave 6 bytes at best, always with 549.

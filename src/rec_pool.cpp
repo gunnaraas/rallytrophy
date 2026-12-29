@@ -53,14 +53,6 @@ struct RecSample {
     int ghostTime;                     // 0x58: Player::ghostTime
 };
 
-// Stores the interpolated shift progress.
-// fakematch: 2026-12-28: the helper is ours and used once; Car has no setter for shiftProgress as it has for throttle, brake and handbrake. With
-// `SetShiftProgress(float)` in include/car.h Push is exact without it; the plain assignment gives 11 differing bytes.
-static inline void SetControl(float& field, float value)
-{
-    field = value;
-}
-
 // FUNCTION: RALLYTROPHY 0x4013c0
 // One step of the recorder. Mode 1 records a sample every 40 ms. Mode 2 plays back: the whole state at the time of a
 // sample, in between only interpolated controls. As in the original the hand brake is interpolated from the BRAKE bytes,
@@ -116,7 +108,7 @@ void RecPool::Push(Car* car, int clock)
         car->SetBrake(Lerp8(t, a->state.brake, b->state.brake));
         car->SetHandbrake(Lerp8(t, a->state.brake, b->state.brake));
         car->SetSteering(steer);
-        SetControl(car->shiftProgress, Lerp8(t, a->state.shiftProgress, b->state.shiftProgress));
+        car->SetShiftProgress(Lerp8(t, a->state.shiftProgress, b->state.shiftProgress));
         car->drivetrain.SetClutch(Lerp8(t, a->state.clutch, b->state.clutch));
         int tm = a->ghostTime;
         if ((float)(clock - tm) < 5000.0f)

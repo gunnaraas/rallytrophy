@@ -50,8 +50,6 @@ static inline void InvertRigid(float* m)
 }
 inline float Brake(const Wheel& w) { return w.brakeDamage; }
 inline float SteerDamage(const Wheel& w) { return w.steerDamage; }
-inline void SetBrakeDamage(Wheel& w, float f) { w.brakeDamage = f; }
-inline void SetSteerDamage(Wheel& w, float f) { w.steerDamage = f; }
 
 // FUNCTION: RALLYTROPHY 0x459890
 // Notes a contact of this step for ProcessContacts, at most 256: a = the point and b = the normal, both in the axes of the body,
@@ -260,8 +258,8 @@ void Car::ProcessContacts()
             }
             Clamp01(b);
             Clamp01(a);
-            SetBrakeDamage(wheel[w], a);
-            SetSteerDamage(wheel[w], b);
+            wheel[w].SetBrakeDamage(a);
+            wheel[w].SetSteerDamage(b);
         }
     }
 

@@ -15,7 +15,7 @@ src/model_file.cpp:69 [suspect] declared ModelReadMatrix::ModelReadMatrix, real 
 # folded: the address is a linker-folded shared body, not evidence of a phantom (see tools/phantoms.py)
 include/basis_matrix.h:7 [folded] declared BasisMatrix::~BasisMatrix, real Vec3::~Vec3 @0x402c90 (other class; folded address: 1-byte stub)
 include/bink_video.h:33 [folded] declared BinkVideo::EmptyStub, real RaceMode::Lock @0x48e660 (other class; folded address: 1-byte stub)
-include/car.h:236 [folded] declared Car::EmptyStub, real RaceMode::Lock @0x48e660 (other class; folded address: 1-byte stub)
+include/car.h:237 [folded] declared Car::EmptyStub, real RaceMode::Lock @0x48e660 (other class; folded address: 1-byte stub)
 include/cstr.h:6 [folded] declared CStr::CStr, real SampleHolder::SampleHolder @0x40c6f0 (other class; folded address: the class has its own definition with this body)
 include/game_mode_menu.h:13 [folded] declared GameModeMenu::Release, real RaceOptionsMenu::Release @0x43ff80 (other class; folded address: the class has its own definition with this body)
 include/game_mode_menu.h:14 [folded] declared GameModeMenu::Draw, real TrackSelectMenu::Draw @0x4414c0 (other class; folded address: 3-byte stub)
@@ -30,8 +30,8 @@ include/load_game_menu.h:15 [folded] declared LoadGameMenu::Release, real RaceOp
 include/load_game_menu.h:21 [folded] declared LoadGameMenu::RefreshSlots, real SlotMenu::RefreshSlots @0x450920 (other class; folded address: the class has its own definition with this body)
 include/menu_manager.h:39 [folded] declared MenuManager::Draw, real TrackSelectMenu::Draw @0x4414c0 (other class; folded address: 3-byte stub)
 include/menu_screen.h:11 [folded] declared UIRect::~UIRect, real RaceMode::Lock @0x48e660 (other class; folded address: 1-byte stub)
-include/menu_screen.h:92 [folded] declared SoundMenu::Release, real RaceOptionsMenu::Release @0x43ff80 (other class; folded address: the class has its own definition with this body)
-include/menu_screen.h:93 [folded] declared SoundMenu::Draw, real TrackSelectMenu::Draw @0x4414c0 (other class; folded address: 3-byte stub)
+include/menu_screen.h:89 [folded] declared SoundMenu::Release, real RaceOptionsMenu::Release @0x43ff80 (other class; folded address: the class has its own definition with this body)
+include/menu_screen.h:90 [folded] declared SoundMenu::Draw, real TrackSelectMenu::Draw @0x4414c0 (other class; folded address: 3-byte stub)
 include/mesh_list.h:11 [folded] declared MeshList::MeshList, real SampleHolder::SampleHolder @0x40c6f0 (other class; folded address: the class has its own definition with this body)
 include/mesh_model.h:25 [folded] declared ChunkList::ChunkList, real Config::Config @0x405580 (other class; folded address: the class has its own definition with this body)
 include/net_session.h:36 [folded] declared NetSession::EmptyStub, real RaceMode::Lock @0x48e660 (other class; folded address: 1-byte stub)
@@ -48,7 +48,7 @@ include/save_game.h:28 [folded] declared SaveGame::SaveGame, real ReplayFiles::R
 include/save_game.h:29 [folded] declared SaveGame::~SaveGame, real RaceMode::Lock @0x48e660 (other class; folded address: 1-byte stub)
 include/save_game.h:32 [folded] declared SaveGame::SetName, real Player::SetName @0x490fb0 (other class; folded address: the class has its own definition with this body)
 include/save_game.h:34 [folded] declared SaveGame::EmptyStub, real RaceMode::Lock @0x48e660 (other class; folded address: 1-byte stub)
-include/slot_menu.h:37 [folded] declared SlotMenu::Release, real RaceOptionsMenu::Release @0x43ff80 (other class; folded address: the class has its own definition with this body)
+include/slot_menu.h:36 [folded] declared SlotMenu::Release, real RaceOptionsMenu::Release @0x43ff80 (other class; folded address: the class has its own definition with this body)
 include/vid_image.h:26 [folded] declared VidImage::Base, real RaceMode::Lock @0x48e660 (other class; folded address: 1-byte stub)
 
 phantoms: 0 definite (text 0, objects 0), 13 suspect (text 13, objects 0); 15 undefined call targets unclassifiable; top files (definite): none, 37 folded

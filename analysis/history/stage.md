@@ -385,3 +385,8 @@ exact at 8, 13 and 61 more declarations when Vec3::Clear is forced as well) and 
 
 Car::Car, how near it is: with S2, Vec3::Clear and SpringFollower::Set forced, the 29 logs, plain `dir += "/"` instead of AddText and three CarLight setters instead of PassFloat, it has the right size and 4 differing
 bytes (operand order in three string appends) if SetGlassSprite, or Set2f and Set3f, are forced too. Those two are helpers of ours, so this is a lead and no solution. 32 symbol counts (0 to 1984, step 64) leave the 4 bytes.
+
+
+
+Later on 2026-12-28: with the wider rule of NOTES-log.md, "The header rule", the same plain body is exact too, with one more change:
+`float k = 1.0f - light->local.Row(2).y * light->local.Row(2).y;` for `m[9]` (one byte differs otherwise). SetTint in InitEnvironment has to be plain inline there.

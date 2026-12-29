@@ -155,3 +155,16 @@ menu_screen.h: DisableItem removed (one user, GameSettingsMenu::LoadLayout, exac
 Stage::LoadConfig 0x411600 is a tie on the symbol count: with these changes, TrackSelectMenu::StartSlide and HighScoreMenu::LimitRallyStage it has 9 differing bytes
 (registers) and is exact with 2 or 6 symbols more. SetupDlgProc is exact. The residues built into loadconfig_tie.py (31, 36) do not hold with this Vec2.
 CopyVector as `__forceinline operator=` tried again: LoadConfig 6 bytes, SlotMenu::Frame 1 byte.
+
+## 2026-12-29: the symbol count of Stage::LoadConfig after the Vec2 change
+
+With the forced copy constructor of Vec2 and without MenuScreen::DisableItem, Stage::LoadConfig (0x411600) had 9 differing bytes. The exact positions repeat every 64 symbols.
+Measured weights: a setter with one float parameter 4, with two parameters 5, a member without parameters 3. Settled by cleanup:
+
+- `Car::SetShiftProgress` replaces the free helper SetControl of rec_pool.cpp.
+- `CarSpring::SetDamping` replaces Set2f of car.cpp, which wrote two members through a pointer to the first.
+- `DisplayMode::GetAntialias` is gone: one use (SetupDlgProc), exact with the member itself.
+
+The free SetBrakeDamage / SetSteerDamage of car_damage.cpp repeated the members of Wheel and are gone too (no effect on the count).
+Also exact with the member itself, and kept: Player's four one-use accessors of net_race.cpp (GetAverageClockOffset, GetReportedClockOffset, GetAuthFlags, GetKeyResponse).
+Wheel::SetDriven and Wheel::SetInertia as members are exact each alone, not together (Car::Car 13702 of 13705 bytes).
