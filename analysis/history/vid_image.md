@@ -200,3 +200,7 @@ Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the 
             int n = h2 * width;
             f.Write(data,n*3);
 ```
+
+## 0x4acd60 `BitmapOps::Downsample` (2026-12-28, nothing replaced)
+
+`width >> xShift` with a power-of-two helper, the shift as a second statement, another order: 34 lines or more.

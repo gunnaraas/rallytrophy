@@ -81,7 +81,6 @@ void TriCollector::Gather(ColModel* m)
 // - `continue` after the face hit instead of an else around the edge sweeps (922 -> 33, size 2054): the zero constant's web weighed 2 and had
 //   only edi left, so outPt avoided edi (cost 100 * 2) and edge took it. With the continue its weight no longer counts against edi.
 // - sph declared with e / dv, sm declared then assigned (33 -> 24, then the last 9 bytes): schedule of the sum.
-// - `Vec3& n` in loop 1 as in loop 2: one more named local moves loop 2's n to a number whose sort key is above org's (n.x first).
 // History: analysis/history/tri_collector.md
 float TriCollector::Cast(float r, Vec3* org, Vec3* dir, Vec3* outPt, Vec3* outN)
 {
@@ -113,9 +112,7 @@ float TriCollector::Cast(float r, Vec3* org, Vec3* dir, Vec3* outPt, Vec3* outN)
     Tri** it = hits.begin();
     for (; i < hits.size(); i++, it++) {
         Tri* t = *it;
-        // fakematch: 2026-12-25 (iteration 363, untagged until now): the reference; with t->n at the three reads, or dv.Dot(t->n), 4 bytes differ.
-        Vec3& n = t->n; // named as in the second loop
-        if (dv.x * n.x + dv.y * n.y + dv.z * n.z >= -1e-5f)
+        if (t->n.Dot(dv) >= -1e-5f)
             continue;
         unsigned s = t->sel;
         if (t->v[(s >> 6) & 3]->position.y < mn.y || t->v[(s >> 4) & 3]->position.y > mx.y)
@@ -341,7 +338,7 @@ int TriCollector::Contact(float r, Vec3* pos, Vec3* direction, Vec3* point, Vec3
         Vec3 dv(*pos);
         TVert* a = t->v[0];
         dv -= a->position;
-        float dp = dv.Dot(t->n);
+        float dp = t->n.Dot(dv);
         if (dp < 0.0f)
             continue;
         unsigned s_ = t->sel;
@@ -430,7 +427,7 @@ int TriCollector::ContactList(float r, Vec3* pos, Vec3* direction, Vec3* point, 
         Vec3 dv(*pos);
         TVert* a = t->v[0];
         dv -= a->position;
-        float dp = dv.Dot(t->n);
+        float dp = t->n.Dot(dv);
         if (dp < 0.0f)
             continue;
         Vec3* p1 = &t->v[1]->position;

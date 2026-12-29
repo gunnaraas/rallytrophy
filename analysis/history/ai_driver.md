@@ -676,3 +676,7 @@ the parentheses at predictedHalfWidth, the double lineOffset (float 25 lines; fl
 ## 2026-12-28 (audit of the replaced tags)
 
 0x49c130 (two of the three perpendiculars) and 0x49e3d0 (`side`): x, y, z in place of y first; exact. The first `n` of 0x49c130 needs y first (32 bytes, tagged). 0x49d970: the do / while with the inner test is tagged.
+
+## 2026-12-28 (fourth pass, nothing replaced)
+
+Segment position in statements (`x = t * len0; x /= total;`), as quotients, and the half width in statements, in both functions: UpdatePathTarget at best 4 lines, UpdatePredictedTarget 2.

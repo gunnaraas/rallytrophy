@@ -127,7 +127,7 @@ src/unk_4af230.cpp,src/model_file.cpp,our inferred class name,ModelFile: reads t
 src/unk_4b3470.cpp,src/triangle_math.cpp,function of the code,"point, segment and triangle: nearest points, weights, sweep"
 src/unk_4b5140.cpp,src/quat.cpp,our inferred class name,Quat: quaternion
 src/unk_4b5360.cpp,src/scene_transform.cpp,our inferred class name,SceneTransform and BasisMatrix: matrices
-src/unk_4b5920.cpp,src/triangle_projection.cpp,our inferred class name,TriangleProjection and Tri3: do two triangles overlap
+src/unk_4b5920.cpp,src/triangle_projection.cpp,our inferred class name,Tri3: do two triangles overlap
 src/unk_4b69f0.cpp,src/message_pump.cpp,function of the code,PumpMessages: the Windows message loop
 src/unk_4b7390.cpp,src/timer.cpp,our inferred class name,Timer: time from the processor's cycle counter
 src/unk_4b7670.cpp,src/string_convert.cpp,function of the code,text between ANSI and wide characters; SetRegistryString
@@ -177,7 +177,7 @@ include/unk_41a890.h,include/col_model_octahedron.h,function of the code,include
 include/unk_41b9e0.h,include/car_body.h,our inferred class name,"CarBody, Quat and the contact record"
 include/unk_41c390.h,include/car_body_integration.h,function of the code,retired views; includes only
 include/unk_41ca70.h,include/car_body_contact.h,function of the code,CPlane and the edge-pair map of the triangle collision
-include/unk_41d7d0.h,include/triangle_projection.h,our inferred class name,TriangleProjection and Tri3
+include/unk_41d7d0.h,include/triangle_projection.h,our inferred class name,Tri3
 include/unk_41ef60.h,include/car_body_respond.h,function of the code,retired views of CarBody::Respond; includes only
 include/unk_41fc60.h,include/car_body_impulse.h,function of the code,retired views of the contact impulses; includes only
 include/unk_420490.h,include/car_select_menu.h,function of the code,"StageScreen, StageEntry and small types of the car selection"

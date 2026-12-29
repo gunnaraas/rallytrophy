@@ -136,7 +136,7 @@ unit,start,end,file,main_class,functions,other_files_with_markers_here,border,as
 135,0x4b44d0,0x4b5140,scene_sphere.cpp,SceneSphere,15,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x4b5110
 136,0x4b5140,0x4b5350,quat.cpp,Quat,2,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x4b5320
 137,0x4b5350,0x4b5920,scene_transform.cpp,SceneTransform,11,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x4b58f0
-138,0x4b5920,0x4b69f0,triangle_projection.cpp,TriangleProjection,7,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x4b69c0
+138,0x4b5920,0x4b69f0,triangle_projection.cpp,Tri3,7,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x4b69c0
 139,0x4b69f0,0x4b6ac0,message_pump.cpp,,1,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x4b6a90
 140,0x4b6ac0,0x4b6dc0,input_mouse.cpp,MouseInput,6,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x4b6d90
 141,0x4b6dc0,0x4b7490,input.cpp,T_56b0bc,11,,sure,likely,ends with the ctype<wchar_t>::id guard at 0x4b7460; markers outside (folded or shared inline bodies): 0x4b7490

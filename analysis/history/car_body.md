@@ -372,3 +372,8 @@ Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the 
     float sz = scaleInv.z;
     inertia.m[8] *= sz; inertia.m[9] *= sz; inertia.m[10] *= sz;
 ```
+
+## 0x41d7d0 `CarBody::CollideWith`: Vec3 pointers for the triangles (2026-12-28)
+
+With the Vec3 pointers of Tri3 22 lines differed at the first planes. It was the counters: `contactCount++` and `other->contactCount++` instead of `contactCount = contactCount + 1`
+make the plain form exact. (With `&...position.x` cast back to Vec3 in at least six of the eight pointers it was exact too, for no good reason.) No tag.

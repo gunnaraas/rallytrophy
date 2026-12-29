@@ -428,7 +428,7 @@ float AIDriver::ObstacleDistance(Obstacle* ob, Vec3* unused)
 // 1 - cos of the angle between `dir` and the line from a front corner of this car to the obstacle's outermost corner on one side.
 // side: 1 = own corner at max x and the obstacle's corner least far along perp, 0 = min x and the farthest one.
 // `int idx;` is UNINITIALISED here: VC6 gives it the `side` argument's slot, so no volatile read is needed.
-// Matrix chains read through named per-branch locals; the position is re-read after the asm via a second `Car* posCar`.
+// The car is read through Player::GetCar, again for the position after the inline assembler.
 // History: analysis/history/ai_obstacles.md
 float AIDriver::ObstacleSideDeviation(Obstacle* ob, Vec3* dir, int side)
 {
@@ -440,20 +440,16 @@ float AIDriver::ObstacleSideDeviation(Obstacle* ob, Vec3* dir, int side)
         c.x = own->ownBounds.max.x;
         c.z = own->ownBounds.max.z;
         c.y = own->ownBounds.min.y;
-        Car* xformCar = player->car;
-        CarBody* body = xformCar->body;
+        CarBody* body = player->GetCar()->body;
         X87XformInPlace(&c.x, body->local.m);
-        Car* posCar = player->car;
-        c += posCar->body->position;
+        c += player->GetCar()->body->position;
     } else {
         c.x = own->ownBounds.min.x;
         c.z = own->ownBounds.max.z;
         c.y = own->ownBounds.min.y;
-        Car* xformCar = player->car;
-        CarBody* body = xformCar->body;
+        CarBody* body = player->GetCar()->body;
         X87XformInPlace(&c.x, body->local.m);
-        Car* posCar = player->car;
-        c += posCar->body->position;
+        c += player->GetCar()->body->position;
     }
     float best = side ? 1000.0f : -1000.0f;
     int idx; // original bug: never initialised; read if no corner beats `best` (VC6 loads it from the `side` argument slot)
@@ -515,7 +511,7 @@ void AIDriver::BuildObstacleCorners(Obstacle* ob, CarBody* src)
     for (int i = 0; i < 8; i++) {
         Vec3* p = &ob->corners[i];
         X87XformInPlace(&p->x, src->local.m);
-        // fakematch: 2026-12-25 (iteration 363, untagged until now): the pointer is read once; `*p += src->position` gives 4 differing bytes.
+        // fakematch: 2026-12-25 (iteration 363, untagged until now): the pointer is read once; `*p += src->position` gives 4 differing bytes (exact with 4 to 7 more symbols at the head of the function).
         Vec3* pos = &src->position;
         *p += *pos;
     }

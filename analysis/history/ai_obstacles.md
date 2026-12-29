@@ -270,3 +270,11 @@ symbol number, so it is mentioned first in the original. About 45 natural forms 
 
 BuildObstacleCorners 0x4a1390: `+= src->position`, `+= src->GetPosition()`, with a reference or the element itself in place of `p`: the same 4 bytes (the x term loads p first). By component: 12 to 142.
 ScanObstacles 0x49ffa0: CarBody::GetPosition and GetVelocity in v4 and in the last block, with oc->body or ocb: 57 to 111 lines.
+
+## 2026-12-28 (ObstacleSideDeviation without the second Car pointers; the rest scanned)
+
+ObstacleSideDeviation 0x4a1050: `player->GetCar()->body` instead of the locals xformCar and posCar; `player->car->body` directly 32 lines.
+BuildObstacleCorners 0x4a1390: `*p += src->position` is exact with 4 to 7 more symbols at the head; a helper (point, matrix, position) for the transform and the sum gives them,
+but in ObstacleSideDeviation the same helper has 24 to 114 lines, so it would have one user. Other loops, braces, references: the same 4 bytes.
+ScanObstacles 0x49ffa0: GetCar() for both cars changes nothing; one path for the body 70 to 177 lines.
+AvoidObstacles 0x4a0420: Vec3::Normalize for vel, axis and n, in 120 combinations with the five ways to set vel: at best 25 lines, as before with Length().
