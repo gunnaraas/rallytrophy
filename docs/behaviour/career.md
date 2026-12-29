@@ -31,7 +31,7 @@ A level always takes the first stages of a rally. The arcade stages are separate
 - **Career:** 1 to 6 local players take turns on one computer. Computer opponents fill up to 20: `20 - players`, from `data/settings/cpu01.ini` on. They exist as results only.
   Name, flag and car model come from the file; the car depends on the level.
 - **FTC race** (`ftcRace`): one local player with an even car model. The opponents then use the `CarModelFTC...` keys and the `CPUFTCSplit...` times.
-- **Arcade:** the player and five computer cars that really drive ([ai.md](ai.md)). Names and cars are tables in game.cpp (lines 601 and 619). Car models by level:
+- **Arcade:** the player and five computer cars that really drive ([ai.md](ai.md)). Names and cars are the tables `g_opponents` and `g_opponentCarModels` in game.cpp. Car models by level:
 
   | Novice | Intermediate | Expert |
   |---|---|---|
@@ -54,18 +54,19 @@ are drawn when the stage is loaded, and in a single stage again at every restart
 ## Points
 
 After the last stage of a championship rally (`RaceMode::PointsScreen`): places 1 to 6 of the rally get **10, 6, 4, 3, 2, 1** points (`g_championshipPoints`,
-[race_mode.cpp](../../src/race_mode.cpp) line 45). The rally is ranked by total time. There are no points for single stages.
+[race_mode.cpp](../../src/race_mode.cpp)). The rally is ranked by total time. There are no points for single stages.
 
 Ties in time and in points are broken by `strcmp` of the names, so capital letters come before small ones and nobody shares a place. In a tie the first name gets the higher points.
 
 ## Awards, game over and unlocking
 
-After the replay of the last stage of a rally, championship only, not in network games ([race_session.cpp](../../src/race_session.cpp) line 1076). `place` = place in this rally, `rank` = place in the championship;
+After the replay of the last stage of a rally, championship only, not in network games (state 2 in `RaceSession::RaceLoop`, [race_session.cpp](../../src/race_session.cpp)). `place` = place in this rally, `rank` = place in the championship;
 with several local players the best one counts.
 
 - **Not qualified:** `place` worse than 6 (arcade: 3) means game over, if `qualifyRequired` is 1 (the default; a cheat name switches it). The menu then offers only restart and quit.
 - **Broken car:** also game over, see [race-rules.md](race-rules.md).
-- **Awards screen:** won the rally or the championship; top 6 (arcade: top 3) of the rally; in the championship the top 3 (intermediate) or 6 (expert), arcade top 2 or 3; a bonus car; expert level opened.
+- **Awards screen:** after each rally but the last: won the rally, or top 6 (arcade: top 3) of it. After the last rally only the championship counts: won, or the top 3 (intermediate) or 6 (expert), arcade top 2 or 3.
+  Also a bonus car and the opening of the expert level. After the last rally the screen is left out if none of this applies.
 - **Victory video** after the last rally if the best local rank is 1.
 
 At the end of the **last** rally:
@@ -76,12 +77,13 @@ At the end of the **last** rally:
 | Bonus car, arcade | 1 | 1 to 2 | 1 to 3 |
 
 The bonus car is the FTC version (even model number) of the car just driven ([bonus_cars.cpp](../../src/bonus_cars.cpp)). It opens for career or arcade separately. The **expert level** opens after an
-intermediate championship: in the career if the place in the last rally is 1 to 6, in arcade in any case.
+intermediate championship: in the career if the place in the last rally is 1 to 6, in arcade whatever the rank, but only after a qualified last rally. The career
+gives the bonus car before it tests the qualification, so a rank that is good enough counts even when the last rally ends in game over; then no awards screen is shown.
 
 | Unlocked by | What |
 |---|---|
 | finishing a stage in any mode except network | the highest rally and stage reached, separately for career and arcade (`RecordStageProgress`) |
-| loading a saved championship | the rallies and stages before the saved point |
+| loading a saved championship | all stages of the rallies before the saved one; if the saved stage is not the first of its rally, also that rally and the stages up to the saved one |
 
 These limits apply only to single rally (number of rallies), single stage and time trial (rallies and stages). A new profile has rally 1 with 4 stages, arcade rally 1 with 2 stages, all odd car models, no
 expert level. A network game offers everything.
@@ -102,12 +104,12 @@ are not allowed are shown as locked, even ones are left out ([car_select_menu.cp
 There is no service between the two stages of a block. **Restart** goes back to the first stage of the rally: points and rank as at its start, setup from snapshot 2, everything repaired, tyres for the
 first stage.
 
-Tyres preselected for a stage: `g_tyreDynamicsIds` (race_mode.cpp line 52), by rally and stage. In arcade the tyres are fixed: `g_arcadeTyreDynamics` (game.cpp line 608) = 1, 1 / 1, 3 / 0, 0 / 4, 4 / 1, 1. The
+Tyres preselected for a stage: `g_tyreDynamicsIds` (race_mode.cpp), by rally and stage. In arcade the tyres are fixed: `g_arcadeTyreDynamics` (game.cpp) = 1, 1 / 1, 3 / 0, 0 / 4, 4 / 1, 1. The
 number is that of the dynamics file ([config-keys.md](../formats/config-keys.md)).
 
 ## Service
 
-[service_menu.cpp](../../src/service_menu.cpp). Each player has **60 minutes** (`totalTime`, line 253) per service. The costs are in `data/menu/repairtimes.ini`; shipped values in minutes:
+[service_menu.cpp](../../src/service_menu.cpp). Each player has **60 minutes** (`totalTime`) per service. The costs are in `data/menu/repairtimes.ini`; shipped values in minutes:
 
 | Setup | Tyres | Gearbox | Suspension | Brake balance | Steering | |
 |---|---|---|---|---|---|---|
@@ -119,7 +121,7 @@ number is that of the dynamics file ([config-keys.md](../formats/config-keys.md)
 - A repair is always complete (damage to 0). It can be chosen if the part is damaged and enough time is left.
 - Damage below 0.01 counts as 0, above 0.95 it is shown as 0.95 (only shown; the car keeps its value). The damage picture changes above 0.33 and 0.66.
 - Everything is applied when the player continues to the stage, and nothing if the player quits. Time left over is lost, and the service has no effect on the race time.
-- No repair in single stage, time trial and arcade, and in network games without damage. No setup changes in arcade.
+- No repair in single stage, time trial and offline arcade, and in network games without damage. No setup changes in offline arcade.
 - Displayed stage data have two known faults: see the quirks in [config-keys.md](../formats/config-keys.md).
 
 What damage does to the car: [car-physics.md](car-physics.md).

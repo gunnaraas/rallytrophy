@@ -123,11 +123,12 @@ The follow camera runs inside the simulation step, so it moves in 4 ms steps too
 
 ## Network races
 
-`NetRace::Update` receives messages, then corrects the clock, then runs steps as `SingleRace` does. No AI.
+Session, lobby and messages: [network.md](network.md). `NetRace::Update` receives messages, then corrects the clock, then runs steps as `SingleRace` does. No AI.
 
-- Clock: every 2000 ms the host compares the mean of its last 8 frame times with the delay of each player (a mean of 8 samples) and sends a correction if it is larger
-  than 20 ms, at most 300 ms. The client changes `dt` by at most `dt` per frame until the correction is used up. `dt` can then be no multiple of 4, and the last
-  step has 1 to 3 ms. A small negative correction is applied wrongly at first ([net_race.cpp](../../src/net_race.cpp) line 201: the remainder doubles until it reaches `dt`).
+- Clock: every 2000 ms the host looks at each other player. `offset` is the mean of the last 8 values "own time minus newest sample time" of that player, `frame` the mean of the host's last 8 frame times,
+  `other` the same difference as the player itself reported it (message 1/1). `delta = |offset| - frame`, with the sign of `offset`. Only if `|offset| > frame` and `delta` and `other` have
+  opposite signs, `half = (delta - other) >> 1` is computed; it is sent if `|half| > 20` ms, limited to ±300 ms. The client changes `dt` by at most `dt` per frame until the correction is used up. `dt` can then be no multiple of 4, and the last
+  step has 1 to 3 ms. A small negative correction is applied wrongly at first ([net_race.cpp](../../src/net_race.cpp) `NetRace::Update`: the remainder doubles until it reaches `dt`).
 - State 5 ("ready") is sent after 10 frames. The start is described in [race-rules.md](race-rules.md).
 
 The local car is simulated as usual. Another player's car is moved in [player.cpp](../../src/player.cpp) (`ApplyReceivedSamples`) before the common steps:
@@ -143,6 +144,6 @@ After 1000 ms of race time the age of the last sample decides, not a measured pi
 | > 250 ms, > 450 ms | connection icon, two levels; nothing else |
 | > 300 ms | the car becomes a ghost (also when the other computer does not see us, or when the catch-up gap is above 300 ms) |
 | > 500 ms | the car is also not simulated |
-| > kick-out time (option, 500 to 3000 ms) | the host removes the player |
+| > kick-out time (option, 500 to 3000 ms) | the host takes the player off its own list (`QueueRemoval`, `RemovePlayer`): not active, shown as removed. It does not cut the connection (`DestroyPeer`) and tells nobody |
 
 The car state is sent when more than 100 ms have passed; once a second the damage (16 bytes) is added. Layouts: [network.md](../formats/network.md).

@@ -89,7 +89,7 @@ A receiver writes them into its own options, so they stay there after the game.
 
 - **Threads:** messages are handled on the threads of DirectPlay (API) under the locks of `NetRace` and `Player`. Only car states wait in a list for the game loop.
 - **List of car states:** 32 places (`Player::QueueSample`). When it is full, a new sample replaces the oldest one that is older than itself; without such a sample it is dropped.
-- **Damage:** a message older than the last one is ignored. States need no order: `Player::ApplyReceivedSamples` picks the newest one that is not in the future.
+- **Damage:** a message that is not newer than the last one is ignored, except for its clock value. States need no order: `Player::ApplyReceivedSamples` picks the newest one that is not in the future.
 - **Controls between samples:** `Player::InterpolateInput` interpolates throttle, brake, handbrake, clutch and steering between the samples before and after the moment. Without a later sample it goes on in a straight line from the last two; the steering
   then uses the turning rate in the sample. All values are limited to their range.
 - **Setup:** it is applied to the other player's car with the next car states, and snapshots 0 and 2 of that car are renewed.

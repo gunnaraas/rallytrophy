@@ -82,7 +82,7 @@ The sources sit at `EngineLoc` and `ExhaustLoc`, given in the axes of the car. I
 
 ## Surface
 
-Only for the car of the local player. The surface is the one under most of the touching wheels; wheels on surface numbers from 15 on do not count. If no wheel touches the ground, all five loops are silent.
+Only for the car of the local player. The surface is the one under most of the touching wheels; wheels on surface numbers from 15 on do not count. If no wheel is left, all five loops are silent.
 
 | Loop | Value x that drives it |
 |---|---|

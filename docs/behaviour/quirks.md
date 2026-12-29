@@ -7,6 +7,7 @@ What the program does that its authors hardly meant, or that a reader does not e
 | What | Where |
 |---|---|
 | Gravity is 1.5 g while no wheel touches the ground | [car_physics.cpp](../../src/car_physics.cpp) `Car::PhysicsStep` |
+| The moments of inertia belong to the axes of the world, not of the car: the matrix product is in the wrong order and the rotation cancels out. How easily a car rolls and pitches depends on the direction it points | [car_body.cpp](../../src/car_body.cpp) `CarBody::UpdateInertia`; [car-physics.md](car-physics.md#rigid-body) |
 | Handbrake force ignores brake damage | same file, `SetupBrakes` |
 | Collision puts the car back and scales contacts instead of solving them | [car_body.cpp](../../src/car_body.cpp) `CarBody::Respond` |
 | No friction between cars | same file, `ResolveContacts` |
@@ -93,9 +94,22 @@ What the program does that its authors hardly meant, or that a reader does not e
 
 | What | Where |
 |---|---|
-| A new 3D voice starts at full volume until its volume changes | [sound.cpp](../../src/sound.cpp) |
+| A new 3D voice gets the volume 127 instead of the master volume, until the master volume or the sample changes | [sound.cpp](../../src/sound.cpp) `Play3D` |
+| The lower end of the volume range is subtracted in the pitch formula, where that of the pitch range seems meant (inferred) | [car_sounds.cpp](../../src/car_sounds.cpp) `SoundPitchCurve`: `volRange.x` |
+| Arcade races, and a car after its finish, have no impact sounds and no impact in the force feedback: the function returns before both when damage is off | [car_damage.cpp](../../src/car_damage.cpp) `ProcessContacts`: `damageEnabled` |
 | The device list keeps a pointer to a local variable | [controller_input.cpp](../../src/controller_input.cpp) `EnumerateDevices` |
-| å ä ö on fixed keys | [input.cpp](../../src/input.cpp) |
+| A queue for typed text, with å ä ö on fixed keys, that nothing switches on or reads | [input.cpp](../../src/input.cpp); [platform.md](platform.md#keyboard-and-mouse) |
+
+## Menus
+
+The screens: [menus.md](menus.md).
+
+| What | Where |
+|---|---|
+| Saving: a click on another slot while a name is typed saves to the clicked slot, but the question and the new name belong to the selected one, and `SetName` is not called | [slot_menu.cpp](../../src/slot_menu.cpp) `SlotMenu::Frame` |
+| Names of players: typing that starts with a click does not keep the old name, so Esc brings back an older one | [player_name_menu.cpp](../../src/player_name_menu.cpp) `PlayerNameMenu::Run`: `scratch` |
+| In the arcade the time trial entry is hidden, but its area still takes a click and starts the selected entry | [game_mode_menu.cpp](../../src/game_mode_menu.cpp) `GameModeMenu::Frame` |
+| The demo cannot be reached: `g_startDemo` is only ever set to 0 | [game.cpp](../../src/game.cpp) `Game::RunDemo`, `RunMainMenu` |
 
 ## Files, settings, start
 

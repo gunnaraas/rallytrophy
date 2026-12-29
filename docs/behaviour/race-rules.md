@@ -33,7 +33,7 @@ by `320 t` on every side; alpha `255 - round(255.5 t)`.
 **There is no false start.** While `time < 0` the car has `skipInput` = 1: `Car::SetBrake` then sets the brake to 1.0 whatever the player does, and gear changes are ignored
 ([car_input.cpp](../../src/car_input.cpp)). The throttle works, so the engine can be revved.
 
-Start places without start objects in the stage ([stage.cpp](../../src/stage.cpp) line 465), as x, y, z:
+Start places without start objects in the stage (constructor of `Stage`, [stage.cpp](../../src/stage.cpp)), as x, y, z:
 
 | Slot | 0 | 1 | 2 | 3 | 4 | 5 | 6 |
 |---|---|---|---|---|---|---|---|
@@ -45,7 +45,7 @@ Start places without start objects in the stage ([stage.cpp](../../src/stage.cpp
 - Network: random in the first race; later by total time, the leader last. In ghost mode all start at slot 0.
 
 Network start: every client sends state 5 after 10 frames. When all active players have it, the host's Return starts the race. Each player waits
-`largest latency - own latency` ms (at most 300), so that all clocks start together; the first `dt` is the time since the start, rounded down to a multiple of 4.
+`largest latency - own latency` ms (at most 300; latency = half the round trip), so that all clocks start together; the first `dt` is the time since the start, rounded down to a multiple of 4.
 
 ## Splits, laps and the finish
 
@@ -162,8 +162,8 @@ Screens are the overlay states of [main-loop.md](main-loop.md). Return goes on.
 `RaceSession::Run` ([race_session.cpp](../../src/race_session.cpp)), for each local player in turn:
 
 1. Snapshot 0 of the car (setup and damage; [car_snapshot.cpp](../../src/car_snapshot.cpp)).
-2. Race. Snapshot 1, then the records are updated ([career.md](career.md)).
-3. Snapshot 0 again, then the replay in a loop. Its "restart" does the same.
+2. Race. The local player's own stage record is entered inside the race loop, when the result screens start. Then snapshot 1. After it the results of the other players of a network game are entered, and the time of the whole rally ([career.md](career.md)).
+3. Snapshot 0 again (single stage and time trial: the car is repaired instead), then the replay in a loop; each new round starts from snapshot 0. Its "restart" does the same.
 4. Rallies: snapshot 1 is restored, so damage is carried to the next stage. Single stage and time trial: the car is repaired before and after, and the stage can be driven
    again without loading.
 
@@ -178,7 +178,7 @@ after a reset are drawn with alpha 0.25.
 ## Network
 
 - Delay limits, clock correction and removal: [main-loop.md](main-loop.md). Messages: [network.md](../formats/network.md).
-- Kick-out limits (host's option): off, 500, 1000, 1500, 2000, 2500, 3000 ms ([net_race.cpp](../../src/net_race.cpp) line 1593).
+- Kick-out limits (host's option): off, 500, 1000, 1500, 2000, 2500, 3000 ms (`g_kickoutLimits`, [net_race.cpp](../../src/net_race.cpp)).
 - Ghost mode (option): the other cars are always ghosts.
 - After his own finish the player becomes a ghost and watches the others until all results are in. Recording stops then.
 - A lost connection ends the race.

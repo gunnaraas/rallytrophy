@@ -102,7 +102,7 @@ This result is not fed back into the smoothing. Then:
 `a` is computed in car axes, but `T` is multiplied on the world side: with row vectors the product turns the finished axes about the **world's** axes. So braking tips the view forward only when the car drives along world z; in other
 directions it rolls. Even with `a = 0` the fixed 0.02 tilts the view by 1.1° about the world's x axis: down when driving toward +z, up toward -z. This looks like an error of the original (inferred). `T * car axes` would be right.
 
-`a` (`Car::vec20b8`, [car_animation.cpp](../../src/car_animation.cpp)):
+`a` (`Car::cockpitCameraSway`, [car_animation.cpp](../../src/car_animation.cpp)):
 
 1. `UpdateSpringPoints`, every step: change of velocity of the driver's head point per second plus that of the car's centre, times a factor that grows from 0 at 0.1 m/s to 1 at 0.5 m/s. Smoothed: `s = 0.65 s + 0.35 new`.
 2. `UpdateVisuals`, every frame: `|s| < 2`: 0; `|s| > 14`: unit vector; between: `unit * (|s| - 2) / 12`. Into car axes.
@@ -134,10 +134,10 @@ that is a cone of 45° with 3 m to spare, not its real field of view.
 
 - Turning: position of the camera, axes as for the following views, no obstacle test.
 - Fixed: position and axes of the camera.
-- If its name starts with "z" or "Z" the camera zooms: `fov = clamp(3 * radius / distance * pi / 2, 0.28274336, fov of the camera)`, `radius` = sphere of the car; at 1 m or less 0.28274336. In the 56 stage files looked at no camera has such a name.
+- If its name starts with "z" or "Z" the camera zooms: `fov = clamp(3 * radius / distance * pi / 2, 0.28274336, fov of the camera)`, `radius` = sphere of the car; at 1 m or less 0.28274336. No camera of the shipped stages has such a name.
 - Near 0.3, far plane as above. The `far` of the camera is only used for the choice.
 
-The shipped stages have 1434 cameras, 1225 of them turning; `far` 20 to 218 m, field of view 0.16 to 1.75 rad.
+The 42 shipped stages (`stage<N>.bmf`) have 1101 cameras, 966 of them turning; `far` 20 to 218 m, field of view 0.16 to 1.75 rad. The 14 files `stage<N>c.bmf` hold cameras too, but the game does not use them.
 
 ## Mirror
 

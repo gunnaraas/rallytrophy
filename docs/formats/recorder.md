@@ -19,14 +19,14 @@ Purpose: the drive of one car as samples. `Push` 0x4013c0, `Save` 0x401920, `Wri
 | 0x00 | i32 | time | ms since the start; at least 40 ms after the sample before |
 | 0x04 | u8 x 4 | throttle, brake, handbrake, clutch | 0..1 times 255 |
 | 0x08 | u8 | steer | -1..1 times 127, plus 128 (1..255; 128 = straight) |
-| 0x09 | u8 | gear | 0 reverse, 1 neutral, 2 first gear, ...; read as a signed number |
+| 0x09 | u8 | gear | signed: -1 reverse, 0 neutral, 1 first gear, ... |
 | 0x0a | u16 | rpm | engine speed |
 | 0x0c | s16 | steerRate | change of the steering: (mean of the last 4 steps - mean of the 4 before) times 16383. Playback ignores it; the network play predicts with it |
 | 0x0e | float[4] | rotation | unit quaternion x, y, z, w |
 | 0x1e | float[3] | position | m |
 | 0x2a | float[3] | linMom | linear momentum, kg m/s |
 | 0x36 | float[3] | angMom | angular momentum, kg m²/s |
-| 0x42 | u8[4] | compression | way of the spring from its rest place, 0..1 of the longest way, times 255. Wheels: front left, front right, rear right, rear left (so in all tables of 4) |
+| 0x42 | u8[4] | compression | length of the spring, that is the way of the wheel from the top of its travel, as a share of the longest length (`suspMax`), times 255: 0 = pressed together, 255 = hanging free. Wheels: front left, front right, rear right, rear left (so in all tables of 4) |
 | 0x46 | s16[4] | spin | turning speed of the wheel, rad/s times 255, -32767..32767 |
 | 0x4e | s16[4] | springVelocity | speed of the spring (`spring[i].vel`), m/s times 255, -32767..32767 |
 | 0x56 | u8 | shiftProgress | movement of the driver's arm while shifting, 0..1 times 255; otherwise 0 |

@@ -13,7 +13,7 @@ Not a file but the tables behind [savegame.md](savegame.md), [settings.md](setti
 | 0, 1 | highest rally reached: career, arcade |
 | 2..6 | highest stage reached in rally 1..5 |
 | 7..11 | the same for the arcade stages, counted from `firstArcade` |
-| 12 | bytes `g_expertUnlocked`, `g_arcadeExpertUnlocked`, two unused |
+| 12 | bytes `expert`, `arcadeExpert` (of `g_unlocks`), two unused |
 | 13, 14 | masks of the unlocked cars: career, arcade |
 | 15..17 | car masks by difficulty |
 | 18..21 | masks for `availableCars` 0..3; the loader always overwrites them with 0x55, 0x15155, 0x155555, 0x3fffff |

@@ -85,6 +85,7 @@ client answers the host. The sequence is the usual one of Microsoft's runtime (i
 | [single_race.cpp](../../src/single_race.cpp), [net_race.cpp](../../src/net_race.cpp): order on the grid | yes |
 | [player.cpp](../../src/player.cpp) `SimulateStageTimes`: times of drivers not in the race | results only |
 | [stage_animals.cpp](../../src/stage_animals.cpp) | small |
+| [net_race.cpp](../../src/net_race.cpp) `RandomName`: letters for the key test of a player | none |
 | particles, smoke, spray, rain, snow, car animation (shaking steering wheel), sounds, speech, videos | drawing and sound only |
 | [view_manager.cpp](../../src/view_manager.cpp): automatic camera without a stage camera near | drawing only |
 | [scene_sphere.cpp](../../src/scene_sphere.cpp): order of the points for the bounding sphere of a mesh, at loading | tiny: the sphere can differ in the last bits (inferred) |
@@ -99,9 +100,11 @@ Recording: [rec_pool.cpp](../../src/rec_pool.cpp), formats [recorder.md](../form
 - A sample is taken when at least 40 ms have passed, that is every 10 steps.
 - At a sample `Car::SetState` ([car_state.cpp](../../src/car_state.cpp)) **replaces** the state. Position, rotation, momentum and angular momentum are full `f32`. Throttle, brake, handbrake and clutch are bytes (`value * 255`),
   steering a byte (`value * 127 + 128`), wheel spin and spring speed 16-bit numbers (`value * 255`, at most ±32767), spring travel a byte (share of the full travel), engine speed a whole number. All rounded to nearest.
+- `SetState` is called only when the clock **equals** the time of the sample ([rec_pool.cpp](../../src/rec_pool.cpp) `RecPool::Push`). With steps of 4 ms from the same start this is always so. A drive recorded in a
+  network race can hold times that are no multiple of 4 ([main-loop.md](main-loop.md#network-races)); playback then passes such a sample and uses its controls only (inferred).
 - Between samples the controls are interpolated and the normal physics run.
 
-So playback in the original is itself not equal to the race, because of the rounded values, and errors last at most until the next sample.
+So playback in the original is itself not equal to the race, because of the rounded values, and errors last at most until the next sample that is set.
 
 Damage in a replay comes from the contacts found during playback plus the recorded state. The random choice of broken parts can differ (inferred).
 

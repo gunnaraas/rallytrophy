@@ -25,9 +25,9 @@ each has a fixed length. Type 0 goes to `NetRace::OnMessage` 0x482ce0, type 1 to
 
 - 1/0 goes out every 100 ms. Once a second 1/1 is glued to it (0x76 bytes). The fields `fixType` and `fixSub` of `MsgCarState` are nothing but the type and
   sub bytes of this 1/1.
-- Lengths: a message of type 0 or 1 must be there whole; a rest of one byte is ignored. After 0/5 the receiver goes on 8 bytes later, not 11. A type 2 message
+- Lengths: a message of type 0 or 1 must be there whole; a packet of one byte is ignored, but a rest of one byte behind another message is not: its sub byte is read from behind the packet. The receiver goes on after each message by the length in the table. A type 2 message
   is always alone in its packet, and every sub is taken as 2/0.
-- `time` is that of the sender's race, ms. A 1/1 older than the last one is ignored. The 16 bytes of a 1/1, each 0..1 times 255: brakes[4], wheels[4], steering[4],
+- `time` is that of the sender's race, ms. The damage of a 1/1 is taken only if it is newer than the last one; the clockOffset always. The 16 bytes of a 1/1, each 0..1 times 255: brakes[4], wheels[4], steering[4],
   engine, body, drive shaft, gearbox.
 - 1/2: the time is stored as split number `split` + 1 of the player. `remoteMask` and `ghostTime`: [recorder.md](recorder.md).
 - The settings without type and sub (0x14 bytes) are also the application data of the DirectPlay session, for those who join later.

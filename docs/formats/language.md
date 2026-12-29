@@ -23,4 +23,4 @@ ignored. Empty lines count.
 
 - A last line without LF is dropped.
 - The byte after a backslash is never shown, so a backslash cannot be written. Flags hold until the end of the line.
-- The line buffer has 256 bytes and the flag buffer 16. Neither is checked.
+- The line buffer has 512 bytes and the flag buffer 16. Neither is checked.
