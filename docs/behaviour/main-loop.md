@@ -60,7 +60,7 @@ call it, with 500, while no new picture is ready.
 9. Camera matrices, visible cells, fog and light, mirror camera, `m_mode->DrawCars`.
 10. `BeginScene`, then in this order:
     1. sky; sounds of the cars (`UpdateSounds(dt)`);
-    2. light and shadow target of every car (`Car::UpdateLighting`, called by `RaceMode::UpdateCarLighting`);
+    2. light and reflection of every car ([effects.md](effects.md#reflections); `Car::UpdateLighting`, called by `RaceMode::UpdateCarLighting`);
     3. `DrawViews`: solid objects, then the first flush of the queue;
     4. the simple car shadows (`Car::RenderShadow`, called by `RaceMode::DrawCarShadows`); name tags; flush;
     5. rain or snow (`UpdateWeather`); the rest of the queue (`FlushDrawLast`: transparent parts (inferred)); flush; sun flare (`UpdateSky`); flush;

@@ -83,8 +83,10 @@ What the program does that its authors hardly meant, or that a reader does not e
 | An image with more than 40 bits per pixel writes past the buffer | [vid_image.cpp](../../src/vid_image.cpp) |
 | Cockpit view: the tilt is worked out in car axes but applied about the axes of the world, so its effect depends on the direction of travel (inferred) | [view_manager.cpp](../../src/view_manager.cpp), [cameras.md](cameras.md#fixed-views) |
 | Hood view: the right axis is not normalised when the view is nearly along the up axis of the car | [view_manager.cpp](../../src/view_manager.cpp) |
-| Rain on a car without a trunk object: the matrix of the trunk is written over the one of the hood, so the drops of the hood are placed wrongly (the result on the screen is inferred) | [car_rain.cpp](../../src/car_rain.cpp) `Render` |
-| The smoke of the exhaust and the tyres ages twice as fast as time, so it lives half of its `lifetime` | [car-effects.md](../analysis/car-effects.md) |
+| The smoke of the exhaust and the tyres ages twice as fast as time, so it lives half of its `lifetime` | [effects.md](effects.md#particles) |
+| Cars without a separate trunk: the trunk's matrix for the rain drops is written into that of the hood | [car_rain.cpp](../../src/car_rain.cpp) `Render` |
+| Water jumps every 65.536 s unless its speed is a whole number | [stage.md](stage.md#water) |
+| The row of pace note signs shifts while one fades out, then jumps | [hud.md](hud.md#pace-notes) |
 | A video of 320 x 240 is decoded but never shown | [bink_video.cpp](../../src/bink_video.cpp) `Update` |
 
 ## Sound and input

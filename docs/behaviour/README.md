@@ -11,6 +11,9 @@ what it computes and where to look.
 | [race-rules.md](race-rules.md) | Start, splits, reset to the track, wrong way, break down, ranking, values on the screen, flow of each mode |
 | [career.md](career.md) | Championship, computed times of the opponents, points, unlocking, service, saving, records |
 | [ai.md](ai.md) | How the computer drivers follow the track |
+| [stage.md](stage.md) | Loading a stage, its grid, what is drawn, water, animals, city lights, collision mesh and ground queries |
+| [effects.md](effects.md) | Particles, tyre marks, dirt, rain, snow, lamps, shadow of the car, reflections, sun |
+| [hud.md](hud.md) | What is drawn over the picture during a race and in a replay: places, sizes, scaling, pace notes |
 | [cameras.md](cameras.md) | Views, smoothing, automatic and track cameras, mirror |
 | [render-device.md](render-device.md) | The renderer interface: calls, states, materials, vertex formats, shaders |
 | [menus.md](menus.md) | Front end: how a screen runs, keys and repeat, fonts, every screen and option, the way from the menu to the race |
