@@ -83,48 +83,29 @@ extern unsigned int g_tiresIniChecksums[];    // tires.ini checksum, model - 1 [
 
 // Passes a float through an inline function's parameter (the copy then goes through the FPU).
 // fakematch: 2026-12-25 (iteration 363, untagged until now): it does nothing but copy; without it Car::Car is 13817 bytes long instead of 13705 and 251 bytes of AttachStage differ.
+// Setters SetBias and SetExponent of CarLight give the same code there, but with them no choice of the other spellings meets the inline budget.
 inline float PassFloat(float v)
 {
     return v;
 }
 
 
-// fakematch: 2026-12-25 (iteration 363, untagged until now): Set2f, Set3f, SetSpringC and SetBumper are ours and serve the constructor only; with plain member stores for any of them it is 13809 to 13821 bytes long instead of 13705; Set4f likewise (13663 with Light::SetColor and colorAlpha).
+// fakematch: 2026-12-25 (iteration 363, untagged until now): Set2f and Set3f are ours and serve the constructor only; with plain member stores for either it is 13809 to 13821 bytes long instead of 13705.
 static inline void Set2f(float* d, float a, float b) { d[0] = a; d[1] = b; }
 static inline void Set3f(float* d, float a, float b, float c) { d[0] = a; d[1] = b; d[2] = c; }
-static inline void Set4f(float* d, float a, float b, float c, float e) { d[0] = a; d[1] = b; d[2] = c; d[3] = e; }
-// The spring constant of spring k (CarSpring::springConst). An indexed element store: VC6 then reloads setup[2]
-// after each one, as the original does.
-static inline void SetSpringC(CarSpring* spring, int k, float v) { spring[k].springConst = v; }
 // A store through a wheel reference: VC6 keeps the later `|=` on the flags word as a read-modify-write.
 static inline void SetDriven(Wheel& w) { w.driven = 1; }
-// The bump stop of one spring: the spring length below which it acts, and its stiffness.
-static inline void SetBumper(CarSpring& spring, float length, float stiffness)
-{
-    spring.limit = length;
-    spring.bumperConst = stiffness;
-}
 
-// fakematch: 2026-12-25 (iteration 363, untagged until now): the setters from here to SetPosition, SetDriven above and IsNamed are ours and serve the constructor only (inline budget); written out, each of them
-// changes its length by 80 to 130 bytes (SetPosition: 3 differing bytes).
+// fakematch: 2026-12-25 (iteration 363, untagged until now): the setters from here to IsNamed and SetDriven above are ours and serve the constructor only (inline budget); written out, each of them
+// changes its length by 80 to 130 bytes.
 // The material slot of a lamp and its unlit texture.
 static inline void SetLampSprite(LightRec& l, Sprite* s) { l.target = &s->texture; l.intact = s->texture; }
 static inline void SetLampSprite(CarWindow& l, Sprite* s) { l.target = &s->texture; l.intact = s->texture; }
-static inline void SetFollower(SpringFollower& f, float stiffness, float damping, float rest, float lower, float upper)
-{
-    f.stiffness = stiffness;
-    f.damping = damping;
-    f.rest = rest;
-    f.lower = lower;
-    f.upper = upper;
-}
 static inline void SetZero(Vec3& v) { v.x = v.y = v.z = 0; }
 static inline void SetInertia(Wheel& w, float inertia) { w.inertia = inertia; w.invInertia = 1.0f / inertia; }
 static inline void SetEffect(Sprite* m, int v) { m->effect = v; }
-// Three helpers of the constructor; they and their names are inferred from the inline budget, not read from the original.
+// The helper and its name are inferred from the inline budget, not read from the original.
 static inline bool IsNamed(const char* name, const char* other) { return !stricmp(name, other); }
-static inline void SetTexture(CarLight* light, void* texture) { light->texture = texture; }
-static inline void SetPosition(SceneNode* node, const Vec3& p) { node->position.x = p.x; node->position.y = p.y; node->position.z = p.z; }
 // See the fakematch line at its only use, in the constructor.
 static inline void AddText(std::string& s, const char* text, int length) { s.append(text, length); }
 
@@ -135,8 +116,8 @@ static inline void AddText(std::string& s, const char* text, int length) { s.app
 //   The same sort places the five locals of the material loop (the window* locals).
 // - Exact with std::string, std::vector::push_back, List::Next / Data and ModelObject::FirstMesh.
 // - Every inline decision follows from the share budget / sites left (tools/c2trace/plan.py): first `+=` at most 110 and the second at least 111, "drive light" at
-//   most 369, "rearlights left" 416 to 493, the last push_back 1320 to 1431, the path copy 1370 to 1389 or 1416 to 1533, total before the path append 34110 to 34355.
-//   Here: 110, 111, 334, 425, 1350, 1377, 34338. Braces count (2 nodes each), so a brace around a single statement can move a share. No DEBUG_LOG lines: with the
+//   most 369, "rearlights left" 416 to 493, the last push_back 1320 to 1431, the path copy 1348 is enough, total before the path append 34110 to 34355.
+//   Here: 110, 111, 328, 417, 1327, 1348, 34337. Braces count (2 nodes each), so a brace around a single statement can move a share. No DEBUG_LOG lines: with the
 //   29 of 1.00 the total is 35545, past the limit of 35000, and the first `+=` gets 116.
 // - The operands of the window flags: the load goes first when the number of the temporary that holds &m->flags is 2 or 3 modulo 4 (key: number << 14).
 // - MatrixRow has a constructor and destructor, so each of the three SceneTransform members costs 80 nodes (total before the path append 34354). A one-use
@@ -193,8 +174,8 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
     trunkCrash = 0;
     hoodMatrix.Identity();
     trunkMatrix.Identity();
-    SetFollower(trunkSpring, 250.0f, 3.5f, 0.100000001f, 0, 0.5f);
-    SetFollower(hoodSpring, 250.0f, 3.5f, 0.100000001f, 0, 0.5f);
+    trunkSpring.Set(250.0f, 3.5f, 0.100000001f, 0, 0.5f);
+    hoodSpring.Set(250.0f, 3.5f, 0.100000001f, 0, 0.5f);
     stage = 0;
     wipers = 0;
     wiperAnim = 0;
@@ -352,14 +333,14 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
         else if (IsNamed(name, kShadowTireRlName))
             shadowTyre[3] = new ModelObject(part);
 #define UNMIRRORED
-#define MIRRORED light->mirror = 1;
+#define MIRRORED light->SetMirror(1);
 #define LIGHT_BRANCH(NAME, SLOT, K, MIRROR)                                                          \
         else if (IsNamed(name, NAME))                                                                \
         {                                                                                           \
             CarLight* light = new CarLight;                                                         \
             light->local = part->local;                                                             \
-            SetPosition(light, part->position);                                                     \
-            SetTexture(light, flareMaterials[K]);                                                         \
+            light->position = part->position;                                                     \
+            light->texture = flareMaterials[K];                                                         \
             light->SetSize(flare[K].radius);                                                        \
             light->bias = PassFloat(flare[K].bias);                                                 \
             MIRROR                                                                                  \
@@ -417,11 +398,7 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
         for (i = 0; i < 4; i++) {
             ModelObject* t = tyre[i];
             MeshNode* mesh = t->FirstMesh();
-            // fakematch: 2026-12-25 (iteration 363, untagged until now): the reference is there for its number of symbols; with spring[i].anchor.x and so on 18 bytes differ, with a whole assignment Car::Car is 13679 bytes long instead of 13705.
-            Vec3& anchor = spring[i].anchor;
-            anchor.x = t->position.x;
-            anchor.y = t->position.y;
-            anchor.z = t->position.z;
+            spring[i].anchor = t->position;
             wheel[i].position = t->position;
             wheel[i].suspensionTop = t->position;
             wheel[i].LoadModel(mesh); // the tyre mesh
@@ -447,21 +424,13 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
     }
     drivetrain.car = this;
     for (i = 0; i < 4; i++) {
-        float radius = tireRadius;
-        wheel[i].tireRadius = radius;
-        wheel[i].invRadius = 1.0f / radius;
-        float k = 1.0f / (radius * 3.14159274f);
-        wheel[i].latRelaxRate = k;
-        wheel[i].lonRelaxRate = k * 10.0f;
+        wheel[i].SetRadius(tireRadius);
         wheel[i].car = this;
         wheel[i].index = i;
         wheel[i].tireMass = tireMass;
-        // fakematch: 2026-12-25 (iteration 363, untagged until now): frontC and rearC are read once each; without either Car::Car is 13675 bytes long instead of 13705, without both 13671.
-        float frontC = ffFrictionNominalLoad;
-        wheel[i].invFfFrictionLoad = 1.0f / frontC;
+        wheel[i].SetFfFrictionLoad(ffFrictionNominalLoad);
         wheel[i].ffFrictionOffset = ffFrictionOffset;
-        float rearC = ffCenteringNominalLoad;
-        wheel[i].invFfCenteringLoad = 1.0f / rearC;
+        wheel[i].SetFfCenteringLoad(ffCenteringNominalLoad);
         wheel[i].ffCenteringOffset = ffCenteringOffset;
     }
     tractionMask = 0;
@@ -483,19 +452,19 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
     Set2f(&spring[1].bump, frontBump[setup[2]], frontRebound[setup[2]]);
     Set2f(&spring[3].bump, rearBump[setup[2]], rearRebound[setup[2]]);
     Set2f(&spring[2].bump, rearBump[setup[2]], rearRebound[setup[2]]);
-    SetSpringC(spring, 0, frontConst[setup[2]]);
-    SetSpringC(spring, 1, frontConst[setup[2]]);
-    SetSpringC(spring, 3, rearConst[setup[2]]);
-    SetSpringC(spring, 2, rearConst[setup[2]]);
+    spring[0].SetSpringConst(frontConst[setup[2]]);
+    spring[1].SetSpringConst(frontConst[setup[2]]);
+    spring[3].SetSpringConst(rearConst[setup[2]]);
+    spring[2].SetSpringConst(rearConst[setup[2]]);
     int level = setup[2];
     Set3f(&spring[0].rest, frontRest[level], frontSuspMin, frontSuspMax);
     Set3f(&spring[1].rest, frontRest[level], frontSuspMin, frontSuspMax);
     Set3f(&spring[3].rest, rearRest[level], rearSuspMin, rearSuspMax);
     Set3f(&spring[2].rest, rearRest[level], rearSuspMin, rearSuspMax);
-    SetBumper(spring[0], frontBumperLength, frontBumperConst);
-    SetBumper(spring[1], frontBumperLength, frontBumperConst);
-    SetBumper(spring[3], rearBumperLength, rearBumperConst);
-    SetBumper(spring[2], rearBumperLength, rearBumperConst);
+    spring[0].SetBumper(frontBumperLength, frontBumperConst);
+    spring[1].SetBumper(frontBumperLength, frontBumperConst);
+    spring[3].SetBumper(rearBumperLength, rearBumperConst);
+    spring[2].SetBumper(rearBumperLength, rearBumperConst);
     char driverDir[22] = "data/drivers/driver1/";
     SetZero(driverBodyPosition);
     SetZero(driverHeadPosition);
@@ -526,7 +495,7 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
     }
     SpotLight* so = new SpotLight;
     so->SetColor(driveLightColor.x, driveLightColor.y, driveLightColor.z);
-    Set4f(&so->color.x, 1.0f, 1.0f, 0.85f, 0.0f);
+    Sprite::SetColor(&so->color.x, 1.0f, 1.0f, 0.85f, 0.0f);
     so->intensity = 1.0f;
     so->lightMask = ~(1 << g_carsCreated) & 0x7f;
     driveLight = so;
@@ -1374,11 +1343,6 @@ void Car::LoadTiresIni(const char* path, unsigned int checksum)
 
 // ===== LoadTextures (0x463940) =====
 
-// `name = "flare brake"` has the original's calls when the flare and light sprites get their texture through an inline setter (inferred, the name is ours;
-// the two meter sprites are written directly).
-// fakematch: 2026-12-25 (iteration 363, untagged until now): the setter is ours and serves LoadTextures only; with plain stores that is 2953 bytes long instead of 2926.
-static inline void SetSpriteTexture(Sprite* sprite, Texture* texture) { sprite->texture = texture; }
-
 // With the real Sprite and Sprite::SetColor the scheduler gives the
 // original order for every store of LoadTextures.
 
@@ -1387,9 +1351,9 @@ static inline void SetSpriteTexture(Sprite* sprite, Texture* texture) { sprite->
 // Exact with the real Sprite class, Sprite::SetColor for every colour group and each sprite written through its member. SetColor(emissive) stands before the
 // state words of the light sprite and the scheduler moves its stores down.
 // Inline budget: the first ten ~string calls must stay calls to _Tidy and the last five must be expanded. Writing through the members and the lamp / light
-// records, with one store statement per lamp and light, makes the body large enough (3 nodes above the lower limit, 340 below the upper one).
-// fakematch: 2026-12-24 (iteration 343): on the Car's own members (CarTextureView is gone) the body was 20 nodes under that lower limit (2411, needs 2431);
-// the arrays meters / lightTex, the locals `braking` and `interior` (as `lit` before them) and the `!= 0` tests supply them.
+// records, with one store statement per lamp and light, makes the body large enough (1 node above the lower limit, 340 below the upper one).
+// fakematch: 2026-12-24 (iteration 343): on the Car's own members the plain body is 20 nodes under that lower limit (2411, needs 2431); Sprite::SetTexture, the arrays
+// meters / lightTex, the local `braking` and the `!= 0` tests supply them.
 // fakematch: 2026-12-23 (iteration 334): the separate stores of `damaged` and `windows` (previously chained assignments) were chosen because they supply the
 // last 14 nodes of that budget; the trace shows that the nodes are missing, not that they come from these lines.
 // History: analysis/history/car.md
@@ -1400,7 +1364,7 @@ void Car::LoadTextures(const std::string& dir)
 
     a = dir + "FlareFront.tga";
     flareMaterials[0] = new Sprite;
-    SetSpriteTexture(flareMaterials[0], textureCache->Load(a.c_str(), 0x40));
+    flareMaterials[0]->SetTexture(textureCache->Load(a.c_str(), 0x40));
     flareMaterials[0]->srcBlend = 2;
     flareMaterials[0]->destBlend = 2;
     flareMaterials[0]->materialSources = 0xb;
@@ -1413,7 +1377,7 @@ void Car::LoadTextures(const std::string& dir)
 
     a = dir + "FlareRear.tga";
     flareMaterials[1] = new Sprite;
-    SetSpriteTexture(flareMaterials[1], textureCache->Load(a.c_str(), 0x40));
+    flareMaterials[1]->SetTexture(textureCache->Load(a.c_str(), 0x40));
     flareMaterials[1]->srcBlend = 2;
     flareMaterials[1]->destBlend = 2;
     flareMaterials[1]->materialSources = 0xb;
@@ -1427,7 +1391,7 @@ void Car::LoadTextures(const std::string& dir)
     a = dir + "FlareBrake.tga";
     flareMaterials[2] = new Sprite;
     flareMaterials[2]->name = "flare brake";
-    SetSpriteTexture(flareMaterials[2], textureCache->Load(a.c_str(), 0x40));
+    flareMaterials[2]->SetTexture(textureCache->Load(a.c_str(), 0x40));
     flareMaterials[2]->srcBlend = 2;
     flareMaterials[2]->destBlend = 2;
     Sprite::SetColor(flareMaterials[2]->emissive, 0, 0, 0, 0);
@@ -1441,7 +1405,7 @@ void Car::LoadTextures(const std::string& dir)
 
     a = dir + "FlareReverse.tga";
     flareMaterials[3] = new Sprite;
-    SetSpriteTexture(flareMaterials[3], textureCache->Load(a.c_str(), 0x40));
+    flareMaterials[3]->SetTexture(textureCache->Load(a.c_str(), 0x40));
     flareMaterials[3]->srcBlend = 2;
     flareMaterials[3]->destBlend = 2;
     Sprite::SetColor(flareMaterials[3]->emissive, 0, 0, 0, 0);
@@ -1454,13 +1418,12 @@ void Car::LoadTextures(const std::string& dir)
     materials2.AddTail(flareMaterials[3]);
 
     a = dir + "LightsLit.tga";
-    Texture* lit = textureCache->Load(a.c_str(), 0x40);
-    lightTex[0] = lit;
+    lightTex[0] = textureCache->Load(a.c_str(), 0x40);
     a = dir + "LightsBraking.tga";
     Texture* braking = textureCache->Load(a.c_str(), 0x40);
     lightTex[1] = braking;
     glowMaterial = new Sprite;
-    SetSpriteTexture(glowMaterial, lit);
+    glowMaterial->SetTexture(lightTex[0]);
     glowMaterial->srcBlend = 2;
     glowMaterial->destBlend = 2;
     Sprite::SetColor(glowMaterial->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
@@ -1495,8 +1458,7 @@ void Car::LoadTextures(const std::string& dir)
     }
 
     b = dir + "interior_windows_damaged.tga";
-    Texture* interior = textureCache->Load(b.c_str(), 0x40);
-    windowTexture = interior;
+    windowTexture = textureCache->Load(b.c_str(), 0x40);
 
     if ((flags & 1) != 0) {
         b = dir + "OverlayMetersKmh.tga";
@@ -1551,19 +1513,10 @@ void Car::SetLightIntensity(float level)
     }
 }
 
-// Each emitter's texture is set through its Effect base, as the original does (the derived member
-// spelling lets VC6 hoist the debris store above the others).
-// fakematch: 2026-12-25 (iteration 363, untagged until now): the helper is ours; `dust.texture = smoke` and so on give 26 differing bytes in AttachStage.
-static inline void SetEffectTexture(Effect* e, void* tex)
-{
-    e->texture = tex;
-}
-
 // FUNCTION: RALLYTROPHY 0x464530
 // Puts the car on a stage: takes its environment map, light intensities, particle textures and colours, and notes whether it rains there.
 // The second argument is not used.
-// Store the five emitter textures through an Effect* (SetEffectTexture); a derived-member store schedules
-// differently.
+// The five emitter textures go through Effect::SetTexture; a store through the derived member is scheduled differently.
 // History: analysis/history/car.md
 void Car::AttachStage(Stage* stage, int)
 {
@@ -1582,13 +1535,13 @@ void Car::AttachStage(Stage* stage, int)
         skid[i].texture = &stage->skidSprites[0];
     }
     if (driveLight) {
-        driveLight->intensity = PassFloat(stage->scene.driveLightIntensity);
+        driveLight->SetIntensity(stage->scene.driveLightIntensity);
     }
-    SetEffectTexture(&dust, stage->particleSprites[1]);
-    SetEffectTexture(&spray, stage->particleSprites[1]);
-    SetEffectTexture(&tyreSmoke, stage->particleSprites[1]);
-    SetEffectTexture(&sparks, stage->particleSprites[0]);
-    SetEffectTexture(&exhaust, stage->particleSprites[1]);
+    dust.SetTexture(stage->particleSprites[1]);
+    spray.SetTexture(stage->particleSprites[1]);
+    tyreSmoke.SetTexture(stage->particleSprites[1]);
+    sparks.SetTexture(stage->particleSprites[0]);
+    exhaust.SetTexture(stage->particleSprites[1]);
     dust.SetColor((const Vec3*)stage->scene.particleColor.v);
     if (windowsMaterial) {
         memcpy(windowsMaterial->factorColor, this->stage->scene.interiorWindowColor.v, sizeof(windowsMaterial->factorColor));

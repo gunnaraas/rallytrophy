@@ -165,6 +165,11 @@ struct CarSpring {
     float MinLength() const { return suspMin; }
     // Name ours. Car::ApplySuspensionForces (52 lines off with the member) and CarInput::Update (132) both need the value as one of its own.
     float Length() const { return length; }
+    // fakematch: 2026-12-28 (iteration 365): the three setters are ours, with one user each. Car::SetSuspensionPreset is 102 bytes long instead of 111 without SetRest; without the
+    // other two the values in Car::Car lose their copy through the FPU.
+    void SetRest(float value) { rest = value; }
+    void SetSpringConst(float value) { springConst = value; }
+    void SetBumper(float length, float stiffness) { limit = length; bumperConst = stiffness; }
     Vec3 anchor;                       // 0x00: attachment point of the spring on the body
     float springConst;                 // 0x0c: frontConst/rearConst[setup[2]]
     float bump;                        // 0x10: frontBump/rearBump[setup[2]]
@@ -602,7 +607,7 @@ public:
     int replayMode;                    // 0x1befc: 0 off, 1 recording, 2 playing a recording
     unsigned int flags;                // 0x1bf00: arg g (bit 2: no sounds)
     // 2026-12-24 (iteration 343): SoundSlots (a SoundSource and a SampleHolder* each), read as SoundSlots through Slot(). fakematch: with
-    // SoundSlot members Car::Car is 1 byte off (address operand order of one store; the order of the field symbols decides it).
+    // SoundSlot members the implicit constructors are inline sites of Car::Car: 13621 bytes instead of 13705, and no choice of its other spellings meets the inline budget.
     SoundSource slotSound0;            // 0x1bf04: states 0x3b..0x42 (eight separate members, not arrays)
     class SampleHolder* slotSurface0;
     SoundSource slotSound1;            // 0x1bf78

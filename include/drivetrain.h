@@ -35,6 +35,9 @@ public:
     void Update(int driveType, float dt);          // 0x46b5b0
     float IntegrateEngineSpeed(float dt, float wheelSpeed); // 0x46b940
     float GetSmoothedRpm();                        // 0x46ba60
+    // fakematch: 2026-12-25 (iteration 361): SetGear and SetEngineSpeed are ours and serve Car::SetState only; with plain stores 114 bytes of it differ (order of the stores).
+    void SetGear(int value) { gear = value; }
+    void SetEngineSpeed(float value) { engineSpeed = value; }
     void SetGearing(int setting);                  // 0x46baa0
 
     Car* car;                          // 0x00: owner

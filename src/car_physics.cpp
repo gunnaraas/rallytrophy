@@ -703,10 +703,6 @@ void Car::Update(int dt)
 }
 
 
-// The ground clearance of a wheel.
-// fakematch: 2026-12-28 (iteration 364): the accessor is ours and has one user; with the member read directly PhysicsStep is 1988 bytes instead of 2002 (inline budget, and
-// the four values are loaded before the sum as an accessor's values are).
-static inline float GroundClearance(const Wheel& wheel) { return wheel.groundClearance; }
 // The step of the tyre model (wheel.cpp).
 // fakematch: 2026-12-28 (iteration 364): the setter is ours and has one user; with two assignments 28 bytes of PhysicsStep differ (the original copies the rate through the FPU).
 static inline void SetPhysicsStep(float step, float rate) { g_physicsStep = step; g_physicsRate = rate; }
@@ -758,7 +754,7 @@ void Car::PhysicsStep(float dt)
     Vec3 vel(b->vel);
     float speed2 = vel.SquaredLength();
     // The downforce falls with the ground clearance: exp(-3 * s^4), s = 2.5 times the mean of the four wheels.
-    float s = (GroundClearance(wheel[0]) + GroundClearance(wheel[1]) + GroundClearance(wheel[2]) + GroundClearance(wheel[3])) * 0.625f;
+    float s = (wheel[0].GroundClearance() + wheel[1].GroundClearance() + wheel[2].GroundClearance() + wheel[3].GroundClearance()) * 0.625f;
     s *= s;
     float e = expf(s * s * -3.0f);
     Vec3 wp;

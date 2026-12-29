@@ -48,3 +48,5 @@ function in its place gives 316 bytes (the inline share of the error message is 
 the scale record: `tireSets[setup[0]]`, not `tireSets[value]`. `surfaces[i]` is written out each time; through a reference 8 bytes differ.
 
 `Car::SetSuspensionPreset` 0x466520, still tagged: pointer, reference and value forms without the setter give 102 bytes, an accessor for the rate 100.
+
+2026-12-28 (iteration 365): `Car::SetSuspensionPreset` 0x466520: the setter is a member, CarSpring::SetRest (was the free helper SetRestLength).

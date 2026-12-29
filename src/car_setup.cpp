@@ -355,12 +355,6 @@ void Car::SetGearingPreset(int value)
     drivetrain.SetGearing(value);
 }
 
-// fakematch: 2026-12-25 (iteration 363, untagged until now): the setter is ours and has one user; `spring[0].rest = frontRest[setup[2]]` and so on give 102 bytes instead of 111.
-static inline void SetRestLength(CarSpring& spring, float rate)
-{
-    spring.rest = rate;
-}
-
 // FUNCTION: RALLYTROPHY 0x466520
 // SYMBOL: ?SetSuspensionPreset@Car@@QAEXH@Z
 // Chooses one of the five suspension settings: the rest lengths of the springs here, their constants and dampers in ApplyWheelDamage,
@@ -369,10 +363,10 @@ static inline void SetRestLength(CarSpring& spring, float rate)
 void Car::SetSuspensionPreset(int value)
 {
     setup[2] = value;
-    SetRestLength(spring[0], frontRest[setup[2]]);
-    SetRestLength(spring[1], frontRest[setup[2]]);
-    SetRestLength(spring[2], rearRest[setup[2]]);
-    SetRestLength(spring[3], rearRest[setup[2]]);
+    spring[0].SetRest(frontRest[setup[2]]);
+    spring[1].SetRest(frontRest[setup[2]]);
+    spring[2].SetRest(rearRest[setup[2]]);
+    spring[3].SetRest(rearRest[setup[2]]);
     ApplyWheelDamage(0);
     ApplyWheelDamage(1);
     ApplyWheelDamage(2);

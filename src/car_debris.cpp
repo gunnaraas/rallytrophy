@@ -172,12 +172,10 @@ void CarSparks::Render(RenderDevice* device, Camera* camera)
         t2 += L[14] * L[10];
         t2 += L[13] * L[9];
         cam.m[14] = -t2;
-        scale = camera->frameTime;
-        frames = scale;
+        frames = scale = camera->frameTime;
     } else {
         cam = *(const SceneTransform*)view;
-        scale = 1.0f;
-        frames = 1.0f;
+        frames = scale = 1.0f;
     }
     float k = 0.03f / frames;
     int nearZ = *(int*)&camera->nearPlane;

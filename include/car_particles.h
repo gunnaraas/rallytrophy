@@ -54,6 +54,8 @@ public:
     virtual ~Effect();                 // 0x478f00 (scalar deleting dtor 0x478ee0)
     virtual void Clear();              // 0x4790e0 (slot 9): return the live particles to the pool
     void InitTables();                 // 0x478f50: fill the shared sin/cos and sprite uv tables once
+    // fakematch: 2026-12-25 (iteration 363): the setter is ours and serves Car::AttachStage only; with `dust.texture = ...` and so on 26 bytes of it differ.
+    void SetTexture(void* value) { texture = value; }
     void* texture;                     // 0x124
     Particle* particles;               // 0x128: live list
 };

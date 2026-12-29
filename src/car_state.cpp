@@ -154,21 +154,11 @@ inline float ByteToUnitF(int b)
     return (float)b * kByteUnit;
 }
 
-// The drivetrain as SetState reaches it: through an inline accessor that
-// returns a sub-object pointer. VC6 keeps a store through such a pointer (plus a non-zero offset) in source order,
-// which is what the original shows for the handbrake, steer and rpm stores.
-// fakematch: 2026-12-25 (iteration 361, untagged until now): the accessor is ours; with the member drivetrain 114 bytes of SetState differ (order of the stores). Setters SetClutch,
-// SetGear and SetEngineSpeed of the Drivetrain are exact too (all three are needed); RecPool's playback needs the same copy for the clutch.
-static inline Drivetrain* Drive(Car* car)
-{
-    return &car->drivetrain;
-}
-
 // FUNCTION: RALLYTROPHY 0x4658a0
 // Puts the car into the state of a sample made by GetState (`packet` is a CarStateData), then finds the ground under each wheel.
 // The wheel position is copied by the Vec3 copy constructor, then
 // `local.y -= ...`;
-// control stores stay in source order via the inline accessor Drive, rpm/gear read into locals rpm first;
+// the control stores stay in source order through the setters of the drivetrain, rpm/gear read into locals rpm first;
 // the 13 body dwords are in plain packet order (rotation words through local `b`, position/velocities through
 // body).
 // History: analysis/history/car_state.md
@@ -178,12 +168,12 @@ void Car::SetState(PlayerSample* packet)
     SetThrottle(ByteToUnitF(state->throttle));
     SetBrake(ByteToUnitF(state->brake));
     SetHandbrake(ByteToUnitF(state->handbrake));
-    Drive(this)->clutch = ByteToUnitF(state->clutch);
+    drivetrain.SetClutch(ByteToUnitF(state->clutch));
     SetSteering((float)(state->steer - 128) * kSteerUnit);
     int rpm = state->rpm;
     int gear = (signed char)state->gear;
-    Drive(this)->gear = gear;
-    Drive(this)->engineSpeed = (float)rpm;
+    drivetrain.SetGear(gear);
+    drivetrain.SetEngineSpeed((float)rpm);
     CarBody* b = body;
     b->orientation.x = state->rotation.x;
     b->orientation.y = state->rotation.y;

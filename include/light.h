@@ -14,6 +14,8 @@ public:
     // Inline: 0x4ba5f0 stands behind the guard of light.cpp, and the three vtables share one deleting destructor (0x4ba600).
     virtual ~Light() {}                // 0x4ba5f0
     void SetColor(float r, float g, float b) { color.x = r; color.y = g; color.z = b; }
+    // fakematch: 2026-12-28 (iteration 365): the setter is ours and serves Car::AttachStage only; with a plain store 20 bytes of it differ (no copy through the FPU).
+    void SetIntensity(float value) { intensity = value; }
     int kind;                          // 0x124: 1 directional, 2 spot
     // The Stage copies its light colour here as one Vec3.
     Vec3 color;                        // 0x128

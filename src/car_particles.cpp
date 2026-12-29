@@ -422,7 +422,7 @@ Particle* CarParticles::SpawnCoreA(float rate)
     local.y -= h;
     local.x += 0.05f - (rand() & 0xff) * 0.000390625f;
     // fakematch: 2026-12-25 (iteration 363, untagged until now): the matrix through BODY_RIGHT; with s_body->local.m, as in SpawnCoreB, 4 bytes differ: the operand order of the
-    // `+= BODY_RIGHT * ..` below depends on the number of symbols before it, and the accessor is one more.
+    // `+= BODY_RIGHT * ..` below. The number of symbols does not decide it (13 shifts from 0 to 1024 more in front change nothing).
     X87XformT(&p->position.x, &local.x, &BODY_RIGHT.x, &s_body->position.x);
     Vec3 v = BODY_VELOCITY * ((rand() * kInv32767) * 0.25f + 0.7f);
     v += s_body->PointVel(p->position);

@@ -329,3 +329,5 @@ Left with a tag: GroundClearance (1988 bytes without) and SetPhysicsStep (28 byt
 copy through the FPU in both and in Car::SetState 0x4658a0 (there it was a block with a local). The contact depth is read through Depth() in both functions.
 Still tagged in UpdateWheelContact: the four references (each needed: 16, 558, 865, 16 bytes; as references to the whole vectors 467, 921) and range / params
 (a Vec2 assignment 96, two floats 13 bytes).
+
+2026-12-28 (iteration 365): `Car::PhysicsStep`: the ground clearance is read through a member, Wheel::GroundClearance (was a free helper).

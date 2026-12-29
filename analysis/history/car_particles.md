@@ -65,3 +65,6 @@ corners of the box, SceneBounds::Extend.
 
 `CarParticles::SpawnCoreA` 0x47cd60: the four operand locals of the transform are gone and `p->velocity = v` is whole. The cause is a symbol count: with `s_body->local.m`
 one operand order (`fld [eax]; fadd [esi+0x1c]`) is reversed, with the matrix through BODY_RIGHT it is right. Tag kept.
+
+2026-12-28 (iteration 365): `CarParticles::SpawnCoreA` 0x47cd60: with `s_body->local.m` the 4 bytes differ with each of 13 shifts from 0 to 1024 more symbols in front, so the number of symbols is
+not the cause given above.

@@ -81,3 +81,6 @@ function as if / else, and the loop reads the position through `const Vec3& pos`
 second local beside `scale` (2106 bytes without). Not exact: one helper with two returns (2088), k computed in both arms (2114).
 
 `CarSparks::SpawnOne` 0x47c1a0, still tagged: AddToViaLocals. With `+=` 28 bytes / 14 lines in every order of the factors, with a random-number helper 498 bytes.
+
+2026-12-28 (iteration 365): `CarSparks::Render` 0x47b730: the second local is set in one chained assignment per arm. `k` itself as that local (`k = 0.03f / k`) is exact too.
+`CarSparks::SpawnOne` 0x47c1a0: a sum of two terms or of all in one expression 538 to 552 bytes, `+=` through a reference or with a named factor 28 differing bytes.

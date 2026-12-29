@@ -253,3 +253,24 @@ LoadCarIni: the double and the local `mass` are gone. The mass goes straight int
 local for either use it is 4488 bytes long instead of 4484.
 
 AttachStage: the sprites are passed directly. SetEffectTexture stays tagged: every plain store form gives the same 26 bytes.
+
+## 2026-12-28 (iteration 365): `Car::Car` 0x45e480, `Car::LoadTextures` 0x463940, `Car::AttachStage` 0x464530
+
+Car::Car: free helpers and one-use locals replaced by members of the classes. Found with an offline model of the inline budget (every decision of the
+constructor simulated for all combinations of the spellings, then the candidates compiled); 44 of 230 candidates were exact.
+- `spring[i].anchor = t->position` (was a reference and three stores), `light->position = part->position` (was SetPosition), `light->texture = ...` (was SetTexture).
+- CarSpring::SetSpringConst / SetBumper (were SetSpringC / SetBumper), SpringFollower::Set (was SetFollower), Sprite::SetColor (was Set4f).
+- Wheel::SetRadius with the relaxation rates (were the locals radius and k), Wheel::SetFfFrictionLoad / SetFfCenteringLoad (were the locals frontC and rearC).
+- CarLight::SetMirror is new and there for the inline budget only.
+Still helpers: PassFloat, Set2f, Set3f, SetDriven, SetLampSprite, SetZero, SetInertia, SetEffect, IsNamed, AddText. As members (SetBias, SetExponent, SetDriven, SetInertia,
+Vec3::Zero) or, for SetEffect, as a plain store they give the same code in their place, but no combination with all of them keeps the inline decisions.
+`dir += "/"` likewise: no exact combination found. The byte `mov [edx+eax]` against `[eax+edx]` in `body->name = ...` does not depend on the number of symbols
+(tested in steps of 128 up to 1920 more in front: no change).
+
+SoundSlot members in car.h: the implicit constructors are inline sites of Car::Car (13621 bytes); no combination of its other spellings meets the budget. An array of
+five also breaks the destructor (2222 bytes instead of 2276).
+
+LoadTextures: Sprite::SetTexture as a member gives 5 nodes more than the free helper; the locals `lit` and `interior` are gone (2432 nodes, 2431 needed). Without `braking` or the
+`!= 0` tests as well it falls under the limit; the chained stores need 9 nodes more.
+
+AttachStage: Effect::SetTexture (was SetEffectTexture) and Light::SetIntensity (was PassFloat). SetLightIntensity still needs PassFloat for the flare scale.
