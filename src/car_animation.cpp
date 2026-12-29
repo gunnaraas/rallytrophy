@@ -45,9 +45,6 @@ void Car::UpdatePointVelocities()
 
 // ---- G: Car springs (0x452eb0) ----
 
-// fakematch: 2026-12-28: Vec3::operator+= with the operands swapped, for two of the sums; with += for them 31 bytes of UpdatePointAccelerations differ.
-static inline void G_AddRev(Vec3& d, const Vec3& s) { float a = s.x; d.x = a + d.x; d.y = s.y + d.y; d.z = s.z + d.z; }
-
 // FUNCTION: RALLYTROPHY 0x452eb0
 // History: analysis/history/car_animation.md
 // After the physics step: the accelerations, in world axes, of the front, the rear, the driver and the co-driver (change of the rotational
@@ -58,7 +55,7 @@ void Car::UpdatePointAccelerations(float dt)
     Vec3 p;
     Vec3 world;
     Vec3 v = body->GetVelocity();
-    float sp2 = v.y * v.y + v.z * v.z + v.x * v.x;
+    float sp2 = v.SquaredLength();
     float factor = 0.0f;
     if (sp2 > 0.1f * 0.1f) {
         if (sp2 > 0.25f) {
@@ -73,54 +70,48 @@ void Car::UpdatePointAccelerations(float dt)
     X87XformT(&world.x, &p.x, body->local.m, &body->position.x);
     frontAcceleration = body->SpinVelocityAt(world) - frontAcceleration;
     frontAcceleration *= invDt;
-    G_AddRev(frontAcceleration, stepAcceleration);
+    frontAcceleration += stepAcceleration;
     p.Set(0.0f, 0.0f, body->ownBounds.min.z);
     X87XformT(&world.x, &p.x, body->local.m, &body->position.x);
     rearAcceleration = body->SpinVelocityAt(world) - rearAcceleration;
     rearAcceleration *= invDt;
     rearAcceleration += stepAcceleration;
     p = driverHeadPosition;
-    p += (const Vec3&)driverLoc;
+    p.x += driverLoc.x;
+    p.y += driverLoc.y;
+    p.z += driverLoc.z;
     X87XformT(&world.x, &p.x, body->local.m, &body->position.x);
     driverAcceleration = body->SpinVelocityAt(world) - driverAcceleration;
     driverAcceleration *= invDt;
     driverAcceleration += stepAcceleration;
     driverAcceleration *= factor;
     p = coDriverHeadPosition;
-    p += (const Vec3&)coDriverLoc;
+    p.x += coDriverLoc.x;
+    p.y += coDriverLoc.y;
+    p.z += coDriverLoc.z;
     X87XformT(&world.x, &p.x, body->local.m, &body->position.x);
     coDriverAcceleration = body->SpinVelocityAt(world) - coDriverAcceleration;
     coDriverAcceleration *= invDt;
     coDriverAcceleration += stepAcceleration;
     coDriverAcceleration *= factor;
-    // fakematch: 2026-12-28: by component; `smoothAcceleration *= 0.5f;` gives 12 differing bytes.
-    smoothAcceleration.x *= 0.5f;
-    smoothAcceleration.y *= 0.5f;
-    smoothAcceleration.z *= 0.5f;
-    G_AddRev(smoothAcceleration, stepAcceleration * 0.5f);
-    smoothRearAcceleration.x *= 0.5f;
-    smoothRearAcceleration.y *= 0.5f;
-    smoothRearAcceleration.z *= 0.5f;
+    smoothAcceleration *= 0.5f;
+    smoothAcceleration += stepAcceleration * 0.5f;
+    smoothRearAcceleration *= 0.5f;
     smoothRearAcceleration += rearAcceleration * 0.5f;
-    smoothFrontAcceleration.x *= 0.5f;
-    smoothFrontAcceleration.y *= 0.5f;
-    smoothFrontAcceleration.z *= 0.5f;
+    smoothFrontAcceleration *= 0.5f;
     smoothFrontAcceleration += frontAcceleration * 0.5f;
-    smoothDriverAcceleration.x *= 0.65f;
-    smoothDriverAcceleration.y *= 0.65f;
-    smoothDriverAcceleration.z *= 0.65f;
+    smoothDriverAcceleration *= 0.65f;
     smoothDriverAcceleration += driverAcceleration * (1.0f - 0.65f);
-    smoothCoDriverAcceleration.x *= 0.65f;
-    smoothCoDriverAcceleration.y *= 0.65f;
-    smoothCoDriverAcceleration.z *= 0.65f;
+    smoothCoDriverAcceleration *= 0.65f;
     smoothCoDriverAcceleration += coDriverAcceleration * (1.0f - 0.65f);
     if (hoodLoose) {
         Vec3 a;
         Vec3 b;
         X87Xform(&a.x, &hoodNormal.x, body->local.m);
         X87Xform(&b.x, &hoodDirection.x, body->local.m);
-        float d = body->vel.Dot(b);
-        float s = d * (float)fabs(d) * 0.001f;
+        // fakematch: 2026-12-29: s is used again; with the two locals of the boot lid's block below 13 bytes differ (one local in both blocks: 7).
+        float s = body->vel.Dot(b);
+        s *= (float)fabs(s) * 0.001f;
         hoodSpring.Update(dt, a.Dot(smoothFrontAcceleration), a.y - s);
     }
     if (trunkLoose) {
