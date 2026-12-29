@@ -12949,3 +12949,9 @@ Car::Car, what the 4 bytes ask for: the order at instruction 549 (`dir += "/"`) 
 append and fewer between it and the material loop. Tried without effect on that:
 - each of the 338 in-class members of the headers forced or not forced, one at a time: none under 4 bytes;
 - 2048 combinations of forced setters (CarLight, CarSpring, CarWindow, LightRec): 4 at best.
+
+### Does the header rule make tagged tricks unnecessary? (2026-12-29)
+
+No. About 30 tags of car_physics, view_manager, parallel_shadow, car_body, trace_ray, sky, reflection_updater and car_mirror were tried in their plain form with the rule on (up to
+3 forms each): none became exact because of it. The one that did, `previousPosition = position` in ViewManager::UpdatePose, is exact without the rule as well. So the
+rule has nothing to offer the source beyond the plain bodies of Stage::Stage and Car::Car. It stays a lead.
