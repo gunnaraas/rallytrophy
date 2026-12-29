@@ -252,3 +252,8 @@ Constructor 0x46eec0: ParentMatrix without the volatile stores 6 lines, SceneTra
 ## 2026-12-28 (audit of the replaced tags)
 
 0x46f360: `Forward().Dot(-d)`, as in CarLight::Render, in place of `(-d).Dot(Forward())`; exact. sqrtf(SquaredLength()) tagged (Length(): 10 bytes).
+
+## 2026-12-29
+
+0x46f360: `d *= 1.0f / d.Length()` as in CarLight::Render, in place of sqrtf(SquaredLength()), together with that function's named local for the distance along the view direction
+(`forwardDistance`); exact. Without the local 4 bytes differ (the operand order of one sum in the last corner loop), so the evidence for it is the bytes and the sibling.
