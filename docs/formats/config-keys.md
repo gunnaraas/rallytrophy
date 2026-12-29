@@ -228,7 +228,7 @@ Reader: Stage::LoadConfig 0x411600. Keys: `g_stageIniKeys` (285). Fields of Stag
 | `FogRange`, `FogDensity` | 2 floats, float | scene.fog.x, .y, .z | m: start and end; density |
 | `DriveLightIntensity` | float | scene.driveLightIntensity | strength of the headlights |
 | `AmbientColor` | 3 floats | scene.ambientColor | colour; also base of the car colour tables (0x4701b0) |
-| `SunColorStatic` | 3 floats | scene.meshTint | colour multiplied into the vertex colours of the track at load |
+| `SunColorStatic` | 3 floats | scene.meshTint | colour multiplied into the vertex colours of the track and the stage objects at load |
 | `SunColorDynamic` | 3 floats | scene.lightColor | colour of the sun light on cars |
 | `ShadowRange`, `ShadowScale` | 2 floats | same names in scene | range of the stored shadow value (0..1) and the range it is stretched to |
 | `ParticleColor` | 4 floats | scene.particleColor | RGBA of the dust |
@@ -361,7 +361,7 @@ Reader: Game set-up 0x4309d0 and 0x434300. Keys: `g_gameIniKeys` (12). General n
 
 | Key | Type | Field | Unit and meaning |
 |---|---|---|---|
-| `NumberOfCars`, `NumberOfTracks` | int | screen59e4.count, trackSelect.rallyCount | 22 and 5 |
+| `NumberOfCars`, `NumberOfTracks` | int | carSelect.count, trackSelect.rallyCount | 22 and 5 |
 | `TorqueMultiplier` | float | torqueMultiplier | factor for TorqueMax of all cars |
 | `DefaultMusicVolume` | int | defaultMusicVolume | percent |
 | `ResetTimeAir`, `ResetTimeJam` | float | g_resetTime* | s: no contact; jammed; standing off the road; surface with Reset 1; with Reset 2 |
@@ -397,7 +397,7 @@ Reader: src/controller_input.cpp. Keys: `g_inputKeys` (14). DirectInput set-up.
 | `ForceDigitalSteering`, `OverrideRanges` | int | g_forceDigitalSteering, g_overrideRanges | 0 or 1 |
 | `AxisMinValue`, `AxisMaxValue` | int | g_axisMinValue, g_axisMaxValue | range asked from DirectInput |
 | `Analog(X/Y/Z/RX/RY/RZ)AxisRange` | 2 floats | range | used when OverrideRanges is 1 |
-| `SteeringExponent`, `ThrottleExponent`, `BrakeExponent` | float | g_steeringExponent, g_throttleExponent, g_brakeExponent | exponent of the axis curve |
+| `SteeringExponent`, `ThrottleExponent`, `BrakeExponent` | float | g_inputExponents (steering, throttle, brake) | exponent of the axis curve |
 
 ## data/replay/demo.ini (not shipped)
 
@@ -430,7 +430,7 @@ Reader: LoadLanguageList 0x404d50. Keys: `g_languageKeys` (61). At most 20 langu
 ## Menu layouts
 
 Rectangles on a 1024 x 768 screen: the text of each menu line, and the arrows left (`Arrow1`) and right (`Arrow2`) of its value. Every key holds two
-floats, x and y in pixels, one key for each of two opposite corners. The program scales them with `g_screenScaleX` and `g_screenScaleY`.
+floats, x and y in pixels, one key for each of two opposite corners. The program scales them with `g_screenScale` (x and y).
 
 ### data/extras/mainmenu.ini
 

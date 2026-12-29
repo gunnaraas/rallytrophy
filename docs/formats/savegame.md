@@ -46,7 +46,7 @@ Invalid data:
 
 - `LoadSlot` refuses a wrong magic or version (and leaves the file open). It checks no other field.
 - `GetSlotInfo`, for the list in the menu, checks neither of the two. A missing file is a free place.
-- `LoadSlot` also sets the options `difficulty`, `playerCount` and the players' names. When the only local player has a car with an even number, the race is an FTC race.
+- `LoadSlot` also sets the options `difficulty`, `playerCount` and the players' names. In a rally file, when the only local player has a car with an even number, the race is an FTC race.
 
 ## savegame/relay.sav
 
@@ -78,7 +78,7 @@ The size of the ciphered part is (0x5a5 + 0x8c + 4 * floats of the car state + 8
   if the player finished it, with `stage` one higher and `done` = 0.
 - `LoadRelay` refuses a wrong magic or version, `done` other than 0, and a stage behind the last one of the rally. At stage 1 it takes only `SaveBody` and starts the rally anew.
 
-Quirk: `LoadRelay` sets `g_ftcRace` for an even car model and clears it again at its end.
+Quirk: `LoadRelay` sets `g_race.ftcRace` for an even car model and clears it again at its end.
 
 Version 1.00 has no `relay.sav`.
 

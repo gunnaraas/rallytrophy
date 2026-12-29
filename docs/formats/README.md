@@ -32,7 +32,7 @@ Lengths are metres, y is up, angles in files are degrees and in memory radians, 
     python3 -I tools/formats/check.py check [--exe FILE] [--game DIR] [--patch DIR] [--saves DIR] [-v] [NAME...]
 
 Standard library only, about 30 s. The program file gives the archive key, the cipher key and the checksums; none of them is stored in the readers.
-Results of 2026-12-24 for the disc version and the unpacked patch 1.01 together (so both versions of the replaced files count):
+Results for the disc version and the unpacked patch 1.01 together (so both versions of the replaced files count):
 
 | Reader | Files | Bytes | Unexplained | Out of range |
 |---|---|---|---|---|

@@ -1,6 +1,6 @@
 # High scores: data/highscores/highscores.hs, sessionscores.hs
 
-Purpose: the ten best results for every stage, rally and car. `sessionscores.hs` holds those of a network session.
+Purpose: the ten best results for every stage, rally and car. `sessionscores.hs` holds those of one run of the program and is kept only with `/s` on the command line.
 Our reader: `saves.py`. No real file was at hand: checked against the program and an example.
 
 `RecordTable`: `LoadRecords` 0x490470, `Save` 0x490820, `SetDefaults` 0x48fe40, `GetRecord` 0x490010, `InsertStageRecord` 0x490050,
@@ -32,7 +32,7 @@ Our reader: `saves.py`. No real file was at hand: checked against the program an
 speed 0, no name, the present date and the car of its list (1 in list 0).
 
 Missing file: an empty table, which is saved later. Unknown version: an empty table too, but the file is written only after a new record. Values inside the table are not checked.
-`sessionscores.hs` is deleted at every start of the program and written after a race when the session table is switched on.
+`sessionscores.hs` is deleted at every start of the program and written after a race when the program was started with `/s`.
 
 ## Older versions
 

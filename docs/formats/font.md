@@ -8,7 +8,7 @@ Five fonts: CounterFont, mpFont16, mpfont20, mpFont32, mpfont32ariel.
 
 | Offset | Type | Name | Meaning |
 |---|---|---|---|
-| 0x00 | i32 | spaceWidth | pixels |
+| 0x00 | i32 | spaceW | width of the space, pixels |
 | 0x04 | i32 | spacing | pixels between letters |
 | 0x08 | float, float | scaleX, scaleY | 1.0; the game puts its own values here after loading (screen size / 1024, / 768) |
 | 0x10 | i32 | lineHeight | pixels |
@@ -41,5 +41,5 @@ There is no version number in the file: only the size tells the two apart. Progr
 
 - `Load` builds a name with `.inf`, then opens the name without extension.
 - A character outside of the map is drawn as `map[5]`, the sixth character of the font; the text wrapping (0x4aa690) takes glyph 0 for its width. Glyph numbers in
-  `map` are not checked: one past the end reads past the table. Space is `spaceWidth` pixels, line feed a new line of `lineHeight`; neither uses the map.
+  `map` are not checked: one past the end reads past the table. Space is `spaceW` pixels, line feed a new line of `lineHeight`; neither uses the map.
 - A few glyphs for missing characters have u1 < u0, and some corners are a little below 0. They draw nothing useful; do not treat this as an error.

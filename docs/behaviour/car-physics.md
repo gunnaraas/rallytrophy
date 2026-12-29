@@ -79,7 +79,9 @@ The matrix of a quaternion ([quat.cpp](../../src/quat.cpp)), rows right, up, for
     2(xy + zw)        1 - 2(xx + zz)    2(yz - xw)
     2(xz - yw)        2(yz + xw)        1 - 2(xx + yy)
 
-`inertia` is the inverse inertia in world axes: local axes, scaled by the inverse of the three moments, turned back. The moments are `MomentOfInertia * Mass`.
+`inertia` is the inverse of the three moments, `MomentOfInertia * Mass`, and it does **not** turn with the car. `CarBody::UpdateInertia` scales the rows of the rotation matrix R by the inverse moments
+and multiplies by R transposed on the right: `D * R * transpose(R) = D`. The right order would be `transpose(R) * D * R`. So `inertia` is always `diag(1 / Ix, 1 / Iy, 1 / Iz)`, and the moments belong
+to the axes of the **world**: a car that points along world x pitches with the moment meant for roll, and rolls with the one for pitch. The y moment is right as long as the car stands level.
 `offset` is `CenterOfMass` (`CarBody::centerOfMass`). `PointVel` does not contain `vel`.
 
 ## Suspension
