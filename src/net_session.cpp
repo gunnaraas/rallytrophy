@@ -205,7 +205,7 @@ NetSession::NetSession()
     m_asyncOperation = 0;
     m_race = 0;
     m_host = 0;
-    m_lobbied = 0;
+    m_networkStart = 0;
     unk18 = 0;
     m_joined = 0;
     m_connected = 0;
@@ -412,7 +412,7 @@ void NetSession::ParseCommandLine()
         }
     }
     if (host || connect) {
-        m_lobbied = 1;
+        m_networkStart = 1;
     }
 }
 
@@ -607,7 +607,7 @@ HRESULT NetSession::OnLobbyMessage(DWORD type, void* message)
                 address->GetComponentByName(L"hostname", m_hostName, &size, &valueType);
                 size = 4;
                 address->GetComponentByName(L"port", &m_port, &size, &valueType);
-                m_lobbied = 1;
+                m_networkStart = 1;
                 unk18 = 1;
             }
         } else {
@@ -616,7 +616,7 @@ HRESULT NetSession::OnLobbyMessage(DWORD type, void* message)
                 DWORD valueType;
                 size = 4;
                 settings->deviceAddresses[0]->GetComponentByName(L"port", &m_port, &size, &valueType);
-                m_lobbied = 1;
+                m_networkStart = 1;
                 unk18 = 1;
             }
         }
@@ -656,7 +656,7 @@ HRESULT NetSession::OnLobbyMessage(DWORD type, void* message)
 // History: analysis/history/net_session.md
 HRESULT NetSession::Start()
 {
-    if (!m_lobbied || !m_providerFound) {
+    if (!m_networkStart || !m_providerFound) {
         return 0x80070057; // E_INVALIDARG
     }
     int host = m_host;
@@ -674,7 +674,7 @@ HRESULT NetSession::Start()
     IDirectPlay8Address* deviceAddress;
     IDirectPlay8Address* hostAddress;
     memset(&ls, 0, sizeof(ls));
-    m_lobbied = 0;
+    m_networkStart = 0;
     hostAddress = 0;
     deviceAddress = 0;
     HRESULT hr = CoCreateInstance(CLSID_DirectPlay8Address, 0, 1, IID_IDirectPlay8Address, (void**)&deviceAddress);
@@ -812,9 +812,9 @@ HRESULT NetSession::Start()
 }
 
 // FUNCTION: RALLYTROPHY 0x4853d0
-int NetSession::IsLobbied()
+int NetSession::IsNetworkStart()
 {
-    return m_lobbied;
+    return m_networkStart;
 }
 
 // 1 connected, 0 still connecting (0x15800e, pending), -1 failed or no session.

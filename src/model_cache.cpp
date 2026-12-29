@@ -42,13 +42,13 @@ void ModelCacheState::Preload(std::vector<ModelObject*> objects)
 {
     for (unsigned i = 0; i < objects.size(); ++i) {
         ModelObject* object = objects[i];
-        if (object->type == 1) Release(object);
+        if (object->type == 1) AddObject(object);
     }
 }
 
 // FUNCTION: RALLYTROPHY 0x4ae0e0
-// Despite its name this adds every chunk of every mesh of the object to the cache.
-void ModelCacheState::Release(ModelObject* object)
+// Adds every chunk of every mesh of the object to the cache.
+void ModelCacheState::AddObject(ModelObject* object)
 {
     // fakematch: 2026-12-25 (iteration 363, untagged until now): the pointer; with object->meshes at the two places 124 bytes instead of 120.
     MeshList* meshes = &object->meshes;
@@ -86,7 +86,7 @@ void ModelCacheState::Add(MeshChunk* mesh)
 // Uploads all entries to the device and empties the list: consecutive chunks of one buffer group share a vertex buffer, consecutive chunks
 // an index buffer, each below 65000 elements. (A single chunk of 65000 or more would never leave the list.)
 // History: analysis/history/unk_4ade80.md
-void ModelCacheState::Reload(RenderDevice* renderer)
+void ModelCacheState::Upload(RenderDevice* renderer)
 {
     device = renderer;
     List<MeshChunk*> pending;

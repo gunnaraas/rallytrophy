@@ -1,15 +1,15 @@
 | score | address | file | function | orig size | inst delta | frame o/b | original EH map | states stored o vs b | calls off | first misaligned call | log mentions |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | 7 | 0x421fa0 | src/car_select_menu.cpp | StageScreen::Layout | 4128 | 241 | 0xcc/0xc8 | 14 states (10 top-level): ??1MenuLabel@@QAE@XZ, FUN_00402c90 | 2,4,13 vs 2,4,12 | 51 | call GetMousePosition | call MouseInput::GetPosition | 0 |
-| 6 | 0x419be0 | src/unk_418570.cpp | TriCollector::ContactList | 748 | 25 | 0x60/0x60 | 6 states (1 top-level): FUN_00402c90 | 5 vs 1,5,1 | 2 | call ?TriClosest4b@@YAMPAM0000@Z | call _fun_004b3800 | 1 |
+| 6 | 0x419be0 | src/unk_418570.cpp | TriCollector::ContactList | 748 | 25 | 0x60/0x60 | 6 states (1 top-level): FUN_00402c90 | 5 vs 1,5,1 | 2 | call ?ClosestPointOnTriangle@@YAMPAM0000@Z | call _fun_004b3800 | 1 |
 | 6 | 0x490470 | src/record_table.cpp | RecordTable::FUN_00490470 | 929 | 15 | 0x0/0x0 | 2 states (1 top-level): ??1File@@QAE@XZ, FUN_00402c90 | 1,0 vs 1,1,0,1,1,1 | 1 | call Cipher_::Decrypt | call Cipher::Decrypt | 1 |
-| 6 | 0x419770 | src/unk_418570.cpp | TriCollector::Contact | 1130 | 55 | 0x88/0x88 | 8 states (1 top-level): FUN_00402c90 | 3,7,3 vs 7 | 3 | call ?TriClosest4b@@YAMPAM0000@Z | call _fun_004b3800 | 1 |
+| 6 | 0x419770 | src/unk_418570.cpp | TriCollector::Contact | 1130 | 55 | 0x88/0x88 | 8 states (1 top-level): FUN_00402c90 | 3,7,3 vs 7 | 3 | call ?ClosestPointOnTriangle@@YAMPAM0000@Z | call _fun_004b3800 | 1 |
 | 6 | 0x4bb3a0 | src/unk_4bb3a0.cpp | TraceNodeSweep | 1635 | 65 | 0x0/0x0 | 7 states (1 top-level): FUN_00402c90 | 1,0,2,3,4,6,3 vs 0,1,0,2,3,4,6,3 | 5 | call ModelObject::MeshAtExact | call TraceMeshOwner::At | 1 |
 | 6 | 0x433bc0 | src/game.cpp | GameG8::FUN_00433bc0 | 1848 | 14 | 0x88c/0x88c | 3 states (1 top-level): SingleRace::~SingleRace, operator_delete | 1,0,2,0,0,0,1 vs 1,0,2,0,0,0,1,1 | 12 | call GameScreen2DD4::Run | call Screen2DD4::FUN_00426770 | 1 |
 | 6 | 0x45bc20 | src/car_physics.cpp | Car::PhysicsStep | 2002 | 59 | 0x0/0x0 | 9 states (1 top-level): FUN_00402c90 | 0,4,3,5,7,3,8,3 vs 0,5,3,6,7,3,8,3 | 11 | call ??DScenePoint@@QBE?AU0@M@Z | call ??DVec3@@QBE?AV0@M@Z | 9 |
 | 6 | 0x418b90 | src/unk_418570.cpp | SweepQuery::Cast | 2054 | 50 | 0xb8/0xb8 | 13 states (1 top-level): FUN_00402c90 | 5,7,11,7,12 vs 7,11,7,12 | 4 | call ??DScenePoint@@QBE?AU0@M@Z | call ??DVec3@@QBE?AV0@M@Z | 1 |
 | 6 | 0x41a890 | src/unk_41a890.cpp | ColModel::ColModel | 2298 | 37 | 0x0/0x0 | 9 states (9 top-level): FUN_00402c90, operator_delete | -1,1,-1,2,-1,3,-1,4,-1,5,-1,6,-1,7,-1,8,-1 vs -1,-1,2,-1,3,-1,4,-1,5,-1,6,-1,7,-1,8,-1 | 3 | call TriangleCircumcircle::Calculate | call SceneSphere::SetTriple | 1 |
-| 6 | 0x48bd10 | src/race_mode.cpp | RaceMode::NameMenu | 2766 | 27 | 0x14/0x14 | 2 states (1 top-level): FUN_00402c90 | 0,1,1,0 vs 0,0,1,0,0,1,1,1,0,0,1 | 31 | call ModelResourceArrayOwner::DrawResourceCellsExact | call OverlayIma | 0 |
+| 6 | 0x48bd10 | src/race_mode.cpp | RaceMode::SaveReplayMenu | 2766 | 27 | 0x14/0x14 | 2 states (1 top-level): FUN_00402c90 | 0,1,1,0 vs 0,0,1,0,0,1,1,1,0,0,1 | 31 | call ModelResourceArrayOwner::DrawResourceCellsExact | call OverlayIma | 0 |
 | 6 | 0x4ad1d0 | src/boxes_overlap.cpp | FUN_004ad1d0 | 3131 | 249 | 0x0/0x0 | 7 states (1 top-level): 0x4def8e: push   0x402c90; push   0x3; push   0xc; lea    ea | 0,2,3,3,2,3,2,3,3,2,3,2,3,2,2 vs 0,2,3,3,3,2,3,2,3,2,2 | 6 | call ehvec_dtor |  | 1 |
 | 6 | 0x473470 | src/rain_effect.cpp | RainEffect::Update | 3324 | 30 | 0x0/0x0 | 28 states (1 top-level): FUN_00402c90 | 0,1,6,7,6,8,6,9,6,10,6,11,6,14,1,1,17,18,19,20,21,17,14,23,24,23,25,23,26,23,27,14 vs 0,1,6,7,6,8,6,9,6,10,6,11,6,14,0,0,1,1,17,18,19,20,21,17,14,23,24,23,25,23,26,23,27,14 | 31 | call ??DScenePoint@@QBE?AU0@M@Z | call ??DVec3@@QBE?AV0@M@Z | 2 |
 | 6 | 0x41d7d0 | src/unk_41d7d0.cpp | U40A850Body::FUN_0041d7d0 | 6021 | 251 | 0x0/0x0 | 34 states (1 top-level): 0x4d5ffb: push   0x402c90; push   0x6; push   0x10; lea    e | 0,3,4,3,5,3,6,3,7,3,8,3,9,3,0,13,15,16,18,15,19,21,15,22,24,15,25,27,15,28,30,15,31,33,13 vs 0,3,4,3,5,3,6,3,7,3,8,3,9,3,0,13,15,16,18,15,19,21,15,22,24,15,25,27,15,28,30,15,31,33,13,0 | 29 | call CarBody::PlaneMask | call FUN_0041ba60 | 1 |
@@ -19,7 +19,7 @@
 | 4 | 0x401cf0 | src/unk_401cf0.cpp | MeshSetLoader::Load | 1213 | 30 | 0x48/0x40 | 5 states (4 top-level): ??1MenuLabel@@QAE@XZ, exception::~exception, operator_delete |  | 12 | call _FUN_004a6910 | call MSPart::MSPart | 2 |
 | 4 | 0x44deb0 | src/save_game.cpp | SlotStore::LoadRelay | 1321 | 40 | 0x48/0x44 | 5 states (5 top-level): FUN_00402c90, operator_delete |  | 8 | call ??1File@@QAE@XZ |  | 5 |
 | 4 | 0x48b080 | src/race_mode.cpp | RaceMode::FUN_0048b080 | 1422 | 32 | 0x58/0x48 | 1 states (1 top-level): FUN_00402c90 |  | 17 | call ModelResourceArrayOwner::DrawResourceCellsExact | call OverlayIma | 1 |
-| 4 | 0x4b3800 | src/unk_4b3050.cpp | ?TriClosest4b@@YAMPAM0000@Z | 1473 | 43 | 0x24/0x30 | 1 states (1 top-level): FUN_00402c90 |  | 3 | call S414Vec3::Sub | call ??GVec3@@QBE?AV0@ABV0@@Z | 1 |
+| 4 | 0x4b3800 | src/unk_4b3050.cpp | ?ClosestPointOnTriangle@@YAMPAM0000@Z | 1473 | 43 | 0x24/0x30 | 1 states (1 top-level): FUN_00402c90 |  | 3 | call S414Vec3::Sub | call ??GVec3@@QBE?AV0@ABV0@@Z | 1 |
 | 4 | 0x48d7f0 | src/race_mode.cpp | RaceMode::FUN_0048d7f0 | 1516 | 5 | 0x3c/0x40 | 13 states (7 top-level): FUN_00402c90 |  | 11 | call GetMousePosition | call MouseHud::GetPosition | 1 |
 | 4 | 0x48a920 | src/race_mode.cpp | RaceMode::FUN_0048a920 | 1839 | 7 | 0x6c/0x58 | 2 states (1 top-level): ??1MenuLabel@@QAE@XZ, FUN_00402c90 |  | 24 | call ?_Tidy@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@st | 1 |
 | 4 | 0x4831c0 | src/net_race.cpp | NetRace::ServiceNetwork | 1898 | 97 | 0x390/0x568 | none | 6,0,5,0,0,0,0,4 vs 0,6,0,5,0,0,4 | 13 | call DwordVec::Size | call IntVector::Size | 1 |
@@ -37,7 +37,7 @@
 | 3 | 0x4703c0 | src/parallel_shadow.cpp | ParallelShadow::ParallelShadow | 378 | 0 | 0x8/0x8 | 6 states (1 top-level): FUN_00402c90, ModelResourceState::DestroyStringExact, SceneN |  | 5 | call SceneNode::SceneNode | call EffectBase::EffectBase | 14 |
 | 3 | 0x43a490 | src/lobby_screen.cpp | Screen1378::Setup | 432 | 0 | 0x0/0x0 | 4 states (4 top-level): operator_delete |  | 6 | call ModelResourceState::ConstructExact | call Sprite::Sprite | 4 |
 | 3 | 0x404100 | src/unk_403270.cpp | ReplayFiles::SaveReplay | 445 | 7 | 0x18/0x18 | 1 states (1 top-level): ??1MenuLabel@@QAE@XZ |  | 6 | call ?assign@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@s | 7 |
-| 3 | 0x4b6800 | src/unk_4b2530.cpp | Tri3::EdgeDist | 447 | 0 | 0x28/0x28 | 2 states (1 top-level): FUN_00402c90 |  | 2 | call ??DScenePoint@@QBE?AU0@M@Z | call ??DVec3@@QBE?AV0@M@Z | 0 |
+| 3 | 0x4b6800 | src/unk_4b2530.cpp | Tri3::SegmentHit | 447 | 0 | 0x28/0x28 | 2 states (1 top-level): FUN_00402c90 |  | 2 | call ??DScenePoint@@QBE?AU0@M@Z | call ??DVec3@@QBE?AV0@M@Z | 0 |
 | 3 | 0x4b95b0 | src/mesh_model.cpp | MeshModel::Refresh | 479 | 12 | 0x48/0x48 | none |  | 4 | call ??DScenePoint@@QBE?AU0@M@Z | call RfDir::Scale | 0 |
 | 3 | 0x488690 | src/race_mode.cpp | RaceMode::FUN_00488690 | 484 | 5 | 0x1c/0x1c | 1 states (1 top-level): FUN_00402c90 |  | 3 | call FUN_004a9740 | call TextRenderer::Printf | 0 |
 | 3 | 0x481390 | src/net_race.cpp | NetRace::NetRace | 491 | 0 | 0xc/0xc | 6 states (1 top-level): PtrHolder::Release, RaceMode::~RaceMode, operator_delete |  | 4 | call Noop403130 | call PlayerVector::Destroy | 1 |
@@ -52,7 +52,7 @@
 | 3 | 0x44cfb0 | src/replay_menu.cpp | ReplayMenu::Slot3 | 632 | 12 | 0x10/0x10 | 1 states (1 top-level): FUN_00402c90 |  | 6 | call FUN_004a97a0 | call TextRenderer::Print | 1 |
 | 3 | 0x41bab0 | src/car_body.cpp | CarBody::CarBody | 663 | 0 | 0x1c/0x1c | 24 states (1 top-level): FUN_00402c90, ModelObject::DestroyBodyExact, operator_delete |  | 5 | call ModelObject::ConstructExact | call ModelBase::ModelBase | 1 |
 | 3 | 0x4741a0 | src/skid_marks.cpp | SkidMarks::SkidMarks | 696 | 30 | 0x8/0x8 | 2 states (1 top-level): 0x4dc478: push   0x4744d0; push   0x80; push   0xc8; mov     |  | 5 | call SceneNode::SceneNode | call EffectBase::EffectBase | 2 |
-| 3 | 0x4ae1f0 | src/unk_4ade80.cpp | ModelCacheState::Reload | 699 | 5 | 0x34/0x34 | 2 states (1 top-level): PtrHolder::Release, SoundObjectListCleanup |  | 19 | call ?AddTail@?$List@PAVRenderDevice@@@@QAEXPAVRenderDevice@@@Z | call | 0 |
+| 3 | 0x4ae1f0 | src/unk_4ade80.cpp | ModelCacheState::Upload | 699 | 5 | 0x34/0x34 | 2 states (1 top-level): PtrHolder::Release, SoundObjectListCleanup |  | 19 | call ?AddTail@?$List@PAVRenderDevice@@@@QAEXPAVRenderDevice@@@Z | call | 0 |
 | 3 | 0x450be0 | src/slot_menu.cpp | SlotMenu::Slot3 | 706 | 14 | 0x10/0x10 | 1 states (1 top-level): FUN_00402c90 |  | 7 | call FUN_004a97a0 | call TextRenderer::Print | 2 |
 | 3 | 0x470610 | src/parallel_shadow.cpp | ParallelShadow::Create | 715 | 0 | 0x8/0x8 | 2 states (2 top-level): operator_delete |  | 2 | call ModelNameState::ConstructExact | call Texture::Texture | 2 |
 | 3 | 0x48cca0 | src/race_mode.cpp | RaceMode::FUN_0048cca0 | 723 | 4 | 0x10/0x10 | none |  | 10 | call ModelResourceArrayOwner::DrawResourceCellsExact | call OverlayIma | 0 |
@@ -67,7 +67,7 @@
 | 3 | 0x454d10 | src/car_animation.cpp | Car::FUN_00454d10 | 843 | 13 | 0x24/0x24 | none |  | 1 | call FUN_004c0d01 | call _atexit | 15 |
 | 3 | 0x486240 | src/race_mode.cpp | RaceMode::LoadOverlays | 848 | 0 | 0x0/0x0 | 8 states (8 top-level): operator_delete |  | 13 | call ModelResourceState::ConstructFromNameExact | call Sprite::Sprite | 1 |
 | 3 | 0x4b91c0 | src/mesh_model.cpp | MeshModel::SetDeformSource | 880 | 45 | 0x6c/0x6c | 5 states (3 top-level): ??1MenuLabel@@QAE@XZ, exception::~exception, operator_delete |  | 11 |  | call DefStr::Tidy | 0 |
-| 3 | 0x452b20 | src/car_animation.cpp | Car::FUN_00452b20 | 897 | 0 | 0x0/0x0 | 2 states (1 top-level): FUN_00402c90 |  | 4 | call BodyAxis::PointVel | call F_Body::FUN_004204f0 | 6 |
+| 3 | 0x452b20 | src/car_animation.cpp | Car::FUN_00452b20 | 897 | 0 | 0x0/0x0 | 2 states (1 top-level): FUN_00402c90 |  | 4 | call BodyAxis::SpinVelocityAt | call F_Body::FUN_004204f0 | 6 |
 | 3 | 0x45dac0 | src/car_sun_factor.cpp | Car::SunFactor | 921 | 5 | 0x0/0x0 | 4 states (1 top-level): FUN_00402c90 |  | 3 | call ModelObject::MeshAtExact | call SunMeshList::At | 6 |
 | 3 | 0x4581f0 | src/car_collision.cpp | Car::FUN_004581f0 | 923 | 54 | 0x0/0x0 | 9 states (1 top-level): FUN_00402c90 |  | 2 | call Noop403130 | call ?_Destroy@?$vector@HV?$allocator@H@std@@@std@@I | 1 |
 | 3 | 0x4766d0 | src/window_rain.cpp | WindowRain::WindowRain | 924 | 15 | 0x10/0x10 | 7 states (1 top-level): 0x4dc7f6: push   0x402c90; push   0x2; push   0xc; mov    ea |  | 2 | call SceneNode::SceneNode | call EffectBase::EffectBase | 1 |
@@ -80,7 +80,7 @@
 | 3 | 0x4746b0 | src/skid_marks.cpp | SkidMarks::AddSegment | 972 | 25 | 0x0/0x0 | 2 states (1 top-level): FUN_00402c90 |  | 4 | call ??HScenePoint@@QBE?AU0@ABU0@@Z | call ??HVec3@@QBE?AV0@ABV0@@Z | 1 |
 | 3 | 0x44b510 | src/service_menu.cpp | ServiceMenu::Slot3 | 983 | 11 | 0x8/0x8 | 1 states (1 top-level): FUN_00402c90 |  | 7 | call ModelResourceArrayOwner::DrawResourceCellsExact | call OverlayIma | 7 |
 | 3 | 0x41c540 | src/unk_41c390.cpp | PhysBody::FUN_0041c540 | 987 | 11 | 0x0/0x0 | 3 states (1 top-level): FUN_00402c90 |  | 3 | call ??DScenePoint@@QBE?AU0@M@Z | call ??DVec3@@QBE?AV0@M@Z | 0 |
-| 3 | 0x469a20 | src/car_render.cpp | Car::EmitEffects | 1009 | 0 | 0x0/0x0 | 5 states (2 top-level): FUN_00402c90 |  | 3 | call BodyAxis::PointVel | call ParticleBody::PointVelocity | 1 |
+| 3 | 0x469a20 | src/car_render.cpp | Car::EmitEffects | 1009 | 0 | 0x0/0x0 | 5 states (2 top-level): FUN_00402c90 |  | 3 | call BodyAxis::SpinVelocityAt | call ParticleBody::PointVelocity | 1 |
 | 3 | 0x432e10 | src/game.cpp | GameG6::FUN_00432e10 | 1031 | 0 | 0x54/0x54 | 6 states (4 top-level): FUN_00402c90 |  | 13 | call MenuGame::Update | call GameView::FUN_00432c00 | 20 |
 | 3 | 0x46eec0 | src/city_light.cpp | CityLight::CityLight | 1044 | 0 | 0x68/0x68 | 5 states (1 top-level): 0x4dbfa8: push   0x402c90; push   0x4; push   0xc; mov    ea |  | 12 | call SceneNode::SceneNode | call EffectBase::EffectBase | 1 |
 | 3 | 0x46d830 | src/car_rain.cpp | CarRain::CarRain | 1048 | 40 | 0x8/0x8 | 13 states (1 top-level): FUN_00402c90, SceneNode::~SceneNode, operator_delete |  | 1 | call SceneNode::SceneNode | call EffectBase::EffectBase | 0 |
@@ -125,7 +125,7 @@
 | 3 | 0x42d710 | src/high_score_menu.cpp | GameScreen1E9C::BuildRects | 1704 | 2 | 0x24/0x24 | 18 states (1 top-level): FUN_00402c90, operator_delete |  | 33 | call Pair::Assign | call H4c_Point::H4c_Point | 0 |
 | 3 | 0x40fcc0 | src/unk_40f390.cpp | StageGrid::Build | 1716 | 41 | 0x0/0x0 | 3 states (1 top-level): FUN_00402c90, operator_delete |  | 33 | call ModelObject::FUN_004a6d30 | call ModelObj::Refresh | 0 |
 | 3 | 0x4751b0 | src/snow_fall.cpp | SnowFall::Update | 1741 | 6 | 0x0/0x0 | 18 states (1 top-level): FUN_00402c90 |  | 20 | call ??DScenePoint@@QBE?AU0@M@Z | call ??DVec3@@QBE?AV0@M@Z | 2 |
-| 3 | 0x4b9d30 | src/shadow_updater.cpp | ShadowUpdater::Update | 1750 | 81 | 0x0/0x0 | 9 states (1 top-level): FUN_00402c90 |  | 5 | call ViewMat::SetInverseOf | call Mat4Local::SetInverseOf | 1 |
+| 3 | 0x4b9d30 | src/reflection_updater.cpp | ReflectionUpdater::Update | 1750 | 81 | 0x0/0x0 | 9 states (1 top-level): FUN_00402c90 |  | 5 | call ViewMat::SetInverseOf | call Mat4Local::SetInverseOf | 1 |
 | 3 | 0x46f360 | src/city_light.cpp | CityLight::Render | 1767 | 43 | 0x0/0x0 | 5 states (1 top-level): 0x4dc018: push   0x402c90; push   0x4; push   0x2c; lea    e |  | 2 | call ??DScenePoint@@QBE?AU0@M@Z | call ??DVec3@@QBE?AV0@M@Z | 20 |
 | 3 | 0x48b620 | src/race_mode.cpp | RaceMode::FUN_0048b620 | 1772 | 3 | 0x0/0x0 | 4 states (1 top-level): 0x4dd400: push   0x402c90; push   0x4; push   0x8; lea    ea |  | 8 | call FUN_004a9740 | call TextRenderer::Printf | 0 |
 | 3 | 0x471ab0 | src/parallel_shadow.cpp | ParallelShadow::ProjectMeshes | 1788 | 53 | 0x90/0x90 | 1 states (1 top-level): FUN_00402c90 |  | 5 | call ModelObject::MeshAtExact | call ShadowMeshList::At | 2 |
@@ -151,10 +151,10 @@
 | 3 | 0x417540 | src/unk_417540.cpp | Stage::FUN_00417540 | 2332 | 107 | 0x0/0x0 | 9 states (1 top-level): FUN_00402c90 |  | 7 | call FUN_004c1404 | call _floor | 1 |
 | 3 | 0x4666a0 | src/car_sounds.cpp | Car::InitSounds | 2361 | 0 | 0x58/0x58 | 11 states (1 top-level): ??1MenuLabel@@QAE@XZ, Config::~Config, FUN_00402c90 |  | 34 | call ??Hstd@@YA?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D | 2 |
 | 3 | 0x419f30 | src/unk_419f30.cpp | ColModel::ColModel | 2386 | 160 | 0x0/0x0 | 7 states (6 top-level): ??1MenuLabel@@QAE@XZ, FUN_00402c90, exception::~exception, o |  | 4 | call TriangleCircumcircle::Calculate | call SceneSphere::SetTriple | 1 |
-| 3 | 0x44c580 | src/replay_menu.cpp | ReplayMenu::DrawField | 2554 | 0 | 0x78/0x78 | 3 states (1 top-level): ??1MenuLabel@@QAE@XZ, FUN_00402c90 |  | 44 | call ?assign@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@s | 8 |
+| 3 | 0x44c580 | src/replay_menu.cpp | ReplayMenu::DrawReplayDetails | 2554 | 0 | 0x78/0x78 | 3 states (1 top-level): ??1MenuLabel@@QAE@XZ, FUN_00402c90 |  | 44 | call ?assign@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@s | 8 |
 | 3 | 0x4a0420 | src/ai_obstacles.cpp | AIDriver::FUN_004a0420 | 2615 | 16 | 0xb0/0xb0 | 8 states (1 top-level): FUN_00402c90 |  | 5 | call S414Vec3::Sub | call SubThis::Sub | 1 |
 | 3 | 0x49d970 | src/ai_driver.cpp | AIDriver::FUN_0049d970 | 2631 | 56 | 0x0/0x0 | 9 states (1 top-level): 0x4de07b: push   0x402c90; push   0x5; push   0x8; lea    ea |  | 17 | call S414Vec3::Sub | call ??GVec3@@QBE?AV0@ABV0@@Z | 1 |
-| 3 | 0x452eb0 | src/car_animation.cpp | Car::FUN_00452eb0 | 2693 | 0 | 0x0/0x0 | 11 states (1 top-level): FUN_00402c90 |  | 13 | call BodyAxis::PointVel | call G_Body::FUN_004204f0 | 2 |
+| 3 | 0x452eb0 | src/car_animation.cpp | Car::FUN_00452eb0 | 2693 | 0 | 0x0/0x0 | 11 states (1 top-level): FUN_00402c90 |  | 13 | call BodyAxis::SpinVelocityAt | call G_Body::FUN_004204f0 | 2 |
 | 3 | 0x427c10 | src/game_settings_menu.cpp | GameScreen11A4::Frame | 2745 | 4 | 0x70/0x70 | 17 states (1 top-level): FUN_00402c90 |  | 25 | call Pair::Assign | call HitPoint::HitPoint | 5 |
 | 3 | 0x4470a0 | src/service_menu.cpp | ServiceMenu::Init | 2806 | 0 | 0x0/0x0 | 11 states (1 top-level): ??1MenuLabel@@QAE@XZ, Config::~Config |  | 11 | call FUN_004c1404 | call _floor | 6 |
 | 3 | 0x425220 | src/control_menu.cpp | MenuScreen8DC::LoadLayout | 2852 | 13 | 0x40/0x40 | 30 states (1 top-level): ??1MenuLabel@@QAE@XZ, Config::~Config, FUN_00402c90, operato |  | 59 | call ?_Tidy@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@st | 0 |
@@ -165,14 +165,14 @@
 | 3 | 0x4921d0 | src/race_session.cpp | RaceSession::Run | 3171 | 41 | 0x98/0x98 | 8 states (2 top-level): ??1MenuLabel@@QAE@XZ, FUN_00402c90, operator_delete |  | 43 | call LoadScreen::LoadScreen | call LoadingLabel::LoadingLabel | 0 |
 | 3 | 0x415370 | src/unk_415370.cpp | StageSoundLoader::LoadSounds | 3209 | 65 | 0x0/0x0 | 11 states (1 top-level): ??1MenuLabel@@QAE@XZ, Config::~Config, operator_delete |  | 62 | call ?_Tidy@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@st | 2 |
 | 3 | 0x430f60 | src/game.cpp | G3_Game::FUN_00430f60 | 3300 | 2 | 0x3c/0x3c | 17 states (16 top-level): ??1MenuLabel@@QAE@XZ, operator_delete |  | 59 | call ModelResourceArrayOwner::ConstructExact | call OverlayImage::Over | 2 |
-| 3 | 0x41ef60 | src/unk_41ef60.cpp | RespBody::Respond | 3319 | 193 | 0x0/0x0 | 23 states (1 top-level): FUN_00402c90 |  | 3 | call BodyAxis::PointVel | call RespBody::FUN_004204f0 | 1 |
+| 3 | 0x41ef60 | src/unk_41ef60.cpp | RespBody::Respond | 3319 | 193 | 0x0/0x0 | 23 states (1 top-level): FUN_00402c90 |  | 3 | call BodyAxis::SpinVelocityAt | call RespBody::FUN_004204f0 | 1 |
 | 3 | 0x470940 | src/parallel_shadow.cpp | ParallelShadow::Prepare | 3336 | 66 | 0x0/0x0 | 6 states (1 top-level): 0x4dc200: push   0x402c90; push   0x8; push   0xc; lea    ea |  | 8 | call ??DScenePoint@@QBE?AU0@M@Z | call ??DVec3@@QBE?AV0@M@Z | 2 |
 | 3 | 0x44ed90 | src/slot_menu.cpp | SlotMenu::Frame | 3386 | 24 | 0xf0/0xf0 | 20 states (1 top-level): ??1MenuLabel@@QAE@XZ, FUN_00402c90 |  | 50 | call Pair::Assign | call HitPoint::HitPoint | 1 |
 | 3 | 0x41ca70 | src/unk_41ca70.cpp | ColBody::Collide | 3423 | 142 | 0x0/0x0 | 19 states (1 top-level): 0x4d5f46: push   0x402c90; push   0x6; push   0x10; lea    e |  | 12 | call CarBody::PlaneMask | call CPMask::Mask | 1 |
 | 3 | 0x456b10 | src/view_manager.cpp | ViewManager::FUN_00456b10 | 3489 | 80 | 0x0/0x0 | 11 states (2 top-level): FUN_00402c90 |  | 7 | call PlayerVector::Erase | call G2_Trace::Erase | 0 |
-| 3 | 0x46c790 | src/wheel.cpp | Wheel::UpdateForces | 3573 | 84 | 0x0/0x0 | 14 states (1 top-level): FUN_00402c90 |  | 3 | call BodyAxis::PointVel | call WheelBody::FUN_004204f0 | 8 |
+| 3 | 0x46c790 | src/wheel.cpp | Wheel::UpdateForces | 3573 | 84 | 0x0/0x0 | 14 states (1 top-level): FUN_00402c90 |  | 3 | call BodyAxis::SpinVelocityAt | call WheelBody::FUN_004204f0 | 8 |
 | 3 | 0x49e3d0 | src/ai_driver.cpp | AIDriver::FUN_0049e3d0 | 3592 | 146 | 0x90/0x90 | 8 states (1 top-level): FUN_00402c90 |  | 32 | call ??DScenePoint@@QBE?AU0@M@Z | call ??DVec3@@QBE?AV0@M@Z | 1 |
-| 3 | 0x45cc30 | src/car_physics.cpp | Car::FUN_0045cc30 | 3623 | 44 | 0x0/0x0 | 15 states (1 top-level): FUN_00402c90 |  | 22 | call TrailQueue::Clear | call W7_Queue::Clear | 9 |
+| 3 | 0x45cc30 | src/car_physics.cpp | Car::FUN_0045cc30 | 3623 | 44 | 0x0/0x0 | 15 states (1 top-level): FUN_00402c90 |  | 22 | call PaceNoteQueue::Clear | call W7_Queue::Clear | 9 |
 | 3 | 0x42c8e0 | src/high_score_menu.cpp | GameScreen1E9C::Frame | 3632 | 4 | 0xa0/0xa0 | 14 states (1 top-level): ??1MenuLabel@@QAE@XZ, FUN_00402c90 |  | 51 | call ?_Tidy@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@st | 1 |
 | 3 | 0x455070 | src/car_animation.cpp | Car::LoadDriver | 3651 | 0 | 0x1a0/0x1a0 | 19 states (1 top-level): ??1MenuLabel@@QAE@XZ, ModelFile::~ModelFile, operator_delete |  | 76 | call ?_Grow@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@st | 9 |
 | 3 | 0x459910 | src/car_damage.cpp | Car::ProcessContacts | 3722 | 33 | 0x0/0x0 | 5 states (1 top-level): FUN_00402c90 |  | 10 | call ModelObject::MeshAtExact | call DentMeshList::At | 20 |
@@ -208,8 +208,8 @@
 | 0 | 0x491c10 | src/player.cpp | FUN_00491c10 | 473 | 0 | 0x20/0x20 | none |  | 0 |  | 1 |
 | 0 | 0x43ad80 | src/lobby_screen.cpp | Screen1378::BuildRects | 532 | 0 | 0x0/0x0 | 3 states (1 top-level): 0x4d86a0: push   0x402c90; push   0x4; push   0x8; lea    ea |  | 0 |  | 7 |
 | 0 | 0x4693a0 | src/car_model_parts.cpp | Car::FUN_004693a0 | 543 | 0 | 0x0/0x0 | none |  | 0 |  | 9 |
-| 0 | 0x4bbb30 | src/unk_4bb260.cpp | SkySampleBilinear | 646 | 10 | 0x0/0x0 | 1 states (1 top-level): FUN_00402c90 |  | 0 |  | 0 |
-| 0 | 0x40b600 | src/unk_40b560.cpp | TrailQueue::Draw | 663 | 2 | 0x0/0x0 | 1 states (1 top-level): 0x4d4b70: push   0x402c90; push   0x4; push   0x8; lea    ea |  | 0 |  | 6 |
+| 0 | 0x4bbb30 | src/unk_4bb260.cpp | SampleAlphaBilinear | 646 | 10 | 0x0/0x0 | 1 states (1 top-level): FUN_00402c90 |  | 0 |  | 0 |
+| 0 | 0x40b600 | src/unk_40b560.cpp | PaceNoteQueue::Draw | 663 | 2 | 0x0/0x0 | 1 states (1 top-level): 0x4d4b70: push   0x402c90; push   0x4; push   0x8; lea    ea |  | 0 |  | 6 |
 | 0 | 0x4150b0 | src/stage_sounds.cpp | StageSounds::FUN_004150b0 | 697 | 11 | 0x30/0x30 | none |  | 0 |  | 0 |
 | 0 | 0x41b270 | src/col_model.cpp | ColModel::Transform | 697 | 0 | 0x68/0x68 | none |  | 0 |  | 1 |
 | 0 | 0x482ce0 | src/net_race.cpp | NetRace::OnMessage | 739 | 11 | 0x0/0x0 | none |  | 0 |  | 0 |

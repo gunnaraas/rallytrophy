@@ -16,35 +16,35 @@
 void Car::DetectStuck(float dt)
 {
     int touching = 0;
-    int lt5 = 0;
-    int lt15 = 0;
-    int ground = 0;
-    int soft = 0;
+    int onRoad = 0;
+    int onTrack = 0;
+    int onReset = 0;
+    int onQuickReset = 0;
     for (int i = 0; i < 4; i++) {
         if (wheel[i].active) {
             touching++;
             int s = wheelSurface[i];
             if (s < 5)
-                lt5++;
+                onRoad++;
             if (s < 15)
-                lt15++;
+                onTrack++;
             int c = stage->reset[s];
             if (c) {
-                ground++;
+                onReset++;
                 if (c > 1)
-                    soft++;
+                    onQuickReset++;
             }
         }
     }
-    if (ground > 0) {
+    if (onReset > 0) {
         stuckState = 4;
     } else if (touching == 0 && bodyContact == 0) {
         stuckState = 1;
     } else {
         if (body->vel.SquaredLength() < 1.0f) {
-            if (bodyContact && lt15 < 4) {
+            if (bodyContact && onTrack < 4) {
                 stuckState = 2;
-            } else if (lt5 < 4) {
+            } else if (onRoad < 4) {
                 stuckState = 3;
             } else {
                 goto check;
@@ -59,7 +59,7 @@ void Car::DetectStuck(float dt)
 check:
     if ((stuckState == 1 && stuckTime > g_resetTimeAir) || (stuckState == 2 && stuckTime > g_resetTimeJam)
         || (stuckState == 3 && stuckTime > g_resetTimeOutOfTrack)
-        || (stuckState == 4 && (stuckTime > g_resetTimeIllegal1 || (soft && stuckTime > g_resetTimeIllegal2))))
+        || (stuckState == 4 && (stuckTime > g_resetTimeIllegal1 || (onQuickReset && stuckTime > g_resetTimeIllegal2))))
         g_race.netRace->RespawnPlayer(player);
 }
 
@@ -105,10 +105,10 @@ void Car::UpdateSplits(int ms)
     int total = g_race.lapCount * sections;
     int gate = passed;
     if (gate < total) {
-        PlaceRec* cp = &stage->splits[gate % sections];
+        SplitGate* cp = &stage->splits[gate % sections];
         Vec3 d = body->position;
         d -= cp->pos;
-        if (d.X() * d.X() + d.Y() * d.Y() + d.Z() * d.Z() <= cp->radius2) {
+        if (d.X() * d.X() + d.Y() * d.Y() + d.Z() * d.Z() <= cp->radiusSquared) {
             Vec3 r = body->position;
             r -= cp->start;
             float a = r.x * cp->dir.x + r.y * cp->dir.y + r.z * cp->dir.z;

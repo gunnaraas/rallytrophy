@@ -36,7 +36,7 @@ void SingleRace::PlaceAtStart(int mode)  // 0x10
     intro = 1;
     running = 0;
     frozen = 1;
-    held = mode;
+    replaying = mode;
     for (i = 0; i < m_players.size(); i++) {
         m_players[i]->ai->Reset();
     }
@@ -61,7 +61,7 @@ void SingleRace::PlaceAtStart(int mode)  // 0x10
             }
         }
     }
-    m_stage->SyncElements();
+    m_stage->ResetSignsAndAnimal();
     for (k = 0; k < m_players.size(); k++) {
         m_players[k]->car->LoadTyreDynamics(tyreDynamics);
         m_players[k]->ai->SetSkill(m_stage->trackNumber - 1);
@@ -79,7 +79,7 @@ void SingleRace::Reset(int mode)
     intro = 1;
     running = 0;
     frozen = 1;
-    held = mode;
+    replaying = mode;
     int state = (mode != 0) + 1;
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Car* car = m_players[i]->car;
@@ -87,7 +87,7 @@ void SingleRace::Reset(int mode)
         car->SetReplayMode(state);
         car->ClearDirt();
     }
-    m_stage->SyncElements();
+    m_stage->ResetSignsAndAnimal();
 }
 
 // FUNCTION: RALLYTROPHY 0x480a50
@@ -107,7 +107,7 @@ void SingleRace::Update(int dt)
     if (m_time >= 1000 || !running) {
         intro = 0;
     }
-    frozen = m_time < 0 || (!running && !held);
+    frozen = m_time < 0 || (!running && !replaying);
     if (dt > 0) {
         for (i = 0; i < m_players.size(); i++) {
             Car* car = m_players[i]->car;
@@ -115,7 +115,7 @@ void SingleRace::Update(int dt)
             if (camera->target != car) {
                 camera = 0;
             }
-            if (!held) {
+            if (!replaying) {
                 int skip = frozen;
                 if (m_players[i]->finished) {
                     skip = 1;
@@ -138,11 +138,11 @@ void SingleRace::Update(int dt)
         for (i = 0; i < m_players.size(); i++) {
             Car* car = m_players[i]->car;
             if (m_players[i] != m_localPlayer) {
-                if (!held) {
+                if (!replaying) {
                     m_players[i]->UpdateAI((float)step, 0);
                 }
             } else {
-                if (!held) {
+                if (!replaying) {
                     m_players[i]->UpdateAI((float)step, 1);
                 }
             }
@@ -158,7 +158,7 @@ void SingleRace::Update(int dt)
                 }
             }
         }
-        m_stage->StepElements(step);
+        m_stage->StepSigns(step);
         for (i = 0; i < m_players.size(); i++) {
             m_players[i]->car->ApplyCarCollisions();
         }
@@ -173,7 +173,7 @@ void SingleRace::Update(int dt)
             }
         }
     }
-    if (!running && !held) {
+    if (!running && !replaying) {
         m_time = time;
     }
 }
@@ -313,7 +313,7 @@ void SingleRace::SetTyreDynamics(int value)
 // FUNCTION: RALLYTROPHY 0x4811c0
 // Assigns the start slots: in reverse order of the place in the last stage (or of the championship rank) when there is one, else
 // shuffled.
-void SingleRace::SendGrid(int newRace)
+void SingleRace::AssignStartSlots(int newRace)
 {
     unsigned int i;
     DEBUG_LOG("set raceorder");

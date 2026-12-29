@@ -1,10 +1,10 @@
-// ChunkList (0x4b9b20/0x4b9b50) and ShadowUpdater::Update: segment 0x4b9b11..0x4ba430 (pair 0x4ba410).
+// ChunkList (0x4b9b20/0x4b9b50) and ReflectionUpdater::Update: segment 0x4b9b11..0x4ba430 (pair 0x4ba410).
 #include <string>
 #include <string.h>
 #include <math.h>
 #include <stdexcept>
 #include "mesh_model.h"
-#include "shadow_updater.h"
+#include "reflection_updater.h"
 #include "x87_cross.h"
 #include "x87_xform.h"
 #include "vec3.h"
@@ -23,7 +23,7 @@ void ChunkList::AddFlagged(MeshModel* model)
     }
 }
 
-// ShadowUpdater::Update (0x4b9d30): texture coordinates of the environment reflection for a list of meshes.
+// ReflectionUpdater::Update (0x4b9d30): texture coordinates of the environment reflection for a list of meshes.
 
 // fakematch: 2026-12-25 (iteration 363, untagged until now): __forceinline of Dot and SetInverseTranslation: as plain inline Update is 1670 and 1494 bytes long instead of 1750.
 static __forceinline float Dot(const MatrixRow& a, const MatrixRow& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
@@ -59,7 +59,7 @@ static inline void ScaleUV(float* row, float k)
 // fakematch: 2026-12-24 (iteration 348): spellings chosen by the bytes among equal ones: q's rows scaled in place and clip's through ScaleUV (both through
 // ScaleUV: not exact), no local for *it, view as a reference. 23 of about 6,100 scanned texts of this form are exact.
 // History: analysis/history/shadow_updater.md
-void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre, float radius)
+void ReflectionUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre, float radius)
 {
     SceneTransform invBody, invCam, prod, invProd;
     const SceneTransform& world = body->world;
@@ -102,7 +102,7 @@ void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre,
     for (int j = 0; j < 16; j++)
         q.m[j] = clip.m[j];
     unsigned i = 0;
-    std::vector<ShadowMesh*>::iterator it = meshes.begin();
+    std::vector<ReflectionMesh*>::iterator it = meshes.begin();
     ScaleUV(&clip.m[0], k);
     ScaleUV(&clip.m[4], k);
     ScaleUV(&clip.m[8], k);
@@ -116,14 +116,14 @@ void ShadowUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre,
     uOffset += clip.position.x;
     float vOffset = 0.5f - clip.position.y;
     for (; i < (unsigned)meshes.size(); i++, it++) {
-        ShadowVertex* v = (*it)->verts;
+        ReflectionVertex* v = (*it)->verts;
         for (int n = (*it)->count; n > 0; n--) {
             Vec2 a(v->position.x * clip.right.x + v->position.y * clip.up.x + v->position.z * clip.forward.x,
                    v->position.x * clip.right.y + v->position.y * clip.up.y + v->position.z * clip.forward.y);
             Vec2 b(v->normal.x * q.right.x + v->normal.y * q.up.x + v->normal.z * q.forward.x,
                    v->normal.x * q.right.y + v->normal.y * q.up.y + v->normal.z * q.forward.y);
-            v->u = a.x + b.x + uOffset;
-            v->v = vOffset - a.y - b.y;
+            v->u2 = a.x + b.x + uOffset;
+            v->v2 = vOffset - a.y - b.y;
             v++;
         }
     }

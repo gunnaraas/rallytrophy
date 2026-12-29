@@ -142,9 +142,9 @@ inline void SkLink(SkidSegment* s, SkidSegment* p)
 // Matches through int copies of the a.y (and a.z) fields: VC6 loads them early and stores them late, as the
 // original does; the scratch registers of later temps follow the count of such locals (x, y, z in the else arm).
 // Appends one tyre-mark quad at pos; pos == 0 closes the current mark. axis is the surface normal, fallback the side direction
-// for a mark shorter than 0.001, alpha runs from 0 to 1, newId is the 1-based quarter of the texture.
+// for a mark shorter than 0.001, alpha runs from 0 to 1, newKind is the 1-based quarter of the texture.
 // History: analysis/history/skid_marks.md
-void SkidMarks::AddSegment(Vec3* pos, Vec3* axis, Vec3* fallback, float alpha, int newId)
+void SkidMarks::AddSegment(Vec3* pos, Vec3* axis, Vec3* fallback, float alpha, int newKind)
 {
     if (!pos) {
         Expire();
@@ -152,7 +152,7 @@ void SkidMarks::AddSegment(Vec3* pos, Vec3* axis, Vec3* fallback, float alpha, i
     }
     int isNew = 0;
     int moved = 1;
-    if (active != 0 && markKind == newId) {
+    if (active != 0 && markKind == newKind) {
         Vec3 t(cur->end);
         t -= cur->start;
         moved = t.SquaredLength() > 0.25f;
@@ -180,7 +180,7 @@ void SkidMarks::AddSegment(Vec3* pos, Vec3* axis, Vec3* fallback, float alpha, i
         } else {
             SkVertA(s, 0, a);
             // fakematch: int copies load y/z before the alpha store and store them after v[0].v; the extra x
-            // local keeps the later scratch-register rotation (newId - 1 in edx) in step with the original.
+            // local keeps the later scratch-register rotation (newKind - 1 in edx) in step with the original.
             int x = *(int*)&pos->x;
             *(int*)&s->start.x = x;
             int y = *(int*)&pos->y;
@@ -192,7 +192,7 @@ void SkidMarks::AddSegment(Vec3* pos, Vec3* axis, Vec3* fallback, float alpha, i
             s->v[1].v = 0;
             linked = 0;
         }
-        float u = (float)(newId - 1) * 0.25f;
+        float u = (float)(newKind - 1) * 0.25f;
         s->v[1].u = s->v[2].u = u;
         s->v[0].u = s->v[3].u = u + 0.25f;
     }
@@ -230,7 +230,7 @@ void SkidMarks::AddSegment(Vec3* pos, Vec3* axis, Vec3* fallback, float alpha, i
         p->v[3].position = s->v[0].position;
     }
     active = 1;
-    markKind = newId;
+    markKind = newKind;
 }
 
 // FUNCTION: RALLYTROPHY 0x474c20

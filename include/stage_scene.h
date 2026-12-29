@@ -4,7 +4,7 @@
 #include <memory>
 #include <string>
 #include <vector>
-#include "trail_queue.h"
+#include "pace_note_queue.h"
 #include "light.h"                  // SceneColor
 
 // StageScene is the object at Stage + 0x1a0 (0x19c bytes). Its inlined destructor ends Stage::~Stage (states 42-52):

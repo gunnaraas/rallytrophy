@@ -32,8 +32,8 @@ static inline void Scale(Vec3& v, float k)
 static inline float DotGroupYZ(const Vec3& a, const Vec3& b) { return a.x * b.x + (a.y * b.y + a.z * b.z); }
 #define RECORD(DOT_B) \
     { \
-        Vec3 va = PointVel(hit); \
-        Vec3 vb = other->PointVel(hit); \
+        Vec3 va = SpinVelocityAt(hit); \
+        Vec3 vb = other->SpinVelocityAt(hit); \
         va.x = v1.x + va.x; va.y = v1.y + va.y; va.z = v1.z + va.z; \
         vb.x = v2.x + vb.x; vb.y = v2.y + vb.y; vb.z = v2.z + vb.z; \
         Vec3 dv = va; \
@@ -131,7 +131,7 @@ CarBody::CarBody(const ModelObject* proto, float m, const Vec3* s, const Vec3* u
     depth = 0;
     angMom.Clear();
     invMass = inv;
-    SetScale(*(const Vec3*)s);
+    SetPrincipalInertia(*(const Vec3*)s);
     Vec3* pu = &centerOfMass;
     *pu = *u;
     centre = position + centerOfMass * local;
@@ -143,11 +143,11 @@ CarBody::CarBody(const ModelObject* proto, float m, const Vec3* s, const Vec3* u
     meshes.Insert((const MeshModel*)((ModelObject*)proto)->meshes.At(0), 0.0f); // MeshNode derives MeshModel at offset 0 (defined in model_triangle_cache.h)
     UpdateBoundsFromMesh();
     orientation.Init(&local);
-    inertia.m[3] = 0; inertia.m[2] = 0; inertia.m[1] = 0;
-    inertia.m[7] = 0; inertia.m[6] = 0; inertia.m[4] = 0;
-    inertia.m[11] = 0; inertia.m[9] = 0; inertia.m[8] = 0;
-    inertia.m[14] = 0; inertia.m[13] = 0; inertia.m[12] = 0;
-    inertia.m[0] = inertia.m[5] = inertia.m[10] = inertia.m[15] = 1.0f;
+    invInertiaWorld.m[3] = 0; invInertiaWorld.m[2] = 0; invInertiaWorld.m[1] = 0;
+    invInertiaWorld.m[7] = 0; invInertiaWorld.m[6] = 0; invInertiaWorld.m[4] = 0;
+    invInertiaWorld.m[11] = 0; invInertiaWorld.m[9] = 0; invInertiaWorld.m[8] = 0;
+    invInertiaWorld.m[14] = 0; invInertiaWorld.m[13] = 0; invInertiaWorld.m[12] = 0;
+    invInertiaWorld.m[0] = invInertiaWorld.m[5] = invInertiaWorld.m[10] = invInertiaWorld.m[15] = 1.0f;
     UpdateInertia();
     contacts = new BodyContact[0x100];
     hitPos.z = 0;
@@ -192,19 +192,19 @@ void CarBody::Reset()
 // FUNCTION: RALLYTROPHY 0x41bed0
 void CarBody::UpdateInertia()
 {
-    // The inverse inertia tensor in world axes: the rotation with its rows divided by the moments of inertia (`scale`), and the
+    // The inverse inertia tensor in world axes: the rotation with its rows divided by the moments of inertia (`principalInertia`), and the
     // transposed rotation.
-    inertia = local;
-    inertia.right.Scale(scaleInv.x);
-    inertia.up.Scale(scaleInv.y);
-    inertia.forward.Scale(scaleInv.z);
+    invInertiaWorld = local;
+    invInertiaWorld.right.Scale(invPrincipalInertia.x);
+    invInertiaWorld.up.Scale(invPrincipalInertia.y);
+    invInertiaWorld.forward.Scale(invPrincipalInertia.z);
     SceneTransform t;
     const float* r = local.m;
     t.m[0] = r[0];  t.m[1] = r[4];  t.m[2] = r[8];  t.m[3] = r[3];
     t.m[4] = r[1];  t.m[5] = r[5];  t.m[6] = r[9];  t.m[7] = r[7];
     t.m[8] = r[2];  t.m[9] = r[6];  t.m[10] = r[10]; t.m[11] = r[11];
     t.m[12] = r[12]; t.m[13] = r[13]; t.m[14] = r[14]; t.m[15] = r[15];
-    inertia.Mul(t);
+    invInertiaWorld.Mul(t);
 }
 
 // FUNCTION: RALLYTROPHY 0x41c010
@@ -230,7 +230,7 @@ void CarBody::Integrate()
     force.Clear(); torque.Clear(); force2.Clear(); torque2.Clear();
     vel = linMom;
     vel *= invMass;
-    X87Rotate(&angVel.x, &angMom.x, inertia.m);
+    X87Rotate(&angVel.x, &angMom.x, invInertiaWorld.m);
 }
 
 // FUNCTION: RALLYTROPHY 0x41c220
@@ -241,7 +241,7 @@ void CarBody::Damp(float a, float b)
     angMom -= (angMom * b) * dt;
     vel = linMom;
     vel *= invMass;
-    X87Rotate(&angVel.x, &angMom.x, inertia.m);
+    X87Rotate(&angVel.x, &angMom.x, invInertiaWorld.m);
 }
 
 // FUNCTION: RALLYTROPHY 0x41c390
@@ -254,7 +254,7 @@ void CarBody::UpdateDerived()
     centre += off;
     UpdateInertia();
     vel = linMom * invMass;
-    X87Rotate(&angVel.x, &angMom.x, inertia.m);
+    X87Rotate(&angVel.x, &angMom.x, invInertiaWorld.m);
 }
 
 // FUNCTION: RALLYTROPHY 0x41c540
@@ -309,7 +309,7 @@ void CarBody::IntegrateRotation()
     position -= off;
     centre = off + position;
     UpdateInertia();
-    X87Rotate(&angVel.x, &angMom.x, inertia.m);
+    X87Rotate(&angVel.x, &angMom.x, invInertiaWorld.m);
 }
 
 // FUNCTION: RALLYTROPHY 0x41c920
@@ -321,14 +321,14 @@ void CarBody::SetCollision(ModelObject* part)
 }
 
 // FUNCTION: RALLYTROPHY 0x41c990
-void CarBody::SetCollision2(ModelObject* part)
+void CarBody::SetSignCollision(ModelObject* part)
 {
     depth = part->ownBounds.min.y;
     attach = new ColHolder(part, 0, 0);
 }
 
 // FUNCTION: RALLYTROPHY 0x41ca00
-void CarBody::SetCollision3(ModelObject* part)
+void CarBody::SetCheckpointCollision(ModelObject* part)
 {
     depth = part->ownBounds.min.y;
     attach = new ColHolder(part, 0, 1);
@@ -551,28 +551,28 @@ int CarBody::Collide(TriCollector* q, int unused)
                                 // entry and goes to 0x12 in one store.
                                 Vec3 cp;
                                 Vec3 nrm;
-                                if (*m->e[0] != gen && ta.EdgeDist(w0, w1, &cp.x, &nrm.x) < 1.0f) {
+                                if (*m->e[0] != gen && ta.SegmentHit(w0, w1, &cp.x, &nrm.x) < 1.0f) {
                                     *m->e[0] = gen;
                                     Record(hit, A, cp, *tn); cnt++;
                                 }
-                                if (*m->e[1] != gen && ta.EdgeDist(w1, w2, &cp.x, &nrm.x) != 1.0f) {
+                                if (*m->e[1] != gen && ta.SegmentHit(w1, w2, &cp.x, &nrm.x) != 1.0f) {
                                     *m->e[1] = gen;
                                     Record(hit, A, cp, *tn); cnt++;
                                 }
-                                if (*m->e[2] != gen && ta.EdgeDist(w2, w0, &cp.x, &nrm.x) != 1.0f) {
+                                if (*m->e[2] != gen && ta.SegmentHit(w2, w0, &cp.x, &nrm.x) != 1.0f) {
                                     *m->e[2] = gen;
                                     Record(hit, A, cp, *tn); cnt++;
                                 }
                                 tb.Init(w0, w1, w2, &m->n.x, m->d);
-                                if (g_edgePairs.Find((unsigned int)m, (int)A->e[0]) == 0 && tb.EdgeDist(v0, v1, &cp.x, &nrm.x) < 1.0f) {
+                                if (g_edgePairs.Find((unsigned int)m, (int)A->e[0]) == 0 && tb.SegmentHit(v0, v1, &cp.x, &nrm.x) < 1.0f) {
                                     g_edgePairs.Insert((unsigned int)m, (int)A->e[0]);
                                     Record(hit, A, cp, *tn); cnt++;
                                 }
-                                if (g_edgePairs.Find((unsigned int)m, (int)A->e[1]) == 0 && tb.EdgeDist(v1, v2, &cp.x, &nrm.x) < 1.0f) {
+                                if (g_edgePairs.Find((unsigned int)m, (int)A->e[1]) == 0 && tb.SegmentHit(v1, v2, &cp.x, &nrm.x) < 1.0f) {
                                     g_edgePairs.Insert((unsigned int)m, (int)A->e[1]);
                                     Record(hit, A, cp, *tn); cnt++;
                                 }
-                                if (g_edgePairs.Find((unsigned int)m, (int)A->e[2]) == 0 && tb.EdgeDist(v2, v0, &cp.x, &nrm.x) < 1.0f) {
+                                if (g_edgePairs.Find((unsigned int)m, (int)A->e[2]) == 0 && tb.SegmentHit(v2, v0, &cp.x, &nrm.x) < 1.0f) {
                                     g_edgePairs.Insert((unsigned int)m, (int)A->e[2]);
                                     Record(hit, A, cp, *tn); cnt++;
                                 }
@@ -726,31 +726,31 @@ int CarBody::CollideWith(CarBody* other, int flag)
                 if (ta.Overlap(b0, b1, b2, Bn, B->d)) {
                     Vec3 hit;
                     Vec3 tmp;
-                    if ((int)*B->e[0] != gen && ta.EdgeDist(b0, b1, (float*)&hit, (float*)&tmp) < 1.0f) {
+                    if ((int)*B->e[0] != gen && ta.SegmentHit(b0, b1, (float*)&hit, (float*)&tmp) < 1.0f) {
                         *B->e[0] = gen;
                         RECORD(DotGroupYZ)
                     }
-                    if ((int)*B->e[1] != gen && ta.EdgeDist(b1, b2, (float*)&hit, (float*)&tmp) != 1.0f) {
+                    if ((int)*B->e[1] != gen && ta.SegmentHit(b1, b2, (float*)&hit, (float*)&tmp) != 1.0f) {
                         *B->e[1] = gen;
                         RECORD(DotGroupYZ)
                     }
-                    if ((int)*B->e[2] != gen && ta.EdgeDist(b2, b0, (float*)&hit, (float*)&tmp) != 1.0f) {
+                    if ((int)*B->e[2] != gen && ta.SegmentHit(b2, b0, (float*)&hit, (float*)&tmp) != 1.0f) {
                         *B->e[2] = gen;
                         RECORD(DotGroupYZ)
                     }
                     tb.Init(b0, b1, b2, Bn, B->d);
                     if (g_edgePairs.Find((unsigned int)B, (int)A->e[0]) == 0 &&
-                        tb.EdgeDist(a0, a1, (float*)&hit, (float*)&tmp) < 1.0f) {
+                        tb.SegmentHit(a0, a1, (float*)&hit, (float*)&tmp) < 1.0f) {
                         g_edgePairs.Insert((unsigned int)B, (int)A->e[0]);
                         RECORD(DotXZY)
                     }
                     if (g_edgePairs.Find((unsigned int)B, (int)A->e[1]) == 0 &&
-                        tb.EdgeDist(a1, a2, (float*)&hit, (float*)&tmp) < 1.0f) {
+                        tb.SegmentHit(a1, a2, (float*)&hit, (float*)&tmp) < 1.0f) {
                         g_edgePairs.Insert((unsigned int)B, (int)A->e[1]);
                         RECORD(DotXZY)
                     }
                     if (g_edgePairs.Find((unsigned int)B, (int)A->e[2]) == 0 &&
-                        tb.EdgeDist(a2, a0, (float*)&hit, (float*)&tmp) < 1.0f) {
+                        tb.SegmentHit(a2, a0, (float*)&hit, (float*)&tmp) < 1.0f) {
                         g_edgePairs.Insert((unsigned int)B, (int)A->e[2]);
                         RECORD(DotXZY)
                     }
@@ -821,7 +821,7 @@ void CarBody::Respond(Car* car, Stage* stage, int flag)
         Vec3 av;
         if (flag != 0) {
             v = c;
-            v += PointVel(ct->pt);
+            v += SpinVelocityAt(ct->pt);
         } else {
             v = ct->v;
         }
@@ -868,7 +868,7 @@ void CarBody::Respond(Car* car, Stage* stage, int flag)
                 r = ct->pt;
                 r -= centre;
                 rn = CrossProduct(r, ct->n);
-                X87Xform(&bv.x, &rn.x, inertia.m);
+                X87Xform(&bv.x, &rn.x, invInertiaWorld.m);
                 X87Cross(&rn.x, &bv.x, &r.x);
                 float k = 1.0f / (DotXYZ(rn, ct->n) + invMass);
                 float imp = k * pen;
@@ -1053,7 +1053,7 @@ void CarBody::ResolveContacts(Car* car, void* unused)
         r = c->pt;
         r -= centre;
         rn = CrossProduct(r, c->n);
-        X87Xform(&av.x, &rn.x, inertia.m);
+        X87Xform(&av.x, &rn.x, invInertiaWorld.m);
         X87Cross(&rn.x, &av.x, &r.x);
         // The parentheses keep the original's (y + z) + x before + invMass.
         float inv = 1.0f / ((rn.y * c->n.y + rn.z * c->n.z) + rn.x * c->n.x + invMass);

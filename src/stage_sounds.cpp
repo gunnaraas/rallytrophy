@@ -264,7 +264,7 @@ void Stage::AddSplit(PlaceObj* o)
     Vec3 ext;
     ext.z = 0.0f;
     ext.y = 0.0f;
-    PlaceRec* rec = &splits[n];
+    SplitGate* rec = &splits[n];
     ext.x = o->boundsMin.x;
     X87XformT(&rec->start.x, &ext.x, o->matrix, &o->position.x);
     rec->start.y = o->position.y;
@@ -282,7 +282,7 @@ void Stage::AddSplit(PlaceObj* o)
     X87Cross(&rec->side.x, &rec->dir.x, &up.x);
     float rad = ext.Length() * 1.1f;
     rec->radius = rad;
-    rec->radius2 = rad * rad;
+    rec->radiusSquared = rad * rad;
     int m = n + 1;
     if (m > splitsPerLap)
         splitsPerLap = m;

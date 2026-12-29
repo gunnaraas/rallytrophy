@@ -22,7 +22,7 @@
 // Owned objects (only their destructors matter here).
 class SceneNode; class Sky; class WeatherEffect; class AiPath; class StageCell;
 struct PaceNote; class File;
-#include "tri_collector.h"           // TriCollector (Stage::CollectNearPoint / CollectInSphere)
+#include "tri_collector.h"           // TriCollector (Stage::CollectNearSphere / CollectInSphere)
 #include "sprite_list.h"
 #include "stage_sign.h"
 // One ambient sound event of the stage (0x88 bytes, dtor 0x40f380): a SoundSource plus its sample and random timing.
@@ -33,21 +33,21 @@ struct AmbientSound : public SoundSource {
     float minVol, maxVol;              // 0x80, 0x84
 };
 struct PlaceObj;
-#include "surface_zone.h"
+#include "pace_note.h"
 
 // Empty-destructor value members (unwind through 0x402c90; arrays through the EH vector iterators with 0x490ad0).
 
 // One 0x48-byte placed record: a segment from start to end, its frame and radius (empty ctor / dtor: the Stage's EH states).
-struct PlaceRec {
-    PlaceRec() {}
-    ~PlaceRec() {}
+struct SplitGate {
+    SplitGate() {}
+    ~SplitGate() {}
     Vec3 start;                        // 0x00: a point of the gate plane
     Vec3 end;                          // 0x0c
     Vec3 pos;                          // 0x18: centre of the gate
     Vec3 side;                         // 0x24: normal of the gate plane
     Vec3 dir;                          // 0x30: unit vector along the gate
     float length;                      // 0x3c: length of the gate
-    float radius, radius2;             // 0x40, 0x44: radius and its square
+    float radius, radiusSquared;       // 0x40, 0x44: radius and its square
 };
 #include "stage_base.h"
 
@@ -61,7 +61,7 @@ public:
     Stage(int a, int b, int c, int d);  // 0x40c9b0
     ~Stage();                          // 0x40ebc0
     void ReloadModels(int a);
-    void SyncElements();
+    void ResetSignsAndAnimal();
     void SetRace(class RaceMode* race);
     void LoadSaveBlock(void* data);     // 0x416ec0
     void SetReplayMode(int mode);       // 0x416ef0
@@ -70,7 +70,7 @@ public:
     float Roughness(int surface) const { return roughness[surface]; }
     void UpdateAnimal(class Player* player, int time, int dt); // 0x417540: the roaming animal (spawn near the player, walk its path record)
     ResetPoint* NearestResetPoint(Vec3* position, int flag); // nearest reset point
-    void StepElements(int dt);
+    void StepSigns(int dt);
     void UpdateAmbient(int dt);         // 0x4160c0: counts the ambient sounds' timers down by dt ms and plays them
     void PlayAll();               // 0x416010: starts the ambient track and the positional sounds
     void StopAll();               // 0x416050: stops them
@@ -78,22 +78,22 @@ public:
     void RenderSky(class RenderDevice* device, class Camera* view); // 0x411350
     void UpdateWeather(class RenderDevice* device, class Camera* view, class DrawContext* context, float dt); // 0x411460
     void UpdateSky(class RenderDevice* device, class Camera* view, class DrawContext* context, float dt); // 0x411490
-    // Stage::Stage 0x40c9b0 calls ScanEffects at 0x40e6a2 and the cell lookup; CollectVisible 0x411170 calls Cell, then CollectHandles
+    // Stage::Stage 0x40c9b0 calls ScanEffects at 0x40e6a2 and the cell lookup; CollectVisible 0x411170 calls Cell, then CollectRoots
     // with the cell.
     void Build();                          // 0x40fcc0: the scene objects, reset points and pace notes into the grid cells
     void FillCells();                      // 0x40f390: each cell's list of the objects near it
     void ScanEffects();                    // 0x410380: LoadEffect for every mesh effect of the block and type-1 scene objects
     void LoadEffect(MeshChunk* mesh);               // 0x410720: river / waterfall / water effect of one mesh chunk
-    void CollectHandles(StageCell* cell, class DrawContext* out); // 0x410f70: the cell's timed lists, then the handles of the signs
+    void CollectRoots(StageCell* cell, class DrawContext* out); // 0x410f70: the cell's timed lists, then the handles of the signs
     StageCell* Cell(float* pos);              // 0x411080: the grid cell holding pos
     void CellCoords(float* pos, int* x, int* z); // 0x4110c0: grid column / row of pos, clamped
     SampleHolder* GetAccelerationSound(int i); // 0x416240: surface sound slot i (0..15) or null
     PaceNote* FindPaceNote(float* p);       // 0x416980: the pace note nearest to p in its cell (XZ distance < 1000)
     void Save(File* f);                    // 0x416e70: version, saveHead and saveBlock
-    void Load();                           // 0x416f30: stage<N>.apf path records and the roaming animal
-    void Reset();                          // 0x417430
-    int NearSphere(const float* p, float r); // 0x417e60: 1 = the roaming animal is within r of p
-    void CollectNearPoint(TriCollector* out, SceneSphere* pos);  // 0x4114c0: collision meshes of pos's cell whose sphere touches the sphere pos
+    void LoadAnimal();                     // 0x416f30: stage<N>.apf path records and the roaming animal
+    void ResetAnimal();                    // 0x417430
+    int AnimalWithin(const float* p, float r); // 0x417e60: 1 = the roaming animal is within r of p
+    void CollectNearSphere(TriCollector* out, SceneSphere* pos); // 0x4114c0: collision meshes of pos's cell whose sphere touches the sphere pos
     void CollectInSphere(TriCollector* out, SceneSphere* sph);   // 0x411520: collision meshes of the cell whose sphere touches sph (XZ)
     void AddPoint();                       // 0x4149d0: appends a track point when the recorded body moved > 10 units
     Camera* FindCameraZone(const float* p); // 0x414870: the camera zone whose view cone holds p
@@ -120,7 +120,7 @@ public:
     std::vector<ModelObject*> colBlocks;            // 0x058
     std::vector<SceneNode*> preloadObjs;                  // 0x068
     std::vector<Camera*> cameraZones;              // 0x078: the type-3 (camera) parts of model 1 (Stage::Stage), scanned by FindCameraZone
-    std::vector<StageSign*> signs;            // 0x088: the signs and checkpoints (StageSign: Sync, SetRace, Step; body = the handle CollectHandles adds)
+    std::vector<StageSign*> signs;            // 0x088: the signs and checkpoints (StageSign: Reset, SetRace, Step; body = the handle CollectRoots adds)
     SpriteList stageMaterials;         // 0x098
     SpriteList colMaterials;            // 0x0ac
     SpriteList skyMaterials;            // 0x0c0
@@ -174,7 +174,7 @@ public:
     float trackLength;                      // 0xa00
     int resetPointCount;                             // 0xa04
     ResetPoint* resetPoints;                // 0xa08: data/reset<N>.bin
-    PlaceRec splits[32];                    // 0xa0c: split gates, indexed by the number in the "splitNN" name
+    SplitGate splits[32];                   // 0xa0c: split gates, indexed by the number in the "splitNN" name
     int splitsPerLap;                            // 0x130c: number of split gates of a lap
     Vec3 starts[7];                         // 0x1310
     class LoadScreen* loadingLabel;         // 0x1364: loading label
@@ -182,12 +182,12 @@ public:
     int animalRecord;                       // 0x136c: index of the path record (animalPaths) the animal walks, -1 = none
     int animalTime;                         // 0x1370: ms since the walk started
     int animalActive;                       // 0x1374: drawn (CollectVisible) and walking
-    Vec3 animalPosition;              // 0x1378: the roaming animal's centre (Stage::Load / Reset / NearSphere)
+    Vec3 animalPosition;              // 0x1378: the roaming animal's centre (Stage::LoadAnimal / ResetAnimal / AnimalWithin)
     Vec3    animalSide;                     // 0x1384: up x animalDir (the model's first row)
     Vec3    animalDir;                      // 0x1390: unit direction of the walked record
     float animalDistance;                   // 0x139c: distance walked along the record
     float animalPhase;                      // 0x13a0: animation phase (0..1, MeshSet::Interp)
-    MeshSet* animalMesh;                    // 0x13a4: the roaming animal (Load); its destructor 0x401c30 is MeshSet's
+    MeshSet* animalMesh;                    // 0x13a4: the roaming animal (LoadAnimal); its destructor 0x401c30 is MeshSet's
     std::vector<AnimalPath> animalPaths;       // 0x13a8
     TriCollector groundTrace;              // 0x13b8: the constructor sets limit (0x13e8) to 0x11
     // The save block of Stage::Save / LoadSaveBlock.

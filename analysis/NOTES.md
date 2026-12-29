@@ -205,7 +205,7 @@ section of that number).
 | Source form | Effect | Example | Log |
 |---|---|---|---|
 | member function instead of free helper on a vector | y and z are numbered later. Wrong order in y and z with x right points here | `RainEffect::Update` 0x473470 | 335 |
-| empty constructor or destructor on a small value class | no code, but its temporaries are numbered | `ShadowUpdater::Update` 0x4b9d30 | 354 |
+| empty constructor or destructor on a small value class | no code, but its temporaries are numbered | `ReflectionUpdater::Update` 0x4b9d30 | 354 |
 | parentheses around a float expression with an operator in it | one more temporary number; no instruction | - | 339 |
 | a named local more or less | moves the numbers behind it | `Stage::AddPoint` 0x4149d0 | 360 |
 | `v *= 1.0f / v.Length()` instead of three products | the original's form for normalising | `TriCollector::Cast` 0x418b90 | 360 |

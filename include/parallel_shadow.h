@@ -41,7 +41,7 @@ extern BYTE g_shadowLutB[256];         // 0x5617f8
 // A clear colour passed by value to the renderer (empty ctor/dtor: gives its users an EH state).
 #include "color_f.h"
 
-struct ShadowMesh;
+struct ReflectionMesh;
 
 #include "scene_object.h"
 #include "view_frustum.h"
@@ -132,10 +132,10 @@ public:
     Vec3& LightRow(int i) { return lightMatrix.Row(i); } // rows right/up/forward (row 2 = light direction)
 };
 
-void FillTriangle(ProjVertex** tri);      // 0x472710 (cdecl, 16-bit pixels)
+void FillTriangle16(ProjVertex** tri);    // 0x472710 (cdecl, 16-bit pixels)
 void StepEdgeA();                         // 0x4728b0: advance the edge that walks the triangle forwards
 void StepEdgeB();                         // 0x472970: advance the edge that walks it backwards
-void FillTriangleFlat(ProjVertex** tri);  // 0x472a30 (cdecl, 32-bit pixels)
+void FillTriangle32(ProjVertex** tri);    // 0x472a30 (cdecl, 32-bit pixels)
 
 void BuildColourLuts(const Vec3* light); // 0x4701b0
 

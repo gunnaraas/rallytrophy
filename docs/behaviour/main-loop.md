@@ -88,7 +88,7 @@ Overlay states: 0 driving, 1 in-game menu, 2 replay bar, 3 rally summary, 4 stag
             UpdateAI(step, local ? 1 : 0)      (not in a replay)
             car->Update(step)
         for every pair of cars that are no ghosts: CollideWithCar
-        stage->StepElements(step)              (loose signs and posts)
+        stage->StepSigns(step)              (loose signs and posts)
         for every car: ApplyCarCollisions
     every car: EndFrame                        (finished computer cars become ghosts)
     if not running: time is set back           (the clock stands still, the physics do not)

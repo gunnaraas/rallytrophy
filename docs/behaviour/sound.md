@@ -135,7 +135,7 @@ Hit and reset comments take the first number of their group with a chance of 92/
 
 ### Pace notes
 
-`Car::UpdateSurfaceSound` (the name misleads) runs in every step for the local car, but not while it drives the wrong way.
+`Car::UpdatePaceNotes` (the name misleads) runs in every step for the local car, but not while it drives the wrong way.
 
 1. Take the nearest pace note (`Stage::FindPaceNote`). It must not be the last one spoken.
 2. The car must be closer than 10 m to it on the map, and less than 0.5 m before or behind the line across the road at the note.

@@ -62,8 +62,8 @@ public:
                     int a, int b);     // 0x438d80 (ret 0x24)
     void DrawCursor(Vec2 position); // 0x438f40
     // Drawing and input helpers (src/menu_screen.cpp)
-    void DrawCellA(float x, float y, float w, float h, Color color, int flag); // 0x438240 (ret 0x18): left arrow cell
-    void DrawCellB(float x, float y, float w, float h, Color color, int flag); // 0x4383b0 (ret 0x18): right arrow cell
+    void DrawLeftArrow(float x, float y, float w, float h, Color color, int flag); // 0x438240 (ret 0x18): left arrow cell
+    void DrawRightArrow(float x, float y, float w, float h, Color color, int flag); // 0x4383b0 (ret 0x18): right arrow cell
     void DrawBar(float x, float y, float w, float h, int value); // 0x438520 (ret 0x14): slider bar
     void DrawSpinner(WrappedGlyphFont* text, std::string* label, float x, float y, float w, int enabled, Color color,
                      int value, int lo, int hi); // 0x438810: arrows around a centred label

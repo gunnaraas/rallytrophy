@@ -23,7 +23,7 @@ struct RallyInfo {
     std::string surfaceText[12];       // 0x2a8
     std::string recordTime[12];        // 0x368
     std::string recordSpeed[12];       // 0x428
-    std::string recordTopSpeed[12];    // 0x4e8
+    std::string recordName[12];        // 0x4e8
     BYTE recordCarModel[12];             // 0x5a8: per-stage record car class (LoadRallyData)
     Sprite* photo;                     // 0x5b4: Sprite+0 InfoPhotoWire.tga, Sprite+4 InfoPhotoFull.tga
     Sprite* stageInfo[12];             // 0x5b8: StageInfo<k+1>.tga
@@ -50,7 +50,7 @@ public:
     // The stage record texts of rally n, stage m (both from 1), as ServiceMenu::DrawInfo reads them.
     std::string& GetRecordTime(int n, int m) { return rally[n - 1].recordTime[m - 1]; }
     std::string& GetRecordSpeed(int n, int m) { return rally[n - 1].recordSpeed[m - 1]; }
-    std::string& GetRecordTopSpeed(int n, int m) { return rally[n - 1].recordTopSpeed[m - 1]; }
+    std::string& GetRecordName(int n, int m) { return rally[n - 1].recordName[m - 1]; }
     int GetRecordCarModel(int n, int m) { return rally[n - 1].recordCarModel[m - 1]; }
     // The chosen rally and stage (from 0), read by Game after Open; the counterpart of CarSelectMenu::SelectedCar.
     int SelectedRally() { return curRally; }
@@ -65,8 +65,8 @@ public:
 
     std::string title;                 // 0x20: text 0x101 "Select Track"
     MenuPoint unk30;                      // 0x30
-    MenuPoint textScale;                  // 0x38: position of the title: screen width / 1024 * 32, height / 768 * 16
-    int selection;                      // 0x40: -1 after Setup, never read
+    MenuPoint titlePosition;              // 0x38: screen width / 1024 * 32, height / 768 * 16
+    int unk40;                          // 0x40: -1 after Setup, never read
     std::string continueText;                 // 0x44: text 0x17 "Continue"
     std::string backText;                 // 0x54: text 0x18 "Back"
     std::string countryText;                 // 0x64: text 0x19 "Country"

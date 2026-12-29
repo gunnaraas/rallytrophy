@@ -587,7 +587,7 @@ static BOOL __stdcall AddEffectType(const EffectInfo* info, void* context);
 // FUNCTION: RALLYTROPHY 0x496910
 // Finds force-feedback devices (turning autocentering off when force
 // feedback is enabled) and collects the effect types each supports.
-void ControllerInput::CreateEffects()
+void ControllerInput::CollectEffectTypes()
 {
     ReleaseEffects();
     DeviceCaps caps;
@@ -707,7 +707,7 @@ int ControllerInput::Poll(Controls* controls, int player)
                 x = (x - input->ranges[2].min) * input->ranges[2].scale;
                 x = x + x - 1.0f;
                 if (g_forceDigitalSteering) {
-                    DigitalSteering(x, controls);
+                    SetDigitalSteering(x, controls);
                 } else {
                     float steering = powf(fabsf(x), g_inputExponents.steering);
                     if (*(unsigned*)&x & 0x80000000) {
@@ -832,7 +832,7 @@ int ControllerInput::Poll(Controls* controls, int player)
 
 // FUNCTION: RALLYTROPHY 0x496fc0
 // Digital steering: left/right when past +-0.1.
-void ControllerInput::DigitalSteering(float steering, Controls* controls)
+void ControllerInput::SetDigitalSteering(float steering, Controls* controls)
 {
     int left = 0;
     int right = 0;
@@ -851,7 +851,7 @@ void ControllerInput::Refresh()
 {
     EnumerateDevices();
     if (g_forceOptions.enabled) {
-        CreateEffects();
+        CollectEffectTypes();
     }
     for (unsigned i = 0; i < m_devices.size(); i++) {
     }
@@ -1279,7 +1279,7 @@ void ControllerInput::ConfigureDevices()
         delete image;
     }
     EnumerateDevices();
-    CreateEffects();
+    CollectEffectTypes();
     if (!g_configureUiInGame) {
         g_renderDevice->SetPaused(0);
         PumpMessages(0);

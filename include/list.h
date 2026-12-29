@@ -127,7 +127,7 @@ public:
         return 0;
     }
 
-    // Unlinks the first node. The locals are the reload pattern of ModelCacheState::Reload.
+    // Unlinks the first node. The locals are the reload pattern of ModelCacheState::Upload.
     T RemoveHead()
     {
         Node* node = m_head;

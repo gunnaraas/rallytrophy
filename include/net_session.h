@@ -27,7 +27,7 @@ public:
     static int FindCommand(const char* name); // 0x484a90: index in the 8-entry command table, 8 if none
     void Close();                  // 0x484ac0
     HRESULT Release();             // 0x484b20
-    int IsLobbied();            // 0x4853d0: launched from a lobby (skip the front end)
+    int IsNetworkStart();       // 0x4853d0: launched from a lobby (skip the front end)
     int GetStatus();               // 0x4853e0: 1 ok, 0 0x15800e, -1 otherwise
     HRESULT Start();               // 0x485020: host or join the session given on the command line or by the lobby
     void HostSendSettings();           // 0x485400: host: publish the session description, send the settings
@@ -48,8 +48,8 @@ public:
     DWORD m_lobbyConnection;                   // 0x008
     DWORD m_asyncOperation;                    // 0x00c
     LONG settingsChanged;                      // 0x010: set when the session settings must be resent
-    int m_lobbied;                             // 0x014
-    // Set to 1 with m_lobbied when the lobby gives an address; nothing reads it.
+    int m_networkStart;                        // 0x014
+    // Set to 1 with m_networkStart when the lobby gives an address; nothing reads it.
     int unk18;                                 // 0x018
     int m_providerFound;                       // 0x01c
     int m_connected;                           // 0x020

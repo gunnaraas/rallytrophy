@@ -102,23 +102,23 @@ void TyreSmoke::Update(float dt)
 }
 
 // FUNCTION: RALLYTROPHY 0x479490
-// Emits particles of the given kind (0..4) from a wheel; returns the emission ratio of the core. scale = the time in seconds by which a
+// Emits particles of the given kind (0..4) from a wheel; returns the emission ratio of the core. backTime = the time in seconds by which a
 // particle is set back on its way, age = its age at the start.
-float TyreSmoke::Spawn(int type, float scale, float age, Wheel* wheel, CarBody* body)
+float TyreSmoke::Spawn(int type, float backTime, float age, Wheel* wheel, CarBody* body)
 {
     s_wheel = wheel;
     s_body = body;
     switch (type) {
     case 0:
-        return SpawnCore1(scale, age);
+        return SpawnCore1(backTime, age);
     case 1:
-        return SpawnCore2(scale, age);
+        return SpawnCore2(backTime, age);
     case 2:
-        return SpawnCore3(scale, age);
+        return SpawnCore3(backTime, age);
     case 3:
-        return SpawnCore4(scale, age);
+        return SpawnCore4(backTime, age);
     case 4:
-        return SpawnCore5(scale, age);
+        return SpawnCore5(backTime, age);
     }
     return 0.0f;
 }
@@ -244,7 +244,7 @@ static const float F5_hi2 = 4.0f;  // 0x4e2200
 // History: analysis/history/car_tyre_smoke.md
 // In the five cores the pool lines and `p->age = age` are plain statements: the random number is a local of its own, which takes no
 // turn of the eax / ecx / edx rotor; read inside the condition it takes one, and every scratch register behind the pool is one off.
-float TyreSmoke::SpawnCore1(float scale, float age)
+float TyreSmoke::SpawnCore1(float backTime, float age)
 {
     static float kSlip = 1.0f / (C1_SLIP_HI - C1_SLIP_LO);
     static float kSpeed = 1.0f / (C1_SPEED_HI - C1_SPEED_LO);
@@ -313,7 +313,7 @@ float TyreSmoke::SpawnCore1(float scale, float age)
     local.x += jx;
     X87XformT(&p->position.x, &local.x, s_body->local.m, &s_body->position.x);
     Vec3 v = s_body->vel * 0.85f;
-    v += s_body->PointVel(p->position) * 0.85f;
+    v += s_body->SpinVelocityAt(p->position) * 0.85f;
     Vec3* vel = &p->velocity;
     *vel = v;
     float sl = s_wheel->lonSlipVelocity;
@@ -332,10 +332,10 @@ float TyreSmoke::SpawnCore1(float scale, float age)
     p->alphaScale = alpha;
     p->rotation = (float)(rand() & 0x3ff);
     p->spin = (1.0f - (rand() & 0x3ff) * 0.001953125f) * count;
-    p->position -= p->velocity * scale;
+    p->position -= p->velocity * backTime;
     p->next = particles;
     particles = p;
-    p->size = p->size - scale * p->gravity;
+    p->size = p->size - backTime * p->gravity;
     return ratio;
 }
 
@@ -429,7 +429,7 @@ float TyreSmoke::SpawnCore2(float a, float b)
     local.x = local.x + off;
     X87XformT(&p->position.x, &local.x, s_body->local.m, &s_body->position.x);
     Vec3 vel = s_body->vel * 0.85f;
-    vel += s_body->PointVel(p->position) * 0.85f;
+    vel += s_body->SpinVelocityAt(p->position) * 0.85f;
     Vec3* pv = &p->velocity;
     *pv = vel;
     float slip = s_wheel->lonSlipVelocity;
@@ -525,7 +525,7 @@ float TyreSmoke::SpawnCore3(float a, float b)
     local.x = local.x + off;
     X87XformT(&p->position.x, &local.x, s_body->local.m, &s_body->position.x);
     Vec3 vel = s_body->vel * 0.85f;
-    vel += s_body->PointVel(p->position) * 0.85f;
+    vel += s_body->SpinVelocityAt(p->position) * 0.85f;
     Vec3* pv = &p->velocity;
     *pv = vel;
     float slip = s_wheel->lonSlipVelocity;
@@ -617,7 +617,7 @@ float TyreSmoke::SpawnCore4(float a, float b)
     local.x += side;
     X87XformT(&p->position.x, &local.x, s_body->local.m, &s_body->position.x);
     Vec3 vel = s_body->vel * 0.85f;
-    vel += s_body->PointVel(p->position) * 0.85f;
+    vel += s_body->SpinVelocityAt(p->position) * 0.85f;
     Vec3* pv = &p->velocity;
     *pv = vel;
     p->velocity -= s_body->Forward() * s_wheel->LonSlipVelocity() * 0.15f;
@@ -706,7 +706,7 @@ float TyreSmoke::SpawnCore5(float a, float b)
     local.x += side;
     X87XformT(&p->position.x, &local.x, s_body->local.m, &s_body->position.x);
     Vec3 vel = s_body->vel * 0.85f;
-    vel += s_body->PointVel(p->position) * 0.85f;
+    vel += s_body->SpinVelocityAt(p->position) * 0.85f;
     Vec3* pv = &p->velocity;
     *pv = vel;
     p->velocity -= s_body->Forward() * s_wheel->LonSlipVelocity() * 0.15f;

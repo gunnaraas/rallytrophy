@@ -79,7 +79,7 @@ void RecPool::Push(Car* car, int clock)
             last = ((RecSample*)tail)->state.time;
         if (clock - last >= 0x28) {
             RecSlot* s = Alloc();
-            car->GetState((CarState*)s);
+            car->GetState((CarStatePacket*)s);
             RecSample* rs = (RecSample*)s;
             rs->ghostTime = player->ghostTime;
             rs->state.time = clock;

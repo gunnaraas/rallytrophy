@@ -17,13 +17,13 @@ each has a fixed length. Type 0 goes to `NetRace::OnMessage` 0x482ce0, type 1 to
 | 0/5 | `MsgKeyChallenge` | 11 | char challenge[8] (random letters of the host for the product key test), u8 0 |
 | 0/6 | `MsgKeyResponse` | 0x4f | u32 id, char response[0x49]: the answer to 0/5 |
 | 1/0 | `MsgCarState` | 0x5e | `CarStateData` (0x57 bytes, [recorder.md](recorder.md)), u8 remoteMask, i32 ghostTime |
-| 1/1 | `MsgCarFix` | 0x18 | i32 time, 16 bytes of wear and damage, s16 clockOffset (ms) |
+| 1/1 | `MsgCarWear` | 0x18 | i32 time, 16 bytes of wear and damage, s16 clockOffset (ms) |
 | 1/2 | `MsgSplit` | 11 | u8 split (from 0), i32 time (ms), float maxSpeed |
 | 1/3 | `MsgSetup` | 8 | u8 setup[5], u8 repairBody |
 | 1/4 | `MsgLoadProgress` | 3 | u8 progress |
 | 2/0 | `SettingsMessage` | 0x16 | i32 rally (index in `g_rallyTable`), ghostMode, damage, cars, kickoutTime |
 
-- 1/0 goes out every 100 ms. Once a second 1/1 is glued to it (0x76 bytes). The fields `fixType` and `fixSub` of `MsgCarState` are nothing but the type and
+- 1/0 goes out every 100 ms. Once a second 1/1 is glued to it (0x76 bytes). The fields `wearType` and `wearSub` of `MsgCarState` are nothing but the type and
   sub bytes of this 1/1.
 - Lengths: a message of type 0 or 1 must be there whole; a packet of one byte is ignored, but a rest of one byte behind another message is not: its sub byte is read from behind the packet. The receiver goes on after each message by the length in the table. A type 2 message
   is always alone in its packet, and every sub is taken as 2/0.

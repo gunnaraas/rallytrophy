@@ -17,7 +17,7 @@ public:
     int Run(Game* game);           // 0x42ec40
     int Frame();                       // 0x42ec70: blocking screen loop
     void BuildRects();                 // 0x42f360
-    void DrawField(int slot);          // 0x42f5c0: the details of the selected slot
+    void DrawSlotDetails(int slot);    // 0x42f5c0: the details of the selected slot
     void RefreshSlots();               // 0x450920 (folded with SlotMenu::RefreshSlots)
 
     MenuLabel labels[10];              // 0x20: title (0x99), back (0x18), eight slot names

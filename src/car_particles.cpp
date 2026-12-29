@@ -336,7 +336,7 @@ Particle* CarParticles::SpawnCoreA(float rate)
     // `+= BODY_RIGHT * ..` below. The number of symbols does not decide it (13 shifts from 0 to 1024 more in front change nothing).
     X87XformT(&p->position.x, &local.x, &BODY_RIGHT.x, &s_body->position.x);
     Vec3 v = BODY_VELOCITY * ((rand() * kInv32767) * 0.25f + 0.7f);
-    v += s_body->PointVel(p->position);
+    v += s_body->SpinVelocityAt(p->position);
     p->velocity = v;
     float r1 = rand() * kInv32767;
     float r2 = rand() * kInv32767;
@@ -359,8 +359,8 @@ Particle* CarParticles::SpawnCoreA(float rate)
 
 // FUNCTION: RALLYTROPHY 0x47d240
 // The kinds differ in the core, the size, the lifetime (s), the gravity (m/s2) and the row of pictures: frame = row * 16 + column.
-// `scale` and `age` are a and b of Spawn.
-void CarParticles::Kind0(float scale, float age)
+// `backTime` and `age` are a and b of Spawn.
+void CarParticles::Kind0(float backTime, float age)
 {
     Particle* p = SpawnCoreA(0.3f);
     if (p) {
@@ -372,14 +372,14 @@ void CarParticles::Kind0(float scale, float age)
         p->color = color.value;
         p->rotation = (float)(rand() & 0x3ff);
         p->spin = 0.0f;
-        p->position -= p->velocity * scale;
+        p->position -= p->velocity * backTime;
         p->next = particles;
         particles = p;
     }
 }
 
 // FUNCTION: RALLYTROPHY 0x47d2f0
-void CarParticles::Kind1(float scale, float age)
+void CarParticles::Kind1(float backTime, float age)
 {
     Particle* p = SpawnCoreA(0.3f);
     if (p) {
@@ -391,14 +391,14 @@ void CarParticles::Kind1(float scale, float age)
         p->color = color.value;
         p->rotation = (float)(rand() & 0x3ff);
         p->spin = 0.0f;
-        p->position -= p->velocity * scale;
+        p->position -= p->velocity * backTime;
         p->next = particles;
         particles = p;
     }
 }
 
 // FUNCTION: RALLYTROPHY 0x47d3a0
-void CarParticles::Kind2(float scale, float age)
+void CarParticles::Kind2(float backTime, float age)
 {
     Particle* p = SpawnCoreA(0.3f);
     if (p) {
@@ -410,14 +410,14 @@ void CarParticles::Kind2(float scale, float age)
         p->color = color.value;
         p->rotation = (float)(rand() & 0x3ff);
         p->spin = 0.0f;
-        p->position -= p->velocity * scale;
+        p->position -= p->velocity * backTime;
         p->next = particles;
         particles = p;
     }
 }
 
 // FUNCTION: RALLYTROPHY 0x47d450
-void CarParticles::Kind3(float scale, float age)
+void CarParticles::Kind3(float backTime, float age)
 {
     Particle* p = SpawnCoreA(0.8f);
     if (p) {
@@ -429,7 +429,7 @@ void CarParticles::Kind3(float scale, float age)
         p->color = color.value;
         p->rotation = (float)(rand() & 0x3ff);
         p->spin = 0.0f;
-        p->position -= p->velocity * scale;
+        p->position -= p->velocity * backTime;
         p->next = particles;
         particles = p;
     }
@@ -486,7 +486,7 @@ Particle* CarParticles::SpawnCoreB(float rate)
     local.x += 0.05f - (rand() & 0xff) * 0.000390625f;
     X87XformT(&p->position.x, &local.x, s_body->local.m, &s_body->position.x);
     Vec3 v = s_body->vel * 0.9f;
-    v += s_body->PointVel(p->position) * 0.9f;
+    v += s_body->SpinVelocityAt(p->position) * 0.9f;
     p->velocity = v;
     float lon = s_wheel->lonSlipVelocity;
     p->velocity -= s_body->Forward() * lon * 0.1f;
@@ -505,7 +505,7 @@ Particle* CarParticles::SpawnCoreB(float rate)
 }
 
 // FUNCTION: RALLYTROPHY 0x47d970
-void CarParticles::Kind6(float scale, float age)
+void CarParticles::Kind6(float backTime, float age)
 {
     Particle* p = SpawnCoreB(0.0f);
     if (p) {
@@ -522,14 +522,14 @@ void CarParticles::Kind6(float scale, float age)
         p->color = color.value;
         p->rotation = (float)(rand() & 0x3ff);
         p->spin = (float)((rand() & 0x3ff) - 0x200);
-        p->position -= p->velocity * scale;
+        p->position -= p->velocity * backTime;
         p->next = particles;
         particles = p;
     }
 }
 
 // FUNCTION: RALLYTROPHY 0x47da50
-void CarParticles::Kind7(float scale, float age)
+void CarParticles::Kind7(float backTime, float age)
 {
     Particle* p = SpawnCoreB(0.0f);
     if (p) {
@@ -546,14 +546,14 @@ void CarParticles::Kind7(float scale, float age)
         p->color = color.value;
         p->rotation = (float)(rand() & 0x3ff);
         p->spin = (float)((rand() & 0x3ff) - 0x200);
-        p->position -= p->velocity * scale;
+        p->position -= p->velocity * backTime;
         p->next = particles;
         particles = p;
     }
 }
 
 // FUNCTION: RALLYTROPHY 0x47db30
-void CarParticles::Kind8(float scale, float age)
+void CarParticles::Kind8(float backTime, float age)
 {
     Particle* p = SpawnCoreB(0.0f);
     if (p) {
@@ -570,7 +570,7 @@ void CarParticles::Kind8(float scale, float age)
         p->color = color.value;
         p->rotation = (float)(rand() & 0x3ff);
         p->spin = (float)((rand() & 0x3ff) - 0x200);
-        p->position -= p->velocity * scale;
+        p->position -= p->velocity * backTime;
         p->next = particles;
         particles = p;
     }
@@ -625,7 +625,7 @@ Particle* CarParticles::SpawnCoreC(float rate)
     local.x += 0.05f - (rand() & 0xff) * 0.000390625f;
     X87XformT(&p->position.x, &local.x, s_body->local.m, &s_body->position.x);
     Vec3 vv = BODY_VELOCITY * ((rand() * kInv32767) * 0.25f + 0.7f);
-    vv += s_body->PointVel(p->position);
+    vv += s_body->SpinVelocityAt(p->position);
     p->velocity.x = vv.x;
     p->velocity.y = vv.y;
     p->velocity.z = vv.z;
@@ -662,7 +662,7 @@ Particle* CarParticles::SpawnCoreC(float rate)
 
 
 // FUNCTION: RALLYTROPHY 0x47e190
-void CarParticles::Kind9(float scale, float age)
+void CarParticles::Kind9(float backTime, float age)
 {
     Particle* p = SpawnCoreC(0.5f);
     if (p) {
@@ -674,7 +674,7 @@ void CarParticles::Kind9(float scale, float age)
         p->color = color.value;
         p->rotation = (float)(rand() & 0x3ff);
         p->spin = 0.0f;
-        p->position -= p->velocity * scale;
+        p->position -= p->velocity * backTime;
         p->next = particles;
         particles = p;
     }
@@ -734,7 +734,7 @@ Particle* CarParticles::SpawnCoreD(float rate)
     float r3 = (float)rand() * kInv32767;
     float r4 = (float)rand() * kInv32767;
     Vec3 vel0 = s_body->vel * (r1 * 0.25f + 0.7f);
-    vel0 += s_body->PointVel(p->position);
+    vel0 += s_body->SpinVelocityAt(p->position);
     vel0.y *= 0.2f;
     p->velocity.x = vel0.x;
     p->velocity.y = vel0.y;
@@ -776,7 +776,7 @@ Particle* CarParticles::SpawnCoreD(float rate)
 
 
 // FUNCTION: RALLYTROPHY 0x47e820
-void CarParticles::Kind10(float scale, float age)
+void CarParticles::Kind10(float backTime, float age)
 {
     Particle* p = SpawnCoreD(0.9f);
     if (p) {
@@ -788,7 +788,7 @@ void CarParticles::Kind10(float scale, float age)
         p->color = color.value;
         p->rotation = (float)(rand() & 0x3ff);
         p->spin = (float)((rand() & 0x3ff) - 0x200);
-        p->position -= p->velocity * scale;
+        p->position -= p->velocity * backTime;
         p->next = particles;
         particles = p;
     }
@@ -845,7 +845,7 @@ Particle* CarParticles::SpawnCoreE(float rate)
     local.x += 0.05f - (float)(rand() & 0xff) * 3.9062500582e-4f;
     X87XformT(&p->position.x, &local.x, s_body->local.m, &s_body->position.x);
     Vec3 vel0 = s_body->vel * ((float)rand() * kInv32767 * 0.25f + 0.7f);
-    vel0 += s_body->PointVel(p->position);
+    vel0 += s_body->SpinVelocityAt(p->position);
     p->velocity.x = vel0.x;
     p->velocity.y = vel0.y;
     p->velocity.z = vel0.z;
@@ -885,7 +885,7 @@ Particle* CarParticles::SpawnCoreE(float rate)
 }
 
 // FUNCTION: RALLYTROPHY 0x47ee80
-void CarParticles::Kind11(float scale, float age)
+void CarParticles::Kind11(float backTime, float age)
 {
     Particle* p = SpawnCoreE(0.5f);
     if (p) {
@@ -897,7 +897,7 @@ void CarParticles::Kind11(float scale, float age)
         p->color = color.value;
         p->rotation = (float)(rand() & 0x3ff);
         p->spin = (float)((rand() & 0xff) - 0x80);
-        p->position -= p->velocity * scale;
+        p->position -= p->velocity * backTime;
         p->next = particles;
         particles = p;
     }

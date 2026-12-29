@@ -15,8 +15,8 @@ public:
     int lastSendTime;   // +0x10
     std::string text;   // +0x14
     WrappedGlyphFont* font; // +0x24: the text font (include/glyph_font.h)
-    float offset;       // +0x28
-    float scale;        // +0x2c
+    float alphaOffset;  // +0x28
+    float alphaScale;   // +0x2c
     int mode;           // +0x30
     LoadScreen();
     ~LoadScreen();
@@ -27,8 +27,8 @@ public:
     // Inferred inline call sites of RaceSession::Run / RunAttract (include/game_state.h); the names are ours.
     void SetFont(WrappedGlyphFont* f) { font = f; }
     void SetMode(int m) { mode = m; }
-    void SetOffset(float o) { offset = o; }
-    void SetScale(float s) { scale = s; }
+    void SetAlphaOffset(float o) { alphaOffset = o; }
+    void SetAlphaScale(float s) { alphaScale = s; }
 };
 
 #endif

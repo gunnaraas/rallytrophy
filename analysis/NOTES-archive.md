@@ -284,7 +284,7 @@ Moved verbatim from `analysis/NOTES.md` (everything from "Loop 13" to the end). 
   near/dist beyond, 0 past farDistance), qsorts DAT_00569e74 with the
   comparator, stops the overflow (marking looping ones culled) and
   plays/updates the rest; otherwise it culls by squared far distance. Both
-  paths widen minDistance by `distance * rolloff + 0.001` when the source is
+  paths widen minDistance by `distance * volumeScale + 0.001` when the source is
   near and its volume isn't 127, flagging changed3D. m_volumeDirty is cleared
   only when not paused.
 - LoadSample (`0x498ec0`): reuses a loaded sample by case-insensitive name
@@ -367,7 +367,7 @@ Moved verbatim from `analysis/NOTES.md` (everything from "Loop 13" to the end). 
   itself is inlined. The manipulator operator (`0x496fa0`) and `flush`
   (`0x4970e0`) are COMDAT instances emitted into this module.
 - A struct declared at function scope instead of inside the loop body
-  changed the store/vtable-load order around a COM call (CreateEffects).
+  changed the store/vtable-load order around a COM call (CollectEffectTypes).
 - EnumerateDevices stores the address of a local DIDEVICEINSTANCE in each
   InputDevice (`instance`, +0x28): a dangling pointer once it returns. Kept.
 

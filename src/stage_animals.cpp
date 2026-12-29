@@ -12,7 +12,7 @@
 #include "bounds_tree.h"
 #include "scene_object.h"
 #include "x87_cross.h"
-#include "model_file.h"             // ModelFile (Stage::Load)
+#include "model_file.h"             // ModelFile (Stage::LoadAnimal)
 #include "model_triangle_cache.h"    // MeshNode (the animal's mesh)
 #include "car.h"              // Car (the player's car; its body is CarBody)
 #include "float_to_int.h"
@@ -54,9 +54,9 @@ void Stage::SetReplayMode(int mode)
 }
 
 
-// Stage::UpdateAnimal (0x417540) sits between Stage::Reset 0x417430 and NearSphere 0x417e60 in the original.
+// Stage::UpdateAnimal (0x417540) sits between Stage::ResetAnimal 0x417430 and AnimalWithin 0x417e60 in the original.
 
-char g_propStageNumberText[12];  // 0x5084f4: _itoa scratch buffer
+char g_animalStageNumberText[12]; // 0x5084f4: _itoa scratch buffer
 
 static const float kBoundsHeight = 25.0f;   // 0x004e13f4
 static const float kGroundProbe = 10.0f;   // 0x004e13f8
@@ -66,13 +66,13 @@ static const float kGroundProbe = 10.0f;   // 0x004e13f8
 /* FUNCTION: RALLYTROPHY 0x416f30 */
 // Loads the animal paths of data/stage<N>.apf, then models/animal_run.bmf. The log call of the 1.00 build is still in it.
 // animalPaths.push_back calls the out-of-line insert 0x417ee0.
-void Stage::Load()
+void Stage::LoadAnimal()
 {
     animalMesh = 0;
     if (!g_race.networkGame && !g_race.arcadeMode && g_options.wildlifeEnabled) {
         std::string path = name;
         path += "data/stage";
-        path += _itoa(stageNumber, g_propStageNumberText, 10);
+        path += _itoa(stageNumber, g_animalStageNumberText, 10);
         path += ".apf";
         if (!File::Exists(path.c_str()))
             return;
@@ -131,7 +131,7 @@ void Stage::Load()
 // FUNCTION: RALLYTROPHY 0x417430
 // Back to the start of a run: no path chosen, the log read from its begin, every path free again.
 // History: analysis/history/stage_animals.md
-void Stage::Reset()
+void Stage::ResetAnimal()
 {
     animalRecord = -1;
     animalTime = 0;
@@ -300,21 +300,21 @@ tail:
         b.y += kGroundProbe;
         a += animalDir * obj->ownBounds.max.z;
         b += animalDir * obj->ownBounds.min.z;
-        Vec3 frontNormal;
-        Vec3 backNormal;
+        Vec3 frontPoint;
+        Vec3 backPoint;
         Vec3 ray(0.0f, kGroundProbe * -2.0f, 0.0f); // -2.0f is the pooled literal at 0x4e13fc
-        float h1 = trace->Cast(0.1f, &a, &ray, &frontNormal, 0);
-        float h2 = trace->Cast(0.1f, &b, &ray, &backNormal, 0);
+        float h1 = trace->Cast(0.1f, &a, &ray, &frontPoint, 0);
+        float h2 = trace->Cast(0.1f, &b, &ray, &backPoint, 0);
         animalMesh->Interp(animalPhase);
 
         if (h1 < 1.0f && h2 < 1.0f) {
-            obj->local.Row(2) = frontNormal;
-            obj->local.Row(2) -= backNormal;
+            obj->local.Row(2) = frontPoint;
+            obj->local.Row(2) -= backPoint;
             obj->local.Row(2) *= 1.0f / obj->local.Row(2).Length();
             obj->local.Row(0) = animalSide;
             X87Cross(&obj->local.Row(1).x, &obj->local.Row(2).x, &obj->local.Row(0).x);
             obj->position = animalPosition;
-            obj->position.y = (frontNormal.y + backNormal.y) * 0.5f;
+            obj->position.y = (frontPoint.y + backPoint.y) * 0.5f;
             return;
         }
         obj->local.Row(2) = animalDir;
@@ -330,7 +330,7 @@ tail:
 // Vec3 declared then assigned, `d -= centre`; the named `float sq = d.SquaredLength();` keeps the dead dz
 // store.
 // History: analysis/history/stage_animals.md
-int Stage::NearSphere(const float* p, float r)
+int Stage::AnimalWithin(const float* p, float r)
 {
     int hit = 0;
     if (animalRecord != -1) {
@@ -345,10 +345,10 @@ int Stage::NearSphere(const float* p, float r)
 }
 
 // FUNCTION: RALLYTROPHY 0x417ee0
-// AnimalPath's points are PropPoint (Vec3 + a __forceinline operator=), so the inlined
+// AnimalPath's points are PathPoint (Vec3 + a __forceinline operator=), so the inlined
 // AnimalPath::operator= copies a/b singly instead of calling Vec3::operator= twice per site; the dtor call
 // resolves to the folded empty function 0x402c90.
-// fakematch: the __forceinline PropPoint::operator= (plain ScenePoint::operator= is not inlined at that depth).
+// fakematch: the __forceinline PathPoint::operator= (plain ScenePoint::operator= is not inlined at that depth).
 // SYMBOL: ?insert@?$vector@UAnimalPath@@V?$allocator@UAnimalPath@@@std@@@std@@QAEXPAUAnimalPath@@IABU3@@Z
 // History: analysis/history/stage_animals.md
 

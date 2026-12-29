@@ -24,8 +24,8 @@ Car bit (`MarkCarUnlocked` 0x452410): `(1 << ((model - 1) & ~1)) << 1`. Models c
 
 | Function | Novice | Intermediate | Expert | Also |
 |---|---|---|---|---|
-| `UnlockCarsForRank` 0x452380 | place 1 | 1..2 | 1..3 | intermediate at any place opens the arcade expert level |
-| `UnlockCarsForRankEach` 0x452470 | place 1 | 1..3 | 1..6 | intermediate with `place` 1..6 opens the expert level |
+| `UnlockArcadeCars` 0x452380 | place 1 | 1..2 | 1..3 | intermediate at any place opens the arcade expert level |
+| `UnlockChampionshipCars` 0x452470 | place 1 | 1..3 | 1..6 | intermediate with `place` 1..6 opens the expert level |
 
 Some player names are cheats (`PlayerNameMenu::CheckCheatName` 0x43f8b0): one opens everything, another switches `qualifyRequired`, the rule that a bad
 place ends the rally or the arcade cup.

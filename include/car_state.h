@@ -1,7 +1,7 @@
 /* Replay and network state glue of the Car (0x4654f0-0x465e5f, stub 0x465e60).
  * Map: analysis/range-4649f0.md section 2. Include after race.h and rallytrophy.h.
- * The Car members SetReplayMode 0x4654f0, LoadReplay 0x465530, SaveReplay 0x465550, GetState, SetState 0x4658a0, GetState2 and
- * SetState2 0x465d80 are declared in car.h. */
+ * The Car members SetReplayMode 0x4654f0, LoadReplay 0x465530, SaveReplay 0x465550, GetState, SetState 0x4658a0, GetWear and
+ * SetWear 0x465d80 are declared in car.h. */
 #ifndef CAR_STATE_H
 #define CAR_STATE_H
 

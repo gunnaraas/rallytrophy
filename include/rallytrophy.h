@@ -353,7 +353,7 @@ class BinkVideo;
 
 // The game itself (0x139894 bytes; include/game.h).
 // Game() 0x4303e0; ~Game() 0x430760; Run() runs the game (menus and races); RunNetworkGame() alternative entry used
-// when NetSession::IsLobbied (0x4853d0) returns true.
+// when NetSession::IsNetworkStart (0x4853d0) returns true.
 
 // Full-screen image such as the loading screen (0x48 bytes). The typed layout is include/loading_screen.h
 // (its TU defines LOADING_SCREEN_FULL_LAYOUT).

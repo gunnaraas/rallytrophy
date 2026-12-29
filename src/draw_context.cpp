@@ -24,7 +24,7 @@ int g_drawStamp = 1;  // 0x502470: number of the current draw pass
 
 // FUNCTION: RALLYTROPHY 0x4b7a40
 DrawContext::DrawContext()
-    : roots(0x40, 0x40), solids(0x40, 0x40), normals(0x40, 0x40), lights(0x40, 0x40)
+    : roots(0x40, 0x40), bakedNodes(0x40, 0x40), otherNodes(0x40, 0x40), lights(0x40, 0x40)
 {
     type = 4;
     name = "Scene";
@@ -55,15 +55,15 @@ static ViewFrustum s_cullFrustum;   // 0x57bc88
 // SYMBOL: _$E25
 
 // FUNCTION: RALLYTROPHY 0x4b7c80
-// Walks the trees below `roots` and sorts the visible nodes into solids (baked meshes, tested with their boxes), normals (all others, tested with
+// Walks the trees below `roots` and sorts the visible nodes into bakedNodes (baked meshes, tested with their boxes), otherNodes (all others, tested with
 // their spheres) and lights (up to 25 m outside the frustum). A visible node gets the stamp of this pass.
 // The three lists are reset through the inline Array::Clear() (hand-written stores mis-schedule the Init push).
 // `SceneNode** sp = 0; if (node) sp = stack;` gives the loop-top lea/store order.
 // History: analysis/history/draw_context.md
 void DrawContext::CullViews(RenderDevice* device, Camera*)
 {
-    solids.Clear();
-    normals.Clear();
+    bakedNodes.Clear();
+    otherNodes.Clear();
     lights.Clear();
     s_cullFrustum.Init(device);
     g_drawStamp++;
@@ -80,7 +80,7 @@ void DrawContext::CullViews(RenderDevice* device, Camera*)
                 if (node->flags & 4) {
                     if (node->firstChild == 0 || s_cullFrustum.TestTreeBounds(&node->treeBounds)) {
                         if (s_cullFrustum.TestBounds(&node->ownBounds)) {
-                            solids.Add(node);
+                            bakedNodes.Add(node);
                             node->stamp = g_drawStamp;
                         }
                     } else {
@@ -89,7 +89,7 @@ void DrawContext::CullViews(RenderDevice* device, Camera*)
                 } else if (node->flags & 2) {
                     skip = 1;
                 } else if ((node->flags & 3) == 0 && s_cullFrustum.TestSphere(&node->ownBounds, node->world.m)) {
-                    normals.Add(node);
+                    otherNodes.Add(node);
                     node->stamp = g_drawStamp;
                 }
                 break;
@@ -106,11 +106,11 @@ void DrawContext::CullViews(RenderDevice* device, Camera*)
                 if ((node->flags & 3) == 0) {
                     if (node->flags & 4) {
                         if (s_cullFrustum.TestBounds(&node->ownBounds)) {
-                            normals.Add(node);
+                            otherNodes.Add(node);
                             node->stamp = g_drawStamp;
                         }
                     } else if (s_cullFrustum.TestSphere(&node->ownBounds, node->world.m)) {
-                        normals.Add(node);
+                        otherNodes.Add(node);
                         node->stamp = g_drawStamp;
                     }
                 }
@@ -157,11 +157,11 @@ void DrawContext::DrawViews(RenderDevice* device, Camera* view)
     for (int i = 0; i < lights.Count(); i++)
         device->SetLight(lights[i], i);
     device->ResetWorldMatrix(1);
-    for (SceneNode** it = solids.Begin(); it != solids.End(); ++it) {
+    for (SceneNode** it = bakedNodes.Begin(); it != bakedNodes.End(); ++it) {
         if (*it)
             (*it)->Draw(device, view, &g_drawQueue);
     }
-    for (SceneNode** nit = normals.Begin(); nit != normals.End(); ++nit) {
+    for (SceneNode** nit = otherNodes.Begin(); nit != otherNodes.End(); ++nit) {
         if (*nit)
             (*nit)->Draw(device, view, &g_drawQueue);
     }
@@ -187,9 +187,9 @@ void DrawContext::StampVisible()
 {
     int stamp = g_drawStamp;
     SceneNode** p;
-    for (p = solids.m_data; p != solids.m_end; p++)
+    for (p = bakedNodes.m_data; p != bakedNodes.m_end; p++)
         (*p)->stamp = stamp;
-    for (p = normals.m_data; p != normals.m_end; p++)
+    for (p = otherNodes.m_data; p != otherNodes.m_end; p++)
         (*p)->stamp = stamp;
     for (p = lights.m_data; p != lights.m_end; p++)
         (*p)->stamp = stamp;

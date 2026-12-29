@@ -169,17 +169,17 @@ src/model_file.cpp ModelFile::ReadBatch 0x4b1af0: [parent] state 9: parent orig 
 src/model_file.cpp ModelFile::ReadBatch 0x4b1af0: [parent] state 11: parent orig 8 built 10
 src/model_file.cpp ModelFile::ReadBatch 0x4b1af0: [parent] state 12: parent orig 11 built 9
 src/model_file.cpp ModelFile::ReadBatch 0x4b1af0: [presence] maxState orig 13 built 14
-src/shadow_updater.cpp ShadowUpdater::Update 0x4b9d30: [frame] state 0: frame offset orig -0x230 built -0x224 (hint)
-src/shadow_updater.cpp ShadowUpdater::Update 0x4b9d30: [frame] state 1: frame offset orig -0x170 built -0x1a4 (hint)
-src/shadow_updater.cpp ShadowUpdater::Update 0x4b9d30: [frame] state 2: frame offset orig -0xf0 built -0xe4 (hint)
-src/shadow_updater.cpp ShadowUpdater::Update 0x4b9d30: [frame] state 3: frame offset orig -0x1f0 built -0x1e4 (hint)
-src/shadow_updater.cpp ShadowUpdater::Update 0x4b9d30: [frame] state 4: frame offset orig -0x70 built -0x58 (hint)
-src/shadow_updater.cpp ShadowUpdater::Update 0x4b9d30: [frame] state 5: frame offset orig -0x4c built -0x18 (hint)
-src/shadow_updater.cpp ShadowUpdater::Update 0x4b9d30: [frame] state 6: frame offset orig -0x1b0 built -0x98 (hint)
-src/shadow_updater.cpp ShadowUpdater::Update 0x4b9d30: [frame] state 7: frame offset orig -0xb0 built -0x124 (hint)
-src/shadow_updater.cpp ShadowUpdater::Update 0x4b9d30: [frame] state 8: frame offset orig -0x130 built -0x164 (hint)
-src/shadow_updater.cpp ShadowUpdater::Update 0x4b9d30: [order] slot order differs for states [1, 6, 7, 8] (hint)
-src/shadow_updater.cpp ShadowUpdater::Update 0x4b9d30: [presence] maxState orig 9 built 10
+src/reflection_updater.cpp ReflectionUpdater::Update 0x4b9d30: [frame] state 0: frame offset orig -0x230 built -0x224 (hint)
+src/reflection_updater.cpp ReflectionUpdater::Update 0x4b9d30: [frame] state 1: frame offset orig -0x170 built -0x1a4 (hint)
+src/reflection_updater.cpp ReflectionUpdater::Update 0x4b9d30: [frame] state 2: frame offset orig -0xf0 built -0xe4 (hint)
+src/reflection_updater.cpp ReflectionUpdater::Update 0x4b9d30: [frame] state 3: frame offset orig -0x1f0 built -0x1e4 (hint)
+src/reflection_updater.cpp ReflectionUpdater::Update 0x4b9d30: [frame] state 4: frame offset orig -0x70 built -0x58 (hint)
+src/reflection_updater.cpp ReflectionUpdater::Update 0x4b9d30: [frame] state 5: frame offset orig -0x4c built -0x18 (hint)
+src/reflection_updater.cpp ReflectionUpdater::Update 0x4b9d30: [frame] state 6: frame offset orig -0x1b0 built -0x98 (hint)
+src/reflection_updater.cpp ReflectionUpdater::Update 0x4b9d30: [frame] state 7: frame offset orig -0xb0 built -0x124 (hint)
+src/reflection_updater.cpp ReflectionUpdater::Update 0x4b9d30: [frame] state 8: frame offset orig -0x130 built -0x164 (hint)
+src/reflection_updater.cpp ReflectionUpdater::Update 0x4b9d30: [order] slot order differs for states [1, 6, 7, 8] (hint)
+src/reflection_updater.cpp ReflectionUpdater::Update 0x4b9d30: [presence] maxState orig 9 built 10
 src/trace_ray.cpp TraceNodeSweep 0x4bb3a0: [frame] state 2: frame offset orig -0x44 built -0x48 (hint)
 src/trace_ray.cpp TraceNodeSweep 0x4bb3a0: [frame] state 4: frame offset orig -0x38 built -0x3c (hint)
 src/trace_ray.cpp TraceNodeSweep 0x4bb3a0: [frame] state 5: frame offset orig -0x50 built -0x54 (hint)

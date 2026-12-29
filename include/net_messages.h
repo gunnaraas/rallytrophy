@@ -1,6 +1,6 @@
 #ifndef NET_MESSAGES_H
 #define NET_MESSAGES_H
-// The messages the players of a network race send each other. CarState and CarState2 are declared in race.h.
+// The messages the players of a network race send each other. CarStatePacket and CarWearPacket are declared in race.h.
 #include "race.h"
 
 // Race messages (type byte 0 = race, 1 = player; then a sub-type).
@@ -45,19 +45,19 @@ struct MsgSplit {                      // 1/2, 11 bytes
 struct MsgCarState {                   // 1/0, 0x5e bytes (0x76 with the extension)
     BYTE type;
     BYTE sub;
-    CarState state;
+    CarStatePacket state;
     BYTE remoteMask;                   // 0x59: bit (startSlot - 1) per other driving player
     int ghostTime;                     // 0x5a: Player::ghostTime of the sender
-    // From here on a whole MsgCarFix (type 1, sub 1), which is sent once a second.
-    BYTE fixType;                      // 0x5e
-    BYTE fixSub;
-    CarState2 fix;                     // 0x60: the wear packet (CarWearData)
+    // From here on a whole MsgCarWear (type 1, sub 1), which is sent once a second.
+    BYTE wearType;                     // 0x5e
+    BYTE wearSub;
+    CarWearPacket wear;                // 0x60: the wear packet (CarWearData)
     short clockOffset;                 // 0x74
 };
-struct MsgCarFix {                     // 1/1, 0x18 bytes: the tail of a MsgCarState sent alone (the wear packet and clockOffset)
+struct MsgCarWear {                    // 1/1, 0x18 bytes: the tail of a MsgCarState sent alone (the wear packet and clockOffset)
     BYTE type;
     BYTE sub;
-    CarSetup fix;                      // value[0] = time, then the bytes of CarWearData
+    CarSetup wear;                     // value[0] = time, then the bytes of CarWearData
     short clockOffset;                 // 0x16
 };
 struct MsgGridSlot {                   // 0/3, 7 bytes

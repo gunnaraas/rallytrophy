@@ -254,7 +254,7 @@ public:
     RecordTable();                     // 0x48fe20
     ~RecordTable();                    // 0x48e660 (empty, folded; called out of line)
     void SetDefaults();               // 0x48fe40: fill every record with its default
-    RecordEntry* GetRecordSkip3(int a, int b, int c, int d);   // 0x48ffd0: list of stage b (0-based) of rally a, rank c, car model d
+    RecordEntry* GetStageRecord(int rally, int stage, int rank, int car); // 0x48ffd0: all counted from 0; car 0 = all cars
     RecordEntry* GetRecord(int a, int b, int c, int d);   // 0x490010: list b of rally a (0..2 rally times), rank c, car model d
     int InsertStageRecord(ScoreRecord* record, int a, int b);   // 0x490050: by splits[9]; 1 = new best of all cars
     int InsertLapRecord(ScoreRecord* record, int a, int b);   // 0x4901b0: by time; 1 = new best of all cars
@@ -296,11 +296,11 @@ public:
     int count;                         // 0x00: samples in received
     int time;                          // 0x04: time of the last sample applied to the car (Reset: -5000)
     PlayerSample received[32];               // 0x08
-    int lastFixTime;                   // 0xb88: time of the last wear packet applied (Car::SetState2)
-    CarSetup lastFix;                  // 0xb8c: copy of newestFix taken by ApplyReceivedSamples
+    int lastWearTime;                  // 0xb88: time of the last wear packet applied (Car::SetWear)
+    CarSetup lastWear;                 // 0xb8c: copy of newestWear taken by ApplyReceivedSamples
     int pendingCount;                  // 0xba0: samples in pending
     PlayerSample pending[32];                // 0xba4
-    CarSetup newestFix;                // 0x1724: newest wear packet received (value[0] = time, then CarWearData)
+    CarSetup newestWear;               // 0x1724: newest wear packet received (value[0] = time, then CarWearData)
     int timeTo;                        // 0x1738: time of the later sample; when extrapolating, of the older one
     int timeFrom;                      // 0x173c: time of the sample the line starts from
     struct {
@@ -492,7 +492,7 @@ public:
     virtual void Slot9();              // slot 9: empty in every class
     virtual void SaveSnapshots(int a, int b);  // 0x28: a = snapshot of the car, b = also for players that are not active (GhostRace only)
     virtual void RestoreSnapshots(int a, int b);  // 0x2c: as SaveSnapshots
-    virtual void SendGrid(int newRace); // slot 12
+    virtual void AssignStartSlots(int newRace); // slot 12
     virtual int RespawnPlayer(Player* player);  // 0x34
     virtual int IsPlayerActive(Player* player);  // 0x38
     virtual void Draw();               // slot 15
@@ -506,7 +506,7 @@ public:
     virtual void UpdateCarLightingExcept(class DrawContext* context, class Camera* view, Car* skip); // slot 23
     virtual void DrawCarShadowsExcept(class DrawContext* context, class Camera* view, Car* skip); // slot 24
     virtual int IsJoined();            // slot 25
-    virtual int AllFinished();         // slot 26: in a network game, every active player has loaded (state 5)
+    virtual int AllLoaded();           // slot 26: in a network game, every active player has loaded (state 5)
     virtual void SendStartTimes();     // slot 27
     virtual void SetRemovalAllowed(int value); // slot 28
     virtual void SendState(int state); // slot 29
@@ -536,7 +536,7 @@ public:
     // volatile: every mode's constructor, Reset, PlaceAtStart, Update and the start polls order it as a fresh load / store
     volatile int running;              // 0x40: the race clock runs: set after 10 ticks once startReady is set (NetRace: when the start delay is over)
     int startReady;                    // 0x44: set by SendStartTimes
-    int held;                          // 0x48: 1 = the cars play their recordings (PlaceAtStart / Reset get it as mode): the clock runs although running is clear
+    int replaying;                     // 0x48: 1 = the cars play their recordings (PlaceAtStart / Reset get it as mode): the clock runs although running is clear
     int frozen;                        // 0x4c: 1 before time 0 and before the start: the cars take no input, the animal stands
     int intro;                         // 0x50: intro/countdown phase, cleared at 1000 ms or when not running
     int m_runEnded;                    // 0x54: the race is over for good (car wrecked, or not qualified)
@@ -547,11 +547,11 @@ public:
     char m_recordName[0x1e];           // 0x82: name on the record
     const char* m_carText;             // 0xa0: GetText(0x138 + car model)
     const char* m_recordCarText;       // 0xa4: GetText(0x138 + car model of the record)
-    char m_stageTimes[10][12];         // 0xa8: this run's times from split to split
-    char m_recordStageTimes[10][12];   // 0x120: the same of the record
+    char m_splitTimes[10][12];         // 0xa8: this run's times from split to split
+    char m_recordSplitTimes[10][12];   // 0x120: the same of the record
     char m_totalTime[12];              // 0x198: stage time
     char m_recordTotalTime[12];        // 0x1a4: stage time of the record
-    char m_stageDeltas[10][12];        // 0x1b0: difference per part
+    char m_splitDeltas[10][12];        // 0x1b0: difference per part
     char m_totalDelta[12];             // 0x228
     int m_newRecord;                   // 0x234
     int m_replayBarHidden;             // 0x238
@@ -594,7 +594,7 @@ public:
     void DrawWrongWay();
     void DrawPlayerStatus();
     int WaitingScreen(int unused);
-    int RallySummary(int unused);      // screen 3: this run's split times against the stage record
+    int RecordComparison(int unused);  // screen 3: this run's split times against the stage record
     int DrawStageResults(int recompute);   // stage results, sorted by stage time
     int DrawTotalResults(int sort);    // totals, sorted by total time
     void DrawNameTags(class Camera* camera);
@@ -611,7 +611,7 @@ public:
     void UpdateSplit();
     void AddPlayer(Player* player);    // 0x485f60
     void LoadOverlays();               // 0x486240
-    void BuildHud();                   // 0x48ee60
+    void BuildOptionRects();           // 0x48ee60
     void AttachStage(Stage* stage);
     void CreateStage(int a, int b);    // 0x486180
     void StopRecorders();
@@ -626,7 +626,7 @@ public:
     int GetTyreDynamicsId(int rally, int stage); // 0x48e800
     int HasDriveLights();              // 0x48e820
     int PauseMenu(int reset, int noRestart); // 0x48cf80: the menu after the results: next stage, restart, quit; 1 / -1 / -2, 0 while open
-    int NameMenu(int reset);           // 0x48bd10: saves the replay in a slot under a typed name; 1 = closed
+    int SaveReplayMenu(int reset);     // 0x48bd10: saves the replay in a slot under a typed name; 1 = closed
     int DrawGameOver(int unused, int variant); // 0x48cca0
     int OptionsMenu(bool init);       // 0x48d7f0: the four volumes; -1 = closed
     int InGameMenu(int reset);       // 0x489300: the Escape menu while driving: resume, options, restart, quit; 1 / 0 / -1 / -2
@@ -638,11 +638,11 @@ public:
 };
 
 #pragma pack(push, 1)
-struct CarState {                      // Car::GetState, 0x57 bytes
+struct CarStatePacket {                // Car::GetState, 0x57 bytes
     int time;
     BYTE unk4[0x53];
 };
-struct CarState2 {                     // Car::GetState2, 0x14 bytes
+struct CarWearPacket {                 // Car::GetWear, 0x14 bytes
     int time;
     BYTE unk4[0x10];
 };
@@ -668,10 +668,10 @@ public:
     virtual bool HasAllResults();      // 0x482530 [0x1c]
     virtual void DrawOverlay();        // 0x483da0
     virtual int IsJoined();            // 0x482500
-    virtual int AllFinished();         // 0x483bb0
+    virtual int AllLoaded();           // 0x483bb0
     virtual void SetRemovalAllowed(int value); // 0x4828d0
     virtual void SendStartTimes();     // 0x483c10
-    virtual void SendGrid(int newRace); // 0x4825d0
+    virtual void AssignStartSlots(int newRace); // 0x4825d0
     virtual void SendState(int state); // 0x482fe0
     virtual void Reset(int mode);      // 0x481860
     virtual void Update(int dt);       // 0x481940
@@ -704,7 +704,7 @@ public:
     static char* RandomName(int length); // 0x483930
     void ClearMessages();              // 0x483db0
     void UpdateMessages();             // 0x483de0
-    void DrawEntry(float x, float y, int kind); // 0x484190: the ping icon: 0 slow, 1 middle, 2 good
+    void DrawPingIcon(float x, float y, int kind); // 0x484190: the ping icon: 0 slow, 1 middle, 2 good
     void BuildStandings();
     void ServiceNetwork();             // 0x4831c0
     void UpdateGhostedPlayers();
@@ -728,7 +728,7 @@ public:
     int lastClockSend;                 // 0x874
     DWORD startStamp;                  // 0x878: timeGetTime value at which the race starts
     int startPending;                  // 0x87c
-    int lastSentStage;                 // 0x880: splitsPassed sent last
+    int lastSentSplit;                 // 0x880: splitsPassed sent last
     Player* m_hostPlayer;              // 0x884
     CRITICAL_SECTION m_lock;           // 0x888
     std::vector<Player*> m_removed;            // 0x8a0: players who left, deleted by ServiceNetwork
@@ -785,7 +785,7 @@ public:
     virtual void PlaceAtStart(int mode); // 0x480830 [0x10]
     virtual void Reset(int mode);      // 0x4809d0
     virtual void FinishRace();         // 0x480ce0 [0x18]
-    virtual void SendGrid(int newRace); // 0x4811c0
+    virtual void AssignStartSlots(int newRace); // 0x4811c0
     virtual int RespawnPlayer(Player* player); // 0x481160 [0x34]
     virtual void Draw();               // 0x481120
     void SetTyreDynamics(int value);   // 0x4811b0
@@ -817,7 +817,7 @@ public:
     void SelectView(int view);       // 0x456780: select the camera view (-1 = automatic)
     void SetTarget(Car* car, Stage* stage); // 0x456660: SetTarget
     void PlaceCamera();               // 0x4566e0: PlaceCamera
-    void SetInCarCamera(void* hoodPosition); // 0x458150: ignores this; argument = car's hood position (Vec3): sets presets[6]
+    void SetHoodCamera(void* hoodPosition); // 0x458150: ignores this; argument = car's hood position (Vec3): sets presets[6]
     // The other M1 members (src/view_manager.cpp)
     void UpdateFollowCamera(float dt);       // 0x456820: follow step, every 4 ms car step (Car::Update)
     void UpdateZone();               // 0x4569e0: zone scan
@@ -859,8 +859,8 @@ public:
     void CreateCountdown();            // 0x492090: lazily builds the CountDown sprite
     void DestroyCountdown();           // 0x492190
     void RecordStageProgress();        // 0x494c80
-    void UpdateViewport(int keep);     // 0x494f00 (thiscall, ret 4)
-    void PickBestPlayer();             // 0x495000
+    void FollowPlayer(int toLocal);    // 0x494f00 (thiscall, ret 4)
+    void FollowLastPlayer();           // 0x495000
     void DrawCountdown(RaceMode* mode); // 0x495080 (thiscall, ret 4)
     int RaceLoop(int demo);                 // 0x493650: the per-frame race loop (thiscall, ret 4)
     void HandleCameraKeys(ViewManager* view, int demo); // 0x494d00 (thiscall, ret 8)

@@ -174,7 +174,7 @@ void Wheel::UpdateForces()
         localPos = position;
         X87XformT(&contact.x, &localPos.x, body->local.m, &body->position.x);
         Vec3 vel = body->vel;
-        vel += body->PointVel(contact);
+        vel += body->SpinVelocityAt(contact);
 
         // Wheel axle and forward axis in world space.
         Vec3 axleW, forwardW;
@@ -352,7 +352,7 @@ void Wheel::UpdateForces()
                 Vec3 r, axis, tmp;
                 r = contact - body->centre;
                 axis = CrossProduct(r, dir);
-                X87Xform((float*)&tmp, (const float*)&axis, body->inertia.m);
+                X87Xform((float*)&tmp, (const float*)&axis, body->invInertiaWorld.m);
                 X87Cross((float*)&axis, (const float*)&tmp, (const float*)&r);
                 float effInv = body->InvMass() + DotXYZ(axis, dir);
                 float k = Load() * len / (body->Mass() * effInv * 9.81f);

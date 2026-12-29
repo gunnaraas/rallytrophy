@@ -4,7 +4,7 @@
 #include "vec3.h"
 // The weights of a, b and c at p, a point of the triangle's plane.
 void BarycentricWeights(const Vec3* a, const Vec3* b, const Vec3* c, const Vec3* p, Vec3* weights); // 0x4b3470
-float TriClosest4b(float* p, float* org, float* e1, float* e2, float* out); // 0x4b3800: closest point on a triangle, returns the squared distance
+float ClosestPointOnTriangle(float* p, float* org, float* e1, float* e2, float* out); // 0x4b3800: closest point on a triangle, returns the squared distance
 void ClosestPointOnSegment(const Vec3* point, const Vec3* start, const Vec3* dir, Vec3* out); // 0x4b3dd0
 bool PointInTriangle(const Vec3* p, const Vec3* normal, const Vec3* a, const Vec3* b, const Vec3* c); // 0x4b3ee0
 // Sphere of radius r moving from org along dir against the edge a-b; true for a hit earlier than *t.

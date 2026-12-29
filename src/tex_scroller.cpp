@@ -9,15 +9,15 @@
 // Keeps every vertex's v; u is scaled once: by su for the first texture layer, by sv for the second.
 TexScroller::TexScroller(MeshChunk* m, float su, float sv, float spu, float spv)
 {
-    scaleU = su;
-    scaleV = sv;
+    scale1 = su;
+    scale2 = sv;
     int n = m->vertexCount;
-    speedU = spu;
-    speedV = spv;
+    speed1 = spu;
+    speed2 = spv;
     mesh = m;
     base = (float*)operator new(n * 4);
-    offsetU = 0.0f;
-    offsetV = 0.5f;
+    offset1 = 0.0f;
+    offset2 = 0.5f;
     if (n > 0) {
         float* b = base;
         float* p = &m->vertices->v;
@@ -51,17 +51,17 @@ void TexScroller::Update()
     if (device != 0) {
         stamp = device->frame;
         float t = (float)(g_raceLoopTime & 0xffff);
-        float du = t * speedU * 1.52587890625e-05f;
-        scrollU = du;
-        float dv = t * speedV * 1.52587890625e-05f;
-        scrollV = dv;
+        float du = t * speed1 * 1.52587890625e-05f;
+        scroll1 = du;
+        float dv = t * speed2 * 1.52587890625e-05f;
+        scroll2 = dv;
         int n = mesh->vertexCount;
         SceneVertex* v = mesh->vertices;
         if (n > 0) {
             float* b = base;
             for (int i = 0; i < n; i++, v++) {
-                v->v = scaleU * b[i] - du + offsetU;
-                v->v2 = scaleV * b[i] - dv + offsetV;
+                v->v = scale1 * b[i] - du + offset1;
+                v->v2 = scale2 * b[i] - dv + offset2;
             }
         }
     }

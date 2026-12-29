@@ -2,7 +2,7 @@
 #define MODEL_UPLOAD_H
 #include "rallytrophy.h"
 #include "model_cache.h"
-#include "shadow_updater.h"
+#include "reflection_updater.h"
 // Plugin buffer interface shared by vertex and index buffers.
 class ModelUploadBuffer {
 public:

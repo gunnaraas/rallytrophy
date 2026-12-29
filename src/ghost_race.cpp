@@ -77,7 +77,7 @@ void GhostRace::Update(int dt)
                 step = 4;
             }
             car->Update(step);
-            m_stage->StepElements(step);
+            m_stage->StepSigns(step);
             car->ApplyCarCollisions();
             done += step;
         }
@@ -132,7 +132,7 @@ void GhostRace::PlaceAtStart(int mode)  // 0x10
         ghostCar->SetReplayMode(2);
         m_ghost->ResetRaceState();
     }
-    m_stage->SyncElements();
+    m_stage->ResetSignsAndAnimal();
     tickCount = 0;
     running = 0;
     frozen = 1;
@@ -151,7 +151,7 @@ void GhostRace::Reset(int mode)
     player->ClearGhosted();
     car->SetReplayMode(state);
     car->ClearDirt();
-    m_stage->SyncElements();
+    m_stage->ResetSignsAndAnimal();
     m_stage->SetReplayMode(state);
     tickCount = 0;
     running = 0;
@@ -205,9 +205,9 @@ void GhostRace::UpdateStandings()
     int split = m_localPlayer->splitsPassed;
     standingsSplit = split;
     if (g_race.gameMode == MODE_TIME_TRIAL) {
-        // fakematch: 2026-12-25 (iteration 363, untagged until now): the pointer is read once; g_game->records.GetRecordSkip3(..) gives 472 bytes instead of 471.
+        // fakematch: 2026-12-25 (iteration 363, untagged until now): the pointer is read once; g_game->records.GetStageRecord(..) gives 472 bytes instead of 471.
         RecordTable* table = &g_game->records;
-        RecordEntry* record = table->GetRecordSkip3(m_rally - 1, m_stageNumber - 1, 0, 0);
+        RecordEntry* record = table->GetStageRecord(m_rally - 1, m_stageNumber - 1, 0, 0);
         splitTime = record->splits[split];
         return;
     }

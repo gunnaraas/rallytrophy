@@ -1,4 +1,4 @@
-// CarBody::SetScale and PointVel, and the car selection screen CarSelectMenu (0x420490-0x4243af). Types: include/car_select_menu.h.
+// CarBody::SetPrincipalInertia and SpinVelocityAt, and the car selection screen CarSelectMenu (0x420490-0x4243af). Types: include/car_select_menu.h.
 #include <string>
 #include "race.h"
 #include "net_session.h"
@@ -27,20 +27,20 @@
 #include "x87_cross.h"
 
 // FUNCTION: RALLYTROPHY 0x420490
-void CarBody::SetScale(Vec3 s)
+void CarBody::SetPrincipalInertia(Vec3 s)
 {
-    scale = s;
-    scaleInv.x = 1.0f / scale.x;
-    scaleInv.y = 1.0f / scale.y;
-    scaleInv.z = 1.0f / scale.z;
+    principalInertia = s;
+    invPrincipalInertia.x = 1.0f / principalInertia.x;
+    invPrincipalInertia.y = 1.0f / principalInertia.y;
+    invPrincipalInertia.z = 1.0f / principalInertia.z;
 }
 
 // FUNCTION: RALLYTROPHY 0x4204f0
 // History: analysis/history/car_select_menu.md
-// CarBody::PointVel, the rotational part of the velocity of a world point: (point - centre) x angVel, as X87Cross(r, rel, angVel)
+// CarBody::SpinVelocityAt, the rotational part of the velocity of a world point: (point - centre) x angVel, as X87Cross(r, rel, angVel)
 // computes it. The callers add the velocity of the body themselves.
 // Callers: the contact code of CarBody (CarBody::Respond 0x41ef60), the wheels (0x46c2c0), the particles (0x47c460).
-Vec3 CarBody::PointVel(const Vec3& point)
+Vec3 CarBody::SpinVelocityAt(const Vec3& point)
 {
     Vec3 rel = point;
     rel -= centre;
@@ -530,7 +530,7 @@ int CarSelectMenu::Frame()
         if (g_renderDevice->BeginScene()) {
             g_renderDevice->EnableLights(0);
             m_game->Update();
-            m_game->DrawVideo(0);
+            m_game->DrawBackground(0);
             text->SetScaleX(g_screenScale.x + g_screenScale.x);
             text->SetColorObj(Color(TextColors::title.value));
             text->SetScaleY(g_screenScale.y + g_screenScale.y);

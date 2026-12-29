@@ -18,7 +18,7 @@ Everything is drawn with alpha blending 5/6, without depth and fog.
 |---|---|---|---|---|
 | Mirror | `Car::DrawMirror` | option | option | option |
 | Dials and gear | `Car::DrawGauges` | yes | yes | yes |
-| Pace note signs | `TrailQueue::Draw` | option | option | option |
+| Pace note signs | `PaceNoteQueue::Draw` | option | option | option |
 | Wrong way, damage | `DrawWrongWay`, `DrawCarMessage` | yes | yes | yes |
 | Countdown | `DrawCountdown` | yes | yes | yes |
 | Bar at the top right with the time | `DrawBars`, `DrawRaceTime` | yes | yes | yes |
@@ -95,7 +95,7 @@ With the gauges option **off** the dials are not gone: the picture `overlayMeter
 
 When a note is read: [sound.md](sound.md#pace-notes). When the voice starts a word, its sign appears; the numbers 14 and 15 have none. Without a sound system the signs appear at once. A word that the speech queue drops never gets a sign.
 
-`TrailQueue` ([trail_queue.cpp](../../src/trail_queue.cpp)) holds four; a fifth replaces the oldest. They stand in a row centred on x = 512, y = 100, each 64 x 64 with a gap of 16, the oldest on the left. Each lives 5000 ms of race time:
+`PaceNoteQueue` ([pace_note_queue.cpp](../../src/pace_note_queue.cpp)) holds four; a fifth replaces the oldest. They stand in a row centred on x = 512, y = 100, each 64 x 64 with a gap of 16, the oldest on the left. Each lives 5000 ms of race time:
 
 | Age (ms) | Alpha |
 |---|---|

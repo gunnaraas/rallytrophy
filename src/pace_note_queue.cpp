@@ -1,5 +1,5 @@
 // TU 0x40b0c0..0x40b600 (pair 0x40b8a0): Vec3's scale operator, the place and size of the pace-note pictures (Vec2 file-statics) and
-// TrailQueue, the queue of the pace-note pictures on the screen.
+// PaceNoteQueue, the queue of the pace-note pictures on the screen.
 #include <string>
 #include <vector>
 #include <windows.h>
@@ -18,7 +18,7 @@
 #include "track_select_menu.h"
 #include "car.h"
 #include "game.h"
-#include "trail_queue.h"
+#include "pace_note_queue.h"
 #include "float_to_int.h"
 
 float g_paceNoteGap = 16.0f;  // 0x4f2ffc
@@ -103,7 +103,7 @@ PaceNote::~PaceNote()
 }
 
 // FUNCTION: RALLYTROPHY 0x40b4e0
-TrailQueue::TrailQueue()
+PaceNoteQueue::PaceNoteQueue()
 {
     for (int i=0;i<4;i++) color[i].value = -1;
     Clear();
@@ -112,7 +112,7 @@ TrailQueue::TrailQueue()
 
 // FUNCTION: RALLYTROPHY 0x40b560
 // Empties the queue. head = 0 first, then a loop to 4, which VC6 unrolls to one dword store.
-void TrailQueue::Clear()
+void PaceNoteQueue::Clear()
 {
     head = 0;
     for (int i = 0; i < 4; i++)
@@ -121,7 +121,7 @@ void TrailQueue::Clear()
 
 // FUNCTION: RALLYTROPHY 0x40b580
 // Queues picture `corner`, a cell of the 4 x 4 sheet (g_paceNoteCells), shown from time t (ms). The queue is a ring of four.
-void TrailQueue::Push(int corner, int t)
+void PaceNoteQueue::Push(int corner, int t)
 {
     int i = head;
     time[i] = t;
@@ -137,7 +137,7 @@ void TrailQueue::Push(int corner, int t)
 // Draws the pictures in a row centred on g_paceNoteOrigin. A picture fades in for 500 ms, fades out from 4500 ms and is dropped after 5000 ms.
 // The cutoff is a named local (cut = now - 5000) and the loop is k < 4: without the local, k < 4 materialises
 // the used[] cursor through eax and only k <= 3 keeps the original's register use (with cmp 3/jle).
-void TrailQueue::Draw(int now)
+void PaceNoteQueue::Draw(int now)
 {
     int total = 0, alive = 0;
     // fakematch: 2026-12-25 (iteration 361, untagged until now): the local is read once; `t < now - 5000` gives 444 differing bytes.
@@ -178,33 +178,33 @@ void TrailQueue::Draw(int now)
     __int64 wideTotal = (unsigned int)total;
     float s = (float)wideTotal * (1.0f / 255.0f);
     if (s < 1.0f) s = 1.0f;
-    int height, width, dimension;
-    float h;
+    int width, height, dimension;
+    float w;
     Vec2 uv[4];
     float step;
-    height = g_renderDevice->m_width;
-    dimension = height;
-    float ys = (float)dimension * (1.0f / 1024.0f);
-    width = g_renderDevice->m_height;
+    width = g_renderDevice->m_width;
     dimension = width;
-    float xs = (float)dimension * (1.0f / 768.0f);
-    uv[0].y = uv[1].y = g_paceNoteOrigin.y * xs;
-    uv[2].y = uv[3].y = (g_paceNoteSize.y + g_paceNoteOrigin.y) * xs;
+    float xs = (float)dimension * (1.0f / 1024.0f);
+    height = g_renderDevice->m_height;
+    dimension = height;
+    float ys = (float)dimension * (1.0f / 768.0f);
+    uv[0].y = uv[1].y = g_paceNoteOrigin.y * ys;
+    uv[2].y = uv[3].y = (g_paceNoteSize.y + g_paceNoteOrigin.y) * ys;
     float fade = (s - 1.0f) * g_paceNoteGap;
     float offset = (g_paceNoteSize.x * s + fade) * 0.5f;
-    float y = (g_paceNoteOrigin.x - offset) * ys;
-    h = g_paceNoteSize.x * ys;
-    step = g_paceNoteGap * ys + h;
+    float x = (g_paceNoteOrigin.x - offset) * xs;
+    w = g_paceNoteSize.x * xs;
+    step = g_paceNoteGap * xs + w;
     g_renderDevice->EnableLights(0);
     Sprite* spr = g_game->paceNotes;
     g_renderDevice->SetMaterial(spr);
     unsigned i = head;
     for (int n = 4; n; n--) {
         if (used[i]) {
-            uv[0].x = uv[3].x = y;
-            uv[1].x = uv[2].x = y + h;
+            uv[0].x = uv[3].x = x;
+            uv[1].x = uv[2].x = x + w;
             g_renderDevice->DrawTexturedQuad(uv, (Vec2*)&quad[i][0], color[i], 1.0f, 1.0f);
-            y += step;
+            x += step;
         }
         i = (i + 1) & 3;
     }

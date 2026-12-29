@@ -27,7 +27,7 @@ struct RainDrop {
 };
 
 // A view of the ModelFile that Init gets (rain_drop.bmf).
-struct RainScene {
+struct RainModelFile {
     BYTE unk0[0x48];
     std::vector<ModelObject*> objects; // 0x48 (first at 0x4c, last at 0x50)
 };
@@ -36,17 +36,17 @@ class WindowRain : public SceneNode {
 public:
     WindowRain(int dropCount);         // 0x4766d0 (scalar deleting dtor 0x476a70)
     ~WindowRain();                     // 0x476a90
-    void AddView(int unused, const Vec3* position, float a, float b, float c, float d); // 0x476b70
-    void Init(RainScene* scene);       // 0x476be0
-    void Update(float dt, float xMin, float xMax, float yMin, float yMax); // 0x476fa0: the angle ranges the two wipers swept in this step
+    void AddWiper(int unused, const Vec3* pivot, float inner, float outer, float angle1, float angle2); // 0x476b70
+    void Init(RainModelFile* scene);   // 0x476be0
+    void Update(float dt, float minA, float maxA, float minB, float maxB); // 0x476fa0: the angle ranges the two wipers swept in this step
     virtual void Draw(class RenderDevice* device, class Camera* camera, class DrawQueue* queue) { Render(device, camera); } // 0x477080 (in the class: folded with the other Draw bodies of this kind)
     virtual void Render(RenderDevice* device, Camera* camera); // 0x4770a0
 
     Sprite sprite;                     // 0x124
-    int viewCount;                     // 0x1f8: number of wipers, 0..2
-    Vec3 viewPos[2];                   // 0x1fc: pivots of the wipers
-    Vec2 viewRange[2];                 // 0x214: angle range of each wiper
-    Vec2 viewSize;                     // 0x224: inner (x) and outer (y) radius of the wiped area (its empty dtor gives an unwind entry)
+    int wiperCount;                    // 0x1f8: number of wipers, 0..2
+    Vec3 wiperPivot[2];                // 0x1fc: pivots of the wipers
+    Vec2 wiperRange[2];                // 0x214: angle range of each wiper
+    Vec2 wiperRadii;                   // 0x224: inner (x) and outer (y) radius of the wiped area (its empty dtor gives an unwind entry)
     MeshChunk* mesh;                 // 0x22c
     int dropCount;                     // 0x230
     int spotCount;                     // 0x234: vertices of the window mesh

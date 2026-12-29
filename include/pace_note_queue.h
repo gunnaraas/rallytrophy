@@ -1,16 +1,16 @@
-/* The queue of pace-note pictures (TrailQueue 0x40b4e0-0x40b600, 0xa8 bytes) and NearbyLists, five lists (0x40b8d0-0x40c280). */
-#ifndef TRAIL_QUEUE_H
-#define TRAIL_QUEUE_H
+/* The queue of pace-note pictures (PaceNoteQueue 0x40b4e0-0x40b600, 0xa8 bytes) and NearbyLists, five lists (0x40b8d0-0x40c280). */
+#ifndef PACE_NOTE_QUEUE_H
+#define PACE_NOTE_QUEUE_H
 #include <vector>
 #include <string.h>
 #include "vec2.h"
-#include "color.h"                   // TrailQueue::color
+#include "color.h"                   // PaceNoteQueue::color
 
-class TrailQueue {
+class PaceNoteQueue {
 public:
-    TrailQueue();                      // 0x40b4e0
+    PaceNoteQueue();                   // 0x40b4e0
     // Written out: it stands behind the ctype guard of src/car.cpp, where VC6 puts explicit inline members.
-    ~TrailQueue() {}                   // 0x4649f0
+    ~PaceNoteQueue() {}                // 0x4649f0
     void Clear();                      // 0x40b560
     void Push(int corner, int time);   // 0x40b580
     void Draw(int now);                // 0x40b600

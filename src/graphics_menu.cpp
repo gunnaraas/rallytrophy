@@ -153,9 +153,9 @@ void GraphicsMenu::Setup(Game* game)
     items[3].text = GetText(0x55);
     items[4].text = GetText(0x54);
     items[8].text = GetText(0x18);
-    values188[0].text = GetText(4);
-    values188[1].text = GetText(5);
-    values188[2].text = GetText(6);
+    unusedDetailTexts[0].text = GetText(4);
+    unusedDetailTexts[1].text = GetText(5);
+    unusedDetailTexts[2].text = GetText(6);
     trackDetailTexts[0].text = GetText(4);
     trackDetailTexts[1].text = GetText(5);
     trackDetailTexts[2].text = GetText(6);
@@ -412,7 +412,7 @@ int GraphicsMenu::Frame()
         game->UpdateVideo();
         if (g_renderDevice->BeginScene()) {
             g_renderDevice->EnableLights(0);
-            game->DrawVideo(0);
+            game->DrawBackground(0);
             text->SetColorObj(Color(TextColors::title.value));
             text->scaleX = g_screenScale.x * 2.0f;
             text->scaleY = g_screenScale.y * 2.0f;

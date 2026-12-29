@@ -303,12 +303,12 @@ Reader: Stage::InitEnvironment 0x4137c0. Keys: `FlareKeys` (51). The sun: a glow
 
 | Key | Type | Field | Unit and meaning |
 |---|---|---|---|
-| `GlowMap` | string | Sky::SetBase | TGA in data/global/flares/ |
-| `GlowSize` | float | Sky::SetBase | size |
+| `GlowMap` | string | Sky::SetGlow | TGA in data/global/flares/ |
+| `GlowSize` | float | Sky::SetGlow | size |
 | `NumberOfRings` | int | - | 0..16 |
-| `Ring<00-15>Map` | string | Sky::AddLayer | TGA name |
-| `Ring<00-15>SizeSharpness` | 2 floats | Sky::AddLayer | size, exponent of the falloff |
-| `Ring<00-15>ScaleLocRot` | 3 floats | Sky::AddLayer | scale, place on the line, turn |
+| `Ring<00-15>Map` | string | Sky::AddRing | TGA name |
+| `Ring<00-15>SizeSharpness` | 2 floats | Sky::AddRing | size, exponent of the falloff |
+| `Ring<00-15>ScaleLocRot` | 3 floats | Sky::AddRing | scale, place on the line, turn |
 
 ## data/global/effects/waterfall.ini
 

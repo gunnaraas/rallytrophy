@@ -6,6 +6,6 @@ class Player;
 
 
 int MarkCarUnlocked(int model);                      // 0x452410 (cdecl): sets the unlock bit of the car's pair; 1 = it was new
-// The two bonus checks are Game::UnlockCarsForRank / UnlockCarsForRankEach (include/game.h).
+// The two bonus checks are Game::UnlockArcadeCars / UnlockChampionshipCars (include/game.h).
 
 #endif

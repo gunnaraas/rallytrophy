@@ -148,7 +148,7 @@ struct LightRec {
 
 // The pace-note pictures on the screen (Car+0x1f160, 0xa8 bytes; ctor 0x40b4e0, push 0x40b580, draw 0x40b600): two arrays
 // with empty element ctor/dtor; the destructor is compiler-generated (0x4649f0).
-#include "trail_queue.h"
+#include "pace_note_queue.h"
 
 // The glow parameters of one kind of light (car.ini: {Front,Rear,Brake,Reverse}Flare{Radius,Sharpness,AlphaMin}).
 struct FlareParams {
@@ -247,8 +247,8 @@ public:
     void SetReplayMode(int mode);
     void ClearDirt();
     void RespawnAtIndex(int index);
-    void GetState(struct CarState* state);    // 0x465570
-    void GetState2(struct CarState2* state);  // 0x465c40
+    void GetState(struct CarStatePacket* state); // 0x465570
+    void GetWear(struct CarWearPacket* state); // 0x465c40
     void BeginFrame(void* camera, int time, int dt);
     void Update(int dt);
     int CollideWithCar(Car* other);     // collide with another car
@@ -280,20 +280,20 @@ public:
     void SuspendEffects();                 // 0x468bd0
     void SetState(PlayerSample* sample); // 0x4658a0: apply a network sample
     void ResumeEffects();                   // 0x468c00
-    void SetState2(CarSetup* setup); // 0x465d80
+    void SetWear(CarSetup* setup); // 0x465d80
     void RepairBody();               // 0x45a890
     // src/car_sounds.cpp
-    void UpdateSurfaceSound();         // 0x468550
+    void UpdatePaceNotes();            // 0x468550
     // src/car_checkpoints.cpp
     void DetectStuck(float dt);       // 0x468720: stuck detection
     void UpdateSplits(int ms);              // 0x4689b0: split and lap times
     // src/car_model_parts.cpp
     void SetCockpitView(int cockpit);    // 0x4691e0
     // Render transforms, lighting, shadow, surface mix, gauges (0x469630-0x46a89f).
-    void UpdateShadowTarget(class Camera* view, class DrawContext* context); // 0x4699d0: with reflectionDetail 1, the reflection texture coordinates of the body
+    void UpdateReflection(class Camera* view, class DrawContext* context); // 0x4699d0: with reflectionDetail 1, the reflection texture coordinates of the body
     void UpdateDirt(float k);              // 0x469ea0
     // Particle emission and tyre tracks.
-    void EmitEffects(float a, float b, float c); // 0x469a20
+    void EmitEffects(float cost, float backTime, float age); // 0x469a20
     void UpdateTyreTracks();           // 0x46a000
     // src/car_collision.cpp
     void CollectNearbyGeometry();               // 0x4581f0: collects the stage triangles near the body; called by PhysicsStep, PlaceAt and SetState
@@ -324,10 +324,10 @@ public:
     void SetupBrakes();                // 0x45cb80
     void ShiftToSelectedGear();               // 0x4590b0: shifts to the gear Drivetrain::SelectGear chooses; for computer drivers (kind 1)
     void UpdatePointVelocities();               // 0x452b20
-    void UpdateSpringPoints(float dt);       // 0x452eb0
+    void UpdatePointAccelerations(float dt); // 0x452eb0
     void UpdateVisuals(float k);        // 0x453940
     // src/car_animation.cpp
-    void UpdateDriverTilt();               // 0x454d10: tilt of the driver and co-driver parts from the acceleration
+    void UpdateCoDriverTilt();             // 0x454d10: tilt of the driver and co-driver parts from the acceleration
     void LoadDriver(const char* dir);  // 0x455070
     // src/car_environment_map.cpp
     void DrawEnvironmentMap(class Camera* view, class DrawContext* context); // 0x459270
@@ -483,7 +483,7 @@ public:
     // collision (PhysicsStep).
     Vec3 savedPosition;                // 0x14e8: state 0x17
     int bodyHits;                      // 0x14f4: contacts of the body with other cars and stage signs since the last ApplyCarCollisions
-    int hitsApplied;                   // 0x14f8: 1 = the car hit another car or a sign in this frame (BeginFrame clears it)
+    int hitCarOrSign;                  // 0x14f8: 1 = the car hit another car or a sign in this frame (BeginFrame clears it)
     Stage* stage;                      // 0x14fc
     RawMatrix tireSets[6];             // 0x1500: state 0x18: the tyre dynamics presets of tire.ini (TyreSurface records, 5 used), the factors on tyreSurface
     RawMatrix tyreSurface[30];         // 0x1680: state 0x19 (30 surfaces)
@@ -517,7 +517,7 @@ public:
     // The car's drive light, no shadow caster.
     SpotLight* driveLight;          // 0x1f18: new 0x178, ctor 0x4ba5a0
     ModelObject* shadowTyre[4];        // 0x1f1c
-    ModelObject* obj1f2c;              // 0x1f2c: never made: set to 0 by the constructor and deleted by the destructor
+    ModelObject* unusedModel;          // 0x1f2c: never made: set to 0 by the constructor and deleted by the destructor
     SpringFollower trunkSpring;        // 0x1f30: state 0x1e (250.0, 3.5, 0.1 set by the ctor)
     SpringFollower hoodSpring;         // 0x1f4c: state 0x1f
     ModelObject* hoodCrash;            // 0x1f68
@@ -662,9 +662,9 @@ public:
     int frameStartTime;                // 0x1f154
     BYTE effectsSuspended;             // 0x1f158: 1 = effects, tyre tracks and contacts off; cleared by the constructor
     BYTE unk1f159[0x1f15c - 0x1f159];
-    struct PaceNote* lastPaceNote;  // 0x1f15c: the pace note whose speech was queued last (UpdateSurfaceSound)
-    TrailQueue queue;                  // 0x1f160: state 0x49 (dtor 0x4649f0): the pace-note pictures on the screen
-    struct PaceNote* paceNoteRing[16]; // 0x1f208: the last 16 pace notes (UpdateSurfaceSound); cleared by PlaceAt
+    struct PaceNote* lastPaceNote;  // 0x1f15c: the pace note whose speech was queued last (UpdatePaceNotes)
+    PaceNoteQueue queue;               // 0x1f160: state 0x49 (dtor 0x4649f0): the pace-note pictures on the screen
+    struct PaceNote* paceNoteRing[16]; // 0x1f208: the last 16 pace notes (UpdatePaceNotes); cleared by PlaceAt
     int paceNoteRingHead;              // 0x1f248
     QueuedSpeech speechQueue[8];          // 0x1f24c: ids cleared by ResetState
     int speechQueueHead;               // 0x1f2ac: cleared by ResetState

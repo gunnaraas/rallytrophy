@@ -37,7 +37,7 @@ static const float kBackY = 610.0f;   // back text y (0x4e19b0)
 static const float kTextX = 54.0f;     // text x of the two rows on the left (0x4e19b4)
 static const float kReplayX = 485.0f;    // replay column x (0x4e19b8)
 static const float kRecordX = 485.0f;    // the record text's column x, a constant of its own beside the slots' (0x4e19bc)
-static const float kRecordRight = 908.0f;    // DrawField: right-aligned value x (0x4e19c0)
+static const float kRecordRight = 908.0f;    // DrawReplayDetails: right-aligned value x (0x4e19c0)
 #define REPLAY_ROW_Y 260.0f    // replay rows y
 // The margin 20.0f (0x4e1654), title width 420.0f (0x4e16a0), back width 200.0f (0x4e1648), slot width 430.0f (0x4e169c) and back margin 10.0f (0x4e1330)
 // are pooled literals in the original: written as literals.
@@ -263,7 +263,7 @@ void ReplayMenu::BuildRects()
 // The two rec->GetRally() reads must stay CSE partners; append the arcade label in each arm (not `s = flag ? .. : ..`) so
 // rally takes edx. 908 is the static const kRecordRight (const loaded first).
 // History: analysis/history/replay_menu.md
-void ReplayMenu::DrawField(int k)
+void ReplayMenu::DrawReplayDetails(int k)
 {
     WrappedGlyphFont* text = m_game->rankText;
     std::string left;
@@ -361,7 +361,7 @@ void ReplayMenu::Draw(int skipPresent)
     game->UpdateVideo();
     if (g_renderDevice->BeginScene()) {
         g_renderDevice->EnableLights(0);
-        game->DrawVideo(0);
+        game->DrawBackground(0);
         text->SetColorObj(Color(TextColors::title.value));
         text->scaleX = g_screenScale.x * 2.0f;
         text->scaleY = g_screenScale.y * 2.0f;
@@ -389,7 +389,7 @@ void ReplayMenu::Draw(int skipPresent)
             }
         }
         if (m_selected > 1) {
-            DrawField(m_selected - 2);
+            DrawReplayDetails(m_selected - 2);
         }
         g_game->DrawMenuFrame(1, 1, 1, 1, 1, -1.0f);
         DrawCursor(*g_mouseInput->GetPosition());

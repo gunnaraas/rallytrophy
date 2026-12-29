@@ -54,8 +54,8 @@ LoadScreen::LoadScreen()
     lastSendTime = 0;
     text = GetText(0x136);
     font = 0;
-    offset = 0;
-    scale = 0;
+    alphaOffset = 0;
+    alphaScale = 0;
     mode = 0;
 }
 
@@ -119,7 +119,7 @@ void LoadScreen::SetText(const char* s)
 
 // Draws the screen for the progress t (0..1) of the current half of the loading, at most every 40 ms (always at t >= 1).
 // Every 150 ms a network game also sends the total progress in percent: t * 50, plus 50 when mode is not 0 (the second half).
-// front's alpha (float 0xf, +0x3c) is t * scale + offset. The bar covers y 687..719 of the 1024 x 768 screen.
+// front's alpha (float 0xf, +0x3c) is t * alphaScale + alphaOffset. The bar covers y 687..719 of the 1024 x 768 screen.
 // FUNCTION: RALLYTROPHY 0x403890
 void LoadScreen::Draw(float t)
 {
@@ -169,7 +169,7 @@ void LoadScreen::Draw(float t)
                 g_renderDevice->SetDepthFunc(DEPTH_ALWAYS);
                 g_renderDevice->EnableLights(0);
                 back->Draw(g_renderDevice, 0);
-                ((float*)front)[0xf] = t * scale + offset;
+                ((float*)front)[0xf] = t * alphaScale + alphaOffset;
                 front->Draw(g_renderDevice, 0);
                 g_renderDevice->SetMaterial(quad);
                 g_renderDevice->DrawTexturedQuad(pos, uv, white, 1.0f, 1.0f);

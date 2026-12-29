@@ -26,7 +26,7 @@ public:
     float titleY;                      // 0x3c: screen height / 768 * 16
     int unk40;                         // 0x40: -1 after Setup
     MenuLabel items[9];                // 0x44: texts 0x4e, 0x4f, 0x53, 0x55, 0x54, 0x52, 0x51, 0x50, 0x18 "Back"
-    MenuLabel values188[3];            // 0x188: texts 4, 5, 6
+    MenuLabel unusedDetailTexts[3];    // 0x188: texts 4, 5, 6
     MenuLabel trackDetailTexts[4];     // 0x1f4: texts 4, 5, 6, 8
     MenuLabel carDetailTexts[5];       // 0x284: texts 3, 4, 5, 6, 8
     MenuLabel onOff[2];                // 0x338: texts 2 "Disabled", 1 "Enabled"

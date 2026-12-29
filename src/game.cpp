@@ -863,7 +863,7 @@ void Game::RenderVideo()
 }
 
 // FUNCTION: RALLYTROPHY 0x432a60
-void Game::DrawVideo(int flag)
+void Game::DrawBackground(int flag)
 {
     int a = 2, b = 1;
     if (flag) {
@@ -1614,7 +1614,7 @@ int Game::RunArcade()
                 // fakematch: 2026-12-28: the local tyres is ours; the table read written as the argument gives 12 differing bytes.
                 int tyres = g_arcadeTyreDynamics[rally - 1].leg[leg];
                 mode.SetTyreDynamics(tyres);
-                mode.SendGrid(0);
+                mode.AssignStartSlots(0);
                 int r2 = session.Run(&mode, 0, lastA, lastB);
                 session.Shutdown();
                 BuildFrontEnd();
@@ -1649,7 +1649,7 @@ int Game::RunArcade()
 // ---- Group G9 ----
 
 
-// The whole game when it was started from a network lobby (NetSession::IsLobbied): name, car and lobby screens, then the races, then the end.
+// The whole game when it was started from a network lobby (NetSession::IsNetworkStart): name, car and lobby screens, then the races, then the end.
 // FUNCTION: RALLYTROPHY 0x434300
 void Game::RunNetworkGame()
 {
@@ -2463,7 +2463,7 @@ void Game::DrawMainMenu(int noPresent)
     if (g_renderDevice->BeginScene()) {
         g_renderDevice->EnableLights(0);
         RenderVideo();
-        DrawVideo(1);
+        DrawBackground(1);
         t->SetColorObj(Color(TextColors::title.value));
         t->scaleX = g_screenScale.x * 2.0f;
         t->scaleY = g_screenScale.y * 2.0f;

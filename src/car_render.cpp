@@ -128,7 +128,7 @@ void Car::UpdateLighting(Camera* view, DrawContext* context)
             d->ambient[1] = 1.0f;
             d->ambient[2] = 1.0f;
         }
-        UpdateShadowTarget(view, context);
+        UpdateReflection(view, context);
         MeshSet* p = leftArmAnim;
         if (p && p->owner->IsCurrent()) {
             p->Interp(steerHalf);
@@ -148,12 +148,12 @@ void Car::UpdateLighting(Camera* view, DrawContext* context)
 }
 
 // FUNCTION: RALLYTROPHY 0x4699d0
-// With reflection detail 1: works out the texture coordinates of the reflection for the camera (ShadowUpdater).
-void Car::UpdateShadowTarget(Camera* view, DrawContext* context)
+// With reflection detail 1: works out the texture coordinates of the reflection for the camera (ReflectionUpdater).
+void Car::UpdateReflection(Camera* view, DrawContext* context)
 {
     if (reflectionDetail == 1) {
         CarBody* body = this->body;
-        ((ShadowUpdater&)meshes).Update(body, view, &body->ownBounds.center.x, body->ownBounds.radius);
+        ((ReflectionUpdater&)meshes).Update(body, view, &body->ownBounds.center.x, body->ownBounds.radius);
     }
 }
 
@@ -168,11 +168,11 @@ void Car::RenderShadow(Camera* view, DrawContext* context)
 
 // FUNCTION: RALLYTROPHY 0x469a20
 // Particle emission of a car in one physics step: exhaust smoke, sparks where the body scrapes, and dust, smoke and spray of each wheel
-// on an effect surface. a = the step in seconds (taken from the budget of the sparks), b = the time by which the particles are set back
-// on their way, c = their age at the start.
+// on an effect surface. cost = the step in seconds (taken from the budget of the sparks), backTime = the time by which the particles are set
+// back on their way, age = their age at the start.
 // Wheel and surface walked as two explicit cursors (`i++, sp++, w++`).
 // History: analysis/history/car_render.md
-void Car::EmitEffects(float a, float b, float c)
+void Car::EmitEffects(float cost, float backTime, float age)
 {
     if (effectDetail) {
         if (hasExhaust) {
@@ -187,7 +187,7 @@ void Car::EmitEffects(float a, float b, float c)
                 X87XformT(&pos.x, &exhaustPos.x, bb->local.m, &bb->position.x);
                 CarBody* body = this->body;
                 Vec3 vel = body->vel;
-                vel += body->PointVel(pos);
+                vel += body->SpinVelocityAt(pos);
                 vel2 = vel * 0.9f;
                 float kk = (float)rand() * kInv32767 * 0.5f + level * 1.8f + 3.0f;
                 vel2 -= body->Forward() * kk;
@@ -195,7 +195,7 @@ void Car::EmitEffects(float a, float b, float c)
                 vel2.x += (1.0f - (float)rand() * kInv32767 * 2.0f) * 0.9f;
                 vel2.y += (1.0f - (float)rand() * kInv32767 * 2.0f) * 0.5f;
                 vel2.z += (1.0f - (float)rand() * kInv32767 * 2.0f) * 0.9f;
-                exhaust.Emit(&pos, &vel2, level, b, c);
+                exhaust.Emit(&pos, &vel2, level, backTime, age);
             }
         }
         if (effectDetail > 1) {
@@ -205,10 +205,10 @@ void Car::EmitEffects(float a, float b, float c)
                 Vec3 dir;
                 dir = body->workNormal;
                 origin = body->workPos;
-                sparks.Emit(&origin, &dir, b, c);
+                sparks.Emit(&origin, &dir, backTime, age);
             } else {
-                sparks.SpawnOne(a, b, c);
-                sparks.SpawnOne(0.0f, b, c);
+                sparks.SpawnOne(cost, backTime, age);
+                sparks.SpawnOne(0.0f, backTime, age);
             }
         }
         Wheel* w = wheel; int* sp = wheelSurface;
@@ -216,10 +216,10 @@ void Car::EmitEffects(float a, float b, float c)
             if (w->active) {
                 int type = this->stage->effect1[*sp];
                 int effect = this->stage->effect2[*sp];
-                if (type) { dust.Spawn(type - 1, b, c, w, body); }
+                if (type) { dust.Spawn(type - 1, backTime, age, w, body); }
                 if (effect) {
-                    tyreSmoke.Spawn(effect - 1, b, c, w, body);
-                    if (effectDetail == 2) { spray.Spawn(effect - 1, b, c, w, body); }
+                    tyreSmoke.Spawn(effect - 1, backTime, age, w, body);
+                    if (effectDetail == 2) { spray.Spawn(effect - 1, backTime, age, w, body); }
                 }
             }
         }

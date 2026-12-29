@@ -1,7 +1,7 @@
 // Car update and physics step (0x45ad10-0x45dabf, module end pair 0x45da90/0x45dab0). Map: analysis/range-459890.md section 2.
 // The prefixes of the file-local helpers: W3 steering geometry, W4 BeginFrame / EndFrame / Update, W5 PhysicsStep,
 // W6 suspension, wheel contact and brakes, W7 PlaceAt.
-#include "stage.h"   // the real Stage (Stage::CollectNearPoint), before race.h
+#include "stage.h"   // the real Stage (Stage::CollectNearSphere), before race.h
 #include "race.h"
 #include "scene_object.h"
 #include "rallytrophy.h"
@@ -198,7 +198,7 @@ void Car::BeginFrame(void* camera, int time, int dt)
         ((ViewManager*)camera)->UpdateZone();
     }
     maxStrength = 0;
-    hitsApplied = 0;
+    hitCarOrSign = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x45b390
@@ -384,7 +384,7 @@ void Car::Update(int dt)
     PhysicsStep(dtSec);
     stepAcceleration = body->vel - stepAcceleration;
     stepAcceleration *= invDt;
-    UpdateSpringPoints(dtSec);
+    UpdatePointAccelerations(dtSec);
     if (replayMode != 2) {
         int s = player->kind;
         if (s == 1 || (s == 0 && player->local))
@@ -425,7 +425,7 @@ void Car::Update(int dt)
         if (maxSpeedSq < speed2)
             maxSpeedSq = speed2;
         if (wrongWay == 0)
-            UpdateSurfaceSound();
+            UpdatePaceNotes();
         DetectStuck(dtSec);
     }
 }
@@ -858,7 +858,7 @@ void Car::PlaceAt(const Vec3& start, const SceneTransform& world)
     placementQuery.SetSphere(&sphere);
     q->mn = mn;   // whole vectors here (SetBox stores the numbers: 23 bytes off).
     q->mx = mx;
-    this->stage->CollectNearPoint(q, &sphere);
+    this->stage->CollectNearSphere(q, &sphere);
 
     if (body->local.m[10] >= 0.999f && body->local.m[5] >= 0.999f && body->local.m[0] >= 0.999f) {
         float best = W7_kRay + W7_kRay;

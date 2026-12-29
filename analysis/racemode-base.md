@@ -23,7 +23,7 @@ Five vtables reference the slot 18-24 functions: 0x4e23ac (sibling), 0x4e2440 (N
 | 9 | 0x48e660 | 1 | empty |
 | 10 | 0x48e680 | 66 | float arg: for each player with car [p+0x28] and state [p+0x40]!=3, call car method 0x46bc90(arg) |
 | 11 | 0x48e6d0 | 66 | same shape, calls 0x46be50(arg) |
-| 12 | 0x4890b0 | 3 | `ret 4` (1 stack arg, no-op). NetRace = SendGrid 0x4825d0 |
+| 12 | 0x4890b0 | 3 | `ret 4` (1 stack arg, no-op). NetRace = AssignStartSlots 0x4825d0 |
 | 13 | 0x48e630 | 28 | `bool f(Player* p)`: if p->car ([p+0x28]) calls car 0x4688f0(3), returns 1, else 0 |
 | 14 | 0x48e650 | 11 | `int f(Player* p)` returns [p+0x1824]. Called by base methods as `call [vtbl+0x38]` ("is this player relevant/visible") |
 | 15 | 0x48e660 | 1 | empty |

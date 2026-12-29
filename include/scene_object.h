@@ -8,7 +8,7 @@
 // operator= then turns every matrix copy into a copy member by member, where the original copies 64 bytes as a block (measured: 21 functions
 // differ, among them SceneNode::CopyFrom 0x4b2a10 and CarBody::UpdateInertia 0x41bed0).
 // Empty constructor and destructor, as Vec3 has; the copy stays implicit, so a matrix copy is still one block copy. They leave no
-// instructions, but VC6 numbers their temporaries, and ShadowUpdater::Update 0x4b9d30 needs those numbers for the order of its sums.
+// instructions, but VC6 numbers their temporaries, and ReflectionUpdater::Update 0x4b9d30 needs those numbers for the order of its sums.
 struct MatrixRow {
 #ifndef __clang__ // standard C++ has no such class inside an anonymous struct; VC6 allows it (tools/ci.py checks the sources with clang)
     MatrixRow() {}
@@ -134,7 +134,7 @@ struct SceneBounds {
     unsigned char flags;
 };
 
-// A mesh vertex (0x2c bytes). ShadowVertex (include/shadow_updater.h) is a view of it.
+// A mesh vertex (0x2c bytes). ReflectionVertex (include/reflection_updater.h) is a view of it.
 struct SceneVertex {
     SceneVertex() {}
     ~SceneVertex() {}
@@ -144,7 +144,7 @@ struct SceneVertex {
         unsigned long color;            // 0x18: ARGB
         struct { unsigned char blue, green, red, alpha; };
     };
-    float u, v;                         // 0x1c: texture coordinates (read by SkySampleBit 0x4bba10)
+    float u, v;                         // 0x1c: texture coordinates (read by SampleAlphaBit 0x4bba10)
     float u2, v2;                       // 0x24: of the second texture
 };
 
@@ -158,7 +158,7 @@ struct SceneSphere {
     void SetTriple(const Vec3* a, const Vec3* b, const Vec3* c); // 0x4b4cd0: the circle through three points
     void SetQuad(const Vec3* a, const Vec3* b, const Vec3* c, const Vec3* d); // 0x4b4e80: the sphere through four points
     int Contains(const Vec3* point) const; // 0x4b50c0
-    // 0x414370: every caller of Stage::CollectNearPoint / CollectInSphere passes the SceneSphere it also stores as the
+    // 0x414370: every caller of Stage::CollectNearSphere / CollectInSphere passes the SceneSphere it also stores as the
     // query's TriCollector::sphere (Car 0x4581f0, ViewManager 0x456b10, StageSign::Step 0x40a850), and 0x414370 reads it
     // as centre (+0 / +4 / +8) and radius (+0xc).
     int Contains(const Vec3& p, float extra) const; // 0x414370: |centre - p| <= radius + extra

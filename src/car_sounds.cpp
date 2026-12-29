@@ -387,7 +387,7 @@ void Car::UpdateSounds(int dt)
             }
             int t = raceTime;
             if (t - placeSpeechTime > 10000) {
-                if (stage->NearSphere(&body->position.x, 80.0f)) {
+                if (stage->AnimalWithin(&body->position.x, 80.0f)) {
                     if ((rand() & 0xff) < 0x80) {
                         int r = rand() % 2;
                         g_soundSystem->QueueSpeech(r + 0x40, 2, 0);
@@ -611,8 +611,8 @@ float SoundPitchCurve(float x, const SampleHolder* c)
 // FUNCTION: RALLYTROPHY 0x468550
 // Pace notes: when the car passes a new one (within 10 m of it, and at most 0.5 m before or behind it along its direction), queues
 // its up to four speech samples. The picture of each goes to the queue on the screen when the sound system reports the sample
-// through `done`; samples 14 and 15 have no picture.
-void Car::UpdateSurfaceSound()
+// through `started`; samples 14 and 15 have no picture.
+void Car::UpdatePaceNotes()
 {
     int i;
     PaceNote* z = stage->FindPaceNote(&body->position.x);
@@ -626,14 +626,14 @@ void Car::UpdateSurfaceSound()
                 paceNoteRing[paceNoteRingHead] = z;
                 paceNoteRingHead = (paceNoteRingHead + 1) & 15;
                 for (i = 0; i < 4; i++) {
-                    z->done[i] = 0;
+                    z->started[i] = 0;
                     int id = z->sound[i];
                     if (id != -1) {
-                        int* done = 0;
+                        int* started = 0;
                         if (id < 14 || id > 15) {
-                            done = &z->done[i];
+                            started = &z->started[i];
                         }
-                        g_soundSystem->QueueSpeech(id, 1, done);
+                        g_soundSystem->QueueSpeech(id, 1, started);
                     }
                 }
                 lastPaceNote = z;
@@ -644,8 +644,8 @@ void Car::UpdateSurfaceSound()
         PaceNote* queued = paceNoteRing[n];
         if (queued) {
             for (i = 0; i < 4; i++) {
-                if (queued->done[i]) {
-                    queued->done[i] = 0;
+                if (queued->started[i]) {
+                    queued->started[i] = 0;
                     queue.Push(queued->sound[i], raceTime);
                 }
             }

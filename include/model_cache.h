@@ -17,9 +17,9 @@ public:
     ~ModelCacheState();
     void Clear();
     void Preload(std::vector<ModelObject*> objects);
-    void Release(ModelObject* object);
+    void AddObject(ModelObject* object);
     void Add(MeshChunk* mesh);
-    void Reload(RenderDevice* renderer);
+    void Upload(RenderDevice* renderer);
     void UploadVertices(int count, unsigned char flags, std::vector<MeshChunk*>* meshes); // 0x4ae4b0
     void UploadIndices(int count, std::vector<MeshChunk*>* meshes); // 0x4ae910
 };

@@ -206,14 +206,14 @@ The virtual functions, in the order of the table:
 | Class | Functions |
 |---|---|
 | `SceneNode` | destructor, `UpdateWorldTransforms`, `UpdateBoundsFromMesh`, `UpdateBounds`, `AppendToSphere`, `Render`, `Draw`, `SetBaked`, `CheckTriangles`; `Effect` adds `Clear` |
-| `RaceMode` | 30. `Update`, `PlaceAtStart` and `Reset` have no body in the base class. The others include `FinishRace`, `HasAllResults`, `SimulateStageTimes`, `SaveSnapshots`, `RestoreSnapshots`, `RespawnPlayer`, `Draw`, `DrawOverlay`, `DrawSetup`, `DrawCars`, `DrawCarShadows`, and some that only `NetRace` fills (`SendGrid`, `SendStartTimes`, `SendState`) |
+| `RaceMode` | 30. `Update`, `PlaceAtStart` and `Reset` have no body in the base class. The others include `FinishRace`, `HasAllResults`, `SimulateStageTimes`, `SaveSnapshots`, `RestoreSnapshots`, `RespawnPlayer`, `Draw`, `DrawOverlay`, `DrawSetup`, `DrawCars`, `DrawCarShadows`, and some that only `NetRace` fills (`AssignStartSlots`, `SendStartTimes`, `SendState`) |
 | `MenuScreen` | destructor, `Setup`, `Release`, `Draw`; the last three have no body in the base class |
 | `StageAnimator` | destructor, `Update` |
 | `WeatherEffect` | destructor, `Update` |
 
 The field `type` of a `SceneNode` lets the drawing code tell the nodes apart without a virtual call: 1 model, 2 light, 3 camera, 4 draw context, 5 city light, 0 other.
 
-Without virtual functions, but derived: `SkyLayer` from `Sprite`, `AmbientSound` from `SoundSource`, `BoundsTree` from `BoundsNode`, `MeshNode` from `MeshModel`, `StageCell` from `Vec3`.
+Without virtual functions, but derived: `FlareRing` from `Sprite`, `AmbientSound` from `SoundSource`, `BoundsTree` from `BoundsNode`, `MeshNode` from `MeshModel`, `StageCell` from `Vec3`.
 
 ## Important globals
 
@@ -269,4 +269,4 @@ Among the static objects that the runtime library builds before `WinMain` are `g
 | Edge pairs | [`HashMap`](../../src/hash_map.cpp) | `g_edgePairs` | pairs of a triangle and an edge that a collision test has done | at the end of the program |
 | List nodes | `List` in [list.h](../../include/list.h) | every list | removed nodes, used again by the same list | with the list |
 
-`ModelCacheState::Release` has a misleading name: it **adds** the meshes of an object to the cache.
+`ModelCacheState::AddObject` has a misleading name: it **adds** the meshes of an object to the cache.

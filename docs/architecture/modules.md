@@ -181,7 +181,7 @@ Called by: the car, the stage (its collision models, signs and animals), the cam
 
 ## Stage
 
-The stage gives the others its queries: `Stage::CollectVisible`, `Stage::CollectNearPoint`, `Stage::CollectInSphere`, `Stage::NearestResetPoint`, `Stage::FindCameraZone`. Its files are in [stage-data.md](../formats/stage-data.md).
+The stage gives the others its queries: `Stage::CollectVisible`, `Stage::CollectNearSphere`, `Stage::CollectInSphere`, `Stage::NearestResetPoint`, `Stage::FindCameraZone`. Its files are in [stage-data.md](../formats/stage-data.md).
 
 Calls: `ModelFile`, the caches, `Config`, `Sky`, `RainEffect`, `SnowFall`, `CityLight`, the texture animators, `AiPath`, `CarBody` (signs), `MeshSet` (animals), the sound group.
 Called by: the race modes, the car, the cameras, `RainEffect`.
@@ -196,7 +196,7 @@ Called by: the race modes, the car, the cameras, `RainEffect`.
 | 12~ | [stage_sign.cpp](../../src/stage_sign.cpp) | `StageSign` | A sign beside the road that a car can knock over |
 | 20 | [stage_sounds.cpp](../../src/stage_sounds.cpp) | `Stage`, `AmbientSound` | Sounds of the place and of the surfaces; also start, split and reset points, camera zones, pace-note lookup |
 | 22 | [stage_animals.cpp](../../src/stage_animals.cpp) | `Stage` | The animals on their paths; also the stage's part of a save game |
-| 13~ | [trail_queue.cpp](../../src/trail_queue.cpp) | `TrailQueue` | A queue of sprites that fade; the cells of the pace notes |
+| 13~ | [pace_note_queue.cpp](../../src/pace_note_queue.cpp) | `PaceNoteQueue` | A queue of sprites that fade; the cells of the pace notes |
 | 17 | [sample_holder.cpp](../../src/sample_holder.cpp) | `SampleHolder` | Owns one sound sample and releases it |
 
 ## Effects, sky and weather
@@ -220,7 +220,7 @@ Called by: the car (particles, skid marks, shadow, drops on the windows), the st
 | 86 | [window_rain.cpp](../../src/window_rain.cpp) | `WindowRain` | Rain drops on the windows |
 | 80~ | [rain_effect.cpp](../../src/rain_effect.cpp) | `RainEffect` | Rain |
 | 82 | [snow_fall.cpp](../../src/snow_fall.cpp) | `SnowFall` | Snow |
-| 83 | [sky.cpp](../../src/sky.cpp) | `Sky`, `SkyLayer` | The layers of the sky; how much of the sun is visible |
+| 83 | [sky.cpp](../../src/sky.cpp) | `Sky`, `FlareRing` | The layers of the sky; how much of the sun is visible |
 | 77 | [city_light.cpp](../../src/city_light.cpp) | `CityLight` | The glow of street lamps |
 | 84 | [tex_scroller.cpp](../../src/tex_scroller.cpp) | `TexScroller` | Moves the texture of a mesh: waterfalls and rivers |
 | 78 | [water_animator.cpp](../../src/water_animator.cpp) | `WaterAnimator` | The water of lakes: moves and changes the textures of a mesh |
@@ -338,7 +338,7 @@ Called by: the collision group, the car, the effects, the scene.
 | 146~ | [mesh_model.cpp](../../src/mesh_model.cpp) | `MeshModel` | A mesh: points, triangles, chunks, deformation by damage |
 | 150 | [mesh_chunk.cpp](../../src/mesh_chunk.cpp) | `MeshChunk` | The part of a mesh with one material |
 | 155 | [mesh_triangle_cache.cpp](../../src/mesh_triangle_cache.cpp) | `MeshTriangleCache` | Plane and circumscribed circle of every triangle of a mesh, for rays and shadows |
-| 147 | [shadow_updater.cpp](../../src/shadow_updater.cpp) | `ChunkList`, `ShadowUpdater` | Shadow coordinates for the chunks of a body |
+| 147 | [reflection_updater.cpp](../../src/reflection_updater.cpp) | `ChunkList`, `ReflectionUpdater` | Shadow coordinates for the chunks of a body |
 | 151 | [stage_animator.cpp](../../src/stage_animator.cpp) | `StageAnimator` | Base class of what changes a chunk once per frame |
 | 130~ | [model_cache.cpp](../../src/model_cache.cpp) | `ModelCacheState` | Puts many chunks into common vertex and index buffers |
 

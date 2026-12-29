@@ -55,7 +55,7 @@ Each particle is a square that faces the camera and turns about the line of sigh
 Sparks are streaks instead. All pictures are in one texture, `textures/particles.tga` of the track. Sparks are added to the picture (blending 5/2), the others are mixed with it (5/6);
 the materials are made in `Stage::InitEnvironment` ([stage.cpp](../../src/stage.cpp)). Both have `ParticleColor` as emissive colour. Dust has it as vertex colour too, the others are white.
 
-In the formulas `v` is the velocity of the car, `p` what the turning of the body adds to it at the start point (`CarBody::PointVel`), `lon` and `lat` are `lonSlipVelocity` and `latSlipVelocity` of the wheel
+In the formulas `v` is the velocity of the car, `p` what the turning of the body adds to it at the start point (`CarBody::SpinVelocityAt`), `lon` and `lat` are `lonSlipVelocity` and `latSlipVelocity` of the wheel
 (m/s), `r` a random number from 0 to 1, `F` and `R` the forward and right axes of the car. "Ramp lo-hi" is 0 up to lo, 1 from hi, linear between.
 
 ### Dust and stones
@@ -229,7 +229,7 @@ and the effect file `Shadow` works.
 | Level | What |
 |---|---|
 | 0 | none |
-| 1 | a fixed picture, `CarBodyEnv<N>.tga` of the stage. [shadow_updater.cpp](../../src/shadow_updater.cpp) works out its texture coordinates from the camera and the normals. Despite its name it has nothing to do with the shadow |
+| 1 | a fixed picture, `CarBodyEnv<N>.tga` of the stage. [reflection_updater.cpp](../../src/reflection_updater.cpp) works out its texture coordinates from the camera and the normals. Despite its name it has nothing to do with the shadow |
 | 2 | a cube map of what is around the car, [car_environment_map.cpp](../../src/car_environment_map.cpp) |
 
 How the cube map is made is in [render-device.md](render-device.md#shadow-and-reflection). It has no fog. Only cars in view, or in the mirror of the player, renew theirs.

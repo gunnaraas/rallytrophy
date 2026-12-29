@@ -59,7 +59,7 @@ inline int ClampShort(float f)
 // FUNCTION: RALLYTROPHY 0x465570
 // Fills a network or replay sample with the controls, the gear, the motion of the body and the wheels. steerRate is the mean of the four newest
 // steering values minus the mean of the four oldest.
-void Car::GetState(CarState* packet)
+void Car::GetState(CarStatePacket* packet)
 {
     CarStateData* state = (CarStateData*)packet;
         int i;
@@ -175,7 +175,7 @@ static float ByteToUnit(int b);
 
 // FUNCTION: RALLYTROPHY 0x465c40
 // Fills a wear packet (CarWearData) with all damage values, as bytes.
-void Car::GetState2(CarState2* packet)
+void Car::GetWear(CarWearPacket* packet)
 {
     CarWearData* state = (CarWearData*)packet;
     for (int i = 0; i < 4; i++) {
@@ -202,8 +202,8 @@ static unsigned char ClampScale(float v, float scale, int lo, int hi)
 }
 
 // FUNCTION: RALLYTROPHY 0x465d80
-// Takes over the damage values of a wear packet made by GetState2 (`setup` is a CarWearData).
-void Car::SetState2(CarSetup* setup)
+// Takes over the damage values of a wear packet made by GetWear (`setup` is a CarWearData).
+void Car::SetWear(CarSetup* setup)
 {
     CarWearData* state = (CarWearData*)setup;
     for (int i = 0; i < 4; i++) {

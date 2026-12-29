@@ -90,7 +90,7 @@ struct SoundSource {
     int volume;       // 0x14: 0..127
     int rate;         // 0x18: 0 = the sample's rate
     int pan;          // 0x1c: 0..127, 64 = centre
-    float rolloff;    // 0x20: volume / 127; below full volume the min distance inside nearDistance is the listener distance * rolloff
+    float volumeScale; // 0x20: volume / 127; below full volume the min distance inside nearDistance is the listener distance * volumeScale
     float minDistance; // 0x24: current Miles min distance
     float maxDistance; // 0x28: current Miles max distance
     float baseMinDistance; // 0x2c
@@ -110,14 +110,14 @@ struct SoundSource {
     // original keeps every store in place (Play's and Update3D's playing = 1 are not moved past later loads).
     volatile int playing;
     int culled;       // 0x64: 1 = a looping source stopped for its distance or priority; it is played again when it fits
-    int state;        // 0x68: 1 = start requested, 2 = stop requested, 0 = none; carried out by Update
+    int request;      // 0x68: 1 = start requested, 2 = stop requested, 0 = none; carried out by Update
     float priority;   // 0x6c: gain (1 near, nearDistance / distance, 0 beyond farDistance) + bias of the class
 };
 
 struct SpeechItem { // queued speech sample (8 bytes)
-    SpeechItem(Sample* s, int* d) : sample(s), done(d) {}
+    SpeechItem(Sample* s, int* d) : sample(s), started(d) {}
     Sample* sample; // 0x0
-    int* done;      // 0x4: set to 1 when the sample starts
+    int* started;   // 0x4: set to 1 when the sample starts
 };
 
 #include "list.h"
@@ -154,7 +154,7 @@ public:
     void SetStreamVolume(int volume);      // 0x49a5a0
     void LoadSpeech(int index);            // 0x49a5e0
     void ReleaseSpeech(int index);         // 0x49a650
-    void QueueSpeech(int index, int priority, int* done); // 0x49a680
+    void QueueSpeech(int index, int priority, int* started); // 0x49a680
     void StopSpeech();                     // 0x49aa00
     void PlayNextSpeech(int lock);         // 0x49ab20
 

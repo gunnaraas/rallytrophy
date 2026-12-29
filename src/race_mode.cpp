@@ -33,10 +33,10 @@
 
 int FormatHudText(const char* format, ...);
 void FormatSplitTime(int time, char* text);   // 0x4885a0
-void FormatSessionTime(int time, char* text); // 0x486be0
+void FormatSignedTimeDelta(int time, char* text); // 0x486be0
 int CompareByStageTime(const void* a, const void* b); // 0x485a50
 int CompareByTotal(const void* a, const void* b);     // 0x485ad0
-int CompareBy1a54(const void* a, const void* b);      // 0x485b50
+int ComparePlayersByPoints(const void* a, const void* b); // 0x485b50
 extern char g_hudText[];  // 0x56541c
 
 int g_championshipPoints[6] = {10, 6, 4, 3, 2, 1};  // 0x4ff054
@@ -139,7 +139,7 @@ int CompareByTotal(const void* a, const void* b)
 
 // FUNCTION: RALLYTROPHY 0x485b50
 // qsort comparator: the players by championship points, most points first.
-int CompareBy1a54(const void* a, const void* b)
+int ComparePlayersByPoints(const void* a, const void* b)
 {
     Player* left = *(Player**)a;
     Player* right = *(Player**)b;
@@ -174,11 +174,11 @@ RaceMode::RaceMode()
     m_cursor = 0;
     m_localPlayer = 0;
     running = 0;
-    held = 0;
+    replaying = 0;
     m_image = 0;
     LoadOverlays();
     m_optionsOpen = 0;
-    BuildHud();
+    BuildOptionRects();
     m_replayBarMaterial.colorArg1 = 1;
     m_replayBarMaterial.colorOp = 2;
     m_replayBarMaterial.alphaArg1 = 1;
@@ -352,7 +352,7 @@ void RaceMode::ReloadModels(int a)
 
 // FUNCTION: RALLYTROPHY 0x4866b0
 // Enters the finished stage in the record tables (g_game->records and, with /s, g_race.sessionScores).
-// `finished` = 1: the local player, whose times are also set against the record for RallySummary; 0: in a network
+// `finished` = 1: the local player, whose times are also set against the record for RecordComparison; 0: in a network
 // game the other players who have finished. A new stage record saves the ghost replay.
 // Ends by saving both tables (data/highscores/sessionscores.hs for the second).
 // History: analysis/history/race_mode.md
@@ -420,7 +420,7 @@ void RaceMode::SubmitRecords(BYTE finished)
                 }
             }
         } else {
-            RecordEntry* entry = g_game->records.GetRecordSkip3(m_rally - 1, m_stageNumber - 1, 0, 0);
+            RecordEntry* entry = g_game->records.GetStageRecord(m_rally - 1, m_stageNumber - 1, 0, 0);
             int sum = 0;
             for (int i = 0; i < 10; i++) {
                 int a = p->splitTimes[1 + i];
@@ -429,13 +429,13 @@ void RaceMode::SubmitRecords(BYTE finished)
                     a -= p->splitTimes[i];
                     b -= entry->splits[i];
                 }
-                FormatTime(a, m_stageTimes[i]);
-                FormatTime(b, m_recordStageTimes[i]);
-                FormatSessionTime(a - b, m_stageDeltas[i]);
+                FormatTime(a, m_splitTimes[i]);
+                FormatTime(b, m_recordSplitTimes[i]);
+                FormatSignedTimeDelta(a - b, m_splitDeltas[i]);
                 sum += a - b;
             }
             p->splitTimes[100] = sum;
-            FormatSessionTime(sum, m_totalDelta);
+            FormatSignedTimeDelta(sum, m_totalDelta);
             FormatTime(p->splitTimes[10], m_totalTime);
             FormatTime(entry->splits[10], m_recordTotalTime);
             strcpy(m_playerName, p->name);
@@ -463,7 +463,7 @@ void RaceMode::SubmitRecords(BYTE finished)
 // Writes a signed time difference as +MM:SS:hh, without leading zeros.
 // Splits the time into digits: `minutes` is cut down to its last digit, `tens` holds the digit in front of it.
 // History: analysis/history/race_mode.md
-void FormatSessionTime(int time, char* text)
+void FormatSignedTimeDelta(int time, char* text)
 {
     int i = 1;
     text[0] = time >= 0 ? '+' : '-';
@@ -475,8 +475,8 @@ void FormatSessionTime(int time, char* text)
     tens %= 10;
     int secTens = time / 10000 % 6;
     int secOnes = time / 1000 % 10;
-    int hundredths = time / 100 % 10;
-    int thousandths = time / 10 % 10;
+    int tenths = time / 100 % 10;
+    int hundredths = time / 10 % 10;
     char started = 0;
     if (tens > 0) {
         started = 1;
@@ -493,8 +493,8 @@ void FormatSessionTime(int time, char* text)
     }
     text[i++] = secOnes + '0';
     text[i++] = ':';
+    text[i++] = tenths + '0';
     text[i++] = hundredths + '0';
-    text[i++] = thousandths + '0';
     text[i] = 0;
 }
 #define STAGES (&g_game->trackSelect)
@@ -847,7 +847,7 @@ void RaceMode::DrawLapTimes()
     text->color.value = color.value;
     text->SetScale(g_screenScale.x * 0.65f, g_screenScale.y * 0.65f);
     Player* player = m_localPlayer;
-    RecordEntry* record = g_game->records.GetRecordSkip3(m_rally - 1, m_stageNumber - 1, 0, 0);
+    RecordEntry* record = g_game->records.GetStageRecord(m_rally - 1, m_stageNumber - 1, 0, 0);
     float x1 = kRecordLeft * g_screenScale.x;
     int time = m_time;
     int laps = player->laps;
@@ -1208,7 +1208,7 @@ void RaceMode::DrawSetupExcept(DrawContext* context, Camera* view, Car* skip)
 void RaceMode::DrawCars(DrawContext* context, Camera* view, int dt)
 {
     Car* viewer = m_localPlayer->car;
-    if (held) {
+    if (replaying) {
         viewer = 0;
     }
     for (unsigned int i = 0; i < m_players.size(); i++) {
@@ -1288,7 +1288,7 @@ void RaceMode::UpdateCarLightingExcept(DrawContext* context, Camera* view, Car* 
 
 // FUNCTION: RALLYTROPHY 0x4890b0
 // Empty default for slot 12; slots 28 and 29 fold into it.
-void RaceMode::SendGrid(int newRace)
+void RaceMode::AssignStartSlots(int newRace)
 {
 }
 
@@ -1318,7 +1318,7 @@ int RaceMode::WaitingScreen(int unused)
     color.value = 0xffffffff;
     if (g_race.networkGame) {
         if (m_localPlayer->isHost) {
-            if (g_race.netRace->AllFinished()) {
+            if (g_race.netRace->AllLoaded()) {
                 label = GetText(0x152);
                 if (g_keyPressed[VK_RETURN]) {
                     ready = 1;
@@ -1526,7 +1526,7 @@ done:
 // The local static `position` (340, 555; guard 0x5653f8) is never read; its atexit thunk is 0x48a060.
 // Compares the local player's run with the record: times at the splits, differences and total.
 // Returns 1 when a key was pressed (the keys are cleared).
-int RaceMode::RallySummary(int unused)
+int RaceMode::RecordComparison(int unused)
 {
     WrappedGlyphFont* text = g_game->text;
     int result = 0;
@@ -1580,10 +1580,10 @@ int RaceMode::RallySummary(int unused)
         float xC = sx * 564.0f;
         float step = sy * 32.0f;
         for (int i = 0; i < 10; i++) {
-            text->Print(g_renderDevice, xA, y, m_stageTimes[i], 0, 1.0f, 1.0f);
-            text->Print(g_renderDevice, xB, y, m_recordStageTimes[i], 0, 1.0f, 1.0f);
+            text->Print(g_renderDevice, xA, y, m_splitTimes[i], 0, 1.0f, 1.0f);
+            text->Print(g_renderDevice, xB, y, m_recordSplitTimes[i], 0, 1.0f, 1.0f);
             DWORD tint;
-            char sign = m_stageDeltas[i][0];
+            char sign = m_splitDeltas[i][0];
             if (sign == '+') {
                 tint = TextColors::splitBehind.value;
             } else if (sign == '-') {
@@ -1593,7 +1593,7 @@ int RaceMode::RallySummary(int unused)
             }
             text->color.value = tint;
         draw:
-            text->Print(g_renderDevice, xC - text->GetWidth(m_stageDeltas[i], 0), y, m_stageDeltas[i], 0, 1.0f, 1.0f);
+            text->Print(g_renderDevice, xC - text->GetWidth(m_splitDeltas[i], 0), y, m_splitDeltas[i], 0, 1.0f, 1.0f);
             text->SetColor(ColorArg(0xffffffff));
             y += step;
         }
@@ -1666,7 +1666,7 @@ int RaceMode::DrawStageResults(int recompute)
             p->stagePlace = i + 1;
         }
         if (resultsFinal && g_race.networkGame) {
-            SendGrid(0);
+            AssignStartSlots(0);
         }
     }
 draw:
@@ -1736,7 +1736,7 @@ draw:
                 FormatTime(g_sortedPlayers[i]->GetStageTime(), timeText);
                 g_sortedPlayers[i]->SetSplitTime(100, 0);
             } else {
-                FormatSessionTime(g_sortedPlayers[i]->GetStageTime() - refTime, timeText);
+                FormatSignedTimeDelta(g_sortedPlayers[i]->GetStageTime() - refTime, timeText);
                 g_sortedPlayers[i]->SetSplitTime(100, g_sortedPlayers[i]->GetStageTime() - refTime);
             }
             char rank[32]; // sized to the original frame
@@ -1860,7 +1860,7 @@ int RaceMode::DrawTotalResults(int sort)
                 best = total;
                 FormatTime(total, timeText);
             } else {
-                FormatSessionTime(total - best, timeText);
+                FormatSignedTimeDelta(total - best, timeText);
             }
             char rank[32]; // sized to the original frame
             _itoa(i + 1, rank, 10);
@@ -1918,7 +1918,7 @@ int RaceMode::PointsScreen(int award)
             int old = p->GetPoints();
             p->SetPoints(old + g_championshipPoints[i]);
         }
-        qsort(g_sortedPlayers, count, 4, CompareBy1a54);
+        qsort(g_sortedPlayers, count, 4, ComparePlayersByPoints);
         for (int k = 0; k < g_sortedPlayerCount; k++) {
             Player& p = *g_sortedPlayers[k];
             p.rank = k + 1;
@@ -2101,7 +2101,7 @@ int RaceMode::ReplayBar(int reset)
         text->scaleY = g_screenScale.y * 0.625f;
         text->Print(g_renderDevice, g_screenScale.x * 114.0f, g_screenScale.y * 738.0f, CarTypeName(player->carModel), 0, 1.0f, 1.0f);
         if (player->timeDifference) {
-            FormatSessionTime(player->timeDifference, buffer);
+            FormatSignedTimeDelta(player->timeDifference, buffer);
             text->Print(g_renderDevice, g_screenScale.x * 558.0f, g_screenScale.y * 738.0f, buffer, 0, 1.0f, 1.0f);
         }
         int icon = player->nationality;
@@ -2134,7 +2134,7 @@ int RaceMode::ReplayBar(int reset)
 // mouse is a Vec2 copy-constructed from the global; slot name is an if/else of two Print calls, empty arm first.
 // Enter branch clears m_editing/textInput BEFORE fetching the replay list (ReplayFiles).
 // History: analysis/history/race_mode.md
-int RaceMode::NameMenu(int reset)
+int RaceMode::SaveReplayMenu(int reset)
 {
     int result = 0;
     m_image->Draw(g_renderDevice, 0);
@@ -2507,7 +2507,7 @@ int RaceMode::PauseMenu(int reset, int noRestart)
     WrappedGlyphFont* smallFont = g_game->smallText;
     WrappedGlyphFont* big = g_game->GetBigText();
     std::string text;
-    int atBest = 0;
+    int atLastStage = 0;
     Vec2 pos;
     if (reset) {
         m_selectedItem = 0;
@@ -2516,22 +2516,22 @@ int RaceMode::PauseMenu(int reset, int noRestart)
         g_mouseInput->SetPosition(&pos);
     }
     if (GetGameMode() == MODE_SINGLE_RALLY || GetGameMode() == MODE_CHAMPIONSHIP) {
-        int stage = m_rally;
-        int time = m_stageNumber;
-        int best = g_game->trackSelect.GetStageCount(stage);
+        int rally = m_rally;
+        int stage = m_stageNumber;
+        int stageCount = g_game->trackSelect.GetStageCount(rally);
         if (IsArcadeMode()) {
-            best = g_game->trackSelect.GetNumArcade(stage);
-            time -= g_game->trackSelect.GetFirstArcadeStage(m_rally);
+            stageCount = g_game->trackSelect.GetNumArcade(rally);
+            stage -= g_game->trackSelect.GetFirstArcadeStage(m_rally);
         }
-        if (time == best) {
-            atBest = 1;
+        if (stage == stageCount) {
+            atLastStage = 1;
         }
     }
     smallFont->SetScale(g_screenScale.x, g_screenScale.y);
     int showFirst = 1;
     int showSecond = 1;
     if (GetGameMode() == MODE_TIME_TRIAL || (GetGameMode() == MODE_SINGLE_STAGE && GetPlayerCount() == 1) || m_runEnded != 0
-        || (GetGameMode() == MODE_SINGLE_RALLY && atBest && noRestart)) {
+        || (GetGameMode() == MODE_SINGLE_RALLY && atLastStage && noRestart)) {
         showFirst = 0;
     }
     if (IsNetworkGame() || g_race.relayRace) {
@@ -3178,7 +3178,7 @@ void RaceMode::AdjustVolume(int* value, int delta)
 
 // FUNCTION: RALLYTROPHY 0x48ee60
 // Builds the hit rectangles: the four slider rows, Back, then the columns of the left and of the right arrows.
-void RaceMode::BuildHud()
+void RaceMode::BuildOptionRects()
 {
     Vec2 topLeft;
     Vec2 bottomRight;
@@ -3333,7 +3333,7 @@ void RaceMode::BuildHud()
 
 // FUNCTION: RALLYTROPHY 0x48a060
 // SYMBOL: _$E90
-// Static destructor of RaceMode::RallySummary
+// Static destructor of RaceMode::RecordComparison
 
 // FUNCTION: RALLYTROPHY 0x48a910
 // SYMBOL: _$E92
@@ -3372,7 +3372,7 @@ void RaceMode::Slot9() {}
 void RaceMode::Draw() {}
 void RaceMode::Slot16() {}
 void RaceMode::DrawOverlay() {}
-int RaceMode::AllFinished() { return 1; }
+int RaceMode::AllLoaded() { return 1; }
 void RaceMode::SetRemovalAllowed(int) {}
 void RaceMode::SendState(int) {}
 

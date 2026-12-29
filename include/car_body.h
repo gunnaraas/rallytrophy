@@ -51,10 +51,10 @@ struct Quat {                           // 0x14c: orientation quaternion of the 
 // no state for 0x14 / 0x20 and gives 0x244 (not 0x240) and two 12-byte members at 0x26c / 0x278 (new 0x284).
 class CarBody : public ModelObject {
 public:
-    CarBody(const ModelObject* proto, float mass, const Vec3* scaleIn, const Vec3* upIn); // 0x41bab0
+    CarBody(const ModelObject* proto, float mass, const Vec3* inertiaIn, const Vec3* centreIn); // 0x41bab0
     virtual ~CarBody();                 // 0x41bd70
-    void SetScale(Vec3 s);               // 0x420490 (the caller passes a copy)
-    void UpdateInertia();                // 0x41bed0: inertia matrices from rotation and scale
+    void SetPrincipalInertia(Vec3 s);    // 0x420490 (the caller passes a copy)
+    void UpdateInertia();                // 0x41bed0: invInertiaWorld from the rotation and principalInertia
     void IntegrateRotation();                // 0x41c540
     int CollideWith(CarBody* other, int flag);  // 0x41d7d0: triangle model vs the other body's; records contacts on this (and on other if flag)
     void ResolveContacts(class Car* car, void* unused); // 0x41fc60: the recorded contacts into force2 / torque2, damage reports to car
@@ -62,12 +62,12 @@ public:
     void Respond(class Car* car, class Stage* stage, int flag); // 0x41ef60: impulses / friction of the recorded contacts, damage to the car
     void UpdateDerived();               // 0x41c390: centre, momentum-derived velocities after a state change
     void SetCollision(ModelObject* part);  // 0x41c920
-    void SetCollision2(ModelObject* part); // 0x41c990
-    void SetCollision3(ModelObject* part); // 0x41ca00
+    void SetSignCollision(ModelObject* part); // 0x41c990
+    void SetCheckpointCollision(ModelObject* part); // 0x41ca00
     void Reset();                       // 0x41be00
     void Integrate();                   // 0x41c010
     void Damp(float a, float b);        // 0x41c220
-    class Vec3 PointVel(const class Vec3& point); // 0x4204f0: velocity of a world point (out of line, hidden return pointer)
+    class Vec3 SpinVelocityAt(const class Vec3& point); // 0x4204f0: velocity of a world point from the rotation alone (out of line, hidden return pointer)
     // Applies the force f at the world point p: adds it to the body force, and f x (p - centre) to the torque.
     void AddForceAt(const Vec3& f, const Vec3& p)
     {
@@ -98,10 +98,10 @@ public:
     const Vec3& GetAngularVelocity() const { return angVel; }
     ColHolder* GetAttach() const { return attach; }
     void SetTimeStep(float seconds) { dt = seconds; }
-    Vec3 scale;                          // 0x134
-    Vec3 scaleInv;                      // 0x140
+    Vec3 principalInertia;               // 0x134
+    Vec3 invPrincipalInertia;           // 0x140
     Quat orientation;                   // 0x14c
-    SceneTransform inertia;             // 0x15c
+    SceneTransform invInertiaWorld;     // 0x15c
     Vec3 linMom;                  // 0x19c
     Vec3 angMom;                  // 0x1a8
     Vec3 g1b4, g1c0;              // 0x1b4, 0x1c0

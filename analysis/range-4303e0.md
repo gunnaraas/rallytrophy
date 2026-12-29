@@ -74,7 +74,7 @@ Convention column follows `functions.csv`; fastcall functions with a `this` poin
 | 0x432a00 | 7 | fastcall; leaf | `GameView::FUN_00432a00` (known header): return field +0x1390d4. |
 | 0x432a10 | 45 | fastcall; leaf | `MenuGame::UpdateVideo` (known header): advance background video state. |
 | 0x432a40 | 22 | fastcall; leaf | `MenuGame::FUN_00432a40` (known header): draw current background video frame when loaded. |
-| 0x432a60 | 63 | thiscall; leaf | `MenuGame::DrawVideo(int)` (known header): conditional video drawing path. |
+| 0x432a60 | 63 | thiscall; leaf | `MenuGame::DrawBackground(int)` (known header): conditional video drawing path. |
 | 0x432aa0 | 89 | fastcall; leaf | Common Game frame/render setup helper used before menu state dispatch; called by 0x430b60 and 0x4345b5. |
 | 0x432b00 | 35 | fastcall; leaf | Common UI/frame finish or state-reset helper; called by front-end loop 0x430c43/0x430c7f and race setup 0x433b59. |
 | 0x432b30 | 204 | thiscall; leaf | `GameView::FUN_00432b30(int,int)` (known header): frame/presentation transition with two parameters. Called from 0x430c53 and race loops 0x4339e4/0x433b69. |

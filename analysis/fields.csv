@@ -492,9 +492,9 @@ CarRecord,,,a1cc,startSlot,sure: ReplayFiles::Load 0x403ca0 copies each to the P
 CarRecord,,,blk,splitTimes,sure: copied to and from Player::splitTimes and Player::results
 CarRecord,,,blk2,results,sure: copied to and from Player::splitTimes and Player::results
 CarRecord,,,A2c,GetMaxSpeed,sure: returns maxSpeed
-MsgCarState,,,extended,fixType,sure: both 1: the type and sub byte of a MsgCarFix behind the 0x5e bytes of the state; HandleMessage returns 0x5e and OnReceive then reads the rest as a message 1/1
-MsgCarState,,,unk5f,fixSub,sure: both 1: the type and sub byte of a MsgCarFix behind the 0x5e bytes of the state; HandleMessage returns 0x5e and OnReceive then reads the rest as a message 1/1
-MsgCarState,,,state2,fix,sure: the body of that MsgCarFix
+MsgCarState,,,extended,wearType,sure: both 1: the type and sub byte of a MsgCarWear behind the 0x5e bytes of the state; HandleMessage returns 0x5e and OnReceive then reads the rest as a message 1/1
+MsgCarState,,,unk5f,wearSub,sure: both 1: the type and sub byte of a MsgCarWear behind the 0x5e bytes of the state; HandleMessage returns 0x5e and OnReceive then reads the rest as a message 1/1
+MsgCarState,,,state2,wear,sure: the body of that MsgCarWear
 MsgStage,,,stage,split,sure: index into Player::splitTimes[1 + n]; the sender passes the split number
 MsgChatLine,,,text,response,"sure: written by gcd_compute_response, read by gcd_authenticate_user"
 MsgName,,,name,challenge,"sure: eight random letters (RandomName), copied to Player::challenge on both sides"
@@ -847,4 +847,111 @@ Car,0x1498,,savedRotation,savedOrientation,"clear from the code: Car::PhysicsSte
 Tri,0x0,,c / r,circle,"the centre and radius of the circumcircle, one SceneSphere"
 Car,0x14e8,,stageRef.savedPos,savedPosition,"a plain member: the body's position, saved and restored by Car::PhysicsStep"
 Car,0x14f4,,stageRef.hits,bodyHits,"a plain member: contacts of the body with other cars and stage signs since the last ApplyCarCollisions"
-Car,0x14f8,,stageRef.applied,hitsApplied,"a plain member: contacts already applied to the body by ApplyCarCollisions"
+Car,0x14f8,,stageRef.applied,hitCarOrSign,"a plain member: contacts already applied to the body by ApplyCarCollisions"
+Car,,,UpdateSurfaceSound,UpdatePaceNotes,queues the speech samples of a pace note and pushes its pictures; no surface sound
+PaceNote,,,done,started,"QueueSpeech and PlayNextSpeech set it to 1 when the sample starts, not when it ends"
+SpeechItem,,,done,started,"QueueSpeech and PlayNextSpeech set it to 1 when the sample starts, not when it ends"
+Car,,,UpdateShadowTarget,UpdateReflection,runs only with reflectionDetail 1 and computes the texture coordinates of the reflection
+Car,,,hitsApplied,hitCarOrSign,"a flag: set to 1 on contact with another car or a stage sign, cleared by BeginFrame"
+Car,,,obj1f2c,unusedModel,"set to 0 and deleted, never made"
+Car,,,UpdateDriverTilt,UpdateCoDriverTilt,reads smoothCoDriverAcceleration and moves coDriverBody and coDriverHead only
+Car,,,UpdateSpringPoints,UpdatePointAccelerations,turns the point velocities stored by UpdatePointVelocities into accelerations
+Car,,,GetState2,GetWear,writes damage values only (CarWearData)
+Car,,,SetState2,SetWear,reads damage values only (CarWearData)
+SampleBuffer,,,lastFixTime,lastWearTime,time of the wear packet handed to Car::SetWear
+SampleBuffer,,,lastFix,lastWear,the wear packet handed to Car::SetWear
+SampleBuffer,,,newestFix,newestWear,newest wear packet received
+MsgCarState,,,fixType,wearType,message type of the wear packet glued to MsgCarState
+MsgCarState,,,fixSub,wearSub,message sub-type of the wear packet
+MsgCarState,,,fix,wear,"filled by Car::GetWear, read by Car::SetWear"
+MsgCarWear,,,fix,wear,"filled by Car::GetWear, read by Car::SetWear"
+CarBody,,,PointVel,SpinVelocityAt,(point - centre) x angVel: the part of the rotation; every caller adds vel itself
+CarBody,,,SetScale,SetPrincipalInertia,the constructor gets Car::momentOfInertia; UpdateInertia divides the rotation rows by it
+CarBody,,,scaleInv,invPrincipalInertia,"1 / principalInertia, multiplies the rows of the inverse inertia tensor"
+CarBody,,,scale,principalInertia,"the three principal moments of inertia (Car::momentOfInertia), no size"
+CarBody,,,inertia,invInertiaWorld,UpdateInertia: R^T * 1/I * R; angVel = angMom * it
+CarBody,,,SetCollision2,SetSignCollision,"called only for the ""sign_"" objects (ColHolder with 0, 0)"
+CarBody,,,SetCollision3,SetCheckpointCollision,"called only for the ""checkpoint"" objects (ColHolder with 0, 1)"
+WindowRain,,,viewCount,wiperCount,number of wipers added by Car::LoadRainDrops
+WindowRain,,,viewPos,wiperPivot,gets Car::wiper1Pivot and wiper2Pivot
+WindowRain,,,viewRange,wiperRange,gets Car::wiper1Angle and wiper2Angle
+WindowRain,,,viewSize,wiperRadii,gets Car::wiperRadius
+WindowRain,,,AddView,AddWiper,Car::LoadRainDrops calls it once per wiper
+Sky,,,layers,rings,"one Ring<NN>Map / Ring<NN>SizeSharpness entry of the stage ini, a sprite of the lens flare"
+Sky,,,layerCount,ringCount,number of flare rings
+Sky,,,AddLayer,AddRing,gets the Ring<NN> keys
+Sky,,,SetBase,SetGlow,gets the keys GlowMap and GlowSize
+Sky,,,hasBase,hasGlow,1 after SetGlow
+Sky,,,base,glow,the picture of the key GlowMap
+Sky,,,scale,glowSize,"the key GlowSize, the size of the glow picture"
+TexScroller,,,scaleU,scale1,belongs to texture layer 1; both layers scroll along v
+TexScroller,,,scaleV,scale2,belongs to texture layer 2; both layers scroll along v
+TexScroller,,,speedU,speed1,belongs to texture layer 1; both layers scroll along v
+TexScroller,,,speedV,speed2,belongs to texture layer 2; both layers scroll along v
+TexScroller,,,offsetU,offset1,belongs to texture layer 1; both layers scroll along v
+TexScroller,,,offsetV,offset2,belongs to texture layer 2; both layers scroll along v
+TexScroller,,,scrollU,scroll1,belongs to texture layer 1; both layers scroll along v
+TexScroller,,,scrollV,scroll2,belongs to texture layer 2; both layers scroll along v
+SplitGate,,,radius2,radiusSquared,AddSplit: rad * rad; compared with a squared distance
+Stage,,,NearSphere,AnimalWithin,tests the distance to animalPosition
+Stage,,,CollectNearPoint,CollectNearSphere,takes a SceneSphere and tests sphere against sphere
+Stage,,,CollectHandles,CollectRoots,adds the cell's nodes and the sign bodies to DrawContext::roots
+Stage,,,SyncElements,ResetSignsAndAnimal,puts every sign back and calls ResetAnimal
+Stage,,,StepElements,StepSigns,calls StageSign::Step for every sign
+StageSign,,,Sync,Reset,puts the body back to its place and clears active and time
+Stage,,,Load,LoadAnimal,"reads the animal paths and models/animal_run.bmf, nothing else"
+Stage,,,Reset,ResetAnimal,clears the animal's state only
+DrawContext,,,solids,bakedNodes,type-1 nodes with flag 4 (baked meshes)
+DrawContext,,,normals,otherNodes,every visible node that is not baked; no normal vectors
+RaceMode,,,AllFinished,AllLoaded,"tests Player::state 5: loaded, waiting for the start"
+RaceMode,,,SendGrid,AssignStartSlots,assigns startSlot; SingleRace sends nothing
+RaceMode,,,RallySummary,RecordComparison,shows the split times of this run against the stage record
+RaceMode,,,NameMenu,SaveReplayMenu,saves the replay in a slot under a typed name
+RaceMode,,,BuildHud,BuildOptionRects,"builds the hit rectangles of the options menu (four volumes, back, arrows)"
+RaceMode,,,held,replaying,PlaceAtStart gets it as `demo`: the cars play their recordings and take no input
+RaceMode,,,m_stageTimes,m_splitTimes,the times from split to split
+RaceMode,,,m_recordStageTimes,m_recordSplitTimes,the same of the record
+RaceMode,,,m_stageDeltas,m_splitDeltas,their differences
+NetRace,,,DrawEntry,DrawPingIcon,draws one cell of pingindicators.tga
+NetRace,,,lastSentStage,lastSentSplit,Player::splitsPassed at the last MsgSplit
+RaceSession,,,PickBestPlayer,FollowLastPlayer,takes the remote player with the fewest splits passed
+RaceSession,,,UpdateViewport,FollowPlayer,sets the camera's target to the player m_followed; no viewport
+RecordTable,,,GetRecordSkip3,GetStageRecord,the record of a stage; the 3 skipped lists are the rally totals
+ViewManager,,,SetInCarCamera,SetHoodCamera,"sets presets[6], the hood view, from Car::hoodLoc"
+NetSession,,,m_lobbied,m_networkStart,"set by the command line (host, connect) and by a DirectPlay lobby; Start needs it"
+NetSession,,,IsLobbied,IsNetworkStart,1: RunGameFlow goes straight into the network game
+LobbyScreen,,,BuildRects,DrawBoxes,draws the two box pictures and builds no rectangle
+LobbyScreen,,,Layout,BuildRects,"builds the hit rectangles, as BuildRects of the other screens"
+MenuScreen,,,DrawCellA,DrawLeftArrow,draws the left arrow cell
+MenuScreen,,,DrawCellB,DrawRightArrow,draws the right arrow cell
+ReplayMenu,,,DrawField,DrawReplayDetails,draws all details of the selected replay
+SlotMenu,,,DrawField,DrawSlotDetails,draws all details of the selected slot
+LoadGameMenu,,,DrawField,DrawSlotDetails,draws all details of the selected slot
+SlotRecord,,,kind,playerCount,SaveGame::FillHeader stores m_localPlayers.size(); more than 1 is printed as a number
+SlotRecord,,,text,playerName,SaveGame::FillHeader copies the name of the local player
+SaveBody,,,level,difficulty,LoadRelay copies it to g_options.difficulty
+RallyInfo,,,recordTopSpeed,recordName,gets the name of the record's holder
+TrackSelectMenu,,,GetRecordTopSpeed,GetRecordName,returns RallyInfo::recordName
+TrackSelectMenu,,,textScale,titlePosition,"32 * sx, 16 * sy: the place of the title, as CarSelectMenu::titlePosition"
+TrackSelectMenu,,,selection,unk40,"set to -1, never read: the member unk40 of the sibling menus, no selection"
+GraphicsMenu,,,values188,unusedDetailTexts,"gets the texts 4, 5, 6 and is never drawn"
+Game,,,UnlockCarsForRank,UnlockArcadeCars,RaceLoop calls it in arcade games; sets arcadeExpert
+Game,,,UnlockCarsForRankEach,UnlockChampionshipCars,RaceLoop calls it in the championship outside arcade; sets expert
+Game,,,DrawVideo,DrawBackground,draws Game::background (ImageMainMenu.tga); RenderVideo draws the video
+LoadScreen,,,scale,alphaScale,alpha of the front picture = t * it + alphaOffset
+LoadScreen,,,offset,alphaOffset,see alphaScale
+LoadScreen,,,SetScale,SetAlphaScale,setter of alphaScale
+LoadScreen,,,SetOffset,SetAlphaOffset,setter of alphaOffset
+ControllerInput,,,CreateEffects,CollectEffectTypes,enumerates the effect types of every device; makes no effect
+ControllerInput,,,DigitalSteering,SetDigitalSteering,sets the left and right switches from the axis
+SoundSource,,,rolloff,volumeScale,volume / 127
+SoundSource,,,state,request,"1 = start, 2 = stop asked for; Update carries it out and clears it"
+ModelCacheState,,,Release,AddObject,adds every chunk of the object's meshes to the cache
+ModelCacheState,,,Reload,Upload,"makes the vertex and index buffers of the entries and empties the list, as TextureCacheState::Upload"
+DeformVertex,,,dirty,upToDate,1 = nothing to do: Refresh works on the entries that are 0 and sets 1
+DeformList,,,dirty,upToDate,1 = nothing to do: Refresh works on the entries that are 0 and sets 1
+Tri3,,,EdgeDist,SegmentHit,returns the fraction at which a segment passes through the triangle
+Texture,,,unk18,width,bbdx8.dll 1.01 stores the width; RenderToTexture tests it for 0
+Texture,,,unk1c,height,bbdx8.dll 1.01 stores the height; RenderToTexture tests it for 0
+Texture,,,unk20,deviceRecord,bbdx8.dll 1.01 stores its own record of the texture
+ReflectionVertex,,,"u, v","u2, v2","0x24, 0x28 of SceneVertex: the second texture"
