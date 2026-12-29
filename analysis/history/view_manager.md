@@ -300,3 +300,7 @@ d's length and one load in the chase block change too; both are ties of the symb
 ## 2026-12-28 (audit of the replaced tags)
 
 0x456b10: the block round the first transform and the operand locals of the second cross product are gone, and in the function that fills look and eye `look = &body->position.x` is replaced by the operand itself; exact. The locals of the first cross (2 bytes) and of the transforms of views 6, 7 and 8 (13 bytes too many each) are tagged.
+
+## 2026-12-29
+
+0x456b10: `previousPosition = position;` is exact now (it was by component, tagged with 2 differing bytes). The tag was out of date after other changes in the function.

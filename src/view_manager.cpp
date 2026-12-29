@@ -247,10 +247,7 @@ void ViewManager::UpdatePose(float dt)
     float* matrix = local.m;
     frameTime = dt;
     float* pos = &position.x;
-    // fakematch: 2026-12-28 (untagged until now): by component; `previousPosition = position;` gives 2 differing bytes.
-    previousPosition.x = pos[0];
-    previousPosition.y = pos[1];
-    previousPosition.z = pos[2];
+    previousPosition = position;
     previous = local;
     if (reset) {
         hasPrevious = 0;
