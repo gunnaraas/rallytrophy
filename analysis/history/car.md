@@ -310,3 +310,18 @@ differ: instruction 549 (`lea eax,[ecx+edi]`, the append of `dir += "/"`) and 34
   `dir += "/"`. With AddText kept, 196,000 sampled combinations replayed: none keeps the decisions.
 - AddText with the local `slash` puts 549 right but costs an inline decision later: 11 bytes at best (2961 to 3034) in 56 combinations.
 - An empty constructor of RawVec3 (21 more sites) allows other combinations; the 44 compiled leave 6 bytes at best, always with 549.
+
+2026-12-29, one half of it found. All numbers are for the lead (header rule and plain body), not for the source in src.
+- One counter hands out numbers in blocks of 32 to all symbol classes. At 549 the length of "/" has number 3831 and must reach 4096. The first shared-expression temporary
+  has number 5504, and 2780 changes when its block moves up.
+- `static inline int IsNamed(..) { return stricmp(name, other); }` with `!IsNamed(..)` in the 40 callers leaves the size and the 4 bytes as they are, but the first
+  temporary drops to 5216. So 2780 has 288 numbers of room, not 16. The other functions of car.cpp stay exact; the whole tree was not compiled with it. The helper is
+  ours, so the only evidence for `int` is this result. `int` with `!stricmp` gives 5312, `bool` with `== 0` changes nothing; `== 0` at the caller, a forced helper
+  or none at all lose inline decisions.
+- As a test only: with it, 176 or 208 extra assigned locals at the top and the caller's size held at 13892, no instruction differs. Without it no count did that.
+- Still missing: about 150 to 290 more symbols of the function's own before the first append, at a caller size that may move by -8 to +46 nodes only.
+- Not the source of them: the SoundSlot members (no change of the numbers, 200 nodes more), an empty RawVec3 constructor (42 symbols for 231 nodes), constructors of
+  Vec3 and Vec2 (they give their number back), other spellings of the statements (3 to 6 nodes per symbol; estimated under 100 symbols in total).
+- The 1.00 constructor (0x4583b0) read against this one: nothing in it supplies the missing symbols. Up to the first append it has the same member constructors, no value that
+  is computed there and unused here, and no setter out of line. It does show an order, since stores do not cross the log calls: `hoodCrash` and `trunkCrash` are cleared
+  after the log "hood/trunk settings", `glow`, `lightTex` and `glowMaterial` after "reset collisionlist". Same 4 bytes; in the lead patch now, with the `int` helper.
