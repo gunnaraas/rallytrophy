@@ -18,3 +18,8 @@ Moved from the source on 2026-12-25 (iteration 361); remaining replaced lines (h
 static __forceinline int RoundF(float v)
 static __forceinline void SetControl(float& field, float value)
 ```
+
+## 2026-12-28 (fakematch tags replaced)
+
+Push 0x4013c0: Car::SetThrottle, Car::SetHandbrake, Car::SetSteering and Drivetrain::SetClutch instead of SetControl on the members; SetControl is left for shiftProgress, which has no setter in include/car.h
+(plain assignment 11 bytes; with a setter exact).

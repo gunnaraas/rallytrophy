@@ -124,3 +124,8 @@ Moved from the source on 2026-12-25 (iteration 361); plainer spellings with the 
     direction->y = ss.y;
     direction->z = ss.z;
 ```
+
+## 2026-12-28 (fakematch tags replaced)
+
+ContactList: `ss.Clear()` and `ss *= 1.0f / ss.Length()` (tag gone), `dp = dv.Dot(t->n)` in both. Cause: `ss.x = ss.y = ss.z = 0` names the fields directly and gives them low numbers; through
+the inline member they are numbered late. Contact with the same form is 9 bytes off (about 57 numbers too few in front); its spelling stays, with the cause in the tag.

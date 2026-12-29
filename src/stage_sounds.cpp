@@ -7,6 +7,8 @@
 #include "stage_base.h"
 #include <stddef.h>
 #include "stage_sounds.h"
+#include "x87_cross.h"
+#include "x87_xform.h"
 #include <string>
 #include "stage_sound_loader.h"
 #include "sound.h"
@@ -225,14 +227,10 @@ static char Event1File[] = "Event1File";
 static char Event1Volume[] = "Event1Volume";
 static char Event1Delay[] = "Event1Delay";
 
-// LEAD (2026-12-25, iteration 355): V2 has the layout of the Vec2. LoadSounds is exact with it when Vec2 has this operator= and operator*=, but with a user operator=
-// SlotMenu::Frame (3334 of 3386 bytes) and LobbyScreen::Draw (4927 of 5003) are not; without operator= LoadSounds has 3347 of 3209 bytes. SurfSlot as the SampleHolder: 3178.
-struct V2 { float a, b; V2& operator=(const V2& o) { a = o.a; b = o.b; return *this; } void operator*=(const float& f) { a *= f; b *= f; } };
-
 // One surface sound (0x2c bytes).
 struct SurfSlot {
     Sample* sample;
-    V2 pitchRange, pitchMinMax, volRange, volMinMax, atten;
+    Vec2 pitchRange, pitchMinMax, volRange, volMinMax, atten;
 };
 
 static inline int RoundF(float v)
@@ -248,11 +246,11 @@ static inline int RoundF(float v)
     if (fx.length() > 1) {                                                          \
         SET.sample = g_soundSystem->LoadSample((base + fx).c_str());           \
     }                                                                               \
-    SET.pitchRange = *(V2*)&cfg.GetVector2(KIND "PitchRange");                      \
-    SET.pitchMinMax = *(V2*)&cfg.GetVector2(KIND "PitchMinMax");                    \
-    SET.volRange = *(V2*)&cfg.GetVector2(KIND "VolumeRange");                       \
-    SET.volMinMax = *(V2*)&cfg.GetVector2(KIND "VolumeMinMax");                     \
-    SET.atten = *(V2*)&cfg.GetVector2(KIND "Attenuation");                          \
+    CopyVector(SET.pitchRange, cfg.GetVector2(KIND "PitchRange"));                      \
+    CopyVector(SET.pitchMinMax, cfg.GetVector2(KIND "PitchMinMax"));                    \
+    CopyVector(SET.volRange, cfg.GetVector2(KIND "VolumeRange"));                       \
+    CopyVector(SET.volMinMax, cfg.GetVector2(KIND "VolumeMinMax"));                     \
+    CopyVector(SET.atten, cfg.GetVector2(KIND "Attenuation"));                          \
     SET.pitchRange *= 0.2777778f; \
     SET.volRange *= 0.2777778f;
 
@@ -268,83 +266,7 @@ void Stage::AddStart(PlaceObj* o)
     starts[n] = o->position;
 }
 
-// point * rotation rows (stride 16) + trans into result, a hand-written x87 block in the original
-inline void PlaceTransform(const float* point, const float* matrix, float* result, const float* trans)
-{
-    __asm mov ecx, point
-    __asm mov edx, matrix
-    __asm mov eax, result
-    __asm mov ebx, trans
-    __asm fld dword ptr [ecx]
-    __asm fmul dword ptr [edx]
-    __asm fld dword ptr [ecx]
-    __asm fmul dword ptr [edx+4]
-    __asm fld dword ptr [ecx]
-    __asm fmul dword ptr [edx+8]
-    __asm fld dword ptr [ecx+4]
-    __asm fmul dword ptr [edx+16]
-    __asm fld dword ptr [ecx+4]
-    __asm fmul dword ptr [edx+20]
-    __asm fld dword ptr [ecx+4]
-    __asm fmul dword ptr [edx+24]
-    __asm fxch st(2)
-    __asm faddp st(5), st
-    __asm faddp st(3), st
-    __asm faddp st(1), st
-    __asm fld dword ptr [ecx+8]
-    __asm fmul dword ptr [edx+32]
-    __asm fld dword ptr [ecx+8]
-    __asm fmul dword ptr [edx+36]
-    __asm fld dword ptr [ecx+8]
-    __asm fmul dword ptr [edx+40]
-    __asm fxch st(2)
-    __asm faddp st(5), st
-    __asm faddp st(3), st
-    __asm faddp st(1), st
-    __asm fxch st(2)
-    __asm fadd dword ptr [ebx]
-    __asm fxch st(1)
-    __asm fadd dword ptr [ebx+4]
-    __asm fxch st(2)
-    __asm fadd dword ptr [ebx+8]
-    __asm fxch st(1)
-    __asm fstp dword ptr [eax]
-    __asm fstp dword ptr [eax+8]
-    __asm fstp dword ptr [eax+4]
-}
-
-// cresult = ca x cb.
-// asm-kept: the original's hand-written x87 block: six products, then fxch st(2); fsubp st(5); fsubp st(3); fsubp st(1), the same instructions at 57 places
-// of the binary, and no fsubp st(5) anywhere else in it. VC6 compiles the plain C++ differences one at a time (fsubp st(1) only; control compile 2026-12-24, iteration 344).
-inline void PlaceCross(const float* ca, const float* cb, float* cresult)
-{
-    __asm mov ecx, ca
-    __asm mov edx, cb
-    __asm mov eax, cresult
-    __asm fld dword ptr [ecx+4]
-    __asm fmul dword ptr [edx+8]
-    __asm fld dword ptr [ecx+8]
-    __asm fmul dword ptr [edx]
-    __asm fld dword ptr [ecx]
-    __asm fmul dword ptr [edx+4]
-    __asm fld dword ptr [ecx+8]
-    __asm fmul dword ptr [edx+4]
-    __asm fld dword ptr [ecx]
-    __asm fmul dword ptr [edx+8]
-    __asm fld dword ptr [ecx+4]
-    __asm fmul dword ptr [edx]
-    __asm fxch st(2)
-    __asm fsubp st(5), st
-    __asm fsubp st(3), st
-    __asm fsubp st(1), st
-    __asm fxch st(2)
-    __asm fstp dword ptr [eax]
-    __asm fstp dword ptr [eax+4]
-    __asm fstp dword ptr [eax+8]
-}
-
 // FUNCTION: RALLYTROPHY 0x4150b0
-// pd is declared after the scale; `double inv = 1.0f / len; rec->dir *= (float)inv;` places the store one gap later.
 // History: analysis/history/stage_sounds.md
 void Stage::AddSplit(PlaceObj* o)
 {
@@ -352,38 +274,23 @@ void Stage::AddSplit(PlaceObj* o)
         return;
     const char* t = o->name.c_str();
     int n = t[6] * 10 + t[7] - 0x210;
-    PlaceRec* rec = &splits[n];
-        Vec3 ext;
+    Vec3 ext;
     ext.z = 0.0f;
     ext.y = 0.0f;
-    // fakematch: 2026-12-25 (iteration 361, untagged until now): dst, pt1, pm, pt and pe are read once each, for the order of the asm operands; without them 24 bytes differ.
-    float* dst = &rec->start.x;
+    PlaceRec* rec = &splits[n];
     ext.x = o->boundsMin.x;
-    float* pt1 = &o->position.x;
-    PlaceTransform(&ext.x, o->matrix, dst, pt1);
+    X87XformT(&rec->start.x, &ext.x, o->matrix, &o->position.x);
     rec->start.y = o->position.y;
     ext.x = o->boundsMax.x;
-    float* pm = o->matrix;
-    float* pt = &o->position.x;
-    float* pe = &ext.x;
-    PlaceTransform(pe, pm, &rec->end.x, pt);
+    X87XformT(&rec->end.x, &ext.x, o->matrix, &o->position.x);
     rec->end.y = o->position.y;
     rec->pos = o->position;
     rec->dir = rec->end;
     rec->dir -= rec->start;
-    float len = rec->dir.Length();
-    rec->length = len;
-    // fakematch: 2026-12-25 (iteration 361, untagged until now): a double cast back to float; `rec->dir *= 1.0f / len` gives 14 differing bytes.
-    double inv = 1.0f / len;
-    rec->dir *= (float)inv;
-    Vec3 up;
-    // fakematch: 2026-12-25 (iteration 361, untagged until now): pd and pu likewise; without them 43 bytes differ.
-    float* pd = &rec->dir.x;
-    float* pu = &up.x;
-    up.x = 0.0f;
-    up.y = 1.0f;
-    up.z = 0.0f;
-    PlaceCross(pd, pu, &rec->side.x);
+    rec->length = rec->dir.Length();
+    rec->dir *= 1.0f / rec->length;
+    Vec3 up(0.0f, 1.0f, 0.0f);
+    X87Cross(&rec->side.x, &rec->dir.x, &up.x);
     float rad = ext.Length() * 1.1f;
     rec->radius = rad;
     rec->radius2 = rad * rad;
@@ -393,8 +300,7 @@ void Stage::AddSplit(PlaceObj* o)
 }
 
 // FUNCTION: RALLYTROPHY 0x415370
-// Surface sets are five SurfSlot[16] member arrays indexed `roll[k]`; scales use an inline V2::operator*=(const
-// float&).
+// Surface sets are five SurfSlot[16] member arrays indexed `roll[k]`; the ranges are scaled with Vec2::operator*=.
 // History: analysis/history/unk_415370.md
 void Stage::LoadSounds()
 {
@@ -434,8 +340,8 @@ void Stage::LoadSounds()
             AmbientSound* e = &ambient[i];
             e->eventSample = smp;
             e->SetSample(smp);
-            *(V2*)&e->minTime = *(V2*)&cfg.GetVector2(Event1Delay);
-            *(V2*)&e->minVol = *(V2*)&cfg.GetVector2(Event1Volume);
+            CopyVector(*(Vec2*)&e->minTime, cfg.GetVector2(Event1Delay));
+            CopyVector(*(Vec2*)&e->minVol, cfg.GetVector2(Event1Volume));
             // A division, as in CarEmitterC::SpawnOne, which reads the same constant 0x4e13ec.
             float rt = (float)(rand() & 0x7fff) / (float)RAND_MAX;
             rt = rt * e->maxTime;

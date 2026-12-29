@@ -14,19 +14,14 @@ public:
 // The texture loader behind Stage+0xd4 (another module).
 class TextureCacheState; // include/texture_cache.h
 
-// The five layer parameters from the stage ini (sprite scale, alpha exponent, view offset gain, screen parallax,
-// rotation gain), indexable like the material colours (SpriteColor): AddLayer's stores through operator float*
-// keep their source order and the layerCount reload after them.
-struct SkyParams {
-    enum { Scale, AlphaExponent, OffsetGain, Parallax, RotationGain };
-    operator float*() { return v; }
-    float v[5];
-};
-
-// One cloud layer: a Material plus its parameters.
+// One cloud layer: a Material plus the five parameters from the stage ini (sprite scale, alpha exponent, view offset gain, screen
+// parallax, rotation gain).
 class SkyLayer : public Sprite {
 public:
-    SkyParams params;                  // 0xd4
+    enum { Scale, AlphaExponent, OffsetGain, Parallax, RotationGain };
+    // fakematch: 2026-12-28: the setter is ours, for Sky::AddLayer; plain `layer.params[Scale] = p0` and so on give 213 bytes there instead of 219.
+    void SetParam(int i, float value) { params[i] = value; }
+    float params[5];                   // 0xd4
 };
 
 class Sky {

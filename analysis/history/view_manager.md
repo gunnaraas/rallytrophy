@@ -276,3 +276,10 @@ Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the 
     G1_Set(smoothLook, look - *pos);
     G1_Set(smoothEye, eye - *pos);
 ```
+
+## 2026-12-28 (fakematch tags replaced)
+
+UpdatePose 0x456b10: whole-vector statements for the field copies (eye, position, the box centre, `c = d; c *= 0.5f`, e, rows.Row(1), worldUp and f as Vec3), `n *= 1.0f / n.Length()`
+instead of G2_NormLen, `local.Row(0) *= 1.0f / local.Row(0).Length()` in view 6; G2_UnitDir takes the length into a local instead of an assignment inside the product (tag gone).
+Several of these are exact only together (single ones 2 bytes off). Left: G2_NormalizeZXY (112 bytes), d and previousPosition by field (6 and 25 bytes),
+GetInCarLookAt / SetPoint in the constructor.

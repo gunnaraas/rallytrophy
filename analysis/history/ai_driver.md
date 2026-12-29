@@ -648,3 +648,12 @@ Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the 
     Car* car = player->car;
     car->SetSteering(value);
 ```
+
+## 2026-12-28 (fakematch tags replaced)
+
+UpdatePathTarget 0x49c130: `result = -n.Dot(forward)`, `Q *= 1.0f / Q.Length(); unk30 = -n.Dot(Q);` instead of the sums written out and
+`Q[0] *= (iq = 1.0f / Q.Length()); Q[1] *= iq; Q[2] *= iq;` (tag gone). Cause: a dot product spelled with the fields names them directly, which numbers them early
+and turns the order of the squares in the next Length(). Left: LengthXZYGrouped (n.Length() alone 32 bytes, nearest.Length() 92) and the parentheses at
+trackHalfWidth (14 bytes).
+UpdateLookAheadTarget 0x49d970: `PlayerCar(player)` is `player->GetCar()` (race.h; tag gone); LenZXY(dir) is dir.Length() at its four sites, LenZXY stays for dir2 (4 bytes).
+Tried without success: loop test without the cast, `* dir.Length()` for the double, a Lerp helper for the half widths and offsets.

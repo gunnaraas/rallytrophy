@@ -13,12 +13,7 @@ typedef char SceneNodeSizeCheck[sizeof(SceneNode) == 0x124 ? 1 : -1];
 
 extern int g_drawStamp;  // 0x502470
 
-// Both work on a sub-object through its address, as the constructor's stores show (offsets of `position`, the matrices and the bounds alias).
-static inline void SetZero(Vec3& v)
-{
-    v.x = v.y = v.z = 0;
-}
-
+// Works on the sub-object through its address, as the constructor's stores show.
 static inline void ClearValid(SceneBounds& bounds) // bits 0 and 1: sphere and box are known
 {
     bounds.flags &= ~3;
@@ -37,15 +32,15 @@ SceneNode::SceneNode()
     next = previous = 0;
     firstChild = parent = 0;
     lastChild = 0;
-    SetZero(position);
+    position.Clear();
     local.SetIdentity();
     world.SetIdentity();
-    SetZero(ownBounds.center);
+    ownBounds.center.Clear();
     ownBounds.radius = 0;
     ownBounds.originRadius = 0;
     ClearValid(ownBounds);
-    SetZero(ownBounds.min);
-    SetZero(ownBounds.max);
+    ownBounds.min.Clear();
+    ownBounds.max.Clear();
 }
 
 // FUNCTION: RALLYTROPHY 0x4b29c0

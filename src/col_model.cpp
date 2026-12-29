@@ -6,8 +6,8 @@
 #include <stdexcept>
 #include <string.h>
 #include "mesh_model.h"
-#include "sprite_list.h"
 #include "x87_cross.h"
+#include "sprite_list.h"
 // Collision model built from an axis-aligned box (0x41a890).
 #include "col_model_octahedron.h"
 
@@ -187,9 +187,7 @@ ColModel::ColModel(MeshModel* mesh, int)
             tr->n.y = 1.0f;
             tr->n.z = 0;
         } else {
-            // fakematch: 2026-12-25 (iteration 361, untagged until now): the pointer is read once; &tris[i].n.x as the argument gives 33 differing bytes.
-            float* n = &tris[i].n.x;
-            X87Cross(n, &((const Vec3&)(*pb - *pa)).x, &((const Vec3&)(*pc - *pa)).x);
+            CrossInto(*pb - *pa, *pc - *pa, tris[i].n);
             // The normal is scaled by element: one inline site less than operator*=, which the real std::string of the
             // throw above needs.
             float k = 1.0f / (float)sqrt(tris[i].n.z * tris[i].n.z + tris[i].n.y * tris[i].n.y + tris[i].n.x * tris[i].n.x);
@@ -232,11 +230,11 @@ ColModel::ColModel(MeshModel* mesh, int)
 }
 
 
-// `X87Cross(n, &(p1 - p0).x, &(p2 - p0).x)`: the right argument runs first and lives across the second operator call
+// `CrossInto(p1 - p0, p2 - p0, tris[i].n)`: the right argument runs first and lives across the second operator call
 // (state 8 at the e2 slot), the left one has no state.
 // FUNCTION: RALLYTROPHY 0x41a890
 // SYMBOL: ??0ColModel@@QAE@PAUMeshModel@@HH@Z
-// Why it matches: after the SetTriple call every access goes through tris[i] (not t), so t dies and VC6 reuses esi for the n pointer; the SetTriple args read tris[i].v[k]; p1 is declared before p0 (load order); e2 is declared before p1 and the Sub temporaries sit in a {} block (e1 destructor state ends before the normalisation); this puts e2/e1 in the original frame slots.
+// Why it matches: after the SetTriple call every access goes through tris[i] (not t), so t dies and VC6 reuses esi for the address of n; the SetTriple args read tris[i].v[k]; p1 is declared before p0 (load order); e2 is declared before p1 and the Sub temporaries sit in a {} block (e1 destructor state ends before the normalisation); this puts e2/e1 in the original frame slots.
 // History: analysis/history/unk_41a890.md
 ColModel::ColModel(MeshModel* mesh, int a, int b)
 {
@@ -414,9 +412,7 @@ ColModel::ColModel(MeshModel* mesh, int a, int b)
         Vec3& p1 = t->v[1]->position;
         Vec3& p0 = t->v[0]->position;
         Vec3& p2 = t->v[2]->position;
-        // fakematch: 2026-12-25 (iteration 361, untagged until now): the pointer is read once; &tris[i].n.x as the argument gives 33 differing bytes.
-        float* n = &tris[i].n.x;
-        X87Cross(n, &((const Vec3&)(p1 - p0)).x, &((const Vec3&)(p2 - p0)).x);
+        CrossInto(p1 - p0, p2 - p0, tris[i].n);
         Vec3& m = tris[i].n;
         m *= 1.0f / m.Length();
         tris[i].d = PlaneD(tris[i].v[0]->position, tris[i].n);
@@ -491,36 +487,6 @@ inline void ColTransform(float* result, const float* point, const float* matrix)
     __asm fstp dword ptr [eax+4]
 }
 
-// cresult = ca x cb.
-// asm-kept: the original's hand-written x87 block: six products, then fxch st(2); fsubp st(5); fsubp st(3); fsubp st(1), the same instructions at 57 places
-// of the binary, and no fsubp st(5) anywhere else in it. VC6 compiles the plain C++ differences one at a time (fsubp st(1) only; control compile 2026-12-24, iteration 344).
-inline void ColCross(const float* ca, const float* cb, float* cresult)
-{
-    __asm mov ecx, ca
-    __asm mov edx, cb
-    __asm mov eax, cresult
-    __asm fld dword ptr [ecx+4]
-    __asm fmul dword ptr [edx+8]
-    __asm fld dword ptr [ecx+8]
-    __asm fmul dword ptr [edx]
-    __asm fld dword ptr [ecx]
-    __asm fmul dword ptr [edx+4]
-    __asm fld dword ptr [ecx+8]
-    __asm fmul dword ptr [edx+4]
-    __asm fld dword ptr [ecx]
-    __asm fmul dword ptr [edx+8]
-    __asm fld dword ptr [ecx+4]
-    __asm fmul dword ptr [edx]
-    __asm fxch st(2)
-    __asm fsubp st(5), st
-    __asm fsubp st(3), st
-    __asm fsubp st(1), st
-    __asm fxch st(2)
-    __asm fstp dword ptr [eax]
-    __asm fstp dword ptr [eax+4]
-    __asm fstp dword ptr [eax+8]
-}
-
 // FUNCTION: RALLYTROPHY 0x41b270
 // Typed ColTri members (v, n, d, c); the sqrt result needs the named float `len`.
 // History: analysis/history/col_model.md
@@ -545,7 +511,7 @@ void ColModel::Transform(const SceneTransform& m, const Vec3& t)
         e1 -= v[0]->position;
         Vec3 e2 = v[2]->position;
         e2 -= v[0]->position;
-        ColCross(&e1.x, &e2.x, &tr->n.x);
+        CrossInto(e1, e2, tr->n);
         Vec3* q = &tr->n;
         {
             float c = q->z, b = q->y, a = q->x;

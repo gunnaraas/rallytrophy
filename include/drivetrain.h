@@ -26,6 +26,7 @@ public:
     int SelectGear();                              // 0x46b020
     float GetRpmFraction();                        // 0x46b1a0
     float GetShiftProgress();                      // 0x46b1d0
+    void SetClutch(float value) { clutch = value; }
     void SetThrottle(float throttle);              // 0x46b250
     void ShiftBy(int delta);                       // 0x46b280
     void ShiftTo(int gear);                        // 0x46b360

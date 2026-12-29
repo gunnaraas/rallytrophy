@@ -51,3 +51,9 @@ Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the 
 // ----
 PlaceTransform(&ext.x, pm1, dst, pt1)
 ```
+
+## 2026-12-28 (fakematch tags replaced)
+
+AddSplit 0x4150b0: X87XformT and X87Cross of the shared headers instead of PlaceTransform and PlaceCross; the pointers dst, pt1, pm, pt, pe, pd, pu and the double `inv` are gone
+(three tags). Causes: the parameter order (result first), `rec` declared behind ext, `rec->length = rec->dir.Length(); rec->dir *= 1.0f / rec->length;` without a local.
+LoadSounds 0x415370: SurfSlot's ranges are Vec2, copied with CopyVector and scaled with Vec2::operator*= (include/vec2.h), instead of the file's own struct V2 and casts to it.

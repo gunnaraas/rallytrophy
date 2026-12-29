@@ -37,7 +37,6 @@
 #include "tex_scroller.h"
 #include "water_animator.h"
 #include "snow_fall.h"
-#include "stage_water.h"
 // Race scene setup (0x4137c0). Map: analysis/range-409690.md.
 #include "sky.h"
 #include "car_sounds.h"
@@ -62,7 +61,6 @@
 #include "model_file.h"
 #include "light.h"
 #include "fpu_control.h"
-#include "race_scene.h"            // not needed here; without it LoadConfig is 6 bytes off (its symbol-count tie)
 #include "game_options.h"
 #include "stage_base.h"
 // The Stage module (0x40c280..0x411110) is one translation unit: its pieces (0x40c830.., 0x40eb80, 0x410380..0x4110c0) surround
@@ -96,7 +94,6 @@ static inline float SpanAt(const LoadSpan& phase, float t) { return t * phase.sp
 // Loading-bar update of one phase: `done / total` of the phase's span.
 
 // The scene-node subclasses of the stage models keep per-kind words behind the name (SceneNode ends at 0x124).
-static const int kTreeMinTriangles = 0x10;   // of ColModel::BuildTree, for the trees of the stage (the name is ours)
 static const float kCellMargin = 15.0f;   // 0x004e13b4
 
 // fakematch: 2026-12-25 (iteration 363, untagged until now): __forceinline: as plain inline 412 bytes of Stage::Stage differ.
@@ -549,7 +546,7 @@ Stage::Stage(int a, int b, int c, int d)
         ModelObject* o = colBlocks[n];
         ColHolder* m = new ColHolder(o, 0); // the cell/collision lists hold the model pointer itself
         m->Update();
-        m->model->BuildTree(kTreeMinTriangles);
+        m->model->BuildTree(16);
         colModels.push_back(m);
         StageCell* cell = Cell(&o->ownBounds.center.x);
         cell->colModels.push_back(m);
@@ -573,7 +570,7 @@ Stage::Stage(int a, int b, int c, int d)
             (p)->SetBaked(1);
             ColHolder* m = new ColHolder((ModelObject*)p, 0);
             m->Update();
-            m->model->BuildTree(kTreeMinTriangles);
+            m->model->BuildTree(16);
             if (m->model->valid == 0)
                 DebugLogStub("ERROR: collision mesh %s has degenerate triangles.", p->name.c_str());
             StageCell* cell = Cell(&p->ownBounds.center.x);
@@ -830,52 +827,6 @@ void Stage::FillCells()
 }
 // Stage object-grid build (0x40fcc0).
 
-// Hand-written x87 block (inline assembler in the original): c * 3x3 rows of m + t -> o.
-inline void XformT(float* o, const float* c, const float* m, const float* t)
-{
-    __asm {
-        mov ecx, c
-        mov edx, m
-        mov eax, o
-        mov ebx, t
-        fld dword ptr [ecx]
-        fmul dword ptr [edx]
-        fld dword ptr [ecx]
-        fmul dword ptr [edx+4]
-        fld dword ptr [ecx]
-        fmul dword ptr [edx+8]
-        fld dword ptr [ecx+4]
-        fmul dword ptr [edx+0x10]
-        fld dword ptr [ecx+4]
-        fmul dword ptr [edx+0x14]
-        fld dword ptr [ecx+4]
-        fmul dword ptr [edx+0x18]
-        fxch st(2)
-        faddp st(5), st
-        faddp st(3), st
-        faddp st(1), st
-        fld dword ptr [ecx+8]
-        fmul dword ptr [edx+0x20]
-        fld dword ptr [ecx+8]
-        fmul dword ptr [edx+0x24]
-        fld dword ptr [ecx+8]
-        fmul dword ptr [edx+0x28]
-        fxch st(2)
-        faddp st(5), st
-        faddp st(3), st
-        faddp st(1), st
-        fxch st(2)
-        fadd dword ptr [ebx]
-        fxch st(1)
-        fadd dword ptr [ebx+4]
-        fxch st(2)
-        fadd dword ptr [ebx+8]
-        fxch st(1)
-        fstp dword ptr [eax]
-        fstp dword ptr [eax+8]
-        fstp dword ptr [eax+4]
-    }
-}
 
 // FUNCTION: RALLYTROPHY 0x40fcc0
 // One counter for all four loops, SpanAt() as in Stage::Stage for the bar, and the two progress values that the 1.00 build still
@@ -899,13 +850,13 @@ void Stage::Build()
                 ((ModelObject*)o)->RebuildTriangleCache();
         }
         Vec3 p;
-        XformT(&p.x, &o->ownBounds.center.x, o->local.m, &o->position.x);
+        X87XformT(&p.x, &o->ownBounds.center.x, o->local.m, &o->position.x);
         StageCell* cell = Cell(&p.x);
         int attached = 0;
         if ((fl & 0x20) == 0 && o->type != 2 && !cell->nodes.empty()) {
             SceneNode* f = cell->nodes.front()->node;
             Vec3 d;
-            XformT(&d.x, &f->ownBounds.center.x, f->local.m, &f->position.x);
+            X87XformT(&d.x, &f->ownBounds.center.x, f->local.m, &f->position.x);
             d.x -= p.x;
             d.y -= p.y;
             d.z -= p.z;
@@ -1381,9 +1332,6 @@ extern char g_cpuFtcSplitKey[];          // "CPUFTCSplit0": digit at [11] [0x4f3
 // Float member copy of a config vector (as Copy3 in LoadCarIni); the CP macros copy as ints.
 // fakematch: 2026-12-25 (iteration 363, untagged until now): the helper is ours and used by LoadConfig only; four plain stores give 82 differing bytes, plain inline 1242.
 static __forceinline void Set4(float* d, float a, float b, float c, float e) { d[0] = a; d[1] = b; d[2] = c; d[3] = e; }
-// Member copies of config vectors.
-// fakematch: 2026-12-25 (iteration 363, untagged until now): ours and used by LoadConfig only; Vec2 has no operator= of its own, `forceRange[..] = cfg.GetVector2(..)` gives 8540 bytes instead of 8628.
-static inline void CopyVector(Vec2& d, const Vec2& s) { d.x = s.x; d.y = s.y; }
 
 // Road surfaces, by the letter and digit of their keys in the stage ini.
 enum StageSurface {
@@ -1401,7 +1349,7 @@ enum StageSurface {
 // mod 64 (0x10727f41), and the bucket order decides which of t.n / t.p of each AppS tail gets its register first. The original
 // sits on a tie: p first in "data/stagetimes" and buf but n first in ".ini". Three equal expansions with different results mean the
 //    original sat on the same tie, so no spelling of AppS can fix it: a form with a fixed order would treat all three alike.
-// So any change of the number of symbols in front can bring it back; this body is exact at first-literal residues 8, 31 and 36.
+// So any change of the number of symbols in front can bring it back; this body is exact at first-literal residues 24, 35 and 40.
 // History: analysis/history/unk_411170.md
 // All six gap products are the plain `v.x * gap * 1000.0f`. Which operand is loaded first follows from the inline budget: the
 // function has 7437 nodes with the plain products and needs 7455 to 7582.

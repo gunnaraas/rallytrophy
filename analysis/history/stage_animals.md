@@ -217,3 +217,7 @@ Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the 
             AnimalPath* r0 = &animalPaths[idx];
             if (r0->available == 0) goto tail;
 ```
+
+## 2026-12-28 (fakematch tags replaced)
+
+Stage::Reset 0x417430: `animalPosition.Clear()` (Vec3::Clear) instead of a file-local Clear(Vec3&).

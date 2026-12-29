@@ -285,12 +285,12 @@ static inline void SetSpline(Vec3Slot& s, float t)
 // is CSE'd, as the original does; free helpers do not. The assignment from Vec3 lets operator- results and members be
 // assigned (the derived class hides the base operator=). Only the grouped length of `nearest` and `n` in UpdatePathTarget
 // needs this class; UpdatePredictedTarget has sqrtf(n.SquaredLength()).
-// LEAD (2026-12-25, iteration 350): that form for n's d1 / d2 in UpdatePathTarget is 58 of 3877 bytes off: the sum is (x + y) + z there and (x + z) + y in the
-// original; for `nearest` 3871 bytes, Vec3::Length() 3869.
+// LEAD (2026-12-28): with sqrtf(SquaredLength()) for n's d1 / d2 58 of 3877 bytes differ (the sum is (x + y) + z there and (x + z) + y in the original), with
+// Vec3::Length() 32; for `nearest` 3871 bytes and 92 differing bytes.
 struct AiVec3 : Vec3 {
     AiVec3& operator=(const Vec3& o) { Vec3::operator=(o); return *this; }
     // The length summed (x + z) + y, as the original has it; VC6 re-associates an unparenthesised sum here.
-    // fakematch: 2026-12-25 (iteration 361, untagged until now): the class and the parenthesised sum are ours; with Vec3::Length() UpdatePathTarget is 3869 bytes instead of 3877.
+    // fakematch: 2026-12-25 (iteration 361, untagged until now): the class and the parenthesised sum are ours; with Vec3::Length() for n 32 bytes of UpdatePathTarget differ, for nearest 92.
     float LengthXZYGrouped() const { return (float)sqrt((x * x + z * z) + y * y); }
 };
 #define POS (&car->body->position)
@@ -481,7 +481,7 @@ float AIDriver::UpdatePathTarget()
     racingLinePoint.y = 0;
     n *= 1.0f / n.Length();
     // original keeps the n.y (= 0) term
-    float result = -(n.y * forward.y + n.z * forward.z + n.x * forward.x);
+    float result = -n.Dot(forward);
     racingLineOffset = pathOffset;
     racingLinePoint.x = n.x * racingLineOffset + pathPoint.x;
     racingLinePoint.z = n.z * racingLineOffset + pathPoint.z;
@@ -496,14 +496,8 @@ float AIDriver::UpdatePathTarget()
     
     if (n.Length() != 0.0f && racingLinePoint.Length() != 0.0f) {
         n *= 1.0f / n.Length();
-        // original recomputes |Q| here as (y*y + z*z) + x*x
-        // The scale in the spelling of Car::PhysicsStep 0x45bc20 and UpdatePredictedTarget (iq held for x).
-        float iq;
-        // fakematch: 2026-12-25 (iteration 361, untagged until now): the assignment inside the product keeps iq on the x87 stack; in a statement of its own 3871 bytes instead of 3877, with `Q *= 1.0f / Q.Length()` 3863.
-        Q[0] *= (iq = 1.0f / Q.Length());
-        Q[1] *= iq;
-        Q[2] *= iq;
-        unk30 = -(Q.y * n.y + Q.z * n.z + Q.x * n.x);
+        Q *= 1.0f / Q.Length();
+        unk30 = -n.Dot(Q);
     } else {
         unk30 = 0;
     }
@@ -723,13 +717,10 @@ float AIDriver::ProportionalSteer(float unused)
     return (skill[2] + tuning[3]) * (avoidSteer - steerOffset) * steerWander;
 }
 
-// UpdateLookAheadTarget's length in this code's term order ((z*z + x*x) + y*y, the original's loads and association at all
-// four of its sites). Called again at every use of a piece's length (t, f1, u2), VC6 forms one sqrt, stores it once and makes
-// the original's x87 copies of it; a named local gives neither.
-// fakematch: 2026-12-25 (iteration 361, untagged until now): the z, x, y order of the sum is for the bytes only; with Vec3::Length() UpdateLookAheadTarget is 2644 bytes instead of 2648.
+// The length of UpdateLookAheadTarget's second piece, summed (z*z + x*x) + y*y as in the original.
+// fakematch: 2026-12-25 (iteration 361, untagged until now): the order of the sum is for the bytes only; with Vec3::Length(), as for the first piece, 4 bytes
+// differ: dir2.y has a lower symbol number than x and z, and the sort key wraps between them (c2trace).
 static inline float LenZXY(const Vec3& v) { return (float)sqrt((v.z * v.z + v.x * v.x) + v.y * v.y); }
-// fakematch: 2026-12-25 (iteration 361, untagged until now): the accessor is ours; with player->car at the two reads 57 bytes differ (registers).
-static inline Car* PlayerCar(const Player* p) { return p->car; }
 
 // FUNCTION: RALLYTROPHY 0x49d970
 // The names of the locals fix the frame slots (tools/localslots.py): the unused one must be at the original's ebp-0x80.
@@ -831,8 +822,7 @@ float AIDriver::UpdateLookAheadTarget()
     }
     lookAheadSegment = seg;
     AiSegment* seg2 = path->At(index + 2);
-    // The piece's length as LenZXY(dir) at each use (one CSE, see the helper).
-    float t = (LenZXY(dir) - (acc - look)) / LenZXY(dir);
+    float t = (dir.Length() - (acc - look)) / dir.Length();
     if (t == 0.0f) {
         t = 0.0f;
     }
@@ -874,7 +864,7 @@ float AIDriver::UpdateLookAheadTarget()
         w[2] = next->offsetControl1; w[3] = next->endNode->offset;
         break;
     }
-    float f1 = g_aiPathStep / LenZXY(dir);
+    float f1 = g_aiPathStep / dir.Length();
     float len2 = LenZXY(dir2);
     float f2 = g_aiPathStep / len2;
     Vec3Slot* spline = &splineParams;        // the original keeps &unk134 in a register for the stores and the Spline calls
@@ -892,7 +882,7 @@ float AIDriver::UpdateLookAheadTarget()
         // pops a dead x87 variable at the first instruction that leaves no expression value on the stack, so the length is
         // popped before the f2 multiply.
         // fakematch: 2026-12-25 (iteration 361, untagged until now): the double and the separate `u2 *= f2` are for the bytes only; one statement gives 16 differing bytes, a float len 11.
-        double len = LenZXY(dir);
+        double len = dir.Length();
         float u2 = (u - 1.0f) * len;
         u2 *= f2;
         SetSpline(*spline, u2);
@@ -928,9 +918,9 @@ float AIDriver::UpdateLookAheadTarget()
     toTarget.y = 0;
     toTarget *= 1.0f / toTarget.Length();
     steerOffset = toTarget.y * forward.y + toTarget.z * forward.z + toTarget.x * forward.x;
-    toRacingLine = racingLinePoint - PlayerCar(player)->body->position;
+    toRacingLine = racingLinePoint - player->GetCar()->body->position;
     toRacingLine.y = 0;
-    toPathPoint = pathPoint - PlayerCar(player)->body->position;
+    toPathPoint = pathPoint - player->GetCar()->body->position;
     toPathPoint.y = 0;
     return 0.0f;
 }

@@ -338,9 +338,7 @@ int TriCollector::Contact(float r, Vec3* pos, Vec3* direction, Vec3* point, Vec3
         Vec3 dv(*pos);
         TVert* a = t->v[0];
         dv -= a->position;
-        float dp = dv.z * t->n.z;
-        dp = dv.y * t->n.y + dp;
-        dp = dv.x * t->n.x + dp;
+        float dp = dv.Dot(t->n);
         if (dp < 0.0f)
             continue;
         unsigned s_ = t->sel;
@@ -387,7 +385,8 @@ int TriCollector::Contact(float r, Vec3* pos, Vec3* direction, Vec3* point, Vec3
         n++;
     }
     if (n != 0) {
-        // fakematch: 2026-12-25 (iteration 361, untagged until now): the doubles, the float copy of the length and the second use of zv are for the bytes only; `s *= 1.0f / s.Length()` gives 1126 bytes instead of 1130.
+        // fakematch: 2026-12-25 (iteration 361, untagged until now): the doubles, the float copy of the length and the second use of zv are for the bytes only.
+        // `s.Clear()` above with `s *= 1.0f / s.Length()` here, as in ContactList, differs in 9 bytes: x is squared before y, because about 57 numbers too few are taken in front (c2trace).
         double zv = s.z, yv = s.y;
         float len;
         double l = yv * yv;
@@ -413,7 +412,7 @@ int TriCollector::ContactList(float r, Vec3* pos, Vec3* direction, Vec3* point, 
 {
     Vec3 ss;
     float rr = r * r;
-    ss.x = ss.y = ss.z = 0.0f;
+    ss.Clear();
     SceneSphere P;
     P.center = *pos;
     P.radius = r;
@@ -429,9 +428,7 @@ int TriCollector::ContactList(float r, Vec3* pos, Vec3* direction, Vec3* point, 
         Vec3 dv(*pos);
         TVert* a = t->v[0];
         dv -= a->position;
-        float dp = dv.z * t->n.z;
-        dp = dv.y * t->n.y + dp;
-        dp = dv.x * t->n.x + dp;
+        float dp = dv.Dot(t->n);
         if (dp < 0.0f)
             continue;
         Vec3* p1 = &t->v[1]->position;
@@ -460,17 +457,7 @@ int TriCollector::ContactList(float r, Vec3* pos, Vec3* direction, Vec3* point, 
         n++;
     }
     if (n != 0) {
-        // fakematch: 2026-12-25 (iteration 361, untagged until now): the doubles, the float copy of the length and the second use of zv are for the bytes only; `ss *= 1.0f / ss.Length()` gives 744 bytes instead of 748.
-        double zv = ss.z, yv = ss.y;
-        float len;
-        double l = yv * yv + zv * zv;
-        l = l + ss.x * ss.x;
-        zv = sqrt(l);
-        len = (float)zv;
-        double k = 1.0f / len;
-        ss.x = (float)k * ss.x;
-        ss.y = ss.y * k;
-        ss.z = ss.z * k;
+        ss *= 1.0f / ss.Length();
     }
     *direction = ss;
     return n;

@@ -90,16 +90,8 @@ void Sky::SetBase(const char* path, TextureCacheState* loader, float scale_)
     hasBase = 1;
 }
 
-// The render-state words of a sprite from +0x10 (unk10, unk14, unk18, ...).
-static inline int* SpriteStates(Sprite* s)
-{
-    return &s->unk10;
-}
-
 // original: FUN_00475b20
 // FUNCTION: RALLYTROPHY 0x475b20
-// The five parameters are an indexable SkyParams (operator float*): the pointer-derived store keeps source order
-// and the layerCount reload after it.
 // History: analysis/history/sky.md
 void Sky::AddLayer(const char* path, TextureCacheState* loader, float p0, float p1, float p2, float p3, float p4)
 {
@@ -125,13 +117,12 @@ void Sky::AddLayer(const char* path, TextureCacheState* loader, float p0, float 
     layer.materialSources = 0xf;
     layer.colorOp = 4;
     layer.alphaOp = 1;
-    // the word at 0x18 is srcBlend. `layer.srcBlend = 2;` (also through a Sprite& or a setter) lets the first parameter store go ahead: 35 bytes.
-    SpriteStates(&layer)[2] = 2; // unk18; fakematch: pins it ahead of the parameter stores (see above)
-    layer.params[SkyParams::Scale] = p0;
-    layer.params[SkyParams::AlphaExponent] = p1;
-    layer.params[SkyParams::OffsetGain] = p2;
-    layer.params[SkyParams::Parallax] = p3;
-    layer.params[SkyParams::RotationGain] = p4;
+    layer.srcBlend = 2;
+    layer.SetParam(SkyLayer::Scale, p0);
+    layer.SetParam(SkyLayer::AlphaExponent, p1);
+    layer.SetParam(SkyLayer::OffsetGain, p2);
+    layer.SetParam(SkyLayer::Parallax, p3);
+    layer.SetParam(SkyLayer::RotationGain, p4);
     layerCount++;
 }
 
@@ -187,29 +178,9 @@ void Sky::Render(RenderDevice* device, Camera* camera)
     device->DrawRect(quad, color, 1.0f, 1.0f);
 }
 
-// Scales v to unit length.
-// Sky::Update's normalisation of the projected sun position; through the reference the n.y product loads n.y first (`fld n.y; fmul inv`), as in the original
-// (inline, the n.y operands are swapped).
-static inline void Normalize(Vec3& v)
-{
-    // fakematch: 2026-12-25 (iteration 361, untagged until now): the z, x, y order of the sum and the two locals; `v *= 1.0f / sqrtf(v.SquaredLength())` gives 1419 bytes instead of 1441.
-    float len = sqrtf(v.z * v.z + v.x * v.x + v.y * v.y);
-    float inv = 1.0f / len;
-    v *= inv;
-}
-
-// The length for Sky::Update, in three locals: the
-// original loads z, y, x and sums (x*x + y*y) + z*z.
-// fakematch: 2026-12-25 (iteration 361, untagged until now): the three locals set the order of the loads; with Vec3::Length() Update is 1424 bytes instead of 1441.
-static inline float Length3(const Vec3& v)
-{
-    float c = v.z, b = v.y, a = v.x;
-    return (float)sqrt(a * a + b * b + c * c);
-}
-
 // FUNCTION: RALLYTROPHY 0x475eb0
 // Updates the sky for the camera and draws the lens flare sprites of the sun when the line of sight to it is free.
-// The length sum is Length3 with its result held in a local. v reused for the y half extent and (float)cos beside sinf are both needed; both are
+// v reused for the y half extent and (float)cos beside sinf are both needed; both are
 // tagged fakematch below.
 // History: analysis/history/sky.md
 void Sky::Update(RenderDevice* device, Camera* camera, DrawContext* world, float dt)
@@ -228,7 +199,7 @@ void Sky::Update(RenderDevice* device, Camera* camera, DrawContext* world, float
         return;
     }
     Vec3 n(clip.x, clip.y, clip.w);
-    Normalize(n);
+    n *= 1.0f / n.Length();
     device->ClipToScreen(&clip);
     int iw = device->m_width;
     float w = (float)iw;
@@ -238,13 +209,11 @@ void Sky::Update(RenderDevice* device, Camera* camera, DrawContext* world, float
     Vec2 corner;
     corner.x = clip.x - half.x;
     corner.y = clip.y - half.y;
-    float a = (float)fabs(n.z);
+    float a = fabsf(n.z);
     Vec3 q = camera->world.translation();
     Vec3 r = q + direction;
     Vec3 d = r - q;
-    // The length is a value of its own: the original divides by st(1) and pops it afterwards (fstp st(0)).
-    float length = Length3(r - q);
-    float sc = 150.0f / length;
+    float sc = 150.0f / (r - q).Length();
     r = q + sc * d;
     float hit = TraceRay(world, &q, &r);
     float t = 1.0f - hit;
@@ -278,14 +247,14 @@ void Sky::Update(RenderDevice* device, Camera* camera, DrawContext* world, float
     color.value = 0xffffffff;
     for (int i = last; i >= 0; i--) {
         SkyLayer* l = &layers[i];
-        float e = l->params[SkyParams::AlphaExponent];
+        float e = l->params[SkyLayer::AlphaExponent];
         float v = (float)pow(a, e) * t * 255.0f;
         int c = FloatToInt(v);
         color.a = color.b = color.g = color.r = (BYTE)c;
         if ((BYTE)c <= 2) {
             continue;
         }
-        float s = (g * l->params[SkyParams::OffsetGain] + 1.0f) * l->params[SkyParams::Scale] * 0.5f;
+        float s = (g * l->params[SkyLayer::OffsetGain] + 1.0f) * l->params[SkyLayer::Scale] * 0.5f;
         // tx stays on the x87 stack across cos/sin, so it is a double.
         // fakematch: 2026-12-25 (iteration 361, untagged until now): a double only for the bytes; as a float 403 bytes differ.
         double tx = s * prev;
@@ -293,9 +262,9 @@ void Sky::Update(RenderDevice* device, Camera* camera, DrawContext* world, float
         // the references that put it in the original's slot [ebp+0x10], with y at +0x14 and cs at -0x14.
         v = y * s;
         Vec2 P;
-        P.x = corner.x * l->params[SkyParams::Parallax] + half.x;
-        P.y = corner.y * l->params[SkyParams::Parallax] + half.y;
-        float ang = phase * l->params[SkyParams::RotationGain];
+        P.x = corner.x * l->params[SkyLayer::Parallax] + half.x;
+        P.y = corner.y * l->params[SkyLayer::Parallax] + half.y;
+        float ang = phase * l->params[SkyLayer::RotationGain];
         // fakematch: 2026-12-23 (iteration 329): (float)cos beside sinf (was cosf): one entry fewer in the scheduling window of the four quad
         // corners. cosf / sinf leaves 10 differing lines, (float)cos / (float)sin 14.
         float cs = (float)cos(ang);

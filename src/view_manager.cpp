@@ -357,9 +357,9 @@ inline void G2_UnitDir(float* row, const Vec3& from, const Vec3& to)
     row[1] = y;
     float z = row[2] - to.z;
     row[2] = z;
-    float inv;
-    // fakematch: 2026-12-25 (iteration 361, untagged until now): the assignment inside the product; in a statement of its own 6 bytes differ.
-    row[0] *= (inv = 1.0f / sqrtf(x * x + y * y + z * z));
+    float len = sqrtf(x * x + y * y + z * z);
+    float inv = 1.0f / len;
+    row[0] *= inv;
     row[1] *= inv;
     row[2] *= inv;
 }
@@ -404,10 +404,7 @@ void ViewManager::UpdatePose(float dt)
     if (zone) {
         // A stage camera zone: follow the car with the zone's own camera.
         CarBody* body = car->body;
-        RawVec3 local;
-        local.x = body->ownBounds.center.x;
-        local.y = body->ownBounds.center.y;
-        local.z = body->ownBounds.center.z;
+        Vec3 local(body->ownBounds.center);
         local.z = body->ownBounds.max.z * 0.75f + body->ownBounds.min.z * 0.25f;
         local.y = body->ownBounds.max.y * 0.8f + body->ownBounds.min.y * 0.2f;
         {
@@ -418,9 +415,7 @@ void ViewManager::UpdatePose(float dt)
             G2_TRANSFORM_ADD();
         }
 
-        eye.x = zone->position.x;
-        eye.y = zone->position.y;
-        eye.z = zone->position.z;
+        eye = zone->position;
         float zoneFov = zone->Fov();
         // Read after the look copy.
         fov = zoneFov;
@@ -442,9 +437,7 @@ void ViewManager::UpdatePose(float dt)
         }
         if (!zone->flag) {
             memcpy(matrix, zone->local.m, sizeof(zone->local.m));
-            pos[0] = zone->position.x;
-            pos[1] = zone->position.y;
-            pos[2] = zone->position.z;
+            position = zone->position;
             goto finish;
         }
     } else {
@@ -470,9 +463,8 @@ void ViewManager::UpdatePose(float dt)
             d.y -= p0.y;
             d.z -= p0.z;
             Vec3 c;
-            c.x = d.x * 0.5f;
-            c.y = d.y * 0.5f;
-            c.z = d.z * 0.5f;
+            c = d;
+            c *= 0.5f;
             c += p0;
             SceneSphere sph;
             sph.center = c;
@@ -517,9 +509,8 @@ void ViewManager::UpdatePose(float dt)
                 hit = p0;
                 hit += d * t;
                 hit.y = eye.y;
-                e.x = hit.x - p0.x;
-                e.y = hit.y - p0.y;
-                e.z = hit.z - p0.z;
+                e = hit;
+                e -= p0;
                 if (trace->Cast(0.1f, &p0, &e, 0, 0) < 0.999f) {
                     eye = p0;
                     eye += d * t;
@@ -547,23 +538,18 @@ void ViewManager::UpdatePose(float dt)
             n.x = n.x * 0.1f;
             n.y = 1.0f;
             n.z = n.z * 0.05f + 0.02f;
-            G2_NormLen(&n.x);
+            n *= 1.0f / n.Length();
             SceneTransform rows;
             // f is scoped to the cross that reads it: it then shares the [ebp-0x48] slot with the chase
             // block's c, view 7's q and the look-at's worldUp as in the original.
             {
-                float f[3];
-                f[0] = 0.0f;
-                f[1] = 0.0f;
-                f[2] = 1.0f;
-                const float* b = f;
+                Vec3 f(0.0f, 0.0f, 1.0f);
+                const float* b = &f.x;
                 const float* a = &n.x;
                 float* dst = &rows.m[0];
                 G2_CROSS();
             }
-            rows.m[4] = n.x;
-            rows.m[5] = n.y;
-            rows.m[6] = n.z;
+            rows.Row(1) = n;
             {
                 const float* b = &rows.m[4];
                 const float* a = &rows.m[0];
@@ -607,7 +593,7 @@ void ViewManager::UpdatePose(float dt)
             float dot = row2[0] * up[0] + row2[1] * up[1] + row2[2] * up[2];
             if ((float)fabs(dot) < 0.9f) {
                 G2_Cross(&body->local.m[4], row2, row0);
-                G2_Normalize(row0);
+                local.Row(0) *= 1.0f / local.Row(0).Length();
             } else if (dot < 0.0f) {
                 G2_Cross(&body->local.m[8], row2, row0);
             } else {
@@ -619,17 +605,12 @@ void ViewManager::UpdatePose(float dt)
     }
     // Look-at camera: right = up x forward, up = forward x right.
     {
-        pos[0] = eye.x;
-        pos[1] = eye.y;
-        pos[2] = eye.z;
+        position = eye;
         float* row0 = &local.m[0];
         float* row1 = &local.m[4];
         float* row2 = &local.m[8];
         // The forward row through G2_UnitDir (shared with view 6).
-        float worldUp[3];
-        worldUp[0] = 0.0f;
-        worldUp[1] = 1.0f;
-        worldUp[2] = 0.0f;
+        Vec3 worldUp(0.0f, 1.0f, 0.0f);
         G2_UnitDir(row2, look, position);
         G2_Cross(worldUp, row2, row0);
         G2_NormalizeZXY(row0);

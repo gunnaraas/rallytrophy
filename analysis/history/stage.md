@@ -344,3 +344,7 @@ Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the 
 // ----
             float len = d.z * d.z + d.y * d.y + d.x * d.x;
 ```
+
+## 2026-12-28 (fakematch tags replaced)
+
+XformT is X87XformT (include/x87_xform.h); race_scene.h and stage_water.h are not included; kTreeMinTriangles (a name of ours) is the value 16 at its two uses.

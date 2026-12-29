@@ -45,12 +45,9 @@ WaterAnimator::~WaterAnimator()
 }
 
 // original: FUN_0046fc10
-// fakematch: 2026-12-25 (iteration 361, untagged until now): the helper is ours and used once; `uv2 = ..` as for uv1 gives 61 differing bytes.
-static inline void CopyV2(Vec2& d, const Vec2& o) { d.x = o.x; d.y = o.y; }
 // FUNCTION: RALLYTROPHY 0x46fc10
 // Texture goes to the material's second slot (+4); the clock stamp is read as an int into a local; the frame index is
-// masked into its own int; `saved[i]` is indexed and v stepped in the for increment; uv2 assigned field by field
-// (CopyV2).
+// masked into its own int; `saved[i]` is indexed and v stepped in the for increment.
 // History: analysis/history/water_animator.md
 void WaterAnimator::Update()
 {
@@ -68,7 +65,7 @@ void WaterAnimator::Update()
         Vec2 uv1;
         Vec2 uv2;
         uv1 = (saved[i] * scale.x) - d1;
-        CopyV2(uv2, (saved[i] * scale.y) - d2);
+        CopyVector(uv2, (saved[i] * scale.y) - d2);
         uv2.x += 0.5f; uv2.y += 0.5f;
         v->u = uv1.x; v->v = uv1.y; v->u2 = uv2.x; v->v2 = uv2.y;
     }

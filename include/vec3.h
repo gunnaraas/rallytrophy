@@ -16,6 +16,7 @@ public:
     float Length() const { return (float)sqrt(x * x + y * y + z * z); }
     float SquaredLength() const { return x * x + y * y + z * z; }
     float Dot(const Vec3& o) const { return (float)(x * o.x + y * o.y + z * o.z); }
+    void Clear() { x = y = z = 0.0f; }
     float X() const { return x; }
     float Y() const { return y; }
     float Z() const { return z; }

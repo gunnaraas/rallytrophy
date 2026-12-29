@@ -141,12 +141,6 @@ void Stage::Load()
 }
 
 
-// Zeroes a vector.
-static inline void Clear(Vec3& v)
-{
-    v.x = v.y = v.z = 0.0f;
-}
-
 // FUNCTION: RALLYTROPHY 0x417430
 // The 0x1378 centre is written through a Vec3 view (cx/cy/cz are adjacent floats) so the cy store schedules before
 // the ptrs load.
@@ -156,7 +150,7 @@ void Stage::Reset()
     animalRecord = -1;
     animalTime = 0;
     animalActive = 0;
-    Clear(animalPosition);
+    animalPosition.Clear();
     animalDistance = 0;
     // Through the collector's Reserve: reserve() one inline level down leaves its size() a call, as in the original.
     groundTrace.Reserve(256);
