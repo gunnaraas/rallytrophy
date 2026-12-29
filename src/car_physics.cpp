@@ -1,6 +1,5 @@
 // Car update and physics step (0x45ad10-0x45dabf, module end pair 0x45da90/0x45dab0). Map: analysis/range-459890.md section 2.
-// The prefixes of the file-local helpers: W3 steering geometry, W4 BeginFrame / EndFrame / Update, W5 PhysicsStep,
-// W6 suspension, wheel contact and brakes, W7 PlaceAt.
+// The prefixes of the file-local names: W3 steering geometry, W7 PlaceAt.
 #include "stage.h"   // the real Stage (Stage::CollectNearSphere), before race.h
 #include "race.h"
 #include "scene_object.h"

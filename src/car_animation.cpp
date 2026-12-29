@@ -1,6 +1,5 @@
 // Car animation and model loaders (0x452b20-0x4563df, module end stub 0x4563b0). Map: analysis/range-450ee0.md
-// section 4. The prefixes of the file-local helpers: F UpdatePointVelocities 0x452b20 and UpdateCoDriverTilt 0x454d10,
-// G UpdatePointAccelerations 0x452eb0, H UpdateVisuals 0x453940.
+// section 4. The prefixes of the file-local helpers: G UpdatePointAccelerations 0x452eb0, H UpdateVisuals 0x453940.
 #include <string>
 #include "race.h"
 #include "rallytrophy.h"
@@ -749,7 +748,7 @@ void Car::LoadWipers(const std::string& dir)
 }
 
 // FUNCTION: RALLYTROPHY 0x4560a0
-// Loads rain_drop.bmf for the rain on the windscreen (one view per wiper) and on the body. Only for a car with wipers.
+// Loads rain_drop.bmf for the rain on the windscreen (WindowRain, which gets every wiper) and on the body. Only for a car with wipers.
 void Car::LoadRainDrops(const std::string& dir)
 {
     if (wiperAnim == 0) {

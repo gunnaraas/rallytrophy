@@ -70,7 +70,7 @@ void Car::SetupMirrorCamera(ViewManager* view)
 
 // A Car member (Car::DrawCar calls it on the viewer car with the other car's CarBody).
 // FUNCTION: RALLYTROPHY 0x464ea0
-// True when the mirror is enabled and the scene object (flags & 3 clear) has its bounding sphere inside the
+// True when the mirror is enabled, g_race.replaySpeed is not 0 and the scene object (flags & 3 clear) has its bounding sphere inside the
 // mirror frustum.
 int Car::CanSee(CarBody* body)
 {

@@ -293,7 +293,7 @@ int g_opponentEffectLimit[5] = {0, 1, 1, 1, 1};  // 0x4ff5f0
 
 // FUNCTION: RALLYTROPHY 0x491130
 // Creates the player's car (not for a player of kind 3) with the detail his kind allows: the cars of other players are
-// limited by the g_opponent*Limit tables, a ghost (kind 2) gets no effects. A single arcade race adds an AIDriver.
+// limited by the g_opponent*Limit tables, a ghost (kind 2) gets no effects. An arcade race outside a network game adds an AIDriver.
 // History: analysis/history/player.md
 void Player::CreateCar()
 {
@@ -440,7 +440,7 @@ void Player::Unlock()
 }
 
 // FUNCTION: RALLYTROPHY 0x491490
-// Handles one network message about this player and returns its length. Types: 0 car state (queued), 1 exact car position,
+// Handles one network message about this player and returns its length. Types: 0 car state (queued), 1 car damage and clock offset,
 // 2 split time (also lap and finish), 3 car setup, 4 load progress.
 // History: analysis/history/player.md
 int Player::HandleMessage(const void* data, int size)

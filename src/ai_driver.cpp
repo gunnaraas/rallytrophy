@@ -1126,9 +1126,10 @@ void AIDriver::UpdateStuck()
 }
 
 // FUNCTION: RALLYTROPHY 0x49f1f0
-// Decides whether the driver can pass another car: 1 if its squared speed times 2.5 is above the other's (times 1.5 is enough for a
-// local human closer than 12 m). Also sets overtakeFactor, the divisor of the throttle behind that car: 0 (no effect) unless
-// this car is at least as fast; it grows with the ratio of the speeds and as the distance falls below 15 m.
+// Decides whether the driver can pass another car: 1 if its squared speed times 2.5 is above the other's (the second test, times 1.5 for a
+// local human closer than 12 m, adds nothing to that). Also sets overtakeFactor, the divisor of the throttle behind that car: 0 (no effect)
+// unless this car is at least as fast and faster than 5 m/s (2 m/s in the start phase, any speed behind a local human); it grows with the ratio
+// of the speeds and as the distance falls below 14 m, and is a quarter larger when the result is 1.
 // EXACT. What makes it match: the speeds are sqrtf(SquaredLength()) (with Vec3::Length() 499 bytes instead of 522), a and b
 // are copied by the Vec3 constructor (the original copies x, y, z), and q1 names a.z first, as q2 does.
 // History: analysis/history/ai_driver.md

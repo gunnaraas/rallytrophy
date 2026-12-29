@@ -55,8 +55,8 @@ static ViewFrustum s_cullFrustum;   // 0x57bc88
 // SYMBOL: _$E25
 
 // FUNCTION: RALLYTROPHY 0x4b7c80
-// Walks the trees below `roots` and sorts the visible nodes into bakedNodes (baked meshes, tested with their boxes), otherNodes (all others, tested with
-// their spheres) and lights (up to 25 m outside the frustum). A visible node gets the stamp of this pass.
+// Walks the trees below `roots` and sorts the visible nodes into bakedNodes (baked meshes, whose bounds are in world space), otherNodes (all others)
+// and lights (up to 25 m outside the frustum). A visible node gets the stamp of this pass.
 // The three lists are reset through the inline Array::Clear() (hand-written stores mis-schedule the Init push).
 // `SceneNode** sp = 0; if (node) sp = stack;` gives the loop-top lea/store order.
 // History: analysis/history/draw_context.md

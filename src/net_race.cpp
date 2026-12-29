@@ -103,7 +103,7 @@ NetRace::~NetRace()
 }
 
 // Puts all cars on their start places and the clock to -3000 ms. mode 0: a race, with the start slots the host assigned and cleared
-// times; otherwise slots and times stay and the clock is held.
+// times, and the clock stands until the start; otherwise a replay: slots and times stay and the clock runs at once.
 // FUNCTION: RALLYTROPHY 0x481700
 void NetRace::PlaceAtStart(int mode)  // 0x10
 {

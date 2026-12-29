@@ -837,8 +837,8 @@ static const char kNameCharacters[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ\xc5\xc4\xd6"
 static const float kRecordLeft = 16.0f;   // record list text x (read from .rdata, not a literal)
 
 // FUNCTION: RALLYTROPHY 0x487e00
-// kRecordLeft is a named `static const float` (VC6 loads a named constant before a literal). Draws four rows of times:
-// lap record, current lap, last lap and best lap of this race.
+// kRecordLeft is a named `static const float` (VC6 loads a named constant before a literal). Draws the lap record and the current lap,
+// after the first finished lap also the last and the best lap of this race.
 // History: analysis/history/race_mode.md
 void RaceMode::DrawLapTimes()
 {
@@ -1793,7 +1793,7 @@ draw:
 // Same idioms as DrawStageResults: the place loop counts against the global itself through a Player* local,
 // and the Color is default-constructed (EH state) before its value store.
 // Totals table: sorts the players collected by DrawStageResults by their summed stage times, writes
-// Player::place and draws title, rows (rank, country, name, total time) and the prompt.
+// Player::place and draws title, rows (rank, flag, name, car, total time; from the second row on the time behind the leader) and the prompt.
 // Returns 1 when a key was pressed (the keys are cleared).
 // History: analysis/history/race_mode.md
 int RaceMode::DrawTotalResults(int sort)
@@ -3084,7 +3084,7 @@ int RaceMode::HasDriveLights()
 }
 
 // FUNCTION: RALLYTROPHY 0x48e840
-// Draws the left arrow of a slider, a 1/8-wide cell of the HUD texture (flag = highlighted, takes the right half).
+// Draws the left arrow of a slider, a 1/8-wide cell of the HUD texture (flag = highlighted, takes the cell 1/4 further right).
 // The x, y arguments are read as one Vec2 (struct copy into position[0]).
 // History: analysis/history/race_mode.md
 void RaceMode::DrawSliderLeft(float x, float y, float w, float h, Color color, int flag)

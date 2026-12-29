@@ -30,7 +30,7 @@
 // Stage grid cell population (0x40f390).
 #include "pace_note_queue.h"
 #include "x87_xform.h"
-// Stage::LoadEffect (0x410720): picks the river/waterfall/water material effect for a mesh by name.
+// Stage::LoadEffect (0x410720): picks the river/waterfall/water effect for a mesh by the effect kind or the name of its material.
 #include "car_particles.h"
 #include "tex_scroller.h"
 #include "water_animator.h"
@@ -62,7 +62,7 @@
 // The Stage module (0x40c280..0x411110) is one translation unit: its pieces (0x40c830.., 0x40eb80, 0x410380..0x4110c0) surround
 // Stage::Stage, Stage::~Stage, Stage::FillCells and Stage::LoadEffect in address order, and the loading-bar LoadSpan globals
 // 0x508460..0x508494 (dynamically initialised by the _$E stubs 0x40c790..0x40c990, 7 objects) are read only from Stage::Stage and
-// Stage::FillCells: file statics. The Stage body 0x40c790..0x4110c0 has no ctype<wchar_t>::id initialiser pair.
+// Stage::Build: file statics. The Stage body 0x40c790..0x4110c0 has no ctype<wchar_t>::id initialiser pair.
 
 
 #include "config_type.h"
@@ -651,7 +651,8 @@ Stage::~Stage()
 
 
 // FUNCTION: RALLYTROPHY 0x40f390
-// Enters every object, collision model, reset point and pace note of each cell into the lists of all cells within its radius.
+// Enters the things of each cell into the lists of all cells within their reach: objects draw radius + own radius, collision models 15 m +
+// radius, reset points 100 m, pace notes 25 m; lights go into every cell.
 // History: analysis/history/stage.md
 void Stage::FillCells()
 {
@@ -1314,7 +1315,8 @@ enum StageSurface {
     SURFACE_COUNT
 };
 // FUNCTION: RALLYTROPHY 0x411600
-// Reads the stage ini and data/stagetimes<N>.ini. Colours are scaled by 1/255, times from seconds to ms; time trial and network games take the
+// Reads the stage ini and data/stagetimes<N>.ini. Colours are scaled by 1/255 (not those of fog and splashes), split times from seconds to ms
+// (the comment times stay in seconds); time trial and network games take the
 // times of the intermediate level. The split times are indexed off this, buf is char[8], v is declared once per branch.
 // Symbol-count tie: c2 keeps the constant webs (here nearly all of them string literals) in 64 buckets keyed by symbol number
 // mod 64 (0x10727f41), and the bucket order decides which of t.n / t.p of each appended string gets its register first. The original
@@ -1965,7 +1967,7 @@ void Stage::InitEnvironment(const std::string& dir)
     env = name;
     env += "textures/particles.tga";
     SceneColor rc = scene.particleColor;
-    // The two dust sprites of the cars: 0 dirt, 1 smoke.
+    // The two particle sprites of the cars, with one texture: 0 sparks (additive), 1 dust, spray, tyre smoke and exhaust.
     particleSprites[0] = new Sprite;
     particleSprites[0]->texture = texCache.Load(env.c_str(), 0x40);
     particleSprites[0]->materialSources = 0xd;

@@ -1104,7 +1104,8 @@ static inline void HingeAxes(Vec3& a, Vec3& b, float angle)
     } while (0)
 
 // FUNCTION: RALLYTROPHY 0x462350
-// Reads car.ini into the members of the car. Angles are converted to radians, the values with five settings are spread by MID5 / PROD5.
+// Reads car.ini into the members of the car. Angles are converted to radians (DriveLightAngle stays in degrees, the constructor converts it), the
+// values with five settings are spread by MID5 / PROD5.
 // Throws std::runtime_error if a variable is missing; Config::Load compares the checksum.
 // HingeAxes uses math.h cosf/sinf.
 // History: analysis/history/car.md

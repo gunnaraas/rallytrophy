@@ -333,7 +333,7 @@ void Stage::LoadSounds()
             e->SetSample(smp);
             CopyVector(*(Vec2*)&e->minTime, cfg.GetVector2(Event1Delay));
             CopyVector(*(Vec2*)&e->minVol, cfg.GetVector2(Event1Volume));
-            // A division, as in CarSparks::SpawnOne, which reads the same constant 0x4e13ec.
+            // A division; the original's CarSparks::SpawnOne reads the same constant 0x4e13ec.
             float rt = (float)(rand() & 0x7fff) / (float)RAND_MAX;
             rt = rt * e->maxTime;
             ambient[i].timer = FloatToInt(rt * 1000.0f);

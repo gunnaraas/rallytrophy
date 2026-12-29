@@ -51,8 +51,9 @@ static inline float ForwardSpeed(const Vec3& fwd, const CarBody* body)
 }
 
 // FUNCTION: RALLYTROPHY 0x49ffa0
-// Marks as obstacles the cars that are ahead, closer than 30 m and slower than this one, with their position, direction, velocity
-// and corners. obstacles[i] belongs to opponents[i]. r3 and v4 (relative places one second on) are worked out and never used.
+// Marks as obstacles the cars that are ahead, closer than 30 m and slower than this one (while unk164 is 1: closer than 40 m, at any speed), with
+// their position, direction, velocity and corners. obstacles[i] belongs to opponents[i]. r3 and v4 (relative places one second on) are worked
+// out and never used.
 // The match rests on which reads share `&body->vel`: r3 through oc->body, v4's velocity through ocb, a `body` local in the success
 // arm; also otherFwd stored x, z, y and the success arm through obstacles[i] with whole-vector assignments of position and velocity
 // (the assignment keeps the dead copy of position.y, 7 bytes, and the cursor at +8).
@@ -159,7 +160,7 @@ void AIDriver::AvoidObstacles()
     float best2;
     Car* car = player->car;
 
-    // Unit vectors of the velocity (vel) and of the lateral axis (axis).
+    // Unit vectors of the velocity (vel) and of the direction to the path point (axis).
     Vec3 vel;
     vel.x = car->body->vel.x;
     vel.y = 0.0f;

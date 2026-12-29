@@ -210,7 +210,7 @@ void CarSparks::Render(RenderDevice* device, Camera* camera)
 // FUNCTION: RALLYTROPHY 0x47bf80
 // Starts sparks at `pos` in the direction `d`: sets up two axes perpendicular to d and emits the first two particles. `backTime` is the
 // time in seconds by which a particle is set back on its way, `age` its age at the start.
-// The components of d are cut to whole numbers before they are compared, so for a unit vector the helper axis is z unless one is +-1.
+// The components of d are cut to whole numbers before they are compared, so for a unit vector the helper axis is z, or y when d.z is +-1.
 void CarSparks::Emit(const Vec3* pos, const Vec3* d, float backTime, float age)
 {
     int ax = (int)fabs(d->x);

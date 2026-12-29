@@ -321,7 +321,6 @@ int RaceOptionsMenu::Frame()
 /* FUNCTION: RALLYTROPHY 0x440890 */
 // Reads the hit rectangles from data/extras/racemenu.ini: the rows, Back, then the two arrows of each row.
 // Layout and frame loop: docs/behaviour/menus.md.
-// Builds the hit rectangles of the menu from its layout file.
 void RaceOptionsMenu::LoadLayout()
 {
     Config config;

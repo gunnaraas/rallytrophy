@@ -509,7 +509,7 @@ int VidImage::LoadTga(const char* name)
 
 // FUNCTION: RALLYTROPHY 0x4ac730
 // SYMBOL: ?Save@VidImage@@QAEHPBD@Z
-// Writes a TGA file of 24 or 32 bits and converts the image itself to that format. Returns 1 even when the file cannot be opened.
+// Writes a TGA file of 24 or 32 bits and converts the image itself to that format. Always returns 1; File::Open throws if the file cannot be opened.
 // RaceSession saves the F12 screenshot through it.
 int VidImage::Save(const char* name)
 {
