@@ -1,7 +1,6 @@
 # Texts: language_<name>.txt, credits.txt
 
 Our reader: `language.py`. The list of languages, `language.ini`, is in [config-keys.md](config-keys.md).
-See also [language-parser.md](../analysis/language-parser.md).
 
 ## data/language/language_<name>.txt
 

@@ -68,7 +68,7 @@ What the program does that its authors hardly meant, or that a reader does not e
 | Sorting by total time adds up as many stages as the left player has, for both players | [race_mode.cpp](../../src/race_mode.cpp) `CompareByTotal` |
 | Lap times on the screen assume 10 splits per lap | [race_mode.cpp](../../src/race_mode.cpp) |
 | Saving in the service menu stores the car as it was before this visit; repairs and setup of the visit are not in the file | [game.cpp](../../src/game.cpp) `StartRace`, [save_game.cpp](../../src/save_game.cpp) |
-| The click area of the last line of the service menu reaches the bottom of the screen: `SMD_PITCH * 607`, probably meant as a sum (inferred) | [service_menu.cpp](../../src/service_menu.cpp) |
+| The click area of "back" in the service menu and in the network options reaches below the bottom of the screen: its lower edge is `42 * 607`, probably meant as a sum (inferred) | [service_menu.cpp](../../src/service_menu.cpp), [network_options_menu.cpp](../../src/network_options_menu.cpp) `BuildRects` |
 
 ## Drawing and models
 

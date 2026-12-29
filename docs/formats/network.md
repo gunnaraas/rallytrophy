@@ -1,7 +1,7 @@
 # Network messages
 
 From the source only: nothing was recorded. Transport: DirectPlay 8, port 0x7274, at most 6 players, connect version 0x10002.
-Structs: `include/net_messages.h`; packed, little-endian. See also [networking-session.md](../analysis/networking-session.md).
+Structs: `include/net_messages.h`; packed, little-endian.
 There is no reader for these: no files exist.
 
 Every message begins with u8 type, u8 sub. Several messages of type 0 and 1 can stand one after the other in a packet (`NetRace::OnReceive`);

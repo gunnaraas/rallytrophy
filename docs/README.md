@@ -8,15 +8,22 @@ matching maps, compiler notes, and the active work queue are under
 
 - [Architecture and scope](architecture/overview.md): what the decomp covers
   and how the matching workflow fits together.
+<<<<<<< docs/README.md
 - [Main loop and timing](behaviour/main-loop.md): startup, frame and simulation step.
 - [Shipped documentation inventory](analysis/shipped-docs.md): manuals and
   text files found with the game.
 - [String inventory](analysis/strings.md): strings grouped by subsystem.
+=======
+- [Control-flow overview](analysis/control-flow.md): startup and major game
+  paths.
+- [Data formats](analysis/data-formats.md): observed game file structures.
+>>>>>>> /tmp/claude-1000/s/979455810726/scratchpad/ws/db/docs/README.md
 - [File formats](formats/README.md): every format the game reads or writes, from the source, proved by readers on all real files.
 - [How the game behaves](behaviour/README.md): timing, floating point, physics, computer drivers, renderer and Windows interfaces, bugs of the original.
 
 ## Subsystem analysis
 
+<<<<<<< docs/README.md
 - [Input initialization](analysis/input-initializers.md),
   [keyboard deque](analysis/keyboard-deque.md), and
   [mouse position](analysis/mouse-position.md).
@@ -60,6 +67,33 @@ matching maps, compiler notes, and the active work queue are under
 - [Networking session](analysis/networking-session.md),
   [language parsing](analysis/language-parser.md), and
   [WinMain startup](analysis/winmain-startup.md).
+=======
+- [File and archive handling](analysis/file-archive-cache.md),
+  [buffer behavior](analysis/file-buffer.md), and
+  [file opening](analysis/file-open.md).
+- [Force feedback](analysis/directinput-force-effect.md).
+- [Scene nodes](analysis/scene-object.md): tree, bounds,
+  lights of a node, culling.
+- [Bounding spheres](analysis/bounding-sphere.md).
+- [Car visibility](analysis/car-cockpit-visibility.md),
+  [stage-point distance check](analysis/car-stage-point-distance.md),
+  [steering geometry](analysis/car-steering-geometry.md),
+  [suspension forces](analysis/car-suspension-forces.md),
+  [reset and place on track](analysis/car-reset-place-track.md),
+  [physics step](analysis/car-physics-step.md),
+  [wheel contact](analysis/car-wheel-contact.md),
+  [suspension setters](analysis/car-suspension-setter.md),
+  [drivetrain gear selection](analysis/drivetrain-select-gear.md),
+  [car environment-map drawing](analysis/car-environment-map-draw.md),
+  [car rain setup](analysis/car-rain-setup.md),
+  [particle emitter rendering](analysis/car-emitter-b-render.md), and
+  [exhaust smoke](analysis/exhaust-smoke-emission.md).
+- [Camera preset loader](analysis/camera-preset-loader.md).
+- [Country-video caption order](analysis/country-video-caption-order.md).
+- [AI path segment selection](analysis/ai-driver-find-segment.md).
+- [Car-model cache constructor](analysis/car-model-cache-constructor.md).
+- [Configuration validation](analysis/config-validation.md).
+>>>>>>> /tmp/claude-1000/s/979455810726/scratchpad/ws/db/docs/README.md
 
 ## Function maps
 

@@ -136,7 +136,7 @@ Indices are 16-bit, always triangle lists. Meshes share buffers of up to 65 000 
 ## Textures
 
 `VidDevice` in [texture.h](../../include/texture.h) makes textures, cube maps, render targets and system-memory surfaces. [texture.cpp](../../src/texture.cpp) loads: 0x10 makes mip levels,
-0x2 a cube map, 0x100 reduces size to a quarter (at most 256), 0x200 to a half, 0x400 keeps the size. Image files: [tga.md](../formats/tga.md).
+0x2 a cube map, 0x100 reduces each side to a quarter (at most 256; sides of 17 to 63 only to a half), 0x200 to a half, 0x400 keeps the size. Sides up to 16 are not reduced. Image files: [tga.md](../formats/tga.md).
 
 ## Shadow and reflection
 
