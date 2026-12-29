@@ -33,3 +33,5 @@ ReadMesh 0x4b0e90, 2026-12-28, with the header rule of NOTES-log.md ("The header
 string's constructor is too large; 131 to 179 nodes less in the function would do). With `object->position = record->position;` as the second copy and
 `object->local.Row(3).Clear();` it is 1328 bytes and 16 differ: `mov [ebp+0x18],edx` (position.y) is issued before `mov edx,[ebx+0x80]` (min.x) in the original.
 About 40 spellings of the two copies, the clear and the bounds were tried (references, locals, Set, constructor, components, other orders): 16 at best.
+
+ReadMesh 0x4b0e90, 2026-12-29: exact with the header rule when the rows are normalised by a plain inline Vec3::Normalize (NOTES-log.md, "The header rule, second try").

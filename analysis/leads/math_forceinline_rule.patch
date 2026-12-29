@@ -1,6 +1,6 @@
-diff -ru base/include/car.h best/include/car.h
---- base/include/car.h
-+++ best/include/car.h
+diff -ruN a/include/car.h b/include/car.h
+--- a/include/car.h	2026-12-29 05:36:41.534663667 -0600
++++ b/include/car.h	2026-12-29 05:36:41.549856218 -0600
 @@ -104,6 +104,7 @@
  
  // One of the four window records at Car+0x1bcf0 (0x10 bytes, inline zeroing ctor, no dtor).
@@ -17,18 +17,17 @@ diff -ru base/include/car.h best/include/car.h
      CarLight* light;                   // 0x00: the glow sprite (deleted by ~Car)
      BYTE broken;                       // 0x04: set when the light is broken
      float* damage;                     // 0x08: the damage value of the body mesh nearest the light
-@@ -171,6 +173,8 @@
-     // other two the values in Car::Car lose their copy through the FPU.
+@@ -171,6 +173,7 @@
+     // other three the values in Car::Car lose their copy through the FPU.
      void SetRest(float value) { rest = value; }
      void SetSpringConst(float value) { springConst = value; }
-+    void SetDamping(float bumpRate, float reboundRate) { bump = bumpRate; rebound = reboundRate; }
 +    void SetTravel(float restLength, float minimum, float maximum) { rest = restLength; suspMin = minimum; suspMax = maximum; }
      void SetBumper(float length, float stiffness) { limit = length; bumperConst = stiffness; }
+     void SetDamping(float bumpValue, float reboundValue) { bump = bumpValue; rebound = reboundValue; }
      Vec3 anchor;                       // 0x00: attachment point of the spring on the body
-     float springConst;                 // 0x0c: frontConst/rearConst[setup[2]]
-diff -ru base/include/car_light.h best/include/car_light.h
---- base/include/car_light.h
-+++ best/include/car_light.h
+diff -ruN a/include/car_light.h b/include/car_light.h
+--- a/include/car_light.h	2026-12-29 05:36:41.530532535 -0600
++++ b/include/car_light.h	2026-12-29 05:36:41.549896868 -0600
 @@ -22,7 +22,10 @@
  
      // fakematch: 2026-12-28 (iteration 365): the setter is ours and serves Car::Car only (inline budget; `mirror = 1` generates the same code there).
@@ -40,9 +39,9 @@ diff -ru base/include/car_light.h best/include/car_light.h
      float exponent;                    // 0x128: falloff exponent of the facing term
      float size;                        // 0x12c: billboard half size
      float scale;                       // 0x130: intensity scale
-diff -ru base/include/float_to_int.h best/include/float_to_int.h
---- base/include/float_to_int.h
-+++ best/include/float_to_int.h
+diff -ruN a/include/float_to_int.h b/include/float_to_int.h
+--- a/include/float_to_int.h	2026-12-29 05:36:41.531312633 -0600
++++ b/include/float_to_int.h	2026-12-29 05:36:41.549917638 -0600
 @@ -4,7 +4,7 @@
  
  // Float to int with the x87 default rounding (inline assembler, as in the original).
@@ -52,9 +51,9 @@ diff -ru base/include/float_to_int.h best/include/float_to_int.h
  {
      int i;
      __asm {
-diff -ru base/include/scene_object.h best/include/scene_object.h
---- base/include/scene_object.h
-+++ best/include/scene_object.h
+diff -ruN a/include/scene_object.h b/include/scene_object.h
+--- a/include/scene_object.h	2026-12-29 05:36:41.535295536 -0600
++++ b/include/scene_object.h	2026-12-29 05:36:41.549948008 -0600
 @@ -11,8 +11,8 @@
  // instructions, but VC6 numbers their temporaries, and ReflectionUpdater::Update 0x4b9d30 needs those numbers for the order of its sums.
  struct MatrixRow {
@@ -112,9 +111,9 @@ diff -ru base/include/scene_object.h best/include/scene_object.h
      // 2026-12-23 (iteration 331): m[] and the rows by name. fakematch: only the spelling is a residue choice (NOTES iteration 199): `MatrixRow row[4]`
      // flips LoadConfig 0x411600, rows that include the fourth float flip Car::Car and SnowFall; this one keeps every function.
      union {
-diff -ru base/include/sprite.h best/include/sprite.h
---- base/include/sprite.h
-+++ best/include/sprite.h
+diff -ruN a/include/sprite.h b/include/sprite.h
+--- a/include/sprite.h	2026-12-29 05:36:41.535409746 -0600
++++ b/include/sprite.h	2026-12-29 05:36:41.549973988 -0600
 @@ -40,6 +40,7 @@
      // SpriteColor like LoadingScreen::tint).
      // fakematch: 2026-12-25 (iteration 363): the setter is ours and serves Car::LoadTextures only; with plain stores that is 2953 bytes long instead of 2926.
@@ -123,9 +122,9 @@ diff -ru base/include/sprite.h best/include/sprite.h
      static void SetColor(float* c, float r, float g, float b, float a) { c[0] = r; c[1] = g; c[2] = b; c[3] = a; }
      Texture* texture;                  // 0x00
      // 0x04 is the second texture: ModelFile's material reader stores the BMF material's texture2 there, the car and
-diff -ru base/include/vec2.h best/include/vec2.h
---- base/include/vec2.h
-+++ best/include/vec2.h
+diff -ruN a/include/vec2.h b/include/vec2.h
+--- a/include/vec2.h	2026-12-29 05:36:41.535806365 -0600
++++ b/include/vec2.h	2026-12-29 05:36:41.549997228 -0600
 @@ -7,22 +7,22 @@
  
  class Vec2 {
@@ -156,9 +155,9 @@ diff -ru base/include/vec2.h best/include/vec2.h
      Vec2& operator*=(float k) { x *= k; y *= k; return *this; }
      float x;
      float y;
-diff -ru base/include/vec3.h best/include/vec3.h
---- base/include/vec3.h
-+++ best/include/vec3.h
+diff -ruN a/include/vec3.h b/include/vec3.h
+--- a/include/vec3.h	2026-12-29 05:36:41.536187944 -0600
++++ b/include/vec3.h	2026-12-29 05:36:41.550019858 -0600
 @@ -9,17 +9,17 @@
  
  class Vec3 {
@@ -188,29 +187,30 @@ diff -ru base/include/vec3.h best/include/vec3.h
      Vec3 operator+(const Vec3& o) const; // 0x419f00 (out of line, hidden return pointer)
      // 0x4b5850: v * m = v times m's 3x3 rotation plus its translation row; the matrix class is SceneTransform.
      Vec3 operator*(const SceneTransform& m) const; // 0x4b5850 (out of line, hand-written x87 block, hidden return pointer)
-@@ -57,16 +57,16 @@
+@@ -57,16 +57,13 @@
          z *= k;
          return *this;
      }
 -    void Set(float x_, float y_, float z_) { x = x_; y = y_; z = z_; }
+-    // fakematch: 2026-12-28: the square root is written out: through Length() UpdateVisuals is 12 bytes longer and 2 bytes of RainEffect::Update differ.
 +    __forceinline void Set(float x_, float y_, float z_) { x = x_; y = y_; z = z_; }
-     // fakematch: 2026-12-28: the square root is written out: through Length() UpdateVisuals is 12 bytes longer and 2 bytes of RainEffect::Update differ.
--    void Normalize()
-+    __forceinline void Normalize()
+     void Normalize()
      {
-         float inv = 1.0f / (float)sqrt(x * x + y * y + z * z);
-         x *= inv;
-         y *= inv;
-         z *= inv;
+-        float inv = 1.0f / (float)sqrt(x * x + y * y + z * z);
+-        x *= inv;
+-        y *= inv;
+-        z *= inv;
++        float k = 1.0f / (float)sqrt(SquaredLength());
++        *this *= k;
      }
 -    float& operator[](int axis) { return (&x)[axis]; } // BoundsNode's min/max are indexed by axis
 +    __forceinline float& operator[](int axis) { return (&x)[axis]; } // BoundsNode's min/max are indexed by axis
      float x, y, z;
  };
  
-diff -ru base/include/wheel.h best/include/wheel.h
---- base/include/wheel.h
-+++ best/include/wheel.h
+diff -ruN a/include/wheel.h b/include/wheel.h
+--- a/include/wheel.h	2026-12-29 05:36:41.533284450 -0600
++++ b/include/wheel.h	2026-12-29 05:36:41.550040188 -0600
 @@ -105,6 +105,8 @@
      void SetFfCenteringLoad(float load) { invFfCenteringLoad = 1.0f / load; }
      // fakematch: 2026-12-28 (iteration 364): the accessor is ours and has one user; with the member read directly Car::PhysicsStep is 1988 bytes instead of 2002 (inline
@@ -220,10 +220,33 @@ diff -ru base/include/wheel.h best/include/wheel.h
      float GroundClearance() const { return groundClearance; }
      void SetRadius(float value)
      {
-diff -ru base/src/car.cpp best/src/car.cpp
---- base/src/car.cpp
-+++ best/src/car.cpp
-@@ -130,9 +130,11 @@
+diff -ruN a/src/car.cpp b/src/car.cpp
+--- a/src/car.cpp	2026-12-29 05:36:41.526898422 -0600
++++ b/src/car.cpp	2026-12-29 05:36:41.545731096 -0600
+@@ -88,22 +88,12 @@
+ }
+ 
+ 
+-// fakematch: 2026-12-25 (iteration 363, untagged until now): Set3f is ours and serves the constructor only; with plain member stores it is 13809 to 13821 bytes long instead of 13705.
+-static inline void Set3f(float* d, float a, float b, float c) { d[0] = a; d[1] = b; d[2] = c; }
+-// A store through a wheel reference: VC6 keeps the later `|=` on the flags word as a read-modify-write.
+-static inline void SetDriven(Wheel& w) { w.driven = 1; }
+ 
+ // fakematch: 2026-12-25 (iteration 363, untagged until now): the setters from here to IsNamed and SetDriven above are ours and serve the constructor only (inline budget); written out, each of them
+ // changes its length by 80 to 130 bytes.
+-// The material slot of a lamp and its unlit texture.
+-static inline void SetGlassSprite(LightRec& l, Sprite* s) { l.target = &s->texture; l.intact = s->texture; }
+-static inline void SetGlassSprite(CarWindow& l, Sprite* s) { l.target = &s->texture; l.intact = s->texture; }
+-static inline void SetInertia(Wheel& w, float inertia) { w.inertia = inertia; w.invInertia = 1.0f / inertia; }
+ static inline void SetEffect(Sprite* m, int v) { m->effect = v; }
+ // The helper and its name are inferred from the inline budget, not read from the original.
+ static inline bool IsNamed(const char* name, const char* other) { return !stricmp(name, other); }
+-// See the fakematch line at its only use, in the constructor.
+-static inline void AddText(std::string& s, const char* text, int length) { s.append(text, length); }
+ 
+ // FUNCTION: RALLYTROPHY 0x45e480
+ // Sets up a car: default values, the car and part models with their names, springs, lamp and window materials, lights, shadow, textures and the driver.
+@@ -129,9 +119,11 @@
      g_carsCreated++;
      ownsCaches = 0;
      transparent = 0;
@@ -235,7 +258,7 @@ diff -ru base/src/car.cpp best/src/car.cpp
      if (a) {
          modelCache = (ModelCacheState*)((BYTE*)g_game + 0x139424);
          textureCache = a;
-@@ -171,6 +173,7 @@
+@@ -170,6 +162,7 @@
      damageDriveshaft = 0;
      hoodCrash = 0;
      trunkCrash = 0;
@@ -243,7 +266,7 @@ diff -ru base/src/car.cpp best/src/car.cpp
      hoodMatrix.Identity();
      trunkMatrix.Identity();
      trunkSpring.Set(250.0f, 3.5f, 0.100000001f, 0, 0.5f);
-@@ -224,6 +227,7 @@
+@@ -223,6 +216,7 @@
      cubeMap = 0;
      for (i = 0; i < 4; i++)
          shadowTyre[i] = 0;
@@ -251,7 +274,7 @@ diff -ru base/src/car.cpp best/src/car.cpp
      for (i = 0; i < 3; i++) {
          glow[2 + i] = 0;
          glow[5 + i] = 0;
-@@ -233,6 +237,7 @@
+@@ -232,6 +226,7 @@
      lightTex[0] = 0;
      lightTex[1] = 0;
      glowMaterial = 0;
@@ -259,7 +282,7 @@ diff -ru base/src/car.cpp best/src/car.cpp
      placementQuery.Reserve(0x400);
      nearbyQuery.Reserve(0x400);
  
-@@ -246,11 +251,12 @@
+@@ -245,11 +240,12 @@
      // in front would do the same.
      // With the row constructors `dir += "/";` needs 154 nodes less elsewhere (at most 34355 before the path append); with Light::SetColor below it runs over
      // the inline total (13626 bytes).
@@ -274,7 +297,7 @@ diff -ru base/src/car.cpp best/src/car.cpp
      LoadTextures(dir);
      std::string modelPath = dir + "model.bmf";
      std::string collisionPath = dir + "collision.bmf";
-@@ -281,48 +287,80 @@
+@@ -280,48 +276,80 @@
          ModelObject* part = modelFile.parts[i];
          part->lightMask = 1 << g_carsCreated;
          const char* name = part->name.c_str();
@@ -369,7 +392,7 @@ diff -ru base/src/car.cpp best/src/car.cpp
          else if (IsNamed(name, kShadowTireFlName))
              shadowTyre[0] = new ModelObject(part);
          else if (IsNamed(name, kShadowTireFrName))
-@@ -339,11 +377,11 @@
+@@ -338,11 +366,11 @@
              CarLight* light = new CarLight;                                                         \
              light->local = part->local;                                                             \
              light->position = part->position;                                                     \
@@ -384,7 +407,7 @@ diff -ru base/src/car.cpp best/src/car.cpp
              SLOT.light = light;                                                                     \
          }
          LIGHT_BRANCH(kLightFrontLeft01Name, lightFrontLeft[0], 0, UNMIRRORED)
-@@ -361,9 +399,7 @@
+@@ -360,9 +388,7 @@
          else if (IsNamed(name, kExtPipe01Name))
          {
              hasExhaust = 1;
@@ -395,7 +418,7 @@ diff -ru base/src/car.cpp best/src/car.cpp
          }
          if (IsNamed(name, kBodyCrashName) || IsNamed(name, "crash"))
              crashPart = part;
-@@ -432,32 +468,32 @@
+@@ -431,19 +457,19 @@
      }
      tractionMask = 0;
      if (frontTraction) {
@@ -416,20 +439,14 @@ diff -ru base/src/car.cpp best/src/car.cpp
 -    SetInertia(wheel[1], frontTireMomentOfInertia);
 -    SetInertia(wheel[3], rearTireMomentOfInertia);
 -    SetInertia(wheel[2], rearTireMomentOfInertia);
--    Set2f(&spring[0].bump, frontBump[setup[2]], frontRebound[setup[2]]);
--    Set2f(&spring[1].bump, frontBump[setup[2]], frontRebound[setup[2]]);
--    Set2f(&spring[3].bump, rearBump[setup[2]], rearRebound[setup[2]]);
--    Set2f(&spring[2].bump, rearBump[setup[2]], rearRebound[setup[2]]);
 +    wheel[0].SetInertia(frontTireMomentOfInertia);
 +    wheel[1].SetInertia(frontTireMomentOfInertia);
 +    wheel[3].SetInertia(rearTireMomentOfInertia);
 +    wheel[2].SetInertia(rearTireMomentOfInertia);
-+    spring[0].SetDamping(frontBump[setup[2]], frontRebound[setup[2]]);
-+    spring[1].SetDamping(frontBump[setup[2]], frontRebound[setup[2]]);
-+    spring[3].SetDamping(rearBump[setup[2]], rearRebound[setup[2]]);
-+    spring[2].SetDamping(rearBump[setup[2]], rearRebound[setup[2]]);
-     spring[0].SetSpringConst(frontConst[setup[2]]);
-     spring[1].SetSpringConst(frontConst[setup[2]]);
+     spring[0].SetDamping(frontBump[setup[2]], frontRebound[setup[2]]);
+     spring[1].SetDamping(frontBump[setup[2]], frontRebound[setup[2]]);
+     spring[3].SetDamping(rearBump[setup[2]], rearRebound[setup[2]]);
+@@ -453,10 +479,10 @@
      spring[3].SetSpringConst(rearConst[setup[2]]);
      spring[2].SetSpringConst(rearConst[setup[2]]);
      int level = setup[2];
@@ -444,16 +461,16 @@ diff -ru base/src/car.cpp best/src/car.cpp
      spring[0].SetBumper(frontBumperLength, frontBumperConst);
      spring[1].SetBumper(frontBumperLength, frontBumperConst);
      spring[3].SetBumper(rearBumperLength, rearBumperConst);
-@@ -493,7 +529,7 @@
-     SpotLight* so = new SpotLight;
-     so->SetColor(driveLightColor.x, driveLightColor.y, driveLightColor.z);
+@@ -494,7 +520,7 @@
+     // fakematch: 2026-12-28: the sprite helper writes the light's colour and colorAlpha; with Light::SetColor and a store to the alpha Car::Car is 13663 bytes long
+     // instead of 13705.
      Sprite::SetColor(&so->color.x, 1.0f, 1.0f, 0.85f, 0.0f);
 -    so->intensity = 1.0f;
 +    so->SetIntensity(1.0f);
      so->lightMask = ~(1 << g_carsCreated) & 0x7f;
      driveLight = so;
      // The first colour is set by Light::SetColor (name ours).
-@@ -623,7 +659,7 @@
+@@ -624,7 +650,7 @@
              m->effect = a18;
              ((Color&)m->textureFactor).a = w;
              m->flags |= c1c;
@@ -462,7 +479,7 @@ diff -ru base/src/car.cpp best/src/car.cpp
              ModelObject* go = new ModelObject(body, it->Data(), kGlowSize); // MeshMaterial is the Sprite (MaterialSprite) of the model's material list
              glow[0] = go;
              go->name = "rearlights left";
-@@ -634,7 +670,7 @@
+@@ -635,7 +661,7 @@
              m->effect = a18;
              ((Color&)m->textureFactor).a = w;
              m->flags |= c1c;
@@ -471,7 +488,7 @@ diff -ru base/src/car.cpp best/src/car.cpp
              ModelObject* go = new ModelObject(body, it->Data(), kGlowSize); // MeshMaterial is the Sprite (MaterialSprite) of the model's material list
              glow[1] = go;
              go->FirstMesh()->chunks[0]->material = glowMaterial;
-@@ -644,7 +680,7 @@
+@@ -645,7 +671,7 @@
              m->effect = a18;
              ((Color&)m->textureFactor).a = w;
              m->flags |= c1c;
@@ -480,7 +497,7 @@ diff -ru base/src/car.cpp best/src/car.cpp
              ModelObject* go = new ModelObject(body, it->Data(), kGlowSize); // MeshMaterial is the Sprite (MaterialSprite) of the model's material list
              glow[2] = go;
              go->FirstMesh()->chunks[0]->material = glowMaterial;
-@@ -654,7 +690,7 @@
+@@ -655,7 +681,7 @@
              m->effect = a18;
              ((Color&)m->textureFactor).a = w;
              m->flags |= c1c;
@@ -489,7 +506,7 @@ diff -ru base/src/car.cpp best/src/car.cpp
              ModelObject* go = new ModelObject(body, it->Data(), kGlowSize); // MeshMaterial is the Sprite (MaterialSprite) of the model's material list
              glow[5] = go;
              go->FirstMesh()->chunks[0]->material = glowMaterial;
-@@ -666,7 +702,7 @@
+@@ -667,7 +693,7 @@
              m->srcBlend = windowSource;
              m->destBlend = windowDest;
              m->flags = (m->flags & windowKeepFlags) | windowSetFlags | c1c;
@@ -498,7 +515,7 @@ diff -ru base/src/car.cpp best/src/car.cpp
              if (v14 && m->texture)
                  m->texture->alphaBoost = v14;
          } else if (!stricmp(m->name.c_str(), "#E1 window back")) {
-@@ -676,7 +712,7 @@
+@@ -677,7 +703,7 @@
              m->srcBlend = windowSource;
              m->destBlend = windowDest;
              m->flags = (m->flags & windowKeepFlags) | windowSetFlags | c1c;
@@ -507,7 +524,7 @@ diff -ru base/src/car.cpp best/src/car.cpp
              if (v14 && m->texture)
                  m->texture->alphaBoost = v14;
          } else if (!stricmp(m->name.c_str(), "#E1 window leftside")) {
-@@ -686,7 +722,7 @@
+@@ -687,7 +713,7 @@
              m->srcBlend = windowSource;
              m->destBlend = windowDest;
              m->flags = (m->flags & windowKeepFlags) | windowSetFlags | c1c;
@@ -516,7 +533,7 @@ diff -ru base/src/car.cpp best/src/car.cpp
              if (v14 && m->texture)
                  m->texture->alphaBoost = v14;
          } else if (!stricmp(m->name.c_str(), "#E1 window rightside")) {
-@@ -696,7 +732,7 @@
+@@ -697,7 +723,7 @@
              m->srcBlend = windowSource;
              m->destBlend = windowDest;
              m->flags = (m->flags & windowKeepFlags) | windowSetFlags | c1c;
@@ -525,7 +542,7 @@ diff -ru base/src/car.cpp best/src/car.cpp
              if (v14 && m->texture)
                  m->texture->alphaBoost = v14;
          } else if (strstr(m->name.c_str(), "#E")) {
-@@ -710,7 +746,7 @@
+@@ -711,7 +737,7 @@
              m->texture2 = windowTexture;
              m->flags |= 2;
              m->drawLast = 1;
@@ -534,7 +551,7 @@ diff -ru base/src/car.cpp best/src/car.cpp
              windowsMaterial = (MaterialSprite*)m;
          }
          
-@@ -735,7 +771,7 @@
+@@ -736,7 +762,7 @@
                  break;
              }
              if (lampTex) {
@@ -543,7 +560,7 @@ diff -ru base/src/car.cpp best/src/car.cpp
                  dirtMaterials.push_back(it->Data());
                  if (!dirt) {
                      std::string path(dir);
-@@ -788,14 +824,17 @@
+@@ -789,14 +815,17 @@
          modelCache->AddObject(indicatorSpeed);
      if (shadowBody)
          modelCache->AddObject(shadowBody);
@@ -561,7 +578,7 @@ diff -ru base/src/car.cpp best/src/car.cpp
      RepairAll();
      for (List<Sprite*>::Node* node = materials.Head(); node; node = node->Next()) {
          Sprite* orig = node->Data();
-@@ -804,6 +843,7 @@
+@@ -805,6 +834,7 @@
          savedMaterials.AddTail(copy);
      }
      ResetMessage();
@@ -569,26 +586,38 @@ diff -ru base/src/car.cpp best/src/car.cpp
  }
  
  
-diff -ru base/src/model_file.cpp best/src/model_file.cpp
---- base/src/model_file.cpp
-+++ best/src/model_file.cpp
-@@ -359,11 +359,8 @@
+diff -ruN a/src/model_file.cpp b/src/model_file.cpp
+--- a/src/model_file.cpp	2026-12-29 05:36:41.529518327 -0600
++++ b/src/model_file.cpp	2026-12-29 05:36:41.545780146 -0600
+@@ -359,8 +359,7 @@
      object->position = record->position;
      memcpy(&object->local, &record->transform, sizeof(object->local));
      // As in ModelFile::ReadLight: the translation clear through a reference is issued ahead of the copy.
 -    Vec3& translation = object->local.Row(3);
 -    translation.x = translation.y = translation.z = 0;
--    object->position.x = record->position.x;
--    object->position.y = record->position.y;
--    object->position.z = record->position.z;
 +    object->local.Row(3).Clear();
-+    object->position = record->position;
-     object->ownBounds.min = record->min;
-     object->ownBounds.max = record->max;
-     object->ownBounds.center = record->center;
-diff -ru base/src/stage.cpp best/src/stage.cpp
---- base/src/stage.cpp
-+++ best/src/stage.cpp
+     object->position.x = record->position.x;
+     object->position.y = record->position.y;
+     object->position.z = record->position.z;
+@@ -374,12 +373,9 @@
+     scale.x = object->local.Row(0).Length();
+     scale.y = object->local.Row(1).Length();
+     scale.z = object->local.Row(2).Length();
+-    float k = 1.0f / object->local.Row(0).Length();
+-    object->local.Row(0) *= k;
+-    k = 1.0f / object->local.Row(1).Length();
+-    object->local.Row(1) *= k;
+-    k = 1.0f / object->local.Row(2).Length();
+-    object->local.Row(2) *= k;
++    object->local.Row(0).Normalize();
++    object->local.Row(1).Normalize();
++    object->local.Row(2).Normalize();
+     Attach(object, record->parent);
+     int start = file->Tell();
+     ModelNamedValue tag(*ReadModelNamedValue(file));
+diff -ruN a/src/stage.cpp b/src/stage.cpp
+--- a/src/stage.cpp	2026-12-29 05:36:41.529425447 -0600
++++ b/src/stage.cpp	2026-12-29 05:36:41.545808406 -0600
 @@ -253,16 +253,16 @@
  
      viewRadius = g_renderOptions.drawDistance * 1.42f; // the pooled literal at 0x4e13cc
@@ -749,7 +778,7 @@ diff -ru base/src/stage.cpp best/src/stage.cpp
      }
      LoadAnimal();
      ResetAnimal();
-@@ -1160,7 +1174,7 @@
+@@ -1161,7 +1175,7 @@
  
  // A sprite colour with alpha stored first. All other colours go through Sprite::SetColor (r, g, b, a).
  // fakematch: 2026-12-23 (iteration 330): one use (the skid colour). The order alpha, r, g, b is the original's there (see InitEnvironment's note).
