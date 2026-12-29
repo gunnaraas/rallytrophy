@@ -166,12 +166,7 @@ int SlotMenu::Frame()
             } else if (m_selected >= 2 && m_selected <= 9) {
                 if (editing) {
                     if (labels[m_selected].text.length() > 0) {
-                        int ok = 0;
-                        if (records[m_selected - 2].playerCount > 0) {
-                            ok = m_game->RunConfirmDialog(this);
-                        } else {
-                            ok = 1;
-                        }
+                        int ok = records[m_selected - 2].playerCount > 0 ? m_game->RunConfirmDialog(this) : 1;
                         if (ok) {
                             strcpy(records[m_selected - 2].name, labels[m_selected].text.c_str());
                             m_game->GetSave()->SetName(records[m_selected - 2].name);
@@ -242,12 +237,7 @@ int SlotMenu::Frame()
             if (hit != -1) {
                 if (editing) {
                     if (labels[m_selected].text.length() > 0) {
-                        int ok = 0;
-                        if (records[m_selected - 2].playerCount > 0) {
-                            ok = m_game->RunConfirmDialog(this);
-                        } else {
-                            ok = 1;
-                        }
+                        int ok = records[m_selected - 2].playerCount > 0 ? m_game->RunConfirmDialog(this) : 1;
                         if (ok) {
                             strcpy(records[m_selected - 2].name, labels[m_selected].text.c_str());
                             m_game->GetSave()->SaveSlot(hit - 2);

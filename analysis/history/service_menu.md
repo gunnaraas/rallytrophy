@@ -136,3 +136,9 @@ The window is 1425 to 1447 caller nodes; the source has 1446, the fully braced f
 1.00 calls its log at these places (tools/v100log.py; place and arguments read from its code); 1.01 emits nothing for them:
 
 - 0x4466b0: "firstindex: %i", "loaded image: %s"
+
+## 2026-12-28 (iteration 369)
+
+BuildRects: `m_items.push_back(rect)` for the reference with insert (tag gone; Vec2's free copy, analysis/history/headers.md).
+Init 0x4470a0 (tag kept): fully braced it has 1456 nodes, 1447 is the most. `rally = --rallyNo` 1450 (8 lines differ), one GetText with the condition inside 1423 (141),
+the digits without locals 1446 (216), whole and tenth without locals 1446 (14).

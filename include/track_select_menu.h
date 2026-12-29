@@ -47,6 +47,7 @@ public:
     int GetFirstArcadeStage(int n) { return rally[n - 1].firstArcade; }
     int GetNumExpert(int n) { return rally[n - 1].numExpert; }
     int GetNumArcade(int n) { return rally[n - 1].numArcade; }
+    void StartSlide(int direction);   // inline, in the .cpp
     // The stage record texts of rally n, stage m (both from 1), as ServiceMenu::DrawInfo reads them.
     std::string& GetRecordTime(int n, int m) { return rally[n - 1].recordTime[m - 1]; }
     std::string& GetRecordSpeed(int n, int m) { return rally[n - 1].recordSpeed[m - 1]; }

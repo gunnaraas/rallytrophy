@@ -232,3 +232,15 @@ ConfirmDialog 0x437220: both logs with the old text: 1348 bytes instead of 1346,
 makes it exact (the same change at the second `selected` instead does too). All three colour lines plain: 1346 bytes, 9 differ, one register pair (text pointer
 and choice); nine orders and locals tried, no gain. FrameConfirmDialog 0x437770 has no partner in 1.00, so nothing is known about logs in it.
 RunArcade 0x433bc0 with its log: without the local `tyres` still 12 bytes differ, the tag stays.
+
+## 2026-12-28 (iteration 369): Vec2's free copy (analysis/history/headers.md)
+
+- LoadMainMenuLayout: the local `const char* name` for the file name is gone (tag gone).
+- ConfirmDialog 0x437220 and FrameConfirmDialog 0x437770: the struct GameWarpPoint (parameters y, x) is gone: `Vec2(wx, wy)` from two locals; whole Color
+  objects assigned instead of `.value`. `x += ...` in the three dialogs.
+- RunConfirmDialog 0x436250 (tag kept): with `color = TextColors::x` in all five places one `xor ebx, ebx` stands elsewhere. A Color temporary in any one of the
+  last four makes it exact, in two of them not: one symbol short. Tried for that symbol, all 2 lines or more: a Vec2 local for the mouse position, no local p,
+  `std::string line = ..`, a local for a text or the result, other orders of the first locals, `while (PumpMessages(wait))`, choice tests written otherwise.
+- RunArcade 0x433bc0 `tyres` (tag kept): nine forms with and without first, leg and tyres: 12 to 313 lines.
+- BuildFrontEnd (tag kept): Sprite::SetColor for all 14 needs a caller of 2574 to 2607 nodes, it has 2237; a plain inline
+  `FillColor(float* c, float v) { c[3] = c[2] = c[1] = c[0] = v; }` (37 nodes, exact in CreateUiResources) needs 2231 to 2264 and has 2153.

@@ -128,3 +128,9 @@ Moved from the source on 2026-12-25 (iteration 361); plainer spellings with the 
 // ----
             double yd = kFirstRowY * sy;
 ```
+
+## 2026-12-28 (iteration 369): Vec2's free copy (analysis/history/headers.md)
+
+Run 0x443790: the macro TSE_WARP (do / while (0)) is gone, `y` is computed without a second local. Exact at about 3450 to 3785 caller nodes, 3839 plain (520 lines). StartSlide (tagged, three uses)
+gives 3764. Also exact: the same without slideDir set in it, and the centre of the selected item as two MenuScreen members. Not: a free function for the slide
+(520, 771), a clamp function (538), whole Color / Vec2 locals per row (679 to 1015).

@@ -49,11 +49,10 @@ static float g_settingsToggleX = kListWidth - kToggleWidth + kListX; // 0x508bd8
 // FUNCTION: RALLYTROPHY 0x427610
 // SYMBOL: _$E29
 
-// Moves item n up by 42 design pixels. The original reads kRowStep (0x4e1560) here; with that name the inline budget
-// changes and LoadLayout is one byte longer, so the literal stays (one constant too many in this object).
+// Moves item n up by one row.
 #define RAISE_ITEM(n) \
-    m_items[n]->SetTopLeft(Vec2(m_items[n]->GetTopLeft().x, m_items[n]->GetTopLeft().y - 42.0f)); \
-    m_items[n]->SetBottomRight(Vec2(m_items[n]->GetBottomRight().x, m_items[n]->GetBottomRight().y - 42.0f))
+    m_items[n]->SetTopLeft(Vec2(m_items[n]->GetTopLeft().x, m_items[n]->GetTopLeft().y - kRowStep)); \
+    m_items[n]->SetBottomRight(Vec2(m_items[n]->GetBottomRight().x, m_items[n]->GetBottomRight().y - kRowStep))
 ConfigKey g_gameSettingsMenuKeys[24] = {   // 0x4f6b20
     { "PlayersText_UpperLeft", CONFIG_VECTOR2 },
     { "PlayersText_LowerRight", CONFIG_VECTOR2 },
@@ -456,9 +455,9 @@ void GameSettingsMenu::LoadLayout()
         for (i = 0; i < 4; i++) {
             RAISE_ITEM(i + 8);
         }
-        DisableItem(0);
-        DisableItem(6);
-        DisableItem(7);
+        m_items[0]->Disable();
+        m_items[6]->Disable();
+        m_items[7]->Disable();
     }
     if (g_race.gameMode == MODE_TIME_TRIAL) {
         for (i = 2; i < 5; i++) {
@@ -467,21 +466,21 @@ void GameSettingsMenu::LoadLayout()
         for (i = 0; i < 2; i++) {
             RAISE_ITEM(i + 10);
         }
-        DisableItem(1);
-        DisableItem(8);
-        DisableItem(9);
+        m_items[1]->Disable();
+        m_items[8]->Disable();
+        m_items[9]->Disable();
     }
     if (g_race.gameMode) {
         RAISE_ITEM(4);
-        DisableItem(3);
+        m_items[3]->Disable();
     }
     if (!g_race.arcadeMode) {
         for (i = 3; i < 5; i++) {
             RAISE_ITEM(i);
         }
-        DisableItem(2);
-        DisableItem(10);
-        DisableItem(11);
+        m_items[2]->Disable();
+        m_items[10]->Disable();
+        m_items[11]->Disable();
     }
 }
 

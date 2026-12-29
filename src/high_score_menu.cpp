@@ -164,11 +164,19 @@ void HighScoreMenu::Run(Game* game)
     Frame();
 }
 
+// fakematch: 2026-12-28 (iteration 369): ours, two uses, both in Frame: written out there, the function has 88 nodes too many for the original's inline choices.
+// Beside the bytes: the arcade mode uses this limit too, a slip that fits a shared function.
+inline void HighScoreMenu::LimitRallyStage()
+{
+    if (numExpert[rally - 1] + 3 < stage) {
+        stage = numExpert[rally - 1] + 3;
+    }
+}
+
 // FUNCTION: RALLYTROPHY 0x42c8e0
 // The menu loop. Rows: 0 mode, 1 rally, 2 stage, 3 car filter, 4 "Back". It ends with Escape, "Back" or a quit request, so
 // it always returns -1. Title colour goes through the inline SetColorObj(Color(...)) setter.
 // History: analysis/history/high_score_menu.md
-// All three clamps are written out.
 int HighScoreMenu::Frame()
 {
     Vec2 mouse;
@@ -271,10 +279,8 @@ int HighScoreMenu::Frame()
                 AdjustValue(&mode, dx, 0, 1);
                 if (mode) {
                     stage = arcadeStage;
-                    // As in the original: the limit is numExpert + 3 here, although this is the arcade mode.
-                    if (numExpert[rally - 1] + 3 < stage) {
-                        stage = numExpert[rally - 1] + 3;
-                    }
+                    // As in the original: the limit of the rally mode, although this is the arcade mode.
+                    LimitRallyStage();
                 } else {
                     stage = rallyStage;
                 }
@@ -282,9 +288,7 @@ int HighScoreMenu::Frame()
             case 1:
                 AdjustValue(&rally, dx, 1, 5);
                 if (!mode) {
-                    if (numExpert[rally - 1] + 3 < stage) {
-                        stage = numExpert[rally - 1] + 3;
-                    }
+                    LimitRallyStage();
                 } else {
                     if (numArcade[rally - 1] < stage) {
                         stage = numArcade[rally - 1];
@@ -392,10 +396,8 @@ int HighScoreMenu::Frame()
 // 200.0f, 10.0f, 3.0f, 4.0f, 20.0f and 8.0f are pooled float literals in the original (0x4e1648, 0x4e1330, 0x4e13dc, 0x4e164c,
 // 0x4e1654, 0x4e1644): written as the literals.
 
-// All eight rectangles are added with insert(end(), rect), which has one more inline call site than push_back.
 // Hit rectangles: 0..3 the value rows, 4 "Back", 5 the right arrows, 6 the left arrows of rows 1..3, 7 the left arrow of row 0.
 // FUNCTION: RALLYTROPHY 0x42d710
-// The `items` reference is taken after the first new.
 // History: analysis/history/high_score_menu.md
 void HighScoreMenu::BuildRects()
 {
@@ -408,49 +410,48 @@ void HighScoreMenu::BuildRects()
     a.y = top;
     b.y = kRowStep + top;
     rect = new UIRect(a, b);
-    std::vector<UIRect*>& items = m_items;
-    items.insert(items.end(), rect);
+    m_items.push_back(rect);
     b.x = H4c_w + kTextX;
     a.x = kTextX;
     a.y = kRowStep + top;
     b.y = kRowStep + kRowStep + top;
     rect = new UIRect(a, b);
-    items.insert(items.end(), rect);
+    m_items.push_back(rect);
     b.x = H4c_w + kTextX;
     a.x = kTextX;
     a.y = kRowStep + kRowStep + top;
     b.y = kRowStep * 3.0f + top;
     rect = new UIRect(a, b);
-    items.insert(items.end(), rect);
+    m_items.push_back(rect);
     b.x = H4c_w + kTextX;
     a.x = kTextX;
     a.y = kRowStep * 3.0f + top;
     b.y = kRowStep * 4.0f + top;
     rect = new UIRect(a, b);
-    items.insert(items.end(), rect);
+    m_items.push_back(rect);
     b.x = kTextX + 200.0f;
     a.x = kTextX;
     a.y = kBackY - 10.0f;
     b.y = kBackY + kRowStep;
     rect = new UIRect(a, b);
-    items.insert(items.end(), rect);
+    m_items.push_back(rect);
     a.x = 554.0f;
     b.x = 596.0f;
     a.y = 150.0f;
     b.y = 329.0f;
     rect = new UIRect(a, b);
-    items.insert(items.end(), rect);
+    m_items.push_back(rect);
     b.x = (a.x = kValueX - 8.0f) + H4c_btn;
     a.y = kRowStep + top;
     b.y = kRowStep * 4.0f + top;
     rect = new UIRect(a, b);
-    items.insert(items.end(), rect);
+    m_items.push_back(rect);
     b.y = kRowStep + top;
     a.x = 242.0f;
     b.x = 284.0f;
     a.y = top;
     rect = new UIRect(a, b);
-    items.insert(items.end(), rect);
+    m_items.push_back(rect);
 }
 
 // Draws the box, the headings and the ten best entries of the chosen rally, stage and car.

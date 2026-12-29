@@ -74,9 +74,6 @@ public:
                       int lo, int hi); // 0x438dc0 (ret 0x24): value centred between the two arrows
     int HitTest(Vec2 position, int first, int last); // 0x438f90
     void Begin(Game* game) { m_state = 1; m_game = game; }
-    // Name ours; inferred from GameSettingsMenu::LoadLayout: ten calls of a member around UIRect::Disable, with no other accessor in
-    // the function, give the original's inline choice and load order.
-    void DisableItem(int item) { m_items[item]->Disable(); }
     int m_state;                       // 0x04: 1 once Setup has run
     int m_selected;                    // 0x08
     Game* m_game;                  // 0x0c

@@ -1954,9 +1954,7 @@ void Game::LoadMainMenuLayout()
     UIRect* rect;
     config.Define(g_mainMenuKeys, 0xe);
     std::string filename("data/extras/mainmenu.ini");
-    // fakematch: 2026-12-24 (iteration 336): the local for the name adds the last nodes of inline budget this loader needs.
-    const char* name = filename.c_str();
-    config.Load(name, true, false, 0);
+    config.Load(filename.c_str(), true, false, 0);
     ADD_HIT_RECT(rect, rects, "RallyText");
     ADD_HIT_RECT(rect, rects, "ArcadeText");
     ADD_HIT_RECT(rect, rects, "NetworkText");
@@ -2281,7 +2279,7 @@ int Game::RunConfirmDialog(MenuScreen* screen)
         g_renderDevice->EnableLights(0);
         DrawConfirmBackground();
         y = g_screenScale.y * 350.0f;
-        color = TextColors::item.value;
+        color = TextColors::item;
         WrappedGlyphFont* t = smallText;
         t->SetColorObj(color);
         x = g_screenScale.x * 512.0f - t->GetWidth(GetText(0xa2), 0) * 0.5f;
@@ -2293,24 +2291,23 @@ int Game::RunConfirmDialog(MenuScreen* screen)
         const char* p = line.c_str();
         x = g_screenScale.x * 512.0f - t->GetWidth(p, 0) * 0.5f;
         if (choice == 0) {
-            color = TextColors::selected.value;
+            color = TextColors::selected;
         }
         t->SetColorObj(color);
         t->Print(g_renderDevice, x, y, GetText(0x22), 0, 1.0f, 1.0f);
-        color = TextColors::item.value;
+        color = TextColors::item;
         t->SetColorObj(color);
-        x = x + t->GetWidth(GetText(0x22), 0);
+        x += t->GetWidth(GetText(0x22), 0);
         t->Print(g_renderDevice, x, y, "/", 0, 1.0f, 1.0f);
-        x = x + t->GetWidth("/", 0);
-        // fakematch: the last colour is assigned as a Color temporary (the other four store the member); without it the strings
-        // expand the same way and only one `xor ebx, ebx` stands elsewhere (6 bytes; which of the five assignments copies a Color makes no
-        // difference).
+        x += t->GetWidth("/", 0);
         if (choice == 1) {
-            color = TextColors::selected.value;
+            color = TextColors::selected;
         }
         t->SetColorObj(color);
         t->Print(g_renderDevice, x, y, GetText(0x23), 0, 1.0f, 1.0f);
-        color = Color(TextColors::item.value);
+        // fakematch: the last colour is copied through a Color temporary: with `color = TextColors::item` in all five places one `xor ebx, ebx` stands elsewhere
+        // (6 bytes). The function lacks one symbol there: the temporary in any one of the last four assignments gives it.
+        color = Color(TextColors::item);
         t->SetColorObj(color);
         DrawCursor(*g_mouseInput->GetPosition());
         g_renderDevice->EndScene();
@@ -2411,9 +2408,9 @@ int Game::ConfirmExit(MenuScreen* screen)
         t->Print(g_renderDevice, x, y, GetText(0x22), 0, 1.0f, 1.0f);
         color = TextColors::item.value;
         t->SetColorObj(color);
-        x = x + t->GetWidth(GetText(0x22), 0);
+        x += t->GetWidth(GetText(0x22), 0);
         t->Print(g_renderDevice, x, y, "/", 0, 1.0f, 1.0f);
-        x = x + t->GetWidth("/", 0);
+        x += t->GetWidth("/", 0);
         if (sel == 1) {
             color = TextColors::selected.value;
         }
@@ -2496,19 +2493,6 @@ void Game::DrawMainMenu(int noPresent)
 
 
 
-// The mouse-warp temporary: inline constructor and empty destructor. Note the parameter order: VC6 evaluates the arguments right to left, so passing
-// (y, x) puts x on the x87 stack first and y has to be spilled to a stack slot, as in the original.
-// LEAD (2026-12-25, iteration 355): as Vec2(x, y) ConfirmDialog has 1330 of 1346 bytes and FrameConfirmDialog 1336 of 1352: the original computes x first.
-struct GameWarpPoint {
-    GameWarpPoint(float py, float px)
-    {
-        x = px;
-        y = py;
-    }
-    ~GameWarpPoint() {}
-    float x, y;
-};
-
 // FUNCTION: RALLYTROPHY 0x437220
 // One frame of a Yes / No dialog drawn into the running scene (question: text 0x21). Returns -1 while it is open, else 0 for Yes, 1 for No.
 // Twin of 0x437770 (tools/twins.py): same body on the same class; originals differ only in title id and EH table.
@@ -2519,12 +2503,16 @@ int Game::ConfirmDialog(int a)
     Color color;
     if (g_keyPressed[VK_LEFT] && dialogChoice == 1) {
         dialogChoice = 0;
-        g_mouseInput->SetPosition((Vec2*)&GameWarpPoint(g_screenScale.y * 400.0f, g_screenScale.x * 496.0f));
+        float wx = g_screenScale.x * 496.0f;
+        float wy = g_screenScale.y * 400.0f;
+        g_mouseInput->SetPosition(&Vec2(wx, wy));
         g_keyboardInput->ClearKeys();
     }
     if (g_keyPressed[VK_RIGHT] && dialogChoice == 0) {
         dialogChoice = 1;
-        g_mouseInput->SetPosition((Vec2*)&GameWarpPoint(g_screenScale.y * 400.0f, g_screenScale.x * 528.0f));
+        float wx = g_screenScale.x * 528.0f;
+        float wy = g_screenScale.y * 400.0f;
+        g_mouseInput->SetPosition(&Vec2(wx, wy));
         g_keyboardInput->ClearKeys();
     }
     if (yesRect->Contains(*g_mouseInput->GetPosition())) {
@@ -2570,7 +2558,7 @@ int Game::ConfirmDialog(int a)
     t->Print(g_renderDevice, x, y, "/", 0, 1.0f, 1.0f);
     x += t->GetWidth("/", 0);
     if (sel == 1) {
-        color.value = TextColors::selected.value;
+        color = TextColors::selected;
     }
     t->SetColorObj(color);
     t->Print(g_renderDevice, x, y, GetText(0x23), 0, 1.0f, 1.0f);
@@ -2593,12 +2581,16 @@ int Game::FrameConfirmDialog(int unused)
     Color color;
     if (g_keyPressed[VK_LEFT] && dialogChoice == 1) {
         dialogChoice = 0;
-        g_mouseInput->SetPosition((Vec2*)&GameWarpPoint(g_screenScale.y * 400.0f, g_screenScale.x * 496.0f));
+        float wx = g_screenScale.x * 496.0f;
+        float wy = g_screenScale.y * 400.0f;
+        g_mouseInput->SetPosition(&Vec2(wx, wy));
         g_keyboardInput->ClearKeys();
     }
     if (g_keyPressed[VK_RIGHT] && dialogChoice == 0) {
         dialogChoice = 1;
-        g_mouseInput->SetPosition((Vec2*)&GameWarpPoint(g_screenScale.y * 400.0f, g_screenScale.x * 528.0f));
+        float wx = g_screenScale.x * 528.0f;
+        float wy = g_screenScale.y * 400.0f;
+        g_mouseInput->SetPosition(&Vec2(wx, wy));
         g_keyboardInput->ClearKeys();
     }
     if (yesRect->Contains(*g_mouseInput->GetPosition())) {
@@ -2638,17 +2630,18 @@ int Game::FrameConfirmDialog(int unused)
     }
     t->SetColorObj(color);
     t->Print(g_renderDevice, x, y, GetText(0x22), 0, 1.0f, 1.0f);
-    color.value = TextColors::item.value;
+    color = TextColors::item;
     t->SetColorObj(color);
     x += t->GetWidth(GetText(0x22), 0);
     t->Print(g_renderDevice, x, y, "/", 0, 1.0f, 1.0f);
     x += t->GetWidth("/", 0);
     if (sel == 1) {
-        color.value = TextColors::selected.value;
+        color = TextColors::selected;
     }
     t->SetColorObj(color);
     t->Print(g_renderDevice, x, y, GetText(0x23), 0, 1.0f, 1.0f);
-    t->SetColorObj(Color(TextColors::item.value));
+    color = TextColors::item;
+    t->SetColorObj(color);
     if (pressed) return dialogChoice;
     return -1;
 }

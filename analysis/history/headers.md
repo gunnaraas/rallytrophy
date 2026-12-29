@@ -142,3 +142,16 @@ scene_object.h, 2026-12-25 (iteration 363): MatrixRow::Scale and MatrixRow::Norm
 
 vec3.h: Vec3::Clear (users TriCollector::ContactList, SceneNode::SceneNode, Stage::Reset). vec2.h: Vec2::operator*= and the free CopyVector. drivetrain.h: Drivetrain::SetClutch. x87_cross.h: CrossInto,
 with vec3.h included. sky.h: SkyParams is part of SkyLayer (params, SetParam).
+
+## 2026-12-28 (iteration 369): Vec2's copy constructor
+
+vec2.h: `Vec2(const Vec2&)` is __forceinline. As plain inline it has 45 nodes and is charged to the caller's inline budget; every menu loader and
+BuildRects function then lacked nodes, which the source made up with an extra local (LAYOUT_POINT in hit_rects.h, `name` in Game::LoadMainMenuLayout),
+a reference to m_items with `insert(end(), ..)` for push_back, a GameWarpPoint struct, and MenuScreen::DisableItem. With the free copy all of them go.
+`{ *this = o; }` (28 nodes, plain inline, also free) stores y before x: 57 functions differ. A form of 40 nodes or fewer with the right order was not
+found, so whether the original forced it or had a smaller body is open. The standalone copy 0x424300 is called as before (one argument per rectangle).
+hit_rects.h: LAYOUT_POINT is gone, ADD_HIT_RECT is `new UIRect` and push_back.
+menu_screen.h: DisableItem removed (one user, GameSettingsMenu::LoadLayout, exact with `m_items[n]->Disable()`).
+Stage::LoadConfig 0x411600 is a tie on the symbol count: with these changes, TrackSelectMenu::StartSlide and HighScoreMenu::LimitRallyStage it has 9 differing bytes
+(registers) and is exact with 2 or 6 symbols more. SetupDlgProc is exact. The residues built into loadconfig_tie.py (31, 36) do not hold with this Vec2.
+CopyVector as `__forceinline operator=` tried again: LoadConfig 6 bytes, SlotMenu::Frame 1 byte.

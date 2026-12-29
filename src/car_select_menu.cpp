@@ -51,7 +51,7 @@ Vec3 CarBody::SpinVelocityAt(const Vec3& point)
 
 // FUNCTION: RALLYTROPHY 0x424300
 // SYMBOL: ??0Vec2@@QAE@ABV0@@Z
-// Vec2's own inline copy constructor (include/vec2.h), called where the inline budget is used up.
+// Vec2's own copy constructor (include/vec2.h): a call once per rectangle in the layout loaders (`new UIRect(config.GetVector2(..), config.GetVector2(..))`).
 
 // The next two are the helpers of std::vector<UIRect*>::insert, which this file expands.
 // FUNCTION: RALLYTROPHY 0x424320
