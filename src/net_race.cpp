@@ -482,21 +482,16 @@ void FormatTime(int time, char* text)
 }
 
 // FUNCTION: RALLYTROPHY 0x4822b0
-// Same shape as FormatSessionTime 0x486be0: q, ones, tens; dead clamp; started = 1 first in each digit block.
-// The dead clamp stays: without it (tens = minutes / 10 % 10, a q local, div(), ternary mod) q is recomputed after ones
-// (277 differing bytes).
+// Same shape as FormatSessionTime 0x486be0; started = 1 comes first in each digit block.
 // History: analysis/history/net_race.md
 void FormatTimeDelta(int time, char* text)
 {
     int i = 1;
     text[0] = '+';
     int minutes = time / 60000;
-    int tensOfMinutes = minutes / 10;
-    int ones = minutes % 10;
-    int tens = tensOfMinutes % 10;
-    // fakematch: dead clamp (after the only use of tensOfMinutes); its extra use orders the minutes / 10 first.
-    if (tensOfMinutes > 9)
-        tensOfMinutes = 9;
+    int tens = minutes / 10;
+    minutes %= 10;
+    tens %= 10;
     int secTens = time / 10000 % 6;
     int secOnes = time / 1000 % 10;
     int hundredths = time / 100 % 10;
@@ -506,9 +501,9 @@ void FormatTimeDelta(int time, char* text)
         started = 1;
         text[i++] = tens + '0';
     }
-    if (ones > 0 || started) {
+    if (minutes > 0 || started) {
         started = 1;
-        text[i++] = ones + '0';
+        text[i++] = minutes + '0';
         text[i++] = ':';
     }
     if (secTens > 0 || started) {

@@ -63,3 +63,9 @@ Loads the highscore file: the current format is the whole table, enciphered; the
 2026-12-04 rung 6 (agent, ~65 compiles): RT_REC as byte-arithmetic/&arr macro, free or member Rec() accessor (worse: 913 bytes), h-loop body as forceinline/inline helper (all 24 parameter orders: same 2 bytes), trivial predecessor, load after save, counts at function/g scope: no change; the esi/ecx pick looks independent of context.
 2026-12-04 (loop rung 7): ~62 more variants (index types, counter temps, hoisted record/old, memcpy/zero loop): the same 2; counted `left` loops, list/count views and a slot reference go far worse (100-750).
 2026-12-04 (rung 10): exact. The rank is read into an int first (`int n = counts[c]; *RT_REC(.., c + 1, n) = record; counts[c]++;`): the zero-extended count is then evaluated before `c + slot`, so ecx is taken when the slot is reloaded and VC6 picks esi. `counts[c]++` inside the index, or an `int n = counts[c]++` temp, evaluates the count after the sum (ecx free). unsigned n also matches; char/short/unsigned char n do not.
+
+## RecordTable::SetDefaults 0x48fe40 (2026-12-28)
+
+The pointer `char* p = &record->carModel;` with `p[-1] = 0; p[0] = car;` is gone. The plain member assignments are exact when
+`nationality` and `carModel` are set before `date = now`; in the other order (date first) 9 bytes differ, which is what the
+pointer had been compensating.

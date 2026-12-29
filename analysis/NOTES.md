@@ -634,6 +634,12 @@ The patch is
 [initenvironment_348_surfaceid_after_sources.patch](leads/initenvironment_348_surfaceid_after_sources.patch). The
 other leads are in [leads/](leads/README.md).
 
+**Why the lead is stuck** (log 364): names, setters and helpers that leave the instructions alone can add a web only for
+the result of a call. That brings the constant 2 from 69 down to 68, and 66 is needed. Empty blocks, constant
+conditions and one-trip loops are gone before the colouring and add nothing. `surfaceId` has to stand behind
+`materialSources`, but not necessarily directly behind it. So the source would need a difference in structure, or the
+lead is a coincidence.
+
 **Tried without success:** every order of the glow fields (3,360), one helper for both sprites, setters for the
 integers, colour members as classes with constructors, accessors on `Stage`, `Sky`, `Sprite` and `Vec3` (75 forms and
 440 pairs), all forms of the ring loop and its digits, locals and references for every pointer involved, real strings.

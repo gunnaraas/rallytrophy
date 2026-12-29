@@ -348,8 +348,6 @@ void RaceMode::ReloadModels(int a)
     }
 }
 
-#define RECORDS (&g_game->records)
-
 // FUNCTION: RALLYTROPHY 0x4866b0
 // Enters the finished stage in the record tables (local and, with /s, remote at game+0x139074) and fills the
 // results block.
@@ -378,13 +376,13 @@ void RaceMode::SubmitRecords(BYTE finished)
                     if (g_race.arcadeMode) {
                         for (int lap = 0; lap < p->laps; lap++) {
                             record.time = p->splitTimes[91 + lap];
-                            RECORDS->InsertLapRecord(&record, m_rally - 1, m_stageNumber - 1);
+                            g_game->records.InsertLapRecord(&record, m_rally - 1, m_stageNumber - 1);
                             if (g_race.sessionScores) {
                                 g_game->remoteRecords->InsertLapRecord(&record, m_rally - 1, m_stageNumber - 1);
                             }
                         }
                     } else {
-                        if (RECORDS->InsertStageRecord(&record, m_rally - 1, m_stageNumber - 1)) {
+                        if (g_game->records.InsertStageRecord(&record, m_rally - 1, m_stageNumber - 1)) {
                             best = p;
                         }
                         if (g_race.sessionScores) {
@@ -412,7 +410,7 @@ void RaceMode::SubmitRecords(BYTE finished)
             for (int lap = 0; lap < p->laps; lap++) {
                 record.time = p->splitTimes[91 + lap];
                 if (!g_race.dataCorrupted) {
-                    if (RECORDS->InsertLapRecord(&record, m_rally - 1, m_stageNumber - 1)) {
+                    if (g_game->records.InsertLapRecord(&record, m_rally - 1, m_stageNumber - 1)) {
                         m_newRecord = 1;
                     }
                     if (g_race.sessionScores) {
@@ -421,7 +419,7 @@ void RaceMode::SubmitRecords(BYTE finished)
                 }
             }
         } else {
-            RecordEntry* entry = RECORDS->GetRecordSkip3(m_rally - 1, m_stageNumber - 1, 0, 0);
+            RecordEntry* entry = g_game->records.GetRecordSkip3(m_rally - 1, m_stageNumber - 1, 0, 0);
             int sum = 0;
             for (int i = 0; i < 10; i++) {
                 int a = p->splitTimes[1 + i];
@@ -444,7 +442,7 @@ void RaceMode::SubmitRecords(BYTE finished)
             m_carText = GetText(0x138 + p->carModel);
             m_recordCarText = GetText(0x138 + entry->carModel);
             if (!g_race.dataCorrupted) {
-                m_newRecord = RECORDS->InsertStageRecord(&record, m_rally - 1, m_stageNumber - 1);
+                m_newRecord = g_game->records.InsertStageRecord(&record, m_rally - 1, m_stageNumber - 1);
                 if (g_race.sessionScores) {
                     g_game->remoteRecords->InsertStageRecord(&record, m_rally - 1, m_stageNumber - 1);
                 }
@@ -461,10 +459,7 @@ void RaceMode::SubmitRecords(BYTE finished)
 }
 
 // FUNCTION: RALLYTROPHY 0x486be0
-// A two-digit clamp placed after its only use gives q = minutes / 10 a second use that keeps it in a register
-// ahead of the ones idiv.
-// The dead clamp stays: without it (tens = minutes / 10 % 10, a q local, div(), ternary mod) q is recomputed after ones
-// (277 differing bytes).
+// Splits the time into digits: `minutes` is cut down to its last digit, `tens` holds the digit in front of it.
 // History: analysis/history/race_mode.md
 void FormatSessionTime(int time, char* text)
 {
@@ -473,12 +468,9 @@ void FormatSessionTime(int time, char* text)
     if (time < 0)
         time = -time;
     int minutes = time / 60000;
-    int tensOfMinutes = minutes / 10;
-    int ones = minutes % 10;
-    int tens = tensOfMinutes % 10;
-    // fakematch: dead clamp (after the only use of tensOfMinutes); its extra use orders the minutes / 10 first.
-    if (tensOfMinutes > 9)
-        tensOfMinutes = 9;
+    int tens = minutes / 10;
+    minutes %= 10;
+    tens %= 10;
     int secTens = time / 10000 % 6;
     int secOnes = time / 1000 % 10;
     int hundredths = time / 100 % 10;
@@ -488,8 +480,8 @@ void FormatSessionTime(int time, char* text)
         started = 1;
         text[i++] = tens + '0';
     }
-    if (ones > 0 || started) {
-        text[i++] = ones + '0';
+    if (minutes > 0 || started) {
+        text[i++] = minutes + '0';
         text[i] = ':';
         started = 1;
         i++;
@@ -536,7 +528,7 @@ void RaceMode::SubmitRally()
                 for (int k = 0; k < stages; k++) {
                     record.time += p->results[k];
                 }
-                RECORDS->InsertRallyRecord(&record, rally - 1, 2);
+                g_game->records.InsertRallyRecord(&record, rally - 1, 2);
                 if (g_race.sessionScores) {
                     g_game->remoteRecords->InsertRallyRecord(&record, rally - 1, 2);
                 }
@@ -557,7 +549,7 @@ void RaceMode::SubmitRally()
             record.time += p->results[k];
         }
         if (!g_race.dataCorrupted) {
-            RECORDS->InsertRallyRecord(&record, rally - 1, mode);
+            g_game->records.InsertRallyRecord(&record, rally - 1, mode);
             if (g_race.sessionScores) {
                 g_game->remoteRecords->InsertRallyRecord(&record, rally - 1, mode);
             }
@@ -793,14 +785,6 @@ int FormatHudText(const char* format, ...)
     return vsprintf(g_hudText, format, args);
 }
 
-// fakematch: 2026-12-25 (iteration 363, untagged until now): the helper is ours and serves DrawLapCounter only (two inline sites); the ifs written out give 748 bytes instead of 674.
-inline void LimitTo(float& value, float limit)
-{
-    if (value > limit) {
-        value = limit;
-    }
-}
-
 // FUNCTION: RALLYTROPHY 0x487b50
 // char buffer[4] (the original overflows it for 4+ digit numbers); sx/sy are copies of scale multiplied in place.
 // Draws the lap counter "N/M" with the large font, with a unit label under it.
@@ -832,11 +816,16 @@ void RaceMode::DrawLapCounter()
     float sy = scale;
     sx *= g_screenScale.x;
     sy *= g_screenScale.y;
-    LimitTo(sx, 0.85f);
-    LimitTo(sy, 0.85f);
+    if (sx > 0.85f) {
+        sx = 0.85f;
+    }
+    if (sy > 0.85f) {
+        sy = 0.85f;
+    }
     text->SetScale(g_screenScale.x * sx, g_screenScale.y * sy);
     text->Print(g_renderDevice, x2, y, label, 0, 1.0f, 1.0f);
-    text->SetScale(g_screenScale.x, g_screenScale.y);
+    text->SetScaleX(g_screenScale.x);
+    text->SetScaleY(g_screenScale.y);
 }
 
 // The characters a player name may have.
@@ -1207,10 +1196,9 @@ void RaceMode::DrawSetup(DrawContext* context, Camera* view)
         if (m_time < expiry) {
             Vec3 d = view->position;
             d -= car->body->position;
-            // fakematch: 2026-12-25 (iteration 363, untagged until now): a double only for the bytes; as a float 14 bytes differ.
-            double range = g_renderOptions.drawDistance * 1.5;
+            float range = g_renderOptions.drawDistance * 1.5;
             float S = d.SquaredLength();
-            if (range * range > S && S > 100.0f) {
+            if (S < range * range && S > 100.0f) {
                 // fakematch: 2026-12-24 (iteration 341): the reference gives the alpha a memory home, as in the original; a plain float is pushed straight
                 // from the x87 stack (5 bytes shorter, 11 instructions differ; 13 forms tried).
                 const float& r = ((float)(int)d.Length() - 10.0f) * 0.02f;
@@ -1248,10 +1236,9 @@ void RaceMode::DrawSetupExcept(DrawContext* context, Camera* view, Car* skip)
         if (m_time < expiry) {
             Vec3 d = view->position;
             d -= car->body->position;
-            // fakematch: 2026-12-25 (iteration 363, untagged until now): a double only for the bytes; as a float 14 bytes differ.
-            double range = g_renderOptions.drawDistance * 1.5;
+            float range = g_renderOptions.drawDistance * 1.5;
             float S = d.SquaredLength();
-            if (range * range > S && S > 100.0f) {
+            if (S < range * range && S > 100.0f) {
                 // fakematch: 2026-12-24 (iteration 341): a reference for the memory home, as in 0x488aa0.
                 const float& r = ((float)(int)d.Length() - 10.0f) * 0.02f;
                 car->SetBodyAlpha(r);

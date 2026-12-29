@@ -112,6 +112,7 @@ int ComparePriority(const void* a, const void* b); // 0x498360 (sound.cpp), qsor
 
 // Negated dot product of a rotation row and the translation row (one translation term of the rigid inverse).
 // fakematch: 2026-12-25 (iteration 361, untagged until now): as plain inline 983 bytes of Update differ.
+// The three sums written out in InvertRigid give the right size and 86 differing bytes (load order and stores).
 static __forceinline float NegatedDot(const float* row, const float* translation)
 {
     return -(translation[2] * row[2] + translation[1] * row[1] + translation[0] * row[0]);
@@ -888,6 +889,7 @@ void SoundSystem::Update()
             source->minDistance = source->baseMinDistance;
             source->maxDistance = source->baseMaxDistance;
             // fakematch: 2026-12-25 (iteration 361, untagged until now): two doubles read once and summed z before y; position.Length() gives 2 differing bytes.
+            // The 2 bytes are not here: they are one operand order in InvertRigid above, so the doubles only move symbol numbers.
             double y = position.y, z = position.z;
             float distance = (float)sqrt(position.x * position.x + z * z + y * y) + 0.001f;
             float nearDistance = source->nearDistance;

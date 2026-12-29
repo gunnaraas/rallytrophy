@@ -175,3 +175,24 @@ static inline void G4_Quad(float* v, float f)
     v[3] = f;
 }   // 14 uses, now Sprite::SetColor
 ```
+
+## Game::RunArcade 0x433bc0 (2026-12-28)
+
+The one-user helper `ArcadeTyres(rally, leg)` is gone: a plain local `int tyres = g_arcadeTyreDynamics[rally - 1].leg[leg];`
+in front of the `SetTyreDynamics` call gives the same code. Only the table read written as the argument itself differs (12 bytes).
+
+## Game::StartRace 0x433220, Game::RunArcade 0x433bc0 (2026-12-28)
+
+The file-local accessors `SelectedRally` / `SelectedStage` are gone. The menu's choice is copied into a local first
+(`int chosenRally = trackSelect.curRally; rally = chosenRally + 1;`, the same for the stage), which gives the same value of its
+own. The member used directly in `rally = trackSelect.curRally + 1` (or `++` afterwards) makes StartRace 2452 bytes long for
+2435 and differs in 1096 bytes of RunArcade.
+
+## Game::DrawBarStep 0x437cc0, Game::BuildFrontEnd 0x430f60 (2026-12-28, tags kept)
+
+- DrawBarStep: `float width = size;` with `width + x` is exact too: what matters is that the sum loads a local copy of `size`.
+  Every form that reads both parameters directly differs.
+- BuildFrontEnd: with `Sprite::SetColor` for all 14 quads the function is 3122 bytes for 3300; for only the first four it is
+  3302. No plain mix found.
+
+The locals `chosenRally`, `chosenStage` and `tyres` are used once and are there for the bytes, so they keep a tag each.

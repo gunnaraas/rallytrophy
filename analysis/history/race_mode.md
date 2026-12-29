@@ -323,3 +323,22 @@ static inline void RM_Quad(float* v, float f)
     float x = g_renderDevice->GetWidth() * 0.5f;
     x -= text->GetWidth(GetText(0x118), 0) * 0.5f;
 ```
+
+## FormatSessionTime 0x486be0 (2026-12-28)
+
+The dead clamp `if (tensOfMinutes > 9) tensOfMinutes = 9;` and the locals `tensOfMinutes` / `ones` are gone. The plain form is
+`tens = minutes / 10; minutes %= 10; tens %= 10;`, with `minutes` itself used as the ones digit. A third variable for the
+ones digit (`ones = minutes % 10`, or `ones = minutes` afterwards) is what recomputed the quotient.
+
+## RaceMode::DrawLapCounter 0x487b50 (2026-12-28)
+
+The one-user helper `LimitTo(float&, float)` is gone; the two clamps are plain `if`s. The helper only supplied two inline
+call sites behind the string appends (without them the appends get a larger budget share and are expanded: 748 bytes for
+674). The last statement restores the scale with `SetScaleX` / `SetScaleY`, the pair the lobby screen uses for the same
+restore, which gives the same two sites. Not exact: `_cpp_min` (702), a Vec2 for the two factors (687 to 691).
+
+## RaceMode::DrawSetup 0x488aa0, DrawSetupExcept 0x488c70 (2026-12-28)
+
+`double range` (a tagged trick) is now `float range = g_renderOptions.drawDistance * 1.5;` with the test `S < range * range`:
+a float local with a double constant, which is the original's `fmul qword`. With `1.5f` exactly one opcode byte differs, and
+with `range * range > S` 14 bytes differ.

@@ -107,3 +107,11 @@ Moved from the source on 2026-12-25 (iteration 361); remaining replaced lines (h
 ```cpp
 static __forceinline void AddTailInline(List<SoundSource*>& list, SoundSource* item)
 ```
+
+## SoundSystem::SoundSystem 0x4983a0, Update 0x499f80, ReleaseSample 0x499340 (2026-12-28, tags kept)
+
+- Constructor: `m_listener.SetIdentity(); m_position[0] = m_position.y = m_position.z = 0.0f;` with velocity written the same way
+  has the right size (515) without `At()`; 56 to 76 bytes differ, depending on the order of the three statements.
+- Update: the three sums written out in `InvertRigid` (no `NegatedDot`) give 1298 bytes and 86 differences; `Vec3::Dot` on the
+  rows gives 1293 or 1294 bytes. The 2 bytes of `position.Length()` are an operand order inside `InvertRigid`.
+- ReleaseSample: `m_samples.Find` with `Remove` or `DeleteNode` on the member gives 404 bytes for 402.

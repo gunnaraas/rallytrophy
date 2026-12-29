@@ -29,8 +29,6 @@ RecordTable::RecordTable()
 }
 
 // FUNCTION: RALLYTROPHY 0x48fe40
-// Plain indexing; the byte pointer at unk1f declared before the memset anchors the strength-reduced loop pointer at
-// +0x1f.
 // History: analysis/history/record_table.md
 void RecordTable::SetDefaults()
 {
@@ -53,13 +51,11 @@ void RecordTable::SetDefaults()
                 }
                 for (int e = 0; e < 10; e++) {
                     ScoreRecord* record = (ScoreRecord*)records + ((base + h) * 23 + k) * 10 + e;
-                    // fakematch: 2026-12-25 (iteration 363, untagged until now): the pointer; record->nationality and record->carModel give 9 differing bytes.
-                    char* p = &record->carModel;
                     memset(record, 0, sizeof(ScoreRecord));
                     strcpy(record->name, "");
+                    record->nationality = 0;
+                    record->carModel = car;
                     record->date = now;
-                    p[-1] = 0;
-                    p[0] = car;
                     int t = 0x8ca0;
                     int* split = record->splits;
                     for (; t < 0x60ae0; t += 0x8ca0) {

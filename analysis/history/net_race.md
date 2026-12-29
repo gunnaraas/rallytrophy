@@ -112,3 +112,9 @@ The do/while(0) is gone. An empty `do { } while (0);` in front of the player che
 as an inline member 159; the removal as an inline member 493 to 583; NetSession::SendTo(id, data, size, ...) as an inline helper 441.
 Still needed: the `peer` local of the player check (without it 8 lines: the original reads g_netSession before `message.id = ...`, so a statement
 of its own reads it there) and `id` in the clock loop (11 forms without it: 42 to 97 lines). `local` is not needed but harmless.
+
+## FormatTimeDelta 0x4822b0 (2026-12-28)
+
+The dead clamp `if (tensOfMinutes > 9) tensOfMinutes = 9;` and the locals `tensOfMinutes` / `ones` are gone. The plain form is
+`tens = minutes / 10; minutes %= 10; tens %= 10;`, with `minutes` itself used as the ones digit. A third variable for the
+ones digit (`ones = minutes % 10`, or `ones = minutes` afterwards) is what recomputed the quotient.

@@ -1117,17 +1117,8 @@ int Game::RunMainMenu()
 
 extern int g_carsCreated;               // number of cars created so far [0x508f60]
 
-// The menu's choice read through accessors: a value from an accessor is a register web of its own, which StartRace needs for the stage and
-// RunArcade for the rally.
-// fakematch: 2026-12-25 (iteration 363, untagged until now): the two accessors are ours; with the member curStage StartRace is 2452 bytes long instead of 2435, with curRally 1096 bytes of RunArcade differ.
-static inline int SelectedRally(const TrackSelectMenu& tracks) { return tracks.curRally; }
-static inline int SelectedStage(const TrackSelectMenu& tracks) { return tracks.curStage; }
-// The tyres of a leg (0 or 1) of an arcade rally (1 to 5); inferred from the register its value has in RunArcade.
-// fakematch: 2026-12-25 (iteration 363, untagged until now): ours and used once; the table read written out gives 12 differing bytes in RunArcade.
-static inline int ArcadeTyres(int rally, int leg) { return g_arcadeTyreDynamics[rally - 1].leg[leg]; }
-
 // FUNCTION: RALLYTROPHY 0x433220
-// Matches with: case 0 sets state, then limit from `r != 0` in its own if/else; the selection read through accessors of the screen; saved
+// Matches with: case 0 sets state, then limit from `r != 0` in its own if/else; the selection copied from the screen into locals; saved
 // stages/first stored after the player loops; the car local before service.Run and the split SaveRelay test.
 // History: analysis/history/game.md
 // Front-end race start: runs the mode / career / name / car / track screens as a state machine, creates the
@@ -1220,10 +1211,13 @@ int Game::StartRace()
             if (trackSelect.Open(this, 0) == -1) {
                 state = 3;
             } else {
-                rally = SelectedRally(trackSelect) + 1;
+                // fakematch: 2026-12-28: the locals chosenRally and chosenStage are ours; with the member curStage used directly StartRace is 2452 bytes long instead of 2435.
+                int chosenRally = trackSelect.curRally;
+                rally = chosenRally + 1;
                 state = 5;
                 if (g_race.gameMode >= MODE_SINGLE_STAGE) {
-                    stage = SelectedStage(trackSelect) + 1;
+                    int chosenStage = trackSelect.curStage;
+                    stage = chosenStage + 1;
                 }
             }
             break;
@@ -1429,7 +1423,7 @@ extern int g_carsCreated;  // 0x508f60
 // What makes it match:
 // - Case 3 sets `state = 4` first and reads the choice through SelectedCar() / SelectedPair(), as StartRace does: state is then live while the screen's
 //   address is held, so the address takes ebx, the zero is reloaded on the back edge and the state loop has the original's shape.
-// - `this` has to outrank r2 (a tie goes to r2): SelectedRally() adds one web in a block with `this`.
+// - `this` has to outrank r2 (a tie goes to r2): the local for the chosen rally adds one web in a block with `this`.
 // - The four exits are `return -1;` as in StartRace, not `goto done`: with the gotos every definition of rally was stored to memory at once, now the state
 //   loop keeps rally in ebp.
 // - The opponents go through Player's setters; first, leg and tyres are values of their own.
@@ -1505,10 +1499,13 @@ int Game::RunArcade()
             if (trackSelect.Open(this, 1) == -1) {
                 state = 3;
             } else {
-                rally = SelectedRally(trackSelect) + 1;
+                // fakematch: 2026-12-28: the locals chosenRally and chosenStage are ours; with the member curRally used directly 1096 bytes of RunArcade differ.
+                int chosenRally = trackSelect.curRally;
+                rally = chosenRally + 1;
                 state = 5;
                 if (g_race.gameMode == MODE_SINGLE_STAGE) {
-                    stage = SelectedStage(trackSelect) + 1;
+                    int chosenStage = trackSelect.curStage;
+                    stage = chosenStage + 1;
                 }
             }
             break;
@@ -1634,7 +1631,9 @@ int Game::RunArcade()
                 // The original holds each of these three values in a register of its own.
                 int first = trackSelect.rally[rally - 1].firstArcade + 1;
                 int leg = s - first;
-                mode.SetTyreDynamics(ArcadeTyres(rally, leg));
+                // fakematch: 2026-12-28: the local tyres is ours; the table read written as the argument gives 12 differing bytes.
+                int tyres = g_arcadeTyreDynamics[rally - 1].leg[leg];
+                mode.SetTyreDynamics(tyres);
                 mode.SendGrid(0);
                 int r2 = session.Run(&mode, 0, lastA, lastB);
                 session.Shutdown();
@@ -2313,10 +2312,9 @@ int Game::RunConfirmDialog(MenuScreen* screen)
         x = x + t->GetWidth(GetText(0x22), 0);
         t->Print(g_renderDevice, x, y, "/", 0, 1.0f, 1.0f);
         x = x + t->GetWidth("/", 0);
-        // fakematch: these last two colours are assigned as Color temporaries (the earlier ones store the member);
-        // the two extra inline constructor calls set the inline budget that decides how the string members expand.
-    // Only the last one is now (it copies through Color::operator=(const Color&), one site more); the other four are plain `color = argb`.
-    // Which of the five assignments copies a Color makes no difference (32 combinations of `TextColors::x` and `.value`: 6 bytes each).
+        // fakematch: the last colour is assigned as a Color temporary (the other four store the member); the one inline call more
+        // sets the inline budget that decides how the string members expand (6 bytes; which of the five assignments copies a
+        // Color makes no difference).
         if (choice == 1) {
             color = TextColors::selected.value;
         }
