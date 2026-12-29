@@ -172,40 +172,39 @@ float __cdecl TraceNodeSweep(ModelObject* n)
                             continue;
                         float r = rec->circle.radius;
                         const Vec3& center = rec->circle.center;
-                        // fakematch: 2026-12-25 (iteration 363, untagged until now): the reference sd; with seg->dir at the two reads 10 bytes differ.
-                        const Vec3& sd = seg->dir; d = DotZYX(sd, center); d = d - seg->dist;
+                        // fakematch: 2026-12-28: only the argument order, dir first (the three other plane distances have the point first): with center first 4 bytes differ.
+                        d = DotZYX(seg->dir, center); d = d - seg->dist;
                         if (!(-r <= d && d <= r + seg->len))
                             continue;
                         Vec3 w = start;
-                        w += d * sd;
+                        w += d * seg->dir;
                         Vec3 ef(w);
                         ef -= center;
                         float t;
-                        float den;
                         float t2;
                         if (!(ef.y * ef.y + (ef.z * ef.z + ef.x * ef.x) <= r * r
                             && (t = DotZYX(start, rec->normal) - rec->offset,
                                 t2 = DotZYX(seg->end, rec->normal) - rec->offset,
                                 t2 * t <= 0.0f)))
                             continue;
-                        den = DotZYX(seg->diff, rec->normal);
+                        float den = DotZYX(seg->diff, rec->normal);
                         if (!((double)0.0001f <= (float)fabs(den)))
                             continue;
-                        t = -(t / den);
-                        if (!(t >= 0.0f && t <= 1.0f))
+                        float f = -(t / den);
+                        if (!(f >= 0.0f && f <= 1.0f))
                             continue;
                         Vec3 hit = start;
-                        hit += t * seg->diff;
+                        hit += f * seg->diff;
                         if (!PointInTriangle(&hit, &rec->normal, &verts[tri[0]].position, &verts[tri[1]].position, &verts[tri[2]].position))
                             continue;
                         switch (g_traceMode) {
                         case 0:
-                            if (t < best)
-                                best = t;
+                            if (f < best)
+                                best = f;
                             break;
                         case 1:
-                            if (t < best && SkySampleBit(model, tri, verts, &hit))
-                                best = t;
+                            if (f < best && SkySampleBit(model, tri, verts, &hit))
+                                best = f;
                             break;
                         case 2:
                             g_traceCoverage = SkySampleBilinear(model, tri, verts, &hit) + g_traceCoverage;

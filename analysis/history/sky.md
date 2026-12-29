@@ -141,3 +141,7 @@ static __forceinline float Length3(const Vec3& v)
 0x475a00 ff: the helpers Normalize() and Length3() are `n *= 1.0f / n.Length()`, `fabsf(n.z)` and `(r - q).Length()` (two tags gone); SpriteStates and the class SkyParams are replaced
 by plain stores and SkyLayer::SetParam (tagged in include/sky.h: one user). Left: the double tx, v used again for the y half extent, `(float)cos` beside sinf (natural combinations
 14 to 18 bytes off).
+
+## 2026-12-28 (second pass, nothing replaced)
+
+Update 0x475eb0: cosf / sinf with constructors for A and B, both extents in a Vec2, or written out in the products: 10 to 250 lines.

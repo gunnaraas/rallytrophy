@@ -258,3 +258,10 @@ Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the 
         Vec3* pos = &posCar->body->position;
         c += *pos;
 ```
+
+## 2026-12-28 (traced, nothing replaced)
+
+AvoidObstacles 0x4a0420: the plain form (`Vec3 vel(body->vel); vel.y = 0; vel *= 1.0f / vel.Length(); axis *= 1.0f / axis.Length();`, in the loops `Vec3 n(dir);
+n *= 1.0f / n.Length(); dotV = n.Dot(vel); dotA = n.Dot(axis);`, and `dotV2 + dotA2 < dotV1 + dotA1`) has the right size and 24 differing lines, with three causes: (1) the order of x and z
+in vel's length (z first in the original), (2) the order of y and z in dir's length, right with 10 to 14 more symbols at the head of the function, (3) dotV2 + dotA2, where dotA2 needs the lower
+symbol number, so it is mentioned first in the original. About 45 natural forms meet neither (1) nor (3).

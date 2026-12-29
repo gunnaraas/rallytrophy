@@ -378,9 +378,7 @@ int TriCollector::Contact(float r, Vec3* pos, Vec3* direction, Vec3* point, Vec3
                 *point = cp;
             }
             if (normal != 0) {
-                normal->x = t->n.x;
-                normal->y = t->n.y;
-                normal->z = t->n.z;
+                *normal = t->n;
             }
             if (surf != 0) {
                 *surf = t->surfaceId;
@@ -451,9 +449,7 @@ int TriCollector::ContactList(float r, Vec3* pos, Vec3* direction, Vec3* point, 
                 *point = cp;
             }
             if (normal != 0) {
-                normal->x = t->n.x;
-                normal->y = t->n.y;
-                normal->z = t->n.z;
+                *normal = t->n;
             }
             if (surf != 0) {
                 *surf = t->surfaceId;

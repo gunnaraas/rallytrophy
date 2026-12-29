@@ -657,3 +657,18 @@ and turns the order of the squares in the next Length(). Left: LengthXZYGrouped 
 trackHalfWidth (14 bytes).
 UpdateLookAheadTarget 0x49d970: `PlayerCar(player)` is `player->GetCar()` (race.h; tag gone); LenZXY(dir) is dir.Length() at its four sites, LenZXY stays for dir2 (4 bytes).
 Tried without success: loop test without the cast, `* dir.Length()` for the double, a Lerp helper for the half widths and offsets.
+
+## 2026-12-28 (fakematch tags replaced, second pass)
+
+UpdatePathTarget 0x49c130: the class AiVec3 with LengthXZYGrouped is gone, `nearest` and `n` are Vec3 with Length() (one tag gone, one new at the parentheses). Two causes. `nearest`: the products
+in the three arms are parenthesised, `(t * len0) / total`, `(t * len1) + len0`, `(t * len2) + len1 + len0`; each parenthesis leaves one entry in the scheduling window (without them
+27 lines; tagged). `n`: `n.y = 0` stands before the x and z of the perpendicular; with y between them the sum in d1 and d2 is (x + y) + z instead of (x + z) + y (14 lines).
+Not reachable: `n = Vec3(...)`, `n *= trackHalfWidth / n.Length()`, 1 to 33 dummy symbols in front of n.
+UpdateLookAheadTarget 0x49d970: LenZXY, the double ls0, the `(bool)` loop test, the double len and `u2 *= f2` are gone (four tags). Together only: `vel2.Length()`, `vel2.Dot(fwd)`,
+`(1.0f - splineParam) * dir.Length()`, `acc += dir.Length()` and `dir2.Length()`; every one alone or in part differs by 4 to 18 lines. The loop is
+`do { if (acc < look) { ... } } while (acc < look);`, which VC6 does not rotate; `while (acc < look)` in any form has 283 more lines. The spline argument is `u2 * step2`.
+The locals f1, f2 and m are step1, step2 and offset: the unwind code of `side` ([ebp-0x80], which the double ls0 supplied before) depends on the hash of the names of the
+locals (tools/localslots.py). With the old names ehcheck gives [ebp-0x78]. The new names were picked among fitting ones; no other evidence for them.
+UpdatePredictedTarget 0x49e3d0: `n.Length()` twice instead of sqrtf(n.SquaredLength()), with the products of the three arms parenthesised as above (one without the other 14 and 16
+lines); `side.y = 0` first as in UpdatePathTarget (same bytes). Left: spline and t2 at function scope (in the blocks 24 lines at best, with `splineParams` direct and `t2 * step`),
+the parentheses at predictedHalfWidth, the double lineOffset (float 25 lines; float with side.X() / side.Z() 4 lines: the order of the first product).

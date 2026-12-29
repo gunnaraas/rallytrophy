@@ -168,3 +168,8 @@ Moved from the source on 2026-12-25 (iteration 361); plainer spellings with the 
 // ----
     Rest(mat);
 ```
+
+## 2026-12-28 (traced, nothing replaced)
+
+Step 0x40a850: exact too without holderA / holderB (`float* boxA = &a->GetAttach()->box.min.x;`), but not without boxA / boxB (174 lines), so the tag stays. s.Length() 15 lines,
+s = mx - mn 146, `dv` and `dw` as vector differences about 600, d.SquaredLength() 4.

@@ -138,8 +138,8 @@ void AIDriver::ScanObstacles()
 static inline void ScaleVec(Vec3& v, float k)
 {
     // fakematch: 2026-12-24 (iteration 338, replaces an older steered form; the parentheses mean nothing to a reader): the y and z locals are gone; the parentheses keep each component's own x87 copy.
-    // 2026-12-25 (iteration 358): lead: `vel *= 1.0f / vel.Length()`, the same for axis, and in both loops `n = dir; n *= 1.0f / n.Length()` with n.Dot(vel), n.Dot(axis) has the
-    // right size and registers; 44 lines are left, all of them the order of the terms y and z in dir's length and in dotV, and vel.z * k.
+    // 2026-12-28: lead: `vel *= 1.0f / vel.Length()`, the same for axis, and in both loops `n = dir; n *= 1.0f / n.Length()` with n.Dot(vel), n.Dot(axis) has the right size;
+    // 24 lines are left: the order of x and z in vel's length, of y and z in dir's length, and of dotV2 + dotA2 (see the history file).
     v.x = (v.x) * k;
     v.y = (v.y) * k;
     v.z = (v.z) * k;

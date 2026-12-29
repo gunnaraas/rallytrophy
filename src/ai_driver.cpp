@@ -286,25 +286,13 @@ static inline void SetSpline(Vec3Slot& s, float t)
     s.z = t * t * t;
 }
 
-// Vec3 with the AI code's own length helper. As a member (through `this`) it lets VC6 keep y/z on the x87 stack when a call
-// is CSE'd, as the original does; free helpers do not. The assignment from Vec3 lets operator- results and members be
-// assigned (the derived class hides the base operator=). Only the grouped length of `nearest` and `n` in UpdatePathTarget
-// needs this class; UpdatePredictedTarget has sqrtf(n.SquaredLength()).
-// LEAD (2026-12-28): with sqrtf(SquaredLength()) for n's d1 / d2 58 of 3877 bytes differ (the sum is (x + y) + z there and (x + z) + y in the original), with
-// Vec3::Length() 32; for `nearest` 3871 bytes and 92 differing bytes.
-struct AiVec3 : Vec3 {
-    AiVec3& operator=(const Vec3& o) { Vec3::operator=(o); return *this; }
-    // The length summed (x + z) + y, as the original has it; VC6 re-associates an unparenthesised sum here.
-    // fakematch: 2026-12-25 (iteration 361, untagged until now): the class and the parenthesised sum are ours; with Vec3::Length() for n 32 bytes of UpdatePathTarget differ, for nearest 92.
-    float LengthXZYGrouped() const { return (float)sqrt((x * x + z * z) + y * y); }
-};
 #define POS (&car->body->position)
 // FUNCTION: RALLYTROPHY 0x49c130
 // Finds the car's place on the AI path: nearest spline piece, the target and look-ahead points, the distances to both track edges, and the heading errors.
 // History: analysis/history/ai_driver.md
 float AIDriver::UpdatePathTarget()
 {
-    AiVec3 nearest;
+    Vec3 nearest;
     segmentPos = 0;
     pathPointAhead.y = 0;
     pathPoint.y = 0;
@@ -355,15 +343,13 @@ float AIDriver::UpdatePathTarget()
         A += *POS;
         A -= seg->startNode->position;
         A.y = 0.0f;
-        // `nearest` is an AiVec3 for the grouped length.
         nearest = seg->control[0] - seg->startNode->position;
-        float t = A.Length() / nearest.LengthXZYGrouped();
+        float t = A.Length() / nearest.Length();
         // t is 0..1 on the piece, so splineParam is 0 except at its very end (all three arms).
         splineParam = (int)t;
-        // Sum, then `/= total`, in all three arms: the quotient of a parenthesised sum leaves one x87 copy too many in the
-        // scheduling window, and the statement gives the symbol numbers the SetSpline products need.
-        segmentPos = t * len0;
-        segmentPos /= total;
+        // fakematch: 2026-12-28: the parentheses around the product, here and in the two other arms: each leaves the one x87 copy the scheduling window
+        // is short of (without them 27 lines differ). In the other arms the sum stands before `/= total`: as one quotient 11 lines differ.
+        segmentPos = (t * len0) / total;
         SetSpline(splineParams, t);
         pathOffset = splineParams.Spline(prev->offsetControl1, seg->startNode->offset, seg->offsetControl0, seg->offsetControl1);
         pathPoint.x = splineParams.Spline(prev->control[1].x, seg->startNode->position.x, seg->control[0].x, seg->control[1].x);
@@ -389,9 +375,9 @@ float AIDriver::UpdatePathTarget()
         B -= seg->control[0];
         B.y = 0.0f;
         nearest = seg->control[1] - seg->control[0];
-        float t = B.Length() / nearest.LengthXZYGrouped();
+        float t = B.Length() / nearest.Length();
         splineParam = (int)t;
-        segmentPos = t * len1 + len0;
+        segmentPos = (t * len1) + len0;
         segmentPos /= total;
         SetSpline(splineParams, t);
         pathOffset = splineParams.Spline(seg->startNode->offset, seg->offsetControl0, seg->offsetControl1, seg->endNode->offset);
@@ -417,9 +403,9 @@ float AIDriver::UpdatePathTarget()
         C -= seg->control[1];
         C.y = 0.0f;
         nearest = seg->endNode->position - seg->control[1];
-        float t = C.Length() / nearest.LengthXZYGrouped();
+        float t = C.Length() / nearest.Length();
         splineParam = (int)t;
-        segmentPos = t * len2 + len1 + len0;
+        segmentPos = (t * len2) + len1 + len0;
         segmentPos /= total;
         SetSpline(splineParams, t);
         pathOffset = splineParams.Spline(seg->offsetControl0, seg->offsetControl1, seg->endNode->offset, next->offsetControl0);
@@ -442,14 +428,14 @@ float AIDriver::UpdatePathTarget()
     pathDirection = pathPointAhead - pathPoint;
     // fakematch: the parentheses around the two products only add the one entry the scheduling window was short of.
     trackHalfWidth = ((1.0f - segmentPos) * seg->startNode->halfWidth) + (seg->endNode->halfWidth * segmentPos);
-    AiVec3 n;
+    Vec3 n;
     Vec3 flat;
     flat = *POS;
     flat.y = 0;
 
     // Distances from the car to the two edges of the track at the target point.
-    n.x = -pathDirection.z;
     n.y = 0;
+    n.x = -pathDirection.z;
     n.z = pathDirection.x;
     n *= 1.0f / n.Length();
     n *= trackHalfWidth;
@@ -457,16 +443,16 @@ float AIDriver::UpdatePathTarget()
     // The whole-vector subtract (flat.y is 0, so y - 0 folds). The original stores x, keeps y on the x87 stack for the
     // length and reloads x, as this gives; two component lines kept x on the stack.
     n -= flat;
-    float d1 = n.LengthXZYGrouped();
+    float d1 = n.Length();
     leftEdgeDist = d1;
-    n.x = pathDirection.z;
     n.y = 0;
+    n.x = pathDirection.z;
     n.z = -pathDirection.x;
     n *= 1.0f / n.Length();
     n *= trackHalfWidth;
     n += pathPoint;
     n -= flat;
-    float d2 = n.LengthXZYGrouped();
+    float d2 = n.Length();
     rightEdgeDist = d2;
     float w2 = trackHalfWidth + trackHalfWidth;
     if (d2 > w2 || d1 > w2) {
@@ -481,8 +467,8 @@ float AIDriver::UpdatePathTarget()
     }
 
     // Unit sideways vector; the result is the (negated) heading component along it.
-    n.x = pathDirection.z;
     n.y = 0;
+    n.x = pathDirection.z;
     n.z = -pathDirection.x;
     racingLinePoint.y = 0;
     n *= 1.0f / n.Length();
@@ -728,15 +714,11 @@ float AIDriver::ProportionalSteer(float unused)
     return (skill[2] + tuning[3]) * (avoidSteer - steerOffset) * steerWander;
 }
 
-// The length of UpdateLookAheadTarget's second piece, summed (z*z + x*x) + y*y as in the original.
-// fakematch: 2026-12-25 (iteration 361, untagged until now): the order of the sum is for the bytes only; with Vec3::Length(), as for the first piece, 4 bytes
-// differ: dir2.y has a lower symbol number than x and z, and the sort key wraps between them (c2trace).
-static inline float LenZXY(const Vec3& v) { return (float)sqrt((v.z * v.z + v.x * v.x) + v.y * v.y); }
-
 // FUNCTION: RALLYTROPHY 0x49d970
 // Finds the point to steer for: goes along the path by the look-ahead distance (forward speed * 1.43 + 1 m, at least 5 and,
 // with limitLookAhead, at most 36), takes the point of the racing line there and stores its sideways part as steerOffset. Always returns 0.
-// The names of the locals fix the frame slots (tools/localslots.py): the unused one must be at the original's ebp-0x80.
+// fakematch: 2026-12-28: the names step1, step2 and offset were picked because the frame slots depend on the names of the locals (tools/localslots.py):
+// `side` must be at the original's ebp-0x80, which only the unwind table shows. step1 and step2 mean the same in the functions below.
 // History: analysis/history/ai_driver.md
 float AIDriver::UpdateLookAheadTarget()
 {
@@ -764,9 +746,8 @@ float AIDriver::UpdateLookAheadTarget()
     fwd.y = body->local.m[9];
     Vec3 vel2 = body->vel;
     float look = 5.0f;
-// The length written out: the original loads z, y, x, the inline Vec3::Length gives x, z, y.
-    if ((float)sqrt(vel2.x * vel2.x + vel2.y * vel2.y + vel2.z * vel2.z) > 0.0f) {
-        look = (vel2.y * fwd.y + vel2.z * fwd.z + vel2.x * fwd.x) * g_aiLookAheadTime + 1.0f;
+    if (vel2.Length() > 0.0f) {
+        look = vel2.Dot(fwd) * g_aiLookAheadTime + 1.0f;
         if (look < 5.0f) {
             look = 5.0f;
         }
@@ -797,42 +778,36 @@ float AIDriver::UpdateLookAheadTarget()
     dir.y = 0;
     dir2.y = 0;
     int k1 = index + 1;
-    // fakematch: 2026-12-25 (iteration 361, untagged until now): the double and the sum without y are for the stack only; `* dir.Length()` gives the same code, but
-    // the unwind code of one temporary then names another slot (tools/ehcheck.py: [ebp-0x78], the original has [ebp-0x80]).
-    double ls0 = sqrt(dir.x * dir.x + dir.z * dir.z);
-    float acc = (1.0f - (float)splineParam) * ls0;
-    // The loop as the original's control flow shows it: the header test is not copied to the bottom (a bool-valued condition,
-    // which VC6 does not rotate) and the bottom has its own test that jumps back to the header. The `(bool)` is a stand-in:
-    // the original's exact condition is unknown (a bool variable, `!= 0`, `?:` or an inline bool helper give the same bytes).
-    // fakematch: 2026-12-25 (iteration 361, untagged until now): the cast means nothing to a reader; without it 2636 bytes instead of 2648 (the loop is rotated).
-    while ((bool)(acc < look)) {
-        phase++;
-        if (phase > 2) {
-            phase = 0;
-            index++;
-            k1++;
-            seg = path->At(index);
-            next = path->At(k1);
+    float acc = (1.0f - (float)splineParam) * dir.Length();
+    do {
+        if (acc < look) {
+            phase++;
+            if (phase > 2) {
+                phase = 0;
+                index++;
+                k1++;
+                seg = path->At(index);
+                next = path->At(k1);
+            }
+            switch (phase) {
+            case 0:
+                dir = seg->control[0] - seg->startNode->position;
+                dir2 = seg->control[1] - seg->control[0];
+                break;
+            case 1:
+                dir = seg->control[1] - seg->control[0];
+                dir2 = seg->endNode->position - seg->control[1];
+                break;
+            case 2:
+                dir = seg->endNode->position - seg->control[1];
+                dir2 = next->control[0] - seg->endNode->position;
+                break;
+            }
+            dir.y = 0;
+            dir2.y = 0;
+            acc += dir.Length();
         }
-        switch (phase) {
-        case 0:
-            dir = seg->control[0] - seg->startNode->position;
-            dir2 = seg->control[1] - seg->control[0];
-            break;
-        case 1:
-            dir = seg->control[1] - seg->control[0];
-            dir2 = seg->endNode->position - seg->control[1];
-            break;
-        case 2:
-            dir = seg->endNode->position - seg->control[1];
-            dir2 = next->control[0] - seg->endNode->position;
-            break;
-        }
-        dir.y = 0;
-        dir2.y = 0;
-        acc += (float)sqrt(dir.x * dir.x + dir.z * dir.z);
-        if (acc >= look) break;
-    }
+    } while (acc < look);
     lookAheadSegment = seg;
     AiSegment* seg2 = path->At(index + 2);
     float t = (dir.Length() - (acc - look)) / dir.Length();
@@ -877,28 +852,21 @@ float AIDriver::UpdateLookAheadTarget()
         w[2] = next->offsetControl1; w[3] = next->endNode->offset;
         break;
     }
-    float f1 = g_aiPathStep / dir.Length();
-    float len2 = LenZXY(dir2);
-    float f2 = g_aiPathStep / len2;
+    float step1 = g_aiPathStep / dir.Length();
+    float step2 = g_aiPathStep / dir2.Length();
     Vec3Slot* spline = &splineParams;        // the original keeps &splineParams in a register for the stores and the Spline calls
     SetSpline(splineParams, t);
     targetLineOffset = spline->Spline(w[0], w[1], w[2], w[3]);
     pathPoint.x = spline->Spline(pts[0].x, pts[1].x, pts[2].x, pts[3].x);
     pathPoint.z = spline->Spline(pts[0].y, pts[1].y, pts[2].y, pts[3].y);
-    float u = t + f1;
+    float u = t + step1;
     if (u <= 1.0f) {
         SetSpline(*spline, u);
         pathPointAhead.x = spline->Spline(pts[0].x, pts[1].x, pts[2].x, pts[3].x);
         pathPointAhead.z = spline->Spline(pts[0].y, pts[1].y, pts[2].y, pts[3].y);
     } else {
-        // The original multiplies ((u - 1) * length) * f2. The length is a double and the scale by f2 its own statement: VC6
-        // pops a dead x87 variable at the first instruction that leaves no expression value on the stack, so the length is
-        // popped before the f2 multiply.
-        // fakematch: 2026-12-25 (iteration 361, untagged until now): the double and the separate `u2 *= f2` are for the bytes only; one statement gives 16 differing bytes, a float len 11.
-        double len = dir.Length();
-        float u2 = (u - 1.0f) * len;
-        u2 *= f2;
-        SetSpline(*spline, u2);
+        float u2 = (u - 1.0f) * dir.Length();
+        SetSpline(*spline, u2 * step2);
         pathPointAhead.x = spline->Spline(pts[1].x, pts[2].x, pts[3].x, pts[4].x);
         pathPointAhead.z = spline->Spline(pts[1].y, pts[2].y, pts[3].y, pts[4].y);
     }
@@ -915,16 +883,16 @@ float AIDriver::UpdateLookAheadTarget()
     float inv = 1.0f / lateral.Length();
     lateral.x = inv * lateral.x;
     lateral.z = inv * lateral.z;
-    float m;
+    float offset;
     if (inStartPhase != 0) {
-        m = (1.0f - startBlend) * startOffset + targetLineOffset * startBlend;
-        steerTarget.x = m * lateral.x + pathPoint.x;
+        offset = (1.0f - startBlend) * startOffset + targetLineOffset * startBlend;
+        steerTarget.x = offset * lateral.x + pathPoint.x;
     } else {
         // Through the accessor, as in the else arm of the prediction below.
         steerTarget.x = GetTargetLineOffset() * lateral.x + pathPoint.x;
-        m = GetTargetLineOffset();
+        offset = GetTargetLineOffset();
     }
-    steerTarget.z = m * lateral.z + pathPoint.z;
+    steerTarget.z = offset * lateral.z + pathPoint.z;
     toTarget = steerTarget;
     toTarget -= car->body->position;
     float sx = toTarget.x; toTarget.x = toTarget.z; toTarget.z = -sx;
@@ -1038,8 +1006,8 @@ float AIDriver::UpdatePredictedTarget()
         v0.y = 0.0f;
         n = *u0 - cur->startNode->position;
         spline = &splineParams;
-        float t = v0.Length() / sqrtf(n.SquaredLength());
-        predictedSegmentPos = t * len0 / total;
+        float t = v0.Length() / n.Length();
+        predictedSegmentPos = (t * len0) / total;
         SetSpline(*spline, t);
         targetLineOffset = spline->Spline(prev->offsetControl1, cur->startNode->offset, cur->offsetControl0, cur->offsetControl1);
         pathPoint.x = spline->Spline(prev->control[1].x, cur->startNode->position.x, u0->x, u1->x);
@@ -1065,8 +1033,8 @@ float AIDriver::UpdatePredictedTarget()
         v1.y = 0.0f;
         n = *u1 - *u0;
         spline = &splineParams;
-        float t = v1.Length() / sqrtf(n.SquaredLength());
-        predictedSegmentPos = t * len1 + len0;
+        float t = v1.Length() / n.Length();
+        predictedSegmentPos = (t * len1) + len0;
         predictedSegmentPos /= total;
         SetSpline(*spline, t);
         targetLineOffset = spline->Spline(cur->startNode->offset, cur->offsetControl0, cur->offsetControl1, cur->endNode->offset);
@@ -1093,8 +1061,8 @@ float AIDriver::UpdatePredictedTarget()
         v2.y = 0.0f;
         n = cur->endNode->position - *u1;
         spline = &splineParams;
-        float t = v2.Length() / sqrtf(n.SquaredLength());
-        predictedSegmentPos = t * len2 + len1 + len0;
+        float t = v2.Length() / n.Length();
+        predictedSegmentPos = (t * len2) + len1 + len0;
         predictedSegmentPos /= total;
         SetSpline(*spline, t);
         targetLineOffset = spline->Spline(cur->offsetControl0, cur->offsetControl1, cur->endNode->offset, next->offsetControl0);
@@ -1117,20 +1085,20 @@ float AIDriver::UpdatePredictedTarget()
 
     // Blend the node values and take the line direction.
     // 2026-12-25 (iteration 358): fakematch: the parentheses around the first product add the one entry the scheduling window is short of (as at trackHalfWidth
-    // above); without them 2 bytes. The blend in statements through a local is gone: its operand order came from targetLineOffset read without the accessor below.
+    // above); without them 2 bytes. The same parentheses stand in the three arms (`(t * len0) / total` and so on): without them 14 lines differ. The blend in statements through a local is gone: its operand order came from targetLineOffset read without the accessor below.
     predictedHalfWidth = ((1.0f - predictedSegmentPos) * cur->startNode->halfWidth) + cur->endNode->halfWidth * predictedSegmentPos;
     curve = cur->curve;
     targetDirection = pathPointAhead - pathPoint;
-    side.x = targetDirection.z;
     side.y = 0;
+    side.x = targetDirection.z;
     side.z = -targetDirection.x;
     side *= 1.0f / side.Length();
     steerTarget.y = 0;
     if (inStartPhase) {
-        // fakematch: 2026-12-25 (iteration 361, untagged until now): a double only for the bytes; as a float the function is 3572 bytes instead of 3592.
+        // fakematch: 2026-12-25 (iteration 361, untagged until now): a double only for the bytes; as a float the function is 3572 bytes instead of 3592 (as a float with side.X() and side.Z() 4 lines differ).
         double lineOffset = (1.0f - startBlend) * startOffset + GetTargetLineOffset() * startBlend;
-        steerTarget.x = side.x * lineOffset + pathPoint.x;
-        steerTarget.z = side.z * lineOffset + pathPoint.z;
+        steerTarget.x = lineOffset * side.x + pathPoint.x;
+        steerTarget.z = lineOffset * side.z + pathPoint.z;
     } else {
         steerTarget.x = GetTargetLineOffset() * side.x + pathPoint.x;
         steerTarget.z = GetTargetLineOffset() * side.z + pathPoint.z;

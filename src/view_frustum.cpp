@@ -18,15 +18,13 @@ struct FrW { float x, y, z; FrW(float a, float b, float c) { x = a; y = b; z = c
 // History: analysis/history/light.md
 void ViewFrustum::Init(RenderDevice* device)
 {
-    // fakematch: 2026-12-25 (iteration 361, untagged until now): a second name for this, used for the camera only; without it 525 bytes instead of 523.
-    ViewFrustum* self = this;
     device->SetupFrustum(this);
     camera = device->GetCameraToWorldMatrix();
     for (int i = 0; i < 6; i++) {
         Vec3 t = planes[i].normal * planes[i].d;
-        XformSelf(&t.x, &t.x, self->camera);
+        XformSelf(&t.x, &t.x, camera);
         FrustumPlane* T = &worldPlanes[i];
-        Rot(&worldPlanes[i].normal.x, &planes[i].normal.x, self->camera);
+        Rot(&worldPlanes[i].normal.x, &planes[i].normal.x, camera);
         float q = t.y * T->normal.y;
         q = t.z * T->normal.z + q;
         q = t.x * T->normal.x + q;

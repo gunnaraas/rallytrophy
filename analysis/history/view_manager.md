@@ -283,3 +283,7 @@ UpdatePose 0x456b10: whole-vector statements for the field copies (eye, position
 instead of G2_NormLen, `local.Row(0) *= 1.0f / local.Row(0).Length()` in view 6; G2_UnitDir takes the length into a local instead of an assignment inside the product (tag gone).
 Several of these are exact only together (single ones 2 bytes off). Left: G2_NormalizeZXY (112 bytes), d and previousPosition by field (6 and 25 bytes),
 GetInCarLookAt / SetPoint in the constructor.
+
+## 2026-12-28 (second pass, nothing replaced)
+
+Constructor 0x456490: `g_inCarCameraLookAt = Vec3(...)`, a local copy, Clear() and two fields, operator[]: 105 to 111 lines.

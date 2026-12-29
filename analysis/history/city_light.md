@@ -244,3 +244,7 @@ helper Dot is gone. Cause: the two angles at the end named d.x, d.y, d.z directl
 with the sums left in place the plain forms are 1763 of 1767 bytes.
 Constructor 0x46eec0: `position = local.Row(3); local.position.Clear();` instead of `position = local.translation(); ClearTriple(&local.m[12]);`. SetCullSphere and EnableCull stay
 (written in place 26 and 24 bytes differ, both 1036 of 1044 bytes).
+
+## 2026-12-28 (second pass, nothing replaced)
+
+Constructor 0x46eec0: ParentMatrix without the volatile stores 6 lines, SceneTransform copies 37 to 47; centre.Clear() 4 lines; `ownBounds.flags |= 1` 2 lines.
