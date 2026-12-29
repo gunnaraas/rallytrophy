@@ -13,6 +13,9 @@ what it computes and where to look.
 | [ai.md](ai.md) | How the computer drivers follow the track |
 | [cameras.md](cameras.md) | Views, smoothing, automatic and track cameras, mirror |
 | [render-device.md](render-device.md) | The renderer interface: calls, states, materials, vertex formats, shaders |
+| [menus.md](menus.md) | Front end: how a screen runs, keys and repeat, fonts, every screen and option, the way from the menu to the race |
+| [sound.md](sound.md) | Voices and priorities, volumes, engine, surfaces, impacts, co-driver, music |
+| [network.md](network.md) | Session, lobby, player states, traffic, clock, who decides what, leaving and disconnects |
 | [platform.md](platform.md) | Input, force feedback, sound, video, network, registry, files, window |
 | [quirks.md](quirks.md) | Bugs and oddities, and names that mislead |
 
