@@ -12,6 +12,7 @@
 #include <math.h>
 #include "bitmap_ops.h"
 #include "race.h"
+#include "float_to_int.h"
 
 // File-static in the original TU (0x50216c): an extern pointer gives the strlen copy the other register.
 static const char* outOfMemory = "Out of memory";
@@ -544,13 +545,6 @@ int VidImage::Save(const char* name)
     return 1;
 }
 
-static inline int RoundF(float v)
-{
-    int r;
-    __asm { fld v }
-    __asm { fistp r }
-    return r;
-}
 static const float fixed16ToFloat = 0.0000152587890625f; // 1 / 65536: fraction of a 16.16 source coordinate
 // The original reads the shared literal 0.5f (0x4e138c); with the literal here Resize is 1085 bytes long, so the name stays.
 static const float roundingBias = 0.5f;                  // added to each blended channel
@@ -594,7 +588,7 @@ void BitmapOps::Resize(unsigned int newWidth, unsigned int newHeight, unsigned i
             float red=(float)c3.r*w3+(float)c2.r*w2+(float)c1.r*w1+(float)c0.r*w0+roundingBias;
             float alpha=(float)c0.a*w0+(float)c2.a*w2+(float)c1.a*w1+(float)c3.a*w3+roundingBias;
             if (*(int*)&blue<*(int*)&lo0) blue=0.0f; else if (*(int*)&blue>*(int*)&hi0) blue=255.0f; if (*(int*)&green<*(int*)&lo1) green=0.0f; else if (*(int*)&green>*(int*)&hi1) green=255.0f; if (*(int*)&red<*(int*)&lo2) red=0.0f; else if (*(int*)&red>*(int*)&hi2) red=255.0f; if (*(int*)&alpha<*(int*)&lo3) alpha=0.0f; else if (*(int*)&alpha>*(int*)&hi3) alpha=255.0f;
-            int ib=RoundF(blue), ig=RoundF(green), ir=RoundF(red), ia=RoundF(alpha);
+            int ib=FloatToInt(blue), ig=FloatToInt(green), ir=FloatToInt(red), ia=FloatToInt(alpha);
             *dst++=(((ia<<8|ir)<<8|ig)<<8)|ib;
         }
     }

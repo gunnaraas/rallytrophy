@@ -734,7 +734,6 @@ void NetRace::SendGrid(int newRace)
 }
 
 // Orders the Player* array of the net grid by total stage time, then by name.
-#include "race.h"
 #include <string.h>
 
 // FUNCTION: RALLYTROPHY 0x482850

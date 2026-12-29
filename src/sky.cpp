@@ -1,7 +1,6 @@
 // Sky (0x4758b0-0x47648f): the picture of the sun and the lens flare rings of a Stage (Stage+0x6ac, 0xf70 bytes).
 // Map: analysis/range-4741a0.md.
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "car_particles.h"
 #include "sky.h"
@@ -13,8 +12,6 @@
 
 // A matrix with an empty constructor over a base that has one: VC6 leaves the constructor and the implicit destructor out of line in the static
 // initialisers of the instance at 0x561b08, which jump to them (0x490ad0 / 0x402c90, folded with the other empty functions).
-
-#include "trace_ray.h"             // TraceRay
 
 // A file-static 4x4 matrix (0x561b08) the constructor resets to identity.
 static SceneTransform s_skyMatrix;
@@ -92,9 +89,9 @@ void Sky::SetBase(const char* path, TextureCacheState* loader, float scale_)
 }
 
 // FUNCTION: RALLYTROPHY 0x475b20
-// Adds one ring of the lens flare. p0: size, p1: exponent of the alpha, p2: gain of the offset, p3: parallax, p4: gain of the rotation.
+// Adds one ring of the lens flare. The five numbers are RingNNSizeSharpness and RingNNScaleLocRot of the flare ini.
 // History: analysis/history/sky.md
-void Sky::AddLayer(const char* path, TextureCacheState* loader, float p0, float p1, float p2, float p3, float p4)
+void Sky::AddLayer(const char* path, TextureCacheState* loader, float size, float sharpness, float scale, float location, float rotation)
 {
     SkyLayer& layer = layers[layerCount];
     layer.srcBlend = 5;
@@ -119,11 +116,11 @@ void Sky::AddLayer(const char* path, TextureCacheState* loader, float p0, float 
     layer.colorOp = 4;
     layer.alphaOp = 1;
     layer.srcBlend = 2;
-    layer.SetParam(SkyLayer::Scale, p0);
-    layer.SetParam(SkyLayer::AlphaExponent, p1);
-    layer.SetParam(SkyLayer::OffsetGain, p2);
-    layer.SetParam(SkyLayer::Parallax, p3);
-    layer.SetParam(SkyLayer::RotationGain, p4);
+    layer.Param(SkyLayer::Size) = size;
+    layer.Param(SkyLayer::Sharpness) = sharpness;
+    layer.Param(SkyLayer::Scale) = scale;
+    layer.Param(SkyLayer::Location) = location;
+    layer.Param(SkyLayer::Rotation) = rotation;
     layerCount++;
 }
 
@@ -249,14 +246,14 @@ void Sky::Update(RenderDevice* device, Camera* camera, DrawContext* world, float
     color.value = 0xffffffff;
     for (int i = last; i >= 0; i--) {
         SkyLayer* l = &layers[i];
-        float e = l->params[SkyLayer::AlphaExponent];
+        float e = l->Param(SkyLayer::Sharpness);
         float v = (float)pow(a, e) * t * 255.0f;
         int c = FloatToInt(v);
         color.a = color.b = color.g = color.r = (BYTE)c;
         if ((BYTE)c <= 2) {
             continue;
         }
-        float s = (g * l->params[SkyLayer::OffsetGain] + 1.0f) * l->params[SkyLayer::Scale] * 0.5f;
+        float s = (g * l->Param(SkyLayer::Scale) + 1.0f) * l->Param(SkyLayer::Size) * 0.5f;
         // tx stays on the x87 stack across cos/sin, so it is a double.
         // fakematch: 2026-12-25 (iteration 361, untagged until now): a double only for the bytes; as a float 403 bytes differ.
         double tx = s * prev;
@@ -264,9 +261,9 @@ void Sky::Update(RenderDevice* device, Camera* camera, DrawContext* world, float
         // the references that put it in the original's slot [ebp+0x10], with y at +0x14 and cs at -0x14.
         v = y * s;
         Vec2 P;
-        P.x = corner.x * l->params[SkyLayer::Parallax] + half.x;
-        P.y = corner.y * l->params[SkyLayer::Parallax] + half.y;
-        float ang = phase * l->params[SkyLayer::RotationGain];
+        P.x = corner.x * l->Param(SkyLayer::Location) + half.x;
+        P.y = corner.y * l->Param(SkyLayer::Location) + half.y;
+        float ang = phase * l->Param(SkyLayer::Rotation);
         // fakematch: 2026-12-23 (iteration 329): (float)cos beside sinf (was cosf): one entry fewer in the scheduling window of the four quad
         // corners. cosf / sinf leaves 10 differing lines, (float)cos / (float)sin 14.
         float cs = (float)cos(ang);

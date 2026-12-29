@@ -62,3 +62,8 @@ LoadSounds 0x415370: SurfSlot's ranges are Vec2, copied with CopyVector and scal
 
 With the two logs of 1.00 ("loc: ...", "axis: ...") AddSplit 0x4150b0 got an exception frame: 728 bytes instead of 697. 1.00 itself has the frame, 1.01 has not. With
 `extern "C"` on DebugLog in include/debug_log.h it is exact and no other function changes (`throw()`, tried here only, does the same). So the statement that 1.01's macro leaves cannot throw.
+
+## 2026-12-28 (third pass, nothing replaced)
+
+LoadSoundFiles 0x416260 with its three logs: the third append to `path` is a call and the fourth is expanded only with four more inline calls behind them (Snd three times, GetSfx once; traced shares 106 and 112,
+append needs 111). Without GetSfx, without one Snd, with `path(name)`: 78 lines; `path += r->file.c_str()` in place of GetSfx: 31 lines. Snd had no tag; it has one now.

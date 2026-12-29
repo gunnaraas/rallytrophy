@@ -1,12 +1,12 @@
 // Car replay and network state glue (0x4654f0-0x465e5f, stub 0x465e60). Map: analysis/range-4649f0.md section 2.
 #include "car.h"
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "car_state.h"
 #include "stage.h"
 
 #include "float_to_int.h"
+#include "x87_xform.h"
 
 // The two scales are constants of this file, not shared literals (their own places in .rdata).
 static const float kByteUnit = 1.0f / 255.0f;   // 0x4e1e8c
@@ -105,50 +105,6 @@ void Car::GetState(CarState* packet)
         state->shiftProgress = 0;
 }
 
-// Transforms *point by the rotation *matrix (rows 0x10 apart) and adds *trans into *result.
-// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
-#define TRANSFORM_ADD() \
-    __asm mov ecx, point \
-    __asm mov edx, matrix \
-    __asm mov eax, result \
-    __asm mov ebx, trans \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+16] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+20] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+24] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+32] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+36] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+40] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [ebx] \
-    __asm fxch st(1) \
-    __asm fadd dword ptr [ebx+4] \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [ebx+8] \
-    __asm fxch st(1) \
-    __asm fstp dword ptr [eax] \
-    __asm fstp dword ptr [eax+8] \
-    __asm fstp dword ptr [eax+4]
-
 inline float ByteToUnitF(int b)
 {
     return (float)b * kByteUnit;
@@ -198,13 +154,7 @@ void Car::SetState(PlayerSample* packet)
         Vec3 local(w->position);
         local.y -= tireRadius - t;
         Vec3 world;
-        {
-            const float* trans = &body->position.x;
-            const float* matrix = body->local.m;
-            const float* point = (const float*)&local;
-            float* result = (float*)&world;
-            TRANSFORM_ADD();
-        }
+        X87XformT(&world.x, &local.x, body->local.m, &body->position.x);
         if (!nearbyQuery.Contact(t + 0.01f, &world, &hitNormal[i], &contactPoint[i], &contactNormal[i], &wheelSurface[i])) {
             w->active = 0;
         } else {

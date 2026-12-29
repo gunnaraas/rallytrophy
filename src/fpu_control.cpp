@@ -6,10 +6,8 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
-#include "model_triangle_cache.h"
-#include "loading_screen.h"
 #include "bitmap_ops.h"
-#include "x87_xform.h"
+#include "float_bits.h"
 
 // Mantissa lookup tables for fast reciprocal and reciprocal-square-root approximations. Index = top 12
 // mantissa bits (bit 11 selects the exponent parity for the square-root tables).
@@ -17,8 +15,6 @@
 static unsigned int g_fpuControlSaved;
 static unsigned short g_savedFpuControlWord; // x87 control word that the first SaveFpuControlWord() call found
 unsigned int g_reciprocalSqrtTable[4096]; // 1 / sqrt(x): exponent delta | mantissa [0x573bc0]
-
-static inline unsigned int FloatBits(float f) { return *(unsigned int*)&f; }
 
 class FastMathTables {
 public:

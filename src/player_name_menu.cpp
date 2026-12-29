@@ -6,7 +6,6 @@
 #include "rallytrophy.h"
 #include "text_colors.h"
 #include "menu_screen.h"
-#include "hud_prims.h"
 #include "player_name_menu.h"
 #include "service_menu.h"
 #include "race_options_menu.h"
@@ -19,7 +18,6 @@
 #include "car.h"
 #include "game.h"
 #include "input_state.h"
-#include "profile_names.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>

@@ -8,9 +8,6 @@
 #include <stdio.h>
 #include <string.h>
 #include "model_triangle_cache.h"
-#include "loading_screen.h"
-#include "bitmap_ops.h"
-#include "x87_xform.h"
 
 #ifdef RT_LAYOUT_CHECKS
 typedef char SpriteSizeCheck[sizeof(Sprite) == 0xd4 ? 1 : -1];

@@ -1,20 +1,9 @@
 // Float formatter (0x401000), its own TU: the ctype<wchar_t>::id initialiser pair 0x4010e0 ends it.
 #include <string>
 #include "race.h"
-#include "net_session.h"
-#include "rallytrophy.h"
-#include "rec_pool.h"
 #include "format_decimal.h"
-#include "car_state.h"
+#include "float_to_int.h"
 
-
-static inline int RoundF(float v)
-{
-    int r;
-    __asm { fld v }
-    __asm { fistp r }
-    return r;
-}
 
 // Formats value as a one-decimal fixed-point string ("123.4"), leading zeros of the first two digits suppressed.
 // FUNCTION: RALLYTROPHY 0x401000
@@ -23,7 +12,7 @@ void __cdecl FormatOneDecimal(char* out, float value)
     int n = 0;
     bool started = false;
     value = value * 10.0f;
-    int v = RoundF(value);
+    int v = FloatToInt(value);
     int d = v / 1000 % 10;
     if (d > n) {
         started = true;

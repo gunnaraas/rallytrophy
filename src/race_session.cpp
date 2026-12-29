@@ -5,13 +5,9 @@
 #include <string>
 #include "car.h"
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
-#include "model_triangle_cache.h"
 #include "menu_screen.h"
 #include "slot_menu.h"
-#include "save_game.h"                 // SaveGame (SaveStats)
-#include "replay_files.h"
 #include "service_menu.h"
 #include "race_options_menu.h"
 #include "network_options_menu.h"
@@ -514,10 +510,6 @@ void EmptyFunction();
 extern DebugOverlay g_debugOverlay;  // 0x56aeb0
 
 // Sets the projection from a view (inlined at both draw passes).
-inline void SetViewPerspective(RenderDevice* device, float z, float x, float y)
-{
-    device->SetPerspective(z, 1.0f, x, y, 1);
-}
 
 // FUNCTION: RALLYTROPHY 0x493650
 // The frame loop of a race: runs until a menu ends it or the program quits. Returns 1 go on, -1 restart, -2 leave.
@@ -568,7 +560,7 @@ int RaceSession::RaceLoop(int demo)
     m_view->SelectView(view);
     m_view->PlaceCamera();
     g_renderDevice->SetRenderState(RS_CULL_MODE, CULL_COUNTERCLOCKWISE);
-    SetViewPerspective(g_renderDevice, m_view->fov, m_view->nearPlane, m_view->farPlane);
+    SetProjection(g_renderDevice, m_view->fov, m_view->nearPlane, m_view->farPlane);
     g_renderDevice->SetAlphaTest(5, 0.04f, 0.49f);
     g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 1);
     g_renderDevice->SetDepthFunc(DEPTH_LESS_EQUAL);
@@ -779,7 +771,7 @@ int RaceSession::RaceLoop(int demo)
             ViewManager* v = m_view;
             v->UpdateWorldTransforms(0);
             v->UpdateBasis();
-            SetViewPerspective(g_renderDevice, v->fov, v->nearPlane, v->farPlane);
+            SetProjection(g_renderDevice, v->fov, v->nearPlane, v->farPlane);
             g_renderDevice->SetCameraMatrix(v->world.m, 1);
             DrawContext* ctx = m_drawContext;
             ctx->ClearViews();
@@ -800,7 +792,7 @@ int RaceSession::RaceLoop(int demo)
             mode->DrawCars(ctx, v, dt);
             if (g_renderDevice->BeginScene()) {
                 g_renderDevice->SetCameraMatrix(v->world.m, 1);
-                SetViewPerspective(g_renderDevice, v->fov, v->nearPlane, v->farPlane);
+                SetProjection(g_renderDevice, v->fov, v->nearPlane, v->farPlane);
                 m_stage->RenderSky(g_renderDevice, v);
                 mode->UpdateSounds(dt);
                 mode->UpdateCarLighting(ctx, v);

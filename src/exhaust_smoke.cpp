@@ -1,7 +1,6 @@
 // Exhaust smoke ExhaustSmoke (0x478020-0x47886f, vtable 0x4e20fc), an Effect
 // embedded in a Car at +0x25e8. Map: analysis/range-4741a0.md section 2.8.
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "car_particles.h"
 #include "exhaust_smoke.h"
@@ -12,6 +11,7 @@
 #include "float_to_int.h"
 
 #include "effect_tables.h"           // EffectTables
+#include "float_bits.h"
 
 static const float kSpriteCell = 0.0625f;             // 0x4e20ec: 1 / 16 of the texture (the literal is at 0x4e1660)
 static const float kDamp = 0.1f;                      // 0x4e20f0
@@ -48,12 +48,6 @@ ExhaustSmoke::ExhaustSmoke()
 // FUNCTION: RALLYTROPHY 0x4780e0
 ExhaustSmoke::~ExhaustSmoke()
 {
-}
-
-// Component-wise copy (the original's three load/store pairs).
-inline void Set(Vec3& a, const Vec3& b)
-{
-    a = b;
 }
 
 // FUNCTION: RALLYTROPHY 0x4780f0
@@ -146,7 +140,7 @@ static const float kInv32767 = 1.0f / 32767.0f;
 
 // FUNCTION: RALLYTROPHY 0x4786a0
 // Matches with `2.0f * r3` in the spin (`fadd st,st`; `r3 + r3` leaves pop edi one slot late), velocity copied
-// with Set() after `lifetime`, drag kept on the x87 stack (`drag * v->x`), size as `r1 * 0.05f + 0.05f`.
+// with the position stored after `lifetime`, drag kept on the x87 stack (`drag * v->x`), size as `r1 * 0.05f + 0.05f`.
 // Emits one particle at `pos` with the velocity `vel`. `throttle` gives the opacity (0.1 to 0.25), `step` is the time in seconds by which it is
 // set back on its way, `age` its age at the start.
 // History: analysis/history/exhaust_smoke.md
@@ -161,10 +155,10 @@ void ExhaustSmoke::Emit(const Vec3* pos, const Vec3* vel, float throttle, float 
     float r2 = rand() * kInv32767;
     float r3 = rand() * kInv32767;
     p->age = age;
-    Set(p->position, *pos);
+    p->position = *pos;
     p->size = r1 * 0.05f + 0.05f;
     p->lifetime = 1.0f;
-    Set(p->velocity, *vel);
+    p->velocity = *vel;
     p->gravity = r2 * 0.25f + 0.6f;
     p->alphaScale = throttle * 0.15f + 0.1f;
     p->frame = (rand() & 3) | 0x100;

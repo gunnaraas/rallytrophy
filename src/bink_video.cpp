@@ -6,10 +6,8 @@
 #include "race.h"
 #include <vector>
 #include "bink_video.h"
-#include "shared_tri_collector.h"
 // BinkVideo constructor (0x4097a0): opens the video, picks a texture split for 320x240 / 512x384 and builds the surface.
 #include <stdexcept>
-#include "bink_video_includes.h"
 #include "debug_log.h"
 
 extern "C" {

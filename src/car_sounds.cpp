@@ -2,7 +2,6 @@
 #include "stage.h"             // Stage
 #include "car.h"
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "drivetrain.h"
 #include "car_sounds.h"
@@ -11,6 +10,7 @@
 #include <stdlib.h>
 #include <stddef.h>
 #include "debug_log.h"
+#include "x87_xform.h"
 
 // The body velocity with the second speed sound's length: (y*y + z*z) + x*x.
 // LEAD (2026-12-25, iteration 355): Vec3::Length() here is 6 of 4039 bytes off in Car::UpdateSounds (the order of the sum).
@@ -130,8 +130,8 @@ void Car::InitSounds(const std::string& dir)
         exhaustLayer[2].source.SetSample(exhaustLayer[2].sample = g_soundSystem->LoadSample(name.c_str()));
         name = dir + config.GetString("ExhaustSound3");
         exhaustLayer[3].source.SetSample(exhaustLayer[3].sample = g_soundSystem->LoadSample(name.c_str()));
-        SetVector(engineLoc, config.GetVector3("EngineLoc"));
-        SetVector(exhaustLoc, config.GetVector3("ExhaustLoc"));
+        engineLoc = config.GetVector3("EngineLoc");
+        exhaustLoc = config.GetVector3("ExhaustLoc");
         SetSoundRange(engineLayer[1].range, config.GetVector3("EngineSound1Range"));
         SetSoundRange(engineLayer[2].range, config.GetVector3("EngineSound2Range"));
         SetSoundRange(engineLayer[3].range, config.GetVector3("EngineSound3Range"));
@@ -296,50 +296,6 @@ void Car::StopSounds()
 
 #include "float_to_int.h"
 
-// Transforms *point by the rotation *matrix (rows 0x10 apart) and adds *trans into *result.
-// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
-#define TRANSFORM_ADD() \
-    __asm mov ecx, point \
-    __asm mov edx, matrix \
-    __asm mov eax, result \
-    __asm mov ebx, trans \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+16] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+20] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+24] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+32] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+36] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+40] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [ebx] \
-    __asm fxch st(1) \
-    __asm fadd dword ptr [ebx+4] \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [ebx+8] \
-    __asm fxch st(1) \
-    __asm fstp dword ptr [eax] \
-    __asm fstp dword ptr [eax+8] \
-    __asm fstp dword ptr [eax+4]
-
 // One looped surface source: fades the stage's surface sound for `x` in or out and applies the curves.
 #define SURFACE_BLOCK(SRC, GETTER, XEXPR, GUARD) \
     { \
@@ -384,7 +340,7 @@ void Car::StopSounds()
 // Car::UpdateSounds(dt): per-frame update (dt in ms) of the speech/crash one-shots, the engine and exhaust layers and the surface loops.
 // Exact: viewOffset is a float read twice in the cockpit branch, the second speed uses SoundVelocity::LengthYZX
 // ((y*y + z*z) + x*x as a member, z read before the pointer add), the averages overwrite the sums, the world
-// positions are named engine/exhaust (VC6 breaks their slot tie by name). The TRANSFORM_ADD macros are inline asm.
+// positions are named engine/exhaust (VC6 breaks their slot tie by name).
 // History: analysis/history/car_sounds.md
 void Car::UpdateSounds(int dt)
 {
@@ -518,20 +474,8 @@ void Car::UpdateSounds(int dt)
         engineLoc.x = interiorLoc.x;
         exhaustLoc.x = interiorLoc.x;
     }
-    {
-        const float* trans = (const float*)&body->position;
-        const float* matrix = body->local.m;
-        const float* point = (const float*)&engineLoc;
-        float* result = (float*)&engine;
-        TRANSFORM_ADD();
-    }
-    {
-        const float* trans = (const float*)&body->position;
-        const float* matrix = body->local.m;
-        const float* point = (const float*)&exhaustLoc;
-        float* result = (float*)&exhaust;
-        TRANSFORM_ADD();
-    }
+    X87XformT(&engine.x, &engineLoc.x, body->local.m, &body->position.x);
+    X87XformT(&exhaust.x, &exhaustLoc.x, body->local.m, &body->position.x);
     for (i = 0; i < 4; i++) {
         engineLayer[i].source.SetPosition(&engine);
         exhaustLayer[i].source.SetPosition(&exhaust);

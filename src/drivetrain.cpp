@@ -2,7 +2,6 @@
 // Map: analysis/range-46a8a0.md section 2. File A of four (0x46bb90 CarSnapshot, 0x46c2c0 Wheel and
 // 0x46d720 SpringFollower follow in their own files).
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "drivetrain.h"
 #include "menu_screen.h"
@@ -107,11 +106,6 @@ Drivetrain::~Drivetrain()
 {
 }
 
-inline void SetRatio(Vec3* dst, const Vec3& v)
-{
-    *dst = v;
-}
-
 // FUNCTION: RALLYTROPHY 0x46a920
 void Drivetrain::LoadConfig(const char* path, unsigned int checksum)
 {
@@ -126,14 +120,14 @@ void Drivetrain::LoadConfig(const char* path, unsigned int checksum)
     clutchEngageTime = config.GetFloat("ClutchEngageTime");
     gearShiftTime = config.GetFloat("GearShiftTime");
     numGears = config.GetInt("NumGears");
-    SetRatio(&rawRatio[0], config.GetVector3("GearRRatio"));
-    SetRatio(&rawRatio[1], config.GetVector3("Gear1Ratio"));
-    SetRatio(&rawRatio[2], config.GetVector3("Gear1Ratio"));
-    SetRatio(&rawRatio[3], config.GetVector3("Gear2Ratio"));
-    SetRatio(&rawRatio[4], config.GetVector3("Gear3Ratio"));
-    SetRatio(&rawRatio[5], config.GetVector3("Gear4Ratio"));
-    SetRatio(&rawRatio[6], config.GetVector3("Gear5Ratio"));
-    SetRatio(&rawRatio[7], config.GetVector3("Gear6Ratio"));
+    rawRatio[0] = config.GetVector3("GearRRatio");
+    rawRatio[1] = config.GetVector3("Gear1Ratio");
+    rawRatio[2] = config.GetVector3("Gear1Ratio");
+    rawRatio[3] = config.GetVector3("Gear2Ratio");
+    rawRatio[4] = config.GetVector3("Gear3Ratio");
+    rawRatio[5] = config.GetVector3("Gear4Ratio");
+    rawRatio[6] = config.GetVector3("Gear5Ratio");
+    rawRatio[7] = config.GetVector3("Gear6Ratio");
     gearInertia[0] = config.GetFloat("GearRInertia");
     gearInertia[1] = config.GetFloat("Gear1Inertia");
     gearInertia[2] = config.GetFloat("Gear1Inertia");

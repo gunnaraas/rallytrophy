@@ -1,7 +1,6 @@
 // The sparks of a car, class CarSparks (0x47b4c0-0x47c3cf, vtable 0x4e2260),
 // embedded in a Car at +0x2488. Map: analysis/range-478870.md.
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "car_particles.h"
 #include "effect_tables.h"           // EffectTables
@@ -11,6 +10,8 @@
 #include "x87_cross.h"
 #include <math.h>
 #include <stdlib.h>
+#include "float_bits.h"
+#include "dot_product.h"
 static const float kSpriteCell = 0.03125f;   // 0x004e225c
 
 #include "float_to_int.h"
@@ -69,31 +70,6 @@ void CarSparks::Update(float dt)
 // constant stays: 4 bytes too many in .rdata.
 static const float kInv32767 = 1.0f / 32767.0f;
 
-// Cross product r = a x b as a hand-written x87 block (the original's inline assembler).
-#define CROSS_ASM(A, B, R) \
-    __asm mov ecx, A \
-    __asm mov edx, B \
-    __asm mov eax, R \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx] \
-    __asm fxch st(2) \
-    __asm fsubp st(5), st \
-    __asm fsubp st(3), st \
-    __asm fsubp st(1), st \
-    __asm fxch st(2) \
-    __asm fstp dword ptr [eax] \
-    __asm fstp dword ptr [eax+4] \
-    __asm fstp dword ptr [eax+8]
 
 
 // The camera's previous matrix as a SceneTransform: the constructor copies the rotation rows and w, Render sets the position
@@ -158,20 +134,9 @@ void CarSparks::Render(RenderDevice* device, Camera* camera)
         PreviousCameraMatrix lens(camera);
         lens.position = camera->previousPosition;
         cam.SetInverseOf(lens);
-        // chained x, z, y like the original (VC6 re-associates the one-line form)
-        const float* L = lens.m;
-        float t0 = L[12] * L[0];
-        t0 += L[14] * L[2];
-        t0 += L[13] * L[1];
-        cam.m[12] = -t0;
-        float t1 = L[12] * L[4];
-        t1 += L[14] * L[6];
-        t1 += L[13] * L[5];
-        cam.m[13] = -t1;
-        float t2 = L[12] * L[8];
-        t2 += L[14] * L[10];
-        t2 += L[13] * L[9];
-        cam.m[14] = -t2;
+        cam.m[12] = -DotZYX(lens.Row(0), lens.Row(3));
+        cam.m[13] = -DotZYX(lens.Row(1), lens.Row(3));
+        cam.m[14] = -DotZYX(lens.Row(2), lens.Row(3));
         frames = scale = camera->frameTime;
     } else {
         cam = *(const SceneTransform*)view;
@@ -275,12 +240,12 @@ void CarSparks::Emit(const Vec3* pos, const Vec3* d, float scale, float age)
     Vec3 u;
     pa = (const float*)&axis;
     scratch.pointer = (float*)&u;
-    CROSS_ASM(pa, d, scratch.pointer);
+    X87Cross((float*)scratch.pointer, pa, (const float*)d);
     float inv = 1.0f / u.Length();
     u *= inv;
     scratch.pointer = (float*)&u;
     pa = (const float*)&axis;
-    CROSS_ASM(scratch.pointer, d, pa);
+    X87Cross((float*)pa, scratch.pointer, (const float*)d);
     origin = *pos;
     axisA = axis;
     axisB = u;
@@ -310,7 +275,7 @@ static inline void AddToViaLocals(Vec3& a, const Vec3& b)
 // FUNCTION: RALLYTROPHY 0x47c1a0
 // Emits one particle: a random direction around dir, plus 1 m/s upwards. `cost` is taken from the budget, which Emit
 // sets to 0.1; nothing is emitted when it is used up.
-// Lifetime store before Set(p->position, origin); the first sideways add goes through AddToViaLocals, the second
+// Lifetime store before p->position = origin; the first sideways add goes through AddToViaLocals, the second
 // is plain Vec3::operator+=.
 // History: analysis/history/car_debris.md
 void CarSparks::SpawnOne(float cost, float scale, float age)

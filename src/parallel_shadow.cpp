@@ -1,14 +1,12 @@
 // ParallelShadow (0x46fdf0-0x472c8f): the car shadow renderer, its software scan converter and the
 // file statics. Map: analysis/range-46fdf0.md.
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "car_particles.h"
-#include "car_debris.h"
+#include "dot_product.h"
 // The classes from here on are outside the precompiled part: their inline and implicit members stand behind the first function that needs them, as in the original
 // (0x472c90, 0x4732a0), not behind the ctype guard.
 #pragma hdrstop
-#include "snow_fall.h"
 #include "parallel_shadow.h"
 #include <math.h>
 #include <string.h>
@@ -393,13 +391,6 @@ struct Quad4 { float a, b, c, d; };
 // SYMBOL: ?SetInverseOf@SceneTransform@@QAEXABU1@@Z
 // The inline definition is in include/parallel_shadow.h: it stands behind the guard, so a header of the precompiled part held it.
 
-// Dot product summed (x + z) + y, the original's association in the plane-0 distance and the light matrix's two sets of translation sums (its other
-// sums are z, y, x: DotFromZ).
-static inline float DotXZY(const Vec3& a, const Vec3& b)
-{
-    return (a.x * b.x + a.z * b.z) + a.y * b.y;
-}
-
 // Dot product summed from the z term down: Prepare's three light tests and three plane distances.
 static inline float DotFromZ(const Vec3& a, const Vec3& b)
 {
@@ -408,9 +399,6 @@ static inline float DotFromZ(const Vec3& a, const Vec3& b)
     d += a.x * b.x;
     return d;
 }
-// Forced inline: VC6 regroups the sum to (x + z) + y in Prepare and keeps (z + y) + x in RasteriseObject, as the original in both.
-// fakematch: 2026-12-25 (iteration 361, untagged until now): as plain inline 1009 bytes of Prepare and 707 of RasteriseObject differ.
-static __forceinline float DotZYX(const Vec3& a, const Vec3& b) { return a.z * b.z + a.y * b.y + a.x * b.x; }
 // The inverse of a rigid transform: transposed rotation, and minus the translation dotted with each row.
 static inline void SetInverse(SceneTransform& out, const SceneTransform& m)
 {
@@ -425,9 +413,6 @@ static inline void SetAffineColumn(SceneTransform& out)
     out.m[3] = out.m[7] = out.m[11] = 0.0f;
     out.m[15] = 1.0f;
 }
-// The assembly in the body is forward = right x up of the shadow view, at 0x471390.
-// asm-kept: the original's hand-written x87 block: six products, then fxch st(2); fsubp st(5); fsubp st(3); fsubp st(1), the same instructions at 57 places
-// of the binary, and no fsubp st(5) anywhere else in it. VC6 compiles the plain C++ differences one at a time (fsubp st(1) only; control compile 2026-12-24, iteration 344).
 // FUNCTION: RALLYTROPHY 0x470940
 // Sets up the shadow volume of a caster for this frame: the three box sides that face the light, the light-space matrices and extents, and the side planes.
 // What makes it match: with the rows read directly, the two arguments of a light test are the last number of one symbol block and the first of the next,
@@ -565,31 +550,7 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         mesh->triangleCount = g_shadowTriangleCount;
         g_shadowView.right = g_shadowAxisX;
         g_shadowView.up = -g_shadowAxisY;
-        __asm {
-            mov ecx, offset g_shadowView
-            mov edx, offset g_shadowView + 0x10
-            mov eax, offset g_shadowView + 0x20
-            fld dword ptr [ecx+4]
-            fmul dword ptr [edx+8]
-            fld dword ptr [ecx+8]
-            fmul dword ptr [edx]
-            fld dword ptr [ecx]
-            fmul dword ptr [edx+4]
-            fld dword ptr [ecx+8]
-            fmul dword ptr [edx+4]
-            fld dword ptr [ecx]
-            fmul dword ptr [edx+8]
-            fld dword ptr [ecx+4]
-            fmul dword ptr [edx]
-            fxch st(2)
-            fsubp st(5), st
-            fsubp st(3), st
-            fsubp st(1), st
-            fxch st(2)
-            fstp dword ptr [eax]
-            fstp dword ptr [eax+4]
-            fstp dword ptr [eax+8]
-        }
+        X87Cross(&g_shadowView.forward.x, &g_shadowView.right.x, &g_shadowView.up.x);
         // The light matrix's last column / translation and its inverse written row by row (the zero column chained as above): VC6 then stores every
         // integer word in the original's order. The translation sums keep the original's association (x + z) + y (see the plane-0 sum).
         SetAffineColumn(g_shadowView);

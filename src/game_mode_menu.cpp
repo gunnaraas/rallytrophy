@@ -2,11 +2,9 @@
 // class in include/game_mode_menu.h.
 #include <string>
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "text_colors.h"
 #include "menu_screen.h"
-#include "hud_prims.h"
 #include "hit_rects.h"
 #include "game_mode_menu.h"
 #include <vector>

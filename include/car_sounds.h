@@ -4,14 +4,6 @@
 #define CAR_SOUNDS_H
 #include "drivetrain.h"                // Drivetrain; include after race.h and rallytrophy.h
 
-// A configuration vector as a point.
-inline void SetVector(Vec3& vector, const Vec3& value)
-{
-    vector.x = value.x;
-    vector.y = value.y;
-    vector.z = value.z;
-}
-
 #include "raw_vec3.h"
 
 // A range-fade record (0xc bytes): full volume between low and high.

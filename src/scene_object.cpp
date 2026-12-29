@@ -5,7 +5,7 @@
 #include "draw_globals.h"
 #include "light.h"
 #include <math.h>
-#include "sprite_list.h"
+#include "float_bits.h"
 
 #ifdef RT_LAYOUT_CHECKS
 typedef char SceneNodeSizeCheck[sizeof(SceneNode) == 0x124 ? 1 : -1];
@@ -230,7 +230,6 @@ int SceneNode::CheckTriangles() { return 1; }
 
 // From here on also the same object of the original (no ctype guard between them).
 
-static inline int FloatBits(const float& f) { return *(const int*)&f; } // same helper as triangle_math.cpp
 static inline float Row(const Vec3& d, const float* m) { return d.x * m[0] + d.y * m[1] + d.z * m[2]; }
 // One bit per light of the draw context that reaches the node (0 outside of a draw). A light counts when the light masks meet; a
 // directional light (kind 1) always reaches it, any other within its range and inside a fixed cone of 30 degrees around its axis (the factor

@@ -1,61 +1,12 @@
 // Car collision broadphase members (0x4581f0-0x4586cf, module end pair 0x4586d0/0x4586f0).
 // Map: analysis/range-4563e0.md section 2.
 // The full Stage first: Car::stage calls Stage::CollectNearPoint.
-#include "net_session.h"   // before rallytrophy.h (stage.h includes it): the full NetSession
 #include "stage.h"
 #include "car.h"
 #include "race.h"
-#include "net_session.h"
-#include "car_particles.h"
-#include "car_debris.h"
 #include "snow_fall.h"
-#include "rain_effect.h"
-#include "rallytrophy.h"
 #include "col_model.h"   // ColHolder (the body box is its SceneBounds)
-
-// Transforms *point by the rotation *matrix (rows 0x10 apart), adds *trans and stores the result in *result.
-// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
-#define M2_TRANSFORM_ADD() \
-    __asm mov ecx, point \
-    __asm mov edx, matrix \
-    __asm mov eax, result \
-    __asm mov ebx, trans \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+16] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+20] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+24] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+32] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+36] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+40] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [ebx] \
-    __asm fxch st(1) \
-    __asm fadd dword ptr [ebx+4] \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [ebx+8] \
-    __asm fxch st(1) \
-    __asm fstp dword ptr [eax] \
-    __asm fstp dword ptr [eax+8] \
-    __asm fstp dword ptr [eax+4]
+#include "x87_xform.h"
 
 // Adds the edge e to the lower or upper corner of the box, per component, by the sign bit of e.
 // Each arm is the plain sum `a + corner`: a copy (`t = a; t = t + corner`) would rank the edge first in every sum, also in
@@ -108,12 +59,7 @@ void Car::CollectNearbyGeometry()
     az[0] *= hi.z - lo.z;
     az[1] *= hi.z - lo.z;
     az[2] *= hi.z - lo.z;
-    const float* trans = &body->position.x;
-    const float* point = (const float*)&lo;
-    float* result = (float*)&mn;
-    {
-        M2_TRANSFORM_ADD();
-    }
+    X87XformT(&mn.x, &lo.x, matrix->m, &body->position.x);
     mx = mn;
     Extend(ax, mn, mx);
     Extend(ay, mn, mx);

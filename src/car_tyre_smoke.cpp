@@ -1,7 +1,6 @@
 // The smoke and dust clouds of the wheels, class TyreSmoke (0x479170-0x47b48f, vtable 0x4e2204). Map:
 // analysis/range-478870.md section 2.3.
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "car_particles.h"
 #include "effect_tables.h"           // EffectTables
@@ -9,6 +8,8 @@
 #include "car_tyre_smoke.h"
 #include <math.h>
 #include <stdlib.h>
+#include "x87_xform.h"
+#include "float_bits.h"
 
 // Statics set by Spawn and read by the spawn cores.
 // Defined without initialiser in the original's order: with a precompiled header the compiler lays them out from the last to the first.
@@ -236,50 +237,6 @@ static const float F5_hi1 = 30.0f;  // 0x4e21f8
 static const float F5_lo2 = 1.0f;  // 0x4e21fc
 static const float F5_hi2 = 4.0f;  // 0x4e2200
 
-// local point -> world: point * rotation (rows at matrix) + trans, a hand-written x87 block in the original
-// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
-#define TRANSFORM_POINT() \
-    __asm mov ecx, point \
-    __asm mov edx, matrix \
-    __asm mov eax, result \
-    __asm mov ebx, trans \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+16] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+20] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+24] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+32] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+36] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+40] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [ebx] \
-    __asm fxch st(1) \
-    __asm fadd dword ptr [ebx+4] \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [ebx+8] \
-    __asm fxch st(1) \
-    __asm fstp dword ptr [eax] \
-    __asm fstp dword ptr [eax+8] \
-    __asm fstp dword ptr [eax+4]
-
 // FUNCTION: RALLYTROPHY 0x4799f0
 // Spawn core 1: emits one particle with a probability of total / 512 and returns total / 255. total is the sum of three ramps of 0..256 (slip along
 // and across the wheel, speed of the car), at most 256; the ramps also give the opacity.
@@ -354,11 +311,7 @@ float TyreSmoke::SpawnCore1(float scale, float age)
         jx = -jx;
     }
     local.x += jx;
-    const float* trans = (const float*)&s_body->position;
-    const float* matrix = s_body->local.m;
-    const float* point = (const float*)&local;
-    float* result = (float*)&p->position;
-    TRANSFORM_POINT();
+    X87XformT(&p->position.x, &local.x, s_body->local.m, &s_body->position.x);
     Vec3 v = s_body->vel * 0.85f;
     v += s_body->PointVel(p->position) * 0.85f;
     Vec3* vel = &p->velocity;
@@ -474,11 +427,7 @@ float TyreSmoke::SpawnCore2(float a, float b)
         off = -off;
     }
     local.x = local.x + off;
-    const Vec3* trans = &s_body->position;
-    const float* matrix = s_body->local.m;
-    const Vec3* point = &local;
-    Vec3* result = &p->position;
-    TRANSFORM_POINT();
+    X87XformT(&p->position.x, &local.x, s_body->local.m, &s_body->position.x);
     Vec3 vel = s_body->vel * 0.85f;
     vel += s_body->PointVel(p->position) * 0.85f;
     Vec3* pv = &p->velocity;
@@ -574,11 +523,7 @@ float TyreSmoke::SpawnCore3(float a, float b)
         off = -off;
     }
     local.x = local.x + off;
-    const Vec3* trans = &s_body->position;
-    const float* matrix = s_body->local.m;
-    const Vec3* point = &local;
-    Vec3* result = &p->position;
-    TRANSFORM_POINT();
+    X87XformT(&p->position.x, &local.x, s_body->local.m, &s_body->position.x);
     Vec3 vel = s_body->vel * 0.85f;
     vel += s_body->PointVel(p->position) * 0.85f;
     Vec3* pv = &p->velocity;
@@ -670,11 +615,7 @@ float TyreSmoke::SpawnCore4(float a, float b)
         side = -side;
     }
     local.x += side;
-    const Vec3* trans = &s_body->position;
-    const float* matrix = s_body->local.m;
-    const Vec3* point = &local;
-    Vec3* result = &p->position;
-    TRANSFORM_POINT();
+    X87XformT(&p->position.x, &local.x, s_body->local.m, &s_body->position.x);
     Vec3 vel = s_body->vel * 0.85f;
     vel += s_body->PointVel(p->position) * 0.85f;
     Vec3* pv = &p->velocity;
@@ -763,11 +704,7 @@ float TyreSmoke::SpawnCore5(float a, float b)
         side = -side;
     }
     local.x += side;
-    const Vec3* trans = &s_body->position;
-    const float* matrix = s_body->local.m;
-    const Vec3* point = &local;
-    Vec3* result = &p->position;
-    TRANSFORM_POINT();
+    X87XformT(&p->position.x, &local.x, s_body->local.m, &s_body->position.x);
     Vec3 vel = s_body->vel * 0.85f;
     vel += s_body->PointVel(p->position) * 0.85f;
     Vec3* pv = &p->velocity;

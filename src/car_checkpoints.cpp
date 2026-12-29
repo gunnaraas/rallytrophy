@@ -3,9 +3,7 @@
 #include "car.h"
 #include "stage.h"
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
-#include "car_particles.h"
 #include "skid_marks.h"
 #include "car_checkpoints.h"
 #include <math.h>

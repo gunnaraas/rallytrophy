@@ -3,8 +3,6 @@
 #include "model_cache_includes.h"
 #include "model_upload.h"
 #include "race.h"
-#include "car_particles.h"
-#include "snow_fall.h"
 #include <string>
 #include <stdexcept>
 

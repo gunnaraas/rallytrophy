@@ -3,64 +3,14 @@
 #include <string>
 #include <vector>
 #include <windows.h>
-#include "rallytrophy.h"
 #include "race.h"
 #include "car.h"   // Car (StageSign::Step reads car->body / stageRef)
-#include "bink_video.h"
 #include "stage_sign.h"
 #include "col_model.h"   // ColHolder (the body box is its SceneBounds)
 #include "scene_object.h"
-#include "hud_layout.h"
-#include "shared_tri_collector_query.h"
 // Prop-vs-cars physics step (0x40a850).
 #include "shared_tri_collector.h"
-
-// Point times a 3x3 row-vector matrix (rows 0x10 apart) plus translation t, as hand-written x87 (inline assembler in the original).
-inline void XformT(float* o, const float* p, const float* m, const float* t)
-{
-    __asm {
-        mov ecx, p
-        mov edx, m
-        mov eax, o
-        mov ebx, t
-        fld dword ptr [ecx]
-        fmul dword ptr [edx]
-        fld dword ptr [ecx]
-        fmul dword ptr [edx+4]
-        fld dword ptr [ecx]
-        fmul dword ptr [edx+8]
-        fld dword ptr [ecx+4]
-        fmul dword ptr [edx+0x10]
-        fld dword ptr [ecx+4]
-        fmul dword ptr [edx+0x14]
-        fld dword ptr [ecx+4]
-        fmul dword ptr [edx+0x18]
-        fxch st(2)
-        faddp st(5), st
-        faddp st(3), st
-        faddp st(1), st
-        fld dword ptr [ecx+8]
-        fmul dword ptr [edx+0x20]
-        fld dword ptr [ecx+8]
-        fmul dword ptr [edx+0x24]
-        fld dword ptr [ecx+8]
-        fmul dword ptr [edx+0x28]
-        fxch st(2)
-        faddp st(5), st
-        faddp st(3), st
-        faddp st(1), st
-        fxch st(2)
-        fadd dword ptr [ebx]
-        fxch st(1)
-        fadd dword ptr [ebx+4]
-        fxch st(2)
-        fadd dword ptr [ebx+8]
-        fxch st(1)
-        fstp dword ptr [eax]
-        fstp dword ptr [eax+8]
-        fstp dword ptr [eax+4]
-    }
-}
+#include "x87_xform.h"
 
 // Moves one coordinate of the lower or upper corner by the edge component e, by e's sign bit (per field: the references give
 // the original's order of the edge scaling).
@@ -150,13 +100,10 @@ void StageSign::Step(int dt)
         Vec3 d = a->GetPosition(); d -= b->GetPosition();
         float distSq = d.y * d.y + (d.z * d.z + d.x * d.x);
         if (distSq > 1000.0f) continue;
-        // The holders are locals as in Car::CollideWithCar 0x458590.
-        ColHolder* holderA = a->GetAttach();
-        ColHolder* holderB = b->GetAttach();
         // The original keeps boxA in a stack slot of its own (frame 0xc4; 0xc0 with the two addresses written in the call).
         // fakematch: 2026-12-25 (iteration 363, untagged until now): boxA and boxB are read once each; without them 2080 bytes instead of 2098.
-        float* boxA = &holderA->box.min.x;
-        float* boxB = &holderB->box.min.x;
+        float* boxA = &a->GetAttach()->box.min.x;
+        float* boxB = &b->GetAttach()->box.min.x;
         if (!BoxesOverlap(boxA, boxB, a->local.m, b->local.m, &a->GetPosition().x, &b->GetPosition().x)) continue;
         car->hitsApplied = 1;
         if (it->ghosted != 0 || !a->CollideWith(b, 1)) continue;
@@ -191,7 +138,7 @@ void StageSign::Step(int dt)
         az[0] *= hi.z - lo.z;
         az[1] *= hi.z - lo.z;
         az[2] *= hi.z - lo.z;
-        XformT(&mn.x, &lo.x, m.m, &a->GetPosition().x);
+        X87XformT(&mn.x, &lo.x, m.m, &a->GetPosition().x);
         mx = mn;
         ExtendAxis(ax.x, mn.x, mx.x);
         ExtendAxis(ax.y, mn.y, mx.y);

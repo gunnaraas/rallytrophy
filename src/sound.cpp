@@ -3,9 +3,9 @@
 #include "rallytrophy.h"
 #include <math.h>
 #include "miles_sound.h"
-#include "sound_transform.h"
-#include "raw_vec3.h"
+#include "x87_xform.h"
 #include "debug_log.h"
+#include "dot_product.h"
 
 extern int g_audibleSourceCount;     // number of sources in g_audibleSources [0x569e70]
 extern SoundSource* g_audibleSources[]; // audible 3D sources sorted by priority [0x569e74]
@@ -97,20 +97,14 @@ int g_speakerTypes[4] = {   // 0x500478: Miles speaker type per Settings::speake
 SoundSource* g_audibleSources[1024];  // 0x569e74: audible 3D sources sorted by priority
 int g_audibleSourceCount;  // 0x569e70
 
-static inline void SetZero(Vec3& v) { v.x = v.y = v.z = 0.0f; }
-
 int ComparePriority(const void* a, const void* b); // 0x498360 (sound.cpp), qsort comparator, descending priority
-
-// fakematch: 2026-12-28: the __forceinline, as on Dot in shadow_updater.cpp. As plain inline the third Dot of InvertRigid stays a call: with the
-// 17 call sites that follow in Update its share of the inline budget is 114 nodes, the three need 150.
-static __forceinline float Dot(const MatrixRow& a, const MatrixRow& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
 
 // Inverts a rotation + translation matrix in place (inlined in Update).
 static inline void InvertRigid(SceneTransform& matrix)
 {
-    float x = -Dot(matrix.right, matrix.position);
-    float y = -Dot(matrix.up, matrix.position);
-    float z = -Dot(matrix.forward, matrix.position);
+    float x = -DotZYX((const Vec3&)matrix.right, (const Vec3&)matrix.position);
+    float y = -DotZYX((const Vec3&)matrix.up, (const Vec3&)matrix.position);
+    float z = -DotZYX((const Vec3&)matrix.forward, (const Vec3&)matrix.position);
     matrix.position.x = x;
     matrix.position.y = y;
     matrix.position.z = z;
@@ -134,7 +128,7 @@ int ComparePriority(const void* a, const void* b)
 
 // FUNCTION: RALLYTROPHY 0x4983a0
 // The three inline calls behind the members leave the queue's constructor a budget share of 159: enough for one of its two
-// iterator constructors, the other (0x49b540) is called. The stores through SetZero's reference order the identity's row 0 before the position.
+// iterator constructors, the other (0x49b540) is called. The stores through Vec3::Clear order the identity's row 0 before the position.
 // History: analysis/history/sound_ctor.md
 SoundSystem::SoundSystem()
 {
@@ -149,8 +143,8 @@ SoundSystem::SoundSystem()
     }
     m_speechPriority = -1;
     m_listener.SetIdentity();
-    SetZero(m_position);
-    SetZero(m_velocity);
+    m_position.Clear();
+    m_velocity.Clear();
     Startup();
     InitializeCriticalSection(&m_lock);
     m_volume = 0x7f;
@@ -614,10 +608,7 @@ void SoundSystem::Play3D(SoundSource* source)
         loops = 0;
     }
     Vec3 position;
-    const SceneTransform* matrix = &m_view;
-    const Vec3* point = &source->position;
-    Vec3* result = &position;
-    TRANSFORM_POINT();
+    X87Xform(&position.x, &source->position.x, m_view.m);
     AIL_set_3D_sample_playback_rate((H3DSAMPLE)voice->handle, rate);
     H3DSAMPLE handle = (H3DSAMPLE)voice->handle;
     AIL_set_3D_sample_volume(handle, 127);
@@ -678,10 +669,7 @@ void SoundSystem::Update3D(SoundSource* source)
                 }
                 // The transformed position is computed but not used here.
                 Vec3 unused;
-                const SceneTransform* matrix = &m_view;
-                const Vec3* point = &source->position;
-                Vec3* result = &unused;
-                TRANSFORM_POINT();
+                X87Xform(&unused.x, &source->position.x, m_view.m);
                 AIL_set_3D_sample_playback_rate((H3DSAMPLE)voice->handle, rate);
                 H3DSAMPLE handle = (H3DSAMPLE)voice->handle;
                 AIL_set_3D_sample_volume(handle, m_volume);
@@ -704,10 +692,7 @@ void SoundSystem::Update3D(SoundSource* source)
                 AIL_set_3D_sample_playback_rate((H3DSAMPLE)voice->handle, rate);
             }
             Vec3 position;
-            const SceneTransform* matrix = &m_view;
-            const Vec3* point = &source->position;
-            Vec3* result = &position;
-            TRANSFORM_POINT();
+            X87Xform(&position.x, &source->position.x, m_view.m);
             H3DSAMPLE handle = (H3DSAMPLE)voice->handle;
             AIL_set_3D_position(handle, position.x, position.y, position.z);
             if (flags & SOUND_CHANGED_DISTANCES) {
@@ -810,10 +795,7 @@ void SoundSystem::Update()
         for (node = m_audible.Head(); node; node = node->Next()) {
             SoundSource* source = node->Data();
             Vec3 position;
-            const SceneTransform* matrix = &m_view;
-            const Vec3* point = &source->position;
-            Vec3* result = &position;
-            TRANSFORM_POINT();
+            X87Xform(&position.x, &source->position.x, m_view.m);
             float distanceSq = position.x * position.x + position.z * position.z + position.y * position.y;
             if (distanceSq > source->farDistance * source->farDistance) {
                 if (!source->culled) {
@@ -848,10 +830,7 @@ void SoundSystem::Update()
             SoundSource* source = node->Data();
             float gain = 1.0f;
             Vec3 position;
-            const SceneTransform* matrix = &m_view;
-            const Vec3* point = &source->position;
-            Vec3* result = &position;
-            TRANSFORM_POINT();
+            X87Xform(&position.x, &source->position.x, m_view.m);
             float oldMin = source->minDistance;
             source->minDistance = source->baseMinDistance;
             source->maxDistance = source->baseMaxDistance;

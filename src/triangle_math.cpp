@@ -1,18 +1,13 @@
 // Triangle/sphere sweep code (0x4b3470..0x4b4090), segment 0x4b3461..0x4b44c0 (pair 0x4b44a0).
 #include "race.h"
-#include "scene_object.h"
-#include "draw_globals.h"
-#include "light.h"
 #include <math.h>
-#include "sprite_list.h"
+#include "float_bits.h"
+#include "dot_product.h"
 
-static inline int FloatBits(const float& f) { return *(const int*)&f; }
 static inline float AbsF(float f) { return (float)fabs(f); }
 
 // x = px + q.x (etc.), each sum also stored to out
 static inline void AddOut(float& x, float& y, float& z, float px, float py, float pz, float* out, const Vec3& q) { x = px + q.x; out[0] = x; y = py + q.y; out[1] = y; z = pz + q.z; out[2] = z; }
-
-static inline float Dot(const Vec3& a, const Vec3& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
 
 // FUNCTION: RALLYTROPHY 0x4b3470
 // Barycentric weights (out->x, y, z for a, b, c) of the point p inside triangle (a, b, c).
@@ -36,11 +31,11 @@ void BarycentricWeights(const Vec3* a, const Vec3* b, const Vec3* c, const Vec3*
     ap -= va;
     Vec3 f;
     f = ap;
-    f -= u * Dot(u, ap);
+    f -= u * DotXYZ(u, ap);
     Vec3 ac;
     ac = vc;
     ac -= va;
-    ac -= u * Dot(ac, u);
+    ac -= u * DotXYZ(ac, u);
     // fakematch (2026-12-22, iteration 295): discarded read; it names ac.x behind the other leaves, so u.x ranks above ac.x in the dot above. No code is emitted for it.
     (void)ac.x;
     float r = f.Length() / ac.Length();

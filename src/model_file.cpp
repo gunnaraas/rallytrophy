@@ -16,8 +16,6 @@
 // BMF model chunk readers: batch (0x2c / 0x24 byte vertices), vertex array and polylist.
 #include <string>
 #include <stdexcept>
-#include "triangle_projection_includes.h"
-#include "car_body_integration.h"
 
 int g_modelLoadFlags;  // 0x57b95c
 inline const std::string& Name(File* f) { return f->GetName(); }
@@ -148,7 +146,7 @@ unsigned int __cdecl ModelPartFlagsFromName(const std::string& name)
 }
 
 // FUNCTION: RALLYTROPHY 0x4af950
-// The a,b,c zero stores each go through the inline Zero3 helper, which pins their source position.
+// The three zeroed vectors go through a local copy of Vec3::Clear: with the member the function is 1256 bytes long instead of 1227, with Set(0, 0, 0) 6 bytes differ.
 // History: analysis/history/unk_4af960.md
 ModelFile::ModelFile(const char* filename, const char* dir, TextureCacheState* cache, List<Sprite*>* mats, int flags)
 {
@@ -511,7 +509,7 @@ void ModelFile::ReadCamera(File* file)
     view->position = rec->position;
     memcpy(&view->local, &rec->transform, sizeof(view->local));
     // As in ReadLight: the translation clear goes through a reference so VC6 issues it ahead of the copy.
-    Zero3(view->local.Row(3)); // the site keeps the string assignment below its budget share
+    view->local.Row(3).Clear(); // the site keeps the string assignment below its budget share
     view->position.x = rec->position.x;
     view->position.y = rec->position.y;
     view->position.z = rec->position.z;

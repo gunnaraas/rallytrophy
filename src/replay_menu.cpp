@@ -3,7 +3,6 @@
 #include <string>
 #include <stddef.h>
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "text_colors.h"
 #include "menu_screen.h"
@@ -21,7 +20,6 @@
 #include "player_name_menu.h"
 #include "track_select_menu.h"
 #include "car.h"
-#include "hud_prims.h"
 #include "game.h"
 
 // A 2D point whose copy constructor is out of line (0x424300).

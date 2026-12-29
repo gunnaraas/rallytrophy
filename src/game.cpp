@@ -9,7 +9,6 @@
 #include "rallytrophy.h"
 #include "text_colors.h"
 #include "menu_screen.h"
-#include "hud_prims.h"
 #include "service_menu.h"
 #include "race_options_menu.h"
 #include "network_options_menu.h"
@@ -26,7 +25,6 @@
 #pragma hdrstop
 #include "game.h"
 #include "bink_video.h"
-#include "bitmap_ops.h"
 #include "config_type.h"
 #include "game_options.h"
 #include "game_state.h"

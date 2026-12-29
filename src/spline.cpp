@@ -6,10 +6,7 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
-#include "model_triangle_cache.h"
-#include "loading_screen.h"
 #include "bitmap_ops.h"
-#include "x87_xform.h"
 
 // Catmull-Rom spline value between p1 and p2 for the stored powers t, t^2, t^3 of the parameter.
 // The class is Vec3Slot (include/race.h), as every caller has it.

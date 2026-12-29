@@ -3,22 +3,19 @@
 #include "stage.h"
 #include <vector>
 #include "rallytrophy.h"
-#include "stage_base.h"
-#include "stage_zone_lookup.h"
 #include "debug_log.h"
 #include "animal_path.h"
 #include <string>
-#include "xstring_rep.h"
 #include <stdlib.h>
 #include <math.h>
 #include "race.h"
 #include "tri_collector.h"
 #include "scene_object.h"
-#include "animal_trace.h"
 #include "x87_cross.h"
 #include "model_file.h"             // ModelFile (Stage::Load)
 #include "model_triangle_cache.h"    // MeshNode (the animal's mesh)
 #include "car.h"              // Car (the player's car; its body is CarBody)
+#include "float_to_int.h"
 
 // FUNCTION: RALLYTROPHY 0x416e70
 // Writes the save block: its size 0x204, the number of log entries and 0x200 bytes of entries (path, time).
@@ -64,14 +61,6 @@ extern int g_minSplitTriangles;  // 0x4f6048
 
 static const float kBoundsHeight = 25.0f;   // 0x004e13f4
 static const float kGroundProbe = 10.0f;   // 0x004e13f8
-
-static inline int RoundF(float v)
-{
-    int r;
-    __asm { fld v }
-    __asm { fistp r }
-    return r;
-}
 
 // The locals of the update have an empty destructor (cleanup states 0-8 in the original), the hit sphere too.
 
@@ -213,7 +202,7 @@ void Stage::UpdateAnimal(Player* player, int time, int dt)
             r = &animalPaths[idx];
             r->available = 0;
             if (GetReplayMode() != 2) {
-                int lim = RoundF(scene.animalPropability * 1023.0f);
+                int lim = FloatToInt(scene.animalPropability * 1023.0f);
                 if ((rand() & 0x3ff) > lim) goto tail;
             }
             animalTime = local30;

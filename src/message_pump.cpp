@@ -1,9 +1,7 @@
 // Window message pump PumpMessages 0x4b69f0, an original TU of its own (between the initialiser pairs 0x4b69c0 and 0x4b6a90).
-#include "triangle_projection_includes.h"
 #include <math.h>
 #include <string.h>
 #include "car_body_integration.h"
-#include "stage_cell.h"
 int g_messageLoopRunning = 1;  // 0x50243c
 // Definitions without initialiser, in the original's order (with a precompiled header the compiler lays them out from
 // the last to the first).

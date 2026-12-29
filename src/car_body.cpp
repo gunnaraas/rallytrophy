@@ -7,110 +7,20 @@
 #include <string>
 #include "car.h"
 #include "race.h"
-#include "car_body_integration.h"
 #include "scene_object.h"
 #include "car_body_contact.h"
-#include "car_body_respond.h"
-#include "car_body_impulse.h"
 #include <math.h>
 // 0x41d7d0: body-vs-body collision (triangle model against triangle model). Types: include/triangle_projection.h.
 #include "triangle_projection.h"
 #include "col_model.h"
 #include "debug_log.h"
+#include "x87_xform.h"
+#include "x87_cross.h"
+#include "float_bits.h"
+#include "dot_product.h"
 
 // Compiler-generated $E initialiser and atexit registration of this global.
 HashMap g_edgePairs;  // 0x508510
-
-// Hand-written x87 blocks (inline assembler in the original; the pointers live in stack locals).
-// Point times a 4x4 row-vector matrix, translation in row 3.
-// asm-kept: the original's hand-written x87 block: nine products, then fxch st(2); faddp st(5); faddp st(3); faddp st(1), the same instructions at 224 places
-// of the binary. VC6 compiles the plain C++ sums one at a time (faddp st(1) only; control compile 2026-12-24, iteration 344).
-inline void Xform(float* o, const float* p, const float* m)
-{
-    __asm {
-        mov ecx, p
-        mov edx, m
-        mov eax, o
-        fld dword ptr [ecx]
-        fmul dword ptr [edx]
-        fld dword ptr [ecx]
-        fmul dword ptr [edx+4]
-        fld dword ptr [ecx]
-        fmul dword ptr [edx+8]
-        fld dword ptr [ecx+4]
-        fmul dword ptr [edx+0x10]
-        fld dword ptr [ecx+4]
-        fmul dword ptr [edx+0x14]
-        fld dword ptr [ecx+4]
-        fmul dword ptr [edx+0x18]
-        fxch st(2)
-        faddp st(5), st
-        faddp st(3), st
-        faddp st(1), st
-        fld dword ptr [ecx+8]
-        fmul dword ptr [edx+0x20]
-        fld dword ptr [ecx+8]
-        fmul dword ptr [edx+0x24]
-        fld dword ptr [ecx+8]
-        fmul dword ptr [edx+0x28]
-        fxch st(2)
-        faddp st(5), st
-        faddp st(3), st
-        faddp st(1), st
-        fxch st(2)
-        fadd dword ptr [edx+0x30]
-        fxch st(1)
-        fadd dword ptr [edx+0x34]
-        fxch st(2)
-        fadd dword ptr [edx+0x38]
-        fxch st(1)
-        fstp dword ptr [eax]
-        fstp dword ptr [eax+8]
-        fstp dword ptr [eax+4]
-    }
-}
-
-// Vector times the rotation part of the matrix.
-// asm-kept: the original's hand-written x87 block: nine products, then fxch st(2); faddp st(5); faddp st(3); faddp st(1), the same instructions at 224 places
-// of the binary. VC6 compiles the plain C++ sums one at a time (faddp st(1) only; control compile 2026-12-24, iteration 344).
-inline void Rot(float* o, const float* p, const float* m)
-{
-    __asm {
-        mov ecx, p
-        mov edx, m
-        mov eax, o
-        fld dword ptr [ecx]
-        fmul dword ptr [edx]
-        fld dword ptr [ecx]
-        fmul dword ptr [edx+4]
-        fld dword ptr [ecx]
-        fmul dword ptr [edx+8]
-        fld dword ptr [ecx+4]
-        fmul dword ptr [edx+0x10]
-        fld dword ptr [ecx+4]
-        fmul dword ptr [edx+0x14]
-        fld dword ptr [ecx+4]
-        fmul dword ptr [edx+0x18]
-        fxch st(2)
-        faddp st(5), st
-        faddp st(3), st
-        faddp st(1), st
-        fld dword ptr [ecx+8]
-        fmul dword ptr [edx+0x20]
-        fld dword ptr [ecx+8]
-        fmul dword ptr [edx+0x24]
-        fld dword ptr [ecx+8]
-        fmul dword ptr [edx+0x28]
-        fxch st(2)
-        faddp st(5), st
-        faddp st(3), st
-        faddp st(1), st
-        fxch st(2)
-        fstp dword ptr [eax]
-        fstp dword ptr [eax+4]
-        fstp dword ptr [eax+8]
-    }
-}
 
 // Scales a vector in place.
 static inline void Scale(Vec3& v, float k)
@@ -120,7 +30,6 @@ static inline void Scale(Vec3& v, float k)
 
 // DOT2: the original chains dot2 z,y,x for the shA edges and x,z,y for the shB edges.
 static inline float DotGroupYZ(const Vec3& a, const Vec3& b) { return a.x * b.x + (a.y * b.y + a.z * b.z); }
-static inline float DotGroupXZ(const Vec3& a, const Vec3& b) { return (a.x * b.x + a.z * b.z) + a.y * b.y; }
 #define RECORD(DOT_B) \
     { \
         Vec3 va = PointVel(hit); \
@@ -154,53 +63,6 @@ static inline float DotGroupXZ(const Vec3& a, const Vec3& b) { return (a.x * b.x
         } \
         hits++; \
     }
-
-// Point times a 3x3 row-vector matrix (rows 0x10 apart) plus translation t, as hand-written x87 (inline assembler in the original).
-inline void XformT(float* o, const float* p, const float* m, const float* t)
-{
-    __asm {
-        mov ecx, p
-        mov edx, m
-        mov eax, o
-        mov ebx, t
-        fld dword ptr [ecx]
-        fmul dword ptr [edx]
-        fld dword ptr [ecx]
-        fmul dword ptr [edx+4]
-        fld dword ptr [ecx]
-        fmul dword ptr [edx+8]
-        fld dword ptr [ecx+4]
-        fmul dword ptr [edx+0x10]
-        fld dword ptr [ecx+4]
-        fmul dword ptr [edx+0x14]
-        fld dword ptr [ecx+4]
-        fmul dword ptr [edx+0x18]
-        fxch st(2)
-        faddp st(5), st
-        faddp st(3), st
-        faddp st(1), st
-        fld dword ptr [ecx+8]
-        fmul dword ptr [edx+0x20]
-        fld dword ptr [ecx+8]
-        fmul dword ptr [edx+0x24]
-        fld dword ptr [ecx+8]
-        fmul dword ptr [edx+0x28]
-        fxch st(2)
-        faddp st(5), st
-        faddp st(3), st
-        faddp st(1), st
-        fxch st(2)
-        fadd dword ptr [ebx]
-        fxch st(1)
-        fadd dword ptr [ebx+4]
-        fxch st(2)
-        fadd dword ptr [ebx+8]
-        fxch st(1)
-        fstp dword ptr [eax]
-        fstp dword ptr [eax+8]
-        fstp dword ptr [eax+4]
-    }
-}
 
 // LEAD (2026-12-25, iteration 355): one test for both, or SceneSphere::Contains 0x414370 expanded: with that function's body the second test has its sum in the
 // other operand order (6 of 6021 bytes), the first one needs three floats (a Vec3: 1698 bytes); as free functions both fail.
@@ -236,8 +98,6 @@ struct CollideSphere : SceneSphere {
 // FUNCTION: RALLYTROPHY 0x41ba40
 // SYMBOL: _$E21
 
-static inline void Z3(Vec3& v){ v.z = 0; v.y = 0; v.x = 0; }
-
 // FUNCTION: RALLYTROPHY 0x41ba60
 // Bit i is set when p lies on the negative side of plane i (6 planes of a,b,c,d).
 // Index the planes as `planes + 4 * i` (no advancing pointer); `p[1] * pl[1]` operand order picks the fld order.
@@ -257,29 +117,29 @@ unsigned int CarBody::PlaneMask(const float* planes, const float* p)
 }
 
 // FUNCTION: RALLYTROPHY 0x41bab0
-// Zero-store groups live in inline free helpers (Z3) so they keep source position against EH-state and vtable stores.
+// Zero-store groups are Vec3::Clear, so that they keep source position against EH-state and vtable stores.
 // History: analysis/history/car_body.md
 
 CarBody::CarBody(const ModelObject* proto, float m, const Vec3* s, const Vec3* u)
 {
     float inv = 1.0f / m;
     mass = m;
-    Z3(vel);
-    Z3(angVel);
-    Z3(linMom);
+    vel.Clear();
+    angVel.Clear();
+    linMom.Clear();
     attach = 0;
     depth = 0;
-    Z3(angMom);
+    angMom.Clear();
     invMass = inv;
     SetScale(*(const Vec3*)s);
     Vec3* pu = &centerOfMass;
     *pu = *u;
     centre = position + centerOfMass * local;
-    Z3(force);
-    Z3(torque);
-    Z3(force2);
+    force.Clear();
+    torque.Clear();
+    force2.Clear();
     dt = 0.01f;
-    Z3(torque2);
+    torque2.Clear();
     meshes.Insert((const MeshModel*)((ModelObject*)proto)->meshes.At(0), 0.0f); // MeshNode derives MeshModel at offset 0 (defined in model_triangle_cache.h)
     UpdateBoundsFromMesh();
     orientation.Init(&local);
@@ -313,16 +173,16 @@ CarBody::~CarBody()
 // FUNCTION: RALLYTROPHY 0x41be00
 void CarBody::Reset()
 {
-    Z3(linMom);
-    Z3(angMom);
-    Z3(vel);
-    Z3(angVel);
-    Z3(force);
-    Z3(torque);
-    Z3(force2);
+    linMom.Clear();
+    angMom.Clear();
+    vel.Clear();
+    angVel.Clear();
+    force.Clear();
+    torque.Clear();
+    force2.Clear();
     bestWork = 0;
     maxImpact = 0;
-    Z3(torque2);
+    torque2.Clear();
     dt = 0;
     orientation.Init(&local);
     IntegrateRotation();
@@ -347,47 +207,6 @@ void CarBody::UpdateInertia()
     inertia.Mul(t);
 }
 
-// Hand-written x87 block in the original (inline assembler, pointers live in stack locals, which is what gives
-// Integrate its EBP frame): out = v * upper 3x3 of m, row-vector convention (see Xform in light.cpp).
-inline void Rot3(float* o, const float* v, const float* m)
-{
-    __asm {
-        mov ecx, v
-        mov edx, m
-        mov eax, o
-        fld dword ptr [ecx]
-        fmul dword ptr [edx]
-        fld dword ptr [ecx]
-        fmul dword ptr [edx+4]
-        fld dword ptr [ecx]
-        fmul dword ptr [edx+8]
-        fld dword ptr [ecx+4]
-        fmul dword ptr [edx+0x10]
-        fld dword ptr [ecx+4]
-        fmul dword ptr [edx+0x14]
-        fld dword ptr [ecx+4]
-        fmul dword ptr [edx+0x18]
-        fxch st(2)
-        faddp st(5), st
-        faddp st(3), st
-        faddp st(1), st
-        fld dword ptr [ecx+8]
-        fmul dword ptr [edx+0x20]
-        fld dword ptr [ecx+8]
-        fmul dword ptr [edx+0x24]
-        fld dword ptr [ecx+8]
-        fmul dword ptr [edx+0x28]
-        fxch st(2)
-        faddp st(5), st
-        faddp st(3), st
-        faddp st(1), st
-        fxch st(2)
-        fstp dword ptr [eax]
-        fstp dword ptr [eax+4]
-        fstp dword ptr [eax+8]
-    }
-}
-
 // FUNCTION: RALLYTROPHY 0x41c010
 // Adds the forces (times dt) and the impulses (force2, torque2) to the momenta, clears them and works out the velocities.
 // Scaling goes through Vec3's inline copy constructor (`Vec3 t(force)`): its dead x copy folds away, so
@@ -408,10 +227,10 @@ void CarBody::Integrate()
         angMom += t;
     }
     angMom += torque2;
-    Z3(force); Z3(torque); Z3(force2); Z3(torque2);
+    force.Clear(); torque.Clear(); force2.Clear(); torque2.Clear();
     vel = linMom;
     vel *= invMass;
-    Rot3(&angVel.x, &angMom.x, inertia.m);
+    X87Rotate(&angVel.x, &angMom.x, inertia.m);
 }
 
 // FUNCTION: RALLYTROPHY 0x41c220
@@ -422,7 +241,7 @@ void CarBody::Damp(float a, float b)
     angMom -= (angMom * b) * dt;
     vel = linMom;
     vel *= invMass;
-    Rot3(&angVel.x, &angMom.x, inertia.m);
+    X87Rotate(&angVel.x, &angMom.x, inertia.m);
 }
 
 // FUNCTION: RALLYTROPHY 0x41c390
@@ -430,12 +249,12 @@ void CarBody::UpdateDerived()
 {
     Vec3 off;
     orientation.ToMatrix(local.m);
-    Xform(&off.x, &centerOfMass.x, local.m);
+    X87Xform(&off.x, &centerOfMass.x, local.m);
     centre = position;
     centre += off;
     UpdateInertia();
     vel = linMom * invMass;
-    Rot(&angVel.x, &angMom.x, inertia.m);
+    X87Rotate(&angVel.x, &angMom.x, inertia.m);
 }
 
 // FUNCTION: RALLYTROPHY 0x41c540
@@ -447,7 +266,7 @@ void CarBody::IntegrateRotation()
 {
     Vec3 w = angVel;
     Vec3 off;
-    Xform(&off.x, &centerOfMass.x, local.m);
+    X87Xform(&off.x, &centerOfMass.x, local.m);
     centre = position;
     centre += vel * dt;
     centre.x = off.x + centre.x;
@@ -485,12 +304,12 @@ void CarBody::IntegrateRotation()
         f[3] = s * f[3];
     }
     orientation.ToMatrix(local.m);
-    Xform(&off.x, &centerOfMass.x, local.m);
+    X87Xform(&off.x, &centerOfMass.x, local.m);
     position = centre;
     position -= off;
     centre = off + position;
     UpdateInertia();
-    Rot(&angVel.x, &angMom.x, inertia.m);
+    X87Rotate(&angVel.x, &angMom.x, inertia.m);
 }
 
 // FUNCTION: RALLYTROPHY 0x41c920
@@ -517,56 +336,6 @@ void CarBody::SetCollision3(ModelObject* part)
 
 // Car body vs. triangle-list collision.
 
-// Point times the rotation rows of the matrix, plus a separate translation.
-// asm-kept: the original's hand-written x87 block: nine products, then fxch st(2); faddp st(5); faddp st(3); faddp st(1), the same instructions at 224 places
-// of the binary. VC6 compiles the plain C++ sums one at a time (faddp st(1) only; control compile 2026-12-24, iteration 344).
-inline void Xform(float* result, const float* point, const float* matrix, const float* trans)
-{
-    __asm {
-        mov ecx, point
-        mov edx, matrix
-        mov eax, result
-        mov ebx, trans
-        fld dword ptr [ecx]
-        fmul dword ptr [edx]
-        fld dword ptr [ecx]
-        fmul dword ptr [edx+4]
-        fld dword ptr [ecx]
-        fmul dword ptr [edx+8]
-        fld dword ptr [ecx+4]
-        fmul dword ptr [edx+16]
-        fld dword ptr [ecx+4]
-        fmul dword ptr [edx+20]
-        fld dword ptr [ecx+4]
-        fmul dword ptr [edx+24]
-        fxch st(2)
-        faddp st(5), st
-        faddp st(3), st
-        faddp st(1), st
-        fld dword ptr [ecx+8]
-        fmul dword ptr [edx+32]
-        fld dword ptr [ecx+8]
-        fmul dword ptr [edx+36]
-        fld dword ptr [ecx+8]
-        fmul dword ptr [edx+40]
-        fxch st(2)
-        faddp st(5), st
-        faddp st(3), st
-        faddp st(1), st
-        fxch st(2)
-        fadd dword ptr [ebx]
-        fxch st(1)
-        fadd dword ptr [ebx+4]
-        fxch st(2)
-        fadd dword ptr [ebx+8]
-        fxch st(1)
-        fstp dword ptr [eax]
-        fstp dword ptr [eax+8]
-        fstp dword ptr [eax+4]
-    }
-}
-
-static inline float DotXYZ(const Vec3& a, const Vec3& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
 // Outcode of a vertex against the six box planes, cached in the vertex's flag word (0x100 = computed).
 // __forceinline, so that it still expands inside TriMask below.
 // fakematch: 2026-12-25 (iteration 361, untagged until now): as plain inline 1533 bytes of Collide and 5250 of CollideWith differ.
@@ -635,7 +404,7 @@ int CarBody::Collide(TriCollector* q, int unused)
     ex *= (box.max.x - box.min.x);
     ey *= (box.max.y - box.min.y);
     ez *= (box.max.z - box.min.z);
-    Xform(&mn.x, &box.min.x, &local.Row(0).x, &position.x);
+    X87XformT(&mn.x, &box.min.x, &local.Row(0).x, &position.x);
     mx = mn;
     EXTEND(ex.x, mn.x, mx.x);
     EXTEND(ex.y, mn.y, mx.y);
@@ -698,7 +467,7 @@ int CarBody::Collide(TriCollector* q, int unused)
             // 1.00 has it at the same place (0x41b170: state 3 at ebp-0x5c, after pt; also unused).
             Vec3 v;
             // The plane points add `position` itself (&this->position is operator+'s argument, no copy).
-            Xform(&cc.normal.x, &box.center.x, &local.Row(0).x, &position.x);
+            X87XformT(&cc.normal.x, &box.center.x, &local.Row(0).x, &position.x);
             cc.d = box.radius;
             p = box.min.z * local.Row(2) + position;
             planes[0].normal = local.Row(2);
@@ -834,7 +603,7 @@ int CarBody::CollideWith(CarBody* other, int flag)
     FrustumPlane planes[6];
     Vec3 p;
     Vec3 v;
-    XformT(&cc.center.x, &col->box.center.x, local.m, &position.x);
+    X87XformT(&cc.center.x, &col->box.center.x, local.m, &position.x);
     cc.radius = col->box.radius;
     {
         const Vec3& m = local.Row(2);
@@ -973,17 +742,17 @@ int CarBody::CollideWith(CarBody* other, int flag)
                     if (g_edgePairs.Find((unsigned int)B, (int)A->e[0]) == 0 &&
                         tb.EdgeDist(a0, a1, (float*)&hit, (float*)&tmp) < 1.0f) {
                         g_edgePairs.Insert((unsigned int)B, (int)A->e[0]);
-                        RECORD(DotGroupXZ)
+                        RECORD(DotXZY)
                     }
                     if (g_edgePairs.Find((unsigned int)B, (int)A->e[1]) == 0 &&
                         tb.EdgeDist(a1, a2, (float*)&hit, (float*)&tmp) < 1.0f) {
                         g_edgePairs.Insert((unsigned int)B, (int)A->e[1]);
-                        RECORD(DotGroupXZ)
+                        RECORD(DotXZY)
                     }
                     if (g_edgePairs.Find((unsigned int)B, (int)A->e[2]) == 0 &&
                         tb.EdgeDist(a2, a0, (float*)&hit, (float*)&tmp) < 1.0f) {
                         g_edgePairs.Insert((unsigned int)B, (int)A->e[2]);
-                        RECORD(DotGroupXZ)
+                        RECORD(DotXZY)
                     }
                 }
             }
@@ -996,58 +765,15 @@ int CarBody::CollideWith(CarBody* other, int flag)
 
 #include "cross_product.h"
 
-#define NEG(f) (*(unsigned int*)&(f) & 0x80000000)
 // Stage per-surface tables indexed by the triangle's id.
 #define SID(c) ((c)->tri->surfaceId)
 
-inline int FB(float f) { return *(int*)&f; }
-
 // Hand-written x87 blocks (inline assembler in the original).
 
-inline void CrossAsm(float* o, const float* a, const float* b)
-{
-    __asm {
-        mov ecx, a
-        mov edx, b
-        mov eax, o
-        fld dword ptr [ecx+4]
-        fmul dword ptr [edx+8]
-        fld dword ptr [ecx+8]
-        fmul dword ptr [edx]
-        fld dword ptr [ecx]
-        fmul dword ptr [edx+4]
-        fld dword ptr [ecx+8]
-        fmul dword ptr [edx+4]
-        fld dword ptr [ecx]
-        fmul dword ptr [edx+8]
-        fld dword ptr [ecx+4]
-        fmul dword ptr [edx]
-        fxch st(2)
-        fsubp st(5), st
-        fsubp st(3), st
-        fsubp st(1), st
-        fxch st(2)
-        fstp dword ptr [eax]
-        fstp dword ptr [eax+4]
-        fstp dword ptr [eax+8]
-    }
-}
-
-// Small vector helpers shared by Respond and ResolveContacts.
-static inline void Zero(Vec3& v) { v.x = v.y = v.z = 0.0f; }
 // One reader for the stage's per-surface tables (friction twice, elasticity).
 static inline float SurfaceValue(const float* table, const BodyContact* c) { return table[c->tri->surfaceId]; }
 // Component-wise scale, used by ResolveContacts (see the fakematch line there).
 static inline void Scale(Vec3& v, const Vec3& s) { v.x *= s.x; v.y *= s.y; v.z *= s.z; }
-// Force at a point: accumulates force and torque (Vec3 members at +0x1e4 / +0x1f0).
-static inline void AddWorldForce(CarBody* b, const Vec3& f, const Vec3& pt)
-{
-    Vec3 arm;
-    b->force += f;
-    arm = pt;
-    arm -= b->centre;
-    b->torque += CrossProduct(f, arm);
-}
 
 // Friction force for a contact: the full force above the grip limit, scaled down below it (used by Respond).
 static inline float GripForce(float force, float speed, float grip)
@@ -1063,7 +789,7 @@ static inline void Invert(Vec3& v)
 }
 static inline void ClampAbove(float& v, float low)
 {
-    if (*(int*)&v < FB(low)) v = low;
+    if (*(int*)&v < FloatValueBits(low)) v = low;
 }
 // FUNCTION: RALLYTROPHY 0x41ef60
 // Response of the body to its contact records: sums the approach velocities per axis, turns each contact into an impulse and
@@ -1085,7 +811,7 @@ void CarBody::Respond(Car* car, Stage* stage, int flag)
         return;
     }
     Vec3 posS, negS;
-    Zero(posS); Zero(negS);
+    posS.Clear(); negS.Clear();
     float limit = car != 0 ? car->damageSpeedMin : 1000.0f;
     Vec3 c = vel;
     unsigned int i;
@@ -1126,7 +852,7 @@ void CarBody::Respond(Car* car, Stage* stage, int flag)
     float invDt = 1.0f / dt;
 
     Vec3 fp, fn;                    // accumulated impulse per axis (positive / negative parts)
-    Zero(fp); Zero(fn);
+    fp.Clear(); fn.Clear();
     for (i = 0, ct = contacts; i < contactCount; i++, ct++) {
         if (ct->active != 0) {
             Vec3 a(ct->imp);
@@ -1142,8 +868,8 @@ void CarBody::Respond(Car* car, Stage* stage, int flag)
                 r = ct->pt;
                 r -= centre;
                 rn = CrossProduct(r, ct->n);
-                Xform(&bv.x, &rn.x, inertia.m);
-                CrossAsm(&rn.x, &bv.x, &r.x);
+                X87Xform(&bv.x, &rn.x, inertia.m);
+                X87Cross(&rn.x, &bv.x, &r.x);
                 float k = 1.0f / (DotXYZ(rn, ct->n) + invMass);
                 float imp = k * pen;
 
@@ -1248,7 +974,7 @@ void CarBody::Respond(Car* car, Stage* stage, int flag)
             g.x = g.x * work;
             g.y = g.y * work;
             g.z = g.z * work;
-            AddWorldForce(this, -g, ct->pt);
+            AddForceAt(-g, ct->pt);
         }
     }
     Integrate();
@@ -1256,10 +982,7 @@ void CarBody::Respond(Car* car, Stage* stage, int flag)
 }
 
 #undef V
-#undef NEG
 // 0x41fc60: resolve accumulated contacts of a car body into linear/angular impulses. Types: include/car_body_impulse.h.
-
-#include "cross_product.h"
 
 #include <stddef.h>
 typedef char ImpOffsetCheck[(offsetof(CarBody, position) == 0x14 && offsetof(CarBody, local) == 0x20 && offsetof(CarBody, invMass) == 0x130
@@ -1268,11 +991,10 @@ typedef char ImpOffsetCheck[(offsetof(CarBody, position) == 0x14 && offsetof(Car
                              && offsetof(CarBody, hitNormal) == 0x25c && offsetof(Car, damageSpeedMin) == 0x1080
                              && offsetof(Stage, scene.elasticity) == 0x29c && offsetof(Stage, bodyFriction) == 0x42c
                              && offsetof(Stage, sparks) == 0x4cc) ? 1 : -1];
-#define BITS(x) (*(int*)&(x))
 
 // The point velocity against the normal in ResolveContacts, summed z, y, x like DotZYX of the exact ParallelShadow::RasteriseObject
 // 0x4721b0 (src/parallel_shadow.cpp). The reference parameters put loop 1's field pointer on &c->n.z (c + 0x20) as in the original.
-
+// A copy of DotZYX (dot_product.h): with the shared one 54 bytes of ResolveContacts differ, as its symbols are numbered at the include.
 static inline float Dot(const Vec3& a, const Vec3& b) { return (a.z * b.z + a.y * b.y) + a.x * b.x; }
 
 // FUNCTION: RALLYTROPHY 0x41fc60
@@ -1287,7 +1009,7 @@ void CarBody::ResolveContacts(Car* car, void* unused)
         return;
     }
     Vec3 pos, neg;
-    Zero(pos); Zero(neg);
+    pos.Clear(); neg.Clear();
     float thresh;
     if (car != 0) thresh = car->damageSpeedMin; else thresh = 1000.0f;
     BodyContact* c = contacts;
@@ -1295,7 +1017,7 @@ void CarBody::ResolveContacts(Car* car, void* unused)
     for (i = 0; i < contactCount; i++, c++) {
         Vec3 vv(c->v);
         float dot = Dot(vv, c->n);
-        if ((BITS(dot) & 0x80000000) == 0) {
+        if (NEG(dot) == 0) {
             c->active = 0;
             continue;
         }
@@ -1304,9 +1026,9 @@ void CarBody::ResolveContacts(Car* car, void* unused)
         Scale(t, dot);
         c->v = vv;
         c->imp = t;
-        if (BITS(t.x) & 0x80000000) neg.x += t.x; else pos.x += t.x;
-        if (BITS(t.y) & 0x80000000) neg.y += t.y; else pos.y += t.y;
-        if (BITS(t.z) & 0x80000000) neg.z += t.z; else pos.z += t.z;
+        if (NEG(t.x)) neg.x += t.x; else pos.x += t.x;
+        if (NEG(t.y)) neg.y += t.y; else pos.y += t.y;
+        if (NEG(t.z)) neg.z += t.z; else pos.z += t.z;
     }
     ClampAbove(pos.x, 0.001f);
     ClampAbove(pos.y, 0.001f);
@@ -1320,9 +1042,9 @@ void CarBody::ResolveContacts(Car* car, void* unused)
     for (i = 0, c = contacts; i < contactCount; i++, c++) {
         if (c->active != 0) {
         Vec3 w(c->imp);
-        if (BITS(w.x) & 0x80000000) w.x = w.x * neg.x; else w.x = w.x * pos.x;
-        if (BITS(w.y) & 0x80000000) w.y = w.y * neg.y; else w.y = w.y * pos.y;
-        if (BITS(w.z) & 0x80000000) w.z = w.z * neg.z; else w.z = w.z * pos.z;
+        if (NEG(w.x)) w.x = w.x * neg.x; else w.x = w.x * pos.x;
+        if (NEG(w.y)) w.y = w.y * neg.y; else w.y = w.y * pos.y;
+        if (NEG(w.z)) w.z = w.z * neg.z; else w.z = w.z * pos.z;
         // fakematch: 2026-12-23 (iteration 315): Scale() reads c->imp through a reference, which numbers its address temporaries before c->n's; three `w.x = w.x * c->imp.x;` lines (as in Respond) swap products below.
         Scale(w, c->imp);
         float pen = -((w.y * c->n.y + w.x * c->n.x) + w.z * c->n.z);
@@ -1331,8 +1053,8 @@ void CarBody::ResolveContacts(Car* car, void* unused)
         r = c->pt;
         r -= centre;
         rn = CrossProduct(r, c->n);
-        Xform(&av.x, &rn.x, inertia.m);
-        CrossAsm(&rn.x, &av.x, &r.x);
+        X87Xform(&av.x, &rn.x, inertia.m);
+        X87Cross(&rn.x, &av.x, &r.x);
         // The parentheses keep the original's (y + z) + x before + invMass.
         float inv = 1.0f / ((rn.y * c->n.y + rn.z * c->n.z) + rn.x * c->n.x + invMass);
         float jj = inv * pen * 2.0f;

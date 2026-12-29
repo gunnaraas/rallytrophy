@@ -1,12 +1,12 @@
 // The view frustum (0x4ba620..0x4bad30; ctype<wchar_t>::id initialiser pair 0x4baf10).
 #include <string>
-#include "light.h"
 #include "view_frustum.h"
 #include "rallytrophy.h"
 #include <math.h>
 #include <string.h>
 
-#include "frustum_x87.h"
+#include "x87_xform.h"
+#include "float_bits.h"
 
 // LEAD (2026-12-25, iteration 355): as a Vec3 with its own Length() ViewFrustum::Init is 15 of 523 bytes off (the order of the sum).
 struct FrW { float x, y, z; FrW(float a, float b, float c) { x = a; y = b; z = c; }
@@ -22,9 +22,9 @@ void ViewFrustum::Init(RenderDevice* device)
     camera = device->GetCameraToWorldMatrix();
     for (int i = 0; i < 6; i++) {
         Vec3 t = planes[i].normal * planes[i].d;
-        XformSelf(&t.x, &t.x, camera);
+        X87XformInPlace(&t.x, camera);
         FrustumPlane* T = &worldPlanes[i];
-        Rot(&worldPlanes[i].normal.x, &planes[i].normal.x, camera);
+        X87Rotate(&worldPlanes[i].normal.x, &planes[i].normal.x, camera);
         float q = t.y * T->normal.y;
         q = t.z * T->normal.z + q;
         q = t.x * T->normal.x + q;
@@ -51,7 +51,7 @@ int ViewFrustum::TestSphere(const SceneBounds* b, const float* m)
 {
     if (b->flags & 1) {
         Vec3 pt;
-        Xform(&pt.x, &b->center.x, m);
+        X87Xform(&pt.x, &b->center.x, m);
         const float* cam = camera;
         Vec3 dv; dv.x = pt.x - cam[12]; dv.y = pt.y - cam[13]; dv.z = pt.z - cam[14];
         float d2 = dv.z * dv.z + dv.y * dv.y + dv.x * dv.x;
@@ -74,13 +74,6 @@ int ViewFrustum::TestSphere(const SceneBounds* b, const float* m)
         }
     }
     return 1;
-}
-
-// Sign test of a float through its bit pattern (the original masks 0x80000000).
-static inline int Negative(float f)
-{
-    float v = f;
-    return (*(unsigned int*)&v & 0x80000000) != 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x4ba9d0
@@ -130,7 +123,7 @@ int ViewFrustum::TestBounds(const SceneBounds* b)
             corner.y = bf[e[0]];
             corner.z = bf[e[6]];
             float v = (corner.z * p[1] + corner.x * p[-1]) + corner.y * p[0] - p[2];
-            if (Negative(v))
+            if (FloatBits(v) & 0x80000000)
                 return 0;
         }
     }
@@ -195,7 +188,7 @@ int ViewFrustum::TestSphereMargin(const SceneBounds* b, const float* m, float ma
     if (b->flags & 1) {
         float rr = margin + b->radius;
         Vec3 pt(b->center);
-        XformSelf(&pt.x, &pt.x, m);
+        X87XformInPlace(&pt.x, m);
         const float* cam = camera;
         Vec3 dv = pt - *(const Vec3*)(cam + 12);
         float d2 = dv.x * dv.x + dv.z * dv.z + dv.y * dv.y;

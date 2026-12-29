@@ -1,53 +1,7 @@
 // Car::UpdateLights (0x45de90-0x45e44d, stub 0x45e450). Map: analysis/range-459890.md section 4.
 #include "car.h"
 #include "race.h"
-#include "net_session.h"
-#include "rallytrophy.h"
-#include "car_update_lights.h"
-
-// Transforms *in by the 3x3 rows at *mat and adds *trans (body frame to world) into *out.
-// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
-#define LIGHT_TRANSFORM() \
-    __asm mov ecx, in \
-    __asm mov edx, mat \
-    __asm mov eax, out \
-    __asm mov ebx, trans \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+16] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+20] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+24] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+32] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+36] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+40] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [ebx] \
-    __asm fxch st(1) \
-    __asm fadd dword ptr [ebx+4] \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [ebx+8] \
-    __asm fxch st(1) \
-    __asm fstp dword ptr [eax] \
-    __asm fstp dword ptr [eax+8] \
-    __asm fstp dword ptr [eax+4]
+#include "x87_xform.h"
 
 // FUNCTION: RALLYTROPHY 0x45de90
 // Breaks the lamps whose place on the body mesh is damaged by more than 0.3, and switches the brake and reversing lamps. A broken lamp loses its glow;
@@ -76,15 +30,7 @@ void Car::UpdateLights()
                 intact++;
             } else {
                 lightBreaks++;
-                const float* trans;
-                float* out;
-                const float* mat;
-                const float* in;
-                trans = &body->position.x;
-                mat = body->local.m;
-                in = (const float*)&front;
-                out = &lightPos.x;
-                LIGHT_TRANSFORM();
+                X87XformT(&lightPos.x, &front.x, body->local.m, &body->position.x);
                 rec->broken = 1;
                 rec->light->Detach();
                 if (glow[2 + i]) {
@@ -101,15 +47,7 @@ void Car::UpdateLights()
                 intact++;
             } else {
                 lightBreaks++;
-                const float* in;
-                const float* mat;
-                float* out;
-                const float* trans;
-                trans = &body->position.x;
-                mat = body->local.m;
-                in = (const float*)&front;
-                out = &lightPos.x;
-                LIGHT_TRANSFORM();
+                X87XformT(&lightPos.x, &front.x, body->local.m, &body->position.x);
                 rec->broken = 1;
                 rec->light->Detach();
                 if (glow[5 + i]) {
@@ -132,15 +70,7 @@ void Car::UpdateLights()
             rec->broken = 1;
             rec->light->Detach();
             lightBreaks++;
-            const float* in;
-            const float* mat;
-            float* out;
-            const float* trans;
-            trans = &body->position.x;
-            mat = body->local.m;
-            in = (const float*)&rear;
-            out = &lightPos.x;
-            LIGHT_TRANSFORM();
+            X87XformT(&lightPos.x, &rear.x, body->local.m, &body->position.x);
             ModelObject* g = i == 0 ? glow[0] : glow[1];
             if (g) {
                 g->Detach();
@@ -156,15 +86,7 @@ void Car::UpdateLights()
         rec = &lightReverse[i];
         if (rec->light && !rec->broken && rec->damage && *rec->damage > 0.3f) {
             lightBreaks++;
-            const float* in;
-            const float* mat;
-            float* out;
-            const float* trans;
-            trans = &body->position.x;
-            mat = body->local.m;
-            in = (const float*)&rear;
-            out = &lightPos.x;
-            LIGHT_TRANSFORM();
+            X87XformT(&lightPos.x, &rear.x, body->local.m, &body->position.x);
             rec->broken = 1;
             rec->light->Detach();
         }

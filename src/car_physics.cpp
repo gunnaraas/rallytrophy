@@ -4,19 +4,11 @@
 #include "stage.h"   // the real Stage (Stage::CollectNearPoint), before race.h
 #include "race.h"
 #include "scene_object.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "car.h"
 #include "car_particles.h"
-#include "wheel_spray.h"
-#include "exhaust_smoke.h"
-#include "car_tyre_smoke.h"
-#include "car_debris.h"
 #include "drivetrain.h"
 #include "wheel.h"
-#include "spring_follower.h"
-#include "skid_marks.h"
-#include "trail_queue.h"
 #include "rec_pool.h"
 #include <math.h>
 #include <string.h>
@@ -26,7 +18,6 @@
 #include "game_options.h"
 #include "debug_log.h"
 
-// ---- W3 helpers ----
 // The constants of this file, in the order of the original's .rdata (0x4e1c1c..0x4e1c2c).
 static const float W7_kOne = 1.0f;  // 0x4e1c1c
 static const float W7_kRay = 15.0f;  // 0x4e1c20
@@ -45,149 +36,13 @@ static float g_inverseGravity = 1.0f / W3_kGravity;  // 0x508f5c
 // SYMBOL: _$E18
 // Dynamic initialiser body: g_inverseGravity = 1.0f / 9.81f.
 
-// A plain vector (the original's temporaries have no destructor).
 #include "cross_product.h"
-
-// ---- W4 helpers ----
 #include <math.h>
-
-// Plain vector helpers over Car members.
-static inline void W4_Zero(Vec3& p)
-{
-    p.z = 0;
-    p.y = 0;
-    p.x = 0;
-}
-
-// ---- W5 helpers ----
-#include <stddef.h>
 
 // The two scale factors the tyre code reads (src/wheel.cpp): PhysicsStep is their only writer.
 // Defined in src/wheel.cpp, as their place in .bss shows (between those of two other files).
 extern float g_physicsStep;             // 0x50941c: Car::dt (s)
 extern float g_physicsRate;             // 0x509418: Car::invDt
-
-// ---- W6 helpers ----
-// x87 transforms of a vector by the body matrix, as in the original (hand-written assembler, operands in
-// stack locals): same macros as the Wheel file.
-// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
-#define W6_XFORM_ADD() \
-    __asm mov ecx, point \
-    __asm mov edx, matrix \
-    __asm mov eax, result \
-    __asm mov ebx, trans \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+16] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+20] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+24] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+32] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+36] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+40] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [ebx] \
-    __asm fxch st(1) \
-    __asm fadd dword ptr [ebx+4] \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [ebx+8] \
-    __asm fxch st(1) \
-    __asm fstp dword ptr [eax] \
-    __asm fstp dword ptr [eax+8] \
-    __asm fstp dword ptr [eax+4]
-// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
-#define W6_XFORM() \
-    __asm mov ecx, point \
-    __asm mov edx, matrix \
-    __asm mov eax, result \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+16] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+20] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+24] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+32] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+36] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+40] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fxch st(2) \
-    __asm fstp dword ptr [eax] \
-    __asm fstp dword ptr [eax+4] \
-    __asm fstp dword ptr [eax+8]
-// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
-#define W6_XFORM_ROW() \
-    __asm mov ecx, point \
-    __asm mov edx, matrix \
-    __asm mov eax, result \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+16] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+20] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+24] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+32] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+36] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+40] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [edx+48] \
-    __asm fxch st(1) \
-    __asm fadd dword ptr [edx+52] \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [edx+56] \
-    __asm fxch st(1) \
-    __asm fstp dword ptr [eax] \
-    __asm fstp dword ptr [eax+8] \
-    __asm fstp dword ptr [eax+4]
 
 // The contact depth of the body. UpdateWheelContact and PlaceAt load it before the rest of the sum, as an accessor's value is.
 static inline float Depth(const CarBody* b)
@@ -197,130 +52,6 @@ static inline float Depth(const CarBody* b)
 
 // The anti-roll terms read the lengths through CarSpring::Length(), as CarInput::Update does: an accessor's value is
 // a web of its own, so both lengths are loaded before the subtraction.
-
-
-// ---- W7 helpers ----
-
-// Transforms *point by the rotation *matrix (rows 0x10 apart), adds *trans and stores the result in *result.
-// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
-#define W7_TRANSFORM_ADD() \
-    __asm mov ecx, point \
-    __asm mov edx, matrix \
-    __asm mov eax, result \
-    __asm mov ebx, trans \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+16] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+20] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+24] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+32] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+36] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+40] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [ebx] \
-    __asm fxch st(1) \
-    __asm fadd dword ptr [ebx+4] \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [ebx+8] \
-    __asm fxch st(1) \
-    __asm fstp dword ptr [eax] \
-    __asm fstp dword ptr [eax+8] \
-    __asm fstp dword ptr [eax+4]
-// The same with the translation row of the matrix (matrix+0x30) instead of *trans.
-// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
-#define W7_TRANSFORM() \
-    __asm mov ecx, point \
-    __asm mov edx, matrix \
-    __asm mov eax, result \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+16] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+20] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+24] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+32] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+36] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+40] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [edx+0x30] \
-    __asm fxch st(1) \
-    __asm fadd dword ptr [edx+0x34] \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [edx+0x38] \
-    __asm fxch st(1) \
-    __asm fstp dword ptr [eax] \
-    __asm fstp dword ptr [eax+8] \
-    __asm fstp dword ptr [eax+4]
-
-// out = a x b of the three-float vectors (inline assembler in the original: the operands are loaded from the stack).
-// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
-#define W7_CROSS() \
-    __asm mov ecx, a \
-    __asm mov edx, b \
-    __asm mov eax, dst \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx] \
-    __asm fxch st(2) \
-    __asm fsubp st(5), st \
-    __asm fsubp st(3), st \
-    __asm fsubp st(1), st \
-    __asm fxch st(2) \
-    __asm fstp dword ptr [eax] \
-    __asm fstp dword ptr [eax+4] \
-    __asm fstp dword ptr [eax+8]
-
-inline void W7_Normalize(float* p)
-{
-    float inv = 1.0f / (float)sqrt(p[0] * p[0] + p[1] * p[1] + p[2] * p[2]);
-    p[0] *= inv;
-    p[1] *= inv;
-    p[2] *= inv;
-}
 
 // Radius of a wheel's probe sphere as a share of tireWidth (UpdateWheelContact writes the number out); .rdata 0x4e1c18.
 #define W7_kTyreScale 0.45f
@@ -461,10 +192,10 @@ void Car::BeginFrame(void* camera, int time, int dt)
     frameStartTime = time;
     CarBody* b = body;
     frameStartVelocity = b->vel;
-    W4_Zero(b->force);
-    W4_Zero(b->torque);
-    W4_Zero(b->force2);
-    W4_Zero(b->torque2);
+    b->force.Clear();
+    b->torque.Clear();
+    b->force2.Clear();
+    b->torque2.Clear();
     tracksUpdated = 0;
     if (camera) {
         ((ViewManager*)camera)->UpdateZone();
@@ -865,13 +596,8 @@ void Car::ApplySuspensionForces()
             if (*(unsigned int*)&f & 0x80000000) {
                 f = 0.0f;
             }
-            const float* point = &w->local.Row(1).x; // stored before dead's EH state (row 1 of SceneNode::local)
             Vec3 dead;
-            {
-                const float* matrix = body->local.m;
-                float* result = (float*)&dead;
-                W6_XFORM();
-            }
+            X87Rotate(&dead.x, &w->local.Row(1).x, body->local.m);
             Vec3 force = body->local.Row(1) * f;
             Vec3 world;
             { // own operand locals (the original re-stores matrix in a new slot)
@@ -879,7 +605,7 @@ void Car::ApplySuspensionForces()
                 const float* matrix = body->local.m;
                 const float* point = &s->anchor.x;
                 float* result = (float*)&world;
-                W6_XFORM_ADD();
+                X87XformT(result, point, matrix, trans);
             }
             {
                 Vec3 arm; // declared before the force add, in its own block (frame slot below dead)
@@ -941,7 +667,7 @@ void Car::UpdateWheelContact()
         const float* matrix = body->local.m;
         const float* point = (const float*)&local;
         float* result = (float*)&world;
-        W6_XFORM_ROW();
+        X87Xform(result, point, matrix);
         Vec3 dir = body->Up();
         W7_ScaleNegated(dir, t);
         world += body->position;
@@ -1044,12 +770,6 @@ void Car::SetupBrakes()
     this->wheel[3].brakingTorque = (1.0f - this->wheel[3].brakeDamage * 0.7f) * r + h;
 }
 
-// Clears a vector. An inline helper: written out at its uses, the stores are scheduled differently.
-static inline void W7_Zero(Vec3& v)
-{
-    v.x = v.y = v.z = 0;
-}
-
 // FUNCTION: RALLYTROPHY 0x45cc30
 // Puts the car on the track: clears the per-race state, places the car at `start` (plus 1 m along the up axis) with the orientation `world`,
 // lowers it to the ground (a level car is also tilted along the slope) and settles the suspension with 100 physics steps of 0.01 s.
@@ -1086,7 +806,7 @@ void Car::PlaceAt(const Vec3& start, const SceneTransform& world)
     paceNoteRingHead = 0;
     for (i = 0; i < 16; i++)
         paceNoteRing[i] = 0;
-    W7_Zero(frameAcceleration);
+    frameAcceleration.Clear();
     bodyContact = 0;
     bodyHits = 0;
     skipInput = 0;
@@ -1099,17 +819,17 @@ void Car::PlaceAt(const Vec3& start, const SceneTransform& world)
     drivetrain.ResetState();
     trunkSpring.Reset();
     hoodSpring.Reset();
-    W7_Zero(smoothAcceleration);
-    W7_Zero(smoothRearAcceleration);
-    W7_Zero(smoothFrontAcceleration);
-    W7_Zero(smoothDriverAcceleration);
-    W7_Zero(smoothCoDriverAcceleration);
+    smoothAcceleration.Clear();
+    smoothRearAcceleration.Clear();
+    smoothFrontAcceleration.Clear();
+    smoothDriverAcceleration.Clear();
+    smoothCoDriverAcceleration.Clear();
     contactTimer = 0.02f;
     effectsTimer = 0.02f;
     tracksTimer = 0.02f;
-    W7_Zero(driverSway);
+    driverSway.Clear();
     steeringNoise = 0;
-    W7_Zero(cockpitCameraSway);
+    cockpitCameraSway.Clear();
     for (i = 0; i < 8; i++)
         steerHist[i] = 0;
     steerIndex = steerCount = 0;
@@ -1150,12 +870,7 @@ void Car::PlaceAt(const Vec3& start, const SceneTransform& world)
         BYTE hit[4];
         for (i = 0; i < 4; i++) {
             Vec3 wp;
-            {
-                const float* point = &wheel[i].suspensionTop.x;
-                const float* matrix = (const float*)&body->local.m[0];
-                float* result = (float*)&wp;
-                W7_TRANSFORM();
-            }
+            X87Xform(&wp.x, &wheel[i].suspensionTop.x, &body->local.m[0]);
             wp += body->position;
             Vec3 dir(body->Up());
             W7_ScaleNegated(dir, W7_kRay);
@@ -1206,12 +921,9 @@ void Car::PlaceAt(const Vec3& start, const SceneTransform& world)
             body->local.m[1] = 0;
             body->local.m[2] = 0;
             body->local.m[10] = wheel[0].position.z - wheel[2].position.z;
-            float* a = &body->local.m[8];
-            const float* b = &body->local.m[0];
-            W7_Normalize(a);
-            float* dst = &body->local.m[4];
-            W7_CROSS();
-            W7_Normalize(&body->local.m[4]);
+            body->local.Row(2).Normalize();
+            X87Cross(&body->local.m[4], &body->local.m[8], &body->local.m[0]);
+            body->local.Row(1).Normalize();
         }
     }
 
@@ -1219,12 +931,7 @@ void Car::PlaceAt(const Vec3& start, const SceneTransform& world)
     float off = 0.0f;
     for (i = 0; i < 4; i++) {
         Vec3 wp;
-        {
-            const float* point = &wheel[i].suspensionTop.x;
-            const float* matrix = (const float*)&body->local.m[0];
-            float* result = (float*)&wp;
-            W7_TRANSFORM();
-        }
+        X87Xform(&wp.x, &wheel[i].suspensionTop.x, &body->local.m[0]);
         wp += body->position;
         Vec3 dir(body->Up());
         W7_ScaleNegated(dir, W7_kRay);
@@ -1252,7 +959,7 @@ void Car::PlaceAt(const Vec3& start, const SceneTransform& world)
             const float* point = (const float*)&qp;
             const float* matrix = (const float*)&this->body->Right();
             float* result = (float*)&wp;
-            W7_TRANSFORM();
+            X87Xform(result, point, matrix);
         }
         wp += this->body->position;
         Vec3 dir(this->body->Up());
@@ -1298,7 +1005,7 @@ void Car::PlaceAt(const Vec3& start, const SceneTransform& world)
                 const float* matrix = (const float*)&this->body->Right();
                 const float* point = (const float*)&u;
                 float* result = (float*)&wp;
-                W7_TRANSFORM_ADD();
+                X87XformT(result, point, matrix, trans);
             }
             if (!q->ContactList(rr + 0.01f, &wp, &hitNormal[i], &contactPoint[i], &contactNormal[i], &wheelSurface[i])) {
                 w->active = 0;

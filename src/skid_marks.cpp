@@ -1,13 +1,13 @@
 // Tyre marks SkidMarks (0x4741a0-0x474c4f, vtable 0x4e2014): one object per
 // wheel, embedded in the Car at +0x2748. Map: analysis/range-4741a0.md.
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "car_particles.h"
 #include "skid_marks.h"
 #include "car_tyre_smoke.h"
 #include "view_frustum.h"
 #include "view_depth.h"
+#include "x87_cross.h"
 
 
 // FUNCTION: RALLYTROPHY 0x4741a0
@@ -37,14 +37,14 @@ SkidMarks::SkidMarks()
         seg[i].v[1].color = 0xffffffff;
         seg[i].v[2].color = 0xffffffff;
         seg[i].v[3].color = 0xffffffff;
-        seg[i].v[0].position.SetZero();
-        seg[i].v[0].normal.SetZero();
-        seg[i].v[1].position.SetZero();
-        seg[i].v[1].normal.SetZero();
-        seg[i].v[2].position.SetZero();
-        seg[i].v[2].normal.SetZero();
-        seg[i].v[3].position.SetZero();
-        seg[i].v[3].normal.SetZero();
+        seg[i].v[0].position.Clear();
+        seg[i].v[0].normal.Clear();
+        seg[i].v[1].position.Clear();
+        seg[i].v[1].normal.Clear();
+        seg[i].v[2].position.Clear();
+        seg[i].v[2].normal.Clear();
+        seg[i].v[3].position.Clear();
+        seg[i].v[3].normal.Clear();
         seg[i].v[0].u = seg[i].v[0].v = 1.0f;
         seg[i].v[0].u2 = seg[i].v[0].v2 = 0;
         seg[i].v[1].u = seg[i].v[1].v = 0;
@@ -114,36 +114,6 @@ void SkidMarks::Expire()
     lastLength = 0;
     active = 0;
     linked = 0;
-}
-
-// Cross product through pointers; inline assembler in the original (the pointers are spilled into the dead argument slots).
-inline void Cross(const Vec3* a, const Vec3* b, Vec3* out)
-{
-    __asm {
-        mov ecx, a
-        mov edx, b
-        mov eax, out
-        fld dword ptr [ecx+4]
-        fmul dword ptr [edx+8]
-        fld dword ptr [ecx+8]
-        fmul dword ptr [edx]
-        fld dword ptr [ecx]
-        fmul dword ptr [edx+4]
-        fld dword ptr [ecx+8]
-        fmul dword ptr [edx+4]
-        fld dword ptr [ecx]
-        fmul dword ptr [edx+8]
-        fld dword ptr [ecx+4]
-        fmul dword ptr [edx]
-        fxch st(2)
-        fsubp st(5), st
-        fsubp st(3), st
-        fsubp st(1), st
-        fxch st(2)
-        fstp dword ptr [eax]
-        fstp dword ptr [eax+4]
-        fstp dword ptr [eax+8]
-    }
 }
 
 // Vertex k of a mark: sets the alpha byte only. The int index makes VC6 interleave the stores
@@ -246,7 +216,7 @@ void SkidMarks::AddSegment(Vec3* pos, Vec3* axis, Vec3* fallback, float alpha, i
         delta.z *= inv;
         // fakematch: 2026-12-25 (iteration 361, untagged until now): the pointer is read once; &delta as the argument gives 4 differing bytes.
         Vec3* pd = &delta;
-        Cross(axis, pd, &side);
+        CrossInto(*axis, *pd, side);
     }
     side *= width;
     s->v[0].position = s->start + side;

@@ -20,11 +20,6 @@ extern std::queue<unsigned char> g_keyboardCharacterQueue;
 
 LRESULT CALLBACK KeyboardHookProc(int code, WPARAM key, LPARAM flags);
 
-inline assertion_error::assertion_error(const std::string& what)
-    : exception(""), m_message(what)
-{
-}
-
 // A std::queue: 0x4b73c0 and 0x4b7490 are queue's own constructor and destructor with the deque's expanded in them.
 std::queue<unsigned char> g_keyboardCharacterQueue;
 unsigned char g_keyStates[0x100];  // 0x57bb28: per virtual key: bit 7 = down, bit 0 toggles at every press

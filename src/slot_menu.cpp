@@ -3,7 +3,6 @@
 #include <string>
 #include <stddef.h>
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "text_colors.h"
 #include "menu_screen.h"
@@ -17,7 +16,6 @@
 #include "replay_menu.h"
 #include "track_select_menu.h"
 #include "car.h"
-#include "hud_prims.h"
 #include "game.h"
 #include "input_state.h"
 #include <math.h>

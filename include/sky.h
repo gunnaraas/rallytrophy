@@ -14,13 +14,14 @@ public:
 // The texture loader behind Stage+0xd4 (another module).
 class TextureCacheState; // include/texture_cache.h
 
-// One lens flare sprite: a Material plus the five parameters from the stage ini (size, exponent on the sun's brightness, growth with the brightness,
-// place on the line from the sun to the middle of the screen, rotation gain).
+// One lens flare sprite: a Material plus the five parameters from the stage ini (RingNNSizeSharpness and RingNNScaleLocRot): size, exponent on the
+// sun's brightness, growth with the brightness, place on the line from the sun to the middle of the screen, rotation gain.
 class SkyLayer : public Sprite {
 public:
-    enum { Scale, AlphaExponent, OffsetGain, Parallax, RotationGain };
-    // fakematch: 2026-12-28: the setter is ours, for Sky::AddLayer; plain `layer.params[Scale] = p0` and so on give 213 bytes there instead of 219.
-    void SetParam(int i, float value) { params[i] = value; }
+    enum { Size, Sharpness, Scale, Location, Rotation };
+    // fakematch: 2026-12-28: the accessor is ours; Update is exact without it. In AddLayer a store through its address makes the compiler read layerCount again,
+    // as the original does; `layer.params[Size] = size` and so on, or a Vec2 and a Vec3, give 213 bytes instead of 219.
+    float& Param(int i) { return params[i]; }
     float params[5];                   // 0xd4
 };
 
@@ -29,7 +30,7 @@ public:
     Sky();                             // 0x4758f0
     ~Sky();                            // 0x475a10
     void SetBase(const char* path, TextureCacheState* loader, float scale); // 0x475a70
-    void AddLayer(const char* path, TextureCacheState* loader, float p0, float p1, float p2, float p3, float p4); // 0x475b20
+    void AddLayer(const char* path, TextureCacheState* loader, float size, float sharpness, float scale, float location, float rotation); // 0x475b20
     void Render(RenderDevice* device, Camera* camera); // 0x475c00
     void Update(RenderDevice* device, Camera* camera, DrawContext* world, float dt); // 0x475eb0
 

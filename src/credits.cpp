@@ -4,11 +4,9 @@
 #include <vector>
 #include <math.h>
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "credits.h"
 #include "menu_screen.h"
-#include "bitmap_ops.h"
 #include "service_menu.h"
 #include "race_options_menu.h"
 #include "network_options_menu.h"

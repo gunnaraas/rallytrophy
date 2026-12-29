@@ -2,10 +2,6 @@
 // Decrypt starts from the last sum of Encrypt (0xb54cda56 is 6 * 0x9e3779b9) and counts down to 0.
 #include <string>
 #include "race.h"
-#include "net_session.h"
-#include "rallytrophy.h"
-#include "rec_pool.h"
-#include "car_state.h"
 
 #include "file_cipher.h"
 

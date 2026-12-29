@@ -2,10 +2,10 @@
 // include/track_select_menu.h.
 #include <string>
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "text_colors.h"
 #include "menu_screen.h"
+#include "float_to_int.h"
 // The classes from here on are outside the precompiled part: TrackSelectMenu::Draw 0x4414c0 stands behind the first function that needs it, as in the original,
 // not behind the ctype guard.
 #pragma hdrstop
@@ -30,16 +30,6 @@
 // The black text colour of the right-hand page (initialised by the stubs 0x441370-0x4413a0).
 Color g_infoTextColor(0xff000000);  // 0x508c14
 
-
-inline int TSB_FloatToInt(float f)
-{
-    int i;
-    __asm {
-        fld f
-        fistp i
-    }
-    return i;
-}
 
 
 
@@ -171,17 +161,6 @@ static const float kSlideTime = 400.0f;  // 0x4e18b0
 
 
 
-// Float to int with the x87 default rounding (the same inline assembler as FloatToInt in car_tyre_smoke.h).
-inline int TF_FloatToInt(float f)
-{
-    int i;
-    __asm {
-        fld f
-        fistp i
-    }
-    return i;
-}
-
 
 
 
@@ -190,7 +169,6 @@ inline int TF_FloatToInt(float f)
 #include "hud_pair.h"
 #include "hit_rects.h"
 #include "game_options.h"
-#include "rec_pool.h"
 #include "format_decimal.h"
 #include "game_state.h"
 ConfigKey g_rallyMenuKeys[16] = {   // 0x4f94d8
@@ -450,9 +428,9 @@ void TrackSelectMenu::LoadRallyData()
                 km *= 0.6213712f;
             }
             float d = km;
-            int whole = TSB_FloatToInt((float)floor(d));
+            int whole = FloatToInt((float)floor(d));
             double fr = d - floor(d);
-            int tenth = TSB_FloatToInt((float)(fr * 10.0));
+            int tenth = FloatToInt((float)(fr * 10.0));
             if (tenth == 10) {
                 tenth = 9;
             }
@@ -649,10 +627,10 @@ class TrackBookColor {
 public:
     TrackBookColor()
     {
-        b = (BYTE)TSB_FloatToInt(255.0f);
-        g = (BYTE)TSB_FloatToInt(255.0f);
-        r = (BYTE)TSB_FloatToInt(255.0f);
-        a = (BYTE)TSB_FloatToInt(255.0f);
+        b = (BYTE)FloatToInt(255.0f);
+        g = (BYTE)FloatToInt(255.0f);
+        r = (BYTE)FloatToInt(255.0f);
+        a = (BYTE)FloatToInt(255.0f);
     }
     ~TrackBookColor() {}
     union {
@@ -1040,10 +1018,10 @@ class PhotoColor {
 public:
     PhotoColor(float r, float g, float b, float a)
     {
-        this->b = TF_FloatToInt(b * 255.0f);
-        this->g = TF_FloatToInt(g * 255.0f);
-        this->r = TF_FloatToInt(r * 255.0f);
-        this->a = TF_FloatToInt(a * 255.0f);
+        this->b = FloatToInt(b * 255.0f);
+        this->g = FloatToInt(g * 255.0f);
+        this->r = FloatToInt(r * 255.0f);
+        this->a = FloatToInt(a * 255.0f);
     }
     ~PhotoColor() {}
     union {

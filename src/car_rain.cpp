@@ -1,9 +1,7 @@
 // CarRain (0x46d830-0x46e84f, vtable 0x4e1f3c). Map: analysis/range-46d830.md section 3.
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "car_particles.h"
-#include "tex_scroller.h"
 #include "window_rain.h"
 #include "car_rain.h"
 #include <math.h>
@@ -12,20 +10,11 @@
 
 #include "float_to_int.h"
 #include "debug_log.h"
+#include "x87_xform.h"
+#include "quad_vertex.h"
 
 // The size step (0x4e1f60, 0.055 / 1024) lies behind the vtable, among the literals: no named constant.
 static const float kDropPeriod = 0.25f;       // 0x4e1f38: seconds a drop takes to run its course
-
-// One vertex of a drop's quad. The normal is set through Vec3::Set, which gives the loop one induction pointer per field.
-static inline void SetDropVertex(SceneVertex* vertex, float u, float v)
-{
-    vertex->color = 0xffffffff;
-    vertex->normal.Set(0, 0, 0);
-    vertex->u = u;
-    vertex->v = v;
-    vertex->u2 = 0;
-    vertex->v2 = 0;
-}
 
 // FUNCTION: RALLYTROPHY 0x46d830
 // Both saved matrices are reset before both positions: the stores at equal offsets keep their order (savedTrunk, savedHood, trunkPos,
@@ -48,8 +37,8 @@ CarRain::CarRain(int count)
     dropCount = count;
     savedTrunk.SetIdentity();
     savedHood.SetIdentity();
-    trunkPos.SetZero();
-    hoodPos.SetZero();
+    trunkPos.Clear();
+    hoodPos.Clear();
     drops = new CarDrop[count];
     MeshChunk* m = new MeshChunk;
     mesh = m;
@@ -73,13 +62,13 @@ CarRain::CarRain(int count)
     }
     SceneVertex* v = mesh->vertices;
     for (i = 0; i < count; i++) {
-        SetDropVertex(v, .25f, .5f);
+        SetQuadVertex(v, .25f, .5f);
         v++;
-        SetDropVertex(v, .5f, .5f);
+        SetQuadVertex(v, .5f, .5f);
         v++;
-        SetDropVertex(v, .5f, 1.0f);
+        SetQuadVertex(v, .5f, 1.0f);
         v++;
-        SetDropVertex(v, .25f, 1.0f);
+        SetQuadVertex(v, .25f, 1.0f);
         v++;
     }
     lightMask = 0;
@@ -227,50 +216,6 @@ void CarRain::Update(float dt)
     }
 }
 
-// Transforms *point by *matrix (row vectors, translation in row 3) into *result: the original's
-// hand-written x87 block (also used by the sound module); pointer locals are reloaded into registers.
-// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
-#define CAR_TRANSFORM_POINT() \
-    __asm mov ecx, point \
-    __asm mov edx, matrix \
-    __asm mov eax, result \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+16] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+20] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+24] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+32] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+36] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+40] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [edx+48] \
-    __asm fxch st(1) \
-    __asm fadd dword ptr [edx+52] \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [edx+56] \
-    __asm fxch st(1) \
-    __asm fstp dword ptr [eax] \
-    __asm fstp dword ptr [eax+8] \
-    __asm fstp dword ptr [eax+4]
-
 // FUNCTION: RALLYTROPHY 0x46e430
 // Draws the drops as upright quads facing the camera; in its course a drop grows from 20 % to full size and fades out.
 void CarRain::Render(RenderDevice* device, Camera* camera)
@@ -310,10 +255,7 @@ void CarRain::Render(RenderDevice* device, Camera* camera)
         float h = s * 0.5f;
         color.a = (BYTE)FloatToInt((1.0f - d->phase) * 255.0f);
         Vec3 pos;
-        const SceneTransform* matrix = d->matrix;
-        const Vec3* point = &d->pos;
-        Vec3* result = &pos;
-        CAR_TRANSFORM_POINT();
+        X87Xform(&pos.x, &d->pos.x, d->matrix->m);
         v->position = pos;
         v->position += up * s;
         v->position -= right * h;

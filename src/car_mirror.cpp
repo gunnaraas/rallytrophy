@@ -5,11 +5,8 @@
 #include "car.h"
 #include "stage.h"
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "car_particles.h"
-#include "skid_marks.h"
-#include "car_mirror.h"
 #include "view_frustum.h"
 
 // The mirror rectangle in 1024x768 units (x, y, width, height), file-scope statics with an empty
@@ -27,49 +24,7 @@ static ViewFrustum s_frustum;       // 0x508f68
 void EmptyFunction();          // the folded empty function 0x48e660
 
 #include "float_to_int.h"
-
-// Transforms *point by *matrix (row vectors, translation at +0x30) into *result.
-// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
-#define MIRROR_TRANSFORM() \
-    __asm mov ecx, point \
-    __asm mov edx, matrix \
-    __asm mov eax, offset s_view + 0x14 \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+16] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+20] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+24] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+32] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+36] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+40] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [edx+48] \
-    __asm fxch st(1) \
-    __asm fadd dword ptr [edx+52] \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [edx+56] \
-    __asm fxch st(1) \
-    __asm fstp dword ptr [eax] \
-    __asm fstp dword ptr [eax+8] \
-    __asm fstp dword ptr [eax+4]
+#include "x87_xform.h"
 
 // FUNCTION: RALLYTROPHY 0x464c10
 // Builds the mirror camera (eye placed on the car body, axes copied with the forward rows negated, so it looks
@@ -86,9 +41,7 @@ void Car::SetupMirrorCamera(ViewManager* view)
     Vec3 eye = body->ownBounds.center;
     eye.z = body->ownBounds.max.z;
     eye.y = body->ownBounds.max.y * 0.85f + body->world.m[17] * 0.15f;
-    const float* matrix = body->world.m;
-    const float* point = (const float*)&eye;
-    MIRROR_TRANSFORM();
+    X87Xform(&s_view.position.x, &eye.x, body->world.m);
     CarBody* b = this->body;
     s_view.local.m[0] = b->local.m[0];
     s_view.local.m[1] = b->local.m[1];
@@ -148,9 +101,7 @@ void Car::DrawMirror(float dt)
     Vec3 eye = body->ownBounds.center;
     eye.z = body->ownBounds.max.z;
     eye.y = body->ownBounds.max.y * 0.85f + body->world.m[17] * 0.15f;
-    const float* matrix = body->world.m;
-    const float* point = (const float*)&eye;
-    MIRROR_TRANSFORM();
+    X87Xform(&s_view.position.x, &eye.x, body->world.m);
     CarBody* b = body;
     s_view.local.m[0] = b->local.m[0];
     s_view.local.m[1] = b->local.m[1];

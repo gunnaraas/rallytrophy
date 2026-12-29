@@ -37,6 +37,7 @@ static __forceinline void SetInverseTranslation(MatrixRow& out, const SceneTrans
 }
 
 // The inverse of a rigid transform.
+// Its own form of the inverse: with the open sums of trace_ray.cpp at least 70 bytes of Update differ.
 static inline void SetInverse(SceneTransform& out, const SceneTransform& m)
 {
     out.SetInverseOf(m);

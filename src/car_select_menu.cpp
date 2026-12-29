@@ -6,7 +6,6 @@
 #include "text_colors.h"
 #include "menu_screen.h"
 #include "car_select_menu.h"
-#include "profile_names.h"
 #include "service_menu.h"
 #include "slot_menu.h"
 #include "race_options_menu.h"
@@ -17,7 +16,6 @@
 #include "replay_menu.h"
 #include "track_select_menu.h"
 #include "car.h"
-#include "hud_prims.h"
 #include "game.h"
 #include "input_state.h"
 #include "stage_cell.h"
@@ -26,6 +24,7 @@
 #include "config_type.h"
 #include "car_body.h"
 #include "game_options.h"
+#include "x87_cross.h"
 
 // FUNCTION: RALLYTROPHY 0x420490
 void CarBody::SetScale(Vec3 s)
@@ -36,39 +35,9 @@ void CarBody::SetScale(Vec3 s)
     scaleInv.z = 1.0f / scale.z;
 }
 
-// Inline x87 cross helper (same shape as PlaceCross in stage_sounds.cpp): pointer args land in ebp slots.
-inline void CrossAsm(float* cresult, const float* ca, const float* cb)
-{
-    __asm mov ecx, ca
-    __asm mov edx, cb
-    __asm mov eax, cresult
-    __asm fld dword ptr [ecx+4]
-    __asm fmul dword ptr [edx+8]
-    __asm fld dword ptr [ecx+8]
-    __asm fmul dword ptr [edx]
-    __asm fld dword ptr [ecx]
-    __asm fmul dword ptr [edx+4]
-    __asm fld dword ptr [ecx+8]
-    __asm fmul dword ptr [edx+4]
-    __asm fld dword ptr [ecx]
-    __asm fmul dword ptr [edx+8]
-    __asm fld dword ptr [ecx+4]
-    __asm fmul dword ptr [edx]
-    __asm fxch st(2)
-    __asm fsubp st(5), st
-    __asm fsubp st(3), st
-    __asm fsubp st(1), st
-    __asm fxch st(2)
-    __asm fstp dword ptr [eax]
-    __asm fstp dword ptr [eax+4]
-    __asm fstp dword ptr [eax+8]
-}
-
 // FUNCTION: RALLYTROPHY 0x4204f0
-// CrossAsm must take the result pointer first (inline params get slots in declaration order); returns Vec3
-// by value.
 // History: analysis/history/car_select_menu.md
-// CarBody::PointVel, the rotational part of the velocity of a world point: (point - centre) x angVel, as CrossAsm(r, rel, angVel)
+// CarBody::PointVel, the rotational part of the velocity of a world point: (point - centre) x angVel, as X87Cross(r, rel, angVel)
 // computes it. The callers add the velocity of the body themselves.
 // Callers: the contact code of CarBody (CarBody::Respond 0x41ef60), the wheels (0x46c2c0), the particles (0x47c460).
 Vec3 CarBody::PointVel(const Vec3& point)
@@ -76,7 +45,7 @@ Vec3 CarBody::PointVel(const Vec3& point)
     Vec3 rel = point;
     rel -= centre;
     Vec3 r;
-    CrossAsm(&r.x, &rel.x, &angVel.x);
+    X87Cross(&r.x, &rel.x, &angVel.x);
     return r;
 }
 

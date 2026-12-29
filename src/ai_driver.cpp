@@ -4,12 +4,9 @@
 #include "car.h"
 #include "stage.h"
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include <stdlib.h>
 #include <math.h>
-#include "sprite_list.h"
-#include "scene_object.h"
 #include "config_type.h"
 #include "game_options.h"
 
@@ -210,10 +207,6 @@ void AIDriver::ClearTick()
 }
 
 // Scales a heading to unit length (the members are re-read after each store, as in the original).
-static inline void Normalize(Vec3& v)
-{
-    v *= 1.0f / v.Length();
-}
 
 // FUNCTION: RALLYTROPHY 0x49bfa0
 // Heading of the car: its forward vector flattened to the ground and normalised.
@@ -225,7 +218,7 @@ void AIDriver::UpdateForward()
     forward.x = c->body->local.m[8];
     forward.y = 0;
     forward.z = c->body->local.m[10];
-    Normalize(forward);
+    forward *= 1.0f / forward.Length();
 }
 
 // FUNCTION: RALLYTROPHY 0x49c020

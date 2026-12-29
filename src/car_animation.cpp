@@ -3,85 +3,20 @@
 // G UpdateSpringPoints 0x452eb0, H UpdateVisuals 0x453940.
 #include <string>
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "car.h"
 #include "stage.h"
 #include "model_file.h"             // ModelFile
-#include "car_setup.h"
-#include "tex_scroller.h"
 #include "window_rain.h"
 #include "car_rain.h"
-#include "spring_follower.h"
-#include "recorder_includes.h"
 #include "car_render.h"             // RawVec4
 #include "x87_cross.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #include <stddef.h>
+#include "x87_xform.h"
 
-// ---- F helpers ----
-
-// x87 transform of the vector *point by the 3x3 part of *matrix (row vectors) plus *trans, written to *result. The
-// original is an inline function with an assembler body: its argument temporaries live in stack slots.
-inline void F_Xform(float* result, const float* point, const float* matrix, const float* trans)
-{
-    __asm {
-        mov ecx, point
-        mov edx, matrix
-        mov eax, result
-        mov ebx, trans
-        fld dword ptr [ecx]
-        fmul dword ptr [edx]
-        fld dword ptr [ecx]
-        fmul dword ptr [edx+4]
-        fld dword ptr [ecx]
-        fmul dword ptr [edx+8]
-        fld dword ptr [ecx+4]
-        fmul dword ptr [edx+16]
-        fld dword ptr [ecx+4]
-        fmul dword ptr [edx+20]
-        fld dword ptr [ecx+4]
-        fmul dword ptr [edx+24]
-        fxch st(2)
-        faddp st(5), st
-        faddp st(3), st
-        faddp st(1), st
-        fld dword ptr [ecx+8]
-        fmul dword ptr [edx+32]
-        fld dword ptr [ecx+8]
-        fmul dword ptr [edx+36]
-        fld dword ptr [ecx+8]
-        fmul dword ptr [edx+40]
-        fxch st(2)
-        faddp st(5), st
-        faddp st(3), st
-        faddp st(1), st
-        fxch st(2)
-        fadd dword ptr [ebx]
-        fxch st(1)
-        fadd dword ptr [ebx+4]
-        fxch st(2)
-        fadd dword ptr [ebx+8]
-        fxch st(1)
-        fstp dword ptr [eax]
-        fstp dword ptr [eax+8]
-        fstp dword ptr [eax+4]
-    }
-}
-
-inline void F_Set(Vec3& v, float x, float y, float z)
-{
-    v.x = x;
-    v.y = y;
-    v.z = z;
-}
-// Copies the point velocity of w (returned through the hidden pointer t) into a Car vector member.
-#define F_STORE(dst) \
-    H_Cp(dst, body->PointVel(w))
-
-static inline void H_Cp(Vec3& d, const Vec3& r) { d = r; }
 /* FUNCTION: RALLYTROPHY 0x452b20 */
 // Before the physics step: stores the rotational velocity of four points (front, rear, driver, co-driver) in the acceleration members.
 // UpdateSpringPoints makes accelerations of them after the step.
@@ -89,121 +24,30 @@ void Car::UpdatePointVelocities()
 {
     Vec3 p;
     Vec3 w;
-    F_Set(p, 0.0f, 0.0f, body->ownBounds.max.z);
-    F_Xform(&w.x, &p.x, body->local.m, &body->position.x);
-    F_STORE(frontAcceleration);
-    F_Set(p, 0.0f, 0.0f, body->ownBounds.min.z);
-    F_Xform(&w.x, &p.x, body->local.m, &body->position.x);
-    F_STORE(rearAcceleration);
+    p.Set(0.0f, 0.0f, body->ownBounds.max.z);
+    X87XformT(&w.x, &p.x, body->local.m, &body->position.x);
+    frontAcceleration = body->PointVel(w);
+    p.Set(0.0f, 0.0f, body->ownBounds.min.z);
+    X87XformT(&w.x, &p.x, body->local.m, &body->position.x);
+    rearAcceleration = body->PointVel(w);
     p = driverHeadPosition;
     p.x += driverLoc.x;
     p.y += driverLoc.y;
     p.z += driverLoc.z;
-    F_Xform(&w.x, &p.x, body->local.m, &body->position.x);
-    F_STORE(driverAcceleration);
+    X87XformT(&w.x, &p.x, body->local.m, &body->position.x);
+    driverAcceleration = body->PointVel(w);
     p = coDriverHeadPosition;
     p.x += coDriverLoc.x;
     p.y += coDriverLoc.y;
     p.z += coDriverLoc.z;
-    F_Xform(&w.x, &p.x, body->local.m, &body->position.x);
-    F_STORE(coDriverAcceleration);
+    X87XformT(&w.x, &p.x, body->local.m, &body->position.x);
+    coDriverAcceleration = body->PointVel(w);
 }
 
 // ---- G: Car springs (0x452eb0) ----
 
-// Transforms the vector `in` by the 3x3 rows at `mat` and adds `trans` (the inline matrix multiply of the original).
-// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
-#define G_TRANSFORM_ADD() \
-    __asm mov ecx, in \
-    __asm mov edx, mat \
-    __asm mov eax, out \
-    __asm mov ebx, trans \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+16] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+20] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+24] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+32] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+36] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+40] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [ebx] \
-    __asm fxch st(1) \
-    __asm fadd dword ptr [ebx+4] \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [ebx+8] \
-    __asm fxch st(1) \
-    __asm fstp dword ptr [eax] \
-    __asm fstp dword ptr [eax+8] \
-    __asm fstp dword ptr [eax+4]
-// The same multiply with the translation row inside the matrix (+0x30..0x38).
-// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
-#define G_TRANSFORM() \
-    __asm mov ecx, in \
-    __asm mov edx, mat \
-    __asm mov eax, out \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+16] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+20] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+24] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+32] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+36] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+40] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [edx+48] \
-    __asm fxch st(1) \
-    __asm fadd dword ptr [edx+52] \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [edx+56] \
-    __asm fxch st(1) \
-    __asm fstp dword ptr [eax] \
-    __asm fstp dword ptr [eax+8] \
-    __asm fstp dword ptr [eax+4]
-
-static inline float G_DotV(const Vec3& a, const Vec3& b) { return a.Dot(b); }
-static inline float G_DotC(const Vec3& a, const Vec3& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
-static inline void G_Copy(Vec3& d, const Vec3& s) { d = s; }
-// fakematch: 2026-12-25 (iteration 361, untagged until now): Vec3::operator+= with the operands swapped; with += 46 bytes of UpdateSpringPoints differ; 2026-12-28 (iteration 364): with every G_ helper written plainly and v = body->GetVelocity() 16, the x operands of two sums.
+// fakematch: 2026-12-28: Vec3::operator+= with the operands swapped, for three of the sums; with += for them 31 bytes of UpdateSpringPoints differ.
 static inline void G_AddRev(Vec3& d, const Vec3& s) { float a = s.x; d.x = a + d.x; d.y = s.y + d.y; d.z = s.z + d.z; }
-static inline void G_Mul(Vec3& v, float k) { v *= k; }
-static inline void G_Set(Vec3& v, float x, float y, float z) { v.x = x; v.y = y; v.z = z; }
 
 // FUNCTION: RALLYTROPHY 0x452eb0
 // History: analysis/history/car_animation.md
@@ -214,7 +58,7 @@ void Car::UpdateSpringPoints(float dt)
 {
     Vec3 p;
     Vec3 world;
-    Vec3 v(body->vel);
+    Vec3 v = body->GetVelocity();
     float sp2 = v.y * v.y + v.z * v.z + v.x * v.x;
     float factor = 0.0f;
     if (sp2 > 0.1f * 0.1f) {
@@ -227,52 +71,36 @@ void Car::UpdateSpringPoints(float dt)
         }
     }
     {
-        G_Set(p, 0.0f, 0.0f, body->ownBounds.max.z);
-        const float* trans = &body->position.x;
-        const float* mat = body->local.m;
-        const float* in = (const float*)&p;
-        float* out = (float*)&world;
-        G_TRANSFORM_ADD();
-        G_Copy(frontAcceleration, body->PointVel(world) - frontAcceleration);
-        G_Mul(frontAcceleration, invDt);
+        p.Set(0.0f, 0.0f, body->ownBounds.max.z);
+        X87XformT(&world.x, &p.x, body->local.m, &body->position.x);
+        frontAcceleration = body->PointVel(world) - frontAcceleration;
+        frontAcceleration *= invDt;
         G_AddRev(frontAcceleration, stepAcceleration);
     }
     {
-        G_Set(p, 0.0f, 0.0f, body->ownBounds.min.z);
-        const float* trans = &body->position.x;
-        const float* mat = body->local.m;
-        const float* in = (const float*)&p;
-        float* out = (float*)&world;
-        G_TRANSFORM_ADD();
-        G_Copy(rearAcceleration, body->PointVel(world) - rearAcceleration);
-        G_Mul(rearAcceleration, invDt);
-        G_AddRev(rearAcceleration, stepAcceleration);
+        p.Set(0.0f, 0.0f, body->ownBounds.min.z);
+        X87XformT(&world.x, &p.x, body->local.m, &body->position.x);
+        rearAcceleration = body->PointVel(world) - rearAcceleration;
+        rearAcceleration *= invDt;
+        rearAcceleration += stepAcceleration;
     }
     {
-        G_Copy(p, driverHeadPosition);
+        p = driverHeadPosition;
         p += (const Vec3&)driverLoc;
-        const float* trans = &body->position.x;
-        const float* mat = body->local.m;
-        const float* in = (const float*)&p;
-        float* out = (float*)&world;
-        G_TRANSFORM_ADD();
-        G_Copy(driverAcceleration, body->PointVel(world) - driverAcceleration);
-        G_Mul(driverAcceleration, invDt);
-        G_AddRev(driverAcceleration, stepAcceleration);
-        G_Mul(driverAcceleration, factor);
+        X87XformT(&world.x, &p.x, body->local.m, &body->position.x);
+        driverAcceleration = body->PointVel(world) - driverAcceleration;
+        driverAcceleration *= invDt;
+        driverAcceleration += stepAcceleration;
+        driverAcceleration *= factor;
     }
     {
-        G_Copy(p, coDriverHeadPosition);
+        p = coDriverHeadPosition;
         p += (const Vec3&)coDriverLoc;
-        const float* trans = &body->position.x;
-        const float* mat = body->local.m;
-        const float* in = (const float*)&p;
-        float* out = (float*)&world;
-        G_TRANSFORM_ADD();
-        G_Copy(coDriverAcceleration, body->PointVel(world) - coDriverAcceleration);
-        G_Mul(coDriverAcceleration, invDt);
-        G_AddRev(coDriverAcceleration, stepAcceleration);
-        G_Mul(coDriverAcceleration, factor);
+        X87XformT(&world.x, &p.x, body->local.m, &body->position.x);
+        coDriverAcceleration = body->PointVel(world) - coDriverAcceleration;
+        coDriverAcceleration *= invDt;
+        coDriverAcceleration += stepAcceleration;
+        coDriverAcceleration *= factor;
     }
     smoothAcceleration.x *= 0.5f;
     smoothAcceleration.y *= 0.5f;
@@ -297,41 +125,21 @@ void Car::UpdateSpringPoints(float dt)
     if (hoodLoose) {
         Vec3 a;
         Vec3 b;
-        {
-            const float* mat = body->local.m;
-            const float* in = (const float*)&hoodNormal;
-            float* out = (float*)&a;
-            G_TRANSFORM();
-        }
-        {
-            const float* mat = body->local.m;
-            const float* in = (const float*)&hoodDirection;
-            float* out = (float*)&b;
-            G_TRANSFORM();
-        }
-        float d = G_DotV(b, body->vel);
+        X87Xform(&a.x, &hoodNormal.x, body->local.m);
+        X87Xform(&b.x, &hoodDirection.x, body->local.m);
+        float d = body->vel.Dot(b);
         float s = d * (float)fabs(d) * 0.001f;
-        hoodSpring.Update(dt, G_DotC(a, smoothFrontAcceleration), a.y - s);
+        hoodSpring.Update(dt, a.Dot(smoothFrontAcceleration), a.y - s);
     }
     if (trunkLoose) {
         Vec3 a;
         Vec3 b;
-        {
-            const float* mat = body->local.m;
-            const float* in = (const float*)&trunkNormal;
-            float* out = (float*)&a;
-            G_TRANSFORM();
-        }
-        {
-            const float* mat = body->local.m;
-            const float* in = (const float*)&trunkDirection;
-            float* out = (float*)&b;
-            G_TRANSFORM();
-        }
-        float d = G_DotV(b, body->vel);
+        X87Xform(&a.x, &trunkNormal.x, body->local.m);
+        X87Xform(&b.x, &trunkDirection.x, body->local.m);
+        float d = body->vel.Dot(b);
         float s = d * (float)fabs(d) * 0.001f;
         // The value that is not smoothed, unlike the bonnet.
-        trunkSpring.Update(dt, G_DotC(a, rearAcceleration), a.y + s);
+        trunkSpring.Update(dt, a.Dot(rearAcceleration), a.y + s);
     }
 }
 
@@ -340,7 +148,7 @@ void Car::UpdateSpringPoints(float dt)
 // The Vec3 that UpdateVisuals copies from Car::smoothDriverAcceleration, moved as dwords.
 // fakematch: 2026-12-24 (iteration 341): the copy moves dwords; `Vec3 d(ctrl10);` or a plain float copy leaves
 // UpdateVisuals at 5024 of 5036 bytes (1597 differ).
-// 2026-12-28 (iteration 364): in plain Vec3 form (`d *= 1.0f / d.Length(); d *= (len - 2.0f) * 0.083333336f;`, SetZero(), `loc` declared after d, += for the
+// 2026-12-28 (iteration 364): in plain Vec3 form (`d *= 1.0f / d.Length(); d *= (len - 2.0f) * 0.083333336f;`, Clear(), `loc` declared after d, += for the
 // positions) the size is 5036 and 4 bytes differ: the y and z terms of d's squared length change places. Shifting the symbol numbers does not move them.
 // LEAD (2026-12-25, iteration 350): `d` lives in memory in the original (every read is an `fld [ebp-..]`), so something bound its address. Tried on a plain Vec3:
 // operator*=, operator[], Length(), scale / length / "compress" helpers by reference, pointer and value: 4880..5024 bytes; memcpy 5030; dword stores
@@ -743,7 +551,7 @@ void Car::UpdateDriverTilt()
     if (len2 > 196.0f) {
         v *= 1.0f / v.Length();
     } else if (len2 < 4.0f) {
-        v.SetZero();
+        v.Clear();
     } else {
         float len = (float)sqrt(len2);
         v *= (len - 2.0f) / (len * 12.0f);
@@ -808,10 +616,10 @@ void Car::LoadDriver(const char* dir)
 {
     int i;
     std::string path;
-    driverBodyPosition.SetZero();
-    driverHeadPosition.SetZero();
-    coDriverBodyPosition.SetZero();
-    coDriverHeadPosition.SetZero();
+    driverBodyPosition.Clear();
+    driverHeadPosition.Clear();
+    coDriverBodyPosition.Clear();
+    coDriverHeadPosition.Clear();
     path = dir;
     path += "driver.bmf";
     ModelFile driver(path.c_str(), dir, textureCache, CarMaterials(this), 0);

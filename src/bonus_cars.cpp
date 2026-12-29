@@ -1,6 +1,5 @@
 // Bonus-unlock helpers (0x452380-0x45252f): mark cars unlocked in the global masks at the end of a race.
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "bonus_cars.h"
 // The two bonus checks are Game members: the Game class and its prerequisite headers.

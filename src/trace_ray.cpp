@@ -5,7 +5,10 @@
 #include <math.h>
 #include <string.h>
 
-#include "frustum_x87.h"
+#include "x87_xform.h"
+#include "float_to_int.h"
+#include "float_bits.h"
+#include "dot_product.h"
 
 // One class with an empty constructor and destructor, for the global and the locals.
 struct SegmentInfo {
@@ -22,9 +25,6 @@ struct SegmentInfo {
     void Update();
 };
 // The constructor and destructor of the global at 0x581de8 are the linker's folded empty functions 0x490ad0 and 0x402c90.
-
-// The dot product, summed from z down.
-static inline float DotZYX(const Vec3& a, const Vec3& b) { return a.z * b.z + a.y * b.y + a.x * b.x; }
 
 // FUNCTION: RALLYTROPHY 0x4bb170
 // Segment b-a, its length and unit direction, and the plane distance of a along it.
@@ -56,21 +56,11 @@ static SegmentInfo g_segment;  // 0x581de8
 
 // Ray tracing against the triangles of the scene (0x4bb260-0x4bbdef); Sky uses it for the sight of the sun. Map: analysis/range-4b7a40.md.
 #include "race.h"
-#include "light.h"
 #include "trace_ray.h"
-#include "draw_globals.h"
 #include "trace_node_sweep.h"
 #include "triangle_math.h"
 
 extern const float g_floatZero;  // 0x4e134c
-
-static inline int RoundF(float v)
-{
-    int r;
-    __asm { fld v }
-    __asm { fistp r }
-    return r;
-}
 
 // FUNCTION: RALLYTROPHY 0x4bb260
 // How much of the segment from -> to is covered by the scene (0 free, 1.0 blocked). Goes through every node of type 1 with a bounding sphere
@@ -114,8 +104,6 @@ float TraceRay(DrawContext* world, const Vec3* from, const Vec3* to)
     return g_traceCoverage;
 }
 
-// FloatBits as in the collision units: the original compares the bits.
-static inline int FloatBits(const float& f) { return *(const int*)&f; }
 // The local SegmentInfo has an empty constructor and destructor (state 0 at the lowest frame slot, 0x38 bytes).
 extern const float g_floatZero;  // 0x4e134c
 // FUNCTION: RALLYTROPHY 0x4bb3a0
@@ -142,8 +130,8 @@ float __cdecl TraceNodeSweep(ModelObject* n)
             m.m[12] = -DotZYX(w.Row(0), w.translation());
             m.m[13] = -DotZYX(w.Row(1), w.translation());
             m.m[14] = -DotZYX(w.Row(2), w.translation());
-            Xform(&loc.start.x, &g_segment.start.x, m.m);
-            Xform(&loc.end.x, &g_segment.end.x, m.m);
+            X87Xform(&loc.start.x, &g_segment.start.x, m.m);
+            X87Xform(&loc.end.x, &g_segment.end.x, m.m);
             loc.Update();
             seg = &loc;
         }
@@ -238,8 +226,8 @@ int SkySampleBit(Sprite* t, const unsigned short* tri, SceneVertex* verts, const
     BarycentricWeights(&a.position, &b.position, &c.position, point, &w);
     float fu = (w.x * a.u + w.y * b.u + w.z * c.u) * m->width;
     float fv = (w.x * a.v + w.y * b.v + w.z * c.v) * m->height;
-    int u = (m->width - 1) & RoundF(fu);
-    int v = (m->height - 1) & RoundF(fv);
+    int u = (m->width - 1) & FloatToInt(fu);
+    int v = (m->height - 1) & FloatToInt(fv);
     return (m->data[v * m->pitch + (u >> 3)] & (1 << (u & 7))) != 0;
 }
 
@@ -281,8 +269,8 @@ float SkySampleBilinear(Sprite* t, const unsigned short* tri, SceneVertex* verts
                     fv = lim;
             }
         }
-        unsigned iu = ((m->width * 0x10000 - 1U) | 0xffff) & RoundF(65536.0f * fu);
-        unsigned iv = ((m->height * 0x10000 - 1U) | 0xffff) & RoundF(65536.0f * fv);
+        unsigned iu = ((m->width * 0x10000 - 1U) | 0xffff) & FloatToInt(65536.0f * fu);
+        unsigned iv = ((m->height * 0x10000 - 1U) | 0xffff) & FloatToInt(65536.0f * fv);
         unsigned col0 = iu >> 16;
         unsigned u1 = (m->width - 1U) & (col0 + 1);
         unsigned row0 = iv >> 16;
@@ -305,8 +293,6 @@ float SkySampleBilinear(Sprite* t, const unsigned short* tri, SceneVertex* verts
 }
 
 #include <string>
-#include "triangle_projection.h"
-#include "trace_node_sweep.h"
 
 // Behind its use: visible before it, VC6 takes the value. In the original this is the 0.0f literal all files share, so `return 0.0f;`; with it the 15
 // bytes of one dot product stand in another order (a tie), so the named constant stays: 4 bytes too many in .rdata.

@@ -348,3 +348,11 @@ Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the 
 ## 2026-12-28 (fakematch tags replaced)
 
 XformT is X87XformT (include/x87_xform.h); race_scene.h and stage_water.h are not included; kTreeMinTriangles (a name of ours) is the value 16 at its two uses.
+
+## Stage::Stage 0x40c9b0, 2026-12-28: the plain form and the 16 logs, traced
+
+Plain form: Vec3::Set for the starts, `sunPosition = p->position`, MatrixRow::Normalize or Vec3::Length for the light's rows, `light->color = scene.lightColor`. All combinations, each replayed with other
+caller sizes. Without logs every combination needs 8 to 440 nodes more than it has for the last three appends; the 16 empty log statements give 365 (7142 nodes for the whole plain form). Two decisions stay wrong
+at every size: `root = "data/tracks/track"` is expanded one level too far (share 73, it has to be below 69), and the total before the last c_str() is over 35000 (35016 in the whole plain form with logs,
+which is 16 too many, 35682 with logs alone). So the original has more inline calls of at most 40 nodes in the body, which lower the early shares without using the budget. SetStart has 40 nodes, Vec3::Set
+44, which is why SetStart fits. An accessor for the node names (GetName, 12 uses) is not enough: the same two decisions, 71 lines without logs.

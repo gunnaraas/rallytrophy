@@ -10,14 +10,11 @@
 #include "x87_cross.h"
 #include "x87_xform.h"
 #include <string>
-#include "stage_sound_loader.h"
 #include "sound.h"
 #include "float_to_int.h"
 #include "config_type.h"
 #include "debug_log.h"
 #include <vector>
-#include "stage_zone_lookup.h"
-#include "xstring_rep.h"
 #include <new>
 #include "stage_pace_notes.h"
 #include "menu_screen.h"
@@ -229,14 +226,6 @@ struct SurfSlot {
     Vec2 pitchRange, pitchMinMax, volRange, volMinMax, atten;
 };
 
-static inline int RoundF(float v)
-{
-    int r;
-    __asm { fld v }
-    __asm { fistp r }
-    return r;
-}
-
 #define SURF_SET(SET, KIND)                                                         \
     fx = cfg.GetString(KIND);                                                       \
     if (fx.length() > 1) {                                                          \
@@ -346,7 +335,7 @@ void Stage::LoadSounds()
             // A division, as in CarSparks::SpawnOne, which reads the same constant 0x4e13ec.
             float rt = (float)(rand() & 0x7fff) / (float)RAND_MAX;
             rt = rt * e->maxTime;
-            ambient[i].timer = RoundF(rt * 1000.0f);
+            ambient[i].timer = FloatToInt(rt * 1000.0f);
         }
         unk1604 = 0;
         cfg.Close();
@@ -487,6 +476,8 @@ extern void __cdecl S10Free(void* p);       // 0x4bd000
 
 extern char g_stageNumberText[];   // _itoa scratch buffer [0x508440]
 
+// fakematch: 2026-12-28 (untagged until now): ours, and used by LoadSoundFiles only: the appends to `path` need four more inline calls behind them (these three and
+// Game::GetSfx); with fewer the third append is expanded, which the original calls. Any four would do, so which ones the original had is open.
 static inline SoundSystem* Snd() { return g_soundSystem; }   // the sound system, at every use in LoadSoundFiles
 
 // FUNCTION: RALLYTROPHY 0x416240

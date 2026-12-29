@@ -1,22 +1,17 @@
 // Car damage and contacts (0x459890-0x45ad0f). Map: analysis/range-459890.md section 1.
 #include "car.h"
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "drivetrain.h"
 #include <math.h>
 #include <string.h>
 #include "car_particles.h"
-#include "wheel_spray.h"
-#include "car_damage.h"
 #include <stdlib.h>
 
 #include "float_to_int.h"
 #include "debug_log.h"
 #include "x87_xform.h"
 static const float kHitScale = 1.0f / 30.0f;
-// The mesh of a part (the body, the trunk and hood crash models).
-inline MeshNode* PartMesh(ModelObject* part, int i) { return part->meshes.At(i); }
 
 // Limits a factor to 0..1, comparing the bits as an integer (as ClampChannel in src/vid_image.cpp).
 inline void Clamp01(float& x)
@@ -27,12 +22,8 @@ inline void Clamp01(float& x)
         x = 1.0f;
     }
 }
-// Transforms the vector `in` by the 3x3 rows at `mat` and adds `trans` (body frame to world), as the inline
-// matrix multiply of the original does (same macro as car_render.cpp).
-// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
-// The same multiply with the translation in the matrix itself (+0x30..0x38).
-// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
-// Inverts a rotation + translation matrix in place (inlined in the original).
+// Inverts a rotation + translation matrix in place (inlined in the original). The sums are written out: with the functions of
+// dot_product.h at least 80 bytes of ProcessContacts differ.
 static inline void InvertRigid(float* m)
 {
     float x = m[0] * m[12];
@@ -149,7 +140,7 @@ void Car::ProcessContacts()
 
     // dents in the body mesh
     // The mesh being dented, also for the trunk and the hood below.
-    MeshNode* mesh = PartMesh(this->body, 0);
+    MeshNode* mesh = this->body->FirstMesh();
     for (i = 0; i < contactCount; i++) {
         DamageContact* r = &contacts[i];
         float fx = r->amount;
@@ -168,7 +159,7 @@ void Car::ProcessContacts()
     if (trunkCrash) {
         ModelObject* part = trunkCrash;
         SceneTransform inv2;
-        mesh = PartMesh(part, 0);
+        mesh = part->FirstMesh();
         // fakematch: 2026-12-23 (iteration 328): `local` is read once; see the note above the function.
         const SceneTransform& local = part->local;
         inv2 = local;
@@ -189,7 +180,7 @@ void Car::ProcessContacts()
     if (hoodCrash) {
         ModelObject* part = hoodCrash;
         SceneTransform inv2;
-        mesh = PartMesh(part, 0);
+        mesh = part->FirstMesh();
         // fakematch: 2026-12-23 (iteration 328): `local` is read once; see the note above the function.
         const SceneTransform& local = part->local;
         inv2 = local;

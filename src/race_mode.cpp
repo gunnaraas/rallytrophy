@@ -6,7 +6,6 @@
 #include "car.h"
 #include "stage.h"
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "text_colors.h"
 #include "replay_files.h"
@@ -22,7 +21,6 @@
 #include "track_select_menu.h"
 #include "game.h"
 #include "input_state.h"
-#include "model_triangle_cache.h"
 #include "game_options.h"
 #include "game_state.h"
 #include <math.h>
@@ -31,6 +29,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include "debug_log.h"
+#include "x87_xform.h"
 
 int FormatHudText(const char* format, ...);
 void FormatSplitTime(int time, char* text);   // 0x4885a0
@@ -1089,53 +1088,6 @@ void RaceMode::DrawPlayerStatus()
     text->SetScale(g_screenScale.x, g_screenScale.y);
 }
 
-// Hand-written x87 blocks (inline assembler in the original; the pointers live in stack locals).
-// Point times a 4x4 row-vector matrix, translation in row 3.
-inline void RmXform(float* o, const float* p, const float* m)
-{
-    __asm {
-        mov ecx, p
-        mov edx, m
-        mov eax, o
-        fld dword ptr [ecx]
-        fmul dword ptr [edx]
-        fld dword ptr [ecx]
-        fmul dword ptr [edx+4]
-        fld dword ptr [ecx]
-        fmul dword ptr [edx+8]
-        fld dword ptr [ecx+4]
-        fmul dword ptr [edx+0x10]
-        fld dword ptr [ecx+4]
-        fmul dword ptr [edx+0x14]
-        fld dword ptr [ecx+4]
-        fmul dword ptr [edx+0x18]
-        fxch st(2)
-        faddp st(5), st
-        faddp st(3), st
-        faddp st(1), st
-        fld dword ptr [ecx+8]
-        fmul dword ptr [edx+0x20]
-        fld dword ptr [ecx+8]
-        fmul dword ptr [edx+0x24]
-        fld dword ptr [ecx+8]
-        fmul dword ptr [edx+0x28]
-        fxch st(2)
-        faddp st(5), st
-        faddp st(3), st
-        faddp st(1), st
-        fxch st(2)
-        fadd dword ptr [edx+0x30]
-        fxch st(1)
-        fadd dword ptr [edx+0x34]
-        fxch st(2)
-        fadd dword ptr [edx+0x38]
-        fxch st(1)
-        fstp dword ptr [eax]
-        fstp dword ptr [eax+8]
-        fstp dword ptr [eax+4]
-    }
-}
-
 // FUNCTION: RALLYTROPHY 0x488880
 // The transform is the inline-asm Xform block, as in the original; the local declaration order sets the frame layout.
 // Draws name tags over the other players' cars.
@@ -1154,7 +1106,7 @@ void RaceMode::DrawNameTags(Camera* camera)
                 Vec3 local = body->ownBounds.center;
                 Vec3 world;
                 local.y = body->ownBounds.max.y;
-                RmXform(&world.x, &local.x, body->world.m);
+                X87Xform(&world.x, &local.x, body->world.m);
                 world.y += 0.5f;
                 positions[count] = world;
                 tagged[count] = player;

@@ -1,13 +1,14 @@
 // Car wheel spray effect WheelSpray (0x477370-0x47801f, vtable 0x4e20bc),
 // embedded in a Car at +0x2100. Map: analysis/range-4741a0.md section 2.7.
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "car_particles.h"
 #include "wheel.h"           // Wheel (the spawners' s_wheel)
 #include "wheel_spray.h"
 #include <math.h>
 #include <stdlib.h>
+#include "x87_xform.h"
+#include "float_bits.h"
 
 // Statics set by Spawn and read by the spawn core.
 static Wheel* s_wheel;   // 0x561b64
@@ -177,50 +178,6 @@ static const float kLongLo = 10.0f, kLongHi = 40.0f;   // 0x4e20a4, 0x4e20a8
 static const float kSpeedLo = 12.0f, kSpeedHi = 40.0f; // 0x4e20ac, 0x4e20b0
 static const float kLatLo = 10.0f, kLatHi = 40.0f;     // 0x4e20b4, 0x4e20b8
 
-// local point -> world: point * rotation (rows at matrix) + trans, a hand-written x87 block in the original
-// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
-#define TRANSFORM_POINT() \
-    __asm mov ecx, point \
-    __asm mov edx, matrix \
-    __asm mov eax, result \
-    __asm mov ebx, trans \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+16] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+20] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+24] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+32] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+36] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+40] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [ebx] \
-    __asm fxch st(1) \
-    __asm fadd dword ptr [ebx+4] \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [ebx+8] \
-    __asm fxch st(1) \
-    __asm fstp dword ptr [eax] \
-    __asm fstp dword ptr [eax+8] \
-    __asm fstp dword ptr [eax+4]
-
 // FUNCTION: RALLYTROPHY 0x477b90
 // Emits one particle with a probability from the body speed and the two slips.
 // History: analysis/history/wheel_spray.md
@@ -269,11 +226,7 @@ void WheelSpray::SpawnCore(float scale, float age)
             Particle* p = g_particlePool.head;
             g_particlePool.head = p->next;
             Vec3 world;
-            const Vec3* trans = &s_body->position;
-            const float* matrix = s_body->local.m;
-            const Vec3* point = &s_wheel->position;
-            Vec3* result = &world;
-            TRANSFORM_POINT();
+            X87XformT(&world.x, &s_wheel->position.x, s_body->local.m, &s_body->position.x);
             Vec3 vel = s_body->vel * 0.75f;
             vel.y = 0.15f;
             vel.x += (float)((rand() & 0xff) - 0x80) * a * 0.00859375f;

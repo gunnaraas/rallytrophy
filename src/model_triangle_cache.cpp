@@ -7,8 +7,6 @@
 #include <stdio.h>
 #include <string.h>
 #include "model_triangle_cache.h"
-#include "loading_screen.h"
-#include "bitmap_ops.h"
 #include "x87_xform.h"
 #include "draw_queue.h"
 #include "fpu_control.h"

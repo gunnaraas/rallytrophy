@@ -6,10 +6,7 @@
 #include <stddef.h>
 #include "rallytrophy.h"
 #include "car_snapshot.h"
-#include "load_progress_includes.h"
 #include "replay_files.h"
-#include "recorder_includes.h"
-#include "stage_zone_lookup.h"
 #include "car.h"          // the Car (recorder 0x1bed0, snapshot[2] 0x1c874)
 
 void* __cdecl operator new(unsigned int bytes);

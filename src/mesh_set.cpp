@@ -1,6 +1,5 @@
 // MeshSet, an animated mesh (0x401c10-0x4021b0): the frames of a model file as keys of a spline, ending with the ctype pair
 // at 0x402c80.
-#include "recorder_includes.h"
 #include "race.h"
 #include <math.h>
 #include <vector>
@@ -11,10 +10,10 @@
 #include "model_file.h"
 #include "mesh_set_loader.h"
 #include "model_triangle_cache.h"
+#include "float_to_int.h"
 
 struct MeshElem { float* dst; Vec3* positions; Vec3* normals; }; // dst: position and normal, written by the spline; one key per frame
 #include "debug_log.h"
-#include "mesh_set_empty.h"
 
 // FUNCTION: RALLYTROPHY 0x401c10
 MeshSet::MeshSet()
@@ -41,9 +40,8 @@ MeshSet::~MeshSet()
     if (owner != 0)
         delete owner;
 }
-// The two reads of ModelFile::parts and of ModelObject::meshes go through these (inline sites).
+// The two reads of ModelFile::parts go through this (inline sites).
 static inline ModelObject* Part(const ModelFile* f, int i) { return f->parts[i]; }
-static inline MeshNode* FirstMeshNode(ModelObject* o) { return o->meshes.At(0); }
 // Takes the parts of the model file as frames. Part 0 gives the mesh that is drawn; every part named "frameNN" gives key NN
 // for all its vertices.
 // FUNCTION: RALLYTROPHY 0x401cf0
@@ -58,7 +56,7 @@ void MeshSet::Load(ModelFile* file)
         // copy shape (x and y loaded ahead of the stores, as at 0x401d62).
         owner = new ModelObject(Part(file, 0));
         position = owner->position;
-        MeshNode* node = FirstMeshNode(owner);
+        MeshNode* node = owner->FirstMesh();
         unsigned i;
         for (i = 0; i < node->chunks.size(); i++)
             count += node->chunks[i]->vertexCount;
@@ -96,7 +94,7 @@ void MeshSet::Load(ModelFile* file)
                     // The ThrowInfo behind every throw here names .?AVruntime_error@std@@.
                     throw std::runtime_error(msg);
                 }
-                node = FirstMeshNode(p);
+                node = p->FirstMesh();
                 MeshElem* d = el;
                 for (unsigned j = 0; j < node->chunks.size(); j++) {
                     MeshChunk* sb = node->chunks[j];
@@ -118,14 +116,6 @@ void MeshSet::Load(ModelFile* file)
 
 
 extern unsigned int g_reciprocalSqrtTable[4096];  // 0x573bc0
-
-static inline int RoundF(float v)
-{
-    int r;
-    __asm { fld v }
-    __asm { fistp r }
-    return r;
-}
 
 // Sets the mesh to time t (0..1, clamped) of the animation: a Catmull-Rom spline through the keys around t. With `loop` the last key
 // runs into the first; without it the first and the last key stand twice. The normals get length 1 again.
@@ -153,11 +143,11 @@ void MeshSet::Interp(float t)
         f = 0.0f;
     else if (*(int*)&f > 0x3f800000)
         f = 1.0f;
-    int idx = RoundF((float)floor(x));
+    int idx = FloatToInt((float)floor(x));
 
     if (loop != 0) {
         x = frames * t;
-        idx = RoundF((float)floor(x));
+        idx = FloatToInt((float)floor(x));
         if (idx == frames) {
             f = 0.0f;
             idx = 0;

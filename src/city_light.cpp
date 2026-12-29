@@ -1,14 +1,13 @@
 // CityLight (0x46eec0-0x46fa7f): street-lamp glow and lens flare sprites of the city stages.
 // Map: analysis/range-46d830.md section 6.
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "car_particles.h"
-#include "car_debris.h"
 #include "snow_fall.h"
 #include "city_light.h"
 #include "scene_object.h"
 #include <math.h>
+#include "view_depth.h"
 
 #include "float_to_int.h"
 #include "texture_cache.h"
@@ -124,11 +123,6 @@ inline void FlareUV(SceneVertex* v, float c, const float& s, const float& ms)
     v[2].v = ms + c + 0.5f;
     v[3].u = 0.5f - c + s;
     v[3].v = 0.5f - ms + c;
-}
-
-inline float ViewDepth(const float* m, const Vec3& p)
-{
-    return p.z * m[10] + p.y * m[6] + m[2] * p.x + m[14];
 }
 
 // FUNCTION: RALLYTROPHY 0x46f360

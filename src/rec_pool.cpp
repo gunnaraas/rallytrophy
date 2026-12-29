@@ -2,7 +2,6 @@
 #include <string>
 #include "car.h"
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "rec_pool.h"
 #include "car_state.h"
@@ -174,15 +173,11 @@ RecSlot* RecPool::Alloc()
 #pragma pack(pop)
 
 // Replay record list (0x4018f0-0x401b00) and the std::vector destructor 0x401bb0.
-#include "recorder_includes.h"
-#include "race.h"
 #include <math.h>
 #include <vector>
 #include <string>
 #include <stdexcept>
 #include <string.h>
-#include "mesh_set_loader.h"
-#include "debug_log.h"
 
 // FUNCTION: RALLYTROPHY 0x4018f0
 // SYMBOL: ?Insert@RecPool@@QAEXPAURecSlot@@@Z

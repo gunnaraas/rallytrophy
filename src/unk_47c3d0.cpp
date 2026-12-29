@@ -1,9 +1,6 @@
 // Two file-scope float constants derived from a fade fraction (0x47c3d0-0x47c45f);
 // nothing reads them in the shipped binary. Map: analysis/range-478870.md.
 #include "race.h"
-#include "net_session.h"
-#include "rallytrophy.h"
-#include "car_particles.h"
 
 // The constants of an emitter whose functions the linker dropped: nothing in the image reads them (`extern` keeps them
 // without a reader). The six at the end have the shape of the ranges in car_particles.cpp (slip, speed, second slip: from, to); the names follow from

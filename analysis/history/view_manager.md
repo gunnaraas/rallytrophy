@@ -287,3 +287,12 @@ GetInCarLookAt / SetPoint in the constructor.
 ## 2026-12-28 (second pass, nothing replaced)
 
 Constructor 0x456490: `g_inCarCameraLookAt = Vec3(...)`, a local copy, Clear() and two fields, operator[]: 105 to 111 lines.
+
+## 2026-12-28 (third pass)
+
+Constructor 0x456490: `buffer.Reserve(0x400); g_inCarCameraLookAt.Set(0.0f, -0.1f, 10.0f);` instead of `buffer.hits.reserve` with the helpers GetInCarLookAt and SetPoint (one tag gone). Cause:
+reserve is expanded one inline level down, through TriCollector::Reserve, which Car::Car uses too.
+UpdatePose 0x456b10: `previous = local` instead of a memcpy; the unused helpers G2_Normalize and G2_NormLen are gone. G2_NormalizeZXY stays: with MatrixRow::Normalize or
+Vec3::Normalize on the row 9 lines differ, all from the one sum (ours x, y, z, the original z, x, y). With `previousPosition = position`, `d -= p0` and Normalize together the order of
+d's length and one load in the chase block change too; both are ties of the symbol numbers (right with 4 to 7 more symbols at the head of the function), the row's sum is not
+(1 to 31 more symbols, 1 to 15 more shared-expression temporaries: never right).

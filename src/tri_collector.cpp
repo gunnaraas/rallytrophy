@@ -72,8 +72,6 @@ void TriCollector::Gather(ColModel* m)
 
 #include <string>
 #include <math.h>
-#include "sweep_query.h"
-#include "tri_collector.h"
 
 
 // FUNCTION: RALLYTROPHY 0x418b90

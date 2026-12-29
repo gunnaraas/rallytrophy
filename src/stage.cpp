@@ -6,6 +6,7 @@
 #include "load_progress.h"
 // Stage scene mesh scans and the object grid (0x40eb80-0x4110c0).
 #include <windows.h>
+#include "float_to_int.h"
 // The classes from here on are outside the precompiled part: StageScene::~StageScene 0x40eb80 stands behind the first
 // function that needs it, as in the original, not behind the ctype guard.
 #pragma hdrstop
@@ -36,14 +37,12 @@
 #include "snow_fall.h"
 // Race scene setup (0x4137c0). Map: analysis/range-409690.md.
 #include "sky.h"
-#include "car_sounds.h"
 #include <memory>
 #include "rain_effect.h"
 #include "car.h"
 #include "menu_screen.h"
 #include "slot_menu.h"
 #include "save_game.h"
-#include "replay_files.h"
 #include "service_menu.h"
 #include "race_options_menu.h"
 #include "network_options_menu.h"
@@ -89,15 +88,6 @@ static inline void SetStart(Vec3& s, float x, float y, float z)
 static inline float SpanAt(const LoadSpan& phase, float t) { return t * phase.span + phase.start; }
 
 static const float kCellMargin = 15.0f;   // 0x004e13b4
-
-// fakematch: 2026-12-25 (iteration 363, untagged until now): __forceinline: as plain inline 412 bytes of Stage::Stage differ.
-static __forceinline int RoundF(float v)
-{
-    int r;
-    __asm { fld v }
-    __asm { fistp r }
-    return r;
-}
 
 // Defined behind LoadConfig, in the order of the original's data.
 extern ConfigKey g_waterfallKeys[4];   // 0x4f3b50
@@ -483,8 +473,8 @@ Stage::Stage(int a, int b, int c, int d)
     gridMin = mf1.trackMin;
     gridMax = mf1.trackMax;
     cellSize = mf1.trackCellSize;
-    gridCols = RoundF((gridMax.x - gridMin.x) / cellSize.x + 0.5f);
-    gridRows = RoundF((gridMax.z - gridMin.z) / cellSize.z + 0.5f);
+    gridCols = FloatToInt((gridMax.x - gridMin.x) / cellSize.x + 0.5f);
+    gridRows = FloatToInt((gridMax.z - gridMin.z) / cellSize.z + 0.5f);
     gridMax.x = (float)gridCols * cellSize.x + gridMin.x;
     gridMax.z = (float)gridRows * cellSize.z + gridMin.z;
     gridSize = gridMax - gridMin;
@@ -679,8 +669,8 @@ void Stage::FillCells()
             for (i = 0; i < cell->nodes.size(); i++) {
                 SceneNode* obj = cell->nodes[i]->node;
                 float r = viewRadius + obj->ownBounds.radius;
-                int nx = RoundF((r + diag) * invW) + 1;
-                int ny = RoundF((r + diag) * invH) + 1;
+                int nx = FloatToInt((r + diag) * invW) + 1;
+                int ny = FloatToInt((r + diag) * invH) + 1;
                 int x0 = gx - nx, x1 = nx + gx;
                 int y0 = gy - ny, y1 = gy + ny;
                 if (x0 < 0) x0 = 0;
@@ -705,8 +695,8 @@ void Stage::FillCells()
                 SceneNode* obj = cell->refs[i]->node;
                 if (obj->type != 2) {
                     float r = viewRadius + obj->ownBounds.radius;
-                    int nx = RoundF((r + diag) * invW) + 1;
-                    int ny = RoundF((r + diag) * invH) + 1;
+                    int nx = FloatToInt((r + diag) * invW) + 1;
+                    int ny = FloatToInt((r + diag) * invH) + 1;
                     int x0 = gx - nx, x1 = nx + gx;
                     int y0 = gy - ny, y1 = gy + ny;
                     if (x0 < 0) x0 = 0;
@@ -736,8 +726,8 @@ void Stage::FillCells()
             for (i = 0; i < cell->colModels.size(); i++) {
                 ColHolder* obj = cell->colModels[i];
                 float r = margin + obj->box.radius;
-                int nx = RoundF((r + diag) * invW) + 1;
-                int ny = RoundF((r + diag) * invH) + 1;
+                int nx = FloatToInt((r + diag) * invW) + 1;
+                int ny = FloatToInt((r + diag) * invH) + 1;
                 int x0 = gx - nx, x1 = nx + gx;
                 int y0 = gy - ny, y1 = gy + ny;
                 if (x0 < 0) x0 = 0;
@@ -760,8 +750,8 @@ void Stage::FillCells()
                 float rd = diag;
                 ResetPoint* obj = cell->resetPoints[i];
                 rd += 100.0f;
-                int nx = RoundF(rd * invW) + 1;
-                int ny = RoundF(rd * invH) + 1;
+                int nx = FloatToInt(rd * invW) + 1;
+                int ny = FloatToInt(rd * invH) + 1;
                 int x0 = gx - nx, x1 = nx + gx;
                 int y0 = gy - ny, y1 = gy + ny;
                 if (x0 < 0) x0 = 0;
@@ -784,8 +774,8 @@ void Stage::FillCells()
                 float rd = diag;
                 PaceNote* obj = cell->paceNotes[i];
                 rd += 25.0f;
-                int nx = RoundF(rd * invW) + 1;
-                int ny = RoundF(rd * invH) + 1;
+                int nx = FloatToInt(rd * invW) + 1;
+                int ny = FloatToInt(rd * invH) + 1;
                 int x0 = gx - nx, x1 = nx + gx;
                 int y0 = gy - ny, y1 = gy + ny;
                 if (x0 < 0) x0 = 0;
@@ -1154,8 +1144,8 @@ StageCell* Stage::Cell(float* pos)
 // Column and row of the grid cell under pos, clamped to the grid.
 void Stage::CellCoords(float* pos, int* x, int* z)
 {
-    int cx = RoundF((pos[0] - gridMin.x) / cellSize.x - 0.5f);
-    int cz = RoundF((pos[2] - gridMin.z) / cellSize.z - 0.5f);
+    int cx = FloatToInt((pos[0] - gridMin.x) / cellSize.x - 0.5f);
+    int cz = FloatToInt((pos[2] - gridMin.z) / cellSize.z - 0.5f);
     if (cx < 0)
         cx = 0;
     else if (cx >= gridCols)
@@ -1359,9 +1349,9 @@ void Stage::LoadConfig(const char* path)
     scene.fog.z = cfg.GetFloat("FogDensity");
     fog = cfg.GetVector3("FogColor");
     scene.fogColor.a = 0;
-    scene.fogColor.r = (char)RoundF(fog.x);
-    scene.fogColor.g = (char)RoundF(fog.y);
-    scene.fogColor.b = (char)RoundF(fog.z);
+    scene.fogColor.r = (char)FloatToInt(fog.x);
+    scene.fogColor.g = (char)FloatToInt(fog.y);
+    scene.fogColor.b = (char)FloatToInt(fog.z);
     scene.driveLightIntensity = cfg.GetFloat("DriveLightIntensity");
     scene.skidMarkColor = cfg.GetVector3("SkidMarkColor");
     scene.skidMarkColor *= 0.003921569f;
@@ -1655,18 +1645,18 @@ void Stage::LoadConfig(const char* path)
             v = cfg.GetVector3(g_cpuFtcSplitKey);
             switch (level) {
             case DIFFICULTY_NOVICE: {
-                aiBaseTimes[i] = RoundF(v.x * 1000.0f);
-                aiTimeSpread[i] = RoundF(v.x * g_cpuGapsNovice * 1000.0f);
+                aiBaseTimes[i] = FloatToInt(v.x * 1000.0f);
+                aiTimeSpread[i] = FloatToInt(v.x * g_cpuGapsNovice * 1000.0f);
                 break;
             }
             case DIFFICULTY_EXPERT: {
-                aiBaseTimes[i] = RoundF(v.z * 1000.0f);
-                aiTimeSpread[i] = RoundF(v.z * g_cpuGapsExpert * 1000.0f);
+                aiBaseTimes[i] = FloatToInt(v.z * 1000.0f);
+                aiTimeSpread[i] = FloatToInt(v.z * g_cpuGapsExpert * 1000.0f);
                 break;
             }
             default: {
-                aiBaseTimes[i] = RoundF(v.y * 1000.0f);
-                aiTimeSpread[i] = RoundF(v.y * g_cpuGapsIntermediate * 1000.0f);
+                aiBaseTimes[i] = FloatToInt(v.y * 1000.0f);
+                aiTimeSpread[i] = FloatToInt(v.y * g_cpuGapsIntermediate * 1000.0f);
                 break;
             }
             }
@@ -1683,18 +1673,18 @@ void Stage::LoadConfig(const char* path)
             v = cfg.GetVector3(g_cpuSplitKey);
             switch (level) {
             case DIFFICULTY_NOVICE: {
-                aiBaseTimes[i] = RoundF(v.x * 1000.0f);
-                aiTimeSpread[i] = RoundF(v.x * g_cpuGapsNovice * 1000.0f);
+                aiBaseTimes[i] = FloatToInt(v.x * 1000.0f);
+                aiTimeSpread[i] = FloatToInt(v.x * g_cpuGapsNovice * 1000.0f);
                 break;
             }
             case DIFFICULTY_EXPERT: {
-                aiBaseTimes[i] = RoundF(v.z * 1000.0f);
-                aiTimeSpread[i] = RoundF(v.z * g_cpuGapsExpert * 1000.0f);
+                aiBaseTimes[i] = FloatToInt(v.z * 1000.0f);
+                aiTimeSpread[i] = FloatToInt(v.z * g_cpuGapsExpert * 1000.0f);
                 break;
             }
             default: {
-                aiBaseTimes[i] = RoundF(v.y * 1000.0f);
-                aiTimeSpread[i] = RoundF(v.y * g_cpuGapsIntermediate * 1000.0f);
+                aiBaseTimes[i] = FloatToInt(v.y * 1000.0f);
+                aiTimeSpread[i] = FloatToInt(v.y * g_cpuGapsIntermediate * 1000.0f);
                 break;
             }
             }

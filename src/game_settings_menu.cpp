@@ -2,7 +2,6 @@
 // analysis/range-4266c0.md module 2; class in include/game_settings_menu.h.
 #include <string>
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "text_colors.h"
 #include "menu_screen.h"
@@ -16,8 +15,6 @@
 #include "replay_menu.h"
 #include "track_select_menu.h"
 #include "car.h"
-#include "hud_prims.h"
-#include "bonus_cars.h"
 #include "game_settings_menu.h"
 #include "game.h"
 #include "config_type.h"
@@ -27,7 +24,6 @@
 #include <string.h>
 #include <vector>
 #include "mouse_cursor.h"
-#include "game_state.h"
 
 // ---- Group H2a ----
 

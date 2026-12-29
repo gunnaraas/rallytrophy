@@ -1,19 +1,12 @@
 // SoundSource member functions (0x49b630-0x49b8df). The class is declared in
 // sound.h; the sound system that drives it is in sound.cpp.
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 
 // FUNCTION: RALLYTROPHY 0x49b630
 SoundSource::SoundSource()
 {
     Reset();
-}
-
-// Zeroes a vector.
-static inline void Clear(Vec3& v)
-{
-    v.x = v.y = v.z = 0.0f;
 }
 
 // FUNCTION: RALLYTROPHY 0x49b670
@@ -30,7 +23,7 @@ void SoundSource::Reset()
     nearDistance = 0.001f;
     baseMaxDistance = 0.1f;
     farDistance = 0.1f;
-    Clear(position);
+    position.Clear();
     loopStart = 0;
     volume = 0;
     rate = 0;
@@ -38,7 +31,7 @@ void SoundSource::Reset()
     rolloff = 0.0f;
     minDistance = -1.0f;
     maxDistance = -1.0f;
-    Clear(velocity);
+    velocity.Clear();
     flags = 0;
     playing = 0;
     culled = 0;

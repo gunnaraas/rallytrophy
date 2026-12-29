@@ -2,7 +2,6 @@
 // view, transparent (ghost) look and body alpha. Map: analysis/range-4666a0.md section 4.
 #include "car.h"
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "light.h"
 #include "window_rain.h"

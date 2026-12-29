@@ -5,6 +5,7 @@
 #include <windows.h>
 #include "scene_object.h"
 #include "raw_vec3.h"
+#include "cross_product.h"
 
 #include "mesh_list.h"
 struct MeshNode;
@@ -67,6 +68,15 @@ public:
     void Integrate();                   // 0x41c010
     void Damp(float a, float b);        // 0x41c220
     class Vec3 PointVel(const class Vec3& point); // 0x4204f0: velocity of a world point (out of line, hidden return pointer)
+    // Applies the force f at the world point p: adds it to the body force, and f x (p - centre) to the torque.
+    void AddForceAt(const Vec3& f, const Vec3& p)
+    {
+        Vec3 arm;
+        force += f;
+        arm = p;
+        arm -= centre;
+        torque += CrossProduct(f, arm);
+    }
     // The body's right and forward axes, rows 0 and 2 of SceneNode::local. Through a member accessor the spawn cores
     // add them in the original's operand order (the same expression written at the call site flips an x add of
     // CarParticles::SpawnCoreD / SpawnCoreE).

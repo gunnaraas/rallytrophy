@@ -2,17 +2,11 @@
 // Map: analysis/range-4666a0.md section 5.
 #include "car.h"
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "drivetrain.h"
 #include <math.h>
 #include <string.h>
 #include "car_particles.h"
-#include "wheel_spray.h"
-#include "exhaust_smoke.h"
-#include "car_tyre_smoke.h"
-#include "car_debris.h"
-#include "skid_marks.h"
 #include <stdlib.h>
 #include "car_render.h"
 #include "stage.h"
@@ -28,51 +22,8 @@
 #include "replay_menu.h"
 #include "track_select_menu.h"
 #include "game.h"
+#include "x87_xform.h"
 
-// Transforms the vector `in` by the 3x3 rows at `mat` and adds `trans` (body frame to world), as the inline
-// matrix multiply of the original does (same macro as car_particles.cpp).
-// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
-#define BODY_TRANSFORM() \
-    __asm mov ecx, in \
-    __asm mov edx, mat \
-    __asm mov eax, out \
-    __asm mov ebx, trans \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+16] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+20] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+24] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+32] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+36] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+40] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [ebx] \
-    __asm fxch st(1) \
-    __asm fadd dword ptr [ebx+4] \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [ebx+8] \
-    __asm fxch st(1) \
-    __asm fstp dword ptr [eax] \
-    __asm fstp dword ptr [eax+8] \
-    __asm fstp dword ptr [eax+4]
 static const float kInv32767 = 1.0f / 32767.0f;
 // 0x4fdf2c, nothing in the image reads it. It stands behind the data of car_sounds.cpp and outside the 8-byte alignment of
 // drivetrain.cpp's, so it belongs to one of the three units between them (car_checkpoints, car_model_parts, this one); which one is a guess.
@@ -233,11 +184,7 @@ void Car::EmitEffects(float a, float b, float c)
                 Vec3 pos;
                 Vec3 vel2;
                 CarBody* bb = body;
-                const float* trans = (const float*)&bb->position;
-                const float* in = (const float*)&exhaustPos;
-                const float* mat = bb->local.m;
-                float* out = (float*)&pos;
-                BODY_TRANSFORM();
+                X87XformT(&pos.x, &exhaustPos.x, bb->local.m, &bb->position.x);
                 CarBody* body = this->body;
                 Vec3 vel = body->vel;
                 vel += body->PointVel(pos);
@@ -351,11 +298,7 @@ void Car::UpdateTyreTracks()
             continue;
         }
         Vec3 pos;
-        const float* trans = (const float*)&body->position;
-        const float* mat = body->local.m;
-        const float* in = (const float*)&wheel[i].position;
-        float* out = (float*)&pos;
-        BODY_TRANSFORM();
+        X87XformT(&pos.x, &wheel[i].position.x, body->local.m, &body->position.x);
         pos -= contactNormal[i] * (tireRadius - 0.015f);
         float slip = wheel[i].combinedSlip;
         if (slip < 2.5f) {

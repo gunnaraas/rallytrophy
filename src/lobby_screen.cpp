@@ -82,15 +82,6 @@ LobbyScreen::~LobbyScreen()
     Release();
 }
 
-// Fills a four-float colour of a sprite.
-static inline void SetFour(float* v, float f)
-{
-    v[0] = f;
-    v[1] = f;
-    v[2] = f;
-    v[3] = f;
-}
-
 // FUNCTION: RALLYTROPHY 0x43a490
 // Creates the two box sprites (network_box1.tga, network_box2.tga). The stores go through the members, not through local
 // copies, so each sprite's stores keep source order; the colours go through an inline four-store helper.
@@ -106,15 +97,15 @@ void LobbyScreen::Setup(Game* game)
     networkBox2->texture = new Texture("data/menu/network_box2.tga", 0x841, 1);
     networkBox1->flags = 0xe;
     networkBox1->materialSources = 0xf;
-    SetFour(networkBox1->emissive, 1.0f);
+    Sprite::SetColor(networkBox1->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
     networkBox1->srcBlend = 5;
-    SetFour(networkBox1->diffuse, 1.0f);
+    Sprite::SetColor(networkBox1->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
     networkBox1->destBlend = 6;
     networkBox1->alphaOp = 2;
     networkBox2->flags = 0xe;
     networkBox2->materialSources = 0xf;
-    SetFour(networkBox2->emissive, 1.0f);
-    SetFour(networkBox2->diffuse, 1.0f);
+    Sprite::SetColor(networkBox2->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
+    Sprite::SetColor(networkBox2->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
     networkBox2->srcBlend = 5;
     networkBox2->destBlend = 6;
     networkBox2->alphaOp = 2;

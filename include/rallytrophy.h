@@ -395,7 +395,7 @@ public:
 
 class assertion_error : public exception {
 public:
-    assertion_error(const std::string& what);
+    assertion_error(const std::string& what) : exception(""), m_message(what) {}
     std::string m_message;
 };
 

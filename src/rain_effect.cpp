@@ -2,10 +2,8 @@
 // analysis/range-46fdf0.md section 3.
 #include "stage.h"
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "car_particles.h"
-#include "car_debris.h"
 // The classes from here on are outside the precompiled part: their inline and implicit members stand behind the first
 // function that needs them, as in the original (0x472c90, 0x4732a0), not behind the ctype guard.
 #pragma hdrstop
@@ -185,13 +183,6 @@ void RainEffect::InitDrops()
 // Scales v to unit length.
 // RainEffect::Update's tangent; through the reference the y and z products are the
 // original's `fld e.y; fmul st,st(1)` / `fxch st(1); fmul st,st(1)` (inline: `fld st(0); fmul e.y`).
-static inline void Normalize(Vec3& v)
-{
-    float inv = 1.0f / v.Length();
-    v.x *= inv;
-    v.y *= inv;
-    v.z *= inv;
-}
 
 // The projection is set through the shared inline of include/rallytrophy.h: the
 // original stores the three float parameters to homes ([ebp-0x28], dead dt and camera parameter slots) and pushes them
@@ -200,7 +191,7 @@ static inline void Normalize(Vec3& v)
 // FUNCTION: RALLYTROPHY 0x473470
 // Draws the falling rain streaks around the camera and the splashes on the track triangles near it.
 // b is the Stage, passed as an int.
-// The whole function uses the one vocabulary of Vec3 (=, +=, -=, *=, Dot), SetZero for all zeroed vectors and the real SceneTransform,
+// The whole function uses the one vocabulary of Vec3 (=, +=, -=, *=, Dot), Clear for all zeroed vectors and the real SceneTransform,
 // and moves the box corners by Vec3(20, 20, 20). `A *= size` is a member (include/vec3.h) and not a free Scale(Vec3&, float):
 // a member's `this` is typed as the address of the first float (4 bytes), a Vec3& argument as that of the whole object (12);
 // c2 0x1070cff9 folds `address + 4` into a field symbol in its first round only below that size, so Scale numbers A.y .. B.z
@@ -227,14 +218,14 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
         float scale = camera->frameTime;
         wind *= 0.05f / scale;
     } else {
-        wind.SetZero();
+        wind.Clear();
     }
     wind += velocity * 0.05f;
     Vec3 qa, qb, qc, qd;
     qa = wind;
     qb = wind;
-    qc.SetZero();
-    qd.SetZero();
+    qc.Clear();
+    qd.Clear();
     Vec3 right;
     X87Cross(&right.x, &camera->Up().x, &camera->Forward().x);
     float w = streakWidth;
@@ -326,7 +317,7 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
             Vec3 e, axis;
             e = tri->v[1]->position;
             e -= tri->v[0]->position;
-            Normalize(e);
+            e.Normalize();
             X87Cross(&axis.x, &tri->n.x, &e.x);
             float u = (float)(rand() & 0x3ff) * (1.0f / 1024.0f);
             float f1 = 1.0f - u;

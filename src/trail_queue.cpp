@@ -3,9 +3,7 @@
 #include <string>
 #include <vector>
 #include <windows.h>
-#include "stage_sign.h"
 #include "race.h"
-#include "net_session.h"                 // before rallytrophy.h, for the Game
 #include "rallytrophy.h"
 // The Game class and its remaining prerequisite headers.
 #include "menu_screen.h"
@@ -20,22 +18,12 @@
 #include "track_select_menu.h"
 #include "car.h"
 #include "game.h"
-#include "scene_object.h"
-#include "hud_layout.h"
 #include "trail_queue.h"
+#include "float_to_int.h"
 
 float g_paceNoteGap = 16.0f;  // 0x4f2ffc
 
 
-static inline int TrailFloatToInt(float value)
-{
-    int result;
-    __asm {
-        fld value
-        fistp result
-    }
-    return result;
-}
 // FUNCTION: RALLYTROPHY 0x40b0c0
 // SYMBOL: ??DScenePoint@@QBE?AU0@M@Z
 // SYMBOL: ??DVec3@@QBE?AV0@M@Z
@@ -165,7 +153,7 @@ void TrailQueue::Draw(int now)
                     // The original divides (the constant has its own place in .rdata, 0x4e13b0: VC6 names an unrounded reciprocal differently).
                     float scaled = (float)age / 500.0f; // original: (age * 0.002) * 255, VC6 regroups the one-liner
                     scaled = scaled * 255.0f;
-                    int a = TrailFloatToInt(scaled);
+                    int a = FloatToInt(scaled);
                     BYTE alpha = (BYTE)a;
                     color[k].a = alpha;
                     total += alpha;
@@ -174,7 +162,7 @@ void TrailQueue::Draw(int now)
                 {
                     float scaled = (float)(age - 0x1194) / 500.0f;
                     scaled = scaled * 255.0f;
-                    int delta = TrailFloatToInt(scaled);
+                    int delta = FloatToInt(scaled);
                     color[k].a = (BYTE)(0xff - delta);
                     total += 0x1fe - (BYTE)(0xff - delta);
                 }

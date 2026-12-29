@@ -6,10 +6,7 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
-#include "model_triangle_cache.h"
-#include "loading_screen.h"
 #include "bitmap_ops.h"
-#include "x87_xform.h"
 
 // FUNCTION: RALLYTROPHY 0x4a7fd0
 // SYMBOL: ??0Texture@@QAE@PBD@Z

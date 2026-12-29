@@ -6,7 +6,6 @@
 #include "rallytrophy.h"
 #include "text_colors.h"
 #include "menu_screen.h"
-#include "hud_prims.h"
 #include "race_options_menu.h"
 #include <math.h>
 #include <stdlib.h>

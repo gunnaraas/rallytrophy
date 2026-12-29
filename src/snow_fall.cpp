@@ -9,6 +9,8 @@
 #include "texture_cache.h"
 #include <math.h>
 #include <stdlib.h>
+#include "x87_cross.h"
+#include "quad_vertex.h"
 
 // The known numbers of the snow by name.
 enum SnowNumbers {
@@ -22,47 +24,17 @@ enum SnowNumbers {
 
 // Macros, not `static const float` objects: InitParticles 0x475030 needs plain literals (see there).
 #define kFixedScale 3.9999390f       // 0x4e2008: 16383 * this = 65535
-#define kInvFixed (1.0f / 65535.0f)    // 0x4e2010 (0x37800080, not 1/65536)
 #define kMaxFixed 65535.0f           // 0x4e2040
 #define kTwoPiOver1024 0.0061359233f // 0x4e2044
 #define kOnePointFive 1.5f
 #define kZeroPointSeven 0.7f
-#define kHalf 0.5f
 #define kPointTwo 0.2f
 
 
-// One vertex of a flake's quad, as SetDropVertex of the rain classes.
-static inline void SetSnowVertex(SceneVertex* vertex, float u, float v)
-{
-    vertex->color = 0xffffffff;
-    vertex->normal.Set(0, 0, 0);
-    vertex->u = u;
-    vertex->v = v;
-    vertex->u2 = 0;
-    vertex->v2 = 0;
-}
-
-// Vertex setup of the snow quads: 4 vertices per flake, white, zero normal, UVs 0/0.5.
-static inline void FillSnowVerts(SceneVertex* v, int n)
-{
-    for (int j = 0; j < n; j++) {
-        SetSnowVertex(v, 0, 0);
-        v++;
-        SetSnowVertex(v, 0.5f, 0);
-        v++;
-        SetSnowVertex(v, 0.5f, 0.5f);
-        v++;
-        SetSnowVertex(v, 0, 0.5f);
-        v++;
-    }
-}
-
 // FUNCTION: RALLYTROPHY 0x474c50
-// The vertex loop is the inline FillSnowVerts(mesh->vertices, n).
 // History: analysis/history/snow_fall.md
-// The reload tie (ebp / ebx) after the loop depends on the declaration count modulo 64: exact from 3 declarations fewer
-// to 18 more than now, 2 instructions off elsewhere. If it flips, the same loop written in the constructor is exact at
-// +5 to +26.
+// The reload tie (ebp / ebx) after the vertex loop depends on the declaration count modulo 64: 2 instructions off at 5 to 8
+// declarations more than now, exact elsewhere.
 SnowFall::SnowFall(TextureCacheState* loader, int count_)
 {
     if (g_detail.effects == 2) {
@@ -106,7 +78,17 @@ SnowFall::SnowFall(TextureCacheState* loader, int count_)
         *idx++ = b + 2;
         *idx++ = b + 3;
     }
-    FillSnowVerts(mesh->vertices, n);
+    SceneVertex* v = mesh->vertices;
+    for (int j = 0; j < n; j++) {
+        SetQuadVertex(v, 0, 0);
+        v++;
+        SetQuadVertex(v, 0.5f, 0);
+        v++;
+        SetQuadVertex(v, 0.5f, 0.5f);
+        v++;
+        SetQuadVertex(v, 0, 0.5f);
+        v++;
+    }
     flakes = (SnowFlake*)operator new(n * 32);
     threshold = 1.0f;
     size = 0.05f;
@@ -157,34 +139,6 @@ void SnowFall::InitParticles()
     }
 }
 
-// out = a x b, a hand-written x87 block in the original (operands in stack slots)
-// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
-#define CROSS() \
-    __asm mov ecx, ca \
-    __asm mov edx, cb \
-    __asm mov eax, cresult \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx] \
-    __asm fxch st(2) \
-    __asm fsubp st(5), st \
-    __asm fsubp st(3), st \
-    __asm fsubp st(1), st \
-    __asm fxch st(2) \
-    __asm fstp dword ptr [eax] \
-    __asm fstp dword ptr [eax+4] \
-    __asm fstp dword ptr [eax+8]
-
-static inline void CpV(Vec3& d, const Vec3& s){ d.x=s.x; d.y=s.y; d.z=s.z; }
 /* FUNCTION: RALLYTROPHY 0x4751b0 */
 // Moves the flakes in a wrapping 16-bit box around the camera and draws those in front of it. a and b are not used.
 // Levers: rel declared before fx (x first, y/z after), camera position ints assigned after decls, SetPerspective's arguments via plain locals.
@@ -193,7 +147,6 @@ void SnowFall::Update(RenderDevice* device, Camera* camera, int a, int b, float 
     if (g_detail.effects == 0) {
         return;
     }
-    Vec3* cresult;
     int* cpi = (int*)&camera->position;
     int c0, c1, c2;
     SceneTransform world;
@@ -208,10 +161,7 @@ void SnowFall::Update(RenderDevice* device, Camera* camera, int a, int b, float 
     // Declared qa, qb, qc, qd: the original's unwind states 2 / 3 sit at the qb / qc slots.
     Vec3 qa, qb, qc, qd;
     Vec3 right;
-    Vec3* cb = &camera->Forward();
-    Vec3* ca = &camera->Up();
-    cresult = &right;
-    CROSS();
+    X87Cross(&right.x, &camera->Up().x, &camera->Forward().x);
     float s = size;
     qa = (camera->Up() * s) * 0.5f;
     qb = (camera->Up() * s) * 0.5f;
@@ -255,19 +205,19 @@ void SnowFall::Update(RenderDevice* device, Camera* camera, int a, int b, float 
             float v0 = p->v;
             float u1 = u0 + 0.5f;
             float v1 = v0 + 0.5f;
-            CpV(v->position, rel + qa);
+            v->position = rel + qa;
             v->u = u0;
             v->v = v0;
             v++;
-            CpV(v->position, rel + qb);
+            v->position = rel + qb;
             v->u = u1;
             v->v = v0;
             v++;
-            CpV(v->position, rel + qc);
+            v->position = rel + qc;
             v->u = u1;
             v->v = v1;
             v++;
-            CpV(v->position, rel + qd);
+            v->position = rel + qd;
             v->u = u0;
             v->v = v1;
             v++;

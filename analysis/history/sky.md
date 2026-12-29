@@ -145,3 +145,10 @@ by plain stores and SkyLayer::SetParam (tagged in include/sky.h: one user). Left
 ## 2026-12-28 (second pass, nothing replaced)
 
 Update 0x475eb0: cosf / sinf with constructors for A and B, both extents in a Vec2, or written out in the products: 10 to 250 lines.
+
+## 2026-12-28 (third pass)
+
+SkyLayer: the parameters have the names of the ini keys (RingNNSizeSharpness, RingNNScaleLocRot), and one accessor `float& Param(int)` serves AddLayer and Update instead of the
+setter SetParam. AddLayer 0x475b20, cause: only a store through an address that comes out of an inline function (`Param(i) = x`, or operator[]) makes the compiler read layerCount again.
+213 bytes instead of 219: plain params[i], five float members, a Vec2 and a Vec3 by field or with Set, a local index, a pointer to the layer, one setter for all five. `Vec2(..)` and `Vec3(..)` assigned: 231.
+An accessor that returns the array (`Params()[i]`) or operator float*: 219 bytes, 35 differ.

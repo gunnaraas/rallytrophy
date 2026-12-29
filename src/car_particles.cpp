@@ -4,7 +4,6 @@
 // scope here.
 #include "x87_xform.h"
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "car_particles.h"
 #include "wheel.h"           // Wheel (the spawners' s_wheel)
@@ -116,50 +115,6 @@ void CarParticles::SetColor(const Vec3* rgb)
     color.a = 255;
 }
 
-// local point -> world: point * rotation (rows at matrix) + trans, a hand-written x87 block in the original
-// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
-#define TRANSFORM_POINT() \
-    __asm mov ecx, point \
-    __asm mov edx, matrix \
-    __asm mov eax, result \
-    __asm mov ebx, trans \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+16] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+20] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+24] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+32] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+36] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+40] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [ebx] \
-    __asm fxch st(1) \
-    __asm fadd dword ptr [ebx+4] \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [ebx+8] \
-    __asm fxch st(1) \
-    __asm fstp dword ptr [eax] \
-    __asm fstp dword ptr [eax+8] \
-    __asm fstp dword ptr [eax+4]
-
 // Body-relative vectors: right axis (0x20), forward axis (0x40), velocity (0x1cc).
 #define BODY_RIGHT (s_body->local.Row(0))
 #define BODY_FORWARD (s_body->local.Row(2))
@@ -169,50 +124,6 @@ void CarParticles::SetColor(const Vec3* rgb)
 // the guarded function statics below (1 / (hi - lo)) rely on.
 // RAND_SCALE (1.0f / 32767.0f, 0x4e22b4) is kInv32767: one static serves both.
 // kInv32767 (0x4e22b4) serves all random numbers of this file; the literal 0x4e23a4 is the division by 35 in three cores.
-// Same block as X87XformT (include/x87_xform.h); kept only for SpawnCoreC, where the helper call schedules differently.
-// Transforms the vector in ECX-load order by the 3x3 rows at ptr EDX and adds the vector at EBX.
-// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
-#define BODY_TRANSFORM() \
-    __asm mov ecx, in \
-    __asm mov edx, mat \
-    __asm mov eax, out \
-    __asm mov ebx, trans \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+16] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+20] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+24] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+32] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+36] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+40] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [ebx] \
-    __asm fxch st(1) \
-    __asm fadd dword ptr [ebx+4] \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [ebx+8] \
-    __asm fxch st(1) \
-    __asm fstp dword ptr [eax] \
-    __asm fstp dword ptr [eax+8] \
-    __asm fstp dword ptr [eax+4]
 
 
 
@@ -710,14 +621,9 @@ Particle* CarParticles::SpawnCoreC(float rate)
     Particle* p = g_particlePool.head;
     g_particlePool.head = p->next;
     Vec3 local = s_wheel->position;
-    float h = s_wheel->tireRadius;
-    local.y -= h;
+    local.y -= s_wheel->TireRadius();
     local.x += 0.05f - (rand() & 0xff) * 0.000390625f;
-    const float* trans = &s_body->position.x;
-    const float* mat = s_body->local.m;
-    const float* in = (const float*)&local;
-    float* out = (float*)&p->position;
-    BODY_TRANSFORM(); // the X87XformT helper builds 4 bytes off here; A and B use the helper
+    X87XformT(&p->position.x, &local.x, s_body->local.m, &s_body->position.x);
     Vec3 vv = BODY_VELOCITY * ((rand() * kInv32767) * 0.25f + 0.7f);
     vv += s_body->PointVel(p->position);
     p->velocity.x = vv.x;
@@ -822,11 +728,7 @@ Particle* CarParticles::SpawnCoreD(float rate)
     Vec3 local = s_wheel->position;
     local.y -= s_wheel->TireRadius();
     local.x += 0.05f - (float)(rand() & 0xff) * 3.9062500582e-4f;
-    const Vec3* trans = &s_body->position;
-    const float* matrix = s_body->local.m;
-    const Vec3* point = &local;
-    Vec3* result = &p->position;
-    TRANSFORM_POINT();
+    X87XformT(&p->position.x, &local.x, s_body->local.m, &s_body->position.x);
     float r1 = (float)rand() * kInv32767;
     float r2 = (float)rand() * kInv32767;
     float r3 = (float)rand() * kInv32767;
@@ -859,7 +761,7 @@ Particle* CarParticles::SpawnCoreD(float rate)
             lat = s_wheel->LatSlipVelocity() * r3 * 0.15f;
         }
     }
-    p->velocity += s_body->Right() * lat;
+    p->velocity += s_body->local.Row(0) * lat;
     p->velocity.y = (fabsf(s_wheel->latSlipVelocity) * 0.05f + f * 1.5f) * r4 + p->velocity.y + 2.0f;
     float j1 = (float)((rand() & 0x3fff) - 0x1fff) * (1.0f / 20480.0f);
     float j2 = (float)((rand() & 0x3fff) - 0x1fff) * (1.0f / 20480.0f);
@@ -941,11 +843,7 @@ Particle* CarParticles::SpawnCoreE(float rate)
     Vec3 local = s_wheel->position;
     local.y -= s_wheel->TireRadius();
     local.x += 0.05f - (float)(rand() & 0xff) * 3.9062500582e-4f;
-    const Vec3* trans = &s_body->position;
-    const float* matrix = s_body->local.m;
-    const Vec3* point = &local;
-    Vec3* result = &p->position;
-    TRANSFORM_POINT();
+    X87XformT(&p->position.x, &local.x, s_body->local.m, &s_body->position.x);
     Vec3 vel0 = s_body->vel * ((float)rand() * kInv32767 * 0.25f + 0.7f);
     vel0 += s_body->PointVel(p->position);
     p->velocity.x = vel0.x;
@@ -973,7 +871,7 @@ Particle* CarParticles::SpawnCoreE(float rate)
         }
         lat = f + lat;
     }
-    p->velocity += s_body->Right() * lat;
+    p->velocity += s_body->local.Row(0) * lat;
     p->velocity.y = (fabsf(s_wheel->latSlipVelocity) * 0.2f + f * 4.0f) * r4 + p->velocity.y + 3.0f;
     float j1 = (float)((rand() & 0x3fff) - 0x1fff) * (1.0f / 32768.0f);
     float j2 = (float)((rand() & 0x3fff) - 0x1fff) * (1.0f / 32768.0f);

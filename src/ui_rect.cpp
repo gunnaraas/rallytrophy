@@ -1,6 +1,5 @@
 // Shared HUD geometry helpers (0x439080-0x43916f).
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "menu_screen.h"
 #include "hud_pair.h"

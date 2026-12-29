@@ -4,7 +4,6 @@
 #define LIST_DESTRUCTOR_KEEPS_NEXT       // include/list.h: for ~Car
 #include "stage.h"
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "car.h"
 #include "model_file.h"             // ModelFile
@@ -19,8 +18,8 @@
 #include "parallel_shadow.h"
 #include <math.h>
 #include <stdlib.h>
-#include "debug_log.h"
 #include "config_type.h"
+#include "debug_log.h"
 #include <string.h>
 #include <stdlib.h>
 #include <string.h>
@@ -101,7 +100,6 @@ static inline void SetDriven(Wheel& w) { w.driven = 1; }
 // The material slot of a lamp and its unlit texture.
 static inline void SetLampSprite(LightRec& l, Sprite* s) { l.target = &s->texture; l.intact = s->texture; }
 static inline void SetLampSprite(CarWindow& l, Sprite* s) { l.target = &s->texture; l.intact = s->texture; }
-static inline void SetZero(Vec3& v) { v.x = v.y = v.z = 0; }
 static inline void SetInertia(Wheel& w, float inertia) { w.inertia = inertia; w.invInertia = 1.0f / inertia; }
 static inline void SetEffect(Sprite* m, int v) { m->effect = v; }
 // The helper and its name are inferred from the inline budget, not read from the original.
@@ -466,11 +464,11 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
     spring[3].SetBumper(rearBumperLength, rearBumperConst);
     spring[2].SetBumper(rearBumperLength, rearBumperConst);
     char driverDir[22] = "data/drivers/driver1/";
-    SetZero(driverBodyPosition);
-    SetZero(driverHeadPosition);
+    driverBodyPosition.Clear();
+    driverHeadPosition.Clear();
     driverDir[19] = (char)(driverType + '0');
-    SetZero(coDriverBodyPosition);
-    SetZero(coDriverHeadPosition);
+    coDriverBodyPosition.Clear();
+    coDriverHeadPosition.Clear();
     if (row->hasInterior || (flags & 1)) {
         LoadDriver(driverDir);
         if (row->hasInterior) {
@@ -1064,33 +1062,11 @@ unsigned int g_tiresIniChecksums[22] = {   // 0x4fb1e4, car models 1..22
     0x57b0, 0x57b0, 0x6d5d, 0x6d5d, 0x1a7b, 0x1a7b,
 };
 
-inline void Copy2(Vec2& dst, const Vec2& c)
-{
-    dst.x = c.x;
-    dst.y = c.y;
-}
-
-inline void Copy3(Vec3& dst, const Vec3& c)
-{
-    dst = c;
-}
-
-inline void Copy3(RawVec3& dst, const Vec3& c)
-{
-    dst.x = c.x;
-    dst.y = c.y;
-    dst.z = c.z;
-}
-
 inline void Copy2(float* dst, const Vec2& c)
 {
     dst[0] = c.x;
     dst[1] = c.y;
 }
-
-#define COPY2(dst, src) Copy2(dst, src)
-#define COPY3(dst, src) Copy3(dst, src)
-
 
 // A literal: 0x4e1e84 lies among the literals of this file.
 #define DEG_TO_RAD 0.017453292f
@@ -1129,7 +1105,7 @@ static inline void HingeAxes(Vec3& a, Vec3& b, float angle)
 // FUNCTION: RALLYTROPHY 0x462350
 // Reads car.ini into the members of the car. Angles are converted to radians, the values with five settings are spread by MID5 / PROD5.
 // Throws std::runtime_error if a variable is missing; Config::Load compares the checksum.
-// HingeAxes uses math.h cosf/sinf. COPY3 / COPY2 are inline Copy3 / Copy2 calls.
+// HingeAxes uses math.h cosf/sinf.
 // History: analysis/history/car.md
 void Car::LoadCarIni(const char* path, unsigned int checksum)
 {
@@ -1140,11 +1116,11 @@ void Car::LoadCarIni(const char* path, unsigned int checksum)
     }
     Vec3 t3;
     Vec2 t2;
-    COPY2(&damageSpeedMin, config.GetVector2("DamageSpeedRange"));
-    COPY2(dashPos, config.GetVector2("OverlayMeterLocation"));
-    COPY2(overlaySpeedLocation, config.GetVector2("OverlaySpeedLocation"));
-    COPY2(overlayRpmLocation, config.GetVector2("OverlayRpmLocation"));
-    COPY2(overlayGearLocation, config.GetVector2("OverlayGearLocation"));
+    Copy2(&damageSpeedMin, config.GetVector2("DamageSpeedRange"));
+    CopyVector(dashPos, config.GetVector2("OverlayMeterLocation"));
+    Copy2(overlaySpeedLocation, config.GetVector2("OverlaySpeedLocation"));
+    Copy2(overlayRpmLocation, config.GetVector2("OverlayRpmLocation"));
+    Copy2(overlayGearLocation, config.GetVector2("OverlayGearLocation"));
     t3 = config.GetVector3("OverlaySpeedSize");
     overlaySpeedSize.x = t3.x;
     overlaySpeedSize.y = t3.y;
@@ -1158,13 +1134,13 @@ void Car::LoadCarIni(const char* path, unsigned int checksum)
     interiorRpmMax = config.GetFloat("InteriorRpmMax");
     interiorSpeedMax = config.GetFloat("InteriorSpeedMax");
     driverType = config.GetInt("DriverType");
-    COPY3(interiorLoc, config.GetVector3("InteriorLoc"));
-    COPY3(bumperLoc, config.GetVector3("BumperLoc"));
-    COPY3(hoodLoc, config.GetVector3("HoodLoc"));
-    COPY3(driverLoc, config.GetVector3("DriverLoc"));
-    COPY3(coDriverLoc, config.GetVector3("CoDriverLoc"));
+    interiorLoc = config.GetVector3("InteriorLoc");
+    bumperLoc = config.GetVector3("BumperLoc");
+    hoodLoc = config.GetVector3("HoodLoc");
+    driverLoc = config.GetVector3("DriverLoc");
+    coDriverLoc = config.GetVector3("CoDriverLoc");
     steeringShake.x = config.GetFloat("WheelDisplacement");
-    COPY2(&steeringShake.y, config.GetVector2("WheelAligningTorqueLimits"));
+    Copy2(&steeringShake.y, config.GetVector2("WheelAligningTorqueLimits"));
     reflectivity = config.GetFloat("Reflection");
     opacityBias = config.GetFloat("OpacityBias");
     ffFrictionNominalLoad = config.GetFloat("FFFrictionNominalLoad");
@@ -1172,18 +1148,18 @@ void Car::LoadCarIni(const char* path, unsigned int checksum)
     ffCenteringNominalLoad = config.GetFloat("FFCenteringNominalLoad");
     ffCenteringOffset = config.GetFloat("FFCenteringOffset");
     bodyMass = config.GetFloat("Mass");
-    COPY3(momentOfInertia, config.GetVector3("MomentOfInertia"));
+    momentOfInertia = config.GetVector3("MomentOfInertia");
     (Vec3&)momentOfInertia *= bodyMass;
-    COPY3(centerOfMass, config.GetVector3("CenterOfMass"));
-    COPY3(aero, config.GetVector3("AeroDrag"));
-    COPY3(aeroDragLoc, config.GetVector3("AeroDragLoc"));
-    COPY2(t2, config.GetVector2("Damping"));
+    centerOfMass = config.GetVector3("CenterOfMass");
+    aero = config.GetVector3("AeroDrag");
+    aeroDragLoc = config.GetVector3("AeroDragLoc");
+    CopyVector(t2, config.GetVector2("Damping"));
     linearDamping = t2.x;
     angularDamping = t2.y;
-    COPY3(downForceCenter, config.GetVector3("CenterOfDownForce"));
+    downForceCenter = config.GetVector3("CenterOfDownForce");
     downForceConst = config.GetFloat("DownForceConst");
-    COPY3(driveLightPos, config.GetVector3("DriveLightLocation"));
-    COPY3(driveLightColor, config.GetVector3("DriveLightColor"));
+    driveLightPos = config.GetVector3("DriveLightLocation");
+    driveLightColor = config.GetVector3("DriveLightColor");
     driveLightAngle = config.GetFloat("DriveLightAngle");
     flare[0].radius = config.GetFloat("FrontFlareRadius");
     flare[0].exponent = config.GetFloat("FrontFlareSharpness");
@@ -1202,7 +1178,7 @@ void Car::LoadCarIni(const char* path, unsigned int checksum)
     steeringSpeeds[1] = steer.y;
     steeringLimit = config.GetFloat("SteeringLimit");
     steeringReduction = config.GetFloat("SteeringReduction");
-    COPY3(brakeBalance, config.GetVector3("BrakeBalance"));
+    brakeBalance = config.GetVector3("BrakeBalance");
     brakeTorque = config.GetFloat("BrakeTorque");
     handBrakeTorque = config.GetFloat("HandBrakeTorque");
     tireWidth = config.GetFloat("TireWidth");
@@ -1218,15 +1194,15 @@ void Car::LoadCarIni(const char* path, unsigned int checksum)
     frontSuspMax = config.GetFloat("FrontSuspensionMaxLength");
     frontBumperLength = config.GetFloat("FrontBumperLength");
     frontBumperConst = config.GetFloat("FrontBumperConst");
-    COPY3(t3, config.GetVector3("FrontRollBarStiffness"));
+    t3 = config.GetVector3("FrontRollBarStiffness");
     PROD5(frontRollBar, t3);
-    COPY3(t3, config.GetVector3("FrontSuspensionRestLength"));
+    t3 = config.GetVector3("FrontSuspensionRestLength");
     MID5(frontRest, t3);
-    COPY3(t3, config.GetVector3("FrontSuspensionConst"));
+    t3 = config.GetVector3("FrontSuspensionConst");
     PROD5(frontConst, t3);
-    COPY3(t3, config.GetVector3("FrontBumpDamp"));
+    t3 = config.GetVector3("FrontBumpDamp");
     PROD5(frontBump, t3);
-    COPY3(t3, config.GetVector3("FrontReboundDamp"));
+    t3 = config.GetVector3("FrontReboundDamp");
     PROD5(frontRebound, t3);
     solidRearAxle = config.GetInt("SolidRearAxle");
     rearTireMomentOfInertia = config.GetFloat("RearTireMomentOfInertia");
@@ -1234,15 +1210,15 @@ void Car::LoadCarIni(const char* path, unsigned int checksum)
     rearSuspMax = config.GetFloat("RearSuspensionMaxLength");
     rearBumperLength = config.GetFloat("RearBumperLength");
     rearBumperConst = config.GetFloat("RearBumperConst");
-    COPY3(t3, config.GetVector3("RearRollBarStiffness"));
+    t3 = config.GetVector3("RearRollBarStiffness");
     PROD5(rearRollBar, t3);
-    COPY3(t3, config.GetVector3("RearSuspensionRestLength"));
+    t3 = config.GetVector3("RearSuspensionRestLength");
     MID5(rearRest, t3);
-    COPY3(t3, config.GetVector3("RearSuspensionConst"));
+    t3 = config.GetVector3("RearSuspensionConst");
     PROD5(rearConst, t3);
-    COPY3(t3, config.GetVector3("RearBumpDamp"));
+    t3 = config.GetVector3("RearBumpDamp");
     PROD5(rearBump, t3);
-    COPY3(t3, config.GetVector3("RearReboundDamp"));
+    t3 = config.GetVector3("RearReboundDamp");
     PROD5(rearRebound, t3);
     frontTraction = config.GetInt("FrontTraction");
     rearTraction = config.GetInt("RearTraction");
@@ -1276,11 +1252,11 @@ void Car::LoadCarIni(const char* path, unsigned int checksum)
     trunkMaxAngle = config.GetFloat("TrunkMaxAngle") * DEG_TO_RAD;
     wiperAnimSpeed = config.GetFloat("WiperAnimSpeed");
     numWipers = config.GetInt("NumWipers");
-    COPY2(wiperRadius, config.GetVector2("WiperRadius"));
-    COPY2(wiper1Angle, config.GetVector2("Wiper1Angle"));
-    COPY2(wiper2Angle, config.GetVector2("Wiper2Angle"));
-    COPY3(wiper1Pivot, config.GetVector3("Wiper1Pivot"));
-    COPY3(wiper2Pivot, config.GetVector3("Wiper2Pivot"));
+    Copy2(wiperRadius, config.GetVector2("WiperRadius"));
+    Copy2(wiper1Angle, config.GetVector2("Wiper1Angle"));
+    Copy2(wiper2Angle, config.GetVector2("Wiper2Angle"));
+    wiper1Pivot = config.GetVector3("Wiper1Pivot");
+    wiper2Pivot = config.GetVector3("Wiper2Pivot");
     float* w = wiper1Angle;
     // The wiper angles read 0x4e1e80, neither kDegToRad's 0x4e1e84 nor the literal 0x4e1b54: a division gives a constant of its own (a guess).
     // `* 3.1415927f / 180.0f` gives such a third constant too, but then 174 bytes differ here (not solved).

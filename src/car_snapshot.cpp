@@ -2,8 +2,6 @@
 // Map: analysis/range-46a8a0.md section 3.
 #include "car.h"
 #include "race.h"
-#include "net_session.h"
-#include "rallytrophy.h"
 #include "car_snapshot.h"
 #include <stddef.h>
 #include "debug_log.h"

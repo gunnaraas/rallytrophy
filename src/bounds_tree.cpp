@@ -2,13 +2,9 @@
 #include <string>
 #include <stdlib.h>
 #include <math.h>
-#include "rallytrophy.h"
 #include "race.h"
 #include "tri_collector.h"
-#include "scene_object.h"
 #include "col_model.h"
-#include "animal_trace.h"
-#include "x87_cross.h"
 // Collision triangle tree (BoundsNode, 0x4182e0..0x418430, and BoundsTree, 0x418570..0x4186e0).
 int g_minSplitTriangles = 5;  // 0x4f6048: a node with fewer triangles is not split
 

@@ -1,10 +1,7 @@
 // WindowRain (0x4766d0-0x47736f, vtable 0x4e206c). Map: analysis/range-4741a0.md section 2.6.
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "car_particles.h"
-#include "tex_scroller.h"
-#include "car_tyre_smoke.h"
 #include "window_rain.h"
 #include <math.h>
 #include <stdlib.h>

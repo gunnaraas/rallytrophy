@@ -1,7 +1,6 @@
 // Highscore tables (0x48fe20-0x49094f): class RecordTable, embedded in the game object at +0x5c30.
 // Records are ScoreRecord (0x60 bytes); a list holds the ten best of one car (0 all cars, 1..22 the car model).
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include <string.h>
 #include <windows.h>

@@ -1,7 +1,6 @@
 // CarLight (0x46e880-0x46eebf): glow sprites of the car lights and their static quad.
 // Map: analysis/range-46d830.md section 5.
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "car_particles.h"
 #include "car_light.h"

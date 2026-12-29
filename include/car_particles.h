@@ -27,12 +27,6 @@ struct Particle {
     Particle* next;                    // 0x40
 };
 
-// A float compared as an integer (the original orders non-negative floats by their bit patterns).
-inline bool FloatBelow(const float& a, const float& b)
-{
-    return *(const int*)&a < *(const int*)&b;
-}
-
 // The free list of particles (global at 0x56ae90, ctor 0x478870, dtor 0x4788c0).
 class ParticlePool {
 public:

@@ -2,7 +2,6 @@
 // stub. Map: analysis/range-437ea0.md.
 #include <string>
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "text_colors.h"
 #include "hud_pair.h"

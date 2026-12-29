@@ -1,8 +1,6 @@
 // TexScroller (0x4764c0-0x47669f, vtable 0x4e2050): moves the two texture layers of a mesh along v. Map: analysis/range-4741a0.md.
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
-#include "car_particles.h"
 #include "tex_scroller.h"
 #include <math.h>
 #include <stdlib.h>

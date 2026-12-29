@@ -1,8 +1,6 @@
 // Module 0x4a1730-0x4a175f: a source file whose only code in this
 // range is the compiler-generated static initialiser pair of the STL headers it
 // includes; its functions (if any) are not identified yet.
-#include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 
 // FUNCTION: RALLYTROPHY 0x4a1730
@@ -19,4 +17,3 @@
 #pragma hdrstop
 // Only the second table. Its data starts at a multiple of 8 with a word that needs 4, so an object starts here (0x501138), and
 // the tables of editor_note_icons.h in front of it belong to an earlier one of these units (src/unk_4a1700.cpp).
-#include "editor_stage_icons.h"

@@ -20,10 +20,8 @@
 #include "replay_menu.h"
 #include "track_select_menu.h"
 #include "car.h"
-#include "hud_prims.h"
 #include "game.h"
 
-#include "hud_prims.h"
 #include "hud_pair.h"
 #include "hit_rects.h"
 #include "config_type.h"

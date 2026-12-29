@@ -221,3 +221,9 @@ Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the 
 ## 2026-12-28 (fakematch tags replaced)
 
 Stage::Reset 0x417430: `animalPosition.Clear()` (Vec3::Clear) instead of a file-local Clear(Vec3&).
+
+## 2026-12-28 (PropPoint, traced, nothing replaced)
+
+vector<AnimalPath>::insert 0x417ee0: fill and copy_backward have 8 and 10 nodes left for AnimalPath's two point copies, and Vec3::operator= has 57. It is expanded only as __forceinline or with at most 40 nodes. As
+__forceinline in Vec3 itself PropPoint is not needed, but eight functions break (Car::Car, UploadVertices, ReadBlock, ReadMeshChunk, ReadBatch, ReadBatchSmall, Stage::Stage, LoadConfig), so the original's is a plain
+inline member. AnimalPath with its own operator=, constructor or destructor: no change; nine stores by field: 754 bytes instead of 818.

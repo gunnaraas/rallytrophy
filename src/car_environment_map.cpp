@@ -3,59 +3,13 @@
 #include "car.h"
 #include "stage.h"
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
-#include "car_mirror.h"
-#include "car_environment_map.h"
+#include "x87_xform.h"
 
 void EmptyFunction();          // the folded empty function 0x48e660
 
 // The draw context of the six-face render, a file-scope static with an empty destructor.
 static DrawContext s_context;       // 0x508dc8
-
-// Transforms *in by the 3x3 rows at *mat and adds *trans into *out (inline matrix multiply).
-// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
-#define ENV_TRANSFORM() \
-    __asm mov ecx, in \
-    __asm mov edx, mat \
-    __asm mov eax, out \
-    __asm mov ebx, trans \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+16] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+20] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+24] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+32] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+36] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+40] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [ebx] \
-    __asm fxch st(1) \
-    __asm fadd dword ptr [ebx+4] \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [ebx+8] \
-    __asm fxch st(1) \
-    __asm fstp dword ptr [eax] \
-    __asm fstp dword ptr [eax+8] \
-    __asm fstp dword ptr [eax+4]
 
 // Compiler-generated pieces of the DrawContext static (init-table wrapper, constructor thunk, atexit
 // registration, destructor thunk). Symbols: objdump -t.
@@ -94,12 +48,8 @@ void Car::DrawEnvironmentMap(Camera* view, DrawContext* context)
     Vec3 p;
     p = body->ownBounds.min;
     p += body->ownBounds.max;
-    const float* trans = &body->position.x;
-    const float* mat = body->local.m;
-    const float* in = (const float*)&p;
-    float* out = &lv.position.x;
     p *= 0.5f;
-    ENV_TRANSFORM();
+    X87XformT(&lv.position.x, &p.x, body->local.m, &body->position.x);
     s_context.ClearViews();
     EmptyFunction();
     Stage* stage = this->stage;

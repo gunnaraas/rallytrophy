@@ -2,7 +2,6 @@
 // Map: analysis/range-4649f0.md section 3 (file F4; stub 0x466670).
 #include "car.h"
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "drivetrain.h"
 #include "car_setup.h"

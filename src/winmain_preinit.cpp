@@ -7,7 +7,6 @@
 // and the destructor thunk. The functions are bound to the generated symbols below.
 #include "rallytrophy.h"
 
-#include "scene_object.h"
 #include "hash_map.h"
 #include "race.h"
 #include "car_particles.h"

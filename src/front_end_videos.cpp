@@ -1,8 +1,6 @@
 // Front-end video helpers (0x452530-0x452b1f): the victory video and the per-country videos.
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
-#include "front_end_videos.h"
 // The Game, with the headers it needs first, for Game::PlayVictoryVideo.
 #include "menu_screen.h"
 #include "service_menu.h"

@@ -1,6 +1,5 @@
 // AiPath (module 0x49f910-0x49fedf): the AI racing line of a stage, loaded from "<stage>.ai".
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 
 // FUNCTION: RALLYTROPHY 0x49f910

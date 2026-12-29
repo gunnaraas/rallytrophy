@@ -58,9 +58,14 @@ public:
         return *this;
     }
     void Set(float x_, float y_, float z_) { x = x_; y = y_; z = z_; }
-    // fakematch: 2026-12-28 (iteration 364): one user function, the two arm directions of Car::UpdateVisuals; `*this *= 1.0f / len` as the body makes it 8 bytes short.
-    void Normalize() { float len = Length(); x *= 1.0f / len; y *= 1.0f / len; z *= 1.0f / len; }
-    void SetZero() { x = y = z = 0; }
+    // fakematch: 2026-12-28: the square root is written out: through Length() UpdateVisuals is 12 bytes longer and 2 bytes of RainEffect::Update differ.
+    void Normalize()
+    {
+        float inv = 1.0f / (float)sqrt(x * x + y * y + z * z);
+        x *= inv;
+        y *= inv;
+        z *= inv;
+    }
     float& operator[](int axis) { return (&x)[axis]; } // BoundsNode's min/max are indexed by axis
     float x, y, z;
 };

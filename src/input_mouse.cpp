@@ -16,11 +16,6 @@ HHOOK g_mouseHook;  // 0x57ba08
 
 extern LRESULT CALLBACK MouseHookProc(int code, WPARAM message, LPARAM data);
 
-inline assertion_error::assertion_error(const std::string& what)
-    : exception(""), m_message(what)
-{
-}
-
 // FUNCTION: RALLYTROPHY 0x4b6ac0
 MouseInput::MouseInput()
 {

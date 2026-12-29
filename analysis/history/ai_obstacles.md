@@ -265,3 +265,8 @@ AvoidObstacles 0x4a0420: the plain form (`Vec3 vel(body->vel); vel.y = 0; vel *=
 n *= 1.0f / n.Length(); dotV = n.Dot(vel); dotA = n.Dot(axis);`, and `dotV2 + dotA2 < dotV1 + dotA1`) has the right size and 24 differing lines, with three causes: (1) the order of x and z
 in vel's length (z first in the original), (2) the order of y and z in dir's length, right with 10 to 14 more symbols at the head of the function, (3) dotV2 + dotA2, where dotA2 needs the lower
 symbol number, so it is mentioned first in the original. About 45 natural forms meet neither (1) nor (3).
+
+## 2026-12-28 (ScanObstacles, BuildObstacleCorners, nothing replaced)
+
+BuildObstacleCorners 0x4a1390: `+= src->position`, `+= src->GetPosition()`, with a reference or the element itself in place of `p`: the same 4 bytes (the x term loads p first). By component: 12 to 142.
+ScanObstacles 0x49ffa0: CarBody::GetPosition and GetVelocity in v4 and in the last block, with oc->body or ocb: 57 to 111 lines.

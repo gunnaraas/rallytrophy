@@ -2,7 +2,6 @@
 // module 4; class in include/high_score_menu.h.
 #include <string>
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "text_colors.h"
 #include "menu_screen.h"
@@ -16,14 +15,12 @@
 #include "replay_menu.h"
 #include "track_select_menu.h"
 #include "car.h"
-#include "hud_prims.h"
 #include "high_score_menu.h"
 #include "game.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #include <vector>
-#include "mouse_cursor.h"
 #include "input_state.h"
 #include "debug_log.h"
 

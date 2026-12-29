@@ -2,7 +2,6 @@
 #include <new>
 #include <stdlib.h>
 #include <vector>
-#include "scene_object.h"
 #include "x87_cross.h"
 #include "mesh_model.h"
 #include "model_triangle_cache.h"

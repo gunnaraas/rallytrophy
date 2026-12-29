@@ -5,11 +5,11 @@
 #include "controller_input.h"
 #include "car.h"
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "drivetrain.h"
 #include <math.h>
 #include "debug_log.h"
+#include "float_bits.h"
 
 static const float kThrottleRise = 4.0f;   // 0x004e1bac
 static const float kThrottleFall = 10.0f;   // 0x004e1bb0
@@ -260,9 +260,6 @@ void CarInput::UpdateDemo()
 }
 
 #include "float_to_int.h"
-
-// The bits of a float, for the integer compares of the original (as in trace_ray.cpp and triangle_math.cpp).
-static inline int FloatBits(const float& f) { return *(const int*)&f; }
 
 // The strongest contact of the step.
 // fakematch: 2026-12-28 (iteration 364): the accessor is ours and has one user; with the member read directly Update is 1389 bytes long instead of 1393 (each of the two

@@ -9,10 +9,8 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
-#include "model_triangle_cache.h"
 #include "loading_screen.h"
 #include "bitmap_ops.h"
-#include "x87_xform.h"
 #include <stdlib.h>
 #include "race.h"
 #include "rallytrophy.h"

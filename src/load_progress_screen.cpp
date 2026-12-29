@@ -5,24 +5,15 @@
 #include <stdlib.h>
 #include <string.h>
 #include "rallytrophy.h"
-#include "load_progress_includes.h"
-#include "recorder_includes.h"
 
 #include "vec2.h"
+#include "float_to_int.h"
 extern const char* GetText(int index);   // text by index
 // Defined without initialiser in the original's order: with a precompiled header the compiler lays them out from the last to the first.
 static Vec2 g_loadTextPosition(32.0f, 600.0f);     // loading screen: text position in the 1024x768 design space [0x5070d8]
 
 class Game; // the one definition is include/game.h
 extern Game* g_game;  // 0x56b0c8
-
-static inline int RoundF(float v)
-{
-    int r;
-    __asm { fld v }
-    __asm { fistp r }
-    return r;
-}
 
 // The _$E block is the initialiser of g_loadTextPosition (ctor thunk 0x403230, atexit registration 0x403250, empty destructor 0x403260, wrapper 0x403220).
 char g_loadLevelText[32];  // 0x5070b8: _itoa scratch buffer
@@ -39,10 +30,8 @@ char g_loadLevelText[32];  // 0x5070b8: _itoa scratch buffer
 // FUNCTION: RALLYTROPHY 0x403260
 // SYMBOL: _$E19
 
-#include "loading_replay.h"
 #include "race.h"             // NetRace
 // Game and the headers it needs first: LoadScreen::Draw calls Game::Update 0x432c00.
-#include "net_session.h"
 #include "menu_screen.h"
 #include "service_menu.h"
 #include "race_options_menu.h"
@@ -138,7 +127,7 @@ void LoadScreen::Draw(float t)
     if ((unsigned)(now - lastDraw) >= 0x28 || t >= 1.0f) {
         if ((unsigned)(now - lastSendTime) > 0x96) {
             if (g_race.networkGame) {
-                int v = mode == 0 ? RoundF(t * 50.0f) : RoundF(t * 50.0f) + 0x32;
+                int v = mode == 0 ? FloatToInt(t * 50.0f) : FloatToInt(t * 50.0f) + 0x32;
                 if (v < 0)
                     v = 0;
                 else if (v > 100)

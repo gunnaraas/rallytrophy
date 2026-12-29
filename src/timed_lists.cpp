@@ -3,9 +3,7 @@
 #include <windows.h>
 #include <string>
 #include <vector>
-#include "race.h"
 #include "rallytrophy.h"
-#include "hud_layout.h"
 #include "trail_queue.h"
 #include "stage_cell.h"
 #include "draw_context.h"
