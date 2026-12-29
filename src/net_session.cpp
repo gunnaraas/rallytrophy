@@ -208,7 +208,7 @@ NetSession::NetSession()
     m_networkStart = 0;
     unk18 = 0;
     m_joined = 0;
-    m_connected = 0;
+    m_joinable = 0;
     m_providerFound = 0;
     m_port = 0;
     m_hostName[0] = 0;
@@ -439,13 +439,13 @@ void NetSession::Close()
     IDirectPlay8Peer* peer = m_peer;
     if (peer) {
         int host = m_host;
-        if (host && m_connected) {
+        if (host && m_joinable) {
             peer->TerminateSession(0, 0, 0);
         }
         if (m_asyncOperation) {
             peer->CancelAsyncOperation(m_asyncOperation, 0x8000);
         }
-        m_connected = 0;
+        m_joinable = 0;
         if (host) {
             gcd_shutdown();
         }
@@ -496,7 +496,7 @@ HRESULT NetSession::OnPeerMessage(DWORD type, void* message)
     switch (type) {
     case 0xffff000e: { // DPN_MSGID_INDICATE_CONNECT
         DWORD* msg = (DWORD*)message;
-        if (!m_connected || msg[2] < 4 || *(DWORD*)msg[1] < 0x10002) {
+        if (!m_joinable || msg[2] < 4 || *(DWORD*)msg[1] < 0x10002) {
             return 0x80158260;
         }
         break;
@@ -747,7 +747,7 @@ HRESULT NetSession::Start()
     if (result < 0) {
         return result;
     }
-    m_connected = 1;
+    m_joinable = 1;
     if (m_host) {
         DEBUG_LOG("Hosting...");
         ls.session.flags |= 4;

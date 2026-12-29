@@ -860,14 +860,14 @@ void CarSelectMenu::RefreshUnits()
 // History: analysis/history/car_select_menu.md
 int CarSelectMenu::IsOddCar(int car)
 {
-    int available = 0;
+    int odd = 0;
     switch (car) {
     case 1: case 3: case 5: case 7: case 9: case 11:
     case 13: case 15: case 17: case 19: case 21:
-        available = 1;
+        odd = 1;
         break;
     }
-    return available;
+    return odd;
 }
 
 // FUNCTION: RALLYTROPHY 0x4242f0

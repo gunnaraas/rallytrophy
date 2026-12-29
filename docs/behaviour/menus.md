@@ -67,7 +67,7 @@ therefore repeats with the delay and rate set in Windows (API). Mouse buttons do
 | `Game::ConfirmExit` | leaving the game (also Esc in the main menu), the service or the lobby; own loop, draws the screen below |
 | `Game::RunConfirmDialog` | overwriting a saved game; own loop |
 | `Game::ConfirmDialog` | quitting in the menus of a race; called once per frame |
-| `Game::FrameConfirmDialog` | overwriting a replay; called once per frame |
+| `Game::ConfirmOverwriteDialog` | overwriting a replay; called once per frame |
 
 The first two start with "no" selected. The other two share `Game::dialogChoice`, which is "no" at the start of the program and after Esc, but otherwise keeps the last answer: after a "yes" the next question starts with "yes".
 Left or the mouse on it selects yes, Right or the mouse on it no. Return or a click anywhere takes the selected answer, Esc means no.

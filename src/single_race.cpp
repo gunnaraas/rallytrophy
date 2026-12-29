@@ -27,7 +27,7 @@ SingleRace::~SingleRace()
 // FUNCTION: RALLYTROPHY 0x480830
 // Starts a race: countdown time -3000 ms, intro on, race frozen; resets every car and AI, puts each car on its start slot,
 // gives every AI driver the other players as opponents, loads the tyre data and sets the AI skill for the rally.
-void SingleRace::PlaceAtStart(int mode)  // 0x10
+void SingleRace::PlaceAtStart(int replay)  // 0x10
 {
     unsigned int i, j, k;
     m_splitsShown = 0;
@@ -36,11 +36,11 @@ void SingleRace::PlaceAtStart(int mode)  // 0x10
     intro = 1;
     running = 0;
     frozen = 1;
-    replaying = mode;
+    replaying = replay;
     for (i = 0; i < m_players.size(); i++) {
         m_players[i]->ai->Reset();
     }
-    if (!mode) {
+    if (!replay) {
         startReady = 0;
     }
     for (i = 0; i < m_players.size(); i++) {
@@ -50,7 +50,7 @@ void SingleRace::PlaceAtStart(int mode)  // 0x10
         car->SetReplayMode(0);
         m_players[i]->segmentIndex = -1;
         m_players[i]->ResetRaceState();
-        if (!mode) {
+        if (!replay) {
             m_players[i]->ResetStageTimes();
         }
         if (!m_players[i]->local) {
@@ -71,7 +71,7 @@ void SingleRace::PlaceAtStart(int mode)  // 0x10
 // Sets the clock back to -3000 ms without moving the cars. mode != 0 puts the cars into replay mode 2 (playing), 0 into mode 1
 // (recording).
 // FUNCTION: RALLYTROPHY 0x4809d0
-void SingleRace::Reset(int mode)
+void SingleRace::Reset(int replay)
 {
     m_splitsShown = 0;
     warmupTicks = 0;
@@ -79,8 +79,8 @@ void SingleRace::Reset(int mode)
     intro = 1;
     running = 0;
     frozen = 1;
-    replaying = mode;
-    int state = (mode != 0) + 1;
+    replaying = replay;
+    int state = (replay != 0) + 1;
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Car* car = m_players[i]->car;
         m_players[i]->ClearGhosted();

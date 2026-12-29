@@ -2365,7 +2365,7 @@ int RaceMode::SaveReplayMenu(int reset)
         }
     }
     if (m_confirming) {
-        int answer = g_game->FrameConfirmDialog(0);
+        int answer = g_game->ConfirmOverwriteDialog(0);
         if (answer > -1) {
             m_confirming = 0;
             if (answer == 0) {
@@ -2503,7 +2503,7 @@ int RaceMode::DrawGameOver(int unused, int variant)
 // `enter` and `y` are real locals that VC6 packs into the dead `reset` parameter slot (no pun on `reset`); the
 // delta chain tests 1 before -1.
 // History: analysis/history/race_mode.md
-int RaceMode::PauseMenu(int reset, int noRestart)
+int RaceMode::StageEndMenu(int reset, int lastPlayer)
 {
     int result = 0;
     WrappedGlyphFont* smallFont = g_game->smallText;
@@ -2533,7 +2533,7 @@ int RaceMode::PauseMenu(int reset, int noRestart)
     int showFirst = 1;
     int showSecond = 1;
     if (GetGameMode() == MODE_TIME_TRIAL || (GetGameMode() == MODE_SINGLE_STAGE && GetPlayerCount() == 1) || m_runEnded != 0
-        || (GetGameMode() == MODE_SINGLE_RALLY && atLastStage && noRestart)) {
+        || (GetGameMode() == MODE_SINGLE_RALLY && atLastStage && lastPlayer)) {
         showFirst = 0;
     }
     if (IsNetworkGame() || g_race.relayRace) {
@@ -2670,7 +2670,7 @@ int RaceMode::PauseMenu(int reset, int noRestart)
                             text.assign(GetText(0x156));
                         }
                     }
-                    if (GetPlayerCount() > 1 && !noRestart) {
+                    if (GetPlayerCount() > 1 && !lastPlayer) {
                         text.assign(GetText(0x155));
                     }
                 }

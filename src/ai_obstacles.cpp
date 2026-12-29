@@ -131,7 +131,7 @@ void AIDriver::ScanObstacles()
 static inline void ScaleVec(Vec3& v, float k)
 {
     // fakematch: 2026-12-24 (iteration 338, replaces an older steered form; the parentheses mean nothing to a reader): the y and z locals are gone; the parentheses keep each component's own x87 copy.
-    // 2026-12-28: lead: `vel *= 1.0f / vel.Length()`, the same for axis, and in both loops `n = dir; n *= 1.0f / n.Length()` with n.Dot(vel), n.Dot(axis) has the right size;
+    // 2026-12-28: lead: `vel *= 1.0f / vel.Length()`, the same for pathDir, and in both loops `n = dir; n *= 1.0f / n.Length()` with n.Dot(vel), n.Dot(pathDir) has the right size;
     // 24 lines are left: the order of x and z in vel's length, of y and z in dir's length, and of dotV2 + dotA2 (see the history file).
     v.x = (v.x) * k;
     v.y = (v.y) * k;
@@ -160,19 +160,19 @@ void AIDriver::AvoidObstacles()
     float best2;
     Car* car = player->car;
 
-    // Unit vectors of the velocity (vel) and of the direction to the path point (axis).
+    // Unit vectors of the velocity (vel) and of the direction to the path point (pathDir).
     Vec3 vel;
     vel.x = car->body->vel.x;
     vel.y = 0.0f;
     vel.z = car->body->vel.z;
     float len = (float)sqrt(vel.z * vel.z + vel.x * vel.x);
     ScaleVec(vel, 1.0f / len); // y is 0 but scaled with the rest: VC6 keeps the y terms of the dot products
-    Vec3 axis(toPathPoint);
-    float q = axis.x * axis.x;
-    q = axis.z * axis.z + q;
-    q = axis.y * axis.y + q;
+    Vec3 pathDir(toPathPoint);
+    float q = pathDir.x * pathDir.x;
+    q = pathDir.z * pathDir.z + q;
+    q = pathDir.y * pathDir.y + q;
     float len2 = (float)sqrt(q);
-    ScaleVec(axis, 1.0f / len2);
+    ScaleVec(pathDir, 1.0f / len2);
     for (i = 0; i < opponents.size(); i++) {
         if (obstacles[i].valid) {
             Vec3 t(toPathPoint);
@@ -253,9 +253,9 @@ void AIDriver::AvoidObstacles()
                 dotV1 = n.x * vel.x;
                 dotV1 += n.y * vel.y;
                 dotV1 += nz * vel.z;
-                dotA1 = n.x * axis.x;
-                dotA1 += nz * axis.z;
-                dotA1 += n.y * axis.y;
+                dotA1 = n.x * pathDir.x;
+                dotA1 += nz * pathDir.z;
+                dotA1 += n.y * pathDir.y;
             }
             if (best2 <= f && !opponents[scanIndex]->local) {
                 continue;
@@ -318,9 +318,9 @@ void AIDriver::AvoidObstacles()
                 dotV2 = n.x * vel.x;
                 dotV2 += n.y * vel.y;
                 dotV2 += nz * vel.z;
-                dotA2 = n.x * axis.x;
-                dotA2 += nz * axis.z;
-                dotA2 += n.y * axis.y;
+                dotA2 = n.x * pathDir.x;
+                dotA2 += nz * pathDir.z;
+                dotA2 += n.y * pathDir.y;
             }
             if (best2 <= f && !opponents[scanIndex]->local) {
                 continue;

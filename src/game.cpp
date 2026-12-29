@@ -2575,7 +2575,7 @@ int Game::ConfirmDialog(int a)
 // As ConfirmDialog with the question of text 0x19d.
 // Colour store goes through the inline SetColorObj(Color(...)) setter.
 // History: analysis/history/game.md
-int Game::FrameConfirmDialog(int unused)
+int Game::ConfirmOverwriteDialog(int unused)
 {
     int pressed = 0;
     Color color;

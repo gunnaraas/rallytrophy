@@ -103,14 +103,14 @@ void GhostRace::Update(int dt)
 }
 
 // FUNCTION: RALLYTROPHY 0x48f8d0
-// Puts the player and the ghost on the start line, 3 s before the start. mode 0 is a new race: the ghost is loaded anew and the times are cleared.
-void GhostRace::PlaceAtStart(int mode)  // 0x10
+// Puts the player and the ghost on the start line, 3 s before the start. replay 0 is a new race: the ghost is loaded anew and the times are cleared.
+void GhostRace::PlaceAtStart(int replay)  // 0x10
 {
     m_splitsShown = 0;
     showStandings = 0;
     standingsSplit = 0;
     DeleteGhost();
-    if (!mode && g_race.gameMode == MODE_TIME_TRIAL && g_options.ghostCarEnabled) {
+    if (!replay && g_race.gameMode == MODE_TIME_TRIAL && g_options.ghostCarEnabled) {
         LoadReplay();
     }
     intro = 0;
@@ -121,7 +121,7 @@ void GhostRace::PlaceAtStart(int mode)  // 0x10
     car->PlaceAt(m_stage->starts[player->startSlot], BasisMatrix::identity);
     car->SetReplayMode(0);
     player->ResetRaceState();
-    if (!mode) {
+    if (!replay) {
         player->ResetStageTimes();
         startReady = 0;
     }
@@ -139,10 +139,10 @@ void GhostRace::PlaceAtStart(int mode)  // 0x10
     m_localRank = -1;
 }
 // FUNCTION: RALLYTROPHY 0x48f9e0
-// Sets the clock to 3 s before the start and starts recording (mode 0) or playing back (else) from the beginning.
-void GhostRace::Reset(int mode)
+// Sets the clock to 3 s before the start and starts recording (replay 0) or playing back (else) from the beginning.
+void GhostRace::Reset(int replay)
 {
-    int state = (mode != 0) + 1;
+    int state = (replay != 0) + 1;
     Player* player = m_localPlayer;
     Car* car = player->car;
     m_splitsShown = 0;

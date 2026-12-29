@@ -33,7 +33,7 @@ public:
     void FillHeader();                 // 0x44e960: describe the running race in the header
     void EmptyStub();               // 0x48e660 (empty, folded)
     int LoadRelay();                   // 0x44deb0: savegame/relay.sav -> body at +0x6c, rebuilds the race
-    void SaveRelay(int stage, bool advance); // 0x44e3e0 (Game::StartRace pushes the stage from an int)
+    void SaveRelay(int stage, bool legRunning); // 0x44e3e0 (Game::StartRace pushes the stage from an int)
     void SaveStats();                  // 0x44e650
     void GetSlotInfo(int index, SlotRecord* record); // 0x44e6a0
 

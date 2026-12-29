@@ -416,11 +416,11 @@ int SaveGame::LoadRelay()
 
 
 // FUNCTION: RALLYTROPHY 0x44e3e0
-// Writes savegame/relay.sav: `stage` is the stage to start with. `advance` is 1 before a leg is driven (LoadRelay refuses such a file) and 0 after it.
+// Writes savegame/relay.sav: `stage` is the stage to start with. `legRunning` is 1 before a leg is driven (LoadRelay refuses such a file) and 0 after it.
 // ONE function-scope `RelayResults tmp` filled by an element loop through a `Player* p` local, written with memcpy.
 // The three size blocks read `snap->floatCount` uniformly (no n0 local); `out` is taken after the header memcpy.
 // History: analysis/history/save_game.md
-void SaveGame::SaveRelay(int stage, bool advance)
+void SaveGame::SaveRelay(int stage, bool legRunning)
 {
     RelayResults tmp;
     int magic0 = 0x63777472;
@@ -428,7 +428,7 @@ void SaveGame::SaveRelay(int stage, bool advance)
     RaceMode* race = g_race.netRace;
     Car* car = race->m_localPlayer->car;
     int slot = 1;
-    if (advance) {
+    if (legRunning) {
         slot = 2;
     }
     // fakematch: the snapshot offset in dwords as its own statement (the original computes slot * 35 before the
@@ -436,8 +436,8 @@ void SaveGame::SaveRelay(int stage, bool advance)
     int words = slot * (sizeof(CarSnapshot) / sizeof(int));
     CarSnapshot* snap = (CarSnapshot*)((int*)car->snapshot + words);
     body.stage = stage;
-    if (!advance) {
-        body.done = advance;
+    if (!legRunning) {
+        body.done = legRunning;
     } else {
         body.done++;
     }

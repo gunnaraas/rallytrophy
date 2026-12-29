@@ -1113,7 +1113,7 @@ int RaceSession::RaceLoop(int demo)
                             g_soundSystem->SetVolume(0x7f);
                         }
                         m_paused = 0;
-                        int r = m_mode->PauseMenu(first, g_lastLocalPlayer);
+                        int r = m_mode->StageEndMenu(first, g_lastLocalPlayer);
                         switch (r) {
                         case 1:
                             m_input->ClearOneShots();

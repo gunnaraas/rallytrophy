@@ -1262,12 +1262,12 @@ void Stage::UpdateSky(RenderDevice* device, Camera* view, DrawContext* context, 
 
 // FUNCTION: RALLYTROPHY 0x4114c0
 // History: analysis/history/unk_411170.md
-void Stage::CollectNearSphere(TriCollector* out, SceneSphere* pos)
+void Stage::CollectNearSphere(TriCollector* out, SceneSphere* sphere)
 {
-    NearbyLists& lists = Cell(&pos->center.x)->lists;
+    NearbyLists& lists = Cell(&sphere->center.x)->lists;
     for (int i = 0; i < (int)lists.colModels.size(); i++) {
         ColHolder* holder = (ColHolder*)lists.colModels[i];
-        if (pos->Contains(holder->box.center, holder->box.radius)) {
+        if (sphere->Contains(holder->box.center, holder->box.radius)) {
             ColModel* mesh = holder->model;
             out->Gather(mesh);
         }
