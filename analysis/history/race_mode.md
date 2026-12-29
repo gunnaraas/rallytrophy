@@ -347,3 +347,6 @@ with `range * range > S` 14 bytes differ.
 
 11 more forms without the reference (S, range or expiry reused, in one to three statements, an int distance): ten push the float straight
 from the x87 stack (21 lines), `sqrtf(S)` is further off.
+
+2026-12-29: the tags on `drawDistance * 1.5` (0x488aa0 and its sibling) are gone, the code is unchanged. The original multiplies by a double there (`fmul qword`), which `1.5f` cannot give, so the
+double literal is what the source had and no trick.
