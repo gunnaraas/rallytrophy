@@ -422,6 +422,7 @@ float AIDriver::UpdatePathTarget()
     flat.y = 0;
 
     // Distances from the car to the two edges of the track at the target point.
+    // fakematch: 2026-12-28: y before x and z only for the bytes; x, y, z as at the two other perpendiculars below gives 32 differing bytes.
     n.y = 0;
     n.x = -pathDirection.z;
     n.z = pathDirection.x;
@@ -433,8 +434,8 @@ float AIDriver::UpdatePathTarget()
     n -= flat;
     float d1 = n.Length();
     leftEdgeDist = d1;
-    n.y = 0;
     n.x = pathDirection.z;
+    n.y = 0;
     n.z = -pathDirection.x;
     n *= 1.0f / n.Length();
     n *= trackHalfWidth;
@@ -455,8 +456,8 @@ float AIDriver::UpdatePathTarget()
     }
 
     // Unit sideways vector; the result is the (negated) heading component along it.
-    n.y = 0;
     n.x = pathDirection.z;
+    n.y = 0;
     n.z = -pathDirection.x;
     racingLinePoint.y = 0;
     n *= 1.0f / n.Length();
@@ -767,6 +768,8 @@ float AIDriver::UpdateLookAheadTarget()
     dir2.y = 0;
     int k1 = index + 1;
     float acc = (1.0f - (float)splineParam) * dir.Length();
+    // fakematch: 2026-12-28: the loop is `while (acc < look) {..}` with its test written twice; as that plain loop the function is 2636 bytes long instead of
+    // 2631, 1271 of them different.
     do {
         if (acc < look) {
             phase++;
@@ -1077,8 +1080,8 @@ float AIDriver::UpdatePredictedTarget()
     predictedHalfWidth = ((1.0f - predictedSegmentPos) * cur->startNode->halfWidth) + cur->endNode->halfWidth * predictedSegmentPos;
     curve = cur->curve;
     targetDirection = pathPointAhead - pathPoint;
-    side.y = 0;
     side.x = targetDirection.z;
+    side.y = 0;
     side.z = -targetDirection.x;
     side *= 1.0f / side.Length();
     steerTarget.y = 0;

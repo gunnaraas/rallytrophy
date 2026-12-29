@@ -128,7 +128,7 @@ inline void FlareUV(SceneVertex* v, float c, const float& s, const float& ms)
 // FUNCTION: RALLYTROPHY 0x46f360
 // Exact: R and U are scaled with Vec3::operator*= (`x *= (k = size)` leaves an x87 copy in the scheduling window), and the
 // operand ties follow whole-vector and uniform spellings: `quad[i].position = c` in the init loop as in the corner loop,
-// FlareUV's last corner written `0.5f - c + s` as the others, `(-d).Dot(Forward())` as CarLight::Render.
+// FlareUV's last corner written `0.5f - c + s` as the others, `Forward().Dot(-d)` as CarLight::Render.
 // History: analysis/history/city_light.md
 // Draws the glow, always facing the camera, and from the front side two flares turned against each other by an angle that depends on the
 // direction to the lamp; their brightness is cos ^ exponent * scale + bias.
@@ -147,6 +147,7 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
     if (*(int*)&depth <= *(int*)&n) {
         depth = n;
     }
+    // fakematch: 2026-12-28: sqrtf and SquaredLength() for d.Length(), which gives 10 differing bytes.
     d *= 1.0f / sqrtf(d.SquaredLength());
     SceneVertex quad[4];
     Vec3 c = Position();
@@ -172,7 +173,7 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
     quad[3].position -= R;
     quad[3].position -= U;
     device->DrawQuad(quad, glow, depth);
-    float f = (-d).Dot(Forward());
+    float f = Forward().Dot(-d);
     if (*(unsigned*)&f & 0x80000000) {
         return;
     }

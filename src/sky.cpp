@@ -212,6 +212,7 @@ void Sky::Update(RenderDevice* device, Camera* camera, DrawContext* world, float
     Vec3 q = camera->world.translation();
     Vec3 r = q + direction;
     Vec3 d = r - q;
+    // fakematch: 2026-12-28: the difference is taken twice; d.Length() gives 1426 bytes instead of 1441.
     float sc = 150.0f / (r - q).Length();
     r = q + sc * d;
     float hit = TraceRay(world, &q, &r);

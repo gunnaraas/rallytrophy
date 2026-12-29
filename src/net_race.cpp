@@ -486,7 +486,7 @@ void FormatTime(int time, char* text)
 
 // Writes a time difference in ms as "+M:SS:hh" without leading zeros.
 // FUNCTION: RALLYTROPHY 0x4822b0
-// Same shape as FormatSignedTimeDelta 0x486be0; started = 1 comes first in each digit block.
+// Same shape as FormatSignedTimeDelta 0x486be0; `started = 1` comes first in the first two digit blocks, the third has none.
 // History: analysis/history/net_race.md
 void FormatTimeDelta(int time, char* text)
 {

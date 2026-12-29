@@ -62,9 +62,7 @@ void TyreSmoke::Update(float dt)
     particles = 0;
     if (p != 0) {
         ownBounds.min = p->position;
-        ownBounds.max.x = p->position.x;
-        ownBounds.max.y = p->position.y;
-        ownBounds.max.z = p->position.z;
+        ownBounds.max = p->position;
     } else {
         ownBounds.min.x = ownBounds.min.y = ownBounds.min.z = 0;
         ownBounds.max.x = ownBounds.max.y = ownBounds.max.z = 0;
@@ -72,6 +70,7 @@ void TyreSmoke::Update(float dt)
     while (p != 0) {
         Particle* next = p->next;
         if (FloatBelow(p->age, p->lifetime)) {
+            // fakematch: 2026-12-28 (untagged until now): the pointer; with p->velocity and `*= d` as in WheelSpray::Update 4 bytes differ.
             Vec3* vel = &p->velocity;
             p->position += *vel * dt;
             ownBounds.Extend(p->position);
@@ -157,6 +156,7 @@ void TyreSmoke::Render(RenderDevice* device, Camera* camera)
         if (((BYTE*)&p->color)[3] == 0) {
             continue;
         }
+        // fakematch: 2026-12-28: the reference is for the bytes; the depth from p->position gives 8 differing bytes.
         const Vec3& pos = p->position;
         float depth = pos.x * m[2] + pos.y * m[6] + pos.z * m[10] + m[14];
         if (*(int*)&depth > nearZ && *(int*)&depth < farZ) {
@@ -167,21 +167,17 @@ void TyreSmoke::Render(RenderDevice* device, Camera* camera)
             b = *right * -(p->size * EffectTables::sinCos[idx].y);
             b += *up * (p->size * EffectTables::sinCos[idx].x);
             Vec3 c, d;
-            c.x = a.x + b.x;
-            c.y = a.y + b.y;
-            c.z = a.z + b.z;
-            d.x = a.x - b.x;
-            d.y = a.y - b.y;
-            d.z = a.z - b.z;
+            c = a;
+            c += b;
+            d = a;
+            d -= b;
             v[0].position = pos;
             v[0].position -= d;
             v[1].position = pos;
             v[1].position += c;
             v[2].position = pos;
             v[2].position += d;
-            v[3].position.x = pos.x;
-            v[3].position.y = pos.y;
-            v[3].position.z = pos.z;
+            v[3].position = pos;
             v[3].position -= c;
             v[0].color = p->color;
             v[1].color = p->color;

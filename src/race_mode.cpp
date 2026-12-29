@@ -1151,6 +1151,7 @@ void RaceMode::DrawSetup(DrawContext* context, Camera* view)
         if (m_time < expiry) {
             Vec3 d = view->position;
             d -= car->body->position;
+            // fakematch: 2026-12-28: the double constant; with 1.5f 1 byte differs.
             float range = g_renderOptions.drawDistance * 1.5;
             float S = d.SquaredLength();
             if (S < range * range && S > 100.0f) {
@@ -1191,6 +1192,7 @@ void RaceMode::DrawSetupExcept(DrawContext* context, Camera* view, Car* skip)
         if (m_time < expiry) {
             Vec3 d = view->position;
             d -= car->body->position;
+            // fakematch: 2026-12-28: the double constant; with 1.5f 1 byte differs.
             float range = g_renderOptions.drawDistance * 1.5;
             float S = d.SquaredLength();
             if (S < range * range && S > 100.0f) {

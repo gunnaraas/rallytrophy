@@ -413,8 +413,7 @@ ColModel::ColModel(MeshModel* mesh, int a, int b)
         Vec3& p0 = t->v[0]->position;
         Vec3& p2 = t->v[2]->position;
         CrossInto(p1 - p0, p2 - p0, tris[i].n);
-        Vec3& m = tris[i].n;
-        m *= 1.0f / m.Length();
+        tris[i].n *= 1.0f / tris[i].n.Length();
         tris[i].d = DotZYX(tris[i].v[0]->position, tris[i].n);
         centers[i] = tris[i].circle.center;
     }
@@ -446,7 +445,6 @@ void ColModel::ClearInts()
 
 // FUNCTION: RALLYTROPHY 0x41b270
 // Moves the model into the world with the rotation of m and the position t, and works out the planes again.
-// Typed Tri members (v, n, d, circle); the sqrt result needs the named float `len`.
 // History: analysis/history/col_model.md
 void ColModel::Transform(const SceneTransform& m, const Vec3& t)
 {
@@ -455,11 +453,9 @@ void ColModel::Transform(const SceneTransform& m, const Vec3& t)
     TVert* d = wverts;
     TVert* s = verts;
     for (int k = n; k != 0; k--) {
-        {
-            X87Xform(&d->position.x, &s->position.x, M);
-            s++;
-            d++;
-        }
+        X87Xform(&d->position.x, &s->position.x, M);
+        s++;
+        d++;
     }
     Tri* tr = tris;
     Vec3* c = centers;
@@ -470,12 +466,7 @@ void ColModel::Transform(const SceneTransform& m, const Vec3& t)
         Vec3 e2 = v[2]->position;
         e2 -= v[0]->position;
         CrossInto(e1, e2, tr->n);
-        Vec3* q = &tr->n;
-        {
-            float c = q->z, b = q->y, a = q->x;
-            float len = (float)sqrt(a * a + b * b + c * c);
-            *q *= 1.0f / len;
-        }
+        tr->n *= 1.0f / tr->n.Length();
         tr->d = DotZYX(tr->v[0]->position, tr->n);
         X87Xform(&tr->circle.center.x, &c->x, M);
         tr++;

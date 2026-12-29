@@ -27,3 +27,7 @@ inline float PassFloat(float v)
     // Whole assignments as in the race loop; the density goes through the FPU (PassFloat).
     ctx->fog.z = PassFloat(stage->scene.fog.z);
 ```
+
+## 2026-12-28 (audit of the replaced tags)
+
+0x464c10, 0x464ef0: eye.z before eye.y tagged (y first: 642 bytes instead of 645, 1227 instead of 1230). The remark on a matrix alias described code that is gone.

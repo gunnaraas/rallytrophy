@@ -152,8 +152,8 @@ void VidImage::Clear()
 // 6 = A4R4G4B4, 7 = A8R8G8B8, 10 = 1 bit alpha. Convert goes through a 32-bit copy (DecodeArgb32).
 
 // FUNCTION: RALLYTROPHY 0x4ab010
-// The old buffers and the 32-bit copy are freed with delete[]; format 10 sets the format before rowBytes, has no `h` local, and clears
-// and walks data through `row`; format 0 reads each pixel into `v` with `*sp++`.
+// The old buffers and the 32-bit copy are freed with delete[]; format 10 sets the format before rowBytes, has no `h` local, and
+// walks data through `row`; format 0 reads each pixel into `v` with `*sp++`.
 // The inline choice for the strings (assign(s, n) a call in the first six throws, expanded in the last) needs a function
 // of 1940 nodes or more: counted loops, pointer steps as statements of their own, sizes through bpp and an indexed palette give that.
 // History: analysis/history/vid_image.md

@@ -247,7 +247,7 @@ void ViewManager::UpdatePose(float dt)
     float* matrix = local.m;
     frameTime = dt;
     float* pos = &position.x;
-    // Stored x, y, z: the scheduler then loads pos.y early and stores z first, as the original.
+    // fakematch: 2026-12-28 (untagged until now): by component; `previousPosition = position;` gives 2 differing bytes.
     previousPosition.x = pos[0];
     previousPosition.y = pos[1];
     previousPosition.z = pos[2];
@@ -272,11 +272,9 @@ void ViewManager::UpdatePose(float dt)
         Vec3 local(body->ownBounds.center);
         local.z = body->ownBounds.max.z * 0.75f + body->ownBounds.min.z * 0.25f;
         local.y = body->ownBounds.max.y * 0.8f + body->ownBounds.min.y * 0.2f;
-        {
-            X87XformT(&look.x, &local.x, body->local.m, &body->position.x);
-        }
-
+        X87XformT(&look.x, &local.x, body->local.m, &body->position.x);
         eye = zone->position;
+        // fakematch: 2026-12-28: the local; zone->Fov() at each use gives 3493 bytes instead of 3489.
         float zoneFov = zone->Fov();
         // Read after the look copy.
         fov = zoneFov;
@@ -312,12 +310,14 @@ void ViewManager::UpdatePose(float dt)
             // p0's fields are then named before c's, so in `c += p0` c is the newer leaf and is loaded first (`fld c.y; fadd p0.y`),
             // as the original. d, lo, hi and hit are declared first and assigned after (fewer differing bytes; probably because
             // constructor markers are scheduling barriers, not traced).
+            // fakematch: 2026-12-28 (untagged until now): by component; `d -= p0;` gives 6 differing bytes.
             Vec3 d;
             d = eye;
             d.x -= p0.x;
             d.y -= p0.y;
             d.z -= p0.z;
             Vec3 c;
+            // fakematch: 2026-12-28: in two statements, as `e` below; `c = d * 0.5f;` gives 3491 bytes instead of 3489, `e = hit - p0;` 3507.
             c = d;
             c *= 0.5f;
             c += p0;
@@ -381,6 +381,8 @@ void ViewManager::UpdatePose(float dt)
             p.x -= target->cockpitCameraSway.x * 0.024f;
             p.y -= target->cockpitCameraSway.y * 0.027f;
             p.z -= target->cockpitCameraSway.z * 0.024f;
+            // fakematch: 2026-12-28 (untagged until now): the four locals, here and in views 7 and 6; the operands written in the call give 3502 bytes instead of 3489
+            // for each of the three, 3483 for all together.
             {
                 const float* trans = &body->position.x;
                 const float* mtx = body->local.m;
@@ -399,18 +401,14 @@ void ViewManager::UpdatePose(float dt)
             // block's c, view 7's q and the look-at's worldUp as in the original.
             {
                 Vec3 f(0.0f, 0.0f, 1.0f);
+                // fakematch: 2026-12-28: the three locals; `X87Cross(&rows.m[0], &n.x, &f.x)` gives 2 differing bytes (the second cross is exact so).
                 const float* b = &f.x;
                 const float* a = &n.x;
                 float* dst = &rows.m[0];
                 X87Cross(dst, a, b);
             }
             rows.Row(1) = n;
-            {
-                const float* b = &rows.m[4];
-                const float* a = &rows.m[0];
-                float* dst = &rows.m[8];
-                X87Cross(dst, a, b);
-            }
+            X87Cross(&rows.m[8], &rows.m[0], &rows.m[4]);
             local.Multiply(&rows);
             nearPlane = G2_kNearCockpit;
             return;
@@ -536,9 +534,8 @@ void ViewManager::GetPresetPosition(float* look, float* eye)
     }
     CarBody* body = car->body;
     if (view == 6) {
-            X87XformT(look, &CameraTable::presets[6].lookAt.x, body->local.m, &body->position.x);
-        look = &body->position.x;
-            X87XformT(eye, &CameraTable::presets[view].position.x, body->local.m, look);
+        X87XformT(look, &CameraTable::presets[6].lookAt.x, body->local.m, &body->position.x);
+        X87XformT(eye, &CameraTable::presets[view].position.x, body->local.m, &body->position.x);
         return;
     }
     Vec3 right;

@@ -116,6 +116,7 @@ void CarLight::Render(RenderDevice* device, Camera* camera)
         } else if (a <= 0.001f) {
             return;
         }
+        // fakematch: 2026-12-28: t is used again for the depth; with a local of its own 19 bytes differ.
         t = ViewDepth(device->GetViewMatrix(), world.Row(3));
         float n = camera->nearPlane;
         if (*(int*)&t > *(int*)&n && (n = camera->farPlane, *(int*)&t < *(int*)&n)) {

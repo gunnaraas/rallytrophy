@@ -68,3 +68,7 @@ The roughness comes through Stage::Roughness (also in PlaceAt and UpdateWheelCon
 tagged: setters for clutch, gear and engine speed are exact too, but all three are needed (without one 24 to 129 bytes differ) and gear and engine speed have no other user.
 
 2026-12-28 (iteration 365): `Car::SetState` 0x4658a0: Drivetrain::SetClutch, SetGear and SetEngineSpeed (was the accessor Drive()). All three are still tagged.
+
+## 2026-12-28 (audit of the replaced tags)
+
+0x4658a0: the locals `rpm` and `gear` are gone; exact.

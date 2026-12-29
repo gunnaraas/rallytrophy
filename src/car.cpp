@@ -492,6 +492,8 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
     }
     SpotLight* so = new SpotLight;
     so->SetColor(driveLightColor.x, driveLightColor.y, driveLightColor.z);
+    // fakematch: 2026-12-28: the sprite helper writes the light's colour and colorAlpha; with Light::SetColor and a store to the alpha Car::Car is 13663 bytes long
+    // instead of 13705.
     Sprite::SetColor(&so->color.x, 1.0f, 1.0f, 0.85f, 0.0f);
     so->intensity = 1.0f;
     so->lightMask = ~(1 << g_carsCreated) & 0x7f;

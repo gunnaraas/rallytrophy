@@ -30,8 +30,6 @@ void EmptyFunction();          // the folded empty function 0x48e660
 // Builds the mirror camera (eye placed on the car body, axes copied with the forward rows negated, so it looks
 // backwards) into s_view, programs the device with it, initialises the visibility frustum, then restores the
 // caller's `view` matrix and projection.
-// Evaluating eye height through body->world.m[17] before declaring the matrix alias reproduces the target's in-place
-// `add eax,0x60` schedule. Exact 645-byte match, 47 relocations.
 void Car::SetupMirrorCamera(ViewManager* view)
 {
     s_view.fov = 1.5707964f;
@@ -39,6 +37,7 @@ void Car::SetupMirrorCamera(ViewManager* view)
     s_view.farPlane = 100.0f;
     CarBody* body = this->body;
     Vec3 eye = body->ownBounds.center;
+    // fakematch: 2026-12-28 (untagged until now): z before y; y first gives 3 bytes too few, here and in the other of the two mirror functions.
     eye.z = body->ownBounds.max.z;
     eye.y = body->ownBounds.max.y * 0.85f + body->world.m[17] * 0.15f;
     X87Xform(&s_view.position.x, &eye.x, body->world.m);
@@ -87,8 +86,6 @@ int Car::CanSee(CarBody* body)
 // FUNCTION: RALLYTROPHY 0x464ef0
 // Renders the rear-view mirror: same camera as SetupMirrorCamera, then a second scene pass (stage, shadows, lights) into
 // the mirror rectangle of the viewport, restoring the viewport and render states afterwards.
-// Reuse the member expression for eye height before declaring the matrix pointer to get the in-place `add
-// eax,0x60` schedule.
 // History: analysis/history/car_mirror.md
 void Car::DrawMirror(float dt)
 {
@@ -99,6 +96,7 @@ void Car::DrawMirror(float dt)
     s_view.nearPlane = 1.0f;
     s_view.farPlane = 100.0f;
     Vec3 eye = body->ownBounds.center;
+    // fakematch: 2026-12-28 (untagged until now): z before y; y first gives 3 bytes too few, here and in the other of the two mirror functions.
     eye.z = body->ownBounds.max.z;
     eye.y = body->ownBounds.max.y * 0.85f + body->world.m[17] * 0.15f;
     X87Xform(&s_view.position.x, &eye.x, body->world.m);

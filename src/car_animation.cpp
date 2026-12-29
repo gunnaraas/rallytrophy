@@ -70,38 +70,31 @@ void Car::UpdatePointAccelerations(float dt)
             factor = ((float)sqrt(sp2) - 0.1f) / 0.4f;
         }
     }
-    {
-        p.Set(0.0f, 0.0f, body->ownBounds.max.z);
-        X87XformT(&world.x, &p.x, body->local.m, &body->position.x);
-        frontAcceleration = body->SpinVelocityAt(world) - frontAcceleration;
-        frontAcceleration *= invDt;
-        G_AddRev(frontAcceleration, stepAcceleration);
-    }
-    {
-        p.Set(0.0f, 0.0f, body->ownBounds.min.z);
-        X87XformT(&world.x, &p.x, body->local.m, &body->position.x);
-        rearAcceleration = body->SpinVelocityAt(world) - rearAcceleration;
-        rearAcceleration *= invDt;
-        rearAcceleration += stepAcceleration;
-    }
-    {
-        p = driverHeadPosition;
-        p += (const Vec3&)driverLoc;
-        X87XformT(&world.x, &p.x, body->local.m, &body->position.x);
-        driverAcceleration = body->SpinVelocityAt(world) - driverAcceleration;
-        driverAcceleration *= invDt;
-        driverAcceleration += stepAcceleration;
-        driverAcceleration *= factor;
-    }
-    {
-        p = coDriverHeadPosition;
-        p += (const Vec3&)coDriverLoc;
-        X87XformT(&world.x, &p.x, body->local.m, &body->position.x);
-        coDriverAcceleration = body->SpinVelocityAt(world) - coDriverAcceleration;
-        coDriverAcceleration *= invDt;
-        coDriverAcceleration += stepAcceleration;
-        coDriverAcceleration *= factor;
-    }
+    p.Set(0.0f, 0.0f, body->ownBounds.max.z);
+    X87XformT(&world.x, &p.x, body->local.m, &body->position.x);
+    frontAcceleration = body->SpinVelocityAt(world) - frontAcceleration;
+    frontAcceleration *= invDt;
+    G_AddRev(frontAcceleration, stepAcceleration);
+    p.Set(0.0f, 0.0f, body->ownBounds.min.z);
+    X87XformT(&world.x, &p.x, body->local.m, &body->position.x);
+    rearAcceleration = body->SpinVelocityAt(world) - rearAcceleration;
+    rearAcceleration *= invDt;
+    rearAcceleration += stepAcceleration;
+    p = driverHeadPosition;
+    p += (const Vec3&)driverLoc;
+    X87XformT(&world.x, &p.x, body->local.m, &body->position.x);
+    driverAcceleration = body->SpinVelocityAt(world) - driverAcceleration;
+    driverAcceleration *= invDt;
+    driverAcceleration += stepAcceleration;
+    driverAcceleration *= factor;
+    p = coDriverHeadPosition;
+    p += (const Vec3&)coDriverLoc;
+    X87XformT(&world.x, &p.x, body->local.m, &body->position.x);
+    coDriverAcceleration = body->SpinVelocityAt(world) - coDriverAcceleration;
+    coDriverAcceleration *= invDt;
+    coDriverAcceleration += stepAcceleration;
+    coDriverAcceleration *= factor;
+    // fakematch: 2026-12-28: by component; `smoothAcceleration *= 0.5f;` gives 12 differing bytes.
     smoothAcceleration.x *= 0.5f;
     smoothAcceleration.y *= 0.5f;
     smoothAcceleration.z *= 0.5f;

@@ -62,6 +62,7 @@ void WheelSpray::Update(float dt)
     Particle* p = particles;
     particles = 0;
     if (p != 0) {
+        // fakematch: 2026-12-28 (untagged until now): copied by component; `ownBounds.min = p->position;` and the same for max give 4 differing bytes.
         ownBounds.min.x = p->position.x;
         ownBounds.min.y = p->position.y;
         ownBounds.min.z = p->position.z;
