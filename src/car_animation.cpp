@@ -1,6 +1,6 @@
 // Car animation and model loaders (0x452b20-0x4563df, module end stub 0x4563b0). Map: analysis/range-450ee0.md
-// section 4. The prefixes of the file-local helpers: F UpdatePointVelocities 0x452b20 and UpdateDriverTilt 0x454d10,
-// G UpdateSpringPoints 0x452eb0, H UpdateVisuals 0x453940.
+// section 4. The prefixes of the file-local helpers: F UpdatePointVelocities 0x452b20 and UpdateCoDriverTilt 0x454d10,
+// G UpdatePointAccelerations 0x452eb0, H UpdateVisuals 0x453940.
 #include <string>
 #include "race.h"
 #include "rallytrophy.h"
@@ -19,34 +19,34 @@
 
 /* FUNCTION: RALLYTROPHY 0x452b20 */
 // Before the physics step: stores the rotational velocity of four points (front, rear, driver, co-driver) in the acceleration members.
-// UpdateSpringPoints makes accelerations of them after the step.
+// UpdatePointAccelerations makes accelerations of them after the step.
 void Car::UpdatePointVelocities()
 {
     Vec3 p;
     Vec3 w;
     p.Set(0.0f, 0.0f, body->ownBounds.max.z);
     X87XformT(&w.x, &p.x, body->local.m, &body->position.x);
-    frontAcceleration = body->PointVel(w);
+    frontAcceleration = body->SpinVelocityAt(w);
     p.Set(0.0f, 0.0f, body->ownBounds.min.z);
     X87XformT(&w.x, &p.x, body->local.m, &body->position.x);
-    rearAcceleration = body->PointVel(w);
+    rearAcceleration = body->SpinVelocityAt(w);
     p = driverHeadPosition;
     p.x += driverLoc.x;
     p.y += driverLoc.y;
     p.z += driverLoc.z;
     X87XformT(&w.x, &p.x, body->local.m, &body->position.x);
-    driverAcceleration = body->PointVel(w);
+    driverAcceleration = body->SpinVelocityAt(w);
     p = coDriverHeadPosition;
     p.x += coDriverLoc.x;
     p.y += coDriverLoc.y;
     p.z += coDriverLoc.z;
     X87XformT(&w.x, &p.x, body->local.m, &body->position.x);
-    coDriverAcceleration = body->PointVel(w);
+    coDriverAcceleration = body->SpinVelocityAt(w);
 }
 
 // ---- G: Car springs (0x452eb0) ----
 
-// fakematch: 2026-12-28: Vec3::operator+= with the operands swapped, for three of the sums; with += for them 31 bytes of UpdateSpringPoints differ.
+// fakematch: 2026-12-28: Vec3::operator+= with the operands swapped, for three of the sums; with += for them 31 bytes of UpdatePointAccelerations differ.
 static inline void G_AddRev(Vec3& d, const Vec3& s) { float a = s.x; d.x = a + d.x; d.y = s.y + d.y; d.z = s.z + d.z; }
 
 // FUNCTION: RALLYTROPHY 0x452eb0
@@ -54,7 +54,7 @@ static inline void G_AddRev(Vec3& d, const Vec3& s) { float a = s.x; d.x = a + d
 // After the physics step: the accelerations, in world axes, of the front, the rear, the driver and the co-driver (change of the rotational
 // velocity / dt + stepAcceleration), their smoothed values, and the springs of a loose bonnet and boot lid. Below 0.5 m/s the
 // accelerations of the two people fade out.
-void Car::UpdateSpringPoints(float dt)
+void Car::UpdatePointAccelerations(float dt)
 {
     Vec3 p;
     Vec3 world;
@@ -73,14 +73,14 @@ void Car::UpdateSpringPoints(float dt)
     {
         p.Set(0.0f, 0.0f, body->ownBounds.max.z);
         X87XformT(&world.x, &p.x, body->local.m, &body->position.x);
-        frontAcceleration = body->PointVel(world) - frontAcceleration;
+        frontAcceleration = body->SpinVelocityAt(world) - frontAcceleration;
         frontAcceleration *= invDt;
         G_AddRev(frontAcceleration, stepAcceleration);
     }
     {
         p.Set(0.0f, 0.0f, body->ownBounds.min.z);
         X87XformT(&world.x, &p.x, body->local.m, &body->position.x);
-        rearAcceleration = body->PointVel(world) - rearAcceleration;
+        rearAcceleration = body->SpinVelocityAt(world) - rearAcceleration;
         rearAcceleration *= invDt;
         rearAcceleration += stepAcceleration;
     }
@@ -88,7 +88,7 @@ void Car::UpdateSpringPoints(float dt)
         p = driverHeadPosition;
         p += (const Vec3&)driverLoc;
         X87XformT(&world.x, &p.x, body->local.m, &body->position.x);
-        driverAcceleration = body->PointVel(world) - driverAcceleration;
+        driverAcceleration = body->SpinVelocityAt(world) - driverAcceleration;
         driverAcceleration *= invDt;
         driverAcceleration += stepAcceleration;
         driverAcceleration *= factor;
@@ -97,7 +97,7 @@ void Car::UpdateSpringPoints(float dt)
         p = coDriverHeadPosition;
         p += (const Vec3&)coDriverLoc;
         X87XformT(&world.x, &p.x, body->local.m, &body->position.x);
-        coDriverAcceleration = body->PointVel(world) - coDriverAcceleration;
+        coDriverAcceleration = body->SpinVelocityAt(world) - coDriverAcceleration;
         coDriverAcceleration *= invDt;
         coDriverAcceleration += stepAcceleration;
         coDriverAcceleration *= factor;
@@ -495,7 +495,7 @@ scaled:
         p->local.FromAxisAngle(up, angle);
         p->local.Multiply(&tmp);
     }
-    this->UpdateDriverTilt();
+    this->UpdateCoDriverTilt();
     if (dirtMaterials.size() != 0) {
         float sum = 0.0f;
         for (int j = 0; j < 4; j++) {
@@ -544,7 +544,7 @@ scaled:
 // Sway of the co-driver's body and head against the acceleration, as UpdateVisuals does it for the driver.
 // Whole vector operations; `static axis` is declared after the second normalise.
 // History: analysis/history/car_animation.md
-void Car::UpdateDriverTilt()
+void Car::UpdateCoDriverTilt()
 {
     Vec3 v = smoothCoDriverAcceleration;
     float len2 = v.SquaredLength();
@@ -772,18 +772,18 @@ void Car::LoadRainDrops(const std::string& dir)
         WindowRain* rain = new WindowRain(0x80);
         windowRain = rain;
         if (numWipers) {
-            rain->AddView(0, (const Vec3*)&wiper1Pivot, wiperRadius[0], wiperRadius[1], wiper1Angle[0], wiper1Angle[1]);
+            rain->AddWiper(0, (const Vec3*)&wiper1Pivot, wiperRadius[0], wiperRadius[1], wiper1Angle[0], wiper1Angle[1]);
             if (numWipers > 1) {
-                windowRain->AddView(1, (const Vec3*)&wiper2Pivot, wiperRadius[0], wiperRadius[1], wiper2Angle[0], wiper2Angle[1]);
+                windowRain->AddWiper(1, (const Vec3*)&wiper2Pivot, wiperRadius[0], wiperRadius[1], wiper2Angle[0], wiper2Angle[1]);
             }
         }
         WindowRain* emitter = windowRain;
-        emitter->Init((RainScene*)&file);
+        emitter->Init((RainModelFile*)&file);
         CarBody* parent = body;
         emitter->AttachTo(parent);
         CarRain* drops = new CarRain(0x20);
         bodyRain = drops;
-        drops->Init((RainScene*)&file);
+        drops->Init((RainModelFile*)&file);
         drops->AttachTo(parent);
         drops->SetBounds(parent, trunkCrash, hoodCrash);
         for (int i = 0; i < (int)file.objects.size(); i++) {

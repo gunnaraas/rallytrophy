@@ -77,13 +77,13 @@ public:
     void SwitchMusic(int mode, int value); // 0x432b30
     void Update();                     // 0x432c00: per-frame update (music fade, effect volumes)
     // Unlock the player's car when the place is good enough for the difficulty: 1 / 2 / 3 (arcade), 1 / 3 / 6 (rally).
-    int UnlockCarsForRank(int rank, Player* player); // 0x452380 (arcade): bit 0 = the car is newly unlocked, bit 1 = arcade expert is
-    int UnlockCarsForRankEach(int rank, Player* player); // 0x452470 (rally): bit 0 = the car is newly unlocked, bit 1 = expert is
+    int UnlockArcadeCars(int rank, Player* player); // 0x452380 (arcade): bit 0 = the car is newly unlocked, bit 1 = arcade expert is
+    int UnlockChampionshipCars(int rank, Player* player); // 0x452470 (rally): bit 0 = the car is newly unlocked, bit 1 = expert is
     void ShowCountryVideo(int n);      // 0x4526e0: plays data/video/country<n>.bik with captions
     Vec2* GetScale();              // 0x4329e0: sets and returns scale (1, 1)
     void UpdateVideo();                // 0x432a10: advance the background video
     void RenderVideo();                // 0x432a40: draw the background video frame (if one is loaded)
-    void DrawVideo(int flag);          // 0x432a60: draw the background image (flag 1: other blend)
+    void DrawBackground(int flag);     // 0x432a60: draw the background image (flag 1: other blend)
     // Plays menu sound index: 0 soundMove, 1 soundSelect, 2 soundBack, 3 soundLimit (consecutive members, 0x70 apart).
     // Not an array: Game::Game's unwind map (ehmap.py 0x4303e0) gives the four sounds their own states
     // 16..19 (SoundSource::~SoundSource at 0x139224/0x139294/0x139304/0x139374), while the real member arrays labels[7] and sfx[32] are

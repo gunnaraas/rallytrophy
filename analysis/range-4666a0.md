@@ -57,7 +57,7 @@ Constants: 0.01 (0x4e15c8), 0.00390625 (0x4e1e98), 0.63662 double (2/pi, 0x4e1ea
 | 0x468410 | 157 | cdecl `float f(float x, Range3* r, float fade, int lowSide, int highSide)`, FPU | **Range fade curve**: 1.0 inside [r.lo, r.hi]; below lo (if lowSide) or above hi (if highSide) falls linearly to 0 over `fade`; returns float in st0 | 0x4677fb, 0x467816, 0x467830, 0x4678d7, 0x4678f2, 0x46790d |
 | 0x4684b0 | 74 | cdecl `float f(float x, Curve* c)`, FPU | piecewise-linear 2-point blend: x<=c+0x14 -> c+0x1c; x>=c+0x18 -> c+0x20; between lerps (c+0x1c -> c+0x20) | 0x467dfc, 0x467f59, 0x4680a1, 0x4681e9, 0x468339 |
 | 0x468500 | 74 | cdecl `float f(float x, Curve* c)`, FPU | same, using c+0x04/+0x08 limits and c+0x0c/+0x10 values (second curve in the same record) | 0x467e15, 0x467f72, 0x4680ba, 0x468202, 0x468352 |
-| 0x468550 | 406 | fastcall, SEH (EH 0x4dbb08), FPU | **Car::UpdateSurfaceSound**: `Stage::0x416980(body pos)` finds the surface zone under the car; if changed and within radius^2 < 100 and |dot| < 0.5 pushes it in the 16-slot ring (+0x1f208/+0x1f248), plays its up-to-4 sound ids via `0x49a680` (id 14/15 get no done pointer); then expires queued ring entries through `0x40b580` | Car update 0x45bc04 |
+| 0x468550 | 406 | fastcall, SEH (EH 0x4dbb08), FPU | **Car::UpdatePaceNotes**: `Stage::0x416980(body pos)` finds the surface zone under the car; if changed and within radius^2 < 100 and |dot| < 0.5 pushes it in the 16-slot ring (+0x1f208/+0x1f248), plays its up-to-4 sound ids via `0x49a680` (id 14/15 get no done pointer); then expires queued ring entries through `0x40b580` | Car update 0x45bc04 |
 | 0x4686f0 | 48 | `_$E` stub | guard bit + atexit(0x402c90) | init table (file offset 0xefbdc) |
 
 Decompile: 0x4666a0 alone (long, mostly call sequences; File/string helpers need the exact header classes, SEH states 0..0xa); 0x467440 alone (4 KB, several near-identical blocks; pure `NONMATCHING` risk in FPU); group the rest.
@@ -129,7 +129,7 @@ Decompile: group (all small except 0x468c70 whose long cascades of `if (p) p->fl
 |---|---|---|---|
 | S1 | 0x4666a0 (alone), then 0x466fe0 | 2582 | Sounds.ini loader (SEH 0x4dbab8, ~11 unwind states, many `std::string` temporaries via 0x4076c0/0x402700 helpers: reuse the File/string classes already used by other loaders such as Car::FUN_00466500 / stage loaders). 0x466fe0 is trivial but belongs to the same file. |
 | S2 | 0x467440 (alone) | 4039 | UpdateSounds: FPU heavy, ebp frame, SEH 0x4dbaf0, helper float curves 0x468410/0x4684b0/0x468500 must exist first (S3). Expect NONMATCHING ledger for 4-5 repeated blocks. |
-| S3 | 0x4670c0, 0x4672c0, 0x468410, 0x4684b0, 0x468500, 0x468550 | 1592 | Start/Stop sounds loops, the 3 cdecl float helpers (file-scope statics/`static` free functions), and UpdateSurfaceSound (SEH 0x4dbb08). Do this together with S1/S2 because the helpers are used by 0x467440 and share the header. |
+| S3 | 0x4670c0, 0x4672c0, 0x468410, 0x4684b0, 0x468500, 0x468550 | 1592 | Start/Stop sounds loops, the 3 cdecl float helpers (file-scope statics/`static` free functions), and UpdatePaceNotes (SEH 0x4dbb08). Do this together with S1/S2 because the helpers are used by 0x467440 and share the header. |
 | S4 | 0x468720, 0x4688f0, 0x468980, 0x4689b0, 0x468bd0, 0x468c00 | 1219 | Entire file F2 (stuck/respawn/checkpoint). |
 | S5 | 0x468c40, 0x468c70, 0x4691e0, 0x4693a0, 0x4695c0 | 2477 | Entire file F3 (visibility/view). 0x468c70 is the long flag cascade; the rest are small. |
 | S6 | 0x469630, 0x4697c0, 0x4699d0, 0x469a00, 0x469e20, 0x469ea0 | 1449 | Start of F4: transforms, lighting, shadow, forwarder, clears, wheel-surface mix. |
@@ -147,6 +147,6 @@ Order: S1 + S3 (Sounds + helpers) first; S5 and S4 are independent; S7 depends o
 
 ## 10. Corrections / notes for project docs
 
-- range-46a8a0.md and race.h call this class `Car`; the Car methods in this range should be declared in the same header: UpdateSounds, InitSounds, StartSounds, StopSounds, ReleaseSounds, UpdateSurfaceSound, UpdateStuck, RespawnAtCheckpoint, RespawnAtIndex, UpdateCheckpoints, EnableTyreTracks, DisableTyreTracks, SetCockpitView, SetDamagedModel, SetBodyAlpha, BuildVisibleParts, UpdateRenderTransforms, UpdateLighting, UpdateShadow, EmitEffects, ComputeWheelSurfaceMix, UpdateTyreTracks, DrawGauges.
+- range-46a8a0.md and race.h call this class `Car`; the Car methods in this range should be declared in the same header: UpdateSounds, InitSounds, StartSounds, StopSounds, ReleaseSounds, UpdatePaceNotes, UpdateStuck, RespawnAtCheckpoint, RespawnAtIndex, UpdateCheckpoints, EnableTyreTracks, DisableTyreTracks, SetCockpitView, SetDamagedModel, SetBodyAlpha, BuildVisibleParts, UpdateRenderTransforms, UpdateLighting, UpdateShadow, EmitEffects, ComputeWheelSurfaceMix, UpdateTyreTracks, DrawGauges.
 - modules.csv: add four modules (names above); the stubs at 0x4686f0/0x468c10/0x469600/0x46a870 are the module ends.
 - RaceMode base vtable thunks (0x48e630-0x48e830) are already documented as calling the Car members at 0x4688f0/0x4670c0/0x4672c0/0x467440.

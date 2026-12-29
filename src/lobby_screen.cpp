@@ -157,7 +157,7 @@ int LobbyScreen::Frame()
     Vec2 mouse;
     g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 0);
     g_renderDevice->SetDepthFunc(DEPTH_ALWAYS);
-    Layout();
+    BuildRects();
     int finished = 0;
     g_keyboardInput->ClearKeys();
     int first = 1;
@@ -339,9 +339,9 @@ int LobbyScreen::Frame()
 }
 
 // FUNCTION: RALLYTROPHY 0x43ad80
-// Despite its name this draws the two box images: network_box1 behind the player table, network_box2 behind the settings.
+// Draws the two box images: network_box1 behind the player table, network_box2 behind the settings.
 // w and h are accumulated (w = scale; w *= 512.0f): a single product stores the two scaled sizes in another order.
-void LobbyScreen::BuildRects()
+void LobbyScreen::DrawBoxes()
 {
     Vec2 uv[4];
     Vec2 pos[4];
@@ -372,14 +372,14 @@ void LobbyScreen::BuildRects()
 }
 
 #include "hud_pair.h"
-// The margins of Layout's rectangles.
+// The margins of BuildRects's rectangles.
 #define LL_Margin 20.0f
 #define LL_BackMargin 10.0f
 
 /* FUNCTION: RALLYTROPHY 0x43afa0 */
 // Hit rectangles of the three buttons: options, start / ready, leave.
 // Layout and frame loop: docs/behaviour/menus.md.
-void LobbyScreen::Layout()
+void LobbyScreen::BuildRects()
 {
     Vec2 top, bottom;
     float y = kFirstRowY - LL_Margin;
@@ -435,14 +435,14 @@ void LobbyScreen::Draw(int noPresent)
     m_game->UpdateVideo();
     if (g_renderDevice->BeginScene()) {
         g_renderDevice->EnableLights(0);
-        m_game->DrawVideo(0);
+        m_game->DrawBackground(0);
         text->SetColorObj(Color(g_menuTitleColor));
         text->scaleX = g_screenScale.x * 2.0f;
         text->scaleY = g_screenScale.y * 2.0f;
         text->Print(g_renderDevice, kTitleX * g_screenScale.x, kTitleY * g_screenScale.y, GetText(0x12d), 0, 1.0f, 1.0f);
         text->SetScaleX(g_screenScale.x);
         text->SetScaleY(g_screenScale.y);
-        BuildRects();
+        DrawBoxes();
         Color white(0xffffffff);
         text->SetColorObj(white);
         text->Print(g_renderDevice, colA, rowTop, GetText(0x94), 0, 1.0f, 1.0f);

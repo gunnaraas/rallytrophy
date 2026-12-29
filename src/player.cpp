@@ -95,9 +95,9 @@ void SampleBuffer::Reset()
     time = -5000;
     timeFrom = -6000;
     timeTo = -6000;
-    lastFixTime = -5000;
-    lastFix.value[0] = -6000;
-    newestFix.value[0] = -6000;
+    lastWearTime = -5000;
+    lastWear.value[0] = -6000;
+    newestWear.value[0] = -6000;
     count = 0;
     interpolating = 0;
     for (int i = 0; i < 32; i++) {
@@ -452,17 +452,17 @@ int Player::HandleMessage(const void* data, int size)
         splitTimes[0]++;
         QueueSample(p);
         DEBUG_LOG("-RTNET_PCMD_KEYFRAME: id/time [%i / %i]", id, ((const MsgCarState*)p)->state.time);
-        return offsetof(MsgCarState, fixType);
+        return offsetof(MsgCarState, wearType);
     case 1: {
-        const MsgCarFix* msg = (const MsgCarFix*)p;
-        DEBUG_LOG("-RTNET_PCMD_DAMAGEFRAME: %i / %i", id, msg->fix.value[0]);
+        const MsgCarWear* msg = (const MsgCarWear*)p;
+        DEBUG_LOG("-RTNET_PCMD_DAMAGEFRAME: %i / %i", id, msg->wear.value[0]);
         Lock();
-        if (msg->fix.value[0] > samples.newestFix.value[0]) {
-            samples.newestFix = msg->fix;
+        if (msg->wear.value[0] > samples.newestWear.value[0]) {
+            samples.newestWear = msg->wear;
         }
         reportedClockOffset = msg->clockOffset;
         Unlock();
-        return sizeof(MsgCarFix);
+        return sizeof(MsgCarWear);
     }
     case 2: {
         const MsgSplit* msg = (const MsgSplit*)p;
@@ -548,7 +548,7 @@ void Player::ApplyReceivedSamples(int time)
     memcpy(samples.received, samples.pending, sizeof(samples.received));
     samples.count = n;
     BYTE setupPending = setupReceived;
-    samples.lastFix = samples.newestFix;
+    samples.lastWear = samples.newestWear;
     if (setupPending && car) {
         Car* c = car;
         setupReceived = 0;
@@ -633,9 +633,9 @@ void Player::ApplyReceivedSamples(int time)
         }
         car->ResumeEffects();
     }
-    if (samples.lastFix.value[0] > samples.lastFixTime) {
-        samples.lastFixTime = samples.lastFix.value[0];
-        car->SetState2(&samples.lastFix);
+    if (samples.lastWear.value[0] > samples.lastWearTime) {
+        samples.lastWearTime = samples.lastWear.value[0];
+        car->SetWear(&samples.lastWear);
     }
 }
 

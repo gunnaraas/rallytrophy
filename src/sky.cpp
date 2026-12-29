@@ -36,25 +36,25 @@ static SceneTransform s_skyMatrix;
 // FUNCTION: RALLYTROPHY 0x4758f0
 Sky::Sky()
 {
-    layerCount = 0;
+    ringCount = 0;
     direction.x = direction.y = direction.z = 0.0f;
-    hasBase = 0;
+    hasGlow = 0;
     visibility = 0.0f;
     s_skyMatrix.m[1] = s_skyMatrix.m[2] = s_skyMatrix.m[3] = 0.0f;
     s_skyMatrix.m[4] = s_skyMatrix.m[6] = s_skyMatrix.m[7] = 0.0f;
     s_skyMatrix.m[8] = s_skyMatrix.m[9] = s_skyMatrix.m[11] = 0.0f;
     s_skyMatrix.m[12] = s_skyMatrix.m[13] = s_skyMatrix.m[14] = 0.0f;
-    scale = 0.1f;
+    glowSize = 0.1f;
     s_skyMatrix.m[0] = s_skyMatrix.m[5] = s_skyMatrix.m[10] = s_skyMatrix.m[15] = 1.0f;
 }
 
 // FUNCTION: RALLYTROPHY 0x4759f0
-// SYMBOL: ??0SkyLayer@@QAE@XZ
-// Compiler-generated: the layer constructor the EH vector iterator calls (Sprite ctor, returns this).
+// SYMBOL: ??0FlareRing@@QAE@XZ
+// Compiler-generated: the FlareRing constructor the EH vector iterator calls (Sprite ctor, returns this).
 
 // FUNCTION: RALLYTROPHY 0x475a00
-// SYMBOL: ??1SkyLayer@@QAE@XZ
-// Compiler-generated: the layer destructor (jumps to ~Sprite).
+// SYMBOL: ??1FlareRing@@QAE@XZ
+// Compiler-generated: the FlareRing destructor (jumps to ~Sprite).
 
 // FUNCTION: RALLYTROPHY 0x475a10
 Sky::~Sky()
@@ -63,65 +63,65 @@ Sky::~Sky()
 
 // FUNCTION: RALLYTROPHY 0x475a70
 // Loads the picture of the sun's glow.
-void Sky::SetBase(const char* path, TextureCacheState* loader, float scale_)
+void Sky::SetGlow(const char* path, TextureCacheState* loader, float scale_)
 {
-    scale = scale_;
-    base.texture = loader->Load(path, 0x840);
-    base.emissive[0] = 0.0f;
-    base.emissive[1] = 0.0f;
-    base.emissive[2] = 0.0f;
-    base.emissive[3] = 0.0f;
-    base.diffuse[0] = 0.0f;
-    base.diffuse[1] = 0.0f;
-    base.diffuse[2] = 0.0f;
-    base.diffuse[3] = 0.0f;
-    base.flags = 2;
-    base.ambient[0] = 0.0f;
-    base.ambient[1] = 0.0f;
-    base.ambient[2] = 0.0f;
-    base.ambient[3] = 0.0f;
-    base.srcBlend = 5;
-    base.destBlend = 2;
-    base.materialSources = 0xf;
-    base.colorOp = 2;
-    base.alphaOp = 1;
-    hasBase = 1;
+    glowSize = scale_;
+    glow.texture = loader->Load(path, 0x840);
+    glow.emissive[0] = 0.0f;
+    glow.emissive[1] = 0.0f;
+    glow.emissive[2] = 0.0f;
+    glow.emissive[3] = 0.0f;
+    glow.diffuse[0] = 0.0f;
+    glow.diffuse[1] = 0.0f;
+    glow.diffuse[2] = 0.0f;
+    glow.diffuse[3] = 0.0f;
+    glow.flags = 2;
+    glow.ambient[0] = 0.0f;
+    glow.ambient[1] = 0.0f;
+    glow.ambient[2] = 0.0f;
+    glow.ambient[3] = 0.0f;
+    glow.srcBlend = 5;
+    glow.destBlend = 2;
+    glow.materialSources = 0xf;
+    glow.colorOp = 2;
+    glow.alphaOp = 1;
+    hasGlow = 1;
 }
 
 // FUNCTION: RALLYTROPHY 0x475b20
 // Adds one ring of the lens flare. The five numbers are RingNNSizeSharpness and RingNNScaleLocRot of the flare ini.
 // History: analysis/history/sky.md
-void Sky::AddLayer(const char* path, TextureCacheState* loader, float size, float sharpness, float scale, float location, float rotation)
+void Sky::AddRing(const char* path, TextureCacheState* loader, float size, float sharpness, float scale, float location, float rotation)
 {
-    SkyLayer& layer = layers[layerCount];
-    layer.srcBlend = 5;
-    layer.destBlend = 2;
-    layer.unk14 = 1;
-    layer.unk10 = 0;
-    layer.flags = 2;
-    layer.texture = loader->Load(path, 0x840);
-    layer.emissive[0] = 0.0f;
-    layer.emissive[1] = 0.0f;
-    layer.emissive[2] = 0.0f;
-    layer.emissive[3] = 0.0f;
-    layer.diffuse[0] = 0.0f;
-    layer.diffuse[1] = 0.0f;
-    layer.diffuse[2] = 0.0f;
-    layer.diffuse[3] = 0.0f;
-    layer.ambient[0] = 0.0f;
-    layer.ambient[1] = 0.0f;
-    layer.ambient[2] = 0.0f;
-    layer.ambient[3] = 0.0f;
-    layer.materialSources = 0xf;
-    layer.colorOp = 4;
-    layer.alphaOp = 1;
-    layer.srcBlend = 2;
-    layer.Param(SkyLayer::Size) = size;
-    layer.Param(SkyLayer::Sharpness) = sharpness;
-    layer.Param(SkyLayer::Scale) = scale;
-    layer.Param(SkyLayer::Location) = location;
-    layer.Param(SkyLayer::Rotation) = rotation;
-    layerCount++;
+    FlareRing& ring = rings[ringCount];
+    ring.srcBlend = 5;
+    ring.destBlend = 2;
+    ring.unk14 = 1;
+    ring.unk10 = 0;
+    ring.flags = 2;
+    ring.texture = loader->Load(path, 0x840);
+    ring.emissive[0] = 0.0f;
+    ring.emissive[1] = 0.0f;
+    ring.emissive[2] = 0.0f;
+    ring.emissive[3] = 0.0f;
+    ring.diffuse[0] = 0.0f;
+    ring.diffuse[1] = 0.0f;
+    ring.diffuse[2] = 0.0f;
+    ring.diffuse[3] = 0.0f;
+    ring.ambient[0] = 0.0f;
+    ring.ambient[1] = 0.0f;
+    ring.ambient[2] = 0.0f;
+    ring.ambient[3] = 0.0f;
+    ring.materialSources = 0xf;
+    ring.colorOp = 4;
+    ring.alphaOp = 1;
+    ring.srcBlend = 2;
+    ring.Param(FlareRing::Size) = size;
+    ring.Param(FlareRing::Sharpness) = sharpness;
+    ring.Param(FlareRing::Scale) = scale;
+    ring.Param(FlareRing::Location) = location;
+    ring.Param(FlareRing::Rotation) = rotation;
+    ringCount++;
 }
 
 extern const float kEight; // 0x4e2048 (8.0f)
@@ -131,7 +131,7 @@ extern const float kEight; // 0x4e2048 (8.0f)
 // Draws the picture of the sun in the direction `direction`; Update draws the rings.
 void Sky::Render(RenderDevice* device, Camera* camera)
 {
-    if (!hasBase) {
+    if (!hasGlow) {
         return;
     }
     Vec4 clip;
@@ -152,8 +152,8 @@ void Sky::Render(RenderDevice* device, Camera* camera)
     g_renderDevice->GetViewport(&vx, &vy, &vw, &vh);
     float ar = w / h;
     y = (float)vw / vh / ar * y;
-    float hx = k * scale * 0.5f;
-    float hy = y * scale * 0.5f;
+    float hx = k * glowSize * 0.5f;
+    float hy = y * glowSize * 0.5f;
     float left = clip.x - hx;
     float right = clip.x + hx;
     float top = clip.y - hy;
@@ -163,7 +163,7 @@ void Sky::Render(RenderDevice* device, Camera* camera)
     if (right < -10.0f || left > maxX || bottom < -10.0f || top > maxY) {
         return;
     }
-    device->SetMaterial(&base);
+    device->SetMaterial(&glow);
     Color color(0xffffffff);
     Vec2 quad[4];
     quad[0].x = left;
@@ -188,7 +188,7 @@ void Sky::Update(RenderDevice* device, Camera* camera, DrawContext* world, float
     float prev = visibility;
     visibility = 0.0f;
     Vec4 clip;
-    if (layerCount == 0) {
+    if (ringCount == 0) {
         return;
     }
     device->ResetWorldMatrix(1);
@@ -238,22 +238,22 @@ void Sky::Update(RenderDevice* device, Camera* camera, DrawContext* world, float
     float py = clip.y / h;
     float phase = (px + py) * 3.1415927f;
     Vec2 quad[4];
-    int last = layerCount - 1;
+    int last = ringCount - 1;
     if (!(g_detail.effects && g_detail.reflections) && last > 1) {
         last = 1;
     }
     Color color;
     color.value = 0xffffffff;
     for (int i = last; i >= 0; i--) {
-        SkyLayer* l = &layers[i];
-        float e = l->Param(SkyLayer::Sharpness);
+        FlareRing* l = &rings[i];
+        float e = l->Param(FlareRing::Sharpness);
         float v = (float)pow(a, e) * t * 255.0f;
         int c = FloatToInt(v);
         color.a = color.b = color.g = color.r = (BYTE)c;
         if ((BYTE)c <= 2) {
             continue;
         }
-        float s = (g * l->Param(SkyLayer::Scale) + 1.0f) * l->Param(SkyLayer::Size) * 0.5f;
+        float s = (g * l->Param(FlareRing::Scale) + 1.0f) * l->Param(FlareRing::Size) * 0.5f;
         // tx stays on the x87 stack across cos/sin, so it is a double.
         // fakematch: 2026-12-25 (iteration 361, untagged until now): a double only for the bytes; as a float 403 bytes differ.
         double tx = s * prev;
@@ -261,9 +261,9 @@ void Sky::Update(RenderDevice* device, Camera* camera, DrawContext* world, float
         // the references that put it in the original's slot [ebp+0x10], with y at +0x14 and cs at -0x14.
         v = y * s;
         Vec2 P;
-        P.x = corner.x * l->Param(SkyLayer::Location) + half.x;
-        P.y = corner.y * l->Param(SkyLayer::Location) + half.y;
-        float ang = phase * l->Param(SkyLayer::Rotation);
+        P.x = corner.x * l->Param(FlareRing::Location) + half.x;
+        P.y = corner.y * l->Param(FlareRing::Location) + half.y;
+        float ang = phase * l->Param(FlareRing::Rotation);
         // fakematch: 2026-12-23 (iteration 329): (float)cos beside sinf (was cosf): one entry fewer in the scheduling window of the four quad
         // corners. cosf / sinf leaves 10 differing lines, (float)cos / (float)sin 14.
         float cs = (float)cos(ang);

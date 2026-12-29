@@ -22,10 +22,10 @@ struct ReplayRecord {
     BYTE networkGame;                                       // 0x6d: g_race.networkGame != 0 (selects text 0x1a2 over 0x1a1)
     BYTE arcadeMode;                                        // 0x6e: g_race.arcadeMode != 0 (selects text 0x2a over 0x1b, subtracts the rally table entry)
     BYTE empty;                                             // 0x6f: slot unused (1 when the header could not be read)
-    // Accessors: ReplayMenu::DrawField needs their inline call sites for the original's std::string calls.
+    // Accessors: ReplayMenu::DrawReplayDetails needs their inline call sites for the original's std::string calls.
     int GetRally() const { return rally; }
     int GetStage() const { return stage; }
-    // Accessors, as Player's; with g_screenScale as one Vec2 DrawField needs IsNetworkGame's call site.
+    // Accessors, as Player's; with g_screenScale as one Vec2 DrawReplayDetails needs IsNetworkGame's call site.
     int GetCarModel() const { return carModel; }
     int IsArcadeMode() const { return arcadeMode; }
     int IsNetworkGame() const { return networkGame; }

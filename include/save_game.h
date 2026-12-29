@@ -17,7 +17,7 @@ struct SaveBody {
     BYTE rally;                        // 0x8d
     BYTE stage;                        // 0x8e
     BYTE done;                         // 0x8f
-    BYTE level;                        // 0x90
+    BYTE difficulty;                   // 0x90
     int splitTimes[SAVE_STEPS][SAVE_SPLITS];          // 0x91
     float topSpeed[SAVE_STEPS];            // 0x591
 };
@@ -33,7 +33,7 @@ public:
     void FillHeader();                 // 0x44e960: describe the running race in the header
     void EmptyStub();               // 0x48e660 (empty, folded)
     int LoadRelay();                   // 0x44deb0: savegame/relay.sav -> body at +0x6c, rebuilds the race
-    void SaveRelay(int level, bool advance); // 0x44e3e0 (Game::StartRace pushes the level from an int)
+    void SaveRelay(int stage, bool advance); // 0x44e3e0 (Game::StartRace pushes the stage from an int)
     void SaveStats();                  // 0x44e650
     void GetSlotInfo(int index, SlotRecord* record); // 0x44e6a0
 

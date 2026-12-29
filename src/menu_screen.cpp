@@ -186,7 +186,7 @@ MenuScreen::~MenuScreen()
 // FUNCTION: RALLYTROPHY 0x438240
 // Lever: plain per-point stores (`pos[i].x = x; pos[i].y = y;`), not chained assignments - chains made VC6 copy x/y (+2 bytes).
 // Draws the left arrow cell (w x h at x, y) from the menu items sprite; `flag` picks the lit half of the atlas.
-void MenuScreen::DrawCellA(float x, float y, float w, float h, Color color, int flag)
+void MenuScreen::DrawLeftArrow(float x, float y, float w, float h, Color color, int flag)
 {
     Vec2 uv[4];
     Vec2 pos[4];
@@ -205,8 +205,8 @@ void MenuScreen::DrawCellA(float x, float y, float w, float h, Color color, int 
 
 // FUNCTION: RALLYTROPHY 0x4383b0
 // Lever: plain per-point stores (`pos[i].x = x; pos[i].y = y;`), not chained assignments - chains made VC6 copy x/y (+2 bytes).
-// Draws the right arrow cell: the same atlas row as DrawCellA, one cell further right.
-void MenuScreen::DrawCellB(float x, float y, float w, float h, Color color, int flag)
+// Draws the right arrow cell: the same atlas row as DrawLeftArrow, one cell further right.
+void MenuScreen::DrawRightArrow(float x, float y, float w, float h, Color color, int flag)
 {
     Vec2 uv[4];
     Vec2 pos[4];
@@ -257,9 +257,9 @@ void MenuScreen::DrawSlider(float x, float y, int value, int selected)
     Color white(0xffffffff);
     float w = g_screenScale.x * 32.0f;
     float h = g_screenScale.y * 32.0f;
-    DrawCellA(x, y, w, h, white, selected && value > 0);
+    DrawLeftArrow(x, y, w, h, white, selected && value > 0);
     DrawBar(x + w, y, g_sliderWidth * g_screenScale.x - w, g_screenScale.y * 32.0f, value);
-    DrawCellB(g_sliderWidth * g_screenScale.x + x, y, w, h, white, selected && value < 100);
+    DrawRightArrow(g_sliderWidth * g_screenScale.x + x, y, w, h, white, selected && value < 100);
 }
 
 // FUNCTION: RALLYTROPHY 0x438810
@@ -276,18 +276,18 @@ void MenuScreen::DrawSpinner(WrappedGlyphFont* text, std::string* label, float x
     float aw = g_screenScale.x * 32.0f;
     float h = g_screenScale.y * 32.0f;
     float right = x + w;
-    DrawCellA(x, y, aw, h, white, enabled && value > lo);
+    DrawLeftArrow(x, y, aw, h, white, enabled && value > lo);
     x = (w * 0.5f - 16.0f) + (aw + x);
     x -= text->GetWidth(label->c_str(), 0) * 0.5f;
     text->color.value = col.value;
     text->Print(g_renderDevice, x, y, label->c_str(), 0, 1.0f, 1.0f);
     GetDefaultPoint();
-    DrawCellB(right, y, aw, h, white, enabled && value < hi);
+    DrawRightArrow(right, y, aw, h, white, enabled && value < hi);
 }
 
 // FUNCTION: RALLYTROPHY 0x438990
 // Draws an icon between the two arrow cells (for a value `icon` in a..b); `text` is unused.
-// The -1 lives in edi because DrawCellA, DrawCellB and DrawTexturedQuad take Color by value (bitwise copy of `color`).
+// The -1 lives in edi because DrawLeftArrow, DrawRightArrow and DrawTexturedQuad take Color by value (bitwise copy of `color`).
 void MenuScreen::DrawIconCell(WrappedGlyphFont* text, SpriteCell* cell, float x, float y, int selected, int icon, int a, int b)
 {
     Color color;                       // slot 0x1c: white, the colour of both cell backgrounds and the icon
@@ -298,7 +298,7 @@ void MenuScreen::DrawIconCell(WrappedGlyphFont* text, SpriteCell* cell, float x,
     other.value = selected ? TextColors::selected.value : TextColors::item.value;
     float w = g_screenScale.x * 32.0f;
     float h = g_screenScale.y * 32.0f;
-    DrawCellA(x, g_screenScale.y * 5.0f + y, w, h, color, selected && icon > a);
+    DrawLeftArrow(x, g_screenScale.y * 5.0f + y, w, h, color, selected && icon > a);
     x = w + x;
     float off = (32.0f - cell->height) * 0.5f;
     pos[0].x = pos[3].x = x;
@@ -312,7 +312,7 @@ void MenuScreen::DrawIconCell(WrappedGlyphFont* text, SpriteCell* cell, float x,
     g_renderDevice->SetMaterial(cell->texture);
     g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
     x = g_screenScale.x * cell->width + x;
-    DrawCellB(x, g_screenScale.y * 5.0f + y, w, h, color, selected && icon < b);
+    DrawRightArrow(x, g_screenScale.y * 5.0f + y, w, h, color, selected && icon < b);
 }
 
 // FUNCTION: RALLYTROPHY 0x438be0
@@ -401,13 +401,13 @@ void MenuScreen::DrawSelector(WrappedGlyphFont* text, std::string* value, float 
     float sx = g_screenScale.x * 32.0f;
     float sy = g_screenScale.y * 32.0f;
     float right = x + w;
-    DrawCellA(x, y, sx, sy, white, selected && current > lo);
+    DrawLeftArrow(x, y, sx, sy, white, selected && current > lo);
     x = (x + sx) + (w * 0.5f - 16.0f);
     x -= text->GetWidth(value->c_str(), 0) * 0.5f;
     text->color.value = col.value;
     text->Print(g_renderDevice, x, y, value->c_str(), 0, 1.0f, 1.0f);
     GetDefaultPoint();
-    DrawCellB(right, y, sx, sy, white, selected && current < hi);
+    DrawRightArrow(right, y, sx, sy, white, selected && current < hi);
 }
 
 // FUNCTION: RALLYTROPHY 0x438f40

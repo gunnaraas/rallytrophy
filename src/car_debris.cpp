@@ -207,10 +207,10 @@ void CarSparks::Render(RenderDevice* device, Camera* camera)
 }
 
 // FUNCTION: RALLYTROPHY 0x47bf80
-// Starts sparks at `pos` in the direction `d`: sets up two axes perpendicular to d and emits the first two particles. `scale` is the
+// Starts sparks at `pos` in the direction `d`: sets up two axes perpendicular to d and emits the first two particles. `backTime` is the
 // time in seconds by which a particle is set back on its way, `age` its age at the start.
 // The components of d are cut to whole numbers before they are compared, so for a unit vector the helper axis is z unless one is +-1.
-void CarSparks::Emit(const Vec3* pos, const Vec3* d, float scale, float age)
+void CarSparks::Emit(const Vec3* pos, const Vec3* d, float backTime, float age)
 {
     // The integer is dead before the cross products reuse this destination slot.
     union { float* pointer; int integer; } scratch;
@@ -251,8 +251,8 @@ void CarSparks::Emit(const Vec3* pos, const Vec3* d, float scale, float age)
     axisB = u;
     dir = *d;
     budget = 0.1f;
-    SpawnOne(0.0f, scale, age);
-    SpawnOne(0.0f, scale, age);
+    SpawnOne(0.0f, backTime, age);
+    SpawnOne(0.0f, backTime, age);
 }
 
 // fakematch: the first sideways term is added through local copies of each component; the extra
@@ -278,7 +278,7 @@ static inline void AddToViaLocals(Vec3& a, const Vec3& b)
 // Lifetime store before p->position = origin; the first sideways add goes through AddToViaLocals, the second
 // is plain Vec3::operator+=.
 // History: analysis/history/car_debris.md
-void CarSparks::SpawnOne(float cost, float scale, float age)
+void CarSparks::SpawnOne(float cost, float backTime, float age)
 {
     if (!(budget > 0.0f)) {
         return;
@@ -305,7 +305,7 @@ void CarSparks::SpawnOne(float cost, float scale, float age)
     AddToViaLocals(p->velocity, axisA * ((float)cos(azimuth) * (float)sin(tilt) * 1.8f));
     p->velocity += axisB * ((float)sin(azimuth) * (float)sin(tilt) * 1.8f);
     p->velocity.y += 1.0f;
-    p->position -= p->velocity * scale;
+    p->position -= p->velocity * backTime;
     p->next = particles;
     particles = p;
 }

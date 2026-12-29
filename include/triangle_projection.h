@@ -18,6 +18,6 @@ struct Tri3 :   TriangleProjection { // 0x34-byte triangle shape helper
     ~Tri3() {}
     void Init(const float* a, const float* b, const float* c, const float* n, float d);    // 0x4b5920
     int Overlap(const float* a, const float* b, const float* c, const float* n, float d);  // 0x4b59b0
-    float EdgeDist(const float* a, const float* b, float* out, float* nrm);                // 0x4b6800
+    float SegmentHit(const float* a, const float* b, float* out, float* nrm);              // 0x4b6800
 };
 #endif

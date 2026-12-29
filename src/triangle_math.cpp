@@ -13,7 +13,7 @@ static inline void AddOut(float& x, float& y, float& z, float px, float py, floa
 // Barycentric weights (out->x, y, z for a, b, c) of the point p inside triangle (a, b, c).
 // A field named directly in the body (even a discarded read) ranks below every field reached only through inline helpers.
 // u is normalised by the member operator, which leaves one such read.
-// SkySampleBit / SkySampleBilinear (src/trace_ray.cpp) interpolate the triangle's texture coordinates with the weights.
+// SampleAlphaBit / SampleAlphaBilinear (src/trace_ray.cpp) interpolate the triangle's texture coordinates with the weights.
 // History: analysis/history/triangle_math.md
 void BarycentricWeights(const Vec3* a, const Vec3* b, const Vec3* c, const Vec3* p, Vec3* out)
 {
@@ -48,13 +48,13 @@ void BarycentricWeights(const Vec3* a, const Vec3* b, const Vec3* c, const Vec3*
     out->z = r;
 }
 // FUNCTION: RALLYTROPHY 0x4b3800
-// SYMBOL: ?TriClosest4b@@YAMPAM0000@Z
+// SYMBOL: ?ClosestPointOnTriangle@@YAMPAM0000@Z
 // Squared distance from point to the triangle origin, origin + e1, origin + e2; out gets the closest point.
 // Matches: the variables det / t / tmp0 / tmp1 and the leaf spelling of the published algorithm (Eberly, distance from a point
 // to a triangle; t keeps fewer counted references, so s takes the 0x40 slot), a float inv, fresh locals for each out partial
 // sum.
 // History: analysis/history/unk_4b3050.md
-float __cdecl TriClosest4b(float* point, float* origin, float* e1, float* e2, float* out)
+float __cdecl ClosestPointOnTriangle(float* point, float* origin, float* e1, float* e2, float* out)
 {
     Vec3 diff = *(Vec3*)origin - *(Vec3*)point;
     float a = e1[0]*e1[0] + e1[1]*e1[1] + e1[2]*e1[2];

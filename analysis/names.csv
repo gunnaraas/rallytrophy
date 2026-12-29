@@ -346,3 +346,58 @@ eye,look,local,"sure: from CameraNLookAt and CameraNPosition (void ViewManager::
 look,eye,local,"sure: from CameraNLookAt and CameraNPosition (void ViewManager::GetPresetPosition(float* eye, float* look))"
 e,l,local,sure: the results of GetPresetPosition (void ViewManager::UpdateFollowCamera(float dt))
 l,e,local,sure: the results of GetPresetPosition (void ViewManager::UpdateFollowCamera(float dt))
+TrailQueue,PaceNoteQueue,class,"holds and draws the pictures of the pace notes (g_paceNoteCells, Game::paceNotes)"
+TrailFloatToInt,PaceNoteFloatToInt,function,helper of PaceNoteQueue::Draw
+ShadowUpdater,ReflectionUpdater,class,Update writes the second texture coordinates for the environment reflection; no shadow
+ShadowMesh,ReflectionMesh,struct,the MeshChunk as ReflectionUpdater sees it
+ShadowVertex,ReflectionVertex,struct,the SceneVertex as ReflectionUpdater sees it
+CarState2,CarWearPacket,struct,"0x14 bytes, filled as CarWearData"
+CarState,CarStatePacket,struct,"0x57 bytes, filled as CarStateData"
+MsgCarFix,MsgCarWear,struct,"carries the CarWearData packet, no position fix"
+scaleIn,inertiaIn,parameter of CarBody::CarBody,becomes principalInertia
+upIn,centreIn,parameter of CarBody::CarBody,becomes centerOfMass
+SetLampSprite,SetGlassSprite,car.cpp,used for the lamps and for the four windows
+scale,backTime,parameter of the particle spawn functions,seconds by which a new particle is moved back along its velocity: position -= velocity * it
+RainScene,RainModelFile,struct,Car::LoadRainDrops passes a ModelFile; objects at 0x48
+SkyLayer,FlareRing,class,"one Ring<NN>Map / Ring<NN>SizeSharpness entry of the stage ini, a sprite of the lens flare"
+layer,ring,local of Sky::AddRing,"one Ring<NN>Map / Ring<NN>SizeSharpness entry of the stage ini, a sprite of the lens flare"
+PlaceRec,SplitGate,struct,"Stage::AddSplit fills it from a ""splitNN"" object; UpdateSplits tests the gate"
+PropPoint,PathPoint,struct,the two ends of an AnimalPath
+g_propStageNumberText,g_animalStageNumberText,global,stage number in the name of the animal path file
+frontNormal,frontPoint,local of Stage::UpdateAnimal,the hit point of the front ray: its y becomes the height
+backNormal,backPoint,local of Stage::UpdateAnimal,the hit point of the back ray
+CompareBy1a54,ComparePlayersByPoints,function,"compares Player::points, then the names"
+ComparePlayers1884,ComparePlayersBySplit,function,compares Player::splitTimes at one split
+FormatSessionTime,FormatSignedTimeDelta,function,as FormatTimeDelta with a sign; it only gets differences
+lastSpeed,lastRank,local of RaceSession::RaceLoop,holds RaceMode::m_localRank
+g_inCarCameraLookAt,g_hoodCameraLookAt,global,"the look-at point of presets[6], the hood view"
+GetInCarLookAt,GetHoodLookAt,function,accessor of g_hoodCameraLookAt
+level,stage,parameter of SaveGame::SaveRelay,stored in SaveBody::stage
+g_aiAvoidDistance,g_aiAvoidSteerLimit,global,compared with avoidSteer; no distance
+FillTriangle,FillTriangle16,function,fills 16-bit pixels
+FillTriangleFlat,FillTriangle32,function,fills 32-bit pixels; both fill with one colour
+SkySampleBit,SampleAlphaBit,function,samples Texture::alphaImage of any material
+SkySampleBilinear,SampleAlphaBilinear,function,the same with a bilinear filter
+TriClosest4b,ClosestPointOnTriangle,function,"`out` gets the closest point, the result is the squared distance"
+DAT_0057b970,g_unusedSphereFlag,global,"written by SceneSphere::BuildFromPoints, never read"
+DAT_00581e24,g_unusedTraceValue,global,"written by TraceRay, never read"
+height / width,width / height,locals of PaceNoteQueue::Draw,they held m_width and m_height the wrong way round
+xs / ys,ys / xs,locals of PaceNoteQueue::Draw,"xs was the scale of y (height / 768), ys that of x"
+h,w,local of PaceNoteQueue::Draw,the width of a picture on the screen
+y,x,local of PaceNoteQueue::Draw,the left edge of the next picture
+"hundredths, thousandths","tenths, hundredths",locals of FormatTimeDelta / FormatSignedTimeDelta,time is in ms: / 100 % 10 is the tenth
+lt5,onRoad,local of Car::DetectStuck,wheels on the surfaces 0..4 (R0-R4)
+lt15,onTrack,local of Car::DetectStuck,"wheels on the surfaces 0..14 (R0-R4, T0-T9)"
+ground,onReset,local of Car::DetectStuck,wheels on a surface with a reset key
+soft,onQuickReset,local of Car::DetectStuck,wheels on a surface whose reset value is above 1
+"a, b, c","cost, backTime, age",parameters of Car::EmitEffects,"handed on to CarSparks::SpawnOne(cost, backTime, age)"
+"stage, time, best","rally, stage, stageCount",locals of RaceMode::PauseMenu,"they get m_rally, m_stageNumber and the number of stages"
+atBest,atLastStage,local of RaceMode::PauseMenu,1 on the last stage of the rally
+keep,toLocal,parameter of RaceSession::FollowPlayer,1 = go back to the local player
+best,fewest,local of RaceSession::FollowLastPlayer,the smallest splitsPassed
+"a, b, c, d","rally, stage, rank, car",parameters of RecordTable::GetStageRecord,the index sum of the function; its callers
+stage,split,local of NetRace::SendUpdate,holds splitsPassed
+newId,newKind,parameter of SkidMarks::AddSegment,compared with and stored in markKind
+"handle, view","width, height",locals of ParallelShadow::RenderToTexture,copies of Texture::width and height
+"position, a, b, c, d","pivot, inner, outer, angle1, angle2",parameters of WindowRain::AddWiper,"the caller passes the pivot, wiperRadius and the wiper's angles"
+"xMin, xMax, yMin, yMax","minA, maxA, minB, maxB",parameters of WindowRain::Update,compared with RainSpot::angleA (wiper 0) and angleB (wiper 1)

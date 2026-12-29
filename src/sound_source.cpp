@@ -28,14 +28,14 @@ void SoundSource::Reset()
     volume = 0;
     rate = 0;
     pan = 0x40;
-    rolloff = 0.0f;
+    volumeScale = 0.0f;
     minDistance = -1.0f;
     maxDistance = -1.0f;
     velocity.Clear();
     flags = 0;
     playing = 0;
     culled = 0;
-    state = 0;
+    request = 0;
     priorityClass = 0;
     fadeLevel = 0;
 }
@@ -55,7 +55,7 @@ void SoundSource::Play()
         if (!is3D) {
             g_soundSystem->Play(this);
         } else {
-            state = 1;
+            request = 1;
         }
     }
 }
@@ -67,7 +67,7 @@ void SoundSource::Stop()
         if (!is3D) {
             g_soundSystem->Stop(this);
         } else {
-            state = 2;
+            request = 2;
         }
     }
 }
@@ -93,9 +93,9 @@ void SoundSource::SetVolume(int v)
         volume = v;
         if (is3D) {
             // The original divides (the constant has its own place in .rdata, 0x4e27b0: VC6 names an unrounded reciprocal differently).
-            rolloff = v / 127.0f;
-            baseMinDistance = nearDistance * rolloff + 0.001f;
-            baseMaxDistance = farDistance * rolloff + 0.1f;
+            volumeScale = v / 127.0f;
+            baseMinDistance = nearDistance * volumeScale + 0.001f;
+            baseMaxDistance = farDistance * volumeScale + 0.1f;
             flags |= SOUND_CHANGED_VOLUME | SOUND_CHANGED_DISTANCES;
         } else {
             flags |= SOUND_CHANGED_VOLUME;
@@ -117,8 +117,8 @@ void SoundSource::SetRange(float nearDist, float farDist)
 {
     nearDistance = nearDist;
     farDistance = farDist;
-    baseMinDistance = nearDist * rolloff + 0.001f;
-    baseMaxDistance = farDist * rolloff + 0.1f;
+    baseMinDistance = nearDist * volumeScale + 0.001f;
+    baseMaxDistance = farDist * volumeScale + 0.1f;
     flags |= SOUND_CHANGED_DISTANCES;
 }
 

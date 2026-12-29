@@ -20,7 +20,7 @@ come from the [menu layouts](../formats/config-keys.md#menu-layouts); clicks and
 | 6 quit | asks first | |
 
 - `data/options.cfg` is saved before 0, 1 and 4. After them the loaded car models and textures are thrown away.
-- The front end is taken down before each stage and built again after it (`Game::ReleaseFrontEnd`, `Game::BuildFrontEnd`). One of the films `menu1.bik` to `menu11.bik` is chosen by chance each time. It is seen behind the main menu, the mode screen and the main options screen; the other screens lay a still picture over it (`Game::DrawVideo(0)`), and the service has pictures of its own.
+- The front end is taken down before each stage and built again after it (`Game::ReleaseFrontEnd`, `Game::BuildFrontEnd`). One of the films `menu1.bik` to `menu11.bik` is chosen by chance each time. It is seen behind the main menu, the mode screen and the main options screen; the other screens lay a still picture over it (`Game::DrawBackground(0)`), and the service has pictures of its own.
 - `Game::RunDemo` plays demo races from a file that is not shipped. Its switch `g_startDemo` is only ever set to 0, so it cannot be reached.
 
 ## How a screen runs
@@ -179,7 +179,7 @@ One screen, then `RaceSession::RunAttract` with a `ReplayRace`, then back to the
 `RaceMode::InGameMenu` in [race_mode.cpp](../../src/race_mode.cpp), opened with Esc: [race-rules.md](race-rules.md). It is drawn over the race, once per frame, and has no loop of its own. The mouse chooses by height only: every point of the screen belongs to one of the entries. Its options page has the volumes of
 engine, effects, speech and race music.
 
-`RaceMode::NameMenu` saves a replay from the replay bar: eight slots, a name of at most 22 characters, a question before a used slot is written over.
+`RaceMode::SaveReplayMenu` saves a replay from the replay bar: eight slots, a name of at most 22 characters, a question before a used slot is written over.
 
 ## Quirks
 

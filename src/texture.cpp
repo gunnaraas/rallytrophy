@@ -43,7 +43,7 @@ void Texture::Init(const char* fileName)
     uploaded = 0;
     contentsValid = 1;
     id = 0;
-    unk20 = 0;
+    deviceRecord = 0;
     device = 0;
     image = 0;
     locked = 0;

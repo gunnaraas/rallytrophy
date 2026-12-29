@@ -73,14 +73,14 @@ void RecordTable::SetDefaults()
 }
 
 // FUNCTION: RALLYTROPHY 0x48ffd0
-// The record of a stage: rally a, stage b, rank c, car d (0 all cars), counted from 0. Skips the three lists of rally totals.
-RecordEntry* RecordTable::GetRecordSkip3(int a, int b, int c, int d)
+// The record of a stage; all four are counted from 0, car 0 = all cars. Skips the three lists of rally totals.
+RecordEntry* RecordTable::GetStageRecord(int rally, int stage, int rank, int car)
 {
-    int group = a;
+    int group = rally;
     if (group) {
         group = group * 11 + 2;
     }
-    return (RecordEntry*)(records + (((group + b + 3) * 23 + d) * 10 + c) * 0x60);
+    return (RecordEntry*)(records + (((group + stage + 3) * 23 + car) * 10 + rank) * 0x60);
 }
 
 // FUNCTION: RALLYTROPHY 0x490010

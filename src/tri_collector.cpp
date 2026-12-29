@@ -272,7 +272,7 @@ float TriCollector::Closest(float r, Vec3* pos, Vec3* out, Vec3* nrm)
         Vec3 e2(*p2);
         e2 -= *pa;
         Vec3 cp;
-        if (TriClosest4b(&pos->x, &pa->x, &e1.x, &e2.x, &cp.x) <= rr) {
+        if (ClosestPointOnTriangle(&pos->x, &pa->x, &e1.x, &e2.x, &cp.x) <= rr) {
             ret = 0.0f;
             hit = 0;
             found = headT;
@@ -369,7 +369,7 @@ int TriCollector::Contact(float r, Vec3* pos, Vec3* direction, Vec3* point, Vec3
         Vec3 e2(*p2);
         e2 -= a->position;
         Vec3 cp;
-        if (TriClosest4b(&pos->x, &a->position.x, &e1.x, &e2.x, &cp.x) > rr)
+        if (ClosestPointOnTriangle(&pos->x, &a->position.x, &e1.x, &e2.x, &cp.x) > rr)
             continue;
         if (n == 0) {
             if (point != 0) {
@@ -440,7 +440,7 @@ int TriCollector::ContactList(float r, Vec3* pos, Vec3* direction, Vec3* point, 
         Vec3 e2(*p2);
         e2 -= a->position;
         Vec3 cp;
-        if (TriClosest4b(&pos->x, &a->position.x, &e1.x, &e2.x, &cp.x) > rr)
+        if (ClosestPointOnTriangle(&pos->x, &a->position.x, &e1.x, &e2.x, &cp.x) > rr)
             continue;
         if (n == 0) {
             if (point != 0) {

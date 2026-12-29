@@ -25,7 +25,7 @@
 #include "debug_log.h"
 
 extern char g_randomName[];            // RandomName buffer [0x564718]
-extern int g_compareSplitColumn;               // column compared by ComparePlayers1884 [0x564754]
+extern int g_compareSplitColumn;               // column compared by ComparePlayersBySplit [0x564754]
 extern Player* g_gridPlayers[];         // grid order buffer [0x56473c]
 extern const int g_kickoutLimits[7];       // lag limit (ms) per GameOptions::kickoutTime 0..6 [0x4e2424]
 void ServiceCallback(int, int status, const char*, void* instance); // 0x483980 (gcd_authenticate_user callback; instance is the Player)
@@ -35,7 +35,7 @@ int g_unusedNetworkRace = 1;  // 0x4fe6a0
 
 // Inline: the original keeps this body beside the identical out-of-line one at 0x485ad0, which the linker would fold otherwise.
 inline int ComparePlayersTotal(const void* a, const void* b);
-int ComparePlayers1884(const void* a, const void* b);      // these two are only used here as well
+int ComparePlayersBySplit(const void* a, const void* b);   // these two are only used here as well
 int ComparePlayersStanding(const void* a, const void* b);
 
 const char* DXErrorString(HRESULT hr);  // 0x49e390 in the 1.00 build
@@ -61,7 +61,7 @@ NetRace::NetRace()
     InitializeCriticalSection(&m_lock);
     m_removed.resize(0);
     hostState = 0;
-    lastSentStage = 0;
+    lastSentSplit = 0;
     ClearMessages();
     g_race.netRace = this;
     m_pingSprite = new Sprite("MenuItems");
@@ -114,14 +114,14 @@ void NetRace::PlaceAtStart(int mode)  // 0x10
     lastClockSend = -4000;
     intro = 0;
     running = 0;
-    held = mode;
+    replaying = mode;
     frozen = 1;
     startTimesSent = 0;
     startPending = 0;
     showStandings = 0;
     standingsSplit = 0;
     syncAdjust = 0;
-    lastSentStage = 0;
+    lastSentSplit = 0;
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Car* car = m_players[i]->car;
         car->EmptyStub();
@@ -144,7 +144,7 @@ void NetRace::PlaceAtStart(int mode)  // 0x10
     for (int j = 0; j < 8; j++) {
         frameDeltas[j] = 0;
     }
-    m_stage->SyncElements();
+    m_stage->ResetSignsAndAnimal();
     if (m_host) {
         ClearMessages();
     }
@@ -165,11 +165,11 @@ void NetRace::Reset(int mode)
     intro = 1;
     running = 0;
     frozen = 1;
-    held = mode;
+    replaying = mode;
     startTimesSent = 0;
     startPending = 0;
     syncAdjust = 0;
-    lastSentStage = 0;
+    lastSentSplit = 0;
     int state = (mode != 0) + 1;
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Car* car = m_players[i]->car;
@@ -182,7 +182,7 @@ void NetRace::Reset(int mode)
     for (int j = 0; j < 8; j++) {
         frameDeltas[j] = 0;
     }
-    m_stage->SyncElements();
+    m_stage->ResetSignsAndAnimal();
     ClearMessages();
 }
 
@@ -213,7 +213,7 @@ void NetRace::Update(int dt)
             dt -= step;
         }
     }
-    if (frameDeltaCount == 10 && !held) {
+    if (frameDeltaCount == 10 && !replaying) {
         SendState(5);
     }
     if (startPending) {
@@ -231,7 +231,7 @@ void NetRace::Update(int dt)
     if (m_time >= 1000 || !started) {
         intro = 0;
     }
-    frozen = m_time < 0 || (!started && !held);
+    frozen = m_time < 0 || (!started && !replaying);
     unsigned int i;
     if (dt > 0) {
         int localBit = 1 << (m_localPlayer->startSlot - 1);
@@ -245,7 +245,7 @@ void NetRace::Update(int dt)
             if (camera->target != car) {
                 camera = 0;
             }
-            if (!held) {
+            if (!replaying) {
                 int skip = frozen;
                 if (m_players[i]->finished) {
                     skip = 1;
@@ -300,7 +300,7 @@ void NetRace::Update(int dt)
         for (i = 0; i < m_players.size(); i++) {
             if (IsPlayerActive(m_players[i])) {
                 Car* car = m_players[i]->car;
-                if (m_players[i] != m_localPlayer && !held) {
+                if (m_players[i] != m_localPlayer && !replaying) {
                     m_players[i]->InterpolateInput(time + done);
                 }
                 if (m_players[i]->lagLevel != 2) {
@@ -318,7 +318,7 @@ void NetRace::Update(int dt)
                 }
             }
         }
-        m_stage->StepElements(step);
+        m_stage->StepSigns(step);
         for (i = 0; i < m_players.size(); i++) {
             if (IsPlayerActive(m_players[i])) {
                 m_players[i]->car->ApplyCarCollisions();
@@ -337,10 +337,10 @@ void NetRace::Update(int dt)
         m_localPlayer->SetGhosted(1, m_time);
     }
     if (started) {
-        if (!held) {
+        if (!replaying) {
             SendUpdate();
         }
-    } else if (!held) {
+    } else if (!replaying) {
         m_time = time;
     }
 }
@@ -359,7 +359,7 @@ void NetRace::UpdateGhostedPlayers()
                 player->SetGhosted(1, m_time);
             } else if (player->ghosted && (float)(m_time - player->ghostTime) >= 5000.0f) {
                 Car* car = player->car;
-                if (!car->hitsApplied) {
+                if (!car->hitCarOrSign) {
                     unsigned int j;
                     for (j = 0; j < m_players.size(); j++) {
                         if (j != i && !m_players[j]->ghosted) {
@@ -442,7 +442,7 @@ void NetRace::BuildStandings()
         }
     }
     g_compareSplitColumn = stage - 1;
-    qsort(g_sortedPlayers, g_sortedPlayerCount, 4, ComparePlayers1884);
+    qsort(g_sortedPlayers, g_sortedPlayerCount, 4, ComparePlayersBySplit);
     int count = g_sortedPlayerCount;
     int j;
     for (j = 0; j < count; j++) {
@@ -486,7 +486,7 @@ void FormatTime(int time, char* text)
 
 // Writes a time difference in ms as "+M:SS:hh" without leading zeros.
 // FUNCTION: RALLYTROPHY 0x4822b0
-// Same shape as FormatSessionTime 0x486be0; started = 1 comes first in each digit block.
+// Same shape as FormatSignedTimeDelta 0x486be0; started = 1 comes first in each digit block.
 // History: analysis/history/net_race.md
 void FormatTimeDelta(int time, char* text)
 {
@@ -498,8 +498,8 @@ void FormatTimeDelta(int time, char* text)
     tens %= 10;
     int secTens = time / 10000 % 6;
     int secOnes = time / 1000 % 10;
-    int hundredths = time / 100 % 10;
-    int thousandths = time / 10 % 10;
+    int tenths = time / 100 % 10;
+    int hundredths = time / 10 % 10;
     char started = 0;
     if (tens > 0) {
         started = 1;
@@ -515,14 +515,14 @@ void FormatTimeDelta(int time, char* text)
     }
     text[i++] = secOnes + '0';
     text[i++] = ':';
+    text[i++] = tenths + '0';
     text[i++] = hundredths + '0';
-    text[i++] = thousandths + '0';
     text[i] = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x4823f0
 // qsort comparators over Player* arrays.
-int ComparePlayers1884(const void* a, const void* b)
+int ComparePlayersBySplit(const void* a, const void* b)
 {
     Player* left = *(Player**)a;
     Player* right = *(Player**)b;
@@ -604,7 +604,7 @@ void NetRace::CloseLobbyAndSendGrid()
 {
     if (m_host) {
         g_netSession->m_connected = 0;
-        SendGrid(1);
+        AssignStartSlots(1);
     }
 }
 
@@ -645,7 +645,7 @@ int NetRace::GetLatency(Player* player)
 // FUNCTION: RALLYTROPHY 0x4825d0
 // Host: assigns start positions. For a new race, players that are not ready (state 2, player check answered) are dropped and the
 // rest shuffled; otherwise the grid is ordered by total time, the shortest one with the highest slot. In ghost mode every slot is 0.
-void NetRace::SendGrid(int newRace)
+void NetRace::AssignStartSlots(int newRace)
 {
     if (!m_host) {
         return;
@@ -1287,10 +1287,10 @@ void NetRace::SendUpdate()
     Player* local = m_localPlayer;
     BufferDesc buffer;
     DWORD handle;
-    int stage = local->splitsPassed;
-    if (stage != lastSentStage) {
-        MsgSplit message(stage - 1, local->splitTimes[stage], local->maxSpeed);
-        lastSentStage = stage;
+    int split = local->splitsPassed;
+    if (split != lastSentSplit) {
+        MsgSplit message(split - 1, local->splitTimes[split], local->maxSpeed);
+        lastSentSplit = split;
         buffer.size = sizeof(message);
         buffer.data = &message;
         g_netSession->m_peer->SendTo(0, &buffer, 1, 0, 0, &handle, 0x28);
@@ -1316,12 +1316,12 @@ void NetRace::SendUpdate()
         buffer.data = &message;
         buffer.size = 0x5e;
         if (now - lastExtendedSend > 1000) {
-            message.fixType = 1;
-            message.fixSub = 1;
+            message.wearType = 1;
+            message.wearSub = 1;
             lastExtendedSend = now;
             buffer.size = sizeof(message);
-            car->GetState2(&message.fix);
-            message.fix.time = now;
+            car->GetWear(&message.wear);
+            message.wear.time = now;
             if (m_host) {
                 message.clockOffset = 0;
             } else {
@@ -1351,9 +1351,9 @@ void NetRace::SendUpdate()
 }
 
 // FUNCTION: RALLYTROPHY 0x483bb0
-// Despite its name: true when every active player has loaded the stage and waits at the start (state 5, which Update sends after
+// True when every active player has loaded the stage and waits at the start (state 5, which Update sends after
 // ten frames).
-int NetRace::AllFinished()
+int NetRace::AllLoaded()
 {
     int result = 1;
     Lock();
@@ -1419,7 +1419,7 @@ void NetRace::SendStartTimes()
 int NetRace::IsPlayerActive(Player* player)  // 0x38
 {
     int result = player->active;
-    if (!result && held && player->car && player->car->recorder.lastTime >= m_time) {
+    if (!result && replaying && player->car && player->car->recorder.lastTime >= m_time) {
         result = 1;
     }
     return result;
@@ -1532,7 +1532,7 @@ void NetRace::DrawPingIcons()
     float y = g_screenScale.y * 12.0f;
     float step = g_screenScale.y * 20.0f;
     for (int i = 0; i < entryCount; i++) {
-        DrawEntry(g_screenScale.x * 5.0f, y, 2 - m_entries[i].player->sampleAgeLevel);
+        DrawPingIcon(g_screenScale.x * 5.0f, y, 2 - m_entries[i].player->sampleAgeLevel);
         y += step;
     }
 }
@@ -1540,7 +1540,7 @@ void NetRace::DrawPingIcons()
 // FUNCTION: RALLYTROPHY 0x484190
 // Right/bottom edges are stored in place (not via SetQuad) so x+w is computed before y+h; w is declared first.
 // Draws one 16x16 icon from the 2x2 sheet of m_pingSprite (kind 0..2, 2 = the best connection).
-void NetRace::DrawEntry(float x, float y, int kind)
+void NetRace::DrawPingIcon(float x, float y, int kind)
 {
     Vec2 uv[4];
     Vec2 position[4];

@@ -167,7 +167,7 @@ int SlotMenu::Frame()
                 if (editing) {
                     if (labels[m_selected].text.length() > 0) {
                         int ok = 0;
-                        if (records[m_selected - 2].kind > 0) {
+                        if (records[m_selected - 2].playerCount > 0) {
                             ok = m_game->RunConfirmDialog(this);
                         } else {
                             ok = 1;
@@ -186,7 +186,7 @@ int SlotMenu::Frame()
                 } else {
                     editing = 1;
                     saved = labels[m_selected].text;
-                    if (records[m_selected - 2].kind == 0) {
+                    if (records[m_selected - 2].playerCount == 0) {
                         labels[m_selected].text.resize(0);
                     }
                 }
@@ -243,7 +243,7 @@ int SlotMenu::Frame()
                 if (editing) {
                     if (labels[m_selected].text.length() > 0) {
                         int ok = 0;
-                        if (records[m_selected - 2].kind > 0) {
+                        if (records[m_selected - 2].playerCount > 0) {
                             ok = m_game->RunConfirmDialog(this);
                         } else {
                             ok = 1;
@@ -261,7 +261,7 @@ int SlotMenu::Frame()
                 } else {
                     editing = 1;
                     saved = labels[m_selected].text;
-                    if (records[m_selected - 2].kind == 0) {
+                    if (records[m_selected - 2].playerCount == 0) {
                         labels[m_selected].text.resize(0);
                     }
                 }
@@ -339,7 +339,7 @@ void SlotMenu::BuildRects()
 // FUNCTION: RALLYTROPHY 0x44fd30
 // Draws the details of slot k: player or number of players, rally and stage, place, rank and date.
 // History: analysis/history/slot_menu.md
-void SlotMenu::DrawField(int k)
+void SlotMenu::DrawSlotDetails(int k)
 {
     WrappedGlyphFont* text = m_game->rankText;
     std::string left;
@@ -349,21 +349,21 @@ void SlotMenu::DrawField(int k)
     float y = g_screenScale.y * 598.0f;
     char buf[0x20];
     char dateBuf[0x20];
-    if (records[k].kind == 1) {
+    if (records[k].playerCount == 1) {
         left = GetText(0x9a);
         left += ": ";
         text->SetColorObj(color);
         text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
-        x = kRecordRight * g_screenScale.x - text->GetWidth(records[k].text, 0);
-        text->Print(g_renderDevice, x, y, records[k].text, 0, 1.0f, 1.0f);
-    } else if (records[k].kind == 0) {
+        x = kRecordRight * g_screenScale.x - text->GetWidth(records[k].playerName, 0);
+        text->Print(g_renderDevice, x, y, records[k].playerName, 0, 1.0f, 1.0f);
+    } else if (records[k].playerCount == 0) {
         return;
     } else {
         left = GetText(0x96);
         left += ": ";
         text->SetColorObj(color);
         text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
-        itoa(records[k].kind, buf, 10);
+        itoa(records[k].playerCount, buf, 10);
         left = buf;
         x = kRecordRight * g_screenScale.x - text->GetWidth(left.c_str(), 0);
         text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
@@ -386,7 +386,7 @@ void SlotMenu::DrawField(int k)
     left += buf;
     x = kRecordRight * g_screenScale.x - text->GetWidth(left.c_str(), 0);
     text->Print(g_renderDevice, x, y, left.c_str(), 0, 1.0f, 1.0f);
-    if (records[k].kind == 1) {
+    if (records[k].playerCount == 1) {
         y = g_screenScale.y * 18.0f + y;
         x = kRecordX * g_screenScale.x;
         left = GetText(0xa0);
@@ -436,7 +436,7 @@ void SlotMenu::RefreshSlots()
 {
     for (int i = 0; i < 8; i++) {
         m_game->save->GetSlotInfo(i, &records[i]);
-        if (records[i].kind) {
+        if (records[i].playerCount) {
             labels[i + 2].text = records[i].name;
         } else {
             labels[i + 2].text = GetText(0x27);
@@ -479,7 +479,7 @@ void SlotMenu::Draw(int skipPresent)
     game->UpdateVideo();
     if (g_renderDevice->BeginScene()) {
         g_renderDevice->EnableLights(0);
-        game->DrawVideo(0);
+        game->DrawBackground(0);
         text->SetColorObj(Color(TextColors::title.value));
         text->scaleX = g_screenScale.x * 2.0f;
         text->scaleY = g_screenScale.y * 2.0f;
@@ -517,7 +517,7 @@ void SlotMenu::Draw(int skipPresent)
         next:;
         }
         if (m_selected > 1) {
-            DrawField(m_selected - 2);
+            DrawSlotDetails(m_selected - 2);
         }
         g_game->DrawMenuFrame(1, 1, 1, 1, 1, -1.0f);
         DrawCursor(*g_mouseInput->GetPosition());

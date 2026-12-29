@@ -51,7 +51,7 @@ Any result of a race other than "finished", and quitting the service, ends the n
 - If the host changes the allowed cars and the own car is no longer among them, the player is set to not ready and sent back to the car selection.
 - When the state of the host rises above 2, everybody leaves the lobby for the race.
 
-On start the host closes the session for new players, disconnects everyone who is not ready or whose product-key answer has not arrived, sets the size of the session to the number of players left, and sends the grid (`NetRace::SendGrid`).
+On start the host closes the session for new players, disconnects everyone who is not ready or whose product-key answer has not arrived, sets the size of the session to the number of players left, and sends the grid (`NetRace::AssignStartSlots`).
 
 ### Player states
 
@@ -65,7 +65,7 @@ Each player sends his state to the host only (`NetRace::SendState`). The host st
 | 4 | loading; the progress in percent is shown to the others |
 | 5 | loaded, waiting at the start |
 
-When all active players have state 5 (`NetRace::AllFinished`; the name misleads), the host is asked to press Return; only then the start times are sent (`RaceMode::WaitingScreen`). There is no time limit for this wait.
+When all active players have state 5 (`NetRace::AllLoaded`; the name misleads), the host is asked to press Return; only then the start times are sent (`RaceMode::WaitingScreen`). There is no time limit for this wait.
 
 ## Settings
 

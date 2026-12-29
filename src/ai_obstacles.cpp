@@ -7,7 +7,7 @@
 #include <math.h>
 #include "x87_xform.h"
 
-float g_aiAvoidDistance = 0.28f;  // 0x500e98: limit of avoidSteer in AvoidObstacles (not a distance), plus 0.15 / 0.03 for novice / intermediate
+float g_aiAvoidSteerLimit = 0.28f; // 0x500e98: limit of avoidSteer in AvoidObstacles, plus 0.15 / 0.03 for novice / intermediate
 
 // FUNCTION: RALLYTROPHY 0x49fee0
 // Clears the avoidance steering of the last tick and works it out again if the car moves and there are obstacles.
@@ -359,11 +359,11 @@ void AIDriver::AvoidObstacles()
             avoidSteer = 0.0f;
         }
     }
-    float limit = g_aiAvoidDistance;
+    float limit = g_aiAvoidSteerLimit;
     if (g_options.difficulty == DIFFICULTY_NOVICE) {
-        limit = g_aiAvoidDistance + 0.15f;
+        limit = g_aiAvoidSteerLimit + 0.15f;
     } else if (g_options.difficulty == DIFFICULTY_INTERMEDIATE) {
-        limit = g_aiAvoidDistance + 0.03f;
+        limit = g_aiAvoidSteerLimit + 0.03f;
     }
     if (limit < avoidSteer) {
         if (!CanOvertake(opponents[scanIndex])) {

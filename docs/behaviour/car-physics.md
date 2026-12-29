@@ -11,7 +11,7 @@ Units: metres, seconds, kilograms, newtons, radians; time counters in ms. Order 
 - **Turning quantities have the opposite sign** of the textbook rule, everywhere in the program:
 
       torque       = force x (p - centre)
-      PointVel(p)  = (p - centre) x angVel
+      SpinVelocityAt(p)  = (p - centre) x angVel
       quaternion   : see Rigid body
 
 - `dt` is 0.004 in a normal race ([main-loop.md](main-loop.md)).
@@ -82,7 +82,7 @@ The matrix of a quaternion ([quat.cpp](../../src/quat.cpp)), rows right, up, for
 `inertia` is the inverse of the three moments, `MomentOfInertia * Mass`, and it does **not** turn with the car. `CarBody::UpdateInertia` scales the rows of the rotation matrix R by the inverse moments
 and multiplies by R transposed on the right: `D * R * transpose(R) = D`. The right order would be `transpose(R) * D * R`. So `inertia` is always `diag(1 / Ix, 1 / Iy, 1 / Iz)`, and the moments belong
 to the axes of the **world**: a car that points along world x pitches with the moment meant for roll, and rolls with the one for pitch. The y moment is right as long as the car stands level.
-`offset` is `CenterOfMass` (`CarBody::centerOfMass`). `PointVel` does not contain `vel`.
+`offset` is `CenterOfMass` (`CarBody::centerOfMass`). `SpinVelocityAt` does not contain `vel`.
 
 ## Suspension
 
@@ -132,7 +132,7 @@ If the cast found nothing the speed is 0 in the last two rows. `length = top - h
 
     lon = normalize(axle x normal)     lat = normalize(normal x forward)
     c      = min(1, |axle . lat|)      camber = sqrt(1 - c²), negative if axle . normal > 0
-    v = vel + PointVel(contact)        latVel = v . lat                      lonVel = v . lon
+    v = vel + SpinVelocityAt(contact)        latVel = v . lat                      lonVel = v . lon
 
 `axle` and `forward` are the wheel's right and forward axes in the world. If a cross product is shorter than 0.01, `lon` is the wheel's forward axis and `lat` its **up** axis. The contact point is the centre of the wheel, not the ground.
 
@@ -303,7 +303,7 @@ the triangles of the car's collision model are tested against them, and each edg
 
 `Respond` works with velocities, not depths. For each contact at `p` with normal `n` and lever `r = p - centre`:
 
-    v    = vel + PointVel(p);   used only if v . n < 0
+    v    = vel + SpinVelocityAt(p);   used only if v . n < 0
     A    = n * (v . n)
     w    = per axis: A.i * A.i / (sum of A.i over all contacts with the same sign, size at least 0.001)
     pen  = -(w . n);            used only if > 0

@@ -37,7 +37,7 @@ void ReplayRace::PlaceAtStart(int)  // 0x10
     intro = 1;
     running = 0;
     frozen = 1;
-    held = 1;
+    replaying = 1;
     startReady = 1;
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Car* car = m_players[i]->car;
@@ -49,7 +49,7 @@ void ReplayRace::PlaceAtStart(int)  // 0x10
     if (m_data) {
         m_stage->LoadSaveBlock(m_data);
     }
-    m_stage->SyncElements();
+    m_stage->ResetSignsAndAnimal();
 }
 
 // FUNCTION: RALLYTROPHY 0x48f260
@@ -61,14 +61,14 @@ void ReplayRace::Reset(int)
     intro = 1;
     running = 0;
     frozen = 1;
-    held = 1;
+    replaying = 1;
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Car* car = m_players[i]->car;
         m_players[i]->ClearGhosted();
         car->SetReplayMode(2);
         car->ClearDirt();
     }
-    m_stage->SyncElements();
+    m_stage->ResetSignsAndAnimal();
     m_stage->SetReplayMode(2);
 }
 
@@ -85,7 +85,7 @@ void ReplayRace::Update(int dt)
     if (m_time >= 1000 || !running) {
         intro = 0;
     }
-    frozen = m_time < 0 || (!running && !held);
+    frozen = m_time < 0 || (!running && !replaying);
     unsigned int i;
     if (!frozen) {
         m_stage->UpdateAnimal(m_players[0], time, dt);
@@ -119,7 +119,7 @@ void ReplayRace::Update(int dt)
                 }
             }
         }
-        m_stage->StepElements(step);
+        m_stage->StepSigns(step);
         for (i = 0; i < m_players.size(); i++) {
             m_players[i]->car->ApplyCarCollisions();
         }
@@ -130,7 +130,7 @@ void ReplayRace::Update(int dt)
             m_players[i]->car->EndFrame();
         }
     }
-    if (!running && !held) {
+    if (!running && !replaying) {
         m_time = time;
     }
 }
@@ -145,7 +145,7 @@ void RaceMode::ClearGhostedPlayers()
         Player* player = m_players[i];
         if (player->ghosted && (float)(m_time - player->ghostTime) >= 5000.0f) {
             Car* car = player->car;
-            if (!car->hitsApplied) {
+            if (!car->hitCarOrSign) {
                 unsigned int j;
                 for (j = 0; j < m_players.size(); j++) {
                     if (j != i && !m_players[j]->ghosted) {

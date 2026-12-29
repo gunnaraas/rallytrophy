@@ -18,7 +18,7 @@ public:
     int Run(Game* game);           // 0x44bc00
     int Frame();                       // 0x44bc30: blocking screen loop
     void BuildRects();                 // 0x44c320
-    void DrawField(int k);             // 0x44c580
+    void DrawReplayDetails(int k);     // 0x44c580
     void RefreshRecords();             // 0x44cf80
 
     MenuLabel labels[2];               // 0x20: title (text 0x19f), back (text 0x18)

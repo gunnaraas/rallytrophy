@@ -44,7 +44,7 @@ void SegmentInfo::Update()
 // File-statics of the TU (only 0x4ba440-0x4bbdef reference 0x581de8..0x581e28).
 // Defined without initialiser in the original's order: with a precompiled header the compiler lays them out from the last to the first.
 static int g_traceMode;  // 0x581e28
-static int DAT_00581e24;
+static int g_unusedTraceValue;
 static float g_traceCoverage;  // 0x581e20
 static SegmentInfo g_segment;  // 0x581de8
 
@@ -70,7 +70,7 @@ float TraceRay(DrawContext* world, const Vec3* from, const Vec3* to)
     g_segment.start = *from;
     g_segment.end = *to;
     g_segment.Update();
-    DAT_00581e24 = 0;
+    g_unusedTraceValue = 0;
     g_traceMode = 2;
     g_traceCoverage = 0;
     for (int i = 0; i < world->roots.m_count; i++) {
@@ -191,11 +191,11 @@ float __cdecl TraceNodeSweep(ModelObject* n)
                                 best = f;
                             break;
                         case 1:
-                            if (f < best && SkySampleBit(model, tri, verts, &hit))
+                            if (f < best && SampleAlphaBit(model, tri, verts, &hit))
                                 best = f;
                             break;
                         case 2:
-                            g_traceCoverage = SkySampleBilinear(model, tri, verts, &hit) + g_traceCoverage;
+                            g_traceCoverage = SampleAlphaBilinear(model, tri, verts, &hit) + g_traceCoverage;
                             break;
                         }
                         if (g_traceCoverage >= 1.0f)
@@ -211,7 +211,7 @@ float __cdecl TraceNodeSweep(ModelObject* n)
 
 // FUNCTION: RALLYTROPHY 0x4bba10
 // Nearest-texel lookup in the 1-bit alpha image of the texture (Texture::alphaImage) under the point (barycentric weights of the triangle).
-int SkySampleBit(Sprite* t, const unsigned short* tri, SceneVertex* verts, const Vec3* point)
+int SampleAlphaBit(Sprite* t, const unsigned short* tri, SceneVertex* verts, const Vec3* point)
 {
     VidImage* m;
     m = 0;
@@ -235,7 +235,7 @@ int SkySampleBit(Sprite* t, const unsigned short* tri, SceneVertex* verts, const
 // Bilinear filter of the 1-bit alpha image: the four corner texels weight (1-fx)(1-fy), fx(1-fy), (1-fx)fy, fx*fy. 1.0 without such an image.
 // Why it matches: the tests read m->data directly; with the p0/p1/b0/b1 locals VC6 held pitch in a register, spilled r0 and gave r1 eax.
 // History: analysis/history/unk_4bb260.md
-float SkySampleBilinear(Sprite* t, const unsigned short* tri, SceneVertex* verts, const Vec3* point)
+float SampleAlphaBilinear(Sprite* t, const unsigned short* tri, SceneVertex* verts, const Vec3* point)
 {
     VidImage* m;
     m = 0;

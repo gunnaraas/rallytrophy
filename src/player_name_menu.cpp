@@ -358,7 +358,7 @@ int PlayerNameMenu::Run()
         game->UpdateVideo();
         if (g_renderDevice->BeginScene()) {
             g_renderDevice->EnableLights(0);
-            game->DrawVideo(0);
+            game->DrawBackground(0);
             text->SetColorObj(Color(TextColors::title.value));
             text->scaleX = g_screenScale.x * 2.0f;
             text->scaleY = g_screenScale.y * 2.0f;

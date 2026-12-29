@@ -44,7 +44,7 @@ Reader: `Stage::LoadSoundFiles` 0x416260; use: `FindPaceNote` 0x416980, the near
 
 `sound` is an index into `g_speechFiles` (0x500328, 68 names), spoken one after the other; -1 = none. Values in the files: -1 and 28 others up to 29. The game keeps each as a
 signed char and does not check the index.
-The record in memory is `PaceNote` (include/surface_zone.h).
+The record in memory is `PaceNote` (include/pace_note.h).
 
 ## stage<N>.spf: sound points
 
@@ -61,7 +61,7 @@ Derived: y is raised by the sound's Height, the volume is Volume times the effec
 
 ## stage<N>.apf: animal paths
 
-Reader: `Stage::Load` 0x416f30, only with "wildlife" on, not in arcade and not in network games. Our reader: `apf.py`, 28 files.
+Reader: `Stage::LoadAnimal` 0x416f30, only with "wildlife" on, not in arcade and not in network games. Our reader: `apf.py`, 28 files.
 
 | Offset | Type | Name | Meaning |
 |---|---|---|---|

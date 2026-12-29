@@ -859,7 +859,7 @@ void ShutdownSubsystems(void)
     }
     if (g_renderPluginLoader) {
         // fakematch: destroyed through the global and freed through a copy taken inside the if; a plain
-        // `delete DAT_0056b980` keeps the pointer in esi and copies it to ecx (3 bytes off).
+        // `delete g_renderPluginLoader` keeps the pointer in esi and copies it to ecx (3 bytes off).
         RenderPluginLoader* loader = g_renderPluginLoader;
         g_renderPluginLoader->~RenderPluginLoader();
         operator delete(loader);
@@ -923,7 +923,7 @@ void PlayBugbearLogo(void)
 void RunGameFlow(const char* commandLine)
 {
     Game* game = new Game();
-    if (g_netSession->IsLobbied()) {
+    if (g_netSession->IsNetworkStart()) {
         game->RunNetworkGame();
     } else {
         PlayJoWooDLogo();

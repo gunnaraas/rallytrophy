@@ -179,7 +179,7 @@ int TriangleProjection::Contains(const float* p)
 // FUNCTION: RALLYTROPHY 0x4b6800
 // Where the segment a-b passes through the triangle: returns its fraction (1 = it does not), out gets the point and endpoint the end of the
 // segment behind the plane.
-float Tri3::EdgeDist(const float* a,const float* b,float* out,float* endpoint)
+float Tri3::SegmentHit(const float* a,const float* b,float* out,float* endpoint)
 {
     // fakematch: 2026-12-25 (iteration 361, untagged until now): a second name for this; with the members directly 4 bytes differ.
     TriangleProjection* t=this;

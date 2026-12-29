@@ -116,10 +116,10 @@ public:
     void AddDevice(const void* instance, IDirectInputDevice8A* device, int player); // 0x496240
     void ReleaseDevices(int unmap);     // 0x496300
     void ReleaseEffects();              // 0x497420
-    void DigitalSteering(float steering, Controls* controls); // 0x496fc0
+    void SetDigitalSteering(float steering, Controls* controls); // 0x496fc0
     int Poll(Controls* controls, int player); // 0x496b30: player is 1-based; 1 if a device was reacquired
     void EnumerateDevices();            // 0x4966d0: per-user devices via action mapping
-    void CreateEffects();               // 0x496910
+    void CollectEffectTypes();          // 0x496910
     void Refresh();                     // 0x497010
     void Unacquire();                   // 0x497060
     void ConfigureDevices();            // 0x497d80: DirectInput device configuration UI

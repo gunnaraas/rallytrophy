@@ -69,7 +69,7 @@ void MeshModel::operator=(const MeshModel& o)
         DeformList* os = o.deform[i];
         DeformList* s = new DeformList;
         s->count = os->count;
-        s->dirty = os->dirty;
+        s->upToDate = os->upToDate;
         s->verts = new DeformVertex[s->count];
         memcpy(s->verts, os->verts, s->count * sizeof(DeformVertex));
     }
@@ -275,14 +275,14 @@ void MeshModel::SetDeformSource(MeshModel* other)
         if (a->vertexCount != b->vertexCount) throw std::runtime_error(std::string("deformation model has invalid vertex count"));
         DeformList* l = new DeformList;
         l->count = a->vertexCount;
-        l->dirty = 1;
+        l->upToDate = 1;
         l->verts = new DeformVertex[l->count];
         DeformVertex* d = l->verts;
         SceneVertex* sa = a->vertices;
         SceneVertex* sb = b->vertices;
         deform.push_back(l);
         for (int n = 0; n < l->count; d++, sa++, sb++, n++) {
-            d->dirty = 1;
+            d->upToDate = 1;
             d->weight = 0;
             d->vertex = (SceneVertex*)sa;
             d->position = sa->position;
@@ -318,7 +318,7 @@ void MeshModel::Repair()
     for (unsigned i = 0; i < deform.size(); i++) {
         DeformVertex* d = deform[i]->verts;
         for (unsigned n = deform[i]->count; n != 0; n--, d++) {
-            d->dirty = 1;
+            d->upToDate = 1;
             d->weight = 0;
             d->vertex->position = d->position;
             d->vertex->normal = d->normal;
@@ -330,7 +330,7 @@ void MeshModel::Repair()
 // FUNCTION: RALLYTROPHY 0x4b95b0
 // Moves the vertices whose weight changed: position and normal are mixed from the undamaged and the damaged ones by the weight, and
 // the normal gets length 1 again with the table of reciprocal square roots.
-// Independent deform[i] reads defer the slot LEA until after the dirty test; the Vec3 operators with `normal *= inv` give the
+// Independent deform[i] reads defer the slot LEA until after the upToDate test; the Vec3 operators with `normal *= inv` give the
 // original x87 load order.
 // History: analysis/history/mesh_model.md
 void MeshModel::Refresh()
@@ -338,14 +338,14 @@ void MeshModel::Refresh()
     if (dirtyCount == 0) return;
     for (unsigned i = 0; i < deform.size(); i++) {
         DeformList* l = deform[i];
-        if (l->dirty == 0) {
-            deform[i]->dirty = 1;
+        if (l->upToDate == 0) {
+            deform[i]->upToDate = 1;
             DeformVertex* d = deform[i]->verts;
             for (int n = deform[i]->count; n != 0; n--, d++) {
-                if (d->dirty == 0) {
+                if (d->upToDate == 0) {
                     float w = d->weight;
                     float iw = 1.0f - w;
-                    d->dirty = 1;
+                    d->upToDate = 1;
                     // Whole-vector operators, exact together with `normal *= inv`.
                     d->vertex->position = d->position * iw;
                     d->vertex->position += d->deformedPosition * w;
@@ -415,8 +415,8 @@ void MeshModel::Push(const Vec3& p, float strength, float inner, float outer)
                         else if (*(int*)&w > 0x3f800000)
                             w = 1.0f;
                         d->weight = w;
-                        d->dirty = 0;
-                        l->dirty = 0;
+                        d->upToDate = 0;
+                        l->upToDate = 0;
                         dirtyCount++;
                     }
                 }
@@ -459,10 +459,10 @@ void MeshModel::Load(const float* src, int count)
         for (unsigned i = 0; i < deform.size(); i++) {
             DeformList* l = deform[i];
             DeformVertex* d = l->verts;
-            l->dirty = 0;
+            l->upToDate = 0;
             for (int n = l->count; n > 0; n--, d++) {
                 d->weight = *src++;
-                d->dirty = 0;
+                d->upToDate = 0;
             }
         }
         dirtyCount = count;

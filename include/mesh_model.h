@@ -7,7 +7,7 @@
 #include "sprite.h"
 #include "mesh_chunk.h"
 struct DeformVertex {                  // 0x3c bytes
-    int dirty;                         // 0x00
+    int upToDate;                      // 0x00
     float weight;                      // 0x04
     SceneVertex* vertex;               // 0x08
     Vec3 position, deformedPosition; // 0x0c, 0x18
@@ -16,7 +16,7 @@ struct DeformVertex {                  // 0x3c bytes
 struct DeformList {
     DeformVertex* verts;               // 0x00
     int count;                         // 0x04
-    int dirty;                         // 0x08
+    int upToDate;                      // 0x08
 };
 
 class ChunkList {                      // a vector of the MeshChunks

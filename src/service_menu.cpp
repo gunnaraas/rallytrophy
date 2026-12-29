@@ -1041,7 +1041,7 @@ void ServiceMenu::DrawInfo()
         x = g_screenScale.x * 32.0f + x;
         text->Print(g_renderDevice, x, y, g_game->trackSelect.GetRecordTime(rally1, stage1).c_str(), 0, 1.0f, 1.0f);
         y = g_screenScale.y * 15.0f + y;
-        text->Print(g_renderDevice, x, y, g_game->trackSelect.GetRecordTopSpeed(rally1, stage1).c_str(), 0, 1.0f, 1.0f);
+        text->Print(g_renderDevice, x, y, g_game->trackSelect.GetRecordName(rally1, stage1).c_str(), 0, 1.0f, 1.0f);
         y = g_screenScale.y * 15.0f + y;
         text->Print(g_renderDevice, x, y, GetText(0x138 + g_game->trackSelect.GetRecordCarModel(rally1, stage1)),
                     0, 1.0f, 1.0f);

@@ -1,6 +1,6 @@
 // Car collision broadphase members (0x4581f0-0x4586cf, module end pair 0x4586d0/0x4586f0).
 // Map: analysis/range-4563e0.md section 2.
-// The full Stage first: Car::stage calls Stage::CollectNearPoint.
+// The full Stage first: Car::stage calls Stage::CollectNearSphere.
 #include "stage.h"
 #include "car.h"
 #include "race.h"
@@ -81,7 +81,7 @@ void Car::CollectNearbyGeometry()
     // The corners are Vec3 members, assigned here (through SetBox: 911 bytes).
     q->mn = mn;
     q->mx = mx;
-    stage->CollectNearPoint(q, &sphere);
+    stage->CollectNearSphere(q, &sphere);
 }
 
 // Tests this car against another: when the bodies are less than 31.6 m apart (1000 = its square), their boxes overlap and
@@ -116,7 +116,7 @@ int Car::CollideWithCar(Car* other)
 void Car::ApplyCarCollisions()
 {
     if (bodyHits > 0) {
-        hitsApplied = 1;
+        hitCarOrSign = 1;
         CarBody* body = this->body;
         body->ResolveContacts(this, stage);
         body->Integrate();

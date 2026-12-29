@@ -70,16 +70,16 @@ public:
     Particle* SpawnCoreC(float rate);  // 0x47dc10
     Particle* SpawnCoreD(float rate);  // 0x47e240
     Particle* SpawnCoreE(float rate);  // 0x47e8f0
-    void Kind0(float scale, float age); // 0x47d240
-    void Kind1(float scale, float age); // 0x47d2f0
-    void Kind2(float scale, float age); // 0x47d3a0
-    void Kind3(float scale, float age); // 0x47d450
-    void Kind6(float scale, float age); // 0x47d970
-    void Kind7(float scale, float age); // 0x47da50
-    void Kind8(float scale, float age); // 0x47db30
-    void Kind9(float scale, float age); // 0x47e190
-    void Kind10(float scale, float age); // 0x47e820
-    void Kind11(float scale, float age); // 0x47ee80
+    void Kind0(float backTime, float age); // 0x47d240
+    void Kind1(float backTime, float age); // 0x47d2f0
+    void Kind2(float backTime, float age); // 0x47d3a0
+    void Kind3(float backTime, float age); // 0x47d450
+    void Kind6(float backTime, float age); // 0x47d970
+    void Kind7(float backTime, float age); // 0x47da50
+    void Kind8(float backTime, float age); // 0x47db30
+    void Kind9(float backTime, float age); // 0x47e190
+    void Kind10(float backTime, float age); // 0x47e820
+    void Kind11(float backTime, float age); // 0x47ee80
 
     Color color;                       // 0x12c: particle ARGB (empty dtor: gives the ctor a second EH state)
 };

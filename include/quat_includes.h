@@ -7,7 +7,7 @@
 #undef CarBody
 #include "car_particles.h"
 #include "wheel.h"
-#include "shadow_updater.h"
+#include "reflection_updater.h"
 // Additional matrix entry points not declared on the existing matrix aliases.
 #include "basis_matrix.h"
 #endif

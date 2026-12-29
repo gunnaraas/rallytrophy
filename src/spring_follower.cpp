@@ -10,7 +10,7 @@ SpringFollower::SpringFollower()
 
 // FUNCTION: RALLYTROPHY 0x46d740
 // One step of a damped spring between two stops. The spring pushes back only below the rest position. a (an acceleration, weight 0.375) and b
-// (the share of gravity) work against it; it bounces off the lower stop at half speed. Moves the trunk and hood lids (Car::UpdateSpringPoints).
+// (the share of gravity) work against it; it bounces off the lower stop at half speed. Moves the trunk and hood lids (Car::UpdatePointAccelerations).
 void SpringFollower::Update(float dt, float a, float b)
 {
     float old = position;

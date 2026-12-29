@@ -2,7 +2,7 @@ address,name,type,evidence
 0x4031e0,DebugOverlay::DrawDebugText,function,empty; RaceLoop hands it the text renderer after the HUD. Purpose a guess
 0x403c90,RenderPluginLoader::GetDevices,function,"returns &m_devices, which LoadPlugin fills from the DLL's BeGetDevices"
 0x41c540,CarBody::IntegrateRotation,function,integrates the rotation and rebuilds the matrix
-0x4204f0,CarBody::PointVel,function,name of the definition
+0x4204f0,CarBody::SpinVelocityAt,function,name of the definition
 0x425e50,Game::RunCredits,function,main loop of the credits screen
 0x4327d0,Game::ReleaseMenus,function,"frees the menu sprites, rectangles and sounds"
 0x4360c0,Game::DrawFlag,function,draws one 64 x 16 cell of the flags atlas
@@ -11,7 +11,7 @@ address,name,type,evidence
 0x437cc0,Game::DrawBarStep,function,draws one cell of a bar
 0x437e20,Game::DrawBarSteps,function,draws count cells down a column
 0x4578c0,ViewManager::GetPresetPosition,function,world position of a camera preset
-0x458150,ViewManager::SetInCarCamera,function,writes preset 6 (position and lookAt) from the hood position
+0x458150,ViewManager::SetHoodCamera,function,writes preset 6 (position and lookAt) from the hood position
 0x458a50,CarInput::RequestPause,function,"input action 14 = DIK_ESCAPE in g_inputActions, ""Pause/exit: Esc"" in ReadMe.txt; sets the one-shot button28"
 0x458a90,CarInput::ToggleNameTags,function,flips g_nameTagsEnabled; input action 17 = DIK_N
 0x4701b0,BuildColourLuts,function,name of the definition
@@ -168,7 +168,7 @@ address,name,type,evidence
 0x500d38,g_aiKeys,ConfigKey[],ConfigKey table of data/extras/ai_<n>.ini
 0x500d78,g_aiSkillOffsets,float[][3],values added to the distance and the tuning of the AI; a row per rally
 0x500db8,g_aiWander,AIWander[3],steering and throttle wander by difficulty
-0x500e98,g_aiAvoidDistance,float,base avoidance distance
+0x500e98,g_aiAvoidSteerLimit,float,limit of avoidSteer in AvoidObstacles
 0x5012d0,g_applicationGuid,const GUID,application GUID passed to DirectPlay
 0x5012e0,g_renderOptions,RenderOptions,option block of one struct (include/rallytrophy.h; g_inputExponents: include/car_input.h)
 0x5012e4,g_renderOptions.renderToTexture,int,render-to-texture support found at start
@@ -293,7 +293,7 @@ address,name,type,evidence
 0x508428,g_waterfallSpeed1,EffectUV,waterfall.ini Fx1UVSpeed
 0x508430,g_waterfallScale2,EffectUV,waterfall.ini Fx2UVScale
 0x508438,g_waterfallScale1,EffectUV,waterfall.ini Fx1UVScale
-0x508440,g_stageNumberText,char[],_itoa buffer for the stage number in Stage::Load's paths
+0x508440,g_stageNumberText,char[],_itoa buffer for the stage number in Stage::LoadAnimal's paths
 0x508460,g_loadSpanNodes,LoadSpan,bar span 0.9..1.0 of the loop over StageGrid::nodes
 0x508468,g_loadSpanGridObjects,LoadSpan,bar span 0.8..0.9 of the loop over StageGrid::objs
 0x508470,g_loadSpanColParts,LoadSpan,bar span 0.5..0.8 of the loop over the collision parts
@@ -302,7 +302,7 @@ address,name,type,evidence
 0x508488,g_loadSpanBlocks,LoadSpan,progress span while its blocks load
 0x508490,g_loadSpanObjects,LoadSpan,progress span while the model's objects load
 0x5084e4,g_resetStageNumberText,char[],_itoa buffer for the stage number in data/reset
-0x5084f4,g_propStageNumberText,char[],_itoa buffer for the stage number in PropStage::Load
+0x5084f4,g_animalStageNumberText,char[],_itoa buffer for the stage number in PropStage::Load
 0x508500,g_walkTriangles,Tri*,triangles of the collision model walk
 0x508504,g_colModelVertexCount,int,vertices of all collision models
 0x508508,g_colModelTriangleCount,int,triangles of all collision models
@@ -332,7 +332,7 @@ address,name,type,evidence
 0x508c0c,TextColors::selected,DWORD,colour of the selected menu entry
 0x508c10,s_toggleX,float,x of the option toggles; nobody reads it
 0x508c14,g_infoTextColor,TA_Black,"0xff000000, colour of the rally info texts"
-0x508c98,g_inCarCameraLookAt,Vec3,copy of preset 6's lookAt
+0x508c98,g_hoodCameraLookAt,Vec3,copy of preset 6's lookAt
 0x508f5c,g_inverseGravity,float,1 / 9.81
 0x508f60,g_carsCreated,int,"count of cars built, incremented by Car's constructor"
 0x5093f8,g_tireSetNumberText,char[],itoa buffer for the set number in data/global/dynamics/tire
@@ -364,7 +364,7 @@ address,name,type,evidence
 0x563f5c,g_inverseFadeFraction,float,1 / kFadeFraction
 0x564718,g_randomName,char[],buffer of RandomName
 0x56473c,g_gridPlayers,Player*[],Player* array sorted for the grid order
-0x564754,g_compareSplitColumn,int,split column ComparePlayers1884 sorts by
+0x564754,g_compareSplitColumn,int,split column ComparePlayersBySplit sorts by
 0x564758,g_serviceProvider,GUID,GUID of the chosen DirectPlay service provider
 0x564f68,g_connectArgument,char[],argument of the connect command
 0x565368,g_callbackSession,NetSession*,NetSession set in its constructor for the static DirectPlay callbacks
@@ -454,6 +454,7 @@ address,name,type,evidence
 0x579fd8,g_printfWideText,unsigned short[0x400],its wide copy
 0x57a7d8,g_printText,unsigned short[0x400],wide text buffer of Print
 0x57b95c,g_modelLoadFlags,int,flags of the model being loaded
+0x57b970,g_unusedSphereFlag,int,SceneSphere::BuildFromPoints sets it; nothing reads it
 0x57b980,BasisMatrix::identity,BasisMatrix,the definition: guarded destructor 0x4b5410 means a static data member
 0x57b980,g_identityMatrix,BasisMatrix,filled by InitIdentityMatrix 0x4b5360
 0x57b9c0,g_projectedAxisY,int,second axis of the triangle projection
@@ -490,4 +491,5 @@ address,name,type,evidence
 0x581de4,g_drawContext,DrawContext*,DrawContext* being drawn
 0x581de8,g_segment,SegmentInfoGlobal,the tested segment of the sky visibility query
 0x581e20,g_traceCoverage,float,"sum of the sampled opacities along the ray, 1 = blocked; TraceRay returns it"
+0x581e24,g_unusedTraceValue,int,TraceRay clears it; nothing reads it
 0x581e28,g_traceMode,int,"switch in TraceNodeSweep: 0 nearest hit, 1 nearest hit with the alpha bit set, 2 sum of the opacities"

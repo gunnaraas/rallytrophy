@@ -22,7 +22,7 @@ Values come from `data/settings/camera.txt` (keys: [config-keys.md](../formats/c
 | 8 | cockpit | not used | `InteriorLoc` | not used | 85 | 0.15 |
 
 The names are descriptions by the authors of this page. The near values are in the code. `HoodLoc`, `BumperLoc` and `InteriorLoc` are keys of the car's `car.ini` and replace the positions of the file when the camera gets
-a car (`RaceSession::UpdateViewport`).
+a car (`RaceSession::FollowPlayer`).
 
 `ViewManager::look` is the point looked at, `eye` is the position of the camera. This page says *target* and *camera position*.
 
@@ -46,7 +46,7 @@ a car (`RaceSession::UpdateViewport`).
 
 - Keys do nothing in race state 11 (choice of a replay slot).
 - A race starts with the chosen view, a **replay with the automatic one**.
-- After the race, if results are still missing, the camera changes to the driving computer or network player with the fewest splits passed (`PickBestPlayer`) and to automatic.
+- After the race, if results are still missing, the camera changes to the driving computer or network player with the fewest splits passed (`FollowLastPlayer`) and to automatic.
 - The cockpit exists only for the human's car; for others view 8 becomes 7.
 - Changing the view or the car places the camera at once, without smoothing. The change also clears `hasPrevious`, so that rain and particles are not stretched along the jump.
 
@@ -104,7 +104,7 @@ directions it rolls. Even with `a = 0` the fixed 0.02 tilts the view by 1.1° ab
 
 `a` (`Car::cockpitCameraSway`, [car_animation.cpp](../../src/car_animation.cpp)):
 
-1. `UpdateSpringPoints`, every step: change of velocity of the driver's head point per second plus that of the car's centre, times a factor that grows from 0 at 0.1 m/s to 1 at 0.5 m/s. Smoothed: `s = 0.65 s + 0.35 new`.
+1. `UpdatePointAccelerations`, every step: change of velocity of the driver's head point per second plus that of the car's centre, times a factor that grows from 0 at 0.1 m/s to 1 at 0.5 m/s. Smoothed: `s = 0.65 s + 0.35 new`.
 2. `UpdateVisuals`, every frame: `|s| < 2`: 0; `|s| > 14`: unit vector; between: `unit * (|s| - 2) / 12`. Into car axes.
 3. `a = a * keep + new * (1 - keep)`, `keep = 0.00002 ^ dt`.
 

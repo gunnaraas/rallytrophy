@@ -306,7 +306,7 @@ int HighScoreMenu::Frame()
         m_game->UpdateVideo();
         if (g_renderDevice->BeginScene()) {
             g_renderDevice->EnableLights(0);
-            m_game->DrawVideo(0);
+            m_game->DrawBackground(0);
             text->SetColorObj(Color(TextColors::title.value));
             text->scaleX = g_screenScale.x * 2.0f;
             text->scaleY = g_screenScale.y * 2.0f;
@@ -522,10 +522,10 @@ void HighScoreMenu::DrawRanking()
             if (stage <= 3) {
                 rec = m_game->records.GetRecord(rally - 1, stage - 1, i, n);
             } else {
-                rec = m_game->records.GetRecordSkip3(rally - 1, stage - 4, i, n);
+                rec = m_game->records.GetStageRecord(rally - 1, stage - 4, i, n);
             }
         } else {
-            rec = m_game->records.GetRecordSkip3(rally - 1, numExpert[rally - 1] + stage - 1, i, n);
+            rec = m_game->records.GetStageRecord(rally - 1, numExpert[rally - 1] + stage - 1, i, n);
         }
         x = kRankX * g_screenScale.x;
         itoa(i + 1, buf, 10);

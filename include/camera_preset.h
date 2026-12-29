@@ -24,6 +24,6 @@ public:
 // The Vec3 {0, -0.1, 10} the ViewManager constructor stores into three globals on every construction; the loader
 // 0x457b10 overwrites them with the Camera7 vector.
 // Its empty constructor and destructor are the static initialiser 0x456450 behind the preset table's.
-extern Vec3 g_inCarCameraLookAt;  // 0x508c98
+extern Vec3 g_hoodCameraLookAt;   // 0x508c98
 
 #endif

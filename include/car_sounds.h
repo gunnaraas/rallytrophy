@@ -36,8 +36,8 @@ struct SoundSlot {
     class SampleHolder* surface;       // 0x70 (set by UpdateSounds, cleared by the start/stop code)
 };
 
-#include "surface_zone.h"
+#include "pace_note.h"
 
-#include "trail_queue.h"
+#include "pace_note_queue.h"
 
 #endif

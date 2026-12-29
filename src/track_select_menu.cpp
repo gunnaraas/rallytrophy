@@ -254,8 +254,8 @@ void TrackSelectMenu::Setup(Game* game)
     float sx = g_renderDevice->GetWidth() * 0.0009765625f;
     float sy = g_renderDevice->GetHeight() * 0.0013020834f;
     title = GetText(0x101);
-    selection = -1;
-    textScale.Set(sx * 32.0f, sy * 16.0f);
+    unk40 = -1;
+    titlePosition.Set(sx * 32.0f, sy * 16.0f);
     continueText = GetText(0x17);
     backText = GetText(0x18);
     countryText = GetText(0x19);
@@ -444,7 +444,7 @@ void TrackSelectMenu::LoadRallyData()
             } else {
                 lengthText += GetText(0xe);
             }
-            TrackRecordView* record = (TrackRecordView*)m_game->records.GetRecordSkip3(r, k, 0, 0);
+            TrackRecordView* record = (TrackRecordView*)m_game->records.GetStageRecord(r, k, 0, 0);
             int time = g_race.arcadeMode ? record->arcadeTime : record->time;
             FormatTime(time, text);
             info->recordTime[k] = text;
@@ -473,7 +473,7 @@ void TrackSelectMenu::LoadRallyData()
             } else {
                 info->recordSpeed[k] = "";
             }
-            info->recordTopSpeed[k] = record->name;
+            info->recordName[k] = record->name;
             info->recordCarModel[k] = record->car;
         }
     }
@@ -831,7 +831,7 @@ int TrackSelectMenu::Run()
         }
         if (g_renderDevice->BeginScene()) {
             g_renderDevice->EnableLights(0);
-            m_game->DrawVideo(0);
+            m_game->DrawBackground(0);
             text->SetColorObj(Color(TextColors::title.value));
             text->SetScaleX(g_screenScale.x * 2.0f);
             text->SetScaleY(g_screenScale.y * 2.0f);
@@ -961,7 +961,7 @@ void TrackSelectMenu::DrawDetails()
             x = (kDetailsIndent + kDetailsRightX) * sx;
             p2 = &r->stageName[curStage];
             text->Print(g_renderDevice, x, y2, r->recordTime[curStage].c_str(), 0, 1.0f, 1.0f);
-            std::string& ts = r->recordTopSpeed[curStage];
+            std::string& ts = r->recordName[curStage];
             dy = 15.0f * sy;
             y2 = y2 + dy;
             text->scaleX = 1.0f;

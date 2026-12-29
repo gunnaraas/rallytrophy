@@ -9,7 +9,7 @@ src/unk_403230.cpp,src/load_progress_screen.cpp,function of the code,LoadScreen:
 src/unk_403c90.cpp,src/replay_files.cpp,our inferred class name,ReplayFiles: writes and reads the replay files
 src/unk_409690.cpp,src/bink_video.cpp,our inferred class name,BinkVideo: plays a Bink film into textures
 src/unk_40a640.cpp,src/stage_sign.cpp,our inferred class name,StageSign: a sign beside the road that cars can knock over
-src/unk_40b0c0.cpp,src/trail_queue.cpp,our inferred class name,TrailQueue: queue of fading sprites; the pace-note cells
+src/unk_40b0c0.cpp,src/pace_note_queue.cpp,our inferred class name,PaceNoteQueue: the pace-note pictures on the screen and their cells
 src/unk_40b8d0.cpp,src/timed_lists.cpp,our inferred class name,TimedLists: the sorted object lists of a grid cell
 src/unk_40c4f0.cpp,src/unk_40c4f0.cpp,unknown: keeps its address,"no function, only the <string> guard of the unit"
 src/unk_40c520.cpp,src/stage_cell.cpp,function of the code,StageLoader (our class name): constructor and destructor of a cell of the Stage's object grid
@@ -133,7 +133,7 @@ src/unk_4b7390.cpp,src/timer.cpp,our inferred class name,Timer: time from the pr
 src/unk_4b7670.cpp,src/string_convert.cpp,function of the code,text between ANSI and wide characters; SetRegistryString
 src/unk_4b7a40.cpp,src/draw_context.cpp,our inferred class name,DrawContext: what is drawn in a frame (header draw_context.h)
 src/unk_4b8b10.cpp,src/mesh_model.cpp,our inferred class name,MeshModel: a mesh with its chunks and deformation
-src/unk_4b9d30.cpp,src/shadow_updater.cpp,our inferred class name,ShadowUpdater: shadow texture coordinates of a body's meshes; ChunkList
+src/unk_4b9d30.cpp,src/reflection_updater.cpp,our inferred class name,ReflectionUpdater: reflection texture coordinates of a body's meshes; ChunkList
 src/unk_4ba440.cpp,src/light.cpp,our inferred class name,"Light, DirectionalLight and SpotLight: the light nodes"
 src/unk_4ba5f0.cpp,src/view_frustum.cpp,our inferred class name,ViewFrustum: visibility tests (header view_frustum.h)
 src/unk_4baf40.cpp,src/mesh_chunk.cpp,our inferred class name,MeshChunk: the part of a mesh with one material (header mesh_chunk.h)
@@ -155,7 +155,7 @@ include/unk_4097a0.h,include/bink_video_includes.h,named after its user,includes
 include/unk_40a7b0.h,include/stage_sign.h,our inferred class name,StageSign
 include/unk_40a850.h,include/shared_tri_collector.h,function of the code,"U40A850Pool::Shared, the TriCollector that signs and car bodies share"
 include/unk_40a850_query.h,include/shared_tri_collector_query.h,function of the code,retired query view; includes only
-include/unk_40b560.h,include/trail_queue.h,our inferred class name,TrailQueue; also TimedLists
+include/unk_40b560.h,include/pace_note_queue.h,our inferred class name,PaceNoteQueue; also TimedLists
 include/unk_40c280.h,include/stage_cell.h,function of the code,"StageLoader (a grid cell), SampleHolder and SoundPair"
 include/unk_40c830.h,include/stage_scene.h,our inferred class name,"StageScene and StageWeather: colours, fog and weather of a stage"
 include/unk_40c9b0.h,include/stage_caches.h,function of the code,the model and texture cache as stage.h includes them
@@ -167,7 +167,7 @@ include/unk_414fe0.h,include/stage_sounds.h,function of the code,SoundHolder4160
 include/unk_415370.h,include/stage_sound_loader.h,function of the code,retired StageSoundLoader; empty
 include/unk_416240.h,include/stage_zone_lookup.h,function of the code,retired zone and save-block views; includes only
 include/unk_416260.h,include/stage_pace_notes.h,function of the code,retired view of the .npf / .spf loader; includes only
-include/unk_416f30.h,include/animal_path.h,our inferred class name,AnimalPath and PropPoint
+include/unk_416f30.h,include/animal_path.h,our inferred class name,AnimalPath and PathPoint
 include/unk_417540.h,include/animal_trace.h,function of the code,retired AnimalPart and AnimalTrace; includes only
 include/unk_418570.h,include/tri_collector.h,our inferred class name,"Tri, BoundsNode, BoundsTree, TriMesh and TriCollector"
 include/unk_418b90.h,include/sweep_query.h,function of the code,retired SweepQuery; includes only
@@ -257,7 +257,7 @@ include/unk_4b5140.h,include/quat_includes.h,named after its user,includes of qu
 include/unk_4b7a40.h,include/draw_globals.h,function of the code,g_drawQueue and g_drawStamp
 include/unk_4b83a0.h,include/int_vec.h,our inferred class name,IntVec
 include/unk_4b8b10.h,include/mesh_model.h,our inferred class name,"MeshModel, DeformList and DeformVertex"
-include/unk_4b9d30.h,include/shadow_updater.h,our inferred class name,ShadowUpdater
+include/unk_4b9d30.h,include/reflection_updater.h,our inferred class name,ReflectionUpdater
 include/unk_4ba440.h,include/light.h,our inferred class name,"Light, DirectionalLight and SpotLight; also SegmentInfo"
 include/unk_4ba440_x87.h,include/frustum_x87.h,function of the code,"the original's x87 point transforms, for view_frustum.cpp and trace_ray.cpp"
 include/unk_4bb260.h,include/trace_ray.h,function of the code,TraceRay and the sky samples

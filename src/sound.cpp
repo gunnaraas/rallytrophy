@@ -780,12 +780,12 @@ void SoundSystem::Update()
     List<SoundSource*>::Node* node;
     for (node = m_sources3D.Head(); node; node = node->Next()) {
         SoundSource* source = node->Data();
-        if (source->state == 1 || source->playing || source->culled) {
+        if (source->request == 1 || source->playing || source->culled) {
             m_audible.AddTail(source);
         }
-        if (source->state == 2) {
+        if (source->request == 2) {
             Stop3D(source);
-            source->state = 0;
+            source->request = 0;
         }
     }
     if (m_paused) {
@@ -804,20 +804,20 @@ void SoundSystem::Update()
                 if (source->loop) {
                     source->culled = 1;
                 }
-                source->state = 0;
+                source->request = 0;
             } else {
                 float oldMin = source->minDistance;
                 source->minDistance = source->baseMinDistance;
                 source->maxDistance = source->baseMaxDistance;
                 if (distanceSq < source->nearDistance * source->nearDistance && source->volume != 127) {
-                    source->minDistance = (float)sqrt(distanceSq) * source->rolloff + 0.001f;
+                    source->minDistance = (float)sqrt(distanceSq) * source->volumeScale + 0.001f;
                 }
                 if (oldMin != source->minDistance) {
                     source->flags |= SOUND_CHANGED_DISTANCES;
                 }
-                if (source->state == 1 || source->culled) {
+                if (source->request == 1 || source->culled) {
                     Play3D(source);
-                    source->state = 0;
+                    source->request = 0;
                 } else {
                     Update3D(source);
                 }
@@ -843,7 +843,7 @@ void SoundSystem::Update()
                     gain = nearDistance / distance;
                 }
             } else if (source->volume != 127) {
-                source->minDistance = distance * source->rolloff + 0.001f;
+                source->minDistance = distance * source->volumeScale + 0.001f;
             }
             if (source->minDistance != oldMin) {
                 source->flags |= SOUND_CHANGED_DISTANCES;
@@ -862,9 +862,9 @@ void SoundSystem::Update()
         }
         for (i = 0; i < m_voices3DCount; i++) {
             SoundSource* source = g_audibleSources[i];
-            if (source->state == 1 || source->culled) {
+            if (source->request == 1 || source->culled) {
                 Play3D(source);
-                source->state = 0;
+                source->request = 0;
             } else {
                 Update3D(source);
             }
@@ -959,13 +959,13 @@ void SoundSystem::ReleaseSpeech(int index)
 // is a scalar local (the original keeps it in the dead `index` argument slot, no SpeechItem until the push).
 // History: analysis/history/sound_queue_speech.md
 // Queues speech sample `index`. A lower priority than the queued speech is
-// dropped; a higher one flushes the queue and stops the speech voice. *done
+// dropped; a higher one flushes the queue and stops the speech voice. *started
 // is set once the sample starts (immediately when sound is disabled).
-void SoundSystem::QueueSpeech(int index, int priority, int* done)
+void SoundSystem::QueueSpeech(int index, int priority, int* started)
 {
     if (m_disabled) {
-        if (done) {
-            *done = 1;
+        if (started) {
+            *started = 1;
         }
         return;
     }
@@ -986,7 +986,7 @@ void SoundSystem::QueueSpeech(int index, int priority, int* done)
         AIL_stop_sample(voice->handle);
         voice->active = 0;
     }
-    m_speechQueue.push(SpeechItem(sample, done));
+    m_speechQueue.push(SpeechItem(sample, started));
     m_speechPriority = priority;
     PlayNextSpeech(0);
     LeaveCriticalSection(&m_lock);
@@ -1026,8 +1026,8 @@ void SoundSystem::PlayNextSpeech(int lock)
         if (AIL_sample_status(statusHandle) != 4) {
             SpeechItem item = m_speechQueue.front();
             m_speechQueue.pop();
-            if (item.done) {
-                *item.done = 1;
+            if (item.started) {
+                *item.started = 1;
             }
             if (voice->sample != item.sample) {
                 AIL_set_sample_file(voice->handle, item.sample->data, 0);

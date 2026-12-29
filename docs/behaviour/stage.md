@@ -160,12 +160,12 @@ a triangle goes by its **smallest** coordinate on that axis. If a side would get
 **Asking** takes two steps. A `TriCollector` ([tri_collector.cpp](../../src/tri_collector.cpp)) holds a box, a sphere and a limit for the surface number.
 
 1. Collect: the collision models in the list of the cell of the **sphere's centre** that the sphere touches, and from them all triangles that overlap the box and have a surface below the limit.
-   `CollectNearPoint` compares the spheres in space, `CollectInSphere` only horizontally.
+   `CollectNearSphere` compares the spheres in space, `CollectInSphere` only horizontally.
 
    | Asked by | Function | Limit |
    |---|---|---|
-   | car: body, wheels, placing | `CollectNearPoint` | 17 |
-   | loose signs and posts | `CollectNearPoint` | 17 |
+   | car: body, wheels, placing | `CollectNearSphere` | 17 |
+   | loose signs and posts | `CollectNearSphere` | 17 |
    | camera, against walls | `CollectInSphere` | 17 |
    | animal | `CollectInSphere` | 15 |
    | rain splashes | `CollectInSphere` | 15 |

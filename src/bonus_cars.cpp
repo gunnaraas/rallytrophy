@@ -20,7 +20,7 @@
 // FUNCTION: RALLYTROPHY 0x452380
 // Unlocks the player's car for place 1 (novice), 1-2 (intermediate) or 1-3 (expert), and arcade expert on intermediate, whatever the
 // place. Returns bit 0 = the car is new, bit 1 = expert is new.
-int Game::UnlockCarsForRank(int position, Player* p)
+int Game::UnlockArcadeCars(int position, Player* p)
 {
     int r = 0;
     switch (g_options.difficulty) {
@@ -69,7 +69,7 @@ int MarkCarUnlocked(int model)
 
 // FUNCTION: RALLYTROPHY 0x452470
 // The same with places 1, 1-3 and 1-6, and the career's expert level, which also needs p->place <= 6 on intermediate.
-int Game::UnlockCarsForRankEach(int position, Player* p)
+int Game::UnlockChampionshipCars(int position, Player* p)
 {
     int r = 0;
     switch (g_options.difficulty) {

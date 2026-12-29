@@ -1,4 +1,4 @@
-// 0x4649f0..0x464aa0 (TrailQueue dtor, Car::ResetMessage, LightRec ctor, SoundLayer ctor/dtor) are compiler-generated or inline members the Car constructor uses (COMDATs the linker placed after pair 0x4649c0).
+// 0x4649f0..0x464aa0 (PaceNoteQueue dtor, Car::ResetMessage, LightRec ctor, SoundLayer ctor/dtor) are compiler-generated or inline members the Car constructor uses (COMDATs the linker placed after pair 0x4649c0).
 // Car constructor file (0x45e480-0x464aaf): Car::Car and Car::~Car, the car.ini, tires.ini and
 // texture loaders and the small helpers. Map: analysis/range-45e480.md. Layout: include/car.h.
 #define LIST_DESTRUCTOR_KEEPS_NEXT       // include/list.h: for ~Car
@@ -97,8 +97,8 @@ static inline void SetDriven(Wheel& w) { w.driven = 1; }
 // fakematch: 2026-12-25 (iteration 363, untagged until now): the setters from here to IsNamed and SetDriven above are ours and serve the constructor only (inline budget); written out, each of them
 // changes its length by 80 to 130 bytes.
 // The material slot of a lamp and its unlit texture.
-static inline void SetLampSprite(LightRec& l, Sprite* s) { l.target = &s->texture; l.intact = s->texture; }
-static inline void SetLampSprite(CarWindow& l, Sprite* s) { l.target = &s->texture; l.intact = s->texture; }
+static inline void SetGlassSprite(LightRec& l, Sprite* s) { l.target = &s->texture; l.intact = s->texture; }
+static inline void SetGlassSprite(CarWindow& l, Sprite* s) { l.target = &s->texture; l.intact = s->texture; }
 static inline void SetInertia(Wheel& w, float inertia) { w.inertia = inertia; w.invInertia = 1.0f / inertia; }
 static inline void SetEffect(Sprite* m, int v) { m->effect = v; }
 // The helper and its name are inferred from the inline budget, not read from the original.
@@ -184,7 +184,7 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
     driveLight = 0;
     windowsMaterial = 0;
     windowTexture = 0;
-    obj1f2c = 0;
+    unusedModel = 0;
     shadowBody = 0;
     driverBody = 0;
     driverHead = 0;
@@ -623,7 +623,7 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
             m->effect = a18;
             ((Color&)m->textureFactor).a = w;
             m->flags |= c1c;
-            SetLampSprite(lightBrake[0], it->Data());
+            SetGlassSprite(lightBrake[0], it->Data());
             ModelObject* go = new ModelObject(body, it->Data(), kGlowSize); // MeshMaterial is the Sprite (MaterialSprite) of the model's material list
             glow[0] = go;
             go->name = "rearlights left";
@@ -634,7 +634,7 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
             m->effect = a18;
             ((Color&)m->textureFactor).a = w;
             m->flags |= c1c;
-            SetLampSprite(lightBrake[1], it->Data());
+            SetGlassSprite(lightBrake[1], it->Data());
             ModelObject* go = new ModelObject(body, it->Data(), kGlowSize); // MeshMaterial is the Sprite (MaterialSprite) of the model's material list
             glow[1] = go;
             go->FirstMesh()->chunks[0]->material = glowMaterial;
@@ -644,7 +644,7 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
             m->effect = a18;
             ((Color&)m->textureFactor).a = w;
             m->flags |= c1c;
-            SetLampSprite(lightFrontLeft[0], it->Data());
+            SetGlassSprite(lightFrontLeft[0], it->Data());
             ModelObject* go = new ModelObject(body, it->Data(), kGlowSize); // MeshMaterial is the Sprite (MaterialSprite) of the model's material list
             glow[2] = go;
             go->FirstMesh()->chunks[0]->material = glowMaterial;
@@ -654,7 +654,7 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
             m->effect = a18;
             ((Color&)m->textureFactor).a = w;
             m->flags |= c1c;
-            SetLampSprite(lightFrontRight[0], it->Data());
+            SetGlassSprite(lightFrontRight[0], it->Data());
             ModelObject* go = new ModelObject(body, it->Data(), kGlowSize); // MeshMaterial is the Sprite (MaterialSprite) of the model's material list
             glow[5] = go;
             go->FirstMesh()->chunks[0]->material = glowMaterial;
@@ -666,7 +666,7 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
             m->srcBlend = windowSource;
             m->destBlend = windowDest;
             m->flags = (m->flags & windowKeepFlags) | windowSetFlags | c1c;
-            SetLampSprite(windowFront, it->Data());
+            SetGlassSprite(windowFront, it->Data());
             if (v14 && m->texture)
                 m->texture->alphaBoost = v14;
         } else if (!stricmp(m->name.c_str(), "#E1 window back")) {
@@ -676,7 +676,7 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
             m->srcBlend = windowSource;
             m->destBlend = windowDest;
             m->flags = (m->flags & windowKeepFlags) | windowSetFlags | c1c;
-            SetLampSprite(windowBack, it->Data());
+            SetGlassSprite(windowBack, it->Data());
             if (v14 && m->texture)
                 m->texture->alphaBoost = v14;
         } else if (!stricmp(m->name.c_str(), "#E1 window leftside")) {
@@ -686,7 +686,7 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
             m->srcBlend = windowSource;
             m->destBlend = windowDest;
             m->flags = (m->flags & windowKeepFlags) | windowSetFlags | c1c;
-            SetLampSprite(windowLeft, it->Data());
+            SetGlassSprite(windowLeft, it->Data());
             if (v14 && m->texture)
                 m->texture->alphaBoost = v14;
         } else if (!stricmp(m->name.c_str(), "#E1 window rightside")) {
@@ -696,7 +696,7 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
             m->srcBlend = windowSource;
             m->destBlend = windowDest;
             m->flags = (m->flags & windowKeepFlags) | windowSetFlags | c1c;
-            SetLampSprite(windowRight, it->Data());
+            SetGlassSprite(windowRight, it->Data());
             if (v14 && m->texture)
                 m->texture->alphaBoost = v14;
         } else if (strstr(m->name.c_str(), "#E")) {
@@ -756,38 +756,38 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
         meshes.AddFlagged(hoodCrash->FirstMesh());
     if (reflectionDetail != 1 && (row->useBodyLod || !g_race.damageEnabled)) {
         if (body)
-            modelCache->Release(body);
+            modelCache->AddObject(body);
         if (trunkCrash)
-            modelCache->Release(trunkCrash);
+            modelCache->AddObject(trunkCrash);
         if (hoodCrash)
-            modelCache->Release(hoodCrash);
+            modelCache->AddObject(hoodCrash);
     }
     for (i = 0; i < 4; i++) {
-        modelCache->Release((ModelObject*)wheel[i].firstChild); // the original loads the pointer at Wheel+0x108
-        modelCache->Release(shadowTyre[i]);
+        modelCache->AddObject((ModelObject*)wheel[i].firstChild); // the original loads the pointer at Wheel+0x108
+        modelCache->AddObject(shadowTyre[i]);
     }
     if (driverBody)
-        modelCache->Release(driverBody);
+        modelCache->AddObject(driverBody);
     if (coDriverBody)
-        modelCache->Release(coDriverBody);
+        modelCache->AddObject(coDriverBody);
     if (driverHead)
-        modelCache->Release(driverHead);
+        modelCache->AddObject(driverHead);
     if (coDriverHead)
-        modelCache->Release(coDriverHead);
+        modelCache->AddObject(coDriverHead);
     if (interiorLo)
-        modelCache->Release(interiorLo);
+        modelCache->AddObject(interiorLo);
     if (interiorHi)
-        modelCache->Release(interiorHi);
+        modelCache->AddObject(interiorHi);
     if (steeringLo)
-        modelCache->Release(steeringLo);
+        modelCache->AddObject(steeringLo);
     if (steeringHi)
-        modelCache->Release(steeringHi);
+        modelCache->AddObject(steeringHi);
     if (indicatorRpm)
-        modelCache->Release(indicatorRpm);
+        modelCache->AddObject(indicatorRpm);
     if (indicatorSpeed)
-        modelCache->Release(indicatorSpeed);
+        modelCache->AddObject(indicatorSpeed);
     if (shadowBody)
-        modelCache->Release(shadowBody);
+        modelCache->AddObject(shadowBody);
     SetLightIntensity(1.0f);
     LoadTyreDynamics(1);
     SetGearingPreset(2);
@@ -843,7 +843,7 @@ Car::~Car()
     delete leftArmHi;
     delete rightArmLo;
     delete rightArmHi;
-    delete obj1f2c;
+    delete unusedModel;
     delete shadowBody;
     delete driverBody;
     delete driverHead;
@@ -1674,7 +1674,7 @@ void Car::SetEnvironmentMap(Texture* texture)
 // SYMBOL: _$E22
 
 // FUNCTION: RALLYTROPHY 0x4649f0
-// SYMBOL: ??1TrailQueue@@QAE@XZ
+// SYMBOL: ??1PaceNoteQueue@@QAE@XZ
 // Compiler-generated destructor of the 0xa8-byte queue at Car+0x1f160 (two element arrays with empty
 // destructors); the exception funclet for state 0x49 jumps here, the normal path inlines it.
 

@@ -22,7 +22,7 @@
 CameraPreset CameraTable::presets[9];
 
 // The configured in-car look-at. As a Vec3 it has an empty constructor and an empty destructor: 0x456460 and 0x456480.
-Vec3 g_inCarCameraLookAt;  // 0x508c98
+Vec3 g_hoodCameraLookAt;   // 0x508c98
 
 
 // std::_Construct for a Car*; nothing here uses the declaration.
@@ -69,7 +69,7 @@ ViewManager::ViewManager()
     candidateZone = 0;
     candidateFrames = 0;
     buffer.Reserve(0x400);
-    g_inCarCameraLookAt.Set(0.0f, -0.1f, 10.0f);
+    g_hoodCameraLookAt.Set(0.0f, -0.1f, 10.0f);
 }
 // FUNCTION: RALLYTROPHY 0x456600
 // SYMBOL: ??_GViewManager@@UAEPAXI@Z
@@ -594,19 +594,19 @@ void LoadCameraPresets()
     LOAD_CAMERA(7);
     LOAD_CAMERA(8);
     LOAD_CAMERA(9);
-    g_inCarCameraLookAt = CameraTable::presets[6].lookAt;
+    g_hoodCameraLookAt = CameraTable::presets[6].lookAt;
 }
 
 // FUNCTION: RALLYTROPHY 0x458150
 // Camera7 (presets[6], hood view) follows the car's hood position: position = pos, look-at = pos + Camera7 look-at from the config.
 // History: analysis/history/view_manager.md
-void ViewManager::SetInCarCamera(void* hoodPosition)
+void ViewManager::SetHoodCamera(void* hoodPosition)
 {
     const Vec3* pos = (const Vec3*)hoodPosition;
     // Whole vectors, every access through the table (exact with reloccheck, member by member it is not).
     CameraTable::presets[6].position = *pos;
     CameraTable::presets[6].lookAt = *pos;
-    CameraTable::presets[6].lookAt += g_inCarCameraLookAt;
+    CameraTable::presets[6].lookAt += g_hoodCameraLookAt;
 }
 
 // Module end: guard-bit initialiser of the STL header statics and its atexit registration.

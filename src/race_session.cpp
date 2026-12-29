@@ -98,8 +98,8 @@ void RaceSession::DestroyCountdown()
     }
 }
 
-// Definitions are in address order (Run, RunAttract, RaceLoop, RecordStageProgress, HandleCameraKeys, UpdateViewport,
-// PickBestPlayer, DrawCountdown), the order of the original source.
+// Definitions are in address order (Run, RunAttract, RaceLoop, RecordStageProgress, HandleCameraKeys, FollowPlayer,
+// FollowLastPlayer, DrawCountdown), the order of the original source.
 
 // The accessors of game_state.h, LoadScreen, Player, RaceMode and Camera are the inline sites that make the compiler call
 // std::string::append out of line in Run and RunAttract (inferred with tools/c2trace; their names are ours).
@@ -159,8 +159,8 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
     label->SetFont(font);
     label->SetText(text.c_str());
     label->Init(rally);
-    label->SetOffset(0.0f);
-    label->SetScale(0.5f);
+    label->SetAlphaOffset(0.0f);
+    label->SetAlphaScale(0.5f);
     label->Draw(0.0f);
     g_game->SwitchMusic(3, 0);
     ViewManager* view = new ViewManager;
@@ -194,8 +194,8 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
     text += GetText(0x138);
     label->SetMode(50);
     label->SetText(text.c_str());
-    label->SetOffset(0.5f);
-    label->SetScale(0.5f);
+    label->SetAlphaOffset(0.5f);
+    label->SetAlphaScale(0.5f);
     int done = 1;
     for (int t = 0; t < 3; t++) {
         TextureCacheState* task = tasks[t];
@@ -210,7 +210,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
     delete label;
     CreateCountdown();
     mode->ReloadModels((int)g_renderDevice);
-    g_game->models.Reload(g_renderDevice);
+    g_game->models.Upload(g_renderDevice);
     if (g_soundSystem) {
         for (int i = 0x20; i < 0x44; i++) {
             g_soundSystem->LoadSpeech(i);
@@ -409,8 +409,8 @@ int RaceSession::RunAttract(RaceMode* mode)
     label->SetFont(font);
     label->SetText(text.c_str());
     label->Init(rally);
-    label->SetOffset(0.0f);
-    label->SetScale(0.5f);
+    label->SetAlphaOffset(0.0f);
+    label->SetAlphaScale(0.5f);
     label->Draw(0.0f);
     g_game->SwitchMusic(3, 0);
     ViewManager* view = new ViewManager;
@@ -441,8 +441,8 @@ int RaceSession::RunAttract(RaceMode* mode)
     text += GetText(0x138);
     label->SetMode(50);
     label->SetText(text.c_str());
-    label->SetOffset(0.5f);
-    label->SetScale(0.5f);
+    label->SetAlphaOffset(0.5f);
+    label->SetAlphaScale(0.5f);
     int done = 1;
     for (int t = 0; t < 3; t++) {
         TextureCacheState* task = tasks[t];
@@ -457,7 +457,7 @@ int RaceSession::RunAttract(RaceMode* mode)
     delete label;
     CreateCountdown();
     mode->ReloadModels((int)g_renderDevice);
-    g_game->models.Reload(g_renderDevice);
+    g_game->models.Upload(g_renderDevice);
     if (g_soundSystem) {
         for (int i = 0x20; i < 0x44; i++) {
             g_soundSystem->LoadSpeech(i);
@@ -541,7 +541,7 @@ int RaceSession::RaceLoop(int demo)
     camera->target = 0;
     camera->localPlayer = 1;
     CameraTable::presets[7].position.z = car->bumperLoc.z;
-    camera->SetInCarCamera(&car->hoodLoc);
+    camera->SetHoodCamera(&car->hoodLoc);
     SceneTransform world;
     world.SetIdentity();
     car->EmptyStub();
@@ -556,7 +556,7 @@ int RaceSession::RaceLoop(int demo)
     } else {
         view = g_cameraViews[g_options.selectedCamera];
     }
-    UpdateViewport(1);
+    FollowPlayer(1);
     m_view->SelectView(view);
     m_view->PlaceCamera();
     g_renderDevice->SetRenderState(RS_CULL_MODE, CULL_COUNTERCLOCKWISE);
@@ -609,7 +609,7 @@ int RaceSession::RaceLoop(int demo)
     int awards;
     int soundTimer = 0;
     int resumed = 1;
-    int lastSpeed = -1;
+    int lastRank = -1;
     view = -1;
     while (PumpMessages(wait)) {
         {
@@ -682,8 +682,8 @@ int RaceSession::RaceLoop(int demo)
             }
             if (!demo) {
                 int v = m_mode->m_localRank;
-                if (lastSpeed != v) {
-                    lastSpeed = v;
+                if (lastRank != v) {
+                    lastRank = v;
                     if (v == 1) {
                         g_soundSystem->QueueSpeech(0x42, 1, 0);
                     }
@@ -896,7 +896,7 @@ int RaceSession::RaceLoop(int demo)
                                         awards = 0;
                                     } else {
                                         if (m_lastRally) {
-                                            first = g_game->UnlockCarsForRank(bestRank, p);
+                                            first = g_game->UnlockArcadeCars(bestRank, p);
                                             if (bestRank == 1) {
                                                 awards = 1;
                                             } else {
@@ -938,7 +938,7 @@ int RaceSession::RaceLoop(int demo)
                                             bestRank = p->rank;
                                         }
                                         if (m_lastRally) {
-                                            first |= g_game->UnlockCarsForRankEach(p->rank, p);
+                                            first |= g_game->UnlockChampionshipCars(p->rank, p);
                                         }
                                     }
                                     if (first & 1) {
@@ -1002,7 +1002,7 @@ int RaceSession::RaceLoop(int demo)
                             g_soundSystem->SetVolume(0x7f);
                         }
                         m_paused = 0;
-                        if (m_mode->NameMenu(first) == 1) {
+                        if (m_mode->SaveReplayMenu(first) == 1) {
                             state = 2;
                             first = 1;
                         } else {
@@ -1014,7 +1014,7 @@ int RaceSession::RaceLoop(int demo)
                             g_soundSystem->SetVolume(0x7f);
                         }
                         m_paused = 0;
-                        if (m_mode->RallySummary(first) == 1) {
+                        if (m_mode->RecordComparison(first) == 1) {
                             if (g_race.gameMode == MODE_TIME_TRIAL) {
                                 quit = 1;
                                 result = 1;
@@ -1245,7 +1245,7 @@ int RaceSession::RaceLoop(int demo)
                             }
                             first = 1;
                             if (!m->HasAllResults()) {
-                                PickBestPlayer();
+                                FollowLastPlayer();
                                 m_view->SelectView(-1);
                                 m_view->PlaceCamera();
                             }
@@ -1359,19 +1359,19 @@ void RaceSession::HandleCameraKeys(ViewManager* view, int flag)
                     }
                 }
             }
-            UpdateViewport(0);
+            FollowPlayer(0);
         }
     }
 }
 
 // FUNCTION: RALLYTROPHY 0x494f00
-// Lets the camera follow the player m_followed, or with keep = 1 the local player.
-void RaceSession::UpdateViewport(int keep)
+// Lets the camera follow the player m_followed, or with toLocal = 1 the local player.
+void RaceSession::FollowPlayer(int toLocal)
 {
     RaceMode* mode = m_mode;
     int count = mode->m_players.size();
     if (count) {
-        if (keep) {
+        if (toLocal) {
             Player* local = mode->m_localPlayer;
             for (int i = 0; i < (int)mode->m_players.size(); i++) {
                 if (mode->m_players[i] == local) {
@@ -1395,28 +1395,28 @@ void RaceSession::UpdateViewport(int keep)
         CameraTable::presets[7].position.x = car->bumperLoc.x;
         CameraTable::presets[7].position.y = car->bumperLoc.y;
         CameraTable::presets[7].position.z = car->bumperLoc.z;
-        view->SetInCarCamera(&car->hoodLoc);
+        view->SetHoodCamera(&car->hoodLoc);
         view->SetTarget(car, m_stage);
         view->PlaceCamera();
     }
 }
 
 // FUNCTION: RALLYTROPHY 0x495000
-// Follows another player. In spite of the name it takes the active, unfinished remote player with the fewest splits.
-void RaceSession::PickBestPlayer()
+// Lets the camera follow the active, unfinished remote player with the fewest splits.
+void RaceSession::FollowLastPlayer()
 {
     RaceMode* mode = m_mode;
     int count = mode->m_players.size();
     if (count) {
-        int best = 1000;
+        int fewest = 1000;
         for (int i = 0; i < (int)mode->m_players.size(); i++) {
             Player* player = mode->m_players[i];
-            if (!player->local && player->active && !player->finished && player->splitsPassed < best) {
-                best = player->splitsPassed;
+            if (!player->local && player->active && !player->finished && player->splitsPassed < fewest) {
+                fewest = player->splitsPassed;
                 m_followed = i;
             }
         }
-        UpdateViewport(0);
+        FollowPlayer(0);
     }
 }
 

@@ -18,7 +18,7 @@ class CarRain : public SceneNode {
 public:
     CarRain(int dropCount);            // 0x46d830 (scalar deleting dtor 0x46dc50)
     ~CarRain();                        // 0x46dc70
-    void Init(RainScene* scene);       // 0x46dd80
+    void Init(RainModelFile* scene);   // 0x46dd80
     void SetBounds(SceneNode* body, SceneNode* trunk, SceneNode* hood); // 0x46e1a0
     void Update(float dt);             // 0x46e2d0
     virtual void Render(RenderDevice* device, Camera* camera); // 0x46e430

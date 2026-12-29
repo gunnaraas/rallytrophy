@@ -25,8 +25,8 @@ public:
     virtual void Draw(int noPresent); // 0x43b1d0: Draw (Present unless the argument is 1)
     int Open(Game* game, NetRace* net); // 0x43a6b0
     int Frame();                       // 0x43a6e0
-    void BuildRects();                 // 0x43ad80: draws the two boxes
-    void Layout();                     // 0x43afa0: builds the hit rectangles
+    void DrawBoxes();                  // 0x43ad80: draws the two boxes
+    void BuildRects();                 // 0x43afa0: builds the hit rectangles
 
     NetRace* net;                      // 0x20
     Sprite* networkBox1;               // 0x24

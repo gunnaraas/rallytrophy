@@ -1,4 +1,4 @@
-"""data/tracks/track<T>/data/stage<N>.apf, animal paths (docs/formats/stage-data.md): Stage::Load 0x416f30."""
+"""data/tracks/track<T>/data/stage<N>.apf, animal paths (docs/formats/stage-data.md): Stage::LoadAnimal 0x416f30."""
 import collections
 
 from common import Cursor, FormatError, Report, run

@@ -24,7 +24,7 @@ def first_mentions(names, start, block):
 
 
 if __name__ == "__main__":
-    # ShadowUpdater::Update, invProd sums: numbers 22.. with the next block at 224 (traced low 16 bits)
+    # ReflectionUpdater::Update, invProd sums: numbers 22.. with the next block at 224 (traced low 16 bits)
     n = first_mentions("m0 m12 m2 m14 m1 m13 out12 m4 m5 m6 out13 m9 m10 m8".split(), 22, 224)
     assert (n["m0"], n["m13"], n["m6"], n["out13"], n["m9"], n["m8"]) == (22, 27, 31, 224, 225, 227)
     assert [leaf(n[x]) for x in ("m0", "m12", "m2", "m14", "m9", "m8")] == [0x2c0, 0x2e0, 0x300, 0x320, 0x1c20, 0x1c60]

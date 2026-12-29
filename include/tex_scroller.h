@@ -11,21 +11,21 @@
 
 class TexScroller : public StageAnimator {
 public:
-    TexScroller(MeshChunk* mesh, float scaleU, float scaleV, float speedU, float speedV); // 0x4764c0 (scalar deleting dtor 0x476590)
+    TexScroller(MeshChunk* mesh, float scale1, float scale2, float speed1, float speed2); // 0x4764c0 (scalar deleting dtor 0x476590)
     ~TexScroller();                    // 0x4765b0
     virtual void Update();             // 0x4765d0
 
     float* base;                       // 0x08: the mesh's original v values
     MeshChunk* mesh;                 // 0x0c
-    // U is the first and V the second texture coordinate set. Both scroll along v: v = scaleU * base - scrollU + offsetU.
-    float speedU;                      // 0x10
-    float speedV;                      // 0x14
-    float offsetU;                     // 0x18
-    float offsetV;                     // 0x1c
-    float scrollU;                     // 0x20
-    float scrollV;                     // 0x24
-    float scaleU;                      // 0x28
-    float scaleV;                      // 0x2c
+    // 1 is the first and 2 the second texture coordinate set. Both scroll along v: v = scale1 * base - scroll1 + offset1.
+    float speed1;                      // 0x10
+    float speed2;                      // 0x14
+    float offset1;                     // 0x18
+    float offset2;                     // 0x1c
+    float scroll1;                     // 0x20
+    float scroll2;                     // 0x24
+    float scale1;                      // 0x28
+    float scale2;                      // 0x2c
 };
 
 #endif

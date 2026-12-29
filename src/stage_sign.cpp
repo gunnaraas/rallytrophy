@@ -1,5 +1,5 @@
 // StageSign and the prop-vs-cars physics step (0x40a640..0x40a850, pair 0x40b090), with small helpers 0x40a7b0-0x40b4e0.
-#include "stage.h"        // Stage (StageSign::Step calls Stage::CollectNearPoint 0x4114c0)
+#include "stage.h"        // Stage (StageSign::Step calls Stage::CollectNearSphere 0x4114c0)
 #include <string>
 #include <vector>
 #include <windows.h>
@@ -54,7 +54,7 @@ StageSign::~StageSign()
 // FUNCTION: RALLYTROPHY 0x40a7f0
 // Position copy is an inline Vec3 operator= (x, y, z stores) and the matrix copy is an element loop over m[16].
 // History: analysis/history/unk_40a7b0.md
-void StageSign::Sync()
+void StageSign::Reset()
 {
     body->position = pos;
     for (int i = 0; i < 16; i++) body->local.m[i] = mat.m[i];
@@ -105,7 +105,7 @@ void StageSign::Step(int dt)
         float* boxA = &a->GetAttach()->box.min.x;
         float* boxB = &b->GetAttach()->box.min.x;
         if (!BoxesOverlap(boxA, boxB, a->local.m, b->local.m, &a->GetPosition().x, &b->GetPosition().x)) continue;
-        car->hitsApplied = 1;
+        car->hitCarOrSign = 1;
         if (it->ghosted != 0 || !a->CollideWith(b, 1)) continue;
         hits++;
         // CountHit: with the member written here the force sums below have the other operand order (6 bytes).
@@ -163,7 +163,7 @@ void StageSign::Step(int dt)
         // Assigned here as in Car::CollectNearbyGeometry (through SetBox the second copy is an out-of-line call).
         SharedTriCollector::Shared.mn = mn;
         SharedTriCollector::Shared.mx = mx;
-        st->CollectNearPoint(&SharedTriCollector::Shared, &sp);
+        st->CollectNearSphere(&SharedTriCollector::Shared, &sp);
 
         CarBody* c = body;
         c->SetTimeStep((float)dt * 0.001f);

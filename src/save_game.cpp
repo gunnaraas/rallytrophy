@@ -160,7 +160,7 @@ int SaveGame::LoadSlot(int slot)
     if (magic2 != 0x20011010) return 0;
     file->Read(this, 0x6c);
     g_options.difficulty = difficulty;
-    int n = kind;
+    int n = playerCount;
     g_options.playerCount = n;
     g_race.ftcRace = 0;
     if (g_race.arcadeMode) {
@@ -336,7 +336,7 @@ int SaveGame::LoadRelay()
         return false;
     }
     g_race.gameMode = MODE_SINGLE_RALLY;
-    g_options.difficulty = body.level;
+    g_options.difficulty = body.difficulty;
     int rally = body.rally;
     int stage = body.stage;
     if (g_game->trackSelect.GetStageCount(rally) < stage) {
@@ -405,7 +405,7 @@ int SaveGame::LoadRelay()
     g_race.damageEnabled = 1;
     g_race.arcadeMode = 0;
     g_race.networkGame = 0;
-    g_options.difficulty = body.level;
+    g_options.difficulty = body.difficulty;
     g_race.ftcRace = 0;
     g_race.lapCount = 1;
     g_race.gameMode = MODE_SINGLE_RALLY;
@@ -416,11 +416,11 @@ int SaveGame::LoadRelay()
 
 
 // FUNCTION: RALLYTROPHY 0x44e3e0
-// Writes savegame/relay.sav: `level` is the stage to start with, `advance` says that a leg of the relay is done.
+// Writes savegame/relay.sav: `stage` is the stage to start with, `advance` says that a leg of the relay is done.
 // ONE function-scope `RelayResults tmp` filled by an element loop through a `Player* p` local, written with memcpy.
 // The three size blocks read `snap->floatCount` uniformly (no n0 local); `out` is taken after the header memcpy.
 // History: analysis/history/save_game.md
-void SaveGame::SaveRelay(int level, bool advance)
+void SaveGame::SaveRelay(int stage, bool advance)
 {
     RelayResults tmp;
     int magic0 = 0x63777472;
@@ -435,7 +435,7 @@ void SaveGame::SaveRelay(int level, bool advance)
     // stage store and adds the base after it; `&car->snapshot[slot]` gives other registers)
     int words = slot * (sizeof(CarSnapshot) / sizeof(int));
     CarSnapshot* snap = (CarSnapshot*)((int*)car->snapshot + words);
-    body.stage = level;
+    body.stage = stage;
     if (!advance) {
         body.done = advance;
     } else {
@@ -498,7 +498,7 @@ void SaveGame::SaveStats()
 }
 
 // FUNCTION: RALLYTROPHY 0x44e6a0
-// Reads only the header of a slot file; kind = 0 when there is no file.
+// Reads only the header of a slot file; playerCount = 0 when there is no file.
 void SaveGame::GetSlotInfo(int index, SlotRecord* record)
 {
     std::string path;
@@ -512,7 +512,7 @@ void SaveGame::GetSlotInfo(int index, SlotRecord* record)
     path += buf;
     path += ".SAV";
     if (!File::Exists(path.c_str())) {
-        record->kind = 0;
+        record->playerCount = 0;
         return;
     }
     File* file = new File(path.c_str(), 0x81);
@@ -533,14 +533,14 @@ void SaveGame::FillHeader()
 {
     RaceMode* race = g_race.netRace;
     const ServiceMenu& service = g_game->service;
-    kind = race->m_localPlayers.size();
+    playerCount = race->m_localPlayers.size();
     rally = service.rally + 1;
     stage = service.stage + 1;
     difficulty = g_options.difficulty;
     Player* local = race->m_localPlayer;
     place = local->place;
     rank = local->rank;
-    strcpy(text, local->name);
+    strcpy(playerName, local->name);
     remaining = race->m_players.size() - race->m_localPlayers.size();
     GetSystemTime(&when);
 }

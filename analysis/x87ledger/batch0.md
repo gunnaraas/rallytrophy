@@ -165,7 +165,7 @@ Events from `x87check.py --sym --list` before any fix. Format: `orig_addr | buil
 0x419567 | 0x1a0 | NOISE | identical tree; orig walks hits with a pointer cursor ([esp+0x10], add eax,4), built indexes hits[i] (mov edx,[edi+ecx*4]) - same element
 0x419581 | 0x1ba | NOISE | identical tree; orig walks hits with a pointer cursor ([esp+0x10], add eax,4), built indexes hits[i] (mov edx,[edi+ecx*4]) - same element
 0x419599 | 0x1d2 | NOISE | identical tree; orig walks hits with a pointer cursor ([esp+0x10], add eax,4), built indexes hits[i] (mov edx,[edi+ecx*4]) - same element
-0x4196a2 | 0x2c7 | NOISE | both compare the TriClosest4b result with r*r: orig fcomp [esp+0x34] = rr stored at 4193c4, built fcomp [esp+0x74] = r slot overwritten with r*r at 222..22c - same value, slot naming
+0x4196a2 | 0x2c7 | NOISE | both compare the ClosestPointOnTriangle result with r*r: orig fcomp [esp+0x34] = rr stored at 4193c4, built fcomp [esp+0x74] = r slot overwritten with r*r at 222..22c - same value, slot naming
 
 ## 0x419770 src/unk_418570.cpp: events 12/12, 1 differ, unreliable
 

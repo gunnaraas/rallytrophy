@@ -19,7 +19,7 @@ void Car::ReloadTextures(int a)
 {
     if (ownsCaches) {
         textureCache->Upload((RenderDevice*)a);
-        modelCache->Reload((RenderDevice*)a);
+        modelCache->Upload((RenderDevice*)a);
     }
 }
 

@@ -112,7 +112,7 @@ inline void CarRain::Respawn(CarDrop* drop)
 // the phases of their course.
 // totalCount is accumulated in the member itself (three += statements); a single sum expression
 // loads and adds the counts in a different order.
-void CarRain::Init(RainScene* scene)
+void CarRain::Init(RainModelFile* scene)
 {
     int z = 0;
     MeshNode* body = (MeshNode*)z;

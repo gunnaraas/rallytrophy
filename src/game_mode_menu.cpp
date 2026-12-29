@@ -223,7 +223,7 @@ int GameModeMenu::Frame()
         if (g_renderDevice->BeginScene()) {
             g_renderDevice->EnableLights(0);
             game->RenderVideo();
-            game->DrawVideo(1);
+            game->DrawBackground(1);
             text->SetColorObj(Color(TextColors::title.value));
             text->scaleX = g_screenScale.x * 2.0f;
             text->scaleY = g_screenScale.y * 2.0f;

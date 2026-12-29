@@ -645,9 +645,9 @@ void ParallelShadow::RasteriseSoftware(ModelObject* lead)
 void ParallelShadow::RenderToTexture(ModelObject* lead)
 {
     Texture* target = shadowMaterial.texture;
-    int handle = target->unk18;
-    int view = target->unk1c;
-    if (!handle || !view) {
+    int width = target->width;
+    int height = target->height;
+    if (!width || !height) {
         return;
     }
     int vx, vy, vw, vh;
@@ -920,9 +920,9 @@ void ParallelShadow::RasteriseObject(ModelObject* obj)
             }
             g_tri[2] = p2;
             if (is32bit) {
-                FillTriangleFlat(g_tri);
+                FillTriangle32(g_tri);
             } else {
-                FillTriangle(g_tri);
+                FillTriangle16(g_tri);
             }
         }
     }
@@ -930,7 +930,7 @@ void ParallelShadow::RasteriseObject(ModelObject* obj)
 
 // FUNCTION: RALLYTROPHY 0x472710
 // Fill a triangle with the 16-bit colour: scan the two edges row by row (16.16 fixed point).
-void FillTriangle(ProjVertex** tri)
+void FillTriangle16(ProjVertex** tri)
 {
     int top = 0;
     int bot = 0;
@@ -1049,8 +1049,8 @@ void StepEdgeB()
 }
 
 // FUNCTION: RALLYTROPHY 0x472a30
-// The same triangle fill for a 32-bit surface; the colour is constant over the triangle, as in FillTriangle.
-void FillTriangleFlat(ProjVertex** tri)
+// The same triangle fill for a 32-bit surface; the colour is constant over the triangle, as in FillTriangle16.
+void FillTriangle32(ProjVertex** tri)
 {
     int top = 0;
     int bot = 0;

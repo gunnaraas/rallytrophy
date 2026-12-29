@@ -160,14 +160,14 @@ void WheelSpray::Render(RenderDevice* device, Camera* camera)
 }
 
 // FUNCTION: RALLYTROPHY 0x477b60
-// scale is the time (s) by which the new particle is moved back along its velocity, age its age at birth.
+// backTime is the time (s) by which the new particle is moved back along its velocity, age its age at birth.
 // Emits spray for kind 0 only.
-void WheelSpray::Spawn(int type, float scale, float age, Wheel* wheel, CarBody* body)
+void WheelSpray::Spawn(int type, float backTime, float age, Wheel* wheel, CarBody* body)
 {
     s_wheel = wheel;
     s_body = body;
     if (type == 0) {
-        SpawnCore(scale, age);
+        SpawnCore(backTime, age);
     }
 }
 
@@ -181,7 +181,7 @@ static const float kLatLo = 10.0f, kLatHi = 40.0f;     // 0x4e20b4, 0x4e20b8
 // FUNCTION: RALLYTROPHY 0x477b90
 // Emits one particle with a probability from the body speed and the two slips.
 // History: analysis/history/wheel_spray.md
-void WheelSpray::SpawnCore(float scale, float age)
+void WheelSpray::SpawnCore(float backTime, float age)
 {
     static float kInvLong = 1.0f / (kLongHi - kLongLo);
     static float kInvSpeed = 1.0f / (kSpeedHi - kSpeedLo);
@@ -243,10 +243,10 @@ void WheelSpray::SpawnCore(float scale, float age)
             p->alphaScale = t * 0.2f + 0.8f;
             p->rotation = (float)(rand() & 0x3ff);
             p->spin = (float)((rand() & 0x1ff) - 0x100) * (a * 0.9f + 0.1f);
-            p->position -= p->velocity * scale;
+            p->position -= p->velocity * backTime;
             p->next = particles;
             particles = p;
-            p->size = p->size - scale * p->gravity;
+            p->size = p->size - backTime * p->gravity;
         }
     }
 }

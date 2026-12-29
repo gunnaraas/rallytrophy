@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 #include "rallytrophy.h"
-#include "trail_queue.h"
+#include "pace_note_queue.h"
 #include "stage_cell.h"
 #include "draw_context.h"
 #include "stage_base.h"

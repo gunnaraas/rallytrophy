@@ -7,7 +7,7 @@
 // Original vector at 0x57b960: begin +4, end +8, capacity end +0xc.
 // The definitions without initialiser are in the original's order: with a precompiled header the compiler lays them out
 // from the last to the first.
-int DAT_0057b970;
+int g_unusedSphereFlag;
 static std::vector<Vec3*> s_spherePoints;
 
 // The compiler emits this four-function initializer/destructor group for the
@@ -93,7 +93,7 @@ void SceneSphere::BuildFromPoints(int count)
     }
     float fallbackRadius = (float)sqrt(farthest);
     int attempts = 0;
-    DAT_0057b970 = 1;
+    g_unusedSphereFlag = 1;
     do {
         points = s_spherePoints.begin();
         for (int k = count - 1; k > 0; --k) {
@@ -110,7 +110,7 @@ void SceneSphere::BuildFromPoints(int count)
             if (!Contains(point)) SphereBoundary1(this, n, points, point);
         }
         ++attempts;
-        DAT_0057b970 = 1;
+        g_unusedSphereFlag = 1;
         // The original exits on an unordered comparison too.
         if (!(radius > fallbackRadius)) return;
     } while (attempts != 5);

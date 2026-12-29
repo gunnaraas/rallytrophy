@@ -64,7 +64,7 @@ WindowRain::WindowRain(int count)
         vx++;
     }
     Sprite::SetColor(sprite.emissive, 1.0f, 1.0f, 1.0f, 1.0f);
-    viewCount = 0;
+    wiperCount = 0;
     sprite.materialSources = 0xd;
     sprite.flags = 2;
     sprite.srcBlend = 5;
@@ -88,16 +88,16 @@ WindowRain::~WindowRain()
 }
 
 // FUNCTION: RALLYTROPHY 0x476b70
-// Adds a wiper: its pivot, inner and outer radius (a, b) and its two end angles (c, d).
-void WindowRain::AddView(int unused, const Vec3* position, float a, float b, float c, float d)
+// Adds a wiper: its pivot, the inner and outer radius and its two end angles.
+void WindowRain::AddWiper(int unused, const Vec3* pivot, float inner, float outer, float angle1, float angle2)
 {
-    int i = viewCount;
-    viewPos[i] = *position;
-    viewSize.x = a;
-    viewSize.y = b;
-    viewRange[i].x = c;
-    viewRange[i].y = d;
-    viewCount++;
+    int i = wiperCount;
+    wiperPivot[i] = *pivot;
+    wiperRadii.x = inner;
+    wiperRadii.y = outer;
+    wiperRange[i].x = angle1;
+    wiperRange[i].y = angle2;
+    wiperCount++;
 }
 
 // FUNCTION: RALLYTROPHY 0x477080
@@ -109,7 +109,7 @@ void WindowRain::AddView(int unused, const Vec3* position, float a, float b, flo
 // induction pair;
 // keep the angleA, angleB, right, up store order.
 // History: analysis/history/window_rain.md
-void WindowRain::Init(RainScene* scene)
+void WindowRain::Init(RainModelFile* scene)
 {
     int i = 0;
     ModelObject* obj;
@@ -135,18 +135,18 @@ void WindowRain::Init(RainScene* scene)
         return;
     }
     int n = md->vertexCount;
-    if (n <= 0 || viewCount == 0) {
+    if (n <= 0 || wiperCount == 0) {
         return;
     }
     ownBounds = md->bounds;
     spotCount = n;
     spots = new RainSpot[n];
-    float r1 = viewSize.x * viewSize.x;
-    float r2 = viewSize.y * viewSize.y;
-    float min0 = viewRange[0].x < viewRange[0].y ? viewRange[0].x : viewRange[0].y;
-    float max0 = viewRange[0].x > viewRange[0].y ? viewRange[0].x : viewRange[0].y;
-    float min1 = viewRange[1].x < viewRange[1].y ? viewRange[1].x : viewRange[1].y;
-    float max1 = viewRange[1].x > viewRange[1].y ? viewRange[1].x : viewRange[1].y;
+    float r1 = wiperRadii.x * wiperRadii.x;
+    float r2 = wiperRadii.y * wiperRadii.y;
+    float min0 = wiperRange[0].x < wiperRange[0].y ? wiperRange[0].x : wiperRange[0].y;
+    float max0 = wiperRange[0].x > wiperRange[0].y ? wiperRange[0].x : wiperRange[0].y;
+    float min1 = wiperRange[1].x < wiperRange[1].y ? wiperRange[1].x : wiperRange[1].y;
+    float max1 = wiperRange[1].x > wiperRange[1].y ? wiperRange[1].x : wiperRange[1].y;
     int j;
     for (j = 0; j < n; j++) {
         RainSpot* s = &spots[j];
@@ -155,8 +155,8 @@ void WindowRain::Init(RainScene* scene)
         s->angleB = 100.0f;
         s->right = Vec3(1.0f, 0.0f, 0.0f);
         s->up = Vec3(0.0f, 1.0f, 0.0f);
-        float dx = s->world.x - viewPos[0].x;
-        float dy = s->world.y - viewPos[0].y;
+        float dx = s->world.x - wiperPivot[0].x;
+        float dy = s->world.y - wiperPivot[0].y;
         float d = dy * dy + dx * dx;
         if (d >= r1 && d <= r2) {
             float ang = (float)atan2(dy, dx);
@@ -164,9 +164,9 @@ void WindowRain::Init(RainScene* scene)
                 s->angleA = ang;
             }
         }
-        if (viewCount > 1) {
-            dx = s->world.x - viewPos[1].x;
-            dy = s->world.y - viewPos[1].y;
+        if (wiperCount > 1) {
+            dx = s->world.x - wiperPivot[1].x;
+            dy = s->world.y - wiperPivot[1].y;
             d = dy * dy + dx * dx;
             if (d >= r1 && d <= r2) {
                 float ang = (float)atan2(dy, dx);
@@ -194,7 +194,7 @@ static const float kTwo = 2.0f; // 0x4e2064
 // Ages the drops (two seconds each). One that is too old, or was passed by a wiper, starts again at a random place. The two pairs are
 // the angles that the wipers swept in this step.
 // Matched: `d->age = (age = step + d->age)` (parenthesised chain gives fst/fstp) and a separate `left = n` loop counter (eax -> ebx copy).
-void WindowRain::Update(float dt, float xMin, float xMax, float yMin, float yMax)
+void WindowRain::Update(float dt, float minA, float maxA, float minB, float maxB)
 {
     float step = dt / kTwo;
     int n = dropCount;
@@ -207,8 +207,8 @@ void WindowRain::Update(float dt, float xMin, float xMax, float yMin, float yMax
             bool recycle = age >= 1.0f;
             if (!recycle) {
                 RainSpot* sp = d->spot;
-                recycle = (sp->angleA >= xMin && sp->angleA <= xMax)
-                    || (viewCount == 2 && sp->angleB >= yMin && sp->angleB <= yMax);
+                recycle = (sp->angleA >= minA && sp->angleA <= maxA)
+                    || (wiperCount == 2 && sp->angleB >= minB && sp->angleB <= maxB);
             }
             if (recycle) {
                 d->age = age - (float)floor(age);
