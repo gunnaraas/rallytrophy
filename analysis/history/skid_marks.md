@@ -115,3 +115,5 @@ inline void SkCopy(Vec3& d, const Vec3& r)
             depth += view[14];
             device->DrawQuad(quad, texture, depth);
 ```
+
+2026-12-29, tagged int copies tried as whole-vector copies: `s->start = p->end` 12 bytes, the second one (`s->start = *pos`) 11, both together 23. Closer than by float component (55).

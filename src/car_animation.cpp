@@ -45,7 +45,7 @@ void Car::UpdatePointVelocities()
 
 // ---- G: Car springs (0x452eb0) ----
 
-// fakematch: 2026-12-28: Vec3::operator+= with the operands swapped, for three of the sums; with += for them 31 bytes of UpdatePointAccelerations differ.
+// fakematch: 2026-12-28: Vec3::operator+= with the operands swapped, for two of the sums; with += for them 31 bytes of UpdatePointAccelerations differ.
 static inline void G_AddRev(Vec3& d, const Vec3& s) { float a = s.x; d.x = a + d.x; d.y = s.y + d.y; d.z = s.z + d.z; }
 
 // FUNCTION: RALLYTROPHY 0x452eb0
@@ -113,7 +113,7 @@ void Car::UpdatePointAccelerations(float dt)
     smoothCoDriverAcceleration.x *= 0.65f;
     smoothCoDriverAcceleration.y *= 0.65f;
     smoothCoDriverAcceleration.z *= 0.65f;
-    G_AddRev(smoothCoDriverAcceleration, coDriverAcceleration * (1.0f - 0.65f));
+    smoothCoDriverAcceleration += coDriverAcceleration * (1.0f - 0.65f);
     if (hoodLoose) {
         Vec3 a;
         Vec3 b;

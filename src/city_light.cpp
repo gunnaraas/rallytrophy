@@ -138,7 +138,8 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
     d = Position();
     d -= camera->world.translation();
     float nearF = camera->nearPlane;
-    if (d.Dot(camera->Forward()) <= nearF) {
+    float forwardDistance = d.Dot(camera->Forward());
+    if (forwardDistance <= nearF) {
         return;
     }
     const float* m = device->GetViewMatrix();
@@ -147,8 +148,7 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
     if (*(int*)&depth <= *(int*)&n) {
         depth = n;
     }
-    // fakematch: 2026-12-28: sqrtf and SquaredLength() for d.Length(), which gives 10 differing bytes.
-    d *= 1.0f / sqrtf(d.SquaredLength());
+    d *= 1.0f / d.Length();
     SceneVertex quad[4];
     Vec3 c = Position();
     c -= d * 1.0f;

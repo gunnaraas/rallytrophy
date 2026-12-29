@@ -12955,3 +12955,8 @@ append and fewer between it and the material loop. Tried without effect on that:
 No. About 30 tags of car_physics, view_manager, parallel_shadow, car_body, trace_ray, sky, reflection_updater and car_mirror were tried in their plain form with the rule on (up to
 3 forms each): none became exact because of it. The one that did, `previousPosition = position` in ViewManager::UpdatePose, is exact without the rule as well. So the
 rule has nothing to offer the source beyond the plain bodies of Stage::Stage and Car::Car. It stays a lead.
+
+### Tags rechecked in plain form on the normal headers (2026-12-29)
+
+About 30 tags of skid_marks, scene_object, city_light, ai_obstacles, car_debris, car_damage, car_animation, game, race_mode and stage_sounds: one of them could be narrowed (one of three
+sums in Car::UpdatePointAccelerations) and one is gone (CityLight::Render, with the wording of its sibling CarLight::Render), the others still hold, nearly all with the byte counts they name. Tags of stage.cpp and ai_driver.cpp were not tried in this round.

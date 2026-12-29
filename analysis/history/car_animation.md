@@ -235,3 +235,7 @@ static inline void SetZero(Vec3& v) { v.x = v.y = v.z = 0; }
 ## 2026-12-28 (audit of the replaced tags)
 
 0x452eb0: the four brace blocks round the operands are gone; exact.
+
+## 2026-12-29
+
+0x452eb0: the co-driver's smoothed sum is a plain `+=`; exact. The other two sums still need G_AddRev (front alone with `+=` 16 bytes, driver 9, both 31).
