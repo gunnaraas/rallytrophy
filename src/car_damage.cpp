@@ -141,6 +141,8 @@ void Car::ProcessContacts()
     MeshNode* mesh = this->body->FirstMesh();
     for (i = 0; i < contactCount; i++) {
         DamageContact* r = &contacts[i];
+        // fakematch: 2026-12-29 (untagged until now): fy and fz, and all three in the loops of the trunk and the hood, have one use; with the members as
+        // arguments the function is 3709 (here) and 3694 (there) bytes long instead of 3722.
         float fx = r->amount;
         float fy = r->innerRadius;
         float fz = r->outerRadius;
@@ -211,6 +213,7 @@ void Car::ProcessContacts()
                 DamageContact* r = &contacts[i];
                 Vec3 d(wp);
                 d -= r->pos;
+                // fakematch: 2026-12-29 (untagged until now): the sum in steps from x over z to y, here and in the two loops below; d.SquaredLength() gives 24 differing bytes.
                 float d2 = d.x * d.x; d2 = d.z * d.z + d2; d2 = d.y * d.y + d2;
                 float rad = r->outerRadius;
                 float r2 = rad * rad;

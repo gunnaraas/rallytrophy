@@ -201,6 +201,7 @@ void SkidMarks::AddSegment(Vec3* pos, Vec3* axis, Vec3* fallback, float alpha, i
     Vec3 side;
     delta = s->end;
     delta -= s->start;
+    // fakematch: 2026-12-29 (untagged until now): the squared length in steps, y before x and z; with delta.Length() the function is 969 bytes long instead of 972.
     float q = delta.y * delta.y;
     q = delta.x * delta.x + q;
     q = delta.z * delta.z + q;
@@ -209,10 +210,9 @@ void SkidMarks::AddSegment(Vec3* pos, Vec3* axis, Vec3* fallback, float alpha, i
     if (len < 0.001f) {
         side = *fallback;
     } else {
-        // fakematch: 2026-12-25 (iteration 361, untagged until now): inv twice, as a double and a float; `delta *= 1.0f / len` gives 332 differing bytes.
+        // fakematch: 2026-12-25 (iteration 361, untagged until now): inv as a double with a float cast for x only; `delta *= 1.0f / len` gives 332 differing bytes.
         double inv = 1.0f / len;
-        float ix = inv;
-        delta.x = ix * delta.x;
+        delta.x *= (float)inv;
         delta.y *= inv;
         delta.z *= inv;
         // fakematch: 2026-12-25 (iteration 361, untagged until now): the pointer is read once; &delta as the argument gives 4 differing bytes.

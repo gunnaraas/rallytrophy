@@ -88,3 +88,5 @@ second local beside `scale` (2106 bytes without). Not exact: one helper with two
 ## 2026-12-28 (audit of the replaced tags)
 
 0x47bf80: `union { float* pointer; int integer; } scratch`, the pointer `pa` and their casts replaced by `int ay` and `X87Cross(&u.x, &axis.x, &d->x)`, `X87Cross(&axis.x, &u.x, &d->x)`; exact. 0x47b730: depth tagged.
+
+2026-12-29, CarSparks::Render: without the second copy of the frame time 2106 bytes instead of 2113 in six earlier spellings too. Depth through `p->position` with `pos` declared after it: 4 bytes.
