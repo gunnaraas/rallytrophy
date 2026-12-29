@@ -12926,3 +12926,26 @@ Except in the row of the rule itself Car::Car had its present body. Not run over
 
 Why it is not adopted: two functions that are exact today would not be. How many tags the rule would save is not measured either: the setters it needs in
 Car::Car are one-user members of ours, which need tags of their own. It is evidence, not proof: S2 makes Stage::Stage exact as well.
+
+## The header rule, second try (2026-12-29): one function and 4 bytes left
+
+ModelFile::ReadMesh is exact with the rule now. Vec3::Normalize must be a plain inline function, not a forced one, and one body serves its users (ReadMesh, Car::UpdateVisuals,
+RainEffect::Update; reflection_updater.cpp and car_physics.cpp stay exact):
+
+    float k = 1.0f / (float)sqrt(SquaredLength());
+    *this *= k;
+
+Nine bodies were tried plain and forced; this one alone is exact everywhere. ReadMesh then normalises its three rows with it instead of `k = 1.0f / Length(); row *= k;` written out
+three times (that makes the function smaller, so the message string's constructor gets the right share), with the second copy of the position by component.
+
+Whole tree with the rule: 2108 of 2111 exact. Left are Car::Car (4 bytes), Stage::LoadConfig (symbol count, exact with 19, 31 or 35 more) and InitEnvironment (its usual 6 bytes).
+The patch in analysis/leads was made anew against the tree of this day. The rule itself saves no tag so far (161 before, about the same after, since the
+member setters it needs in Car::Car would need tags); whether other tagged functions become plain with it has not been tried.
+
+Parts of the rule do not stand alone: with SquaredLength forced and the rest as it is, Stage::Stage differs in 130 bytes.
+
+Car::Car, what the 4 bytes ask for: the order at instruction 549 (`dir += "/"`) needs about 130 more symbols in front of it (a number has to pass 2048), while 2780
+(`go->name = "rearlights left"`) allows at most 16 more and 1861, 2356 and the path append have windows of their own. So the original has more symbols before the first
+append and fewer between it and the material loop. Tried without effect on that:
+- each of the 338 in-class members of the headers forced or not forced, one at a time: none under 4 bytes;
+- 2048 combinations of forced setters (CarLight, CarSpring, CarWindow, LightRec): 4 at best.
