@@ -12964,3 +12964,6 @@ sums in Car::UpdatePointAccelerations) and one is gone (CityLight::Render, with 
 What worked twice on this day is to put the whole function into plain form first, with the wording of its nearest exact sibling, although more bytes differ on the way: single plain
 forms of UpdatePointAccelerations gave 9 to 31 bytes, all of them together 6, in one operand order. A small grid of ordinary spellings earlier in the function settled it.
 Trying one tag at a time misses this.
+
+The same method on SkidMarks::AddSegment, CarSparks::Render, AIDriver::AvoidObstacles and Car::ProcessContacts removed no tag (numbers in their histories). Three spellings there that only the
+bytes ask for had no tag and have one now.

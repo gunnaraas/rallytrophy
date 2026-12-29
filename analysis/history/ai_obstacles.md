@@ -278,3 +278,6 @@ BuildObstacleCorners 0x4a1390: `*p += src->position` is exact with 4 to 7 more s
 but in ObstacleSideDeviation the same helper has 24 to 114 lines, so it would have one user. Other loops, braces, references: the same 4 bytes.
 ScanObstacles 0x49ffa0: GetCar() for both cars changes nothing; one path for the body 70 to 177 lines.
 AvoidObstacles 0x4a0420: Vec3::Normalize for vel, axis and n, in 120 combinations with the five ways to set vel: at best 25 lines, as before with Length().
+
+2026-12-29, AvoidObstacles in plain form (`*= 1.0f / Length()`, Dot, the sum as one expression): right size, 52 bytes; 40 with vel filled x, z, y. Left are operand orders in the two lengths, in
+the dot products and in the final sum.

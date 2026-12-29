@@ -117,3 +117,6 @@ inline void SkCopy(Vec3& d, const Vec3& r)
 ```
 
 2026-12-29, tagged int copies tried as whole-vector copies: `s->start = p->end` 12 bytes, the second one (`s->start = *pos`) 11, both together 23. Closer than by float component (55).
+
+2026-12-29, the whole function in plain form (AddSegment): 975 bytes instead of 972; SkLink's int copy decides the size. One group at a time: the else arm with whole-vector copies 7 bytes,
+`&delta` without the pointer 4, SkLink with `s->start = p->end` 12. Kept: `delta.x *= (float)inv` without the local ix. The sum in steps is tagged now.

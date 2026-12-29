@@ -189,3 +189,6 @@ Moved unchanged from the comment above the function.
 ## 2026-12-28 (audit of the replaced tags)
 
 Car::RebuildLights: `mesh` (body->FirstMesh()) in place of `owner` (meshes.At(0)), one loop variable in place of i and j; exact: the names do not matter.
+
+2026-12-29, ProcessContacts: `inv2 = part->local` without the reference 110 bytes in both blocks (92 as `SceneTransform(part->local)`), `d.SquaredLength()` 24 (18 with
+`g2 = r->innerRadius * r->innerRadius`). The sums in steps and the one-use locals before Push are tagged now.
