@@ -4,20 +4,19 @@
 #include "shared_tri_collector.h"
 #include "car_body_contact.h" // the collision types
 
-// Triangle vertices, edges from vertex 0, unit normal and plane offset (0x34 bytes); the base of Tri3.
-struct TriangleProjection {
-    const float* v[3];
-    float e[3], f[3], n[3], d;
-    int Coplanar();
-    int Edges(const float* a,const float* b);
-    int Point(const float* p,const float* a,const float* b,const float* c);
-    int Contains(const float* p);
-};
-struct Tri3 :   TriangleProjection { // 0x34-byte triangle shape helper
+// Triangle vertices, edges from vertex 0, unit normal and plane offset (0x34 bytes).
+struct Tri3 {
+    const Vec3* v[3];
+    Vec3 e, f, n;
+    float d;
     Tri3() {}
     ~Tri3() {}
-    void Init(const float* a, const float* b, const float* c, const float* n, float d);    // 0x4b5920
-    int Overlap(const float* a, const float* b, const float* c, const float* n, float d);  // 0x4b59b0
-    float SegmentHit(const float* a, const float* b, float* out, float* nrm);              // 0x4b6800
+    void Init(const Vec3* a, const Vec3* b, const Vec3* c, const Vec3* normal, float planeDist); // 0x4b5920
+    int Overlap(const Vec3* a, const Vec3* b, const Vec3* c, const Vec3* normal, float plane);   // 0x4b59b0
+    int Coplanar();                                                                              // 0x4b5fc0
+    int Edges(const Vec3* a, const Vec3* b);                                                     // 0x4b6140
+    int Point(const Vec3* p, const Vec3* a, const Vec3* b, const Vec3* c);                       // 0x4b64e0
+    int Contains(const Vec3* p);                                                                 // 0x4b65d0
+    float SegmentHit(const Vec3* a, const Vec3* b, Vec3* out, Vec3* endpoint);                   // 0x4b6800
 };
 #endif

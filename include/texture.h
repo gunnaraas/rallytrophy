@@ -33,8 +33,7 @@ public:
     virtual void Unlock(Texture* t);                                             // 0x48
 };
 
-// A texture loaded from a file and uploaded to the device on first use. The typed layout needs
-// TEXTURE_FULL_LAYOUT (defined by the module that implements the class).
+// A texture loaded from a file and uploaded to the device on first use.
 class Texture {
 public:
     Texture(const char* file, int flags, int deferLoad); // 0x4a8030: loads the file now unless deferLoad
@@ -50,7 +49,7 @@ public:
     VidImage* Lock();                  // 0x4a84c0: surface of the uploaded texture, or 0
     void Unlock();                     // 0x4a8500
     CStr name;                         // 0x04
-    int flags;                         // 0x08: 0x10 = mip chain, 2 = cube map, 0x100 = a quarter of the size, 0x200 = half, 0x400 = keep the size
+    int flags;                         // 0x08: 1 = one level only, 2 = 32-bit, 2 or 4 = not compressed, 0x10 = all three (Upload), 0x100 = a quarter of the size, 0x200 = half, 0x400 = keep the size
     int uploaded;                      // 0x0c: bit 0 = uploaded to the device
     int mipMode;                       // 0x10: 1 = MakeTextureFromImage, other values MakeTextureFromImageDirect
     unsigned id;                       // 0x14: the draw queue sorts by it (0x4bcd50); cleared by Init and set by nothing

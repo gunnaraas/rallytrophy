@@ -50,8 +50,6 @@ static inline void InvertRigid(float* m)
 }
 inline float Brake(const Wheel& w) { return w.brakeDamage; }
 inline float SteerDamage(const Wheel& w) { return w.steerDamage; }
-inline void SetBrakeDamage(Wheel& w, float f) { w.brakeDamage = f; }
-inline void SetSteerDamage(Wheel& w, float f) { w.steerDamage = f; }
 
 // FUNCTION: RALLYTROPHY 0x459890
 // Notes a contact of this step for ProcessContacts, at most 256: a = the point and b = the normal, both in the axes of the body,
@@ -260,8 +258,8 @@ void Car::ProcessContacts()
             }
             Clamp01(b);
             Clamp01(a);
-            SetBrakeDamage(wheel[w], a);
-            SetSteerDamage(wheel[w], b);
+            wheel[w].SetBrakeDamage(a);
+            wheel[w].SetSteerDamage(b);
         }
     }
 
@@ -507,12 +505,13 @@ void Car::RepairBody()
 // Fastens all lamps and glow parts to the body again and makes the lamps intact: the same code as Car::AttachLights 0x4646c0, and the glows.
 void Car::RebuildLights()
 {
-    MeshNode* owner = body->meshes.At(0);
+    MeshNode* mesh = body->FirstMesh();
     noFrontLight = 0;
-    for (int i = 0; i < 3; i++) {
+    int i;
+    for (i = 0; i < 3; i++) {
         if (lightFrontLeft[i].light) {
             lightFrontLeft[i].light->AttachTo(body);
-            lightFrontLeft[i].damage = owner->Find(lightFrontLeft[i].light->position);
+            lightFrontLeft[i].damage = mesh->Find(lightFrontLeft[i].light->position);
             lightFrontLeft[i].broken = 0;
             if (lightFrontLeft[i].target) {
                 *lightFrontLeft[i].target = lightFrontLeft[i].intact;
@@ -520,7 +519,7 @@ void Car::RebuildLights()
         }
         if (lightFrontRight[i].light) {
             lightFrontRight[i].light->AttachTo(body);
-            lightFrontRight[i].damage = owner->Find(lightFrontRight[i].light->position);
+            lightFrontRight[i].damage = mesh->Find(lightFrontRight[i].light->position);
             lightFrontRight[i].broken = 0;
             if (lightFrontRight[i].target) {
                 *lightFrontRight[i].target = lightFrontRight[i].intact;
@@ -533,24 +532,24 @@ void Car::RebuildLights()
             glow[5 + i]->AttachTo(body);
         }
     }
-    for (int j = 0; j < 2; j++) {
-        if (lightBrake[j].light) {
-            lightBrake[j].light->AttachTo(body);
-            lightBrake[j].damage = owner->Find(lightBrake[j].light->position);
-            lightBrake[j].broken = 0;
-            if (lightBrake[j].target) {
-                *lightBrake[j].target = lightBrake[j].intact;
+    for (i = 0; i < 2; i++) {
+        if (lightBrake[i].light) {
+            lightBrake[i].light->AttachTo(body);
+            lightBrake[i].damage = mesh->Find(lightBrake[i].light->position);
+            lightBrake[i].broken = 0;
+            if (lightBrake[i].target) {
+                *lightBrake[i].target = lightBrake[i].intact;
             }
         }
-        if (lightRear[j].light) {
-            lightRear[j].light->AttachTo(body);
-            lightRear[j].damage = owner->Find(lightRear[j].light->position);
-            lightRear[j].broken = 0;
+        if (lightRear[i].light) {
+            lightRear[i].light->AttachTo(body);
+            lightRear[i].damage = mesh->Find(lightRear[i].light->position);
+            lightRear[i].broken = 0;
         }
-        if (lightReverse[j].light) {
-            lightReverse[j].light->AttachTo(body);
-            lightReverse[j].damage = owner->Find(lightReverse[j].light->position);
-            lightReverse[j].broken = 0;
+        if (lightReverse[i].light) {
+            lightReverse[i].light->AttachTo(body);
+            lightReverse[i].damage = mesh->Find(lightReverse[i].light->position);
+            lightReverse[i].broken = 0;
         }
     }
     if (glow[0]) {

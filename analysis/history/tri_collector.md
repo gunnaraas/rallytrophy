@@ -134,3 +134,8 @@ the inline member they are numbered late. Contact with the same form is 9 bytes 
 
 Contact and ContactList: `*normal = t->n;` instead of three component copies (same bytes). Contact 0x419770 with `s.Clear()` and `s *= 1.0f / s.Length()`: 4 lines, x squared before y; not moved
 by lo / hi as `-= Vec3(r, r, r)`, hits.begin()[i] or *normal; everything else is worse. Cast 0x418b90: dv.Dot(t->n) 4 lines, also with sm and d2 as vector operations.
+
+## 2026-12-28 (Cast: tag gone)
+
+Cast 0x418b90: `t->n.Dot(dv)`, the normal first as in the sums of the second loop, instead of the reference with the sum written out. Contact and ContactList have the same order (same bytes
+as `dv.Dot(t->n)`). Contact with `s.Clear()` and `s *= 1.0f / s.Length()`: still 4 lines, with 1 to 31 more locals too; Tri::Low / High in the box test 114 to 268 lines.

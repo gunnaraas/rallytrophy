@@ -103,7 +103,7 @@ NetRace::~NetRace()
 }
 
 // Puts all cars on their start places and the clock to -3000 ms. mode 0: a race, with the start slots the host assigned and cleared
-// times; otherwise slots and times stay and the clock is held.
+// times, and the clock stands until the start; otherwise a replay: slots and times stay and the clock runs at once.
 // FUNCTION: RALLYTROPHY 0x481700
 void NetRace::PlaceAtStart(int mode)  // 0x10
 {
@@ -486,7 +486,7 @@ void FormatTime(int time, char* text)
 
 // Writes a time difference in ms as "+M:SS:hh" without leading zeros.
 // FUNCTION: RALLYTROPHY 0x4822b0
-// Same shape as FormatSignedTimeDelta 0x486be0; started = 1 comes first in each digit block.
+// Same shape as FormatSignedTimeDelta 0x486be0; `started = 1` comes first in the first two digit blocks, the third has none.
 // History: analysis/history/net_race.md
 void FormatTimeDelta(int time, char* text)
 {

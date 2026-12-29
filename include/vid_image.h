@@ -1,5 +1,5 @@
 #pragma once
-// VidImage-like raw pixel buffer (0x20 bytes); layout per range-4a9b60.md.
+// VidImage-like raw pixel buffer (0x20 bytes); layout per analysis/range-4a9b60.md.
 class VidImage {
 public:
     int width;      // 0

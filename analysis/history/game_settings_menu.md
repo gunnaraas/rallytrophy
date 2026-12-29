@@ -19,3 +19,7 @@ std::string stand-ins (all retired since):
 // 2026-12-15 (iteration 223): fakematch: std::string stand-in — pins VC6's inline/call choice for basic_string
 // members in its users (analysis/leads/string_standins_222.md); convert per function once the rest of the function is real.
 ```
+
+## 2026-12-28 (iteration 369)
+
+LoadLayout 0x4286d0: `m_items[n]->Disable()` for MenuScreen::DisableItem(n), and kRowStep for 42.0f in RAISE_ITEM (Vec2's free copy, analysis/history/headers.md).

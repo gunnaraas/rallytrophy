@@ -84,3 +84,7 @@ second local beside `scale` (2106 bytes without). Not exact: one helper with two
 
 2026-12-28 (iteration 365): `CarSparks::Render` 0x47b730: the second local is set in one chained assignment per arm. `k` itself as that local (`k = 0.03f / k`) is exact too.
 `CarSparks::SpawnOne` 0x47c1a0: a sum of two terms or of all in one expression 538 to 552 bytes, `+=` through a reference or with a named factor 28 differing bytes.
+
+## 2026-12-28 (audit of the replaced tags)
+
+0x47bf80: `union { float* pointer; int integer; } scratch`, the pointer `pa` and their casts replaced by `int ay` and `X87Cross(&u.x, &axis.x, &d->x)`, `X87Cross(&axis.x, &u.x, &d->x)`; exact. 0x47b730: depth tagged.

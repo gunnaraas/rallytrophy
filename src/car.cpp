@@ -88,8 +88,7 @@ inline float PassFloat(float v)
 }
 
 
-// fakematch: 2026-12-25 (iteration 363, untagged until now): Set2f and Set3f are ours and serve the constructor only; with plain member stores for either it is 13809 to 13821 bytes long instead of 13705.
-static inline void Set2f(float* d, float a, float b) { d[0] = a; d[1] = b; }
+// fakematch: 2026-12-25 (iteration 363, untagged until now): Set3f is ours and serves the constructor only; with plain member stores it is 13809 to 13821 bytes long instead of 13705.
 static inline void Set3f(float* d, float a, float b, float c) { d[0] = a; d[1] = b; d[2] = c; }
 // A store through a wheel reference: VC6 keeps the later `|=` on the flags word as a read-modify-write.
 static inline void SetDriven(Wheel& w) { w.driven = 1; }
@@ -114,11 +113,13 @@ static inline void AddText(std::string& s, const char* text, int length) { s.app
 // - Exact with std::string, std::vector::push_back, List::Next / Data and ModelObject::FirstMesh.
 // - Every inline decision follows from the share budget / sites left (tools/c2trace/plan.py): first `+=` at most 110 and the second at least 111, "drive light" at
 //   most 369, "rearlights left" 416 to 493, the last push_back 1320 to 1431, the path copy 1348 is enough, total before the path append 34110 to 34355.
-//   Here: 110, 111, 328, 417, 1327, 1348, 34337. Braces count (2 nodes each), so a brace around a single statement can move a share. No DEBUG_LOG lines: with the
+//   Here: 110, 111, 328, 417, 1327, 1348, 34323. Braces count (2 nodes each), so a brace around a single statement can move a share. No DEBUG_LOG lines: with the
 //   29 of 1.00 the total is 35545, past the limit of 35000, and the first `+=` gets 116.
 // - The operands of the window flags: the load goes first when the number of the temporary that holds &m->flags is 2 or 3 modulo 4 (key: number << 14).
 // - MatrixRow has a constructor and destructor, so each of the three SceneTransform members costs 80 nodes (total before the path append 34354). A one-use
 //   local for the model cache flips two operand orders of the path append (3 bytes).
+// - LEAD (2026-12-28): with the 29 logs, plain `dir += "/"` and a member setter for every helper (CarLight::SetTexture, SetBias, SetExponent too) every share is the
+//   original's; only the total is about 1500 nodes too high. Empty __forceinline constructors and destructors of Vec3, Vec2 and MatrixRow would save 957 of them.
 // Several other combinations of the same neutral spellings are exact too, so the helpers above are one consistent choice, not a proof.
 // History: analysis/history/car.md
 Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g)
@@ -391,15 +392,13 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
         shadowBody = new ModelObject(bodyLod);
     body = new CarBody(bodyPart, bodyMass, (const Vec3*)&momentOfInertia, (const Vec3*)&centerOfMass);
     body->name = "Rigidbody of the car";
-    {
-        for (i = 0; i < 4; i++) {
-            ModelObject* t = tyre[i];
-            MeshNode* mesh = t->FirstMesh();
-            spring[i].anchor = t->position;
-            wheel[i].position = t->position;
-            wheel[i].suspensionTop = t->position;
-            wheel[i].LoadModel(mesh); // the tyre mesh
-        }
+    for (i = 0; i < 4; i++) {
+        ModelObject* t = tyre[i];
+        MeshNode* mesh = t->FirstMesh();
+        spring[i].anchor = t->position;
+        wheel[i].position = t->position;
+        wheel[i].suspensionTop = t->position;
+        wheel[i].LoadModel(mesh); // the tyre mesh
     }
     for (i = 0; i < (int)collisionFile.parts.size(); i++) {
         ModelObject* part = collisionFile.parts[i];
@@ -445,10 +444,10 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
     SetInertia(wheel[1], frontTireMomentOfInertia);
     SetInertia(wheel[3], rearTireMomentOfInertia);
     SetInertia(wheel[2], rearTireMomentOfInertia);
-    Set2f(&spring[0].bump, frontBump[setup[2]], frontRebound[setup[2]]);
-    Set2f(&spring[1].bump, frontBump[setup[2]], frontRebound[setup[2]]);
-    Set2f(&spring[3].bump, rearBump[setup[2]], rearRebound[setup[2]]);
-    Set2f(&spring[2].bump, rearBump[setup[2]], rearRebound[setup[2]]);
+    spring[0].SetDamping(frontBump[setup[2]], frontRebound[setup[2]]);
+    spring[1].SetDamping(frontBump[setup[2]], frontRebound[setup[2]]);
+    spring[3].SetDamping(rearBump[setup[2]], rearRebound[setup[2]]);
+    spring[2].SetDamping(rearBump[setup[2]], rearRebound[setup[2]]);
     spring[0].SetSpringConst(frontConst[setup[2]]);
     spring[1].SetSpringConst(frontConst[setup[2]]);
     spring[3].SetSpringConst(rearConst[setup[2]]);
@@ -492,6 +491,8 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
     }
     SpotLight* so = new SpotLight;
     so->SetColor(driveLightColor.x, driveLightColor.y, driveLightColor.z);
+    // fakematch: 2026-12-28: the sprite helper writes the light's colour and colorAlpha; with Light::SetColor and a store to the alpha Car::Car is 13663 bytes long
+    // instead of 13705.
     Sprite::SetColor(&so->color.x, 1.0f, 1.0f, 0.85f, 0.0f);
     so->intensity = 1.0f;
     so->lightMask = ~(1 << g_carsCreated) & 0x7f;
@@ -1102,7 +1103,8 @@ static inline void HingeAxes(Vec3& a, Vec3& b, float angle)
     } while (0)
 
 // FUNCTION: RALLYTROPHY 0x462350
-// Reads car.ini into the members of the car. Angles are converted to radians, the values with five settings are spread by MID5 / PROD5.
+// Reads car.ini into the members of the car. Angles are converted to radians (DriveLightAngle stays in degrees, the constructor converts it), the
+// values with five settings are spread by MID5 / PROD5.
 // Throws std::runtime_error if a variable is missing; Config::Load compares the checksum.
 // HingeAxes uses math.h cosf/sinf.
 // History: analysis/history/car.md

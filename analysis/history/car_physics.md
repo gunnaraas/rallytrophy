@@ -331,3 +331,7 @@ Still tagged in UpdateWheelContact: the four references (each needed: 16, 558, 8
 (a Vec2 assignment 96, two floats 13 bytes).
 
 2026-12-28 (iteration 365): `Car::PhysicsStep`: the ground clearance is read through a member, Wheel::GroundClearance (was a free helper).
+
+## 2026-12-28 (audit of the replaced tags)
+
+0x45cc30: the operand locals (trans, matrix, point, result) of two transforms are gone; exact. In 0x45c700 match.py is exact without them too, but ehcheck is not (the slot of the unused v): tagged. Those of 0x45c400 are needed (753 bytes instead of 756) and tagged, as are AddForceAt, dragForce, downForce and `s *= s` of 0x45bc20.

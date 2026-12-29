@@ -73,3 +73,7 @@ original: FUN_00450be0 (vtable slot 3, Draw)
 // address temp is number 1787 (mod 4 = 3) and must be 0, 1 or 2 mod 4, so the original has a different count of expressions that
 // survive to the shared-expression pass before it (NOTES "Iteration 300"; tools/c2trace). EraseAll / EraseFromA now use EosInline.
 ```
+
+## 2026-12-28 (iteration 369): Vec2's free copy (analysis/history/headers.md)
+
+Frame 0x44ed90: exact at 2956 to 2972 caller nodes; `int ok = playerCount > 0 ? RunConfirmDialog(this) : 1` (twice) gives 2964, the if / else with `ok = 0` before it 3002 (396 lines).

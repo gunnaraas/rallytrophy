@@ -123,7 +123,8 @@ void CarParticles::SetColor(const Vec3* rgb)
 // VC6 loads const float objects from memory instead of folding them, which
 // the guarded function statics below (1 / (hi - lo)) rely on.
 // RAND_SCALE (1.0f / 32767.0f, 0x4e22b4) is kInv32767: one static serves both.
-// kInv32767 (0x4e22b4) serves all random numbers of this file; the literal 0x4e23a4 is the division by 35 in three cores.
+// kInv32767 (0x4e22b4) scales a whole rand() to 0..1 (masked random numbers have their own factors); the literal 0x4e23a4 is the division by 35 in
+// three cores.
 
 
 
@@ -436,7 +437,7 @@ void CarParticles::Kind3(float backTime, float age)
 }
 
 // FUNCTION: RALLYTROPHY 0x47d500
-// Spawn core B: like core A with an integer 0..256 chance; the rate argument is not used.
+// Spawn core B: like core A with an integer chance, the sum of three ramps of 0..256 each; the rate argument is not used.
 // `(float)fabs` puts `xor esi,esi` before the first compare; local is copy-constructed from the wheel position.
 // History: analysis/history/car_particles.md
 Particle* CarParticles::SpawnCoreB(float rate)

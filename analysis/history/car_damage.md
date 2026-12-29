@@ -185,3 +185,7 @@ Moved unchanged from the comment above the function.
         glow[0]->AttachTo(attachBody);
         glow[1]->AttachTo(attachBody);
 ```
+
+## 2026-12-28 (audit of the replaced tags)
+
+Car::RebuildLights: `mesh` (body->FirstMesh()) in place of `owner` (meshes.At(0)), one loop variable in place of i and j; exact: the names do not matter.

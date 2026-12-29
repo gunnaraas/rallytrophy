@@ -416,7 +416,7 @@ int SaveGame::LoadRelay()
 
 
 // FUNCTION: RALLYTROPHY 0x44e3e0
-// Writes savegame/relay.sav: `stage` is the stage to start with, `advance` says that a leg of the relay is done.
+// Writes savegame/relay.sav: `stage` is the stage to start with. `advance` is 1 before a leg is driven (LoadRelay refuses such a file) and 0 after it.
 // ONE function-scope `RelayResults tmp` filled by an element loop through a `Player* p` local, written with memcpy.
 // The three size blocks read `snap->floatCount` uniformly (no n0 local); `out` is taken after the header memcpy.
 // History: analysis/history/save_game.md

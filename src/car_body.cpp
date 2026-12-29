@@ -46,7 +46,7 @@ static inline float DotGroupYZ(const Vec3& a, const Vec3& b) { return a.x * b.x 
             hit1->v = dv; \
             hit1->v *= f1; \
             hit1++; \
-            contactCount = contactCount + 1; \
+            contactCount++; \
         } \
         if (flag != 0) { \
             dv = -dv; \
@@ -58,7 +58,7 @@ static inline float DotGroupYZ(const Vec3& a, const Vec3& b) { return a.x * b.x 
                 hit2->v = dv; \
                 hit2->v *= f2; \
                 hit2++; \
-                other->contactCount = other->contactCount + 1; \
+                other->contactCount++; \
             } \
         } \
         hits++; \
@@ -523,11 +523,11 @@ int CarBody::Collide(TriCollector* q, int unused)
             int gen = 1;
             for (; A != 0; A = A->next, gen++) {
                 Tri* m = (Tri*)model->tris;
-                const float* v0 = &A->v[0]->position.x;
-                const float* v1 = &A->v[1]->position.x;
-                const float* v2 = &A->v[2]->position.x;
+                const Vec3* v0 = &A->v[0]->position;
+                const Vec3* v1 = &A->v[1]->position;
+                const Vec3* v2 = &A->v[2]->position;
                 const Vec3* tn = &A->n;
-                ta.Init(v0, v1, v2, &tn->x, A->d);
+                ta.Init(v0, v1, v2, tn, A->d);
                 for (int n = model->nTris; n != 0; n--, m++) {
                         float r = m->circle.radius + A->circle.radius;
                         float rr = r * r;
@@ -543,36 +543,36 @@ int CarBody::Collide(TriCollector* q, int unused)
                         float dd = tc.z * tc.z + tc.y * tc.y + tc.x * tc.x; // original sums z,y then x
                         int touch = *(int*)&dd <= *(int*)&rr;
                         if (touch) {
-                            const float* w0 = &m->v[0]->position.x;
-                            const float* w1 = &m->v[1]->position.x;
-                            const float* w2 = &m->v[2]->position.x;
-                            if (ta.Overlap(w0, w1, w2, &m->n.x, m->d)) {
+                            const Vec3* w0 = &m->v[0]->position;
+                            const Vec3* w1 = &m->v[1]->position;
+                            const Vec3* w2 = &m->v[2]->position;
+                            if (ta.Overlap(w0, w1, w2, &m->n, m->d)) {
                                 // Declared here, not before the loops: the original is in EH state 0x10 (not 0x11) at the loop
                                 // entry and goes to 0x12 in one store.
                                 Vec3 cp;
                                 Vec3 nrm;
-                                if (*m->e[0] != gen && ta.SegmentHit(w0, w1, &cp.x, &nrm.x) < 1.0f) {
+                                if (*m->e[0] != gen && ta.SegmentHit(w0, w1, &cp, &nrm) < 1.0f) {
                                     *m->e[0] = gen;
                                     Record(hit, A, cp, *tn); cnt++;
                                 }
-                                if (*m->e[1] != gen && ta.SegmentHit(w1, w2, &cp.x, &nrm.x) != 1.0f) {
+                                if (*m->e[1] != gen && ta.SegmentHit(w1, w2, &cp, &nrm) != 1.0f) {
                                     *m->e[1] = gen;
                                     Record(hit, A, cp, *tn); cnt++;
                                 }
-                                if (*m->e[2] != gen && ta.SegmentHit(w2, w0, &cp.x, &nrm.x) != 1.0f) {
+                                if (*m->e[2] != gen && ta.SegmentHit(w2, w0, &cp, &nrm) != 1.0f) {
                                     *m->e[2] = gen;
                                     Record(hit, A, cp, *tn); cnt++;
                                 }
-                                tb.Init(w0, w1, w2, &m->n.x, m->d);
-                                if (g_edgePairs.Find((unsigned int)m, (int)A->e[0]) == 0 && tb.SegmentHit(v0, v1, &cp.x, &nrm.x) < 1.0f) {
+                                tb.Init(w0, w1, w2, &m->n, m->d);
+                                if (g_edgePairs.Find((unsigned int)m, (int)A->e[0]) == 0 && tb.SegmentHit(v0, v1, &cp, &nrm) < 1.0f) {
                                     g_edgePairs.Insert((unsigned int)m, (int)A->e[0]);
                                     Record(hit, A, cp, *tn); cnt++;
                                 }
-                                if (g_edgePairs.Find((unsigned int)m, (int)A->e[1]) == 0 && tb.SegmentHit(v1, v2, &cp.x, &nrm.x) < 1.0f) {
+                                if (g_edgePairs.Find((unsigned int)m, (int)A->e[1]) == 0 && tb.SegmentHit(v1, v2, &cp, &nrm) < 1.0f) {
                                     g_edgePairs.Insert((unsigned int)m, (int)A->e[1]);
                                     Record(hit, A, cp, *tn); cnt++;
                                 }
-                                if (g_edgePairs.Find((unsigned int)m, (int)A->e[2]) == 0 && tb.SegmentHit(v2, v0, &cp.x, &nrm.x) < 1.0f) {
+                                if (g_edgePairs.Find((unsigned int)m, (int)A->e[2]) == 0 && tb.SegmentHit(v2, v0, &cp, &nrm) < 1.0f) {
                                     g_edgePairs.Insert((unsigned int)m, (int)A->e[2]);
                                     Record(hit, A, cp, *tn); cnt++;
                                 }
@@ -710,47 +710,47 @@ int CarBody::CollideWith(CarBody* other, int flag)
     f2 *= f;
     for (; A != 0; A = A->next, gen++) {
         Tri* bt = (Tri*)tm->tris;
-        float* a0 = &A->v[0]->position.x;
-        float* a1 = &A->v[1]->position.x;
-        float* a2 = &A->v[2]->position.x;
-        float* An = &A->n.x;
+        const Vec3* a0 = &A->v[0]->position;
+        const Vec3* a1 = &A->v[1]->position;
+        const Vec3* a2 = &A->v[2]->position;
+        const Vec3* An = &A->n;
         ta.Init(a0, a1, a2, An, A->d);
         for (int k = tm->nTris; k != 0; k--, bt++) {
             Tri* B = bt;
             int near2 = ((const CollideSphere&)A->circle).ContainsPoint(&B->circle.center.x, B->circle.radius);
             if (near2) {
-                float* b0 = &B->v[0]->position.x;
-                float* b1 = &B->v[1]->position.x;
-                float* b2 = &B->v[2]->position.x;
-                float* Bn = &B->n.x;
+                const Vec3* b0 = &B->v[0]->position;
+                const Vec3* b1 = &B->v[1]->position;
+                const Vec3* b2 = &B->v[2]->position;
+                const Vec3* Bn = &B->n;
                 if (ta.Overlap(b0, b1, b2, Bn, B->d)) {
                     Vec3 hit;
                     Vec3 tmp;
-                    if ((int)*B->e[0] != gen && ta.SegmentHit(b0, b1, (float*)&hit, (float*)&tmp) < 1.0f) {
+                    if ((int)*B->e[0] != gen && ta.SegmentHit(b0, b1, &hit, &tmp) < 1.0f) {
                         *B->e[0] = gen;
                         RECORD(DotGroupYZ)
                     }
-                    if ((int)*B->e[1] != gen && ta.SegmentHit(b1, b2, (float*)&hit, (float*)&tmp) != 1.0f) {
+                    if ((int)*B->e[1] != gen && ta.SegmentHit(b1, b2, &hit, &tmp) != 1.0f) {
                         *B->e[1] = gen;
                         RECORD(DotGroupYZ)
                     }
-                    if ((int)*B->e[2] != gen && ta.SegmentHit(b2, b0, (float*)&hit, (float*)&tmp) != 1.0f) {
+                    if ((int)*B->e[2] != gen && ta.SegmentHit(b2, b0, &hit, &tmp) != 1.0f) {
                         *B->e[2] = gen;
                         RECORD(DotGroupYZ)
                     }
                     tb.Init(b0, b1, b2, Bn, B->d);
                     if (g_edgePairs.Find((unsigned int)B, (int)A->e[0]) == 0 &&
-                        tb.SegmentHit(a0, a1, (float*)&hit, (float*)&tmp) < 1.0f) {
+                        tb.SegmentHit(a0, a1, &hit, &tmp) < 1.0f) {
                         g_edgePairs.Insert((unsigned int)B, (int)A->e[0]);
                         RECORD(DotXZY)
                     }
                     if (g_edgePairs.Find((unsigned int)B, (int)A->e[1]) == 0 &&
-                        tb.SegmentHit(a1, a2, (float*)&hit, (float*)&tmp) < 1.0f) {
+                        tb.SegmentHit(a1, a2, &hit, &tmp) < 1.0f) {
                         g_edgePairs.Insert((unsigned int)B, (int)A->e[1]);
                         RECORD(DotXZY)
                     }
                     if (g_edgePairs.Find((unsigned int)B, (int)A->e[2]) == 0 &&
-                        tb.SegmentHit(a2, a0, (float*)&hit, (float*)&tmp) < 1.0f) {
+                        tb.SegmentHit(a2, a0, &hit, &tmp) < 1.0f) {
                         g_edgePairs.Insert((unsigned int)B, (int)A->e[2]);
                         RECORD(DotXZY)
                     }

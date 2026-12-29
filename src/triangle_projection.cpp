@@ -5,72 +5,53 @@
 #include "stage_cell.h"
 #include "x87_cross.h"
 #include "float_bits.h"
-// The vectors here are float arrays, so this file has its own Dot instead of the forms in dot_product.h.
-// The original copies each edge through int registers, then subtracts in place (forwarding is not applied).
-static inline void CopyBits(float* dst, const float* src)
-{
-    const int* from = (const int*)src;
-    int* to = (int*)dst;
-    to[0] = from[0];
-    to[1] = from[1];
-    to[2] = from[2];
-}
-static inline void SubFrom(float* dst, const float* s)
-{
-    dst[0] -= s[0];
-    dst[1] -= s[1];
-    dst[2] -= s[2];
-}
+#include "dot_product.h"
+// The component of *p along an axis (0 x, 1 y, 2 z).
+static inline const float& Axis(const Vec3* p,int axis) {return (&p->x)[axis];}
 // FUNCTION: RALLYTROPHY 0x4b5920
-// Int-pun copies in inline helpers (CopyBits then SubFrom per edge); a plain loop gets forwarded by VC6 and
-// is the wrong size.
 // History: analysis/history/unk_4b2530.md
-void Tri3::Init(const float* a, const float* b, const float* c, const float* normal, float planeDist)
+void Tri3::Init(const Vec3* a, const Vec3* b, const Vec3* c, const Vec3* normal, float planeDist)
 {
     v[0] = a;
     v[1] = b;
     v[2] = c;
-    CopyBits(e, b);
-    SubFrom(e, a);
-    CopyBits(f, c);
-    SubFrom(f, a);
-    CopyBits(n, normal);
+    e = *b;
+    e -= *a;
+    f = *c;
+    f -= *a;
+    n = *normal;
     d = -planeDist;
 }
 // The definitions without initialiser are in the original's order: with a precompiled header the compiler
 // lays them out from the last to the first.
-const float* g_otherTriangleA;  // 0x57b9d0
-const float* g_otherTriangleB;  // 0x57b9cc
+const Vec3* g_otherTriangleA;  // 0x57b9d0
+const Vec3* g_otherTriangleB;  // 0x57b9cc
 // Executable constants: 0x4e29b8 = float 1e-6, 0x4e29c0 = double zero,
 // 0x4e1b30 = double 9.999999747378752e-6.
 extern const int g_triangleEpsilonBits;  // 0x4e29b8
-const float* g_otherTriangleC;  // 0x57b9c8
+const Vec3* g_otherTriangleC;  // 0x57b9c8
 int g_projectedAxisX;  // 0x57b9c4
 int g_projectedAxisY;  // 0x57b9c0
-static inline float Dot(const float* a,const float* b) {return a[0]*b[0]+a[1]*b[1]+a[2]*b[2];}
 
 // FUNCTION: RALLYTROPHY 0x4b59b0
 // 1 when the triangle a, b, c (its plane given by normal and plane) cuts this one: the overlap of the two pieces of the line in
 // which the planes meet.
 // History: analysis/history/unk_4b2530.md
-int Tri3::Overlap(const float* a,const float* b,const float* c,const float* normal,float plane)
+int Tri3::Overlap(const Vec3* a,const Vec3* b,const Vec3* c,const Vec3* normal,float plane)
 {
-    // fakematch: 2026-12-25 (iteration 361, untagged until now): a second name for this; with the members directly 8 bytes differ.
-    TriangleProjection* t=this;
-    // fakematch: only the argument order of u1 is a choice: it gives that x term the original's x87 operand order (4 bytes).
-    float u0=Dot(a,t->n)+t->d,u1=Dot(t->n,b)+t->d,u2=Dot(c,t->n)+t->d;
-    if (FloatValueBits((float)fabs(u0))<g_triangleEpsilonBits) u0=0;
-    if (FloatValueBits((float)fabs(u1))<g_triangleEpsilonBits) u1=0;
-    if (FloatValueBits((float)fabs(u2))<g_triangleEpsilonBits) u2=0;
+    float u0=DotXYZ(n,*a)+d,u1=DotXYZ(n,*b)+d,u2=DotXYZ(n,*c)+d;
+    if (FloatBits((float)fabs(u0))<g_triangleEpsilonBits) u0=0;
+    if (FloatBits((float)fabs(u1))<g_triangleEpsilonBits) u1=0;
+    if (FloatBits((float)fabs(u2))<g_triangleEpsilonBits) u2=0;
     float pu1=u1*u0,pu2=u2*u0;
     if(pu1>0 && pu2>0) return false;
-    float v0=Dot(t->v[0],normal)-plane,v1=Dot(t->v[1],normal)-plane,v2=Dot(t->v[2],normal)-plane;
-    if (FloatValueBits((float)fabs(v0))<g_triangleEpsilonBits) v0=0;
-    if (FloatValueBits((float)fabs(v1))<g_triangleEpsilonBits) v1=0;
-    if (FloatValueBits((float)fabs(v2))<g_triangleEpsilonBits) v2=0;
+    float v0=DotXYZ(*normal,*v[0])-plane,v1=DotXYZ(*normal,*v[1])-plane,v2=DotXYZ(*normal,*v[2])-plane;
+    if (FloatBits((float)fabs(v0))<g_triangleEpsilonBits) v0=0;
+    if (FloatBits((float)fabs(v1))<g_triangleEpsilonBits) v1=0;
+    if (FloatBits((float)fabs(v2))<g_triangleEpsilonBits) v2=0;
     float pv1=v1*v0,pv2=v2*v0;
     if(pv1>0 && pv2>0) return false;
-    Vec3 direction;X87Cross((float*)&direction,t->n,normal);
+    Vec3 direction;X87Cross(&direction.x,&n.x,&normal->x);
     // fabsf: its own float parameter holds the axis=0 init back.
     float x=fabsf(direction.x),y=fabsf(direction.y),z=fabsf(direction.z);
     unsigned int axis=0;
@@ -78,21 +59,21 @@ int Tri3::Overlap(const float* a,const float* b,const float* c,const float* norm
     // what it is compared with, so axis is the last one with a component. A slip of the original.
     if((float)*(int*)&y>x) {axis=1;x=y;} if((float)*(int*)&z>x) axis=2;
     float aa,bb,cc,xx0,xx1,dd,ee,ff,yy0,yy1;
-    float p0=t->v[0][axis],p1=t->v[1][axis],p2=t->v[2][axis];
+    float p0=Axis(v[0],axis),p1=Axis(v[1],axis),p2=Axis(v[2],axis);
     g_otherTriangleA=a;g_otherTriangleB=b;g_otherTriangleC=c;
     if (pv1>0.0f) { aa=p2; bb=(p0-p2)*v2; cc=(p1-p2)*v2; xx0=v2-v0; xx1=v2-v1; }
     else if (pv2>0.0f) { aa=p1; bb=(p0-p1)*v1; cc=(p2-p1)*v1; xx0=v1-v0; xx1=v1-v2; }
     else if (v1*v2>0.0f || v0!=0.0f) { aa=p0; bb=(p1-p0)*v0; cc=(p2-p0)*v0; xx0=v0-v1; xx1=v0-v2; }
     else if (v1!=0.0f) { aa=p1; bb=(p0-p1)*v1; cc=(p2-p1)*v1; xx0=(float)(v1-v0); xx1=v1-v2; }
     else if (v2!=0.0f) { aa=p2; bb=(p0-p2)*v2; cc=(p1-p2)*v2; xx0=(float)(v2-v0); xx1=v2-v1; }
-    else return t->Coplanar();
-    float q0=a[axis],q1=b[axis],q2=c[axis];
+    else return Coplanar();
+    float q0=Axis(a,axis),q1=Axis(b,axis),q2=Axis(c,axis);
     if (pu1>0.0f) { dd=q2; ee=(q0-q2)*u2; ff=(q1-q2)*u2; yy0=u2-u0; yy1=u2-u1; }
     else if (pu2>0.0f) { dd=q1; ee=(q0-q1)*u1; ff=(q2-q1)*u1; yy0=u1-u0; yy1=u1-u2; }
     else if (u1*u2>0.0f || u0!=0.0f) { dd=q0; ee=(q1-q0)*u0; ff=(q2-q0)*u0; yy0=u0-u1; yy1=u0-u2; }
     else if (u1!=0.0f) { dd=q1; ee=(q0-q1)*u1; ff=(q2-q1)*u1; yy0=u1-u0; yy1=u1-u2; }
     else if (u2!=0.0f) { dd=q2; ee=(q0-q2)*u2; ff=(q1-q2)*u2; yy0=u2-u0; yy1=u2-u1; }
-    else return t->Coplanar();
+    else return Coplanar();
     float isect1[2],isect2[2],tmp;
     float xx=xx0*xx1,yy=yy0*yy1,xxyy=xx*yy;
     tmp=aa*xxyy;
@@ -101,18 +82,18 @@ int Tri3::Overlap(const float* a,const float* b,const float* c,const float* norm
     tmp=dd*xxyy;
     isect2[0]=tmp+ee*xx*yy1;
     isect2[1]=tmp+ff*xx*yy0;
-    if(isect1[0]>isect1[1]) {tmp=isect1[0];isect1[0]=isect1[1];isect1[1]=tmp;}
-    float t2;if(isect2[0]>isect2[1]) {t2=isect2[0];isect2[0]=isect2[1];isect2[1]=t2;}
+    if(isect1[0]>isect1[1]) std::swap(isect1[0],isect1[1]);
+    if(isect2[0]>isect2[1]) std::swap(isect2[0],isect2[1]);
     if(isect1[1]<isect2[0] || isect2[1]<isect1[0]) return 0;
     return 1;
 }
 
 // FUNCTION: RALLYTROPHY 0x4b5fc0
 // Triangles in one plane: projects both along the largest component of the normal, then tests the edges and the corners.
-int TriangleProjection::Coplanar()
+int Tri3::Coplanar()
 {
     Vec3 absolute;
-    absolute.x=(float)fabs(n[0]);absolute.y=(float)fabs(n[1]);absolute.z=(float)fabs(n[2]);
+    absolute.x=(float)fabs(n.x);absolute.y=(float)fabs(n.y);absolute.z=(float)fabs(n.z);
     if(absolute.x>absolute.y) {
         if(absolute.x>absolute.z) {g_projectedAxisX=1;g_projectedAxisY=2;}
         else {g_projectedAxisX=0;g_projectedAxisY=1;}
@@ -127,17 +108,17 @@ int TriangleProjection::Coplanar()
     return Point(g_otherTriangleA,v[0],v[1],v[2])!=0;
 }
 #define EDGE_TEST(U,V) \
-    bx=U[ix]-V[ix];by=U[iy]-V[iy];cx=a[ix]-U[ix];cy=a[iy]-U[iy]; \
+    bx=Axis(U,ix)-Axis(V,ix);by=Axis(U,iy)-Axis(V,iy);cx=Axis(a,ix)-Axis(U,ix);cy=Axis(a,iy)-Axis(U,iy); \
     f=bx*ay-by*ax;d=cx*by-cy*bx; \
     if ((f>0 && d>=0 && d<=f) || (f<0 && d<=0 && d>=f)) { \
         d=cy*ax-cx*ay; \
         if(f>0) {if(d>=0 && d<=f)return 1;} else if(d<=0 && d>=f)return 1; }
 // FUNCTION: RALLYTROPHY 0x4b6140
 // 1 when the projected edge a-b crosses an edge of the other triangle.
-int TriangleProjection::Edges(const float* a,const float* b)
+int Tri3::Edges(const Vec3* a,const Vec3* b)
 {
     int ix=g_projectedAxisX,iy=g_projectedAxisY;
-    float ax=b[ix]-a[ix],ay=b[iy]-a[iy];
+    float ax=Axis(b,ix)-Axis(a,ix),ay=Axis(b,iy)-Axis(a,iy);
     float bx,by,cx,cy,f,d;
     EDGE_TEST(g_otherTriangleA,g_otherTriangleB)
     EDGE_TEST(g_otherTriangleB,g_otherTriangleC)
@@ -146,57 +127,55 @@ int TriangleProjection::Edges(const float* a,const float* b)
 }
 // FUNCTION: RALLYTROPHY 0x4b64e0
 // 1 when the projected point p lies inside the projected triangle a, b, c.
-int TriangleProjection::Point(const float* p,const float* a,const float* b,const float* c)
+int Tri3::Point(const Vec3* p,const Vec3* a,const Vec3* b,const Vec3* c)
 {
     int iy=g_projectedAxisY,ix=g_projectedAxisX;
-    float x=b[iy]-a[iy],y=-(b[ix]-a[ix]);
-    float d=(-x*a[ix]-y*a[iy])+y*p[iy]+x*p[ix];
-    x=c[iy]-b[iy];y=-(c[ix]-b[ix]);
-    float d2=(-x*b[ix]-y*b[iy])+y*p[iy]+x*p[ix];
-    x=a[iy]-c[iy];y=-(a[ix]-c[ix]);
+    float x=Axis(b,iy)-Axis(a,iy),y=-(Axis(b,ix)-Axis(a,ix));
+    float d=(-x*Axis(a,ix)-y*Axis(a,iy))+y*Axis(p,iy)+x*Axis(p,ix);
+    x=Axis(c,iy)-Axis(b,iy);y=-(Axis(c,ix)-Axis(b,ix));
+    float d2=(-x*Axis(b,ix)-y*Axis(b,iy))+y*Axis(p,iy)+x*Axis(p,ix);
+    x=Axis(a,iy)-Axis(c,iy);y=-(Axis(a,ix)-Axis(c,ix));
     if(d*d2>0.0 &&
-       d*((-x*c[ix]-y*c[iy])+y*p[iy]+x*p[ix])>0.0) return 1;
+       d*((-x*Axis(c,ix)-y*Axis(c,iy))+y*Axis(p,iy)+x*Axis(p,ix))>0.0) return 1;
     return 0;
 }
 // FUNCTION: RALLYTROPHY 0x4b65d0
 // 1 when p, a point in the plane of the triangle, lies inside it.
-int TriangleProjection::Contains(const float* p)
+int Tri3::Contains(const Vec3* p)
 {
-    Vec3 cross;X87Cross((float*)&cross,n,e);
-    Vec3 delta=*(const Vec3*)p;delta-=*(const Vec3*)v[1];
-    float side=Dot(&delta.x,&cross.x);
+    Vec3 cross;X87Cross(&cross.x,&n.x,&e.x);
+    Vec3 delta=*p;delta-=*v[1];
+    float side=DotXYZ(delta,cross);
     if(*(int*)&side&0x80000000)return 0;
-    Vec3 edge=*(const Vec3*)v[2];edge-=*(const Vec3*)v[1];
-    X87Cross((float*)&cross,n,(float*)&edge);
-    side=Dot(&delta.x,&cross.x);
+    Vec3 edge=*v[2];edge-=*v[1];
+    X87Cross(&cross.x,&n.x,&edge.x);
+    side=DotXYZ(delta,cross);
     if(*(int*)&side&0x80000000)return 0;
-    delta=*(const Vec3*)p;delta-=*(const Vec3*)v[2];
-    edge=*(const Vec3*)v[0];edge-=*(const Vec3*)v[2];
-    X87Cross((float*)&cross,n,(float*)&edge);
-    side=Dot(&delta.x,&cross.x);
+    delta=*p;delta-=*v[2];
+    edge=*v[0];edge-=*v[2];
+    X87Cross(&cross.x,&n.x,&edge.x);
+    side=DotXYZ(delta,cross);
     int neg=*(int*)&side&0x80000000;return !neg;
 }
 // FUNCTION: RALLYTROPHY 0x4b6800
 // Where the segment a-b passes through the triangle: returns its fraction (1 = it does not), out gets the point and endpoint the end of the
 // segment behind the plane.
-float Tri3::SegmentHit(const float* a,const float* b,float* out,float* endpoint)
+float Tri3::SegmentHit(const Vec3* a,const Vec3* b,Vec3* out,Vec3* endpoint)
 {
-    // fakematch: 2026-12-25 (iteration 361, untagged until now): a second name for this; with the members directly 4 bytes differ.
-    TriangleProjection* t=this;
-    float da=Dot(t->n,a)+t->d;
-    if((Dot(b,t->n)+t->d)*da<=0) {
-        Vec3 delta=*(const Vec3*)b;delta-=*(const Vec3*)a;
-        float denom=Dot(&delta.x,t->n);
+    float da=DotXYZ(n,*a)+d;
+    if((DotXYZ(n,*b)+d)*da<=0) {
+        Vec3 delta=*b;delta-=*a;
+        float denom=DotXYZ(delta,n);
         if(!(9.999999747378752e-06f<=fabs(denom))) return 1;
         {
             float s=-(da/denom);
             if(s>=0 && s<=1) {
-                Vec3 p=*(const Vec3*)a+delta*s;
-                if(t->Contains((float*)&p)) {
-                    out[0]=p.x;((unsigned int*)out)[1]=((unsigned int*)&p)[1];((unsigned int*)out)[2]=((unsigned int*)&p)[2];
+                Vec3 p=*a+delta*s;
+                if(Contains(&p)) {
+                    *out=p;
                     int neg=*(int*)&da&0x80000000;
-                    if(neg) {endpoint[0]=a[0];endpoint[1]=a[1];endpoint[2]=a[2];return s;}
-                    endpoint[0]=b[0];endpoint[1]=b[1];endpoint[2]=b[2];return s;
+                    if(neg) {*endpoint=*a;return s;}
+                    *endpoint=*b;return s;
                 }
             }
         }

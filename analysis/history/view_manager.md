@@ -296,3 +296,7 @@ UpdatePose 0x456b10: `previous = local` instead of a memcpy; the unused helpers 
 Vec3::Normalize on the row 9 lines differ, all from the one sum (ours x, y, z, the original z, x, y). With `previousPosition = position`, `d -= p0` and Normalize together the order of
 d's length and one load in the chase block change too; both are ties of the symbol numbers (right with 4 to 7 more symbols at the head of the function), the row's sum is not
 (1 to 31 more symbols, 1 to 15 more shared-expression temporaries: never right).
+
+## 2026-12-28 (audit of the replaced tags)
+
+0x456b10: the block round the first transform and the operand locals of the second cross product are gone, and in the function that fills look and eye `look = &body->position.x` is replaced by the operand itself; exact. The locals of the first cross (2 bytes) and of the transforms of views 6, 7 and 8 (13 bytes too many each) are tagged.

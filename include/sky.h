@@ -14,8 +14,9 @@ public:
 // The texture loader behind Stage+0xd4 (another module).
 class TextureCacheState; // include/texture_cache.h
 
-// One ring of the lens flare: a Material plus the five parameters from the stage ini (RingNNSizeSharpness and RingNNScaleLocRot): size, exponent on the
-// sun's brightness, growth with the brightness, place on the line from the sun to the middle of the screen, rotation gain.
+// One ring of the lens flare: a Sprite plus five parameters from the flare file (data/global/flares, RingNNSizeSharpness and
+// RingNNScaleLocRot): size, exponent on the cosine of the angle between the view and the sun, growth with 1 - that cosine, place on
+// the line through the middle of the screen (0) and the sun (1), rotation gain. See Sky::Update.
 class FlareRing : public Sprite {
 public:
     enum { Size, Sharpness, Scale, Location, Rotation };

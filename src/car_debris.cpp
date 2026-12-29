@@ -146,6 +146,7 @@ void CarSparks::Render(RenderDevice* device, Camera* camera)
     int nearZ = *(int*)&camera->nearPlane;
     int farZ = *(int*)&camera->farPlane;
     for (; p; p = p->next) {
+        // fakematch: 2026-12-28: the reference (read directly 4 bytes differ) and the sum in steps from z to x (ViewDepth()'s expression gives 8).
         const Vec3& pos = p->position;
         float depth = pos.z * view[10];
         depth += pos.y * view[6];
@@ -209,20 +210,17 @@ void CarSparks::Render(RenderDevice* device, Camera* camera)
 // FUNCTION: RALLYTROPHY 0x47bf80
 // Starts sparks at `pos` in the direction `d`: sets up two axes perpendicular to d and emits the first two particles. `backTime` is the
 // time in seconds by which a particle is set back on its way, `age` its age at the start.
-// The components of d are cut to whole numbers before they are compared, so for a unit vector the helper axis is z unless one is +-1.
+// The components of d are cut to whole numbers before they are compared, so for a unit vector the helper axis is z, or y when d.z is +-1.
 void CarSparks::Emit(const Vec3* pos, const Vec3* d, float backTime, float age)
 {
-    // The integer is dead before the cross products reuse this destination slot.
-    union { float* pointer; int integer; } scratch;
-    const float* pa;
     int ax = (int)fabs(d->x);
-    scratch.integer = (int)fabs(d->y);
+    int ay = (int)fabs(d->y);
     int az = (int)fabs(d->z);
     int index;
-    if (ax < scratch.integer) {
+    if (ax < ay) {
         index = ax < az ? 0 : 2;
     } else {
-        index = scratch.integer >= az ? 2 : 1;
+        index = ay >= az ? 2 : 1;
     }
     Vec3 axis;
     axis.x = axis.y = axis.z = 0;
@@ -238,14 +236,10 @@ void CarSparks::Emit(const Vec3* pos, const Vec3* d, float backTime, float age)
         break;
     }
     Vec3 u;
-    pa = (const float*)&axis;
-    scratch.pointer = (float*)&u;
-    X87Cross((float*)scratch.pointer, pa, (const float*)d);
+    X87Cross(&u.x, &axis.x, &d->x);
     float inv = 1.0f / u.Length();
     u *= inv;
-    scratch.pointer = (float*)&u;
-    pa = (const float*)&axis;
-    X87Cross((float*)pa, scratch.pointer, (const float*)d);
+    X87Cross(&axis.x, &u.x, &d->x);
     origin = *pos;
     axisA = axis;
     axisB = u;

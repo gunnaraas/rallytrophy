@@ -161,3 +161,7 @@ static __forceinline float PlaneD(const Vec3& a, const Vec3& n) { return a.z * n
 Both constructors (0x419f30, 0x41a890): `CrossInto(*pb - *pa, *pc - *pa, tris[i].n)` instead of `float* n = &tris[i].n.x; X87Cross(n, &((const Vec3&)(..)).x, ..)` (two tags gone).
 Cause: the result is the last parameter, so its address is evaluated first; with the result first, references or pointers alike, 33 bytes differ; as a member function 850.
 ColCross of Transform 0x41b270 was the same function with pointers; the one definition is CrossInto in include/x87_cross.h.
+
+## 2026-12-28 (audit of the replaced tags)
+
+Both constructors: `tris[i].n *= 1.0f / tris[i].n.Length()` without the reference; Transform 0x41b270: the same for `tr->n` in place of the written-out sqrt, and no block round the vertex step; exact.

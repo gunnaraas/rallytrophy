@@ -20,7 +20,7 @@ struct RainSpot {
     Vec3 up;                           // 0x20: (0, 1, 0)
 };
 
-// One rain drop (8 bytes, a raw new[] array): its age (0..1) and the window vertex it runs from.
+// One rain drop (8 bytes, a raw new[] array): its age (0..1) and the window vertex it sits on.
 struct RainDrop {
     float age;                         // 0x00
     RainSpot* spot;                    // 0x04

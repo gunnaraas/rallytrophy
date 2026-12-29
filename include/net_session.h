@@ -27,7 +27,7 @@ public:
     static int FindCommand(const char* name); // 0x484a90: index in the 8-entry command table, 8 if none
     void Close();                  // 0x484ac0
     HRESULT Release();             // 0x484b20
-    int IsNetworkStart();       // 0x4853d0: launched from a lobby (skip the front end)
+    int IsNetworkStart();       // 0x4853d0: 1 = started from a lobby or with the connect / host option of the command line
     int GetStatus();               // 0x4853e0: 1 ok, 0 0x15800e, -1 otherwise
     HRESULT Start();               // 0x485020: host or join the session given on the command line or by the lobby
     void HostSendSettings();           // 0x485400: host: publish the session description, send the settings

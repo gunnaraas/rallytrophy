@@ -9,7 +9,7 @@
 
 
 
-// One cell of the stage grid (Stage::gridCells, 0xb0 bytes, ctor 0x40c520, dtor 0x40c5e0): the centre, the five timed
+// One cell of the stage grid (Stage::gridCells, 0xb0 bytes, ctor 0x40c520, dtor 0x40c5e0): the centre, the five
 // lists (NearbyLists), the track-block entries at 0x60 and the collision models at 0x80. It loads nothing.
 class StageBase; class StageDerived; class SceneNode;   // include/stage_base.h
 struct ColHolder;                      // include/col_model.h

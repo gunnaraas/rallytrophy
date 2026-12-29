@@ -264,6 +264,7 @@ void Stage::AddSplit(PlaceObj* o)
     Vec3 ext;
     ext.z = 0.0f;
     ext.y = 0.0f;
+    // fakematch: 2026-12-28: only the place of this line, between two stores of ext; in front of ext it gives 15 differing bytes.
     SplitGate* rec = &splits[n];
     ext.x = o->boundsMin.x;
     X87XformT(&rec->start.x, &ext.x, o->matrix, &o->position.x);
@@ -332,7 +333,7 @@ void Stage::LoadSounds()
             e->SetSample(smp);
             CopyVector(*(Vec2*)&e->minTime, cfg.GetVector2(Event1Delay));
             CopyVector(*(Vec2*)&e->minVol, cfg.GetVector2(Event1Volume));
-            // A division, as in CarSparks::SpawnOne, which reads the same constant 0x4e13ec.
+            // A division; the original's CarSparks::SpawnOne reads the same constant 0x4e13ec.
             float rt = (float)(rand() & 0x7fff) / (float)RAND_MAX;
             rt = rt * e->maxTime;
             ambient[i].timer = FloatToInt(rt * 1000.0f);

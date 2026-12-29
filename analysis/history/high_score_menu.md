@@ -36,3 +36,10 @@ HighScoreMenu::Frame 0x42c8e0:
 1.00 calls its log at these places (tools/v100log.py; place and arguments read from its code); 1.01 emits nothing for them:
 
 - 0x42c8e0: "loadmenu"
+
+## 2026-12-28 (iteration 369): Vec2's free copy (analysis/history/headers.md)
+
+- BuildRects 0x42d710: `m_items.push_back(rect)` for the reference `items` with insert.
+- Frame 0x42c8e0: exact at 2676 to about 2790 caller nodes, 2876 with the limits written out: LimitRallyStage (tagged) gives 2788 (written out: 317 lines). With a second function for the
+  arcade limit 2748, 211 lines; a free LimitTo(int&, int) 351; one member for the limit value 211 or more; the centre of the selected item as members 374.
+- Setup 0x42c400 (tag kept): without UploadTexture or GetFlagSprite 219 lines, without both 471.

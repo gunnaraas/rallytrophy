@@ -248,3 +248,7 @@ Constructor 0x46eec0: `position = local.Row(3); local.position.Clear();` instead
 ## 2026-12-28 (second pass, nothing replaced)
 
 Constructor 0x46eec0: ParentMatrix without the volatile stores 6 lines, SceneTransform copies 37 to 47; centre.Clear() 4 lines; `ownBounds.flags |= 1` 2 lines.
+
+## 2026-12-28 (audit of the replaced tags)
+
+0x46f360: `Forward().Dot(-d)`, as in CarLight::Render, in place of `(-d).Dot(Forward())`; exact. sqrtf(SquaredLength()) tagged (Length(): 10 bytes).

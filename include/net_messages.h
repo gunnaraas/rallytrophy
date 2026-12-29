@@ -46,7 +46,7 @@ struct MsgCarState {                   // 1/0, 0x5e bytes (0x76 with the extensi
     BYTE type;
     BYTE sub;
     CarStatePacket state;
-    BYTE remoteMask;                   // 0x59: bit (startSlot - 1) per other driving player
+    BYTE remoteMask;                   // 0x59: bit (startSlot - 1) per other player whose lagLevel is not 0
     int ghostTime;                     // 0x5a: Player::ghostTime of the sender
     // From here on a whole MsgCarWear (type 1, sub 1), which is sent once a second.
     BYTE wearType;                     // 0x5e
@@ -72,7 +72,7 @@ struct MsgSetup {                      // 1/3, 8 bytes
     BYTE setup[5];
     BYTE repairBody;
 };
-// The answer to MsgKeyChallenge (no chat message).
+// The answer to MsgKeyChallenge.
 struct MsgKeyResponse {                   // 0/6, 0x4f bytes
     BYTE type;
     BYTE sub;

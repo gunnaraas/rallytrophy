@@ -18,8 +18,6 @@ extern HKEY g_registryKey;        /* HKLM\Software\Bugbear\Rally Trophy */  // 0
 
 // Display modes offered by a renderer adapter (setup dialog).
 struct DisplayMode {
-    DWORD GetAntialias() const { return antialias; }
-
     int unk0;
     long width;       // 0x4
     long height;      // 0x8
@@ -125,7 +123,7 @@ public:
     virtual void DrawBufferedMesh(struct MeshChunk* mesh); // 0x100: draw a mesh
     virtual void DrawMesh(struct MeshChunk* mesh, int flags); // 0x104: draw a dynamic mesh
     virtual void DrawTexturedQuad(class Vec2* positions, class Vec2* uvs, class Color color, float sx, float sy); // 0x108: textured quad
-    virtual void DrawRect(class Vec2* position, class Color color, float sx, float sy); // 0x10c: untextured quad
+    virtual void DrawRect(class Vec2* position, class Color color, float sx, float sy); // 0x10c: quad without texture coordinates, drawn with the current material
     virtual void DrawSpriteQuad(class SpriteQuad* quad); // 0x110: draw one textured rectangle
     virtual void DrawQuad(struct SceneVertex* quad, void* texture, float depth); // 0x114: sprite from 4 vertices
     virtual void DrawImage(class Texture* image); // 0x118
@@ -452,7 +450,7 @@ struct GameOptions {
     int ghostMode;             // 0x14
     int damageEffects;         // 0x18
     int wildlifeEnabled;       // 0x1c
-    int availableCars;         // 0x20: index into UnlockState::availableCarMasks
+    int availableCars;         // 0x20: index into UnlockState::availableCars
     int kickoutTime;           // 0x24
     int selectedCamera;        // 0x28: 0..5
     int difficulty;            // 0x2c: enum Difficulty

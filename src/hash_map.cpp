@@ -29,7 +29,7 @@ HashMap::~HashMap()
         operator delete(pool[i]);
 }
 
-// Empties the buckets. It is called before the first block exists, so its Reset has nothing to link.
+// Empties the map: clears the buckets and puts all nodes back on the free list. CarBody::Collide and CarBody::CollideWith call it before each test.
 // FUNCTION: RALLYTROPHY 0x402d70
 void HashMap::Init()
 {

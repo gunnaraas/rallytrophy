@@ -672,3 +672,11 @@ locals (tools/localslots.py). With the old names ehcheck gives [ebp-0x78]. The n
 UpdatePredictedTarget 0x49e3d0: `n.Length()` twice instead of sqrtf(n.SquaredLength()), with the products of the three arms parenthesised as above (one without the other 14 and 16
 lines); `side.y = 0` first as in UpdatePathTarget (same bytes). Left: spline and t2 at function scope (in the blocks 24 lines at best, with `splineParams` direct and `t2 * step`),
 the parentheses at predictedHalfWidth, the double lineOffset (float 25 lines; float with side.X() / side.Z() 4 lines: the order of the first product).
+
+## 2026-12-28 (audit of the replaced tags)
+
+0x49c130 (two of the three perpendiculars) and 0x49e3d0 (`side`): x, y, z in place of y first; exact. The first `n` of 0x49c130 needs y first (32 bytes, tagged). 0x49d970: the do / while with the inner test is tagged.
+
+## 2026-12-28 (fourth pass, nothing replaced)
+
+Segment position in statements (`x = t * len0; x /= total;`), as quotients, and the half width in statements, in both functions: UpdatePathTarget at best 4 lines, UpdatePredictedTarget 2.

@@ -1,6 +1,5 @@
 // Car update and physics step (0x45ad10-0x45dabf, module end pair 0x45da90/0x45dab0). Map: analysis/range-459890.md section 2.
-// The prefixes of the file-local helpers: W3 steering geometry, W4 BeginFrame / EndFrame / Update, W5 PhysicsStep,
-// W6 suspension, wheel contact and brakes, W7 PlaceAt.
+// The prefixes of the file-local names: W3 steering geometry, W7 PlaceAt.
 #include "stage.h"   // the real Stage (Stage::CollectNearSphere), before race.h
 #include "race.h"
 #include "scene_object.h"
@@ -437,6 +436,7 @@ static inline void SetPhysicsStep(float step, float rate) { g_physicsStep = step
 
 // The force f applied at the world point p: added to the body force, and (f x (p - centre)) to the torque. Written per
 // component: with `+=` and `-=` for the first two PhysicsStep exceeds its inline budget.
+// fakematch: 2026-12-28: ours, and used by PhysicsStep only; with CarBody::AddForceAt, the same in the plain form, that is 1925 bytes long instead of 2002.
 static inline void AddForceAt(CarBody* b, const Vec3& f, const Vec3& p)
 {
     Vec3 arm;
@@ -483,10 +483,12 @@ void Car::PhysicsStep(float dt)
     float speed2 = vel.SquaredLength();
     // The downforce falls with the ground clearance: exp(-3 * s^4), s = 2.5 times the mean of the four wheels.
     float s = (wheel[0].GroundClearance() + wheel[1].GroundClearance() + wheel[2].GroundClearance() + wheel[3].GroundClearance()) * 0.625f;
+    // fakematch: 2026-12-28: the square is stored in s; `s * s * s * s * -3.0f` in the call gives 3 differing bytes.
     s *= s;
     float e = expf(s * s * -3.0f);
     Vec3 wp;
     X87XformT(&wp.x, &this->downForceCenter.x, b->local.m, &b->position.x);
+    // fakematch: 2026-12-28: declared first; `Vec3 downForce = b->Up();` gives 17 differing bytes.
     Vec3 downForce;
     downForce = b->Up();
     downForce *= -(e * this->downForceConst * speed2);
@@ -499,6 +501,7 @@ void Car::PhysicsStep(float dt)
         float d2 = vel.Dot(b->local.Row(2));
         float sc = this->damageBody * 0.4f + 1.0f;
         float factor = (d2 * this->aero.z * d2 + d1 * this->aero.y * d1 + d0 * this->aero.x * d0) * sc;
+        // fakematch: 2026-12-28: the local is read once; the product in the call gives 121 differing bytes.
         float dragForce = factor * speed2;
         X87XformT(&wp2.x, &this->aeroDragLoc.x, b->local.m, &b->position.x);
         AddForceAt(b, vel * -dragForce, wp2);
@@ -597,7 +600,9 @@ void Car::ApplySuspensionForces()
             X87Rotate(&dead.x, &w->local.Row(1).x, body->local.m);
             Vec3 force = body->local.Row(1) * f;
             Vec3 world;
-            { // own operand locals (the original re-stores matrix in a new slot)
+            // fakematch: 2026-12-28 (untagged until now): the four locals; X87XformT(&world.x, &s->anchor.x, body->local.m, &body->position.x) gives 753 bytes
+            // instead of 756 (the original stores the matrix pointer again in a new slot).
+            {
                 const float* trans = &body->position.x;
                 const float* matrix = body->local.m;
                 const float* point = &s->anchor.x;
@@ -661,6 +666,8 @@ void Car::UpdateWheelContact()
         Vec3 local(w->suspensionTop);
         // A separate `+=`: the original loads the point first, then adds radius.
         local.y += radius;
+        // fakematch: 2026-12-28 (untagged until now): the three locals; with the operands in the call the code is the same, but the unused v lies 4 bytes higher
+        // in the frame (seen in the unwind code only, tools/ehcheck.py).
         const float* matrix = body->local.m;
         const float* point = (const float*)&local;
         float* result = (float*)&world;
@@ -952,12 +959,7 @@ void Car::PlaceAt(const Vec3& start, const SceneTransform& world)
         float len = a + W7_kOne;
         Vec3 qp(w->suspensionTop);
         qp.y += rr;
-        {
-            const float* point = (const float*)&qp;
-            const float* matrix = (const float*)&this->body->Right();
-            float* result = (float*)&wp;
-            X87Xform(result, point, matrix);
-        }
+        X87Xform(&wp.x, &qp.x, this->body->local.m);
         wp += this->body->position;
         Vec3 dir(this->body->Up());
         W7_ScaleNegated(dir, len);
@@ -997,13 +999,7 @@ void Car::PlaceAt(const Vec3& start, const SceneTransform& world)
         if (w->active) {
             Vec3 u(w->position);
             u.y -= tireRadius - rr;
-            {
-                const float* trans = (const float*)&this->body->position;
-                const float* matrix = (const float*)&this->body->Right();
-                const float* point = (const float*)&u;
-                float* result = (float*)&wp;
-                X87XformT(result, point, matrix, trans);
-            }
+            X87XformT(&wp.x, &u.x, this->body->local.m, &this->body->position.x);
             if (!q->ContactList(rr + 0.01f, &wp, &hitNormal[i], &contactPoint[i], &contactNormal[i], &wheelSurface[i])) {
                 w->active = 0;
             } else {

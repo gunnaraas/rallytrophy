@@ -477,7 +477,6 @@ int GraphicsMenu::Frame()
 }
 
 /* FUNCTION: RALLYTROPHY 0x42aee0 */
-// Exact 5014-byte match / 251 relocations. Final two insertion helper boundaries are explicit.
 // Layout and frame loop: docs/behaviour/menus.md.
 // Fills m_items from data/menu/graphicsmenu.ini: the nine lines, then a left and a right arrow for each of the lines 0-7. "ShadowDetail" is line 6, the
 // detail of the player's car.

@@ -8,7 +8,7 @@
 #include "parallel_shadow.h"
 
 // The ReflectionUpdater of the reflection coordinates works on the chunk list Car::meshes at Car+0x20f0 (both are a vector of pointers).
-// The camera is the view that RaceMode::DrawShadows passes down through Car::UpdateLighting.
+// The camera is the view that RaceMode::UpdateCarLighting and UpdateCarLightingExcept pass down through Car::UpdateLighting.
 #include "reflection_updater.h"
 
 #include "raw_vec3.h"

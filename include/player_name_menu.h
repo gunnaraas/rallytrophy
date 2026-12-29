@@ -6,7 +6,7 @@
 #define PLAYER_NAME_MENU_H
 
 // One 64x32 pixel cell of the flag sheet (0x1c bytes): texture and UV corners. Implicit constructor 0x43db40 (vector
-// constructor of the two HudPoints, empty ctor 0x490ad0 / dtor 0x402c90) and destructor 0x43db60.
+// constructor of the two Vec2, empty ctor 0x490ad0 / dtor 0x402c90) and destructor 0x43db60.
 class SpriteCell {
 public:
     Sprite* texture;                   // 0x00: Game::flags

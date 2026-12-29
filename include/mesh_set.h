@@ -16,8 +16,8 @@ public:
     int loop;                          // 0x00
     int frames;                        // 0x04
     int count;                         // 0x08
-    // owner is the animation's model-part object (MeshSet::Load copies the first frame part; Stage::LoadAnimal sets its id and
-    // flags its materials; Interp writes its position at +0x14).
+    // owner is the animation's model-part object (MeshSet::Load copies the first frame part; Stage::LoadAnimal sets its lightMask and
+    // flags its materials; Interp copies `position` to its position).
     ModelObject* owner;                // 0x0c
     MeshElem* elems;                   // 0x10
     Vec3 position;                     // 0x14

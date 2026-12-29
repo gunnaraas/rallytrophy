@@ -31,3 +31,7 @@ include/player_name_menu.h, MenuScreen::HitTest (in `#if 0` since):
 Cause found: `m_items.push_back(rect)` needs 1153 to 1278 caller nodes for the original's expansion, the source has 1037, and 1.00 has no
 dropped log call here. `__forceinline Vec2(const Vec2&)` makes this function exact with push_back but breaks 18 others, among them
 HighScoreMenu::Frame, SlotMenu::Frame and TrackSelectMenu::Run.
+
+## 2026-12-28 (iteration 369)
+
+BuildRects: `m_items.push_back(rect)` for the reference with insert (tag gone; Vec2's free copy, analysis/history/headers.md).

@@ -141,7 +141,8 @@ inline void SkLink(SkidSegment* s, SkidSegment* p)
 // FUNCTION: RALLYTROPHY 0x4746b0
 // Matches through int copies of the a.y (and a.z) fields: VC6 loads them early and stores them late, as the
 // original does; the scratch registers of later temps follow the count of such locals (x, y, z in the else arm).
-// Appends one tyre-mark quad at pos; pos == 0 closes the current mark. axis is the surface normal, fallback the side direction
+// Continues the tyre mark to pos: stretches the current quad, or appends one when that is longer than 0.5 m, the kind changed or no mark is open.
+// pos == 0 closes the current mark. axis is the surface normal, fallback the side direction
 // for a mark shorter than 0.001, alpha runs from 0 to 1, newKind is the 1-based quarter of the texture.
 // History: analysis/history/skid_marks.md
 void SkidMarks::AddSegment(Vec3* pos, Vec3* axis, Vec3* fallback, float alpha, int newKind)

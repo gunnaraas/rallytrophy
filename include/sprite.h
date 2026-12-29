@@ -43,7 +43,7 @@ public:
     static void SetColor(float* c, float r, float g, float b, float a) { c[0] = r; c[1] = g; c[2] = b; c[3] = a; }
     Texture* texture;                  // 0x00
     // 0x04 is the second texture: ModelFile's material reader stores the BMF material's texture2 there, the car and
-    // rally info photos keep InfoPhotoFull.tga there and free it with the first (StageScreen::LoadCars / Free,
+    // rally info photos keep InfoPhotoFull.tga there and free it with the first (CarSelectMenu::LoadCars / Release,
     // TrackSelectMenu), WaterAnimator::Update writes its animation frame there.
     Texture* texture2;                 // 0x04
     Texture* texture3;                 // 0x08

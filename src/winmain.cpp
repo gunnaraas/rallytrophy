@@ -395,7 +395,8 @@ int SelectSavedDevice(void)
 }
 
 // The controls of the setup dialog, named after what SetupDlgProc does with them (the names are ours).
-// 0x3fa is the check box that is no longer in the dialog (Settings::removedCheckBox), 0x3fe to 0x40b are the labels of the advanced options.
+// 0x3fa is the check box that is no longer in the dialog (Settings::removedCheckBox), 0x3fe to 0x40b are the labels of the advanced options, except
+// 0x404 and 0x406, the lists of sample rates and voices.
 enum SetupControl {
     IDC_ADAPTER            = 0x3e8, // display adapter list
     IDC_DISPLAY_MODE       = 0x3e9, // width x height x depth list
@@ -700,7 +701,7 @@ void FillRefreshAndAntialiasCombos(HWND dialog)
     SendDlgItemMessageA(dialog, IDC_ANTIALIASING, CB_SETITEMDATA, item, 0);
     SendDlgItemMessageA(dialog, IDC_ANTIALIASING, CB_SETCURSEL, item, 0);
     for (int samples = 2; samples <= 16; samples++) {
-        if (mode->GetAntialias() & (1 << samples)) {
+        if (mode->antialias & (1 << samples)) {
             sprintf(text, "%i samples", samples);
             item = SendDlgItemMessageA(dialog, IDC_ANTIALIASING, CB_ADDSTRING, 0, (LPARAM)text);
             SendDlgItemMessageA(dialog, IDC_ANTIALIASING, CB_SETITEMDATA, item, samples);

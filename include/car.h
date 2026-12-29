@@ -96,7 +96,7 @@ extern int g_carsCreated;                  // number of cars created so far; 1 <
 
 // The object behind Car+0xfa0 (0x3c bytes) and Car+0xfa4 (0x20 bytes): shared model/texture
 // caches, either borrowed from the game object (arg a) or owned by the car (Car+0xfa8 != 0).
-// ModelCacheState (ctor 0x4ade40, dtor 0x4ade80, Release 0x4ae0e0 takes the ModelObject; flag0 is `grouped`) and
+// ModelCacheState (ctor 0x4ade40, dtor 0x4ade80) and
 // TextureCacheState (ctor 0x4aee00, dtor 0x4aee20, SetDetail 0x4aeec0, Load 0x4aef30); the Stage uses the latter too.
 #include "model_cache.h"
 
@@ -167,11 +167,12 @@ struct CarSpring {
     float MinLength() const { return suspMin; }
     // Name ours. Car::ApplySuspensionForces (52 lines off with the member) and CarInput::Update (132) both need the value as one of its own.
     float Length() const { return length; }
-    // fakematch: 2026-12-28 (iteration 365): the three setters are ours, with one user each. Car::SetSuspensionPreset is 102 bytes long instead of 111 without SetRest; without the
-    // other two the values in Car::Car lose their copy through the FPU.
+    // fakematch: 2026-12-28 (iteration 365): the four setters are ours, with one user each. Car::SetSuspensionPreset is 102 bytes long instead of 111 without SetRest; without the
+    // other three the values in Car::Car lose their copy through the FPU.
     void SetRest(float value) { rest = value; }
     void SetSpringConst(float value) { springConst = value; }
     void SetBumper(float length, float stiffness) { limit = length; bumperConst = stiffness; }
+    void SetDamping(float bumpValue, float reboundValue) { bump = bumpValue; rebound = reboundValue; }
     Vec3 anchor;                       // 0x00: attachment point of the spring on the body
     float springConst;                 // 0x0c: frontConst/rearConst[setup[2]]
     float bump;                        // 0x10: frontBump/rearBump[setup[2]]
@@ -181,8 +182,8 @@ struct CarSpring {
     float suspMax;                     // 0x20
     float length;                      // 0x24: distance from the top of the travel (large = extended)
     float vel;                         // 0x28: its rate of change
-    // 0x2c: the bump-stop length frontBumperLength/rearBumperLength. The constructor copies it as the int
-    // register bits (limitBits); the suspension code reads it as a float and compares the bits.
+    // 0x2c: the bump-stop length frontBumperLength/rearBumperLength (SetBumper). ApplySuspensionForces and
+    // CarInput::Update compare it through its int bits (limitBits).
     union {
         float limit;
         int limitBits;
@@ -202,10 +203,10 @@ struct DamageContact {
 
 class Car {
 public:
-    // Arguments (all but a are stored): a = shared cache block (Game+0x139404) or 0 = own caches,
-    // b = car model number (data/cars/car_<b>/), c = detail level (row of g_carDetailLevels, 4 = ghost
-    // car), d = reflection detail, e = 0 for the ghost car (never read), f = effect detail, g = flags
-    // (bit0 spectator view, bit1 no reflection object, bit2 no sounds).
+    // a = the texture cache of the game (Game::textures1 for the local player, textures2 for the others) or 0 = own
+    // caches (the ghost car), b = car model number (data/cars/car_<b>/), c = detail level (row 0..4 of g_carDetailLevels),
+    // d = reflection detail, e = 0 for the ghost car (LoadTextures: the damaged window texture gets opacityBias), f = effect
+    // detail, g = flags (bit0 the local player's car, bit1 no shadow and no damaged light / window textures, bit2 no sounds).
     Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g); // 0x45e480
     ~Car();                            // 0x461a40
     void ResetMessage()                // 0x464a50
@@ -235,7 +236,7 @@ public:
     void SetSteeringPreset(int value);                                // 0x466610
     void EmptyStub();                                         // 0x48e660 (empty, folded)
     void RepairAll();                                         // 0x45a850
-    // Methods defined in src/car_physics.cpp.
+    // Defined in src/car.cpp and the other src/car_*.cpp files.
     void ResetState();
     void SetBrake(float a);
     // Names ours. SetThrottle: CarInput::Update and AIDriver::SetCarPedals both need the copy that an argument makes.
@@ -244,6 +245,8 @@ public:
     void SetHandbrake(float value) { handbrake = value; }
     // fakematch: 2026-12-25 (iteration 361): needed by CarInput::Update alone (AIDriver::SetCarSteering, Car::SetState and RecPool's playback write the same pair and are exact either way).
     void SetSteering(float value) { steerAnalog = value; analog = 1; }
+    // fakematch: 2026-12-28: needed by the playback of RecPool alone (plain assignment: 11 differing bytes); Car::SetState is exact either way.
+    void SetShiftProgress(float value) { shiftProgress = value; }
     void SetReplayMode(int mode);
     void ClearDirt();
     void RespawnAtIndex(int index);
@@ -289,7 +292,7 @@ public:
     void UpdateSplits(int ms);              // 0x4689b0: split and lap times
     // src/car_model_parts.cpp
     void SetCockpitView(int cockpit);    // 0x4691e0
-    // Render transforms, lighting, shadow, surface mix, gauges (0x469630-0x46a89f).
+    // Render transforms, lighting, shadow, surface mix, gauges (0x469630-0x46a89f, src/car_render.cpp).
     void UpdateReflection(class Camera* view, class DrawContext* context); // 0x4699d0: with reflectionDetail 1, the reflection texture coordinates of the body
     void UpdateDirt(float k);              // 0x469ea0
     // Particle emission and tyre tracks.
@@ -322,12 +325,13 @@ public:
     void ApplySuspensionForces();      // 0x45c400
     void UpdateWheelContact();         // 0x45c700
     void SetupBrakes();                // 0x45cb80
+    // src/car_input.cpp
     void ShiftToSelectedGear();               // 0x4590b0: shifts to the gear Drivetrain::SelectGear chooses; for computer drivers (kind 1)
+    // src/car_animation.cpp
     void UpdatePointVelocities();               // 0x452b20
     void UpdatePointAccelerations(float dt); // 0x452eb0
     void UpdateVisuals(float k);        // 0x453940
-    // src/car_animation.cpp
-    void UpdateCoDriverTilt();             // 0x454d10: tilt of the driver and co-driver parts from the acceleration
+    void UpdateCoDriverTilt();             // 0x454d10: tilt of the co-driver's body and head from the acceleration
     void LoadDriver(const char* dir);  // 0x455070
     // src/car_environment_map.cpp
     void DrawEnvironmentMap(class Camera* view, class DrawContext* context); // 0x459270
@@ -348,8 +352,8 @@ public:
     List<Sprite*> materials2;          // 0xfc0: state 0x04
     List<Sprite*> savedMaterials;      // 0xfd4: state 0x05 (copies of `materials`, from which SetTransparent(0) restores them)
     // car.ini WheelDisplacement (x) and WheelAligningTorqueLimits (y, z).
-    Vec3 steeringShake;                // 0xfe8: state 0x06 (first car.ini field, LoadCarIni writes 0xfe8..0x1430)
-    RawVec3 interiorLoc;               // 0xff4: car.ini interior camera location (CarIniView, car.cpp)
+    Vec3 steeringShake;                // 0xfe8: state 0x06 (the first car.ini field)
+    RawVec3 interiorLoc;               // 0xff4: car.ini interior camera location
     RawVec3 bumperLoc;                 // 0x1000
     RawVec3 hoodLoc;                   // 0x100c
     RawVec3 driverLoc;                 // 0x1018
@@ -365,7 +369,7 @@ public:
     float angularDamping;              // 0x106c
     RawVec3 downForceCenter;           // 0x1070: application point of the downforce
     float downForceConst;              // 0x107c
-    float damageSpeedMin;              // 0x1080: car.ini damage speed range (CarIniView damageSpeedRange)
+    float damageSpeedMin;              // 0x1080: car.ini damage speed range
     float damageSpeedMax;              // 0x1084
     float reflectivity;                // 0x1088
     float opacityBias;                 // 0x108c
@@ -446,7 +450,7 @@ public:
     float brake;                       // 0x133c: cleared by ResetControls
     float handbrake;                   // 0x1340: cleared by ResetControls
     float steerDigital;                // 0x1344: cleared by ResetControls
-    float steerPeak;                   // 0x1348: largest |steerAnalog| since the last digital steering; blends the two steeringSpeeds
+    float steerPeak;                   // 0x1348: largest |steerAnalog| while digital steering is held (0 again without it); blends the two steeringSpeeds
     float steerAnalog;                   // 0x134c: cleared by ResetControls
     BYTE analog;                       // 0x1350: cleared by the constructor
     BYTE unk1351[0x1354 - 0x1351];
@@ -482,7 +486,7 @@ public:
     // The stage the car drives on, with the contact bookkeeping around it: savedPosition is restored after a
     // collision (PhysicsStep).
     Vec3 savedPosition;                // 0x14e8: state 0x17
-    int bodyHits;                      // 0x14f4: contacts of the body with other cars and stage signs since the last ApplyCarCollisions
+    int bodyHits;                      // 0x14f4: contacts of the body with other cars and stage signs; ApplyCarCollisions, the end of PhysicsStep and PlaceAt clear it
     int hitCarOrSign;                  // 0x14f8: 1 = the car hit another car or a sign in this frame (BeginFrame clears it)
     Stage* stage;                      // 0x14fc
     RawMatrix tireSets[6];             // 0x1500: state 0x18: the tyre dynamics presets of tire.ini (TyreSurface records, 5 used), the factors on tyreSurface
@@ -496,7 +500,7 @@ public:
     // (UpdateTyreTracks moves the mark along the normal); hitNormal is the direction from the ground to the wheel centre.
     Vec3 contactNormal[4];                  // 0x1e54: state 0x1b
     Vec3 contactPoint[4];                  // 0x1e84: state 0x1c
-    int cockpit;                       // 0x1eb4: 1 = seen from the cockpit (SetCockpitView); set to 1 by the constructor
+    int cockpit;                       // 0x1eb4: 1 = seen from the cockpit (SetCockpitView)
     int transparent;                   // 0x1eb8: 1 = drawn as a ghost (SetTransparent)
     float DamageGearbox() const { return damageGearbox; }
     int detailLevel;                   // 0x1ebc: arg c
@@ -505,12 +509,12 @@ public:
     // The dashboard Sprites (LoadTextures: OverlayMetersKmh.tga / OverlayMetersMph.tga, drawn by DrawGauges).
     class Sprite* meters[2];           // 0x1ec8: km/h, mph
     Vec2 dashPos;                      // 0x1ed0: state 0x1d (dashboard position x, y)
-    float overlayRpmLocation[2];       // 0x1ed8: car.ini dashboard overlay (CarIniView, car.cpp)
+    float overlayRpmLocation[2];       // 0x1ed8: car.ini dashboard overlay
     float overlaySpeedLocation[2];     // 0x1ee0
     float overlayGearLocation[2];      // 0x1ee8
     RawVec3 overlayRpmSize;            // 0x1ef0
     RawVec3 overlaySpeedSize;          // 0x1efc
-    float overlayRpmMax;               // 0x1f08: car.ini dashboard overlay maxima (CarIniView)
+    float overlayRpmMax;               // 0x1f08: car.ini dashboard overlay maxima
     float overlaySpeedMax;             // 0x1f0c
     float interiorRpmMax;              // 0x1f10: interior gauge maxima (UpdateVisuals divides the rpm / speed by them)
     float interiorSpeedMax;            // 0x1f14
@@ -550,9 +554,9 @@ public:
     ModelObject* indicatorRpm;         // 0x2058
     Vec3 speedIndicatorAxis;           // 0x205c: state 0x24
     Vec3 rpmIndicatorAxis;             // 0x2068: state 0x25
-    MeshSet* leftArmAnim;              // 0x2074: set2080 or set2084 (SetCockpitView)
-    MeshSet* rightArmAnim;             // 0x2078: set2088 or set208c
-    MeshSet* transmissionAnim;         // 0x207c: set2090 or set2094
+    MeshSet* leftArmAnim;              // 0x2074: leftArmLo or leftArmHi (SetCockpitView)
+    MeshSet* rightArmAnim;             // 0x2078: rightArmLo or rightArmHi
+    MeshSet* transmissionAnim;         // 0x207c: transmissionLo or transmissionHi
     MeshSet*  leftArmLo;               // 0x2080
     MeshSet*  leftArmHi;               // 0x2084
     MeshSet*  rightArmLo;              // 0x2088
@@ -565,7 +569,7 @@ public:
     int shifting;                      // 0x20a4: the hand is off the wheel (UpdateVisuals)
     float steeringNoise;               // 0x20a8: smoothed steering shake
     Vec3 driverSway;                   // 0x20ac: states 0x26..0x2a
-    Vec3 cockpitCameraSway;            // 0x20b8: smoothed driver acceleration in car axes, 0..1; moves the cockpit camera
+    Vec3 cockpitCameraSway;            // 0x20b8: smoothed driver acceleration in car axes, -1..1; moves the cockpit camera
     Vec3 driverBodyPosition;           // 0x20c4
     Vec3 driverHeadPosition;           // 0x20d0
     Vec3 exhaustPos;                   // 0x20dc: ext_pipe01 location

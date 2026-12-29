@@ -160,7 +160,8 @@ float __cdecl TraceNodeSweep(ModelObject* n)
                             continue;
                         float r = rec->circle.radius;
                         const Vec3& center = rec->circle.center;
-                        // fakematch: 2026-12-28: only the argument order, dir first (the three other plane distances have the point first): with center first 4 bytes differ.
+                        // fakematch: 2026-12-28: the argument order, dir first (the three other plane distances have the point first): with center first 4 bytes differ;
+                        // and the two statements: as one expression 26 differ.
                         d = DotZYX(seg->dir, center); d = d - seg->dist;
                         if (!(-r <= d && d <= r + seg->len))
                             continue;
@@ -176,6 +177,7 @@ float __cdecl TraceNodeSweep(ModelObject* n)
                                 t2 * t <= 0.0f)))
                             continue;
                         float den = DotZYX(seg->diff, rec->normal);
+                        // fakematch: 2026-12-28: the cast to double; without it 27 bytes differ.
                         if (!((double)0.0001f <= (float)fabs(den)))
                             continue;
                         float f = -(t / den);

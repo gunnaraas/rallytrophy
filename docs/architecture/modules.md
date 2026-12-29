@@ -308,7 +308,7 @@ Called by: the collision group, the car, the effects, the scene.
 | 135 | [scene_sphere.cpp](../../src/scene_sphere.cpp) | `SceneSphere` | Smallest sphere around points |
 | 129 | [boxes_overlap.cpp](../../src/boxes_overlap.cpp) |  | `BoxesOverlap`: do two turned boxes overlap |
 | 134 | [triangle_math.cpp](../../src/triangle_math.cpp) |  | Points, segments and triangles: nearest point, weights, moving sphere |
-| 138 | [triangle_projection.cpp](../../src/triangle_projection.cpp) | `TriangleProjection`, `Tri3` | Do two triangles overlap |
+| 138 | [triangle_projection.cpp](../../src/triangle_projection.cpp) | `Tri3` | Do two triangles overlap |
 | 152 | [trace_ray.cpp](../../src/trace_ray.cpp) | `SegmentInfo` | `TraceRay`: is something between two points; the sky uses it for the sun |
 | 123 | [spline.cpp](../../src/spline.cpp) | `Vec3Slot` | A spline through four values |
 

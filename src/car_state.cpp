@@ -126,10 +126,8 @@ void Car::SetState(PlayerSample* packet)
     SetHandbrake(ByteToUnitF(state->handbrake));
     drivetrain.SetClutch(ByteToUnitF(state->clutch));
     SetSteering((float)(state->steer - 128) * kSteerUnit);
-    int rpm = state->rpm;
-    int gear = (signed char)state->gear;
-    drivetrain.SetGear(gear);
-    drivetrain.SetEngineSpeed((float)rpm);
+    drivetrain.SetGear((signed char)state->gear);
+    drivetrain.SetEngineSpeed((float)state->rpm);
     CarBody* b = body;
     b->orientation.x = state->rotation.x;
     b->orientation.y = state->rotation.y;
@@ -167,7 +165,7 @@ void Car::SetState(PlayerSample* packet)
             w->params.y = forceRange.y;
         }
     }
-    shiftProgress = (float)state->shiftProgress * kByteUnit;
+    SetShiftProgress((float)state->shiftProgress * kByteUnit);
 }
 
 static unsigned char ClampScale(float v, float scale, int lo, int hi);

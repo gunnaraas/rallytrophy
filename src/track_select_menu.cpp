@@ -149,15 +149,6 @@ static const float kPhotoFadeDelay = 400.0f; // 0x4e18ac: delay before the fade-
 static const float kSlideTime = 400.0f;  // 0x4e18b0
 
 
-#define TSE_WARP(items, sel, sx, sy)                                                                                  \
-    do {                                                                                                             \
-        float cx = (items)[sel]->GetTopLeft().x +                                                                    \
-                   ((items)[sel]->GetBottomRight().x - (items)[sel]->GetTopLeft().x) * 0.5f;                          \
-        float cy = (items)[sel]->GetTopLeft().y +                                                                    \
-                   ((items)[sel]->GetBottomRight().y - (items)[sel]->GetTopLeft().y) * 0.5f;                          \
-        g_mouseInput->SetPosition(&Vec2(cx * (sx), cy * (sy)));                                      \
-    } while (0)
-
 
 
 
@@ -640,6 +631,14 @@ public:
     };
 };
 
+// Turns the running slide round: the time that is left becomes the time that has passed.
+// fakematch: 2026-12-28 (iteration 369): ours, three uses, all in Run: written out there, the function has 70 nodes too many for the original's inline choices.
+inline void TrackSelectMenu::StartSlide(int direction)
+{
+    slideTick = (int)((float)timeGetTime() - (float)(timeGetTime() - slideTick) / kSlideTime);
+    slideDir = direction;
+}
+
 // FUNCTION: RALLYTROPHY 0x443790
 // Runs the menu; returns the selected row (2 = Continue) or -1 for Back and Escape.
 // Run: the 4 rows go through the jump table at 0x444c30; the rally goes to DrawRally by value.
@@ -682,8 +681,7 @@ int TrackSelectMenu::Run()
             SetRightPressed(0);
             if (m_items[1]->Contains(*g_mouseInput->GetPosition()) && g_race.gameMode >= MODE_SINGLE_STAGE) {
                 if ((m_selected == 0 || m_selected == 2) && slideDir != 1) {
-                    slideTick = (int)((float)timeGetTime() - (float)(timeGetTime() - slideTick) / kSlideTime);
-                    slideDir = 1;
+                    StartSlide(1);
                 }
                 m_selected = 1;
             }
@@ -732,14 +730,17 @@ int TrackSelectMenu::Run()
             if (m_selected == 1 && g_race.gameMode < MODE_SINGLE_STAGE) {
                 m_selected = vert + 1;
             }
-            TSE_WARP(m_items, m_selected, sx, sy);
+            float cx = m_items[m_selected]->GetTopLeft().x +
+                       (m_items[m_selected]->GetBottomRight().x - m_items[m_selected]->GetTopLeft().x) * 0.5f;
+            float cy = m_items[m_selected]->GetTopLeft().y +
+                       (m_items[m_selected]->GetBottomRight().y - m_items[m_selected]->GetTopLeft().y) * 0.5f;
+            g_mouseInput->SetPosition(&Vec2(cx * sx, cy * sy));
         }
         if (m_items[0]->Contains(*g_mouseInput->GetPosition())) {
             int sel = m_selected;
             if (sel == 1 || (vert < 0 && sel == 0) || sel == 2) {
                 if (g_race.gameMode >= MODE_SINGLE_STAGE) {
-                    slideTick = (int)((float)timeGetTime() - (float)(timeGetTime() - slideTick) / kSlideTime);
-                    slideDir = -1;
+                    StartSlide(-1);
                 }
             }
             if (sel != 0) {
@@ -751,8 +752,7 @@ int TrackSelectMenu::Run()
             int sel = m_selected;
             if (sel == 0 || sel == 2 || (vert > 0 && sel == 1) || (vert < 0 && sel == 1)) {
                 if (slideDir != 1) {
-                    slideTick = (int)((float)timeGetTime() - (float)(timeGetTime() - slideTick) / kSlideTime);
-                    slideDir = 1;
+                    StartSlide(1);
                 }
             }
             if (sel != 1) {
@@ -840,8 +840,7 @@ int TrackSelectMenu::Run()
             text->SetScale(g_screenScale.x, g_screenScale.y);
             DrawTrackBook();
             DrawRally(rally[curRally]);
-            float yd = kFirstRowY * sy;
-            float y = (float)yd;
+            float y = kFirstRowY * sy;
             for (int i = 0; i < 4; i++) {
                 if (g_race.gameMode < MODE_SINGLE_STAGE && i == 1) {
                     y = kRowStep * sy + y;

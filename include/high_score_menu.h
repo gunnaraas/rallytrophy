@@ -16,6 +16,7 @@ public:
     virtual void Draw(int unused) {}    // 0x4414c0 (empty, folded with the other screens' copies)
     void Run(Game* game);          // 0x42c8c0: Setup, then the screen loop (result ignored by Game 0x434df0)
     int Frame();                // 0x42c8e0: the screen loop
+    void LimitRallyStage();          // inline, in the .cpp
     void BuildRects();               // 0x42d710: called at the end of Setup
     void DrawRanking();                // 0x42ddc0: the ranking table
     void DrawFlag(float x, float y, int flag); // 0x42e760: one 32x16 cell of Flags.tga (4 columns x 16 rows)
@@ -26,7 +27,7 @@ public:
     Sprite* flags;                     // 0x120: the Game's flag sheet (Game+0x1390f8)
     int unk124;                        // 0x124: 0 (ctor, never read)
     int rally;                        // 0x128: 1 (ctor): rally 1..5 (selector, indexes numExpert/numArcade, text 0xb4 + rally)
-    int stage;                        // 0x12c: 1 (ctor): selected stage row, 1..limit (guess)
+    int stage;                        // 0x12c: 1 (ctor): value of the stage row, from 1; in rally mode 1..3 are the totals of the three difficulties, then the stages
     int carFilter;                     // 0x130: 0 (ctor): the car the ranking is filtered by (g_carByRankingFilter; 0 = all, 1..22), item 3
     int mode;                        // 0x134: 0 (Setup)
     int rallyStage;                    // 0x138: 1 (ctor)

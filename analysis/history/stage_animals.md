@@ -227,3 +227,8 @@ Stage::Reset 0x417430: `animalPosition.Clear()` (Vec3::Clear) instead of a file-
 vector<AnimalPath>::insert 0x417ee0: fill and copy_backward have 8 and 10 nodes left for AnimalPath's two point copies, and Vec3::operator= has 57. It is expanded only as __forceinline or with at most 40 nodes. As
 __forceinline in Vec3 itself PropPoint is not needed, but eight functions break (Car::Car, UploadVertices, ReadBlock, ReadMeshChunk, ReadBatch, ReadBatchSmall, Stage::Stage, LoadConfig), so the original's is a plain
 inline member. AnimalPath with its own operator=, constructor or destructor: no change; nine stores by field: 754 bytes instead of 818.
+
+## 0x417ee0 vector<AnimalPath>::insert, 2026-12-28: what PathPoint stands for
+
+With `Vec3::operator=` `__forceinline` in vec3.h, `Vec3 a, b;` in AnimalPath is exact and PathPoint is not needed. Not adopted: a forced `operator=` breaks functions in car.cpp, model_file.cpp, model_cache.cpp and
+stage.cpp. The other forced Vec3 members (stage.md, 0x40c9b0, set S2) do not help here: 766 bytes instead of 818.

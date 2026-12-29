@@ -363,3 +363,30 @@ which is 16 too many, 35682 with logs alone). So the original has more inline ca
   declarations). These values change with the body and with what stands before it: measure them again, never trust an old list.
 - Settled by header cleanup only: globals that several files use are declared once in the header of their owner; reset times in car_checkpoints.h, the two
   globals of the tree walk in bounds_tree.h.
+
+## Stage::Stage 0x40c9b0, 2026-12-28: an exact plain form with the logs, not adopted
+
+The plain body with 16 log statements of the 1.00 build is exact (8656 bytes) when small members of Vec3 are `__forceinline`. A forced site costs nothing in the inliner's budget or total but still counts
+as a site, which gives both decisions the section above leaves open.
+
+Header set S2, all `__forceinline`: `Vec3()`, `Vec3(float, float, float)`, `Vec3(const Vec3&)`, `~Vec3()`, `Vec3::Length`, `Vec3::SquaredLength`, the non-const `SceneTransform::Row(int)`.
+`Vec3::operator=` stays plain, and FloatToInt becomes plain `inline`.
+
+Body, against the present text:
+- `starts[i] = Vec3(x, y, z);` and `sunPosition = Vec3(0.0f, 1000.0f, 0.0f);` for SetStart; `sunPosition = p->position;` for the three Bits lines; `1.0f / right.Length()` and `1.0f / up.Length()` for Length3.
+- logs, in order: "- Loading track: %s" (stageModel.c_str()) after `texDir += "textures/";`, "Store Objects", "imp obj: %s" (p->name.c_str()), "Track blocks", "Name check", "Create track blocks",
+  "Import collision data", "Create collision blocks", "Create collision objects", "Load resetpoints", "Build objects", "Build pvs", "Add objects to buffer", "init environment", "load aidata: %s" (ai.c_str()), "aidata ok".
+- still written out: the light's colour, its row 1 (`m[4..6]`) and `ext`.
+
+The set is not unique, so it is no proof of what the original headers said: `operator=`, `Vec3()`, `Length` and `SquaredLength` forced (S1) is exact here too.
+
+Why it is not in the source: over all files S2 breaks four other functions. Car::Car 0x45e480 (13744 bytes, 13705), ModelFile::ReadMesh 0x4b0e90 (1330, 1328), LoadConfig 0x411600 (3 bytes, a symbol-number tie:
+exact at 8, 13 and 61 more declarations when Vec3::Clear is forced as well) and char_traits::copy 0x461a10, which car.cpp no longer emits. S1 breaks LoadConfig by 1341 bytes and four functions of model_file.cpp / model_cache.cpp.
+
+Car::Car, how near it is: with S2, Vec3::Clear and SpringFollower::Set forced, the 29 logs, plain `dir += "/"` instead of AddText and three CarLight setters instead of PassFloat, it has the right size and 4 differing
+bytes (operand order in three string appends) if SetGlassSprite, or Set2f and Set3f, are forced too. Those two are helpers of ours, so this is a lead and no solution. 32 symbol counts (0 to 1984, step 64) leave the 4 bytes.
+
+
+
+Later on 2026-12-28: with the wider rule of NOTES-log.md, "The header rule", the same plain body is exact too, with one more change:
+`float k = 1.0f - light->local.Row(2).y * light->local.Row(2).y;` for `m[9]` (one byte differs otherwise). SetTint in InitEnvironment has to be plain inline there.

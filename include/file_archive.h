@@ -15,7 +15,7 @@ struct ArchiveEntry {
 };
 #pragma pack(pop)
 
-// Patch 1.01 archive cache; see docs/analysis/file-archive-cache.md.
+// Patch 1.01 archive cache; see analysis/archive-lookup.md.
 // Header bytes +0x10..+0x1b are read directly from the archive.
 class FileArchiveCache {
 public:
@@ -28,6 +28,6 @@ public:
     ArchiveEntry* m_entries;          // +0x1c: m_entryCount records
 };
 
-// The archive index cache vector (0x56bba8) is file-static in file_archive.cpp.
+// The archive index cache vector (0x56bba8) is file-static in file.cpp.
 
 #endif

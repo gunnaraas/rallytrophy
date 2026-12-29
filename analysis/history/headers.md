@@ -142,3 +142,29 @@ scene_object.h, 2026-12-25 (iteration 363): MatrixRow::Scale and MatrixRow::Norm
 
 vec3.h: Vec3::Clear (users TriCollector::ContactList, SceneNode::SceneNode, Stage::Reset). vec2.h: Vec2::operator*= and the free CopyVector. drivetrain.h: Drivetrain::SetClutch. x87_cross.h: CrossInto,
 with vec3.h included. sky.h: SkyParams is part of SkyLayer (params, SetParam).
+
+## 2026-12-28 (iteration 369): Vec2's copy constructor
+
+vec2.h: `Vec2(const Vec2&)` is __forceinline. As plain inline it has 45 nodes and is charged to the caller's inline budget; every menu loader and
+BuildRects function then lacked nodes, which the source made up with an extra local (LAYOUT_POINT in hit_rects.h, `name` in Game::LoadMainMenuLayout),
+a reference to m_items with `insert(end(), ..)` for push_back, a GameWarpPoint struct, and MenuScreen::DisableItem. With the free copy all of them go.
+`{ *this = o; }` (28 nodes, plain inline, also free) stores y before x: 57 functions differ. A form of 40 nodes or fewer with the right order was not
+found, so whether the original forced it or had a smaller body is open. The standalone copy 0x424300 is called as before (one argument per rectangle).
+hit_rects.h: LAYOUT_POINT is gone, ADD_HIT_RECT is `new UIRect` and push_back.
+menu_screen.h: DisableItem removed (one user, GameSettingsMenu::LoadLayout, exact with `m_items[n]->Disable()`).
+Stage::LoadConfig 0x411600 is a tie on the symbol count: with these changes, TrackSelectMenu::StartSlide and HighScoreMenu::LimitRallyStage it has 9 differing bytes
+(registers) and is exact with 2 or 6 symbols more. SetupDlgProc is exact. The residues built into loadconfig_tie.py (31, 36) do not hold with this Vec2.
+CopyVector as `__forceinline operator=` tried again: LoadConfig 6 bytes, SlotMenu::Frame 1 byte.
+
+## 2026-12-29: the symbol count of Stage::LoadConfig after the Vec2 change
+
+With the forced copy constructor of Vec2 and without MenuScreen::DisableItem, Stage::LoadConfig (0x411600) had 9 differing bytes. The exact positions repeat every 64 symbols.
+Measured weights: a setter with one float parameter 4, with two parameters 5, a member without parameters 3. Settled by cleanup:
+
+- `Car::SetShiftProgress` replaces the free helper SetControl of rec_pool.cpp.
+- `CarSpring::SetDamping` replaces Set2f of car.cpp, which wrote two members through a pointer to the first.
+- `DisplayMode::GetAntialias` is gone: one use (SetupDlgProc), exact with the member itself.
+
+The free SetBrakeDamage / SetSteerDamage of car_damage.cpp repeated the members of Wheel and are gone too (no effect on the count).
+Also exact with the member itself, and kept: Player's four one-use accessors of net_race.cpp (GetAverageClockOffset, GetReportedClockOffset, GetAuthFlags, GetKeyResponse).
+Wheel::SetDriven and Wheel::SetInertia as members are exact each alone, not together (Car::Car 13702 of 13705 bytes).
