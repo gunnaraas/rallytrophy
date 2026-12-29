@@ -138,7 +138,7 @@ The code is in [race_mode.cpp](../../src/race_mode.cpp) and [car_render.cpp](../
 | Smoothed rpm | r = engine speed; below `lim = 1.5 idle`: `(r / lim)² * (lim - idle) + idle` |
 | Gear | column `engaged gear + 1` of 8 in the picture; the engaged gear is 0 (neutral) while the clutch is at 0.5 or less |
 | Lap | `min(laps + 1, all laps)` |
-| Split difference | shown 3000 ms. Rally: against the best other time at this split; time trial: against the record; arcade: against the fastest other car, if within 60 s |
+| Split difference | shown 3000 ms. Rally: against the best other time at this split; time trial: against the record; arcade: against the fastest other car |
 | Standings (rally, from the first standings on) | six lines. Line 1: the leader with his time. The others with the difference to him: places 2..6 if the player is 1st to 4th; else two before to two after the player; at the end of the list the last five |
 
 Imperial units change the dial picture only; the needle uses km/h in both cases.

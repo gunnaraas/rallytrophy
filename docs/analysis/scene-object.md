@@ -22,8 +22,9 @@ Models, lights, cameras, wheels and the effects of the cars derive from `SceneNo
 | 1 | hidden |
 | 2 | not drawn; for a model that is not baked its children are skipped too |
 | 4 | baked: the vertices are already in world coordinates (`SetBaked`) |
-| 0x10 | turned to the camera: takes the axes `Camera::basis`; the parent is not applied |
+| 0x10 | turned to the camera: takes the axes `Camera::basis` if `UpdateWorldTransforms` is given a camera; the parent is not applied then |
 | 0x20 | on the stage: is not attached to a block of the track |
+| 0x40, 0x80 | on the stage, read once when it is loaded: [bmf.md](../formats/bmf.md) |
 
 For a baked model (type 1) `CullViews` does not look at flags 1 and 2.
 
@@ -31,10 +32,13 @@ For a baked model (type 1) `CullViews` does not look at flags 1 and 2.
 out of its parent nor deletes the children. `CopyFrom` copies name, type, flags, light mask, stamp, position, matrices and `ownBounds`, but not the links and not `treeBounds`.
 
 **World matrices.** `UpdateWorldTransforms` walks the tree without recursion, with a stack of 128 ancestors that is not checked. The world matrix is the local matrix with `position` in the last row, times
-the world matrix of the parent. Baked nodes are passed over, but their children are not. The walk has an error at the end of a branch, see [quirks.md](../behaviour/quirks.md).
+the world matrix of the parent. Baked nodes are passed over, but their children are not. The walk has an error at the end of a branch: it goes back one level only, so if that ancestor has no next sibling the rest of the tree is left out. `CullViews` and `TraceRay` walk in the same way.
 
 **Bounds.** A `SceneBounds` holds a box, its centre, a radius round the centre and a radius round the origin of the node. In its flags the value 1 says that the sphere is known, 2 that the box is.
-`ownBounds` is the node alone, `treeBounds` includes the children (`UpdateBounds`). A child without children of its own is not worked out again: it counts with the `treeBounds` it has.
+`ownBounds` is the node alone, `treeBounds` includes the children. Two versions of `UpdateBounds` work it out:
+
+- `ModelObject` ([model_triangle_cache.cpp](../../src/model_triangle_cache.cpp)): updates every child, then takes the boxes of those that are baked. The sphere is the middle of the box and half its diagonal.
+- plain `SceneNode`: updates only children that have children themselves, the others count with the `treeBounds` they have; takes every child with a known box. The sphere is built from the vertices of the children that have children.
 
 ## Lights of a node
 
@@ -50,16 +54,16 @@ The sphere is the centre and radius of `ownBounds` for a baked node, otherwise t
 
 `DrawContext::CullViews` raises `g_drawStamp` and walks the trees of all roots. What passes the frustum goes into one of three lists and gets the new stamp:
 
-- `solids`: baked models. If the node has children, `treeBounds` is tested first; when it fails, the whole branch is skipped.
-- `normals`: other models and all other types. For a model that is not baked, the children are tested even if the parent fails.
+- `solids`: baked models. If the node has children, `treeBounds` is tested first; when it fails, the whole branch is skipped. Then the node's own sphere, or its box if the sphere is not known.
+- `normals`: other models and all other types, by their own sphere. The children are tested even if the parent fails or is hidden (flag 1); flag 2 of a model skips them.
 - `lights`: lights, tested with an extra margin of 25.
 
 Cameras and `DrawContext` nodes are never listed. `SceneNode::IsCurrent` compares the stamp: "was this node seen in the last culling?" The mirror and the main picture cull separately, so the
 answer belongs to whichever came last. `StampVisible` marks the three lists again.
 
-`DrawViews` sets ambient light, fog and lights, draws `solids`, then `normals`, and flushes the queue of transparent parts.
+`DrawViews` sets ambient light, fog and lights, hands `solids`, then `normals` to the draw queue, and flushes it: opaque and transparent parts. Those with `drawLast` stay for `FlushDrawLast` ([order of drawing](../behaviour/render-device.md#order-of-drawing)).
 
 ## Camera
 
-`Camera` starts with near plane 1, far plane 1000 and an opening angle of pi/2. It also keeps the matrix and position of the frame before and the frame time; the sparks use them for their streaks. `UpdateBasis` makes the horizontal axes for objects that face the camera: forward without its y part, up = (0, 1, 0), right = up x forward.
-They are not normalised.
+`Camera` starts with near plane 1, far plane 1000 and an opening angle of pi/2. It also keeps the matrix and position of the frame before and the frame time; the sparks and the rain use them for their streaks. `UpdateBasis` makes the horizontal axes for objects that face the camera: forward = the **negated** view direction without its y part, so it points toward the camera; up = (0, 1, 0), right = up x forward.
+If the camera looks almost straight up or down (squared length below 0.001), the negated up axis of the camera is taken instead, also without y. They are not normalised, so such objects get narrower when the camera is tilted (inferred).

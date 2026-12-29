@@ -21,9 +21,9 @@ Rules that use the stage (gates, reset, signs): [race-rules.md](race-rules.md). 
 | 9 | `Build`, `FillCells`: everything into the grid |
 | 10 | `ScanEffects`: water; `LoadSounds`: background, random and surface sounds |
 | 11 | Vertex buffers (`modelCache`); `InitEnvironment`: sun, weather, materials of tyre marks, particles and city lights |
-| 12 | The racing line `data/stage<N>.ai`, only if the caller asks for it; `Load`: animals; `Reset` |
+| 12 | The racing line `data/stage<N>.ai`, only in arcade races; `Load`: animals; `Reset` |
 
-A collision object without vertices or triangles throws an exception ("collision mesh ... has no vertices", "... has no triangles").
+A part of the collision file without vertices or triangles throws an exception ("collision mesh ... has no vertices", "... has no triangles"), a track block of it without a mesh "missing collision model".
 
 ### The colours of the stage
 
@@ -39,9 +39,9 @@ Parts without a parent are looked at by type and name, without regard to case:
 |---|---|
 | camera | replay camera zone; a name with `z` at the start switches the automatic zoom on ([cameras.md](cameras.md)) |
 | directional light | light in every cell |
-| spot light | city light, below |
-| `split<c><NN>` | gate NN (two digits from the seventh letter on), `Stage::AddSplit`; the number of gates per lap is the highest NN + 1 |
-| `start`, `start<c><N>` | start place 0 or N, `Stage::AddStart` |
+| spot light | city light, below; also one that has a parent: it is taken out of it |
+| `split<c><NN>` | gate NN (two digits from the seventh letter on), `Stage::AddSplit`; the number of gates per lap is the highest NN + 1. A shorter name is ignored |
+| `start`, `start<c><N>` | start place 0 or N, `Stage::AddStart`; names of another length are ignored |
 | `sign_*` | loose sign, 150 kg, collision box |
 | `checkpoint*` | loose post, 25 kg, collision shape with a ridge on top |
 | others | plain object; with the flag 0x40 (fine detail) only if the track detail is 3 |
@@ -56,9 +56,9 @@ counts to the nearest cell at the edge (`CellCoords`).
 `Stage::Build` prepares the plain objects:
 
 - Objects are turned into world coordinates ("baked"), except lights, city lights and objects that always face the camera.
-- An object whose sphere touches the sphere of the **first** track block of its cell is attached to this block, and from then on is culled with it. The flag 0x20 prevents it, and directional lights are never attached.
+- An object whose sphere touches the sphere of the **first** track block of its cell is attached to this block, and from then on is culled with it. The flag 0x20 prevents it, and lights of type 2 (all but the city lights) are never attached.
 
-`Stage::FillCells` then writes, for each cell, lists of all things **near** it ([timed_lists.cpp](../../src/timed_lists.cpp)). During the race only the list of one cell is read:
+`Stage::FillCells` then writes, for each cell, lists of all things **near** it ([timed_lists.cpp](../../src/timed_lists.cpp)). During the race every query reads only the lists of the one cell that its position is in:
 
 | List | A thing is in it if its distance from the centre of the cell is below half the diagonal of a cell plus |
 |---|---|
@@ -79,16 +79,8 @@ Nodes, their tree, bounds and flags: [scene-object.md](../analysis/scene-object.
 4. `DrawContext::DrawViews` sets the ambient light, the fog and the lights, then draws baked objects, then the others. Both only fill the queue; the order on the screen is in
    [render-device.md](render-device.md#order-of-drawing).
 
-| Object | Test |
-|---|---|
-| baked | first the box around it and its children. Outside: the children are skipped too. Then its own sphere, or its box if it has none |
-| others | its own sphere; hidden ones (flag 1) are left out, but their children are tested; flag 2 skips the children too |
-| lights | sphere + 25 m |
-
+Which node is tested with what is in [scene-object.md](../analysis/scene-object.md#culling), how a node chooses its lights in [Lights of a node](../analysis/scene-object.md#lights-of-a-node).
 The sphere test: inside if the camera is in the sphere; else distance, near and far plane, and the four sides. There is no test for things hidden behind others.
-
-Each object chooses its lights itself (`SceneNode::LightMask`, [scene_object.cpp](../../src/scene_object.cpp)): the mask must fit; a directional light always counts; a spot light if the object is in its range and in a cone of 30° to each side of its axis
-(`u² + v² <= w² / 3`; the radius of the object is first taken off `u` and `v` and added to `w`).
 
 Fog: `FogMode`, `FogColor`, `FogRange` and `FogDensity` of the stage, if the fog option is on. The sky has none.
 
@@ -96,8 +88,8 @@ Fog: `FogMode`, `FogColor`, `FogRange` and `FogDensity` of the stage, if the fog
 
 Spot lights in the model light nothing. Each becomes a `CityLight` ([city_light.cpp](../../src/city_light.cpp)), two pictures that are added to the scene:
 
-- `cityglow.tga`: a square of 3 x 3 m that faces the camera, 1 m nearer to it than the lamp. Always drawn if it is before the near plane.
-- `cityflare.tga`: a rectangle of 3 x 1.5 m in the plane of the lamp, seen only from its front. Brightness = cosine between the axis of the lamp and the line to the camera. It is drawn twice, with the picture
+- `cityglow.tga`: a square of 3 x 3 m that faces the camera, 1 m nearer to it than the lamp. Always drawn if it lies beyond the near plane.
+- `cityflare.tga`: a rectangle of 3 x 1.5 m in the plane of the lamp, seen only from its front. Brightness = cosine between the axis of the lamp and the line to the camera; below 0.001 it is not drawn. It is drawn twice, with the picture
   turned by the same angle in opposite directions; the angle depends on where the lamp is seen, so the rays move as the car passes.
 
 The materials do not depend on `FlareAlphaScale`.
@@ -133,12 +125,12 @@ So a speed counts repeats per 65.536 s, and at the end of this time the water ju
 
 ## Animals
 
-[stage_animals.cpp](../../src/stage_animals.cpp). Only in rallies, time trials and their replays, not in arcade or network games, only if the wildlife option is on and the stage has an `.apf` file. One animal at a time.
+[stage_animals.cpp](../../src/stage_animals.cpp). Everywhere except in arcade and network games, also in replays, and only if the wildlife option is on and the stage has an `.apf` file. One animal at a time.
 
 **Appearing** (`Stage::UpdateAnimal`, once per frame after the start). Among the paths not used yet, it takes the one whose start is nearest to the player's car and between `AnimalActivateDistance - AnimalScareDistance` and
-`AnimalActivateDistance` away (horizontal). This path is then used up for the race, whether an animal comes or not: it comes if `rand() & 0x3ff` is at most `AnimalPropability * 1023`.
+`AnimalActivateDistance` away (horizontal). This path is then used up for the race, whether an animal comes or not: it comes if `rand() & 0x3ff` is at most `round(AnimalPropability * 1023)`.
 
-**Walking.** In a straight line from the start to the end of the path, then it disappears. `d` is the distance to the player's car, `S` = `AnimalScareDistance`:
+**Walking.** In a straight line from the start to the end of the path, then it disappears. `d` is the distance to the player's car (in space, not only horizontal), `S` = `AnimalScareDistance`:
 
 | `d` | Speed |
 |---|---|
@@ -146,27 +138,24 @@ So a speed counts repeats per 65.536 s, and at the end of this time the water ju
 | S to 2 S | linear between |
 | from 2 S | `AnimalSpeed.x` |
 
-The phase of the animation grows by `AnimalAnimationSpeed * speed / AnimalSpeed.x` per second. The ground is probed under its front and its back end, from 10 m above to 10 m below; it gets the slope and the middle height of the two points.
+The phase of the animation grows by `AnimalAnimationSpeed * speed / AnimalSpeed.x` per second. The ground is probed with a sphere of 0.1 m under its front and its back end, from 10 m above to 10 m below; it gets the slope and the middle height of the two points.
 If one probe finds nothing it stays at the height of the path.
 
-Cars do not collide with it: no code of the collision asks for it. The co-driver may shout when it is within 80 m (`Car::UpdateSounds`, [car_sounds.cpp](../../src/car_sounds.cpp)).
+Cars do not collide with it: no code of the collision asks for it. The co-driver may shout: [sound.md](sound.md#co-driver).
 
-A recording notes the path and the time of each animal; a replay uses this list instead of the search and of `rand()`.
+A recording notes the path and the time of each animal, in a list of 64 places that is not checked; a replay uses this list instead of the search and of `rand()`.
 
 ## Signs and posts
 
 Motion: [race-rules.md](race-rules.md#loose-signs-and-posts). They are not in the grid: each picture and each step handles all of them.
 
-## Sounds of the stage
-
-`Stage::LoadSounds`, `UpdateAmbient` ([stage_sounds.cpp](../../src/stage_sounds.cpp)). `data/stage<N>.snd` names one looping background sound and up to eight random ones. A random sound waits a time between its two `Delay` values (s), then plays
-with a volume between its two `Volume` values. Its first wait is a random part of the longer delay. The sound points of `.spf` play all the time in a loop.
+The sounds of a stage: [sound.md](sound.md#stage).
 
 ## Collision mesh and asking for the ground
 
 **Building.** Each block and object of the collision file becomes a `ColModel` ([col_model.cpp](../../src/col_model.cpp)). Triangles of the surfaces 17 to 19 (S2 to S4) and with two equal corners are left out. A triangle whose corners lie on
 a line gets the surface 19 and the normal (0, 1, 0). Models with 16 or more triangles get a tree of boxes ([bounds_tree.cpp](../../src/bounds_tree.cpp)): each box is cut in the middle of its longest side,
-a triangle goes by its largest coordinate on that axis. If a side would get fewer than two triangles the next axis is tried. Boxes with fewer than 5 triangles are not cut.
+a triangle goes by its **smallest** coordinate on that axis. If a side would get fewer than two triangles the next axis is tried (y after x, z after y, x after z), until all three have been. Boxes with fewer than 5 triangles are not cut. If the whole model cannot be cut it has no tree.
 
 **Asking** takes two steps. A `TriCollector` ([tri_collector.cpp](../../src/tri_collector.cpp)) holds a box, a sphere and a limit for the surface number.
 
@@ -189,7 +178,7 @@ a triangle goes by its largest coordinate on that axis. If a side would get fewe
 | `Cast(r, start, way)` | moves a sphere of radius r along the way: the part of the way, 0 to 1, at the first touch, 1 if none; also point and normal. Only triangles that face against the way. A way of length 0 becomes `Closest` |
 | `Closest(r, point)` | 0 if any triangle is within r, else 1. It stops at the **first** one found, which need not be the nearest |
 | `Contact(r, point)` | number of triangles within r whose front side the point is on; the direction is the sum of the ways from them to the point; point, normal and **surface are those of the first one** |
-| `ContactList` | the same for the triangles that the last `Cast` kept |
+| `ContactList` | the same for the triangles that the last `Cast` or `Closest` kept |
 
 As the lists of the cells reach only 15 m beyond the cell, a query with a larger sphere can miss models (inferred); the rain asks with 20 m.
 

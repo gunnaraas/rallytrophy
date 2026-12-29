@@ -16,7 +16,7 @@ The graphics options are in `DetailOptions` ([rallytrophy.h](../../include/rally
 
 So only the local car can have effects level 2: sparks, spray and dirt belong to it alone, apart from the exception under [Dirt](#dirt-on-the-car).
 
-The overall detail level 0 to 4 sets the effects option to 0, 0, 1, 2, 2 (`g_effectDetailByLevel`, [winmain.cpp](../../src/winmain.cpp)). Level 0 has no particles, 1 has exhaust, dust and tyre smoke, 2 has sparks and spray too.
+The effects option is 0, 1 or 2. Level 0 has no particles, 1 has exhaust, dust and tyre smoke, 2 has sparks and spray too. Without valid saved options the program chooses it from the graphics card ([main-loop.md](main-loop.md#start)).
 
 The detail row is one of the five of `g_carDetailLevels` ([car.cpp](../../src/car.cpp)):
 
@@ -27,6 +27,8 @@ The detail row is one of the five of `g_carDetailLevels` ([car.cpp](../../src/ca
 | 2 | 1 | no | yes | no | yes | 128 |
 | 3 | 1 | no | no | yes | yes | 256 |
 | 4 | 2 | no | no | yes | no | 256 |
+
+A car that is not the local one never gets a texture detail above 1. The detailed interior is loaded for the local car in every row.
 
 ## Particles
 
@@ -43,7 +45,7 @@ In exhaust, tyre smoke and spray `gravity` is not gravity but the growth of the 
 - The surface under the wheel decides: `Effect1` of the stage file, 1 to 12, is dust kind 0 to 11. `Effect2`, 1 to 5, is smoke kind 0 to 4; the value 1 makes spray as well. 0 is nothing.
 - Once per frame `Car::EndFrame` moves everything by the time of the frame: spray, smoke, dust, sparks, exhaust. A new particle therefore starts with the position moved **back** by the time from
   the start of the frame to its step, and with the rest of the frame as its age. So the distance between particles does not depend on the frame rate.
-- `effectsSuspended` stops both. It is set while a network car is brought up to date from a received sample (`Player::ApplyReceivedSamples`).
+- `effectsSuspended` stops both, and with them dirt, tyre marks and the damage by contacts. It is set while a network car is brought up to date from a received sample (`Player::ApplyReceivedSamples`).
 - `Car::PlaceAt` removes all particles of the car.
 - The cockpit view hides those of the own car ([cameras.md](cameras.md)).
 
@@ -81,8 +83,17 @@ below their upper ends give a higher chance than one that has reached it.
 | 10 | D | 0.9 | 1 | 0.2 | -15 | up to 512 either way |
 | 11 | E | 0.5 | 3 | 0.2 | -10 | up to 128 either way |
 
-They start at the bottom of the tyre with `v * (0.7 + 0.25 r) + p`, in group B with `0.9 * (v + p)`. They are thrown backwards by a share of `lon` and sideways by a share of `lat`, plus an upward part (2.5 m/s in group A, 1 in B, 3 in C and E, 2 in D)
-and a random part. In groups C, D and E the sideways throw goes only outward: wheels 1 and 2 to one side, the others to the other; `min(speed / 35, 1)` adds to the height.
+They start at the bottom of the tyre with `v * (0.7 + 0.25 r) + p`, in group B with `0.9 * (v + p)`; in group D the vertical part of this is multiplied by 0.2. To that comes, with `q = min(speed / 35, 1)` and a new `r` in each place (m/s):
+
+| Group | Along `-F` | Along `R` | Upwards | Random, each axis |
+|---|---|---|---|---|
+| A | `0.2 * lon * r` | `0.3 * lat * r` | 2.5 | up to 0.75 either way |
+| B | `0.1 * lon` | `0.1 * lat` | 1 | x 0.75, z 0.5 either way; y 0 to 1.5 |
+| C | `0.15 * lon * r` | `0.15 * lat * r`, outward only | `3 + (0.2 * abs(lat) + 4 q) * r` | up to 0.25 either way |
+| D | `0.1 * lon + 0.15 * lon * r` | `0.15 * lat * r`, outward only | `2 + (0.05 * abs(lat) + 1.5 q) * r` | up to 0.4 either way |
+| E | `0.15 * lon * r` | `0.2 * lat * r`, outward only, and `q` outward | `3 + (0.2 * abs(lat) + 4 q) * r` | up to 0.25 either way |
+
+"Outward only": wheels 1 and 2 take `lat` only if it is positive, wheels 0 and 3 only if it is negative.
 Dust disappears at the end of its life without fading.
 
 ### Tyre smoke and dust clouds
@@ -121,10 +132,10 @@ Peak alpha `0.1 + 0.15 * level`, reached at 0.2 of the life, then linearly to 0.
 `CarSparks` ([car_debris.cpp](../../src/car_debris.cpp)), only at effects level 2. The collision notes the contact with the most friction work since the last 0.02 s step, among those on a surface with `Sparks` that slide faster than 3 m/s
 ([car-physics.md](car-physics.md#collision-with-the-stage)).
 
-- A new contact makes two sparks and sets `budget` to 0.1. Each following step without one makes two more and takes 0.02 from the budget, until it is used up.
+- A new contact makes two sparks and sets `budget` to 0.1. Each following step without one takes 0.02 from the budget and makes up to two more, until it is used up; the last step may make only one.
 - Velocity: `cos(t) * 2.5 r` m/s along the contact normal and `1.8 * sin(t)` m/s across it in a random direction, `t` random from 0 to 45°; then 1 m/s upwards. As `r` can be near 0, the angle to the normal can be larger than 45°.
 - Life 1, size 0.015, gravity -6.81 (a constant of its own, not that of the physics), alpha `1 - age / life`.
-- A spark is drawn as a streak: the way it moves on the screen in 0.03 s, seen from the moving camera. The far end has half the alpha.
+- A spark is drawn as a streak: the way it moves on the screen in 0.03 s, seen from the moving camera. The end it comes from has half the alpha.
 
 ## Tyre marks
 
@@ -132,7 +143,7 @@ Peak alpha `0.1 + 0.15 * level`, reached at 0.2 of the life, then linearly to 0.
 
 - A mark needs a wheel on the ground, a surface whose `Skidmark` is not 0, and `combinedSlip >= 2.5` (from `Wheel::UpdateForces`).
 - `alpha = min(1, (combinedSlip - 2.5) * 0.1)`. The mark is as wide as the tyre. It lies `tireRadius - 0.015` below the centre of the wheel along the contact normal.
-- The current piece grows with the wheel. When it is longer than 0.5 m, or the kind changes, a new one begins that continues it. A finished mark of at most 0.05 m is dropped.
+- The current piece grows with the wheel. When it is longer than 0.5 m, or the kind changes, a new one begins that continues it. When a mark ends, its last piece is dropped if it is at most 0.05 m long; the pieces before it stay.
 - **Limit**: a ring of 128 pieces per wheel at effects level 2, 64 at level 1; the oldest is overwritten. Marks do not fade with time. At level 0 the ring still runs, with 32 pieces, but nothing is drawn.
 - Picture: `SkidMark1.tga` of the track, coloured with `SkidMarkColor`. `Skidmark` 1 to 4 chooses the column of the texture; along the mark it repeats every 0.5 m.
 - `Car::ResetState` clears them.
@@ -147,17 +158,17 @@ amount[k] += w;  the three others -= w      (never below 0; if the sum is above 
 ```
 
 `Car::UpdateVisuals` ([car_animation.cpp](../../src/car_animation.cpp)) mixes the four `SplashColor` by these amounts into the factor colour of the paint, which carries `dirt.tga` as a further texture (effect files `Dirt*`).
-This needs effects level 2, or, for another car, detail row 4 with the effects option at 2. `Car::ClearDirt` cleans the car at the start.
+This needs effects level 2, or, for any car that is not the local one, detail row 4 with the effects option at 2. `Car::ResetState` and `Car::ClearDirt` (start of a race and of a replay) clean the car.
 
 ## Rain and snow
 
 `WeatherEffect` of the stage file: 1 makes `RainEffect` with 1024 drops and 512 splashes, 2 makes `SnowFall` with 4096 flakes. Both are drawn once per frame and do nothing if the effects option is 0.
-The mirror does not show them.
+The mirror shows them too: `Car::DrawMirror` calls `Stage::UpdateWeather` again with a time step of 0, so nothing falls twice.
 
 **Rain** ([rain_effect.cpp](../../src/rain_effect.cpp)). The drops fill a cube of 40 m around the camera; one that leaves it on one side comes back on the other. They fall at 30 m/s.
 Each is a strip 0.03 m wide and as long as its way relative to the camera in 0.05 s, so the rain slants when the camera moves. Only drops more than 1 m in front of the camera are drawn.
 
-A splash counts down 255 ms. Then it moves to a random place on a random collision triangle within 20 m of the camera (surfaces 0 to 14), 0.02 m above it. Half its edge grows from 0.025 to 0.085 while its alpha falls from 1 to 0.
+A splash counts down 255 ms. Then it moves to a random place on a random collision triangle, 0.02 m above it. The triangles are those of the surfaces 0 to 14 that reach into the box of 40 m around the camera; on a large one the place can be farther away than that. Half its edge grows from 0.025 to 0.085 while its alpha falls from 1 to 0.
 The triangle is chosen without regard to its area, so small triangles get more splashes for their size.
 
 **Snow** ([snow_fall.cpp](../../src/snow_fall.cpp)). With the effects option at 2 the box is 30 x 25 x 30 m; else 15 x 12.5 x 15 m with 512 flakes. Each flake falls at 0.7 to 2.2 m/s and
@@ -181,12 +192,12 @@ a = f ^ exponent * scale + bias        limited to 1; nothing at 0.001 or less
 ```
 
 `scale` is `FlareAlphaScale` of the stage; exponent, bias and size come from the car's file. The glow is a square of half edge `size` in the plane of the lamp, added to the picture with the grey value `a`. It does not turn to the camera,
-and objects in front of it are the only thing that hides it. The lit glass is a copy of the lamp's mesh pushed out by 0.008 m.
+and objects in front of it are the only thing that hides it. The lit glass is a copy of the lamp's mesh pushed out by 0.008 m; it exists only for the materials `#E1 rearlight_left`, `#E1 rearlight_right`, `#E1 headlight_left` and `#E1 headlight_right`.
 
 One spot light per car lights the scene: colour (1, 1, 0.85), range 150 m, cone angles `theta` 0.0873 and `phi` 1.0472 (5° and 60°; Direct3D counts the whole cone, so 30° to each side (API)), strength `DriveLightIntensity`. `DriveLightColor` of the car's file is set and at once overwritten.
 Cars in detail row 0 other than the local one have none.
 
-The light is off if all front lamps are broken, but only at expert level outside network, arcade and time trial; and in a network game if the host has switched it off (`HasDriveLights`).
+The light is on only in the stages that a fixed table in the program marks (`g_stageDriveLights`, `RaceMode::HasDriveLights`), in every mode; no option changes this. In those it goes off if all front lamps are broken, but only at expert level outside network, arcade and time trial.
 
 ## What is hidden from inside, outside and on transparent cars
 
@@ -194,20 +205,20 @@ The light is off if all front lamps are broken, but only at expert level outside
 
 | View | Shown | Hidden |
 |---|---|---|
-| Cockpit | detailed interior and steering wheel, arms, needles, drops on the window | the five emitters, wheels, trunk lid, bodies and heads of driver and co-driver |
-| Outside | simple interior and steering wheel, driver and co-driver, if the detail row has an interior | needles, drops on the window |
-| Transparent car | body with wheels, hood and trunk lid | lamps, glow, shadow, driver, interior; the drive light of a player of kind 2 |
+| Cockpit | detailed interior and steering wheel, arms, needles, hood, drops on the window | the five emitters, wheels, trunk lid, bodies and heads of driver and co-driver |
+| Outside | simple interior and steering wheel, driver, co-driver and arms, if the detail row has an interior; hood and trunk lid | needles, drops on the window |
+| Transparent car | body with wheels, hood and trunk lid | lamps, glow, shadow, driver, co-driver, arms, interior, steering wheel, needles; the drive light of a player of kind 2 |
 
 ## Shadow of the car
 
 `ParallelShadow` ([parallel_shadow.cpp](../../src/parallel_shadow.cpp)); the general idea is in [render-device.md](render-device.md#shadow-and-reflection). A car has it if its effects level is not 0 (so a ghost car has none)
 and the effect file `Shadow` works.
 
-- The picture is made in `Car::DrawCar`, before the scene; it is put on the road in `Car::RenderShadow`, after the first flush.
+- The picture is made in `Car::DrawCar`, before the scene; it is put on the road in `Car::RenderShadow`, after the stage and the cars (`DrawContext::DrawViews`) and before the name tags.
 - Light: the first one of the frame's list, normally the sun. Casters: the body, or its simple version by the detail row, and four simple tyres.
 - Receivers: the triangles of opaque stage meshes that face the light and lie within the reach of the shadow. Other cars receive none.
-- The picture is multiplied by the shadow (blending 1/3). The vertices of the receiver carry `0.9 a / (c + a) - 0.9 a` for each colour, and 0 where `c > 1 - a`; `c` is the vertex colour of the road, `a` is `AmbientColor`.
-  This is the factor in the full shadow, so ground that is already dark is darkened less (inferred).
+- What is on the screen is multiplied by the shadow (blending 1/3). For each colour, with `c` the vertex colour of the road and `a` = `AmbientColor`: the shadow picture holds `0.9 a` in the shadow and 1 outside, and the vertices of the
+  receiver carry `0.9 a / (c + a) - 0.9 a`, or 0 where `c > 1 - a`. The two are **added** (`colorOp` 7). So the factor in the full shadow is `0.9 a / (c + a)`, or `0.9 a` on bright ground: ground that is already dark is darkened less.
 - The mesh for the road has room for 1024 vertices and 3072 indices. **The program does not check this.**
 
 **Brightness of the car.** The stage does not shade the car, the ground does: `Car::SunFactor` ([car_sun_factor.cpp](../../src/car_sun_factor.cpp)) takes the green vertex colour of the nearest triangle below the middle of the car, 1 if there is none.
@@ -221,14 +232,14 @@ and the effect file `Shadow` works.
 | 1 | a fixed picture, `CarBodyEnv<N>.tga` of the stage. [shadow_updater.cpp](../../src/shadow_updater.cpp) works out its texture coordinates from the camera and the normals. Despite its name it has nothing to do with the shadow |
 | 2 | a cube map of what is around the car, [car_environment_map.cpp](../../src/car_environment_map.cpp) |
 
-The cube map is taken from the middle of the body, field of view 90°, near 0.5, far 50, without fog. It shows sky and stage, no cars. Only for cars in view or seen from the car of the player.
+How the cube map is made is in [render-device.md](render-device.md#shadow-and-reflection). It has no fog. Only cars in view, or in the mirror of the player, renew theirs.
 
 ## Sky and sun
 
 `Stage::RenderSky` ([stage.cpp](../../src/stage.cpp)) draws the sky model first in the frame, centred on the camera, with a far plane of 3000 and without writing depth. Then the sun: `Sky::Render` ([sky.cpp](../../src/sky.cpp)) puts the
 `GlowMap` picture in the direction of the object `sun` of the sky model. Only stages with `LensFlare` have it.
 
-At the end of the frame `Sky::Update` draws the lens flare, up to 16 rings:
+At the end of the frame `Sky::Update` draws the lens flare. There is room for 16 rings (not checked by the program):
 
 - Visibility is 1 minus what covers a ray of 150 m toward the sun. Leaves count by the alpha of their texture (`TraceRay`, [trace_ray.cpp](../../src/trace_ray.cpp)). The flare appears at once and fades out over at least 1/8 s.
 - Only the first two rings are drawn unless effects **and** reflections are both on.

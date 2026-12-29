@@ -20,12 +20,12 @@ come from the [menu layouts](../formats/config-keys.md#menu-layouts); clicks and
 | 6 quit | asks first | |
 
 - `data/options.cfg` is saved before 0, 1 and 4. After them the loaded car models and textures are thrown away.
-- The front end is taken down before each stage and built again after it (`Game::ReleaseFrontEnd`, `Game::BuildFrontEnd`). Behind the menus runs one of the films `menu1.bik` to `menu11.bik`, chosen by chance each time.
+- The front end is taken down before each stage and built again after it (`Game::ReleaseFrontEnd`, `Game::BuildFrontEnd`). One of the films `menu1.bik` to `menu11.bik` is chosen by chance each time. It is seen behind the main menu, the mode screen and the main options screen; the other screens lay a still picture over it (`Game::DrawVideo(0)`), and the service has pictures of its own.
 - `Game::RunDemo` plays demo races from a file that is not shipped. Its switch `g_startDemo` is only ever set to 0, so it cannot be reached.
 
 ## How a screen runs
 
-All screens derive from `MenuScreen` ([menu_screen.h](../../include/menu_screen.h), [menu_screen.cpp](../../src/menu_screen.cpp)). `Setup` loads texts and rectangles, once, until `Release`. `Run` (in some screens `Open`) calls `Frame`, and `Frame` has its **own loop**. It returns when the screen is closed:
+All screens derive from `MenuScreen` ([menu_screen.h](../../include/menu_screen.h), [menu_screen.cpp](../../src/menu_screen.cpp)). `Setup` loads texts and rectangles, once, until `Release`; settings, names, lobby and service work out their rectangles again in each `Frame`. `Run` (in some screens `Open`) calls `Frame`, and `Frame` has its **own loop**. It returns when the screen is closed:
 the number of the chosen entry, or -1 for "back". There is no list of open screens: a screen that opens another one simply calls it and goes on when it returns.
 
 One pass of such a loop:
@@ -33,7 +33,7 @@ One pass of such a loop:
 1. `PumpMessages` handles the Windows messages. While the window is not active it waits there.
 2. In screens that can be used in a network game: `NetRace::ServiceNetwork`.
 3. `Game::Update`: music and click volume.
-4. First pass only: old key presses are forgotten and the entry under the mouse is selected.
+4. First pass only: old key presses are forgotten and in most screens the entry under the mouse is selected (mode screen: only the first three).
 5. Keys and mouse, then drawing, then all "pressed" flags are cleared.
 
 The order of 2 and 3 differs from screen to screen.
@@ -51,9 +51,9 @@ The loop has no timer of its own; its speed is that of `Present`.
 | mouse over an entry | selects it |
 
 - Up and Down also move the mouse pointer to the middle of the new entry. So the mouse and the keys never disagree.
-- In the main menu and the main options screen a click anywhere chooses the selected entry. Most other screens test the place of the click.
+- In the main menu and the main options screen a click anywhere chooses the selected entry; so it does for "continue" and "back" in the car and track selection, for "back" on the pages of the options, and for "configure". Elsewhere the place of the click is tested.
 - Values stop at their ends with the "limit" sound (`MenuScreen::AdjustValue`, `MenuScreen::AdjustVolume`).
-- When the window is told to quit, every screen returns -1, and so the whole front end ends.
+- When the window is told to quit, the screens return -1, the main menu 6 (quit), the questions below "no", the lobby 1 or 2 while the player is joined. So the whole front end ends.
 
 **Repeat:** the game has no repeat timer. `KeyboardHookProc` in [input.cpp](../../src/input.cpp) sets the "pressed" flag of a key at every key-down message, also at the repeated ones of Windows (`SetKeyRepeatEnabled(1)` in winmain.cpp). A held key
 therefore repeats with the delay and rate set in Windows (API). Mouse buttons do not repeat.
@@ -64,12 +64,13 @@ therefore repeats with the delay and rate set in Windows (API). Mouse buttons do
 
 | Function | Use |
 |---|---|
-| `Game::ConfirmExit` | leaving the game, the service or the lobby; own loop, draws the screen below |
+| `Game::ConfirmExit` | leaving the game (also Esc in the main menu), the service or the lobby; own loop, draws the screen below |
 | `Game::RunConfirmDialog` | overwriting a saved game; own loop |
 | `Game::ConfirmDialog` | quitting in the menus of a race; called once per frame |
 | `Game::FrameConfirmDialog` | overwriting a replay; called once per frame |
 
-"No" is preselected. Left is yes, Right is no, Return or a click takes the selected answer, Esc means no.
+The first two start with "no" selected. The other two share `Game::dialogChoice`, which is "no" at the start of the program and after Esc, but otherwise keeps the last answer: after a "yes" the next question starts with "yes".
+Left or the mouse on it selects yes, Right or the mouse on it no. Return or a click anywhere takes the selected answer, Esc means no.
 
 ## Fonts and text
 
@@ -77,15 +78,15 @@ therefore repeats with the delay and rate set in Windows (API). Mouse buttons do
 
 | Member of `Game` | Font | Used for |
 |---|---|---|
-| `bigText` | CounterFont | in-game menus |
-| `rankText` | mpFont16 | small print |
+| `bigText` | CounterFont | race time, distance and lap; entries of the in-game menu |
+| `rankText` | mpFont16 | small print: details of the service, slots, records |
 | `text20` | mpfont20 | large text over the country film |
-| `smallText` | mpFont32 | menu entries; titles at double size |
+| `smallText` | mpFont32 | menu entries; titles at double size, the name of the rally in the service at three times |
 | `text` | mpfont32ariel | race display and results |
 
 - All places are given for a screen of 1024 x 768 and multiplied by `g_screenScale` (width / 1024, height / 768). At other shapes of the screen the texts are stretched.
 - `Print` turns the text into wide characters and draws one square per character. Space and line end are not drawn. A character that the font lacks is drawn as entry 5 of the font's character table.
-- `PrintWrapped` breaks lines at spaces.
+- `PrintWrapped` breaks lines at spaces and line ends; a word that is too long is cut. For the breaks it measures a character that the font lacks as entry 0, not 5.
 - Colours are in `TextColors`: one each for the selected entry, other entries, unavailable entries and titles.
 
 ## Main screens
@@ -104,11 +105,11 @@ therefore repeats with the delay and rate set in Windows (API). Mouse buttons do
 | Service, [service_menu.cpp](../../src/service_menu.cpp) | stage data, setup, repair, save, continue, quit |
 
 - **Level:** the third level is offered only when it is unlocked, separately for career and arcade.
-- **Names:** Return starts and ends typing. At most 16 characters; one more replaces the last. Esc brings the old name back. An empty name is refused on Return, but not when typing is ended with Up, Down or a click on "continue". The cheats are typed here ([career.md](career.md)).
+- **Names:** Return starts and ends typing. The first typing in a line after the screen was opened empties it. At most 16 characters; one more replaces the last. Esc brings the old name back. An empty name is refused on Return, but not when typing is ended with Up, Down or a click on "continue". The cheats are typed here ([career.md](career.md#cheats)); they are looked for only when typing ends with Return.
 - **Cars:** which ones are offered is in [career.md](career.md#awards-game-over-and-unlocking). A locked car with an odd model number is shown but cannot be taken.
 - **Records:** in rally mode the first three lists are the whole rally, one per level; the stages follow.
 - **Load, save, replays:** with the keys the slots are reached only by Return on the first entry; Up and Down stay within the two entries or within the slots. Esc jumps from a slot to "back", and leaves from there. Load and save show rally, stage and players of the slot. A name has at most 22 characters. Writing over a used slot asks first.
-- **Service:** entries that make no sense are hidden: setup and repair in arcade, repair in single stage, time trial and network games without damage, save outside championships and in network games. The rows are chosen in up to three levels: page, row, value. Esc goes one level up;
+- **Service:** entries that make no sense are hidden: setup and repair in arcade (not in a network game), repair in single stage, time trial and network games without damage, save outside championships and in network games. The rows are chosen in up to three levels: page, row, value. Esc goes one level up;
   on the top level it asks whether to quit. Costs and times: [career.md](career.md#service).
 
 ## Options
@@ -135,7 +136,7 @@ therefore repeats with the delay and rate set in Windows (API). Mouse buttons do
 | | cars | novice, intermediate, expert, all |
 | | kick-out time | off, 0.5 to 3.0 s in steps of 0.5 |
 
-The graphics settings take effect when the page is left (`ApplyDetailSettings`). In a network game the host sends the multiplayer settings when he leaves that page.
+The graphics settings take effect when the page is left (`ApplyDetailSettings`). The multiplayer settings in a network game: [network.md](network.md#settings).
 
 ## From the menu to the race
 
@@ -184,8 +185,8 @@ engine, effects, speech and race music.
 
 | What | Where |
 |---|---|
+| The areas of two entries reach far below the screen | [quirks.md](quirks.md#race-and-career) |
 | In arcade the area of the hidden entry "time trial" still takes a click; it chooses the selected entry | `GameModeMenu::Frame` |
 | Clicking a slot while a name is typed saves into the clicked slot, not the selected one, and the question about overwriting looks at the selected slot. The typed name is not handed to the saved game in this way, only with Return | `SlotMenu::Frame` |
-| The areas of "back" on the network page and of "quit" in the service reach far below the screen: a product where a sum was probably meant (inferred) | `NetworkOptionsMenu::BuildRects`, `ServiceMenu::BuildRects` |
 | Typing that was started with a click does not remember the old name. Esc, or Return on an empty name, then brings back the name remembered last with Return, which can be that of another line | `PlayerNameMenu::Run` |
 | Names and flags are kept even if the name screen is left with "back" | `PlayerNameMenu::Run` |

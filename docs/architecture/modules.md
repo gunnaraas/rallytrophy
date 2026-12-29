@@ -201,7 +201,7 @@ Called by: the race modes, the car, the cameras, `RainEffect`.
 
 ## Effects, sky and weather
 
-The particle effects are scene nodes: the scene tree draws them through the virtual `Draw`. All take their particles from `ParticlePool`. See [car-effects.md](../analysis/car-effects.md).
+The particle effects are scene nodes: the scene tree draws them through the virtual `Draw`. All take their particles from `ParticlePool`. See [effects.md](../behaviour/effects.md).
 
 Calls: `Sprite`, `Texture`, `MeshChunk`, `SceneNode`, `ViewFrustum`; `Sky` calls `TraceRay`; `RainEffect` calls `Stage::CollectInSphere`.
 Called by: the car (particles, skid marks, shadow, drops on the windows), the stage (sky, weather, street lamps, water, scrolling textures).
@@ -314,7 +314,7 @@ Called by: the collision group, the car, the effects, the scene.
 
 ### Scene and drawing
 
-`DrawContext` collects the visible nodes, their virtual `Draw` puts mesh chunks into the `DrawQueue`, and the queue hands them to the `RenderDevice`. See [scene-object.md](../analysis/scene-object.md) and [view-object.md](../analysis/view-object.md).
+`DrawContext` collects the visible nodes, their virtual `Draw` puts mesh chunks into the `DrawQueue`, and the queue hands them to the `RenderDevice`. See [scene-object.md](../analysis/scene-object.md).
 
 | Unit | File | Classes | What it holds |
 |---:|---|---|---|

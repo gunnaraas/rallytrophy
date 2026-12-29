@@ -69,7 +69,7 @@ What the program does that its authors hardly meant, or that a reader does not e
 | Sorting by total time adds up as many stages as the left player has, for both players | [race_mode.cpp](../../src/race_mode.cpp) `CompareByTotal` |
 | Lap times on the screen assume 10 splits per lap | [race_mode.cpp](../../src/race_mode.cpp) |
 | Saving in the service menu stores the car as it was before this visit; repairs and setup of the visit are not in the file | [game.cpp](../../src/game.cpp) `StartRace`, [save_game.cpp](../../src/save_game.cpp) |
-| The click area of "back" in the service menu and in the network options reaches below the bottom of the screen: its lower edge is `42 * 607`, probably meant as a sum (inferred) | [service_menu.cpp](../../src/service_menu.cpp), [network_options_menu.cpp](../../src/network_options_menu.cpp) `BuildRects` |
+| The click area of "quit" in the service menu and of "back" in the network options reaches below the bottom of the screen: its lower edge is `42 * 607`, probably meant as a sum (inferred) | [service_menu.cpp](../../src/service_menu.cpp), [network_options_menu.cpp](../../src/network_options_menu.cpp) `BuildRects` |
 
 ## Drawing and models
 
@@ -88,6 +88,7 @@ What the program does that its authors hardly meant, or that a reader does not e
 | Cars without a separate trunk: the trunk's matrix for the rain drops is written into that of the hood | [car_rain.cpp](../../src/car_rain.cpp) `Render` |
 | Water jumps every 65.536 s unless its speed is a whole number | [stage.md](stage.md#water) |
 | The row of pace note signs shifts while one fades out, then jumps | [hud.md](hud.md#pace-notes) |
+| The mean light for the shadow of a car counts green twice and leaves out blue: `(2 g + r) / 3`. It only reaches the alpha of the colour of the caster, which the blending does not use, so nothing is seen of it (inferred) | [parallel_shadow.cpp](../../src/parallel_shadow.cpp) `BuildColourLuts` |
 | A video of 320 x 240 is decoded but never shown | [bink_video.cpp](../../src/bink_video.cpp) `Update` |
 
 ## Sound and input

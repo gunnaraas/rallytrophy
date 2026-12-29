@@ -38,7 +38,7 @@ A new player is refused if the data he sends are shorter than 4 bytes, his conne
 | 2 | lobby | the races; back to the car; leaving ends the game |
 
 Rally, stage, arcade and mode then come from the entry of `g_rallyTable`. Laps: 3 in arcade, otherwise 1. The rest is as in a career: a service before every two stages, then the stages. A championship runs through all rallies.
-Any result of a race other than "finished" ends the network game for this player.
+Any result of a race other than "finished", and quitting the service, ends the network game for this player.
 
 ### Lobby
 
@@ -65,7 +65,7 @@ Each player sends his state to the host only (`NetRace::SendState`). The host st
 | 4 | loading; the progress in percent is shown to the others |
 | 5 | loaded, waiting at the start |
 
-The host can start a race when all active players have state 5 (`NetRace::AllFinished`; the name misleads). There is no time limit for this wait.
+When all active players have state 5 (`NetRace::AllFinished`; the name misleads), the host is asked to press Return; only then the start times are sent (`RaceMode::WaitingScreen`). There is no time limit for this wait.
 
 ## Settings
 
@@ -76,28 +76,31 @@ A receiver writes them into its own options, so they stay there after the game.
 
 | What | From, to | When | Guaranteed (API) |
 |---|---|---|---|
-| state and controls of the car | everyone to all | more than 100 ms after the last | no; given up after 200 ms |
-| wear and damage, clock value | everyone to all, with the above | more than 1000 ms after the last | no |
-| split time and top speed | everyone to all | at each split | yes |
-| setup, body repaired | everyone to all | after the service | yes |
-| loading progress | everyone to all | more than 150 ms after the last | no; given up after 150 ms |
+| state and controls of the car | everyone to the others | more than 100 ms after the last | no; given up after 200 ms |
+| wear and damage, clock value | everyone to the others, with the above | more than 1000 ms after the last | no |
+| split time and top speed | everyone to the others | at each split | yes |
+| setup, body repaired | everyone to the others | after the service | yes |
+| loading progress | everyone to the others | more than 150 ms after the last | no; given up after 150 ms |
 | list of players, list of states | host to the others | after a change | yes |
 | clock correction | host to one player | at most every 2000 ms | no |
-| start times | host to all | once per race | yes |
+| start times | host to all, himself included | once per race | yes |
+| grid | host to all, himself included | when the lobby closes, then once for each further stage | yes |
+| own state; name, car, gearbox, flag | everyone to the host | after a change | yes |
+| settings | host to all, himself included | see [above](#settings) | yes |
 
 "Guaranteed" is read from the send flags (8 = guaranteed in DirectPlay 8).
 
 - **Threads:** messages are handled on the threads of DirectPlay (API) under the locks of `NetRace` and `Player`. Only car states wait in a list for the game loop.
 - **List of car states:** 32 places (`Player::QueueSample`). When it is full, a new sample replaces the oldest one that is older than itself; without such a sample it is dropped.
 - **Damage:** a message that is not newer than the last one is ignored, except for its clock value. States need no order: `Player::ApplyReceivedSamples` picks the newest one that is not in the future.
-- **Controls between samples:** `Player::InterpolateInput` interpolates throttle, brake, handbrake, clutch and steering between the samples before and after the moment. Without a later sample it goes on in a straight line from the last two; the steering
+- **Controls between samples:** `Player::InterpolateInput` interpolates throttle, brake, handbrake, clutch and steering between the samples before and after the moment. With fewer than two samples nothing changes. Without a later sample it goes on in a straight line from the last two; the steering
   then uses the turning rate in the sample. All values are limited to their range.
-- **Setup:** it is applied to the other player's car with the next car states, and snapshots 0 and 2 of that car are renewed.
+- **Setup:** it is applied to the other player's car at the next `Player::ApplyReceivedSamples`, that is, in the next frame of a race, and snapshots 0 and 2 of that car are renewed.
 
 ### Clock
 
 Every computer runs its own race clock; the start messages make them begin together. Each keeps, for every other player, the mean of the last 8 values "own time minus newest sample time", which contains the delay of the line.
-Once a second a player reports the value it measured for the host, less its own mean frame time. The host corrects a player only if the two sides see a difference of opposite sign, that is, if the clocks really differ
+Once a second a player reports the value it measured for the host; its own mean frame time is taken off the size of the value, not below 0. The host corrects a player only if the two sides see a difference of opposite sign, that is, if the clocks really differ
 and it is not just the line (inferred). He sends half the difference; limits and use are in [main-loop.md](main-loop.md#network-races).
 
 ## Who decides what
@@ -122,7 +125,7 @@ and it is not just the line (inferred). He sends half the difference; limits and
 | the host leaves the lobby | the session is ended for all (`NetSession::Close`). The lobby shows that there is no connection and stays open until the player leaves |
 | the host leaves after the lobby was closed | the session is not ended; DirectPlay chooses a new host (API). `NetRace::SetHost` gives him the duties, and "name: is host" appears |
 | the own connection is lost | the race ends for the player as after a finish: 3500 ms later the results come |
-| a player's samples are too old | the host removes him, if a kick-out time is set |
+| a player's samples are too old | the host removes him, if a kick-out time is set and the race time is above 1000 ms |
 | the product-key check rejects a player | the host disconnects him; if it is the host himself, he closes the session |
 
 - **Removal for old samples** (`NetRace::QueueRemoval`, `NetRace::RemovePlayer`) only marks the player as inactive on the computer of the host. In this path there is no disconnection and no message to the others, so they go on seeing him (inferred).

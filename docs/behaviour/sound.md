@@ -9,7 +9,7 @@ How the game chooses, mixes and places its sounds. The table of the Miles functi
 - `SoundSystem::Startup` lists the 3D providers of Miles behind an own first entry "No Sound". The preselected one is that whose name contains "Miles Fast 2D".
 - `OpenWindowAndCreateSubsystems` in [winmain.cpp](../../src/winmain.cpp) opens the output with 16 bits, stereo, four 2D voices, and the rate, provider, number of 3D voices and speaker type of the start dialog.
 - With "No Sound" the system is switched off (`m_disabled`) and nothing is played. A queued speech sample counts as started at once, so the pictures of the pace notes still appear.
-- If a provider does not open, the preselected one is tried. If that fails too, there is no sound, and the name of the device is removed from the settings.
+- If a provider does not open, the preselected one is tried. If that works, its name is stored in the settings; if not, there is no sound and the stored name is removed.
 - The number of voices is the number of handles Miles really gave (`SoundSystem::AllocateVoices`).
 
 A sample is loaded once per file name and counted (`SoundSystem::LoadSample`). A missing file or an unknown format throws an error.
@@ -33,11 +33,11 @@ One update does this:
 2. Collect the 3D sources that play, wait to play, or are loops without a voice ("culled").
 3. **No more sources than voices:** every source beyond its far distance is stopped; the others play.
 4. **More sources than voices:** sort by priority, and the first ones play. Here a source beyond its far distance can still get a voice, if it is among the first.
-5. A stopped loop is marked and comes back later. A stopped one-shot sound is lost.
+5. A loop that loses its voice, or gets none, is marked and comes back later. A one-shot sound that is cut off, or is beyond its far distance, is lost. One that only finds no voice keeps its wish and tries again at the next update.
 
 A source with volume 0 still takes part, so silent engine layers and surface loops use up voices.
 
-The priority is a loudness between 0 and 1 (formula in [platform.md](platform.md#sound)) plus 0.001 * class. The class therefore decides only between sounds that are almost equal:
+The priority is a number between 0 and 1 from the distance alone (formula in [platform.md](platform.md#sound)) plus 0.001 * class. The volume does not count. All sources inside their near distance have the same number, so there the class decides:
 
 | Class | Sounds (`Car::InitSounds`) |
 |---|---|
@@ -66,11 +66,11 @@ Six values, `g_volumes`: engine, effects, speech, race music, menu music (0 to 1
 
 - The volumes of the background loop and of the sound points of a stage are worked out when the stage is loaded (`Stage::LoadSounds`). A change of the effects setting during the race reaches only impacts, glass, random events and clicks.
 - The menu clicks use the setting directly, so 100 percent is volume 100 of 127 (`Game::Update`).
-- The master volume (`SoundSystem::SetVolume`) is 0 while the window is not active and while the in-game menu is open after Esc. Leaving that menu, and most of the screens after the race, set it to 127.
+- The master volume (`SoundSystem::SetVolume`) is 0 while the window is not active and while the in-game menu is open after Esc. Leaving that menu, the waiting screen, the replay bar and the result screens set it to 127.
 
 ## Engine
 
-`Car::UpdateSounds`, once per drawn frame, for every active car except ghost cars. Three engine and three exhaust samples, each made for a range of engine speeds, all looping at the same time:
+`Car::UpdateSounds`, once per drawn frame, for every active car except the ghost of a time trial (kind 2), so also for the other cars of arcade and network races. Three engine and three exhaust samples, each made for a range of engine speeds, all looping at the same time:
 
     rpm    = smoothed rpm + EngineThrottleRpm * throttle
     fade   = 1 inside low..high, falling to 0 over FadeRange rpm outside
@@ -82,7 +82,7 @@ The sources sit at `EngineLoc` and `ExhaustLoc`, given in the axes of the car. I
 
 ## Surface
 
-Only for the car of the local player. The surface is the one under most of the touching wheels; wheels on surface numbers from 15 on do not count. If no wheel is left, all five loops are silent.
+Only for the car of the local player. The surface is the one under most of the touching wheels; wheels on surface numbers from 15 on do not count for this choice, and with equal numbers of wheels the surface that reaches the number first wins (wheels 0 to 3 in turn). If no wheel is left, all five loops are silent. The means below are taken over all wheels that touch the ground.
 
 | Loop | Value x that drives it |
 |---|---|
@@ -92,7 +92,7 @@ Only for the car of the local player. The surface is the one under most of the t
 | brake | its absolute value, if negative |
 
 Volume and pitch rise linearly with x between two limits from the surface file (`SoundVolumeCurve`, `SoundPitchCurve`). The volume is also multiplied by the engine setting.
-On a change of surface the old loop fades out within 256 ms, then the new one fades in within 256 ms.
+On a change of surface the old loop fades out within 256 ms, then the new one fades in within 256 ms. If the new surface has no sample for a loop, it is silent at once. The acceleration and brake loops stop at once when the sign of the slip changes.
 
 `SoundPitchCurve` subtracts the lower limit of the **volume** range where the lower limit of the pitch range is meant (inferred). If the two differ, the pitch jumps at the lower limit.
 
@@ -101,10 +101,10 @@ On a change of surface the old loop fades out within 256 ms, then the new one fa
 Only for the car of the local player.
 
 - `Car::ProcessContacts` in [car_damage.cpp](../../src/car_damage.cpp) looks at the strength of each contact: above 15 it is a hard hit, above 6 a soft one. `volume = strength / 30 * 127`, at most 127; the strongest one counts.
-- `Car::UpdateSounds` plays one of two hard or one of two soft samples by chance. A hard hit in the same frame hides the soft one. The position is the middle of the car body.
-- A broken window has two samples, a broken light one. Both play at the full effects volume.
+- `Car::UpdateSounds` plays one of two hard or one of two soft samples by chance. A hard hit in the same frame hides the soft one. The position is the middle of the box of the car body.
+- A broken window has two samples, a broken light one. Both play at the full effects volume, the window at the middle of the body, the light at the lamp.
 - There is one source each for impact, window and light, so a new impact ends the last one.
-- Impacts need damage to be switched on: without it the contacts are thrown away before this step, so arcade races have no impact sounds.
+- Impacts need damage to be switched on: without it the contacts are thrown away before this step, so arcade races have no impact sounds. The same happens after the finish of the player, except in a replay.
 
 All of them reach from 5 m (full) to 300 m.
 
@@ -118,20 +118,20 @@ All of them reach from 5 m (full) to 300 m.
 - higher priority: the queue is emptied, the running sample is cut off;
 - otherwise: put at the end of the queue.
 
-The next sample starts from the end-of-sample callback of Miles, on another thread (API), under a lock. `done` is set when the sample starts. The remembered priority is not reset when the queue runs empty;
+A sample that is dropped, also because there are no voices, never sets `done`. The next sample starts from `QueueSpeech` itself, from `SoundSystem::Update`, or from the end-of-sample callback of Miles, on another thread (API), under a lock. `done` is set when the sample starts. The remembered priority is not reset when the queue runs empty;
 then a sample of lower priority is accepted and waits for the running one.
 
 | Numbers | When | Priority | Needs the option "comments" |
 |---|---|---|---|
 | up to 0x1f | pace notes | 1 | no |
-| 0x20 | the race starts | 0 | no |
+| 0x20 | the countdown starts (race time -3000) | 0 | no |
 | 0x21 to 0x2e | finish ([race-rules.md](race-rules.md)) | 1 | yes |
 | 0x2f to 0x38 | after a hard hit, at most every 5000 ms | 0 | yes |
 | 0x39 to 0x3f | after a reset, at most every 5000 ms | 0 | yes |
-| 0x40, 0x41 | an animal of the stage is within 80 m: a chance of 1/2, then 10000 ms pause | 2 | no |
-| 0x42 | the local player takes the lead | 1 | no |
+| 0x40, 0x41 | an animal of the stage is within 80 m: a chance of 1/2; then 10000 ms pause, also if nothing was said | 2 | no |
+| 0x42 | the rank of the local player becomes 1; only the rally standings work it out, at each split | 1 | no |
 
-Hit and reset comments take the first number of their group with a chance of 92/256, otherwise any of the group. None of the comments is spoken in a replay.
+Hit and reset comments take the first number of their group with a chance of 92/256, otherwise any of the group. None of the lines of this table is spoken in a replay.
 
 ### Pace notes
 
@@ -139,19 +139,19 @@ Hit and reset comments take the first number of their group with a chance of 92/
 
 1. Take the nearest pace note (`Stage::FindPaceNote`). It must not be the last one spoken.
 2. The car must be closer than 10 m to it on the map, and less than 0.5 m before or behind the line across the road at the note.
-3. Its up to four samples are queued. Each picture appears when its sample starts. The samples 14 and 15 have no picture.
+3. Its up to four samples are queued.
 
-`TrailQueue::Draw` in [trail_queue.cpp](../../src/trail_queue.cpp) shows up to four pictures for 5000 ms each, with 500 ms to fade in and out. The option "pace notes" hides the pictures only; the voice goes on.
+Because the car has to be found within a strip 1 m wide, a very fast car at a low frame rate can miss a note (inferred). The pictures: [hud.md](hud.md#pace-notes).
 
 ## Stage
 
 `Stage::LoadSounds`, `Stage::PlayAll`, `Stage::UpdateAmbient`:
 
-- one background loop, 2D;
-- up to eight events, 2D, each with a random volume and a random wait between two plays;
-- sound points, 3D loops at fixed places ([stage-data.md](../formats/stage-data.md)).
+- one background loop, 2D, named in `data/stage<N>.snd`;
+- up to eight events, 2D, from the same file. An event waits a time between its two `Delay` values (s), then plays with a volume between its two `Volume` values. Its first wait is a random part of the longer delay;
+- sound points, 3D loops at fixed places, from the `.spf` files ([stage-data.md](../formats/stage-data.md)).
 
-They run from the start of the race loop to its end, also in replays.
+They run from the start of the race loop to its end, also in replays. The waits go on while the race is paused.
 
 ## Music
 

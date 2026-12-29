@@ -57,7 +57,7 @@ A screen object is always there; its **contents** (sprites, rectangles) come wit
 | background, cursor, film, the other screens | `Game::BuildFrontEnd`, at the start and after every stage | `Game::ReleaseFrontEnd`, before every stage |
 | service screen | before each visit | after it |
 
-In a network game `BuildFrontEnd` leaves out the screens that only an offline game uses. More about the screens: [menu-setup-lifetimes.md](../analysis/menu-setup-lifetimes.md).
+In a network game `BuildFrontEnd` leaves out the screens that only an offline game uses. More about the screens: [menus.md](../behaviour/menus.md).
 
 ## Race modes and players
 
