@@ -269,7 +269,7 @@ int GameModeMenu::Frame()
 
 /* FUNCTION: RALLYTROPHY 0x4270c0 */
 // Exact 1286-byte match / 67 relocations. Five insertions use explicit helper boundaries.
-// Local comparison and call audit: docs/analysis/game-mode-layout.md.
+// Layout and frame loop: docs/behaviour/menus.md.
 void GameModeMenu::LoadLayout()
 {
     Config config;

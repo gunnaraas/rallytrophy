@@ -1956,7 +1956,7 @@ int Game::RunHighscores()
 
 /* FUNCTION: RALLYTROPHY 0x434e00 */
 // Exact 1572-byte match / 81 relocations.
-// Local comparison and operand audit: docs/analysis/main-menu-layout.md.
+// Layout and frame loop: docs/behaviour/menus.md.
 // original: FUN_00434e00 (thiscall; Game main-menu layout loader)
 void Game::LoadMainMenuLayout()
 {

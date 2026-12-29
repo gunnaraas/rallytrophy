@@ -388,7 +388,7 @@ void LobbyScreen::BuildRects()
 
 /* FUNCTION: RALLYTROPHY 0x43afa0 */
 // Exact 557-byte match / 34 relocations; 12 calls and 18 float operands audited.
-// Evidence: docs/analysis/lobby-hit-boxes.md.
+// Layout and frame loop: docs/behaviour/menus.md.
 void LobbyScreen::Layout()
 {
     Vec2 top, bottom;

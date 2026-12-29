@@ -323,7 +323,7 @@ int RaceOptionsMenu::Frame()
 
 /* FUNCTION: RALLYTROPHY 0x440890 */
 // Exact 2722-byte match / 138 relocations. Final insertion uses inline size and pointer destruction.
-// Local comparison and operand audit: docs/analysis/race-options-layout.md.
+// Layout and frame loop: docs/behaviour/menus.md.
 // original: FUN_00440890 (thiscall; RaceOptionsMenu layout loader)
 void RaceOptionsMenu::LoadLayout()
 {

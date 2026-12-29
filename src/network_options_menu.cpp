@@ -60,7 +60,7 @@ NetworkOptionsMenu::~NetworkOptionsMenu()
 
 /* FUNCTION: RALLYTROPHY 0x439310 */
 // Exact 1401-byte match / 64 relocations. First four assigns remain calls.
-// Operand audit: docs/analysis/network-options-setup.md.
+// Layout and frame loop: docs/behaviour/menus.md.
 void NetworkOptionsMenu::Setup(Game* game)
 {
     if (m_state) return;
@@ -282,7 +282,7 @@ int NetworkOptionsMenu::Frame()
 
 /* FUNCTION: RALLYTROPHY 0x43a080 */
 // Exact 727-byte match / 38 relocations; all 16 calls and 18 float operands audited.
-// Evidence: docs/analysis/network-options-rects.md.
+// Areas of the menus: docs/behaviour/menus.md.
 void NetworkOptionsMenu::BuildRects()
 {
     Vec2 top, bottom;

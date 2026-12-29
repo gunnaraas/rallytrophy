@@ -321,7 +321,7 @@ int SoundMenu::Frame()
 }
 
 /* FUNCTION: RALLYTROPHY 0x451c10 */
-// Local objcmp observations and measured alternatives: docs/analysis/sound-menu-layout.md.
+// Layout and frame loop: docs/behaviour/menus.md.
 // original: FUN_00451c10 (thiscall; SoundMenu layout loader)
 void SoundMenu::LoadLayout()
 {

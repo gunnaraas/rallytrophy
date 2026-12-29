@@ -484,7 +484,7 @@ int GraphicsMenu::Frame()
 
 /* FUNCTION: RALLYTROPHY 0x42aee0 */
 // Exact 5014-byte match / 251 relocations. Final two insertion helper boundaries are explicit.
-// Local comparison and call audit: docs/analysis/graphics-menu-layout.md.
+// Layout and frame loop: docs/behaviour/menus.md.
 // original: FUN_0042aee0 (thiscall; graphics menu layout loader, called from 0x42a330)
 // Real std::string, std::vector push_back and UIRect (include/hit_rects.h).
 void GraphicsMenu::LoadLayout()

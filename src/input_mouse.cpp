@@ -49,7 +49,7 @@ MouseInput::~MouseInput()
 
 // FUNCTION: RALLYTROPHY 0x4b6c10
 // original: FUN_004b6c10
-// Instruction body plus aligned six-entry jump table match; see input-initializers.md.
+// Instruction body plus aligned six-entry jump table match.
 LRESULT CALLBACK MouseHookProc(int code, WPARAM message, LPARAM data)
 {
     if (code < 0) {

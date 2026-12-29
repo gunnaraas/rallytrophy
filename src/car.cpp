@@ -1331,7 +1331,7 @@ void Car::LoadCarIni(const char* path, unsigned int checksum)
 // original: FUN_004634e0
 // FUNCTION: RALLYTROPHY 0x4634e0
 // The surface records are TyreSurface, copied as vectors.
-// Probe history and relocation audit: docs/analysis/tire-config-loader.md.
+// Keys of the file: docs/formats/config-keys.md.
 void Car::LoadTiresIni(const char* path, unsigned int checksum)
 {
     Config config;

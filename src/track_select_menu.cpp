@@ -1091,7 +1091,7 @@ void TrackSelectMenu::DrawDescription()
 
 /* FUNCTION: RALLYTROPHY 0x4451c0 */
 // Exact 1700-byte match with 89 relocations.
-// Local comparison and target audit: docs/analysis/track-menu-layout.md.
+// Layout and frame loop: docs/behaviour/menus.md.
 // original: FUN_004451c0
 void TrackSelectMenu::BuildRects()
 {
