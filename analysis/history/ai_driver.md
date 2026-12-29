@@ -29,7 +29,7 @@ Logic and branch structure match; still differs in the copy of the car velocity 
 three words straight from [body+0x1cc..]; we form the address first), the order of the two operator+ argument
 leas, z*z kept on the FPU stack (fld st(0)) and the resulting register choices (1 byte shorter).
 Chooses the throttle and brake from the distance to the target on the path, the skill and
-tuning values and the speed. See docs/analysis/ai-driver-speed-brake.md.
+tuning values and the speed. See docs/behaviour/ai.md.
 
 ## 0x49d560 `void AIDriver::FUN_0049d560(int full)`
 

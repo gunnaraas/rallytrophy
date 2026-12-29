@@ -34,7 +34,7 @@ Reader: `tools/formats/ini.py` (grammar, checksum) and `ini_keys.py` (the key ta
 
 Limits: the statement buffer has 1024 bytes and the word buffer 256. The program does not check either.
 
-Messages: "missing variable name", "missing '='", "missing integer value", "missing float value", "missing string", "unknown variable", "missing variable",
+Messages: "missing variable name", "missing '='", "missing integer value", "missing float value", "missing Vector2 value" (also 3 and 4), "missing string", "unknown variable", "missing variable",
 "storage file not found". They end the program.
 
 ## Checksum
@@ -49,7 +49,7 @@ It is used for four files only. All 71 shipped ones match.
 | car.ini, engine.ini, tires.ini | `g_carIniChecksums` 0x4fb134, `g_engineIniChecksums` 0x4fb18c, `g_tiresIniChecksums` 0x4fb1e4; 22 each, by car |
 | tire<0-4>dynamics.ini | five constants in `Car::LoadTyreDynamics` 0x465e90 |
 
-A wrong checksum in a network game throws. Otherwise the game goes on with `g_dataCorrupted` = 1, and records are not kept.
+A wrong checksum in a network game throws. Otherwise the game goes on with `g_race.dataCorrupted` = 1, and records are not kept.
 
 ## Differences between the versions
 

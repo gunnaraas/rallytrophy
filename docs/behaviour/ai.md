@@ -51,8 +51,8 @@ At first, or after a reset, all segments (distance below 10000). Later the curre
 
 ### Position on the path (`UpdatePathTarget`)
 
-- The nearest chord (horizontal distance) chooses the piece; `t` = distance along it / its length.
-- `pathPoint` = p(t). The direction `d` goes from there to p(t + 1.25 / length), normalised. Past the end of the piece the next piece is used with `t' = (t2 - 1) * length * (1.25 / next length)`;
+- The nearest chord (horizontal distance) chooses the piece; `t` = horizontal distance along it / its length in 3D.
+- `pathPoint` = p(t). The direction `d` goes from there to p(t + 1.25 / length); `length` is horizontal here. `d` is normalised for the edges. Past the end of the piece the next piece is used with `t' = (t2 - 1) * length * (1.25 / next length)`;
   the second 1.25 is an error of the original.
 - Edges: `pathPoint ± halfWidth * (d.z, 0, -d.x)`, plus = right. The edge distances are horizontal, car to edge point.
 - The car is off the track if one of them is larger than twice the half width. Only the driver itself stores this.

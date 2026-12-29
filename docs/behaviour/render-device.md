@@ -10,7 +10,7 @@ Slots not listed are never called by the game.
 | Offset | Name | Meaning |
 |---|---|---|
 | 0x04, 0x08, 0x0c | GetName, GetGuid, GetModes | adapter and screen modes for the setup dialog |
-| 0x10 | vf04 | block of statistics for the debug display |
+| 0x10 | GetStatistics | block of statistics for the debug display |
 | 0x14 | GetCaps | abilities. Word 0: bits 1 and 2 raise the detail level, bit 2 means drawing into textures; word 1: bit 3 is tested when the window is opened |
 | 0x20, 0x24 | ReadChar, FlushChars | typed characters |
 | 0x2c, 0x30 | OpenWindow, Release | instance, title, icon, cursor, mode, refresh rate, antialiasing, flags (bit 0 triple buffer) |
@@ -33,7 +33,7 @@ Slots not listed are never called by the game.
 | 0xc0 | SetCameraMatrix | **camera to world**; the device inverts it |
 | 0xc8, 0xcc | SetOrtho, SetPerspective | perspective: field of view in radians (it acts on the width, see below), aspect, near, far, flag |
 | 0xd0 | SetupFrustum | |
-| 0xe4, 0xe8 | GetViewMatrix, GetMatrixB | world to camera; camera to world |
+| 0xe4, 0xe8 | GetViewMatrix, GetCameraToWorldMatrix | world to camera; camera to world |
 | 0xf4, 0xf8 | ProjectPoint, ClipToScreen | name tags, sun |
 | 0x100 | DrawBufferedMesh | a `MeshChunk`, at once |
 | 0x104 | DrawMesh | a transparent `MeshChunk`, waits for Flush |
@@ -49,7 +49,7 @@ Members read directly: width, height, texture memory in MB, `m_active` (window i
 - Left-handed, row vectors, y up, z forward. Projection (DLL): `x = 1 / tan(fov / 2)`, `y` the same times the screen ratio, `z = far / (far - near)`, `w = z`. Depth 0 to 1.
   So the field of view acts on the **width** of the picture, although the API name speaks of the height.
 - Pixel centres of 2D are those of Direct3D 8, half a pixel off from newer systems (API).
-- Menus are laid out for 1024 x 768 and scaled by `g_screenScaleX` and `g_screenScaleY`.
+- Menus are laid out for 1024 x 768 and scaled by `g_screenScale` (x and y).
 
 ## Render states (0x84)
 
@@ -57,10 +57,10 @@ Members read directly: width, height, texture memory in MB, `m_active` (window i
 |---|---|---|
 | 1 | cull | 0 none, 1 clockwise, 2 counter-clockwise (normal) |
 | 5 | write depth | 0, 1 |
-| 6 | texture quality | from the settings |
+| 6 | texture quality | from the settings: 0 = 16 bit, 1 = 32 bit formats, 2 = compressed formats allowed (DLL) |
 | 7 | filter | 0 point, 1 linear, 2 anisotropic |
 | 8 | mip filter | 0 none, 1 point, 2 linear |
-| 9 | mip levels | number, 12 for all |
+| 9 | mip levels | 12, or 0 without mip filter; the DLL keeps the number and never reads it (DLL) |
 | 11 | no blending | 1 while drawing the reflection |
 | 13 | fog | 0, 1 |
 | 14 | mirrored | 1 for the rear mirror, together with cull 1 |
@@ -125,7 +125,8 @@ Indices are 16-bit, always triangle lists. Meshes share buffers of up to 65 000 
 
 [draw_queue.cpp](../../src/draw_queue.cpp), [draw_context.cpp](../../src/draw_context.cpp):
 
-1. Opaque chunks, sorted by texture, buffer, material and depth. Ties are broken by memory addresses, so the order can differ from run to run; the picture should not.
+1. Opaque chunks, sorted by their three textures, vertex buffer, index buffer, material, transform and depth, in this order. Buffer, material and transform are compared by memory address, so the order can differ from run to run;
+   the picture should not.
 2. Transparent chunks go to `DrawMesh`, particles to `DrawQuad`. Both wait in the device and are drawn by `Flush` in order of depth (DLL).
 3. Materials with `drawLast` come after rain and snow.
 
@@ -135,14 +136,27 @@ Indices are 16-bit, always triangle lists. Meshes share buffers of up to 65 000 
 
 ## Textures
 
-`VidDevice` in [texture.h](../../include/texture.h) makes textures, cube maps, render targets and system-memory surfaces. [texture.cpp](../../src/texture.cpp) loads: 0x10 makes mip levels,
-0x2 a cube map, 0x100 reduces size to a quarter (at most 256), 0x200 to a half, 0x400 keeps the size. Image files: [tga.md](../formats/tga.md).
+`VidDevice` in [texture.h](../../include/texture.h) makes textures, cube maps, render targets and system-memory surfaces. [texture.cpp](../../src/texture.cpp) loads the pictures. Image files: [tga.md](../formats/tga.md).
+
+| Load flag | Meaning |
+|---|---|
+| 1 | one level only; clear = all mip levels (DLL) |
+| 2 | 32-bit formats allowed; `Texture::Upload` sets 4 with it (DLL) |
+| 2 or 4 | no compressed format (DLL) |
+| 0x10 | `Texture::Upload` turns it into 1, 2 and 4: one level, true colour, not compressed |
+| 0x100 | a quarter of the size; half if a side is below 64; sides up to 16 stay; at most 256 |
+| 0x200 | half of the size; sides up to 16 stay |
+| 0x400 | the size stays |
+
+Cube maps are not made by a flag but by `VidDevice::MakeCubeMap`.
 
 ## Shadow and reflection
 
 - The car's shadow ([parallel_shadow.cpp](../../src/parallel_shadow.cpp)) is a picture of the car seen from the light, drawn with `SetOrtho` into a texture; without render targets the **processor** draws it into an
   image. The triangles of the road below are then drawn once more, 0.005 m above the ground, with that texture.
-- The reflection is a cube map of 128 pixels. After the first pictures three of the six faces are renewed per picture, the even ones and the odd ones in turn (`car_environment_map.cpp`).
+- The reflection is a cube map of 128 pixels, near plane 0.5 m, far plane 50 m. For the first picture, and when its contents were lost, all six faces are drawn; after that three per picture, the odd ones and the even ones in turn
+  (`car_environment_map.cpp`).
+  Each face is a view of 90 degrees from the middle of the car's box, along the axes of the camera. It shows the sky and the stage, not the other cars.
 
 ## Effect files
 

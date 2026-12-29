@@ -1,7 +1,6 @@
 # Texts: language_<name>.txt, credits.txt
 
 Our reader: `language.py`. The list of languages, `language.ini`, is in [config-keys.md](config-keys.md).
-See also [language-parser.md](../analysis/language-parser.md).
 
 ## data/language/language_<name>.txt
 
@@ -24,4 +23,4 @@ ignored. Empty lines count.
 
 - A last line without LF is dropped.
 - The byte after a backslash is never shown, so a backslash cannot be written. Flags hold until the end of the line.
-- The line buffer has 256 bytes and the flag buffer 16. Neither is checked.
+- The line buffer has 512 bytes and the flag buffer 16. Neither is checked.

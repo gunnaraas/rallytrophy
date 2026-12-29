@@ -1,152 +1,69 @@
-# Scene-object base (1.01)
+# Scene nodes
 
-The reconstruction uses `SceneNode` in `include/scene_object.h` and
-`src/scene_object.cpp`. It is a layout view of the common object base,
-not an assertion about the original C++ class name. The base is also seen as
-`EffectBase`, `ViewObjectBase`, and the base portion of model objects elsewhere
-in this reconstruction (plain source observation).
+How the parts of a scene hang together, how their positions and bounds are worked out, and how a frame finds what is in view.
+Code: [scene_object.h](../../include/scene_object.h), [scene_object.cpp](../../src/scene_object.cpp), [draw_context.cpp](../../src/draw_context.cpp).
+The passes of a frame and the draw queue are in [render-device.md](../behaviour/render-device.md), the cameras of the car in [cameras.md](../behaviour/cameras.md).
 
-## Entries and validation
+## SceneNode
 
-Plain validation observation: the focused VC6 matcher verifies these fourteen
-entries against the official executable, totaling 1938 bytes:
+Models, lights, cameras, wheels and the effects of the cars derive from `SceneNode` (0x124 bytes). The rain and snow of the stage (`WeatherEffect`) and the sun (`Sky`) do not.
 
-| Address | Bytes | Reconstructed operation |
-|---|---:|---|
-| `0x4b2830` | 358 | default construction with string and member unwind states |
-| `0x4b29a0` | 30 | scalar deleting destructor |
-| `0x4b29c0` | 79 | destructor body |
-| `0x4b2a10` | 257 | selective state copy, returning this |
-| `0x4b2b20` | 13 | copy-forwarding wrapper |
-| `0x4b2b30` | 83 | append to a parent's child list |
-| `0x4b2b90` | 119 | detach from a parent's child list |
-| `0x4b2c10` | 17 | transform traversal wrapper, vtable slot 1 |
-| `0x4b2c30` | 273 | iterative transform traversal |
-| `0x4b2d50` | 613 | merge child bounds and rebuild sphere |
-| `0x4b2fc0` | 49 | visit non-leaf children through slot 4 |
-| `0x4b3000` | 3 | empty two-argument slot 5 |
-| `0x4b3010` | 27 | change flag bit 0x04 |
-| `0x4b3030` | 17 | compare object stamp with a global |
+| `type` | Class |
+|---|---|
+| 1 | model object |
+| 2 | light ([light.cpp](../../src/light.cpp)) |
+| 3 | camera ([view_object.cpp](../../src/view_object.cpp)) |
+| 4 | `DrawContext`, the list of roots itself |
+| 5 | city light ([city_light.cpp](../../src/city_light.cpp)) |
+| 0 | the rest: wheels, effects, tyre marks |
 
-The constructor and the thirteen previously matched entries all pass together.
+| `flags` | Meaning |
+|---|---|
+| 1 | hidden |
+| 2 | not drawn; for a model that is not baked its children are skipped too |
+| 4 | baked: the vertices are already in world coordinates (`SetBaked`) |
+| 0x10 | turned to the camera: takes the axes `Camera::basis` if `UpdateWorldTransforms` is given a camera; the parent is not applied then |
+| 0x20 | on the stage: is not attached to a block of the track |
+| 0x40, 0x80 | on the stage, read once when it is loaded: [bmf.md](../formats/bmf.md) |
 
-## Object layout and lifetime
+For a baked model (type 1) `CullViews` does not look at flags 1 and 2.
 
-Constructor evidence
-`ev_0ae1de2e8c77d0bb858b08f18951682a3a9b8a5f6926784aa959a6b54ea4f385`
-establishes type=0 at +4, ID=-1 at +8, flag byte at +0xc, stamp=0 at +0x10,
-position at +0x14, identity matrices at +0x20/+0x60, and an empty VC6 string
-at +0x114. It zeroes the selected data at +0xa0..+0xc8 and the hierarchy
-pointers, and initializes flag bytes at +0xcc/+0xfc. It does not initialize
-the float payload at +0xd0..+0xf8. The source preserves that distinction.
+**Tree.** `AttachTo` first takes the node out of its old parent and then adds it behind the last child; a null parent does nothing. `Detach` keeps the children. The destructor neither takes the node
+out of its parent nor deletes the children. `CopyFrom` copies name, type, flags, light mask, stamp, position, matrices and `ownBounds`, but not the links and not `treeBounds`.
 
-Plain PE-byte observation: handler `0x4df58d` refers to FuncInfo `0x4eefd8`,
-with five unwind states. Their cleanup thunks address members at +0x14,
-+0x20, +0x60, +0xa0, and +0xd0. This supports the empty-destructor vector,
-matrix, and two 0x30-byte bounds-like member layout used by the reconstruction.
-The exact meanings of all bounds scalar fields remain unknown.
+**World matrices.** `UpdateWorldTransforms` walks the tree without recursion, with a stack of 128 ancestors that is not checked. The world matrix is the local matrix with `position` in the last row, times
+the world matrix of the parent. Baked nodes are passed over, but their children are not. The walk has an error at the end of a branch: it goes back one level only, so if that ancestor has no next sibling the rest of the tree is left out. `CullViews` and `TraceRay` walk in the same way.
 
-The destructor installs vtable `0x4e2988`, releases or decrements the
-reference-counted string allocation, and clears its pointer/length/capacity.
-It does not unlink the node or destroy its children. Evidence:
-`ev_3e814481e09f6fbd733daa0f5485186d3f32708a266060c9c4c768860d4cf68e`.
+**Bounds.** A `SceneBounds` holds a box, its centre, a radius round the centre and a radius round the origin of the node. In its flags the value 1 says that the sphere is known, 2 that the box is.
+`ownBounds` is the node alone, `treeBounds` includes the children. Two versions of `UpdateBounds` work it out:
 
-## Hierarchy and copying
+- `ModelObject` ([model_triangle_cache.cpp](../../src/model_triangle_cache.cpp)): updates every child, then takes the boxes of those that are baked. The sphere is the middle of the box and half its diagonal.
+- plain `SceneNode`: updates only children that have children themselves, the others count with the `treeBounds` they have; takes every child with a known box. The sphere is built from the vertices of the children that have children.
 
-The child links occupy next=+0x100, previous=+0x104, first child=+0x108,
-parent=+0x10c, last child=+0x110. Attaching to a non-null parent first detaches
-the node, then appends it at the tail. Passing null does nothing, including
-leaving an existing attachment in place. Evidence:
-`ev_0bfbfddea9c00267f5fad3d3be66974a6219026c712f3246f30bff5def326c6a`.
-Detaching patches the parent's endpoints and neighboring links and clears
-next, previous, and parent; it leaves the node's own children intact. Evidence:
-`ev_14c9cc7264d5ed3fe8c7177db5d654969943d5bd60a91f16b246a1c117d556b4`.
+## Lights of a node
 
-State copy assigns the string, stamp, type, flag byte, position, ID, both
-matrices, and selected +0xa0..+0xcc data. It preserves the destination's
-hierarchy pointers and +0xd0..+0xff region. Evidence:
-`ev_d278543862283fd70c93c9190a4b5614427429d6e9c6f594264aca012f7dd177`.
-The reconstruction keeps the observed string-assign call out of line through
-a small ABI view of the existing `0x4024f0` string instance; it does not replace
-VC6 string ownership semantics.
+`SceneNode::LightMask` returns one bit for each light in the list of the `DrawContext`. A light counts only if its `lightMask` and that of the node have a common bit. Then:
 
-## Transform traversal and flags
+- kind 1 (directional) always counts;
+- kind 2 (spot), and for a node that is not baked also kind 0, counts if the distance is below `range + radius` and the node is inside its cone: `u² + v² <= w² * 0.33333334`, with u, v and w along the axes of the light, u and v made smaller and
+  w made larger by the radius. Without the radius that is a cone of 30 degrees to each side of the axis. If the light is inside the sphere of the node, the cone is not tested.
 
-Traversal uses a fixed array of 128 ancestor pointers. Flag 0x04 skips a
-node's transform computation while traversal still visits its descendants.
-With flag 0x10 and a non-null view, it copies the view matrix at +0x184 into
-both node matrices and installs the node's position in the world matrix.
-Otherwise it copies local to world, installs the position, and calls matrix
-multiplication `0x4b55e0` with the parent's world matrix when a parent exists.
-Evidence: `ev_6798ceaf7fda05d58ec9a6c4be1bfdac99719e6eb8d8d0d0b08269ba71702731`.
+The sphere is the centre and radius of `ownBounds` for a baked node, otherwise the world position and the radius round the origin.
 
-That same evidence shows an unusual traversal exit: when a node has no child
-or next sibling, the routine pops only one ancestor. If that ancestor has no
-next sibling, traversal ends even if more ancestors remain. The source
-preserves this behavior and the original unchecked stack depth.
+## Culling
 
-`0x4b3010` sets or clears flag 0x04 according to whether its integer argument
-is nonzero. Evidence:
-`ev_c3ca546b6b495030b59e9a2fef17c7a9245820ae3443b59198ce6e4323a6f60a`.
-`0x4b3030` returns whether +0x10 equals global `0x502470`; interpreting this
-as a current-frame stamp is an inference. Evidence for the comparison:
-`ev_c1a9df74081b2199462224f9c142af020a80f36cb92642a15370be44ba765462`.
+`DrawContext::CullViews` raises `g_drawStamp` and walks the trees of all roots. What passes the frustum goes into one of three lists and gets the new stamp:
 
-Plain local-disassembly observations: slot 4 iterates children and dispatches
-their slot 4 only if they have children of their own. Slot 5 returns with two
-arguments popped and no other work. Those entries and slot 1 were absent from
-the old function inventory and are now included in `functions_extra.csv`.
-Slot 3 is also inventoried (613 bytes, ending at the return
-at `0x4b2fb4`). REA did not recognize these four addresses as procedures in
-this session; their entry boundaries were established from direct PE-byte
-disassembly instead.
+- `solids`: baked models. If the node has children, `treeBounds` is tested first; when it fails, the whole branch is skipped. Then the node's own sphere, or its box if the sphere is not known.
+- `normals`: other models and all other types, by their own sphere. The children are tested even if the parent fails or is hidden (flag 1); flag 2 of a model skips them.
+- `lights`: lights, tested with an extra margin of 25.
 
-## Bounds update
+Cameras and `DrawContext` nodes are never listed. `SceneNode::IsCurrent` compares the stamp: "was this node seen in the last culling?" The mirror and the main picture cull separately, so the
+answer belongs to whichever came last. `StampVisible` marks the three lists again.
 
-Plain disassembly observations, grounded in the complete 613-byte read
-`ev_ae97c157d1228d34b72590c4691aebbcee655a98143430e39b568357d7e7cc9b`:
-slot 3 first copies the named fields of +0xa0 bounds to +0xd0 bounds, leaving
-padding untouched. If there are children, it saves/adjusts the x87 control word
-through `0x4a7da0`, invokes slot 3 on each child that itself has children,
-resets the shared sphere-point list, and zeroes a local sphere. It then invokes
-slot 4 on non-leaf children to collect geometry and merges minima/maxima from
-children whose +0xfc flag includes bit 1. It builds the sphere through
-`0x4b4820`, copies its center and radius to +0xe8/+0xf4, sets flag bits 0 and 1,
-and restores the control word through `0x4a7d90`.
+`DrawViews` sets ambient light, fog and lights, hands `solids`, then `normals` to the draw queue, and flushes it: opaque and transparent parts. Those with `drawLast` stay for `FlushDrawLast` ([order of drawing](../behaviour/render-device.md#order-of-drawing)).
 
-Those operations identify the first two vectors of each bounds block as
-minimum/maximum extents and the third vector plus first scalar as sphere
-center/radius. The second scalar remains unidentified. The source keeps local
-bounds as the initial extents; it does not replace them with the first child's
-bounds. The original restores the control word on normal completion only;
-this reconstruction does not add exception-time restoration. See
-`bounding-sphere.md` for the sphere helpers and `analysis/fpu-control-word.md`
-for the existing control-word evidence.
+## Camera
 
-## Constructor source form and limits
-
-The 358-byte constructor's current dossier is
-`ev_10517f3127cb2180a7660aaf933f4be1b46ec86260f54c5ed748a4e00f32acbc`.
-It copies the allocator byte, calls string cleanup `0x402700` with false,
-then installs the vtable and initializes the fields. The source's `SceneName`
-layout view retains that out-of-line construction call and expands the
-reference-counted string release inline in destruction. Using an ordinary
-`std::string` member instead had inlined construction cleanup and removed
-the observed exception frame (314 bytes).
-
-Matcher/source observations: explicitly ordered volatile stores reproduce
-the interleaved field initialization. The first position store and the nine
-matrix stores between the bounds-flag mask and writeback remain ordinary
-stores, allowing VC6 to place the `1.0f` constant load and flag mask at their
-observed instruction positions. No extra fields are initialized. The wrapper
-retains the character-pointer assignment used by `BmfObject::name = "block"`.
-Its explicit copy constructor and copy assignment delegate to VC6 string
-assignment, preserving reference-counted ownership rather than copying a raw
-allocation pointer. The inline release follows VC6's null, unique/frozen,
-and shared-allocation branches.
-A compile-time size check verifies its size equals the VC6 string size;
-the complete `SceneNode` remains `0x124` bytes. Focused checks verify 14/14
-entries here and 32/32 marked entries across scene, BMF, sphere, and view files.
-
-No linked executable, runtime hierarchy test, or runtime traversal test has been run.
-Byte matching masks relocation fields according to the existing tooling.
+`Camera` starts with near plane 1, far plane 1000 and an opening angle of pi/2. It also keeps the matrix and position of the frame before and the frame time; the sparks and the rain use them for their streaks. `UpdateBasis` makes the horizontal axes for objects that face the camera: forward = the **negated** view direction without its y part, so it points toward the camera; up = (0, 1, 0), right = up x forward.
+If the camera looks almost straight up or down (squared length below 0.001), the negated up axis of the camera is taken instead, also without y. They are not normalised, so such objects get narrower when the camera is tilted (inferred).

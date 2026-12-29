@@ -1,7 +1,6 @@
 # Replays and ghosts
 
 Our reader: `saves.py`. No real file exists here: checked against the writing functions and an example. Blocks: [recorder.md](recorder.md).
-See also [replay-header-load.md](../analysis/replay-header-load.md).
 
 ## savegame/replay<0-9>.dat, savegame/champ<rally>_<stage>.dat
 

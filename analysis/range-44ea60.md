@@ -79,5 +79,4 @@ Order: A first (defines the header with the record/label layout), then B, then C
 
 `0x44eb60` now matches 525 instruction bytes and 25 relocation identities. Its
 return ends at `0x44ed6c`; three following NOPs align `0x44ed70`. The previous
-528-byte inventory span included that padding. Evidence and compiler/audit
-observations: [`menu-setup-lifetimes.md`](../docs/analysis/menu-setup-lifetimes.md).
+528-byte inventory span included that padding.

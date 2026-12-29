@@ -32,7 +32,7 @@ that were put into the grid cell of the position); without records it gives one 
 
 ## stage<N>.npf: pace notes
 
-Reader: `Stage::LoadSoundFiles` 0x416260; use: `FindPaceNote` 0x416980, the nearest note in the x-z plane within 1000 m. Our reader: `npf.py`, 32 files
+Reader: `Stage::LoadSoundFiles` 0x416260; use: `FindPaceNote` 0x416980, the nearest note in the x-z plane, among those that were put into the grid cell of the position, within 1000 m. Our reader: `npf.py`, 32 files
 (championship stages only; arcade stages have none).
 
 | Offset | Type | Name | Meaning |
@@ -44,7 +44,7 @@ Reader: `Stage::LoadSoundFiles` 0x416260; use: `FindPaceNote` 0x416980, the near
 
 `sound` is an index into `g_speechFiles` (0x500328, 68 names), spoken one after the other; -1 = none. Values in the files: -1 and 28 others up to 29. The game keeps each as a
 signed char and does not check the index.
-The record in memory is `PaceNote` (include/surface_zone.h; called `SurfaceZone` before 2026-12-24).
+The record in memory is `PaceNote` (include/surface_zone.h).
 
 ## stage<N>.spf: sound points
 
@@ -61,7 +61,7 @@ Derived: y is raised by the sound's Height, the volume is Volume times the effec
 
 ## stage<N>.apf: animal paths
 
-Reader: `Stage::Load` 0x416f30, only in single-player rallies with "wildlife" on (not arcade, not network). Our reader: `apf.py`, 28 files.
+Reader: `Stage::Load` 0x416f30, only with "wildlife" on, not in arcade and not in network games. Our reader: `apf.py`, 28 files.
 
 | Offset | Type | Name | Meaning |
 |---|---|---|---|

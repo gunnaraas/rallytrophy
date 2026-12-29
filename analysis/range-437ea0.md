@@ -74,7 +74,7 @@ Note: the handler for 0x438f90 remains unverified; its displayed candidate offse
 
 ### DrawBar exactness finding
 
-The 469-byte `MenuScreen::DrawBar` (`0x438520`) now matches with a relocation-aware instruction transcription preserving its EBP-based SEH frame, temporary-array lifetime states, and all 19 reference relocations. Evidence: `ev_225f1ddd625830c2470290a9ea02c0d038e89e11e14ac73398862fd9a1356c5f2`. The definition follows its callers to preserve VC6's required EH code in `DrawSlider`. Object and relocation verification passed; see [`menu-cell-primitives.md`](../docs/analysis/menu-cell-primitives.md).
+The 469-byte `MenuScreen::DrawBar` (`0x438520`) now matches with a relocation-aware instruction transcription preserving its EBP-based SEH frame, temporary-array lifetime states, and all 19 reference relocations. Evidence: `ev_225f1ddd625830c2470290a9ea02c0d038e89e11e14ac73398862fd9a1356c5f2`. The definition follows its callers to preserve VC6's required EH code in `DrawSlider`. Object and relocation verification passed.
 
 ## 4. Inventory gaps, generated code, and work groups
 

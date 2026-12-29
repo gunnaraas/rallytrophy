@@ -119,10 +119,10 @@ BATCH has another float u2, v2. Triangle corners are 0-based numbers of vertices
 
 - `cars/car_<N>/model.bmf`: body, body_lod, hood, trunk, body_crash or crash, hood_crash, trunk_crash, interior_lo, interior_hi, wipers,
   steering_wheel_lo, steering_wheel_hi, indicator_rpm, indicator_speed, tire_fl/fr/rl/rr, the same with `_lod`, shadow_tire_fl/fr/rl/rr,
-  light_front_left01..03, light_front_right01..03, light_rear_left/right, light_brake_left/right, light_reverse01/02, ext_pipe01.
+  light_front_left01..03, light_front_right01..03, light_rear_left/right, light_brake_left/right, light_reverse01/02, ext_pipe01/02, and `rain_window` in the files; the program also looks for rain_body, rain_hood and rain_trunk.
 - `cars/car_<N>/collision.bmf`: the part `collision`. The other part names in cars are compared without case.
 - `stage<N>.bmf`: track blocks (TRACK) and objects: `split<NN>` split gates, `start` and `start_<N>` start places, `sign_*`, `checkpoint*`,
-  `z*` replay cameras. `stage<N>c.bmf`: collision. `stage<N>sky.bmf`: sky and sun. Read by the Stage constructor 0x40c9b0.
+  replay cameras (a name beginning with `z` would zoom; none does). `stage<N>c.bmf`: collision. `stage<N>sky.bmf`: sky and sun. Read by the Stage constructor 0x40c9b0.
 - `animal_run.bmf`: one part per picture, `frame<NN>`, blended by `MeshSet::Interp`.
 
 ## TRACK
@@ -132,7 +132,7 @@ vec3 min, vec3 max: box of the whole track, m. vec3 cell: size of a grid cell, 5
 ## What the game derives
 
 - TRACK blocks go into a grid with cells of the size `cell`.
-- Vertex colours of the track are multiplied by SunColorStatic of the stage file at load.
+- Vertex colours of the track and of the stage objects are multiplied by SunColorStatic of the stage file at load.
 - The crash parts give the target shape for the dents of the body.
 
 ## Quirks
