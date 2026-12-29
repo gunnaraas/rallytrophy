@@ -7,8 +7,8 @@
 #include "scene_object.h"
 
 struct PathPoint : Vec3 {
-    // 2026-12-15 (iteration 228): fakematch: __forceinline default ctor. With the full Stage (include/stage.h, vector<StageProp> member) in the TU, VC6 calls
-    // PathPoint::PathPoint() out of line for StageProp::b in Stage::LoadAnimal (1287 bytes, 674 differing); the plain `PathPoint() {}` was inlined before.
+    // 2026-12-15 (iteration 228): fakematch: __forceinline default ctor. With the full Stage (include/stage.h, vector<AnimalPath> member) in the TU, VC6 calls
+    // PathPoint::PathPoint() out of line for AnimalPath::b in Stage::LoadAnimal (1287 bytes, 674 differing); the plain `PathPoint() {}` was inlined before.
     __forceinline PathPoint() {}
     __forceinline PathPoint& operator=(const PathPoint& o) { x = o.x; y = o.y; z = o.z; return *this; }
 };

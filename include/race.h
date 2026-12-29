@@ -82,7 +82,7 @@ public:
     // Defined in the other parts of the AI driver module.
     float UpdatePathTarget();
     void UpdatePedals();
-    float UpdateLookAheadTarget();     // 0x49d970: target (5..36 by speed) + one spline piece ahead on the line; sets steerOffset
+    float UpdateLookAheadTarget();     // 0x49d970: the target point 5..36 m (by speed) ahead on the racing line; sets steerOffset
     float UpdatePredictedTarget();     // 0x49e3d0: line target 1.43 s ahead (speed <= 15); sets toPathPoint, predictedHalfWidth
     void CheckObstacles();
     // Opponent scan (0x49fee0-0x4a14af).
@@ -155,7 +155,7 @@ public:
     Vec3Slot splineParams;             // 0x134
     Vec3 pathPoint, pathPointAhead;    // 0x140, 0x14c
     int stuckState;                    // 0x158: 0 driving, 1 in the air, 2 lying on the body, 3 slow off the track, 4 wheel on a reset surface
-    float stuckTime;                   // 0x15c: ms since the car got stuck, over all states; at the g_resetTime limit the car is put back
+    float stuckTime;                   // 0x15c: ms since the car got stuck, over all states; at the g_resetTime limit the car is put back (states 1..3)
     float stuckCooldown;               // 0x160: ms until the next test, 1000 after a car was put back
     // 8 after a reset, 0 with no obstacle; ScanObstacles tests it for 1, a value that nothing stores.
     int unk164;                        // 0x164
@@ -536,7 +536,7 @@ public:
     // volatile: every mode's constructor, Reset, PlaceAtStart, Update and the start polls order it as a fresh load / store
     volatile int running;              // 0x40: the race clock runs: set after 10 ticks once startReady is set (NetRace: when the start delay is over)
     int startReady;                    // 0x44: set by SendStartTimes
-    int replaying;                     // 0x48: 1 = the cars play their recordings (PlaceAtStart / Reset get it as mode): the clock runs although running is clear
+    int replaying;                     // 0x48: 1 = the cars play their recordings (set by ReplayRace; PlaceAtStart / Reset get it as mode): the clock runs although running is clear
     int frozen;                        // 0x4c: 1 before time 0 and before the start: the cars take no input, the animal stands
     int intro;                         // 0x50: intro/countdown phase, cleared at 1000 ms or when not running
     int m_runEnded;                    // 0x54: the race is over for good (car wrecked, or not qualified)
@@ -794,7 +794,7 @@ public:
     int warmupTicks;                   // 0x848: ticks since the reset; running is set at 10 with startReady
 };
 
-extern int g_sortedPlayerCount;               // players sorted by stage time [0x565490]
+extern int g_sortedPlayerCount;               // number of entries in g_sortedPlayers [0x565490]
 extern Player* g_sortedPlayers[];  // 0x565494
 void FormatTime(int time, char* text);      // 0x4821d0: "MM:SS:hh"
 void FormatTimeDelta(int time, char* text); // 0x4822b0: "+M:SS:hh", leading zeros dropped
@@ -818,7 +818,7 @@ public:
     void SetTarget(Car* car, Stage* stage); // 0x456660: SetTarget
     void PlaceCamera();               // 0x4566e0: PlaceCamera
     void SetHoodCamera(void* hoodPosition); // 0x458150: ignores this; argument = car's hood position (Vec3): sets presets[6]
-    // The other M1 members (src/view_manager.cpp)
+    // Defined in src/view_manager.cpp.
     void UpdateFollowCamera(float dt);       // 0x456820: follow step, every 4 ms car step (Car::Update)
     void UpdateZone();               // 0x4569e0: zone scan
     void UpdatePose(float dt);         // 0x456b10: full camera step (Car::EndFrame passes the frame time; PlaceCamera 0x4566e0 passes 0)

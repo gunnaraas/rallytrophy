@@ -24,7 +24,7 @@ public:
     Color fogColor;                                     // 0x174
     // A Vec3 and a plain int: the race loop copies the three floats from Stage::scene.fog as one Vec3.
     Vec3 fog;                                           // 0x178: start, end, density
-    int fogMode;                                        // 0x184: Stage::scene.fogMode when g_fogEnabled
+    int fogMode;                                        // 0x184: Stage::scene.fogMode when g_detail.fog, else 0
     Vec3 ambient;                                       // 0x188: Stage::scene.ambientColor
 };
 extern DrawContext* g_drawContext;  // 0x581de4

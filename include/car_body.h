@@ -14,9 +14,9 @@ struct ColHolder;                       // collision model holder at body+0x234 
 
 // The body's contact record: CarBody::Collide 0x41ca70 fills tri / pt / n, CollideWith 0x41d7d0 also v, Respond
 // 0x41ef60 reads them and writes active / v / imp / f / dir / len, ResolveContacts 0x41fc60 reads
-// active / pt / n / v / imp. One 0x50-byte layout.
+// pt / n / v and writes active / v / imp. One 0x50-byte layout.
 struct BodyContact {                       // 0x50-byte contact record of the array at body+0x238 (ctor 0x490ad0, empty)
-    int active;                         // 0x00: set by Respond when the contact closes
+    int active;                         // 0x00: set by Respond and ResolveContacts when the contact closes
     int u4;                             // 0x04
     struct Tri* tri;                    // 0x08: the world triangle (its surface id selects the stage's grip / bounce)
     Vec3 pt;                            // 0x0c: contact point
@@ -58,7 +58,7 @@ public:
     void IntegrateRotation();                // 0x41c540
     int CollideWith(CarBody* other, int flag);  // 0x41d7d0: triangle model vs the other body's; records contacts on this (and on other if flag)
     void ResolveContacts(class Car* car, void* unused); // 0x41fc60: the recorded contacts into force2 / torque2, damage reports to car
-    int Collide(struct TriCollector* query, int unused); // 0x41ca70: box vs the query's triangles; contacts into elems, 2 if any
+    int Collide(struct TriCollector* query, int unused); // 0x41ca70: box vs the query's triangles; contacts into `contacts`, 2 if any
     void Respond(class Car* car, class Stage* stage, int flag); // 0x41ef60: impulses / friction of the recorded contacts, damage to the car
     void UpdateDerived();               // 0x41c390: centre, momentum-derived velocities after a state change
     void SetCollision(ModelObject* part);  // 0x41c920

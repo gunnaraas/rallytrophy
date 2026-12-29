@@ -37,9 +37,9 @@ public:
     void RunNetworkGame();               // 0x434300: alternative entry (network)
     void SaveHighscores();               // 0x4309b0: save the highscore table when dirty
     void LoadMainMenuLayout();               // 0x434e00: read data/extras/mainmenu.ini into the button rectangles
-    void DeleteTextRenderers();               // 0x430eb0: release the five TextRenderers
+    void DeleteTextRenderers();               // 0x430eb0: release the five WrappedGlyphFonts
     void BuildFrontEnd();               // 0x430f60: build the front-end UI resources and labels (once)
-    void CreateTextRenderers();               // 0x430cf0: create the five TextRenderers
+    void CreateTextRenderers();               // 0x430cf0: create the five WrappedGlyphFonts
     void ReleaseFrontEnd();               // 0x431c50: release the UI/resource state
     void CreateUiResources();               // 0x431f40: create the sprites, hit rectangles and sounds
     void ReleaseMenus();               // 0x4327d0: frees what CreateUiResources made and unloads the screens
@@ -59,13 +59,13 @@ public:
 
     void DrawLineBox(float x, float y);
     void DrawLineLoadSave(float x, float y);
-    void DrawFlag(float x, float y, float w, float h, int flag); // 0x4360c0: draws one 64x16 cell of the flags atlas
+    void DrawFlag(float x, float y, float w, float h, int flag); // 0x4360c0: draws one cell of the flags sheet (4 columns, 16 rows); w and h in 1024 x 768 units
     void DrawMainMenu(int noPresent);
     int RunMainMenu();                // 0x432e10: the front-end menu loop; returns the chosen entry (0..6)
     int ConfirmExit(MenuScreen* screen); // 0x4368a0: Yes/No confirmation dialog (1 = confirmed)
-    int RunConfirmDialog(MenuScreen* screen); // 0x436250: question / Yes / No dialog (1 = Yes; the profile screen's)
+    int RunConfirmDialog(MenuScreen* screen); // 0x436250: question / Yes / No dialog (1 = Yes; used by SlotMenu before it overwrites a slot)
     void DrawBarSteps(float x, float y, float size, float step, int count); // 0x437e20: DrawBarStep cells down a column
-    int StartRace();                   // 0x433220: front-end race start (single player, career, championship)
+    int StartRace();                   // 0x433220: rally mode: the menus for mode, settings, names, cars and track, then the stages
     int RunArcade();                   // 0x433bc0: arcade mode: mode / settings / name / car / track screens, then the stages against five AI cars
     int RunReplays();                  // 0x434a50: replay (attract) race from the front end
     int RunDemo();                     // 0x434ba0: demo ghost race

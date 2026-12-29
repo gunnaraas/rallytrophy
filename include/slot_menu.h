@@ -7,7 +7,7 @@
 // One slot record (0x6c bytes) filled by SaveGame::GetSlotInfo (0x44e6a0).
 struct SlotRecord {
     char name[0x20];                   // 0x00: slot name (edited text is copied here)
-    int playerCount;                   // 0x20: 0 = unused, 1 = full record, other = short record
+    int playerCount;                   // 0x20: number of local players, 0 = slot unused; with 1 the details also show name, place and rank
     int rally;                         // 0x24: text index (+0xb4) / game table index
     int stage;                         // 0x28
     int difficulty;                    // 0x2c
@@ -23,7 +23,6 @@ struct SlotRecord {
     int GetRank() const { return rank; }
 };
 
-// The profile manager at Game+0x2dcc (module 0x44e3e0).
 
 // The hit test takes its point by value; the copy (0x424300) is out of line and the class has no destructor.
 #include "hud_pair.h"

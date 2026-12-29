@@ -38,7 +38,7 @@ public:
     float animalAnimationSpeed;            // 0x9c (Stage + 0x23c): AnimalAnimationSpeed (animation phase per unit walked, over animalSpeed[0])
     float animalActivateDistance;          // 0xa0 (Stage + 0x240): AnimalActivateDistance (spawn on a record within this distance of the player ...)
     float animalScareDistance;             // 0xa4 (Stage + 0x244): AnimalScareDistance (... and outside activate - scare)
-    float animalPropability;               // 0xa8 (Stage + 0x248): AnimalPropability (sic; chance per spawn, 1023 = always)
+    float animalPropability;               // 0xa8 (Stage + 0x248): AnimalPropability (sic): chance, 0..1, that the animal runs when a car comes near a path; a path is tried once until ResetAnimal
     int dynamics[20];                      // 0xac (Stage + 0x24c): Dynamics per surface (R0-R4, T0-T9, S0-S4)
     float elasticity[20];                  // 0xfc (Stage + 0x29c): Elasticity per surface (the contact bounce, CarBody::Respond)
     BYTE pad14c[0x19c - 0x14c];

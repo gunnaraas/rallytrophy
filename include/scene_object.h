@@ -178,7 +178,7 @@ public:
     // Slot 5 is the render hook (CarLight::Render overrides it).
     virtual void Render(class RenderDevice* device, class Camera* camera);
     virtual void Draw(class RenderDevice* device, class Camera* camera, class DrawQueue* queue); // vtable +0x18
-    virtual void SetBaked(int baked);      // slot 7: flag bit 4, the node is already in world space
+    virtual void SetBaked(int baked);      // slot 7: flag 4, the node is already in world space
     virtual int CheckTriangles();          // slot 8: returns 1 here
 
     SceneNode& CopyFrom(const SceneNode& source);

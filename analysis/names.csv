@@ -1,6 +1,6 @@
 old,new,kind,evidence
-DAT_004e1344,g_nullStr,char[],std::string::_Nullstr()'s static zero byte (0x414480 returns its address)
-DAT_004e1348,g_floatOne,float,the pooled literal 1.0f; as a literal it gives other code in ObstacleSideDistance (NOTES 339)
+DAT_004e1344,g_nullStr,char[],std::string::_Nullstr()'s static zero byte (0x414480 returns its address) [today: std::string::_Nullstr]
+DAT_004e1348,g_floatOne,float,the pooled literal 1.0f; as a literal it gives other code in ObstacleSideDistance (NOTES 339) [today: the literal 1.0f]
 DAT_004e134c,g_floatZero,float,the pooled literal 0.0f; as a literal it gives other code in TraceNodeSweep (NOTES 339)
 DAT_004e2178,g_particleCellSizes,float[],"width and height in texture units of the atlas cell, indexed by particle row - 0x11"
 DAT_004e2424,g_kickoutLimits,int[],"milliseconds without a packet before a player is flagged, indexed by g_kickoutTime 1..6 (500..3000); [0] belongs to the data before"
@@ -28,17 +28,17 @@ DAT_004e2900,GUID_YAxis,GUID,"{A36D02E1-C9F3-11CF-BFC7-444553540000}, the Direct
 DAT_004e2910,GUID_XAxis,GUID,"{A36D02E0-C9F3-11CF-BFC7-444553540000}, the DirectX 8 SDK name"
 DAT_004e2920,IID_IDirectInput8A,GUID,"{BF798030-483A-4DA2-AA99-5D64ED369700}, the DirectX 8 SDK name; passed to DirectInput8Create"
 DAT_004e29b8,g_triangleEpsilonBits,int,the bits of 1e-6f: plane distances below it count as 0 in Tri3::Overlap
-DAT_004e2ce4,g_openProtection,unsigned int,"0644 octal, third argument of every fstream constructor: the CRT's filebuf::openprot"
+DAT_004e2ce4,g_openProtection,unsigned int,"0644 octal, third argument of every fstream constructor: the CRT's filebuf::openprot [today: filebuf::openprot (src/file.cpp)]"
 DAT_004f2ffc,g_paceNoteGap,float,16: gap between two pace note icons (icon step = gap * scale + icon width)
 DAT_004f7550,g_carByRankingFilter,int[],car class filter 1..22 of the high scores -> car index: the values of g_carOrder (0x4f6150); [0] belongs to the data before
-DAT_004ff130,g_stageCarShadows,int[],rally * 10 + stage; where it is 0 Car::BuildVisibleParts hides the car's ShadowCaster
+DAT_004ff130,g_stageCarShadows,int[],rally * 10 + stage; where it is 0 Car::BuildVisibleParts hides the car's ShadowCaster [name no longer in the source]
 DAT_00500cfc,g_aiPathStep,float,1.25: distance along the path from pathPoint to pathPointAhead (1.25 / segment length)
 DAT_00500d00,g_aiLookAheadTime,float,"1.43 s: the predicted position is position + velocity * 1.43, the look-ahead distance speed * 1.43 + 1"
 DAT_00500d08,g_aiMaxPredictionSpeed,float,15: cap of the horizontal speed used for the predicted position
 DAT_00500d20,g_aiNoviceThrottleCut,float,0.2: the AI's throttle is at most 1 - 0.2 at difficulty Novice
-DAT_005012f0,g_loadCarEnvMaps,int,"LoadModels passes it as flag 1 of ModelFile, which then loads the material's third texture (tAUX); only ever set to 0. Purpose a guess"
-DAT_00501460,g_ftcRace,int,"selects the ...FTC... keys (CarModelFTCNovice, CommentTimesFTCNovice, CPUFTCSplit0); set when the only player drives an FTC car. What FTC means is unknown"
-DAT_005024f0,g_nullText,char[],"the text ""NULL"" that CStr::Get returns for no string"
+DAT_005012f0,g_loadCarEnvMaps,int,"LoadModels passes it as flag 1 of ModelFile, which then loads the material's third texture (tAUX); only ever set to 0. Purpose a guess [today: g_renderOptions.loadCarEnvMaps]"
+DAT_00501460,g_ftcRace,int,"selects the ...FTC... keys (CarModelFTCNovice, CommentTimesFTCNovice, CPUFTCSplit0); set when the only player drives an FTC car. What FTC means is unknown [today: g_race.ftcRace]"
+DAT_005024f0,g_nullText,char[],"the text ""NULL"" that CStr::Get returns for no string [today: the literal ""NULL"" in CStr::Get]"
 DAT_00508460,g_loadSpanNodes,LoadSpan,bar span 0.9..1.0 of the loop over StageGrid::nodes
 DAT_00508468,g_loadSpanGridObjects,LoadSpan,bar span 0.8..0.9 of the loop over StageGrid::objs
 DAT_00508470,g_loadSpanColParts,LoadSpan,bar span 0.5..0.8 of the loop over the collision parts
@@ -54,35 +54,35 @@ DAT_00569e48,g_unusedVector,std::vector,only its initialiser and destructor refe
 DAT_0056b0f0,g_frameLimitOvershoot,int,"microseconds the last Sleep of LimitFrameRate took too long, taken off the next debt"
 DAT_00581e20,g_traceCoverage,float,"sum of the sampled opacities along the ray, 1 = blocked; TraceRay returns it"
 DAT_00581e28,g_traceMode,int,"switch in TraceNodeSweep: 0 nearest hit, 1 nearest hit with the alpha bit set, 2 sum of the opacities"
-SessionDAT_00581de4,g_sessionDrawContext,macro,name that hides g_drawContext of race.h in three files; not a symbol of the game
+SessionDAT_00581de4,g_sessionDrawContext,macro,name that hides g_drawContext of race.h in three files; not a symbol of the game [name no longer in the source]
 FUN_004031e0,DebugOverlay::DrawDebugText,function,empty; RaceLoop hands it the text renderer after the HUD. Purpose a guess
 FUN_00403c90,RenderPluginLoader::GetDevices,function,"returns &m_devices, which LoadPlugin fills from the DLL's BeGetDevices"
 FUN_00458a50,CarInput::RequestPause,function,"input action 14 = DIK_ESCAPE in g_inputActions, ""Pause/exit: Esc"" in ReadMe.txt; sets the one-shot button28"
 FUN_00458a90,CarInput::ToggleNameTags,function,flips g_nameTagsEnabled; input action 17 = DIK_N
-FUN_0048e660,"Car::EmptyStub, DebugOverlay::EmptyStub, G7_Session::EmptyStub, NetSession::EmptyStub, SaveGame::EmptyStub",function,"a single ret folded with every empty function: the name only says so, the original names are lost"
+FUN_0048e660,"Car::EmptyStub, DebugOverlay::EmptyStub, G7_Session::EmptyStub, NetSession::EmptyStub, SaveGame::EmptyStub",function,"a single ret folded with every empty function: the name only says so, the original names are lost [today: class G7_Session is gone; EmptyStub itself exists]"
 FUN_0048e660_plain,EmptyFunction,function,the same ret called without an object after DrawContext::ClearViews: the name only says so
-FUN_00490ad0,EmptyConstructor,function,"returns this: the folded empty constructor (Matrix and Vec3 statics, vector constructor iterators)"
+FUN_00490ad0,EmptyConstructor,function,"returns this: the folded empty constructor (Matrix and Vec3 statics, vector constructor iterators) [name no longer in the source]"
 FUN_004a4b06,DirectInput8CreateThunk,function,jmp through the import address of DirectInput8Create
 ShadowObject,Light,class,sure: read by ReadLight 0x4b1640 and handed to device->SetLight; the members are a D3DLIGHT8
 ShadowObjectB,DirectionalLight,class,"sure: kind 1; the stage's sun is one, its direction is used and no range"
 ShadowCaster,SpotLight,class,"sure: kind 2, with Theta and Phi; the car's ""drive light"" is one"
-ShadowArr4,LightColor4,class,sure: type of the light's specular and ambient colours
+ShadowArr4,LightColor4,class,sure: type of the light's specular and ambient colours [today: the light colours are SceneColor (include/light.h)]
 SpecialsMask,LightMask,function,"sure: one bit per light of DrawContext::lights that reaches the node, for EnableLights"
-W4_Shadow,W4_DriveLight,class,sure: view of the drive light (its position)
-g_playerIcons,g_playerNationalities,int[6],sure: config key Nationality; copied from and to Player::nationality
+W4_Shadow,W4_DriveLight,class,sure: view of the drive light (its position) [name no longer in the source]
+g_playerIcons,g_playerNationalities,int[6],sure: config key Nationality; copied from and to Player::nationality [today: g_options.playerNationalities]
 g_carClassRemap,g_nationalityRemap,int[],sure: both users store the result in ScoreRecord::nationality
 g_stageCarShadows,g_stageDriveLights,int[],sure: BuildVisibleParts hides the car's drive light where it is 0
 CarIcon,Nationality,function,sure: returns player->nationality
-Option4,KickoutTime,function,sure: returns the session's kickout time
-SetViewColor,SetViewPerspective,function,"sure: calls SetPerspective(fov, near, far)"
-Func414480,StringNullstr,function,sure: returns the address of the static zero byte: std::string::_Nullstr()
-Noop403130,DestroyTrivialRange,function,"sure: std::_Destroy(first, last) of a vector with plain elements: empty"
+Option4,KickoutTime,function,sure: returns the session's kickout time [today: NetSession::GetKickoutTime]
+SetViewColor,SetViewPerspective,function,"sure: calls SetPerspective(fov, near, far) [name no longer in the source]"
+Func414480,StringNullstr,function,sure: returns the address of the static zero byte: std::string::_Nullstr() [today: std::string::_Nullstr (src/stage.cpp:2381)]
+Noop403130,DestroyTrivialRange,function,"sure: std::_Destroy(first, last) of a vector with plain elements: empty [today: std::_Destroy]"
 g_opponentCarClasses,g_opponentCarModels,int[][5],sure: the values 1..21 go to Player::carModel (SetCarModel)
 g_carClasses,g_carDetailLevels,CarDetailLevel[],"sure: indexed by Car::detailLevel (0..3 the detail setting, 4 the ghost car), not by a class of cars"
 CarClassRow,CarDetailLevel,class,"sure: one row per detail level: texture detail, low-detail parts, interior, shadow size"
 StageProp,AnimalPath,class,"sure: a segment that the stage's animal walks (Stage::animalPaths), no prop"
 SetBlend,SetEffect,function,sure: writes Sprite::effect (src/car.cpp)
-SetRate,SetRestLength,function,sure: writes CarSpring's rest length (frontRest / rearRest) (src/car_setup.cpp)
+SetRate,SetRestLength,function,sure: writes CarSpring's rest length (frontRest / rearRest) (src/car_setup.cpp) [name no longer in the source]
 nightCar,fullEffects,local,"sure: set when effectDetail is 2; picks the effects 0x13..0x17, nothing about the night (src/car.cpp)"
 Steer,SteerDamage,function,sure: returns the wheel's steerDamage (src/car_damage.cpp)
 carClass,carModel,local,sure: goes to Player::carModel (src/game.cpp)
@@ -115,7 +115,7 @@ GameScreen2DD4,GameModeMenu,class,sure: data/menu/gamemodemenu.ini
 StageScreen,CarSelectMenu,class,"sure: data/menu/carmenu.ini; lists the cars, no stages"
 StageEntry,CarMenuEntry,class,sure: the texts and pictures of one car from data/cars/car_<N>
 StageLoader,StageCell,class,guess: one cell of the stage grid (0xb0 bytes); it loads nothing
-StageHead,CellOrigin,struct,"guess: x, y, z of the cell centre"
+StageHead,CellOrigin,struct,"guess: x, y, z of the cell centre [today: StageCell derives from Vec3]"
 TimedLists,NearbyLists,class,guess: the things near a grid cell (Stage::FillCells); nothing in it is a time
 TimedEntry,NearbyEntry,struct,guess: an entry of these lists with its distance
 U40A850Pool,SharedTriCollector,struct,guess: holder of the static TriCollector that StageSign::Step and the car bodies share (shared_tri_collector.h)
@@ -151,7 +151,7 @@ M1_textX,kTextX,constant,guess: use in the drawing and hit rectangle code; the p
 M3_titleX,kTitleX,constant,guess: use in the drawing and hit rectangle code; the prefix came from the matching work (src/menu_manager.cpp)
 M3_titleY,kTitleY,constant,guess: use in the drawing and hit rectangle code; the prefix came from the matching work (src/menu_manager.cpp)
 M1_backY,kBackY,constant,guess: use in the drawing and hit rectangle code; the prefix came from the matching work (src/menu_manager.cpp)
-M3_Sc,LabelScale,struct,guess: the scale given to Print (src/menu_manager.cpp)
+M3_Sc,LabelScale,struct,guess: the scale given to Print (src/menu_manager.cpp) [today: a Vec2 `one` in menu_manager.cpp]
 H1b_firstY,kFirstRowY,constant,guess: use in the drawing and hit rectangle code; the prefix came from the matching work (src/game_mode_menu.cpp)
 H1b_step,kRowStep,constant,guess: use in the drawing and hit rectangle code; the prefix came from the matching work (src/game_mode_menu.cpp)
 H1b_backY,kBackY,constant,guess: use in the drawing and hit rectangle code; the prefix came from the matching work (src/game_mode_menu.cpp)
@@ -237,7 +237,7 @@ LL_Y,kFirstRowY,constant,guess: use in the drawing and hit rectangle code; the p
 LL_Step,kRowStep,constant,guess: use in the drawing and hit rectangle code; the prefix came from the matching work (src/lobby_screen.cpp)
 LL_BackY,kBackY,constant,guess: use in the drawing and hit rectangle code; the prefix came from the matching work (src/lobby_screen.cpp)
 LL_X,kTextX,constant,guess: use in the drawing and hit rectangle code; the prefix came from the matching work (src/lobby_screen.cpp)
-L_Quad,SetFour,helper,guess: sets four floats / counts the players of a vector (src/lobby_screen.cpp)
+L_Quad,SetFour,helper,guess: sets four floats / counts the players of a vector (src/lobby_screen.cpp) [name no longer in the source]
 TSE_LISTY,kFirstRowY,constant,guess: use in the drawing and hit rectangle code; the prefix came from the matching work (src/track_select_menu.cpp)
 TSE_STEP,kRowStep,constant,guess: use in the drawing and hit rectangle code; the prefix came from the matching work (src/track_select_menu.cpp)
 TSE_LISTX,kTextX,constant,guess: use in the drawing and hit rectangle code; the prefix came from the matching work (src/track_select_menu.cpp)
@@ -308,7 +308,7 @@ G9_DemoKeys,g_demoKeys,global,sure: the ini keys it holds (src/game.cpp)
 G8_Opponent,ArcadeOpponent,struct,guess: name and nationality of the arcade opponents (g_opponents) (src/game.cpp)
 G16_WarpPoint,GameWarpPoint,struct,"guess: the point given to MouseInput::SetPosition, as WarpPoint of hud_prims.h; names stay different per file (src/game.cpp)"
 D_SLIDERW,g_sliderWidth,constant,guess: use in the drawing and hit rectangle code; the prefix came from the matching work (src/menu_screen.cpp)
-FB1_Count,PlayerListSize,helper,guess: sets four floats / counts the players of a vector (src/save_game.cpp)
+FB1_Count,PlayerListSize,helper,guess: sets four floats / counts the players of a vector (src/save_game.cpp) [name no longer in the source]
 CarEmitterC,CarSparks,class,sure: the emitter behind the key Sparks: bright streaks from the hardest contact
 CarEmitterB,TyreSmoke,class,"clear from the code: smoke and dust of slipping tyres, five kinds (key Effect2)"
 CarLamp,CarWindow,class,"sure: the four records of the materials ""#E1 window ..."""
@@ -318,7 +318,7 @@ SoundCurveA,SoundVolumeCurve,function,sure: interpolates SampleHolder::volMinMax
 SoundCurveB,SoundPitchCurve,function,sure: interpolates SampleHolder::pitchMinMax over pitchRange
 TmpLV,ParentMatrix,class,clear from the code: the matrix of the parent node of the lamp (src/city_light.cpp)
 LensMat,PreviousCameraMatrix,class,clear from the code: the matrix of the camera in the frame before (src/car_debris.cpp)
-LensView,PreviousCameraView,function,clear from the code: its inverse (src/car_debris.cpp)
+LensView,PreviousCameraView,function,clear from the code: its inverse (src/car_debris.cpp) [today: PreviousCameraMatrix (src/car_debris.cpp:76)]
 lamp0,breakFront,local,sure: which of the windows break (void Car::ProcessContacts())
 lamp1,breakBack,local,sure: which of the windows break (void Car::ProcessContacts())
 lamp2,breakLeft,local,sure: which of the windows break (void Car::ProcessContacts())
@@ -334,7 +334,7 @@ Checkpoint,ResetPoint,class,sure: record of data/reset<N>.bin
 DefaultCheckpoint,DefaultResetPoint,class,"sure: the same record, used when the stage has none"
 g_aiSkillMultipliers,g_aiSkillOffsets,global,clear from the code: AIDriver::SetSkill copies a row; the three values are added to a distance and to two tuning values
 SetTouching,SetDriven,function,clear from the code: sets Wheel::driven (src/car.cpp)
-PathWidth,TargetLineOffset,function,clear from the code: returns AIDriver::targetLineOffset (src/ai_driver.cpp)
+PathWidth,TargetLineOffset,function,clear from the code: returns AIDriver::targetLineOffset (src/ai_driver.cpp) [today: AIDriver::GetTargetLineOffset]
 lap,index,local,sure: goes to Car::RespawnAtIndex (int SingleRace::RespawnPlayer(Player* player))
 ping,ageLevel,local,clear from the code: goes to Player::sampleAgeLevel (void NetRace::Update(int dt))
 state,playerKind,local,clear from the code: Player::kind (void RaceMode::DrawNameTags(Camera* camera))
@@ -347,7 +347,7 @@ look,eye,local,"sure: from CameraNLookAt and CameraNPosition (void ViewManager::
 e,l,local,sure: the results of GetPresetPosition (void ViewManager::UpdateFollowCamera(float dt))
 l,e,local,sure: the results of GetPresetPosition (void ViewManager::UpdateFollowCamera(float dt))
 TrailQueue,PaceNoteQueue,class,"holds and draws the pictures of the pace notes (g_paceNoteCells, Game::paceNotes)"
-TrailFloatToInt,PaceNoteFloatToInt,function,helper of PaceNoteQueue::Draw
+TrailFloatToInt,PaceNoteFloatToInt,function,helper of PaceNoteQueue::Draw [today: FloatToInt]
 ShadowUpdater,ReflectionUpdater,class,Update writes the second texture coordinates for the environment reflection; no shadow
 ShadowMesh,ReflectionMesh,struct,the MeshChunk as ReflectionUpdater sees it
 ShadowVertex,ReflectionVertex,struct,the SceneVertex as ReflectionUpdater sees it
@@ -371,7 +371,7 @@ ComparePlayers1884,ComparePlayersBySplit,function,compares Player::splitTimes at
 FormatSessionTime,FormatSignedTimeDelta,function,as FormatTimeDelta with a sign; it only gets differences
 lastSpeed,lastRank,local of RaceSession::RaceLoop,holds RaceMode::m_localRank
 g_inCarCameraLookAt,g_hoodCameraLookAt,global,"the look-at point of presets[6], the hood view"
-GetInCarLookAt,GetHoodLookAt,function,accessor of g_hoodCameraLookAt
+GetInCarLookAt,GetHoodLookAt,function,accessor of g_hoodCameraLookAt [name no longer in the source]
 level,stage,parameter of SaveGame::SaveRelay,stored in SaveBody::stage
 g_aiAvoidDistance,g_aiAvoidSteerLimit,global,compared with avoidSteer; no distance
 FillTriangle,FillTriangle16,function,fills 16-bit pixels

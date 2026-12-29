@@ -4,7 +4,7 @@
 #ifndef MENU_SCREEN_H
 #define MENU_SCREEN_H
 
-// A HUD rectangle (0x14 bytes): corners and an enabled flag. Same class as the one race_mode.cpp declares locally.
+// A HUD rectangle (0x14 bytes): corners and an enabled flag. Defined in src/ui_rect.cpp.
 class UIRect {
 public:
     UIRect(Vec2 topLeft, Vec2 bottomRight);  // 0x4390a0 (out of line, src/ui_rect.cpp)

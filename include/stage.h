@@ -84,7 +84,7 @@ public:
     void FillCells();                      // 0x40f390: each cell's list of the objects near it
     void ScanEffects();                    // 0x410380: LoadEffect for every mesh effect of the block and type-1 scene objects
     void LoadEffect(MeshChunk* mesh);               // 0x410720: river / waterfall / water effect of one mesh chunk
-    void CollectRoots(StageCell* cell, class DrawContext* out); // 0x410f70: the cell's timed lists, then the handles of the signs
+    void CollectRoots(StageCell* cell, class DrawContext* out); // 0x410f70: the cell's lists of blocks and objects, then the handles of the signs
     StageCell* Cell(float* pos);              // 0x411080: the grid cell holding pos
     void CellCoords(float* pos, int* x, int* z); // 0x4110c0: grid column / row of pos, clamped
     SampleHolder* GetAccelerationSound(int i); // 0x416240: surface sound slot i (0..15) or null
@@ -113,9 +113,9 @@ public:
     int stageNumber;                        // 0x004: stage number
     std::string name;                          // 0x008: track directory (std::string layout)
     SceneNode* skyObject;                   // 0x018
-    Vec3 sunPosition;                       // 0x01c: position of the "sun" object of the stage model; Sky::direction gets a copy
+    Vec3 sunPosition;                       // 0x01c: position of the "sun" object of the sky model (stage<N>sky.bmf); Sky::direction gets a copy
     std::vector<SceneNode*> sceneObjs;          // 0x028: scene objects (model parts of type 1, lights, ...); ScanEffects reads the type-1 ones as ModelObject
-    std::vector<ModelObject*> blockObjs;        // 0x038: the track block models (mf1.v38 parts; placed, SetFlag04(1), triangle cache rebuilt in Stage::Stage)
+    std::vector<ModelObject*> blockObjs;        // 0x038: the track block models (ModelFile::blocks of the stage model); Stage::Stage sets them baked and rebuilds their triangle caches
     std::vector<SceneNode*> colObjects;         // 0x048
     std::vector<ModelObject*> colBlocks;            // 0x058
     std::vector<SceneNode*> preloadObjs;                  // 0x068

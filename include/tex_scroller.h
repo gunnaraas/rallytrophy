@@ -1,5 +1,5 @@
 /* TexScroller (0x4764c0-0x4766cf): scrolls the texture coordinates of a Stage
- * mesh (material animation kinds 1, 3 and 5 of the Stage loader). Map: analysis/range-4741a0.md
+ * mesh (effect kinds 2 to 5 of the Stage loader). Map: analysis/range-4741a0.md
  * section 2.4. Include after rallytrophy.h, race.h and car_particles.h. */
 #ifndef TEX_SCROLLER_H
 #define TEX_SCROLLER_H

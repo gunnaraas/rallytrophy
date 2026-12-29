@@ -4,6 +4,6 @@
 #include <vector>
 #include "stage_sign.h"
 #include "pace_note_queue.h"
-#include "tri_collector.h" // TriCollector / TriMesh
+#include "tri_collector.h" // TriCollector
 
 #endif

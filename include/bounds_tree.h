@@ -1,5 +1,5 @@
 // Globals of the code that builds and walks the triangle trees (BoundsNode, BoundsTree in tri_collector.h).
-// Read by bounds_tree.cpp, tri_collector.cpp and stage_animals.cpp.
+// Read by bounds_tree.cpp and tri_collector.cpp.
 #ifndef BOUNDS_TREE_H
 #define BOUNDS_TREE_H
 #include "tri_collector.h"

@@ -52,7 +52,7 @@ struct TriCollector {
     Tri* head;                   // 0x10
     // Vec3: PlaceAt and CollectNearbyGeometry are exact with it.
     Vec3 mn, mx;                 // 0x14, 0x20
-    SceneSphere* sphere;         // 0x2c: the swept sphere (Stage::Collect fills the triangle list)
+    SceneSphere* sphere;         // 0x2c: the swept sphere (Stage::CollectNearSphere / CollectInSphere fill the triangle list)
     int limit;                   // 0x30
     // The setters of a query, used by every function that fills one (UpdatePose, PlaceAt,
     // CollectNearbyGeometry, UpdateAnimal, StageSign::Step): the stores go through `this`, which gives the alias edges that place the `limit = 0x11` store as in the original.
