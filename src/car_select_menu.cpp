@@ -1,4 +1,4 @@
-// Module 1 of 0x420490-0x4243af: body helpers, car selection screen helpers, STL stubs. Types: include/car_select_menu.h.
+// CarBody::SetScale and PointVel, and the car selection screen CarSelectMenu (0x420490-0x4243af). Types: include/car_select_menu.h.
 #include <string>
 #include "race.h"
 #include "net_session.h"
@@ -68,7 +68,8 @@ inline void CrossAsm(float* cresult, const float* ca, const float* cb)
 // CrossAsm must take the result pointer first (inline params get slots in declaration order); returns Vec3
 // by value.
 // History: analysis/history/car_select_menu.md
-// CarBody::PointVel, the velocity of a world point: (point - centre) x angVel, as CrossAsm(r, rel, angVel) computes it.
+// CarBody::PointVel, the rotational part of the velocity of a world point: (point - centre) x angVel, as CrossAsm(r, rel, angVel)
+// computes it. The callers add the velocity of the body themselves.
 // Callers: the contact code of CarBody (CarBody::Respond 0x41ef60), the wheels (0x46c2c0), the particles (0x47c460).
 Vec3 CarBody::PointVel(const Vec3& point)
 {
@@ -190,6 +191,7 @@ ConfigKey g_carInfoKeys[11] = {   // 0x4f6078
 
 // FUNCTION: RALLYTROPHY 0x420db0
 // History: analysis/history/car_select_menu.md
+// Reads info.ini of every car (data/cars/car_<N>) into the texts of its entry and loads its pictures.
 void CarSelectMenu::LoadCars()
 {
     entries = new CarMenuEntry[count];
@@ -286,8 +288,8 @@ CarMenuEntry::~CarMenuEntry()
 }
 
 // FUNCTION: RALLYTROPHY 0x421d00
-// A plain `delete holder` (holder destructor 0x4a86d0 out of line): a null h0 skips the whole entry.
-// h1 is freed inside the `if (e->h0)` block; each holder member is read through e->, not cached.
+// A plain `delete` of the sprites (Sprite destructor 0x4a86d0 out of line): a null photo skips the whole entry.
+// book is freed inside the `if (e->photo)` block; each member is read through e->, not cached.
 // History: analysis/history/car_select_menu.md
 void CarSelectMenu::Release()
 {
@@ -340,7 +342,8 @@ extern int g_carOrder[];  // 0x4f6150
 // Shift loop is a counted `for (k = 0; k < car; k++)` so sel stays in edx; the head reads the globals directly.
 // Head is an else-if chain with mode != 3 first.
 // History: analysis/history/car_select_menu.md
-// Returns Frame()'s result (the original's tail is `call 0x421fa0; pop esi; pop ebp; ret 0xc`).
+// Lists the cars the player may choose, then runs the screen. Cars that are not unlocked are listed as unavailable when their index is even
+// and left out when it is odd. Returns Frame()'s result (the original's tail is `call 0x421fa0; pop esi; pop ebp; ret 0xc`).
 int CarSelectMenu::Run(Game* game, int index, NetRace* race)
 {
     player = index;
@@ -412,6 +415,7 @@ static const float kCounterWidth = 130.0f;  // 0x4e14a0
 static const float kPhotoFadeTime = 800.0f;   // 0x004e14a4
 static const float kPhotoFadeDelay = 500.0f;   // 0x004e14a8
 // FUNCTION: RALLYTROPHY 0x421fa0
+// The loop of the screen: input, drawing, until a car is chosen (1) or the player goes back or quits (-1).
 // Matches because: the `one` stores sit in both arms of the colour select (cross-jumped back into one tail, so VC6
 // cannot hoist them out of the row loop), the colour stores come before the ia/ib float reads, and all loops
 // share the counter i (its references lead those of delta, so y/sx/sa take the original's frame slots).
@@ -704,7 +708,6 @@ int CarSelectMenu::Frame()
 #include "hit_rects.h"
 
 // FUNCTION: RALLYTROPHY 0x422fc0
-// original: FUN_00422fc0. Loads the 8 hit-test rectangles from data/menu/carmenu.ini.
 // Loads the 8 hit-test rectangles from data/menu/carmenu.ini.
 // Same shape as its twin TrackSelectMenu::BuildRects 0x4451c0: seven out-of-line push_back calls, the eighth expanded; three
 // rect locals.
@@ -748,8 +751,8 @@ struct FColor {
 };
 
 // FUNCTION: RALLYTROPHY 0x423670
-// original: FUN_00423670 (thiscall, ret 8). Draws the car photo: the placeholder (+0x234) when flag is 0, else the
-// Entry's wire photo (+0xa0) fades in over 800 ms starting 500 ms after the selection time stamp (+0x244).
+// Draws the car photo: the placeholder (carNo) when flag is 0, else the entry's photo, where the wire drawing
+// fades to the full picture over 800 ms, starting 500 ms after the car was selected (photoFadeStart).
 // Each branch has its own FColor and quad; the time call must be the real timeGetTime import (nothrow, no EH state).
 // Widths/heights are pooled float literals shared with game; a literal is loaded second (`left + 417.0f`).
 // History: analysis/history/car_select_menu.md
@@ -797,6 +800,7 @@ void CarSelectMenu::DrawPhoto(CarMenuEntry* e, int flag)
 }
 
 // FUNCTION: RALLYTROPHY 0x4239c0
+// Draws the page of the car book: of this car, or the one for a car that is not available when flag is 0.
 // The widths/heights are float literals (pooled constants shared with game); a literal loads second, so
 // `left + 417.0f`.
 // History: analysis/history/car_select_menu.md
@@ -882,6 +886,7 @@ void CarSelectMenu::RefreshUnits()
 }
 
 // FUNCTION: RALLYTROPHY 0x4242a0
+// 1 for a car with an odd index (menu text 0x71 is then shown), else 0.
 // The switch index/jump tables after the function are emitted by the compiler (the original has them too).
 // History: analysis/history/car_select_menu.md
 int CarSelectMenu::IsOddCar(int car)

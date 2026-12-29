@@ -50,6 +50,8 @@
     __asm fstp dword ptr [eax+4]
 
 // FUNCTION: RALLYTROPHY 0x45de90
+// Breaks the lamps whose place on the body mesh is damaged by more than 0.3, and switches the brake and reversing lamps. A broken lamp loses its glow;
+// a broken brake lamp takes the rear lamp with it. noFrontLight is set when no front lamp is left.
 void Car::UpdateLights()
 {
     int i;

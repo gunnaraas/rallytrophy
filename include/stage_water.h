@@ -1,4 +1,4 @@
-/* StageScene::LoadEffect (0x410720): river/waterfall/water material effects. Include after stage_scene.h. */
+/* Stage::LoadEffect (0x410720): river/waterfall/water material effects. Include after stage_scene.h. */
 #ifndef STAGE_WATER_H
 #define STAGE_WATER_H
 // Each global has an empty initialiser pair (0x410470..): Vec2's empty constructor and destructor.

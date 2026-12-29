@@ -7,11 +7,10 @@
 #include "tri_collector.h"
 #include "scene_object.h"
 #include "col_model.h"
-// 0x417540: per-player update of the roaming animal (picks a path record near the player, walks it, drops a hit sphere).
 #include "animal_trace.h"
 #include "x87_cross.h"
 // Collision triangle tree (BoundsNode, 0x4182e0..0x418430, and BoundsTree, 0x418570..0x4186e0).
-int g_minSplitTriangles = 5;  // 0x4f6048
+int g_minSplitTriangles = 5;  // 0x4f6048: a node with fewer triangles is not split
 
 extern Tri* g_walkTriangles;  // 0x508500
 
@@ -34,7 +33,7 @@ BoundsNode::~BoundsNode()
         delete right;
 }
 
-// Moves the triangles whose selected vertex lies above the box midpoint on `axis` to the front.
+// Moves the triangles whose selected vertex lies above the box midpoint on `axis` to the front and returns their number.
 // FUNCTION: RALLYTROPHY 0x418370
 // No hand-walked pointers: one `short* idxs = indices;` and a plain swap of idxs[j] with idxs[n].
 // History: analysis/history/stage_animals.md
@@ -64,8 +63,8 @@ int BoundsNode::PartitionAxis(int axis, const ColModel* mesh)
 
 
 // FUNCTION: RALLYTROPHY 0x418430
-// Early `return false` first, `while (1)` with plain ++/compares, ScenePoint ext declared then assigned (`ext =
-// max; ext -= min;`),
+// Splits the node along its longest axis, or along the next one if that leaves fewer than two triangles on a side; false if none works.
+// Early `return false` first, `while (1)` with plain ++/compares, Vec3 ext declared then assigned (`ext = max; ext -= min;`),
 // and `axis = 1` before `ext.x = ext.y`.
 // History: analysis/history/stage_animals.md
 bool BoundsNode::Split(const ColModel* mesh)

@@ -1,4 +1,4 @@
-// Collision model (0x419f30 ctor family) and its helpers 0x41b190-0x41b990. Layout inferred from pseudocode.
+// Collision model (0x419f30 ctor family) and its helpers 0x41b190-0x41b990.
 #ifndef COL_MODEL_H
 #define COL_MODEL_H
 #include <math.h>
@@ -36,10 +36,10 @@ struct ColModel {
 };
 // Owns a collision model. 0x04 is a member with an empty destructor (EH state 0 of the constructors and of the destructor 0x41b990):
 // the constructors copy the collision mesh's bounds (MeshModel::bounds, the first 0x30 bytes of the mesh node) into it.
-// StageSign::Step 0x40a850 and Car::CollectNearbyGeometry / CollideWithCar read its corners a / b as the body's local box.
+// StageSign::Step 0x40a850 and Car::CollectNearbyGeometry / CollideWithCar read its corners min / max as the body's local box.
 struct ColHolder {      // 0x34 bytes
     ColModel* model;
-    SceneBounds box;             // 0x04: the collision mesh's bounds (a / b = local box corners)
+    SceneBounds box;             // 0x04: the collision mesh's bounds (min / max = local box corners)
     ~ColHolder();                // 0x41b990
     ColHolder(ModelObject* o, int);                          // 0x41b7f0
     ColHolder(ModelObject* o, int a, int b);                 // 0x41b8c0

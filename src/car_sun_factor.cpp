@@ -63,6 +63,8 @@ static inline bool SphereHit(const Vec3& c, float r, const Vec3& p)
     return !(tx * tx + tz * tz > r * r);
 }
 // FUNCTION: RALLYTROPHY 0x45dac0
+// How bright the ground under the car is, 0..1: the green part of the vertex colours of the nearest triangle below the middle of the body,
+// 1 if there is none.
 // The record cursor at +0x18 is VC6 strength reduction of list[j].field; only tri walks by hand.
 // The sphere test reads cx/cy/cz through one centre pointer in inline SphereHit; `Vec3 cand(p); cand.y -= t;`.
 // History: analysis/history/car_sun_factor.md

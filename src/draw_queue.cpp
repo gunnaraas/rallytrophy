@@ -1,5 +1,4 @@
 // DrawQueue (0x4bc970..0x4bcf30).
-// End of game code: vector<void*> instantiations, char* holder, draw queue.
 #include <string.h>
 #include <stdlib.h>
 #include "draw_queue_includes.h"
@@ -18,7 +17,8 @@ DrawQueue::DrawQueue()
 }
 
 // FUNCTION: RALLYTROPHY 0x4bcb50
-// Draws the sorted opaque list (a) and the transparent list (b) in lockstep, switching texture/matrix on change, then clears both.
+// Sorts the opaque list and draws it in lockstep with the transparent list (entry i of each), then empties both. Only for opaque meshes the material and
+// the matrix are set here, when they change. The transparent meshes are not sorted here; `flag` is not used.
 void DrawQueue::Flush(RenderDevice* device, int flag)
 {
     if (opaque.size() > 0)
@@ -60,7 +60,7 @@ void DrawQueue::Flush(RenderDevice* device, int flag)
 }
 
 // FUNCTION: RALLYTROPHY 0x4bcd50
-// Sort order of the opaque list: texture stages, render state, material, matrix, then depth.
+// Sort order of the opaque list: the three textures (by id), vertex buffer, index buffer, material, matrix owner (by address), then depth.
 int __cdecl DrawCompare(const void* pa, const void* pb)
 {
     const MeshChunk* a = *(const MeshChunk* const*)pa;
@@ -128,7 +128,7 @@ int __cdecl DrawCompare(const void* pa, const void* pb)
 }
 
 // FUNCTION: RALLYTROPHY 0x4bce80
-// Draws and clears the overlay list (c), recording how many items it held.
+// Draws and empties the drawLast list, recording how many items it held.
 void DrawQueue::FlushDrawLast(RenderDevice* device)
 {
     unsigned n = drawLast.size();

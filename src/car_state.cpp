@@ -12,7 +12,6 @@
 static const float kByteUnit = 1.0f / 255.0f;   // 0x4e1e8c
 static const float kSteerUnit = 1.0f / 127.0f;  // 0x4e1e90
 
-// original: FUN_004654f0
 // FUNCTION: RALLYTROPHY 0x4654f0
 void Car::SetReplayMode(int mode)
 {
@@ -35,7 +34,7 @@ void Car::SaveReplay(const char* name)
     recorder.Save(name);
 }
 
-// Scales a float into a byte range (see ClampByte).
+// Scales 0..1 to a byte 0..255, with limits.
 inline int ClampByte(float f)
 {
     int i = FloatToInt(f * 255.0f);
@@ -46,6 +45,7 @@ inline int ClampByte(float f)
     return i;
 }
 
+// Scales by 255 to a short, with limits.
 inline int ClampShort(float f)
 {
     int i = FloatToInt(f * 255.0f);
@@ -57,6 +57,8 @@ inline int ClampShort(float f)
 }
 
 // FUNCTION: RALLYTROPHY 0x465570
+// Fills a network or replay sample with the controls, the gear, the motion of the body and the wheels. steerRate is the mean of the four newest
+// steering values minus the mean of the four oldest.
 void Car::GetState(CarState* packet)
 {
     CarStateData* state = (CarStateData*)packet;
@@ -152,8 +154,8 @@ inline float ByteToUnitF(int b)
     return (float)b * kByteUnit;
 }
 
-// The controls block (Car+0x1338) and the drivetrain block as SetState reaches them: through inline accessors that
-// return a sub-object pointer. VC6 keeps a store through such a pointer (plus a non-zero offset) in source order,
+// The drivetrain as SetState reaches it: through an inline accessor that
+// returns a sub-object pointer. VC6 keeps a store through such a pointer (plus a non-zero offset) in source order,
 // which is what the original shows for the handbrake, steer and rpm stores.
 // fakematch: 2026-12-25 (iteration 361, untagged until now): the accessor is ours; with the member drivetrain 114 bytes of SetState differ (order of the stores). Setters SetClutch,
 // SetGear and SetEngineSpeed of the Drivetrain are exact too (all three are needed); RecPool's playback needs the same copy for the clutch.
@@ -162,8 +164,8 @@ static inline Drivetrain* Drive(Car* car)
     return &car->drivetrain;
 }
 
-// original: FUN_004658a0 (declared with PlayerSample*, the same packet seen from the player side)
 // FUNCTION: RALLYTROPHY 0x4658a0
+// Puts the car into the state of a sample made by GetState (`packet` is a CarStateData), then finds the ground under each wheel.
 // The wheel position is copied by the Vec3 copy constructor, then
 // `local.y -= ...`;
 // control stores stay in source order via the inline accessor Drive, rpm/gear read into locals rpm first;
@@ -232,6 +234,7 @@ static unsigned char ClampScale(float v, float scale, int lo, int hi);
 static float ByteToUnit(int b);
 
 // FUNCTION: RALLYTROPHY 0x465c40
+// Fills a wear packet (CarWearData) with all damage values, as bytes.
 void Car::GetState2(CarState2* packet)
 {
     CarWearData* state = (CarWearData*)packet;
@@ -258,8 +261,8 @@ static unsigned char ClampScale(float v, float scale, int lo, int hi)
     return i;
 }
 
-// original: FUN_00465d80 (declared with CarSetup*, really the wear packet)
 // FUNCTION: RALLYTROPHY 0x465d80
+// Takes over the damage values of a wear packet made by GetState2 (`setup` is a CarWearData).
 void Car::SetState2(CarSetup* setup)
 {
     CarWearData* state = (CarWearData*)setup;
@@ -275,6 +278,7 @@ void Car::SetState2(CarSetup* setup)
 }
 
 // FUNCTION: RALLYTROPHY 0x465e40
+// Scales a byte to 0..1.
 static float ByteToUnit(int b)
 {
     return (float)(b & 0xff) * 0.003921569f;

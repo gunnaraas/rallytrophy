@@ -1,4 +1,4 @@
-/* Car wheel/slide emitter CarEmitterB (0x479170-0x47b48f): the tyre smoke and
+/* Tyre smoke TyreSmoke (0x479170-0x47b48f): the tyre smoke and
  * dust effect embedded in a Car at +0x222c (vtable 0x4e2204, 0x12c bytes: no
  * members beyond Effect). Map: analysis/range-478870.md section 2.3.
  * Include after rallytrophy.h, race.h and car_particles.h. */

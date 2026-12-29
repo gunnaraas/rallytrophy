@@ -13,9 +13,7 @@
 
 extern unsigned short g_crcTable[256];  // 0x4f2c10, defined below
 
-// Private to this file.
-// (The reader state is referenced only from 0x404d50..0x409670; the other four objects, 0x507e84 and
-// 0x508284/88/8c, stay externs in rallytrophy.h, see the header note.)
+// The state of the reader; used in this file only.
 // The definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
 // from the last to the first.
 char* g_parseBuffer;  // 0x50828c
@@ -49,7 +47,7 @@ void SkipComment(void)
 }
 
 // FUNCTION: RALLYTROPHY 0x405440
-// Reads the next ';'-terminated statement into DAT_00507e84; returns its length.
+// Reads the next statement, up to ';' or, once it has begun, '#', into g_statement; returns its length.
 int ReadStatement(void)
 {
     g_statementPos = 0;
@@ -84,7 +82,6 @@ done:
 }
 
 // FUNCTION: RALLYTROPHY 0x4054f0
-// original: FUN_004054f0
 // Keep `i` read from the global before the test (edi pushed before the jl); assigning i = pos first merges i and pos.
 // Copies the next word of the current statement into `word`; returns its length.
 // History: analysis/history/language.md
@@ -139,12 +136,8 @@ void Config::Close()
     m_entries.resize(0);
 }
 
-// PE observation: extracts the quoted value from the current statement and throws on a missing opening or closing quote.
-// The original calls std::string::erase out of line here; inline expansion would use up the inline budget
-// that the second throw below needs. A layout-free twin whose member is bound to the real erase keeps it a call.
-
 // FUNCTION: RALLYTROPHY 0x405670
-// Parses one quoted string: the text between the first two '"' characters of the statement.
+// Parses one quoted string: the text between the first two '"' characters of the statement. Throws file_error when a quote is missing.
 // Both throws expand file_error inline like the original (1109 vs 1069 bytes); the original runs out of inline
 // budget just before the second throw's filename string and calls assign() there.
 // History: analysis/history/config.md
@@ -251,7 +244,9 @@ void Config::ParseVector4(ConfigVector4Entry* entry)
 }
 
 // FUNCTION: RALLYTROPHY 0x406ce0
-// Reads semicolon-terminated name = value statements into existing definitions.
+// Reads semicolon-terminated name = value statements into existing definitions. With requireAll every definition must get a value, else file_error.
+// verifyChecksum compares the CRC-16 of the file (start value 0xdead) with expectedChecksum: a difference throws in a network game and
+// otherwise sets g_race.dataCorrupted.
 int Config::Load(const char* filename, bool requireAll, bool verifyChecksum,
                  unsigned int expectedChecksum)
 {

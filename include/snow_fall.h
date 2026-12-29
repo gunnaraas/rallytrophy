@@ -10,7 +10,7 @@ class TextureCacheState; // include/texture_cache.h
 #include "mesh_chunk.h"
 
 // Abstract base of the Stage's weather effects (vtable 0x4e2000: slot 0 the scalar deleting
-// destructor 0x4732b0, slot 1 _purecall). The rain class lives in the previous file.
+// destructor 0x4732b0, slot 1 _purecall). The rain class is in include/rain_effect.h.
 class WeatherEffect {
 public:
     virtual ~WeatherEffect() {}
@@ -43,7 +43,7 @@ public:
     float threshold;                   // 0x14: minimum view depth of a drawn flake (1.0)
     Vec3 box;                          // 0x18: size of the weather box (its empty dtor gives the EH frame state 1)
     SnowFlake* flakes;                 // 0x24
-    float size;                        // 0x28: half-size factor of a flake quad (0.05)
+    float size;                        // 0x28: edge length of a flake quad (0.05)
     int sway[2][1024];                 // 0x2c: x and z sway tables (65535 * 0.2 / box * cos/sin)
 };
 

@@ -1,4 +1,4 @@
-/* Sky (0x4758b0-0x47648f): the cloud/sky layers of a Stage (Stage+0x6ac, 0xf70 bytes, not polymorphic).
+/* Sky (0x4758b0-0x47648f): the sun picture and the lens flare of a Stage (Stage+0x6ac, 0xf70 bytes, not polymorphic).
  * Map: analysis/range-4741a0.md. Include after rallytrophy.h, race.h and car_particles.h. */
 #ifndef SKY_H
 #define SKY_H
@@ -14,8 +14,8 @@ public:
 // The texture loader behind Stage+0xd4 (another module).
 class TextureCacheState; // include/texture_cache.h
 
-// One cloud layer: a Material plus the five parameters from the stage ini (sprite scale, alpha exponent, view offset gain, screen
-// parallax, rotation gain).
+// One lens flare sprite: a Material plus the five parameters from the stage ini (size, exponent on the sun's brightness, growth with the brightness,
+// place on the line from the sun to the middle of the screen, rotation gain).
 class SkyLayer : public Sprite {
 public:
     enum { Scale, AlphaExponent, OffsetGain, Parallax, RotationGain };
@@ -38,8 +38,8 @@ public:
     int hasBase;                       // 0xe84
     Sprite base;                       // 0xe88
     float scale;                       // 0xf5c
-    Vec3 direction;                    // 0xf60: set by the stage loader
-    float visibility;                  // 0xf6c
+    Vec3 direction;                    // 0xf60: from the camera to the sun (InitEnvironment stores Stage::sunPosition)
+    float visibility;                  // 0xf6c: 0..1, how much of the sun is seen
 };
 
 #endif

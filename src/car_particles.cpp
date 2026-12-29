@@ -1,5 +1,5 @@
 // Car particle emitter CarParticles (0x47c460-0x47ef4f, vtable 0x4e237c): the
-// wheel dust / smoke / gravel effects embedded in a Car. Map:
+// dirt, gravel and splashes thrown up by the wheels of a Car. Map:
 // analysis/range-47c460.md. The GameSpy CD-key SDK after 0x47ef80 is out of
 // scope here.
 #include "x87_xform.h"
@@ -15,7 +15,6 @@
 static Wheel* s_wheel; // 0x563fdc
 static CarBody* s_body; // 0x563fd8
 
-// original: sin/cos table filled elsewhere; [i*2] = sin, [i*2+1] = cos
 // The constants of this file, in the order of the original's .rdata (0x4e22b4..0x4e237c).
 static const float kInv32767 = 1.0f / 32767.0f;  // 0x4e22b4
 static const float SIZE_SMALL = 0.02f;                 // 0x4e22b8
@@ -75,7 +74,7 @@ static const float E_hi2 = 4.0f;  // 0x4e2378
 CarParticles::CarParticles()
 {
     SetBaked(1);
-    ownBounds.flags |= 2; // SceneNode::boundsA.flags
+    ownBounds.flags |= 2;
 }
 
 // FUNCTION: RALLYTROPHY 0x47c4c0
@@ -169,8 +168,7 @@ void CarParticles::SetColor(const Vec3* rgb)
 // VC6 loads const float objects from memory instead of folding them, which
 // the guarded function statics below (1 / (hi - lo)) rely on.
 // RAND_SCALE (1.0f / 32767.0f, 0x4e22b4) is kInv32767: one static serves both.
-// SPEED_SCALE_C (0x4e23a4) is a division by 35 in the three cores that read it.
-
+// kInv32767 (0x4e22b4) serves all random numbers of this file; the literal 0x4e23a4 is the division by 35 in three cores.
 // Same block as X87XformT (include/x87_xform.h); kept only for SpawnCoreC, where the helper call schedules differently.
 // Transforms the vector in ECX-load order by the 3x3 rows at ptr EDX and adds the vector at EBX.
 // asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
@@ -219,7 +217,7 @@ void CarParticles::SetColor(const Vec3* rgb)
 
 
 // FUNCTION: RALLYTROPHY 0x47c5a0
-// Ages, moves and recycles the particles; keeps their bounding box.
+// Ages, moves and recycles the particles (dt in seconds); keeps their bounding box. The damping base is 1, so nothing is damped.
 void CarParticles::Update(float dt)
 {
     float damping = (float)pow(kDampingBase, dt);
@@ -252,7 +250,8 @@ void CarParticles::Update(float dt)
 }
 
 // FUNCTION: RALLYTROPHY 0x47c790
-// Emits particles of the given kind (4 and 5 emit nothing).
+// Emits particles of the given kind (4 and 5 emit nothing) from a wheel. a = the time in seconds by which a particle is set back on its
+// way, b = its age at the start.
 void CarParticles::Spawn(int type, float a, float b, Wheel* wheel, CarBody* body)
 {
     s_wheel = wheel;
@@ -292,7 +291,8 @@ void CarParticles::Spawn(int type, float a, float b, Wheel* wheel, CarBody* body
 }
 
 // FUNCTION: RALLYTROPHY 0x47c8a0
-// Draws every live particle as a camera-facing quad (4 vertices) through the renderer.
+// Draws every live particle as a camera-facing quad (4 vertices) through the renderer. The rotation is in 1/1024 turns;
+// EffectTables::sinCos holds the cosine in x and the sine in y. The picture is 1/32 of the texture wide, from row 9 on 1/16.
 void CarParticles::Render(RenderDevice* device, Camera* camera)
 {
     if (texture == 0 || particles == 0) {
@@ -373,8 +373,9 @@ void CarParticles::Render(RenderDevice* device, Camera* camera)
 }
 
 // FUNCTION: RALLYTROPHY 0x47cd60
-// Spawn core A: emits a particle with probability from the slips and speed.
-// One shared float t for slip/speed/lat fixes the stack homes; copy-constructing local from the car position
+// Spawn core A: emits a particle under the wheel with a probability of rate * chance / 256. chance is the sum of three ramps (slip along
+// and across the wheel, speed of the car), and 256 when one of them is at its end.
+// One shared float t for slip/speed/lat fixes the stack homes; copy-constructing local from the wheel position
 // (not three field stores) places the delayed push edi.
 Particle* CarParticles::SpawnCoreA(float rate)
 {
@@ -446,6 +447,8 @@ Particle* CarParticles::SpawnCoreA(float rate)
 }
 
 // FUNCTION: RALLYTROPHY 0x47d240
+// The kinds differ in the core, the size, the lifetime (s), the gravity (m/s2) and the row of pictures: frame = row * 16 + column.
+// `scale` and `age` are a and b of Spawn.
 void CarParticles::Kind0(float scale, float age)
 {
     Particle* p = SpawnCoreA(0.3f);
@@ -522,8 +525,8 @@ void CarParticles::Kind3(float scale, float age)
 }
 
 // FUNCTION: RALLYTROPHY 0x47d500
-// Spawn core B: like core A with an integer 0..256 chance and no rate argument.
-// `(float)fabs` puts `xor esi,esi` before the first compare; local is copy-constructed from the car position.
+// Spawn core B: like core A with an integer 0..256 chance; the rate argument is not used.
+// `(float)fabs` puts `xor esi,esi` before the first compare; local is copy-constructed from the wheel position.
 // History: analysis/history/car_particles.md
 Particle* CarParticles::SpawnCoreB(float rate)
 {
@@ -663,7 +666,8 @@ void CarParticles::Kind8(float scale, float age)
 }
 
 // FUNCTION: RALLYTROPHY 0x47dc10
-// Spawn core C. local is copy-constructed from the car position (places the delayed push edi); side is
+// Spawn core C: like core A, thrown higher with the speed of the car, and sideways only away from the car.
+// local is copy-constructed from the wheel position (places the delayed push edi); side is
 // accumulated (side = slipLat; side *= r2; side *= 0.15f), which loads slipLat before r2.
 Particle* CarParticles::SpawnCoreC(float rate)
 {
@@ -771,7 +775,8 @@ void CarParticles::Kind9(float scale, float age)
 }
 
 // FUNCTION: RALLYTROPHY 0x47e240
-// Spawn core D. The body speed is accumulated in f itself from three named component locals (vz, vy, vx;
+// Spawn core D: like core C, but thrown less high.
+// The body speed is accumulated in f itself from three named component locals (vz, vy, vx;
 // f = vz*vz; f += vx*vx; f += vy*vy; then sqrt in place): this keeps x and y on the FPU stack across fsqrt as
 // the original does. The x/y jitter goes through a Vec3 jit local as in cores A, C and E.
 Particle* CarParticles::SpawnCoreD(float rate)
@@ -890,7 +895,7 @@ void CarParticles::Kind10(float scale, float age)
 
 
 // FUNCTION: RALLYTROPHY 0x47e8f0
-// Spawn core E (dust-like variant of D, no y damping and no second force term).
+// Spawn core E (splashes): like core D without the y damping and the second force term, but thrown as high as in core C and always outwards.
 // The x/y jitter goes through a Vec3 jit local as in cores A and C: that keeps the x jitter spilled across the
 // second rand() and gives the original's x operand order.
 Particle* CarParticles::SpawnCoreE(float rate)

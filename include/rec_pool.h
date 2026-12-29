@@ -3,8 +3,8 @@
 #define REC_POOL_H
 #include <vector>
 struct RecSlot {
-    RecSlot() {}                       // 0x402c90 (empty)
-    ~RecSlot() {}                      // 0x490ad0 (empty)
+    RecSlot() {}                       // 0x490ad0 (empty)
+    ~RecSlot() {}                      // 0x402c90 (empty)
     BYTE data[0x5c];
     RecSlot* next;                     // 0x5c: free list / time-ordered list
 };
@@ -32,6 +32,6 @@ public:
     RecSlot* cur;                      // 0x1c
     int count;                         // 0x20
     int lastTime;                      // 0x24
-    int mode;                          // 0x28
+    int mode;                          // 0x28: 0 off, 1 recording, 2 playing
 };
 #endif

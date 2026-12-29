@@ -1,11 +1,9 @@
 /* TexScroller (0x4764c0-0x4766cf): scrolls the texture coordinates of a Stage
- * mesh (material animation kinds 1, 3 and 5 of the Stage loader), and the
- * dynamic mesh class it shares with WindowRain. Map: analysis/range-4741a0.md
+ * mesh (material animation kinds 1, 3 and 5 of the Stage loader). Map: analysis/range-4741a0.md
  * section 2.4. Include after rallytrophy.h, race.h and car_particles.h. */
 #ifndef TEX_SCROLLER_H
 #define TEX_SCROLLER_H
 
-// DynamicMesh (ctor 0x4baf40, dtor 0x4baf90): include/dynamic_mesh.h.
 #include "mesh_chunk.h"
 
 // Base of the Stage animators (ctor 0x4bb130, vtable 0x4e1fb4: slot 0 dtor 0x46fe90, slot 1 pure virtual).
@@ -19,6 +17,7 @@ public:
 
     float* base;                       // 0x08: the mesh's original v values
     MeshChunk* mesh;                 // 0x0c
+    // U is the first and V the second texture coordinate set. Both scroll along v: v = scaleU * base - scrollU + offsetU.
     float speedU;                      // 0x10
     float speedV;                      // 0x14
     float offsetU;                     // 0x18

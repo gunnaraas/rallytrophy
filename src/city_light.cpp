@@ -10,7 +10,6 @@
 #include "scene_object.h"
 #include <math.h>
 
-// Float to int with the x87 default rounding (inline assembler, as in the original).
 #include "float_to_int.h"
 #include "texture_cache.h"
 
@@ -137,6 +136,8 @@ inline float ViewDepth(const float* m, const Vec3& p)
 // operand ties follow whole-vector and uniform spellings: `quad[i].position = c` in the init loop as in the corner loop,
 // FlareUV's last corner written `0.5f - c + s` as the others, `(-d).Dot(Forward())` as CarLight::Render.
 // History: analysis/history/city_light.md
+// Draws the glow, always facing the camera, and from the front side two flares turned against each other by an angle that depends on the
+// direction to the lamp; their brightness is cos ^ exponent * scale + bias.
 void CityLight::Render(RenderDevice* device, Camera* camera)
 {
     Vec3 d;

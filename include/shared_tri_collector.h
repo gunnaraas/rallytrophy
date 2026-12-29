@@ -1,6 +1,6 @@
 #ifndef SHARED_TRI_COLLECTOR_H
 #define SHARED_TRI_COLLECTOR_H
-// Types for 0x40a850 (a "tumbling body" prop that collides with a list of cars). Layouts from pseudocode.
+// Types for 0x40a850 (a "tumbling body" prop that collides with a list of cars).
 #include <vector>
 #include "race.h"
 #include "scene_object.h"

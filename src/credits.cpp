@@ -60,10 +60,10 @@ static inline void ClearInput()
     g_keyboardInput->ClearKeys();
 }
 
-// original: FUN_00425e50 (credits screen main loop)
+// The credits screen: runs the lines of credits.txt upwards over a video, 1.5 lines per second and endlessly, until a click, Esc, Enter or Space.
 // FUNCTION: RALLYTROPHY 0x425e50
-// Compute the ring index into a local first (`int idx = (slot + 1) % 25;`), then store via
-// DAT_005089b0[DAT_005089a8++].
+// g_visibleCredits is a ring of 25 lines. Compute the ring index into a local first (`int idx = (slot + 1) % 25;`), then store
+// g_creditLines[g_nextCredit++].
 // The font string at 0x4f6940 is a guess (not read from rdata).
 // History: analysis/history/credits.md
 void Game::RunCredits()
@@ -140,10 +140,9 @@ void Game::RunCredits()
 }
 void AddCreditLine();
 
-// original: FUN_004262b0 (parse data\language\credits.txt)
 // FUNCTION: RALLYTROPHY 0x4262b0
-// Reads the credits file byte by byte: '\n' flushes the line, '\\' makes the next byte a colour digit
-// (collected in DAT_005089c8), '\r' is skipped, anything else is line text.
+// Reads data/language/credits.txt byte by byte: '\n' flushes the line, '\\' makes the next byte a colour digit
+// (collected in g_creditFlags), '\r' is skipped, anything else is line text.
 // A free function without an argument: it never reads ecx, and it calls AddCreditLine without loading ecx, so neither is
 // a member of Game.
 void LoadCredits()
@@ -179,7 +178,7 @@ void LoadCredits()
     file.Close();
 }
 
-// original: FUN_004263f0 (flush the parsed line into the credit-line vector)
+// Appends the line read so far to g_creditLines; the last colour digit (0..3) gives its colour.
 // FUNCTION: RALLYTROPHY 0x4263f0
 void AddCreditLine()
 {

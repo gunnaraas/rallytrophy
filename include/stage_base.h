@@ -1,6 +1,6 @@
 #ifndef STAGE_BASE_H
 #define STAGE_BASE_H
-// Types for 0x414750-0x414fb0 (stage checkpoints / zones); layouts inferred from pseudocode.
+// Types for 0x414750-0x414fb0 (stage checkpoints / zones).
 #include <vector>
 #include <string>
 #include "race.h"

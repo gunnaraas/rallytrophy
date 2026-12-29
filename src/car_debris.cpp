@@ -1,4 +1,4 @@
-// Ballistic car particle emitter CarEmitterC (0x47b4c0-0x47c3cf, vtable 0x4e2260),
+// The sparks of a car, class CarSparks (0x47b4c0-0x47c3cf, vtable 0x4e2260),
 // embedded in a Car at +0x2488. Map: analysis/range-478870.md.
 #include "race.h"
 #include "net_session.h"
@@ -32,9 +32,8 @@ CarSparks::~CarSparks()
 }
 
 // FUNCTION: RALLYTROPHY 0x47b560
-// original: FUN_0047b560
-// Evidence: ev_27a2d8ad32636283d00b95ea2b308f322150e36a81c01426369e98981315993d
-// Ages, moves and recycles the particles under gravity; keeps their bounding box.
+// Ages, moves and recycles the particles under a gravity of 6.81 m/s2; keeps their bounding box. dt in seconds.
+// The alpha falls evenly to 0 over the lifetime.
 void CarSparks::Update(float dt)
 {
     float g = dt * -6.81f;
@@ -97,8 +96,7 @@ static const float kInv32767 = 1.0f / 32767.0f;
     __asm fstp dword ptr [eax+8]
 
 
-// The camera lens as a matrix: the constructor copies the rotation rows and w, SetPos the position
-// (built by a constructor, so the EH state store follows the copy as in the original).
+// The camera's previous matrix as a SceneTransform: the constructor copies the rotation rows and w, Render sets the position
 struct PreviousCameraMatrix : SceneTransform {
     PreviousCameraMatrix(const Camera* camera)
     {
@@ -121,7 +119,8 @@ struct PreviousCameraMatrix : SceneTransform {
 
 // FUNCTION: RALLYTROPHY 0x47b730
 // Why it matches: the lens is constructor-built (EH state after the copy), and the loop reads the position through one reference.
-// Draws every live particle as a streak (a quad stretched along its screen-space velocity).
+// Draws every live particle as a streak: a quad stretched along its way relative to the camera in 0.03 s. With the camera's previous
+// matrix that way is measured over the last frame, without it from the speed of the particle alone.
 // History: analysis/history/car_debris.md
 void CarSparks::Render(RenderDevice* device, Camera* camera)
 {
@@ -245,9 +244,9 @@ void CarSparks::Render(RenderDevice* device, Camera* camera)
 }
 
 // FUNCTION: RALLYTROPHY 0x47bf80
-// original: FUN_0047bf80
-// Evidence: ev_6cd376f8f02dfcb4c7be8fbd57457638b3627275747285be1ae683443bd1619c
-// Sets up the emission frame (two axes perpendicular to dir) and emits the first two particles.
+// Starts sparks at `pos` in the direction `d`: sets up two axes perpendicular to d and emits the first two particles. `scale` is the
+// time in seconds by which a particle is set back on its way, `age` its age at the start.
+// The components of d are cut to whole numbers before they are compared, so for a unit vector the helper axis is z unless one is +-1.
 void CarSparks::Emit(const Vec3* pos, const Vec3* d, float scale, float age)
 {
     // The integer is dead before the cross products reuse this destination slot.
@@ -311,7 +310,8 @@ static inline void AddToViaLocals(Vec3& a, const Vec3& b)
 }
 
 // FUNCTION: RALLYTROPHY 0x47c1a0
-// Emits one particle: a random direction in a cone around dir, widened sideways along axisA/axisB.
+// Emits one particle: a random direction around dir, plus 1 m/s upwards. `cost` is taken from the budget, which Emit
+// sets to 0.1; nothing is emitted when it is used up.
 // Lifetime store before Set(p->position, origin); the first sideways add goes through AddToViaLocals, the second
 // is plain Vec3::operator+=.
 // History: analysis/history/car_debris.md

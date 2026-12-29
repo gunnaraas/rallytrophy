@@ -1,6 +1,5 @@
 /* Wheel (0x46c2c0-0x46d6ef, vtable 0x4e1ee8, 0x330 bytes): one tyre of a Car, a SceneNode with a
- * "tire" model child. Map: analysis/range-46a8a0.md section 4. The Car's real wheel array is at Car+0x28 (stride
- * 0x330); the CarWheel in race.h is the tail view of each wheel from wheel+0x298.
+ * "tire" model child. Map: analysis/range-46a8a0.md section 4. The Car's wheel array is at Car+0x28 (stride 0x330).
  * Include after rallytrophy.h, race.h and car_particles.h. */
 #ifndef WHEEL_H
 #define WHEEL_H
@@ -61,8 +60,8 @@ public:
     float LatSlipVelocity() const { return latSlipVelocity; }
     float angle;                       // 0x290: spin angle
     float combinedSlip;                /* combined slip (UpdateForces) */                        // 0x294
-    int active;                        // 0x298: CarWheel.active
-    int driven;                        // 0x29c: CarWheel.touching: the wheel is driven (ground contact is active)
+    int active;                        // 0x298: 0 = no tyre forces (no ground contact)
+    int driven;                        // 0x29c: 1 = driven by the drivetrain
     float brakeDamage;                 // 0x2a0
     float steerDamage;                 // 0x2a4: steering damage 0..1, which tilts the wheel by up to 5 degrees
     // The wheel's index on the car (Car::Car sets it; UpdateForces flips the lateral force for 2 / 3, the
@@ -84,13 +83,13 @@ public:
     Vec3 tireForce;                    // 0x2cc
     Vec3 dragForce;                    // 0x2d8
     float rollingResistance;           // 0x2e4
-    float latRelaxRate;                // 0x2e8
-    float lonRelaxRate;                // 0x2ec
+    float latRelaxRate;                // 0x2e8: slip relaxation of latSlipState
+    float lonRelaxRate;                // 0x2ec: slip relaxation of lonSlipState, 10 times latRelaxRate
     float lastLonVel;                  // 0x2f0
     float latSlipState;                // 0x2f4
     float lonSlipState;                // 0x2f8
     float slipAngle;                   // 0x2fc
-    float lonSlipRatio;                // 0x300: CarWheel.value
+    float lonSlipRatio;                // 0x300
     float lonSlipSpeed;                // 0x304
     float latSlipSpeed;                // 0x308
     // Only cleared, never read.

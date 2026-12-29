@@ -1,6 +1,4 @@
-/* Shared declarations for the Rally Trophy decomp.
- * Unnamed functions and globals keep their Ghidra names (FUN_/DAT_<address>)
- * until we know what they are, so symbols line up with the original layout. */
+/* Shared declarations for the Rally Trophy decomp. */
 #ifndef RALLYTROPHY_H
 #define RALLYTROPHY_H
 
@@ -57,7 +55,7 @@ public:
     virtual GUID* GetGuid();                       // 0x8
     virtual std::vector<DisplayMode*>* GetModes(); // 0xc
     virtual void GetStatistics();
-    virtual DWORD* GetCaps(); // 0x14: [0] bits 1/2 = detail features, [1] bit 3
+    virtual DWORD* GetCaps(); // 0x14: [0] bits 1 and 2: detail features (2 = render to texture), [1] bit 3: see RenderOptions::unk00
     virtual void vf06();
     virtual void vf07();
     virtual char ReadChar(); // 0x20: next typed character
@@ -65,7 +63,7 @@ public:
     virtual void QueueChar();
     virtual HWND OpenWindow(HINSTANCE instance, const char* title, HICON icon, HCURSOR cursor,
                             DisplayMode* mode, int refresh, int antialias, int flags); // 0x2c
-    virtual void Release(); // 0x30: also undoes a failed CreateWindow
+    virtual void Release(); // 0x30: also undoes a failed OpenWindow
     virtual void Present(); // 0x34
     virtual void SetViewport(int x, int y, int w, int h);       // 0x38
     virtual void GetViewport(int* x, int* y, int* w, int* h);   // 0x3c
@@ -91,11 +89,11 @@ public:
     virtual void SetRenderState(int state, int value); // 0x84
     virtual int GetRenderState(int state); // 0x88
     virtual void SetMaterial(class Sprite* material); // 0x8c: select the material
-    // Slot 36 (0x90): DrawContext::DrawViews 0x4b8160 calls it on the device it is given (DAT_0056b0ac) with the fog mode,
+    // Slot 36 (0x90): DrawContext::DrawViews 0x4b8160 calls it on the device it is given (g_renderDevice) with the fog mode,
     // the address of its word at 0x174 and the three floats at 0x178.
     virtual void SetFog(int mode, class Color* color, float a, float b, float c); // 0x90
     virtual void DisableLights();  // 0x94
-    virtual void EnableLights(int value); // 0x98
+    virtual void EnableLights(int value); // 0x98: every call of the program passes 0
     // Slot 39 (0x9c): DrawViews hands each type-2 node (the lights) with its index to it.
     virtual void SetLight(class SceneNode* light, int index); // 0x9c
     virtual void SetAmbient(const class Vec3* value); // 0xa0
@@ -144,7 +142,7 @@ public:
     int m_width;   // 0x4
     int m_height;  // 0x8
     DWORD m_memory; // 0xc: video memory (MB)
-    // Typed view of the fields behind unk10 (defined by the model/texture module, include/texture.h).
+    // Never read by the game.
     char unk10[0x10];
     class VidDevice* textures; // 0x20: texture/surface factory
     int frame;      // 0x24: compared with the mesh animators' stamp (each runs once per frame)
@@ -155,8 +153,8 @@ public:
     int m_charCount; // 0x5c: queued characters
 };
 
-// Programs the projection (field of view, aspect 1, near, far) through vf51. The original stores the three float
-// parameters to homes and pushes them from registers, which a direct vf51 call does not do (RainEffect::Update 0x473470,
+// Programs the projection (field of view, aspect 1, near, far) through SetPerspective. The original stores the three float
+// parameters to homes and pushes them from registers, which a direct SetPerspective call does not do (RainEffect::Update 0x473470,
 // the mirror 0x464ab0..).
 inline void SetProjection(RenderDevice* device, float fov, float nearPlane, float farPlane)
 {
@@ -198,7 +196,7 @@ public:
     int GetSize();                      // 0x4a5ff0
     int ReadLine(char* buffer, int size); // 0x4a5ee0
 #if defined(RT_FILE_TYPED_LAYOUT) || defined(RT_FILE_CHUNK_HELPERS)
-    // Declared only where used: more public declarations flip FUN_004a2440 (header-count effect, NOTES-log.md).
+    // Declared only where used: more public declarations flip SetupDlgProc (0x4a2440) (header-count effect, NOTES-log.md).
     int Tell();                         // 0x4a5fc0
     char ReadByte();                    // 0x4a5ec0
     bool Skip(int count);               // 0x4a5f40
@@ -213,7 +211,7 @@ private:
     int OpenArchiveEntry(const char* name, int mode, int probe);
 #ifdef RT_FILE_TYPED_LAYOUT
     // Private helpers are declared only for the File sources: one more declaration
-    // here flips FUN_004a2440 and SnowFall::SnowFall (header-count effect, NOTES-log.md).
+    // here flips SetupDlgProc (0x4a2440) and SnowFall::SnowFall (header-count effect, NOTES-log.md).
     void Reset();       // 0x4a4e60
     void Refill();      // 0x4a6090
     void CheckRead();   // 0x4a63b0
@@ -289,8 +287,8 @@ public:
     int m_grow;     // 0x10
 };
 
-// Subsystem objects owned by the WinMain module, named after their global
-// until their purpose is known. All have non-virtual destructors.
+// Subsystem objects owned by the WinMain module. All have non-virtual
+// destructors.
 #include "sound.h" // DeviceInfo, SoundSystem
 
 // Game controllers. src/controller_input.cpp includes include/controller_input.h first,
@@ -318,7 +316,7 @@ public:
 // GetPosition 0x4243c0 / SetPosition 0x4b6d00 are called with `mov ecx, [0x56b0c0]`; the mouse hook writes the static
 // cursor (0x57ba00).
 class Vec2;
-// The mouse input (DAT_0056b0c0): a thread mouse hook (shared by every instance, counted) that keeps the cursor position
+// The mouse input (g_mouseInput): a thread mouse hook (shared by every instance, counted) that keeps the cursor position
 // and the button edges.
 class MouseInput {
 public:
@@ -381,7 +379,7 @@ int PumpMessages(int wait); /* pumps window messages; 0 once the game should qui
 // end, so only header inline functions emitted after it (file_error's constructor) see it as non-throwing.
 inline void DebugLogStub(const char* format, ...) {}
 
-// original: FUN_00405aa0 (implicit copy constructor establishes the layout).
+// The implicit copy constructor 0x405aa0 establishes the layout.
 class file_error : public std::runtime_error {
 public:
     file_error(const std::string& filename, const std::string& message)
@@ -435,13 +433,13 @@ int GetLanguageId(int index);         /* language id (PRIMARYLANGID) */
 // Option blocks (initialised data in .data; the original has them as objects: values of 0 lie between the others, where
 // VC6 puts a plain int without a value into .bss, and each block starts at a multiple of 8). The names are ours.
 struct RenderOptions {
-    int unk00;                 // 0x00: set by OpenWindowAndCreateSubsystems, never read
+    int unk00;                 // 0x00: 1 when bit 3 of GetCaps()[1] is set, never read
     int renderToTexture;       // 0x04: the device can render into textures
-    int cubeReflections;       // 0x08
-    int standardReflections;   // 0x0c
-    int loadCarEnvMaps;        // 0x10
-    int alphaBlendingOff;      // 0x14
-    float drawDistance;        // 0x18
+    int cubeReflections;       // 0x08: the card can draw the cube map reflections
+    int standardReflections;   // 0x0c: the card can draw the standard reflections
+    int loadCarEnvMaps;        // 0x10: only ever 0; Car::Car passes it to ModelFile as its flags
+    int alphaBlendingOff;      // 0x14: !g_detail.alphaBlending
+    float drawDistance;        // 0x18: metres: view distance (%) * 4 + 100
 };
 extern RenderOptions g_renderOptions;  // 0x5012e0
 // Saved in the progress file: GameOptions, ForceOptions, DetailOptions, SoundVolumes, AssistOptions, UnlockState.
@@ -500,7 +498,7 @@ struct RaceSetup {
     int ftcRace;               // 0x10
     int gameMode;              // 0x14: enum GameMode
     int lapCount;              // 0x18
-    int replaySpeed;           // 0x1c: 1 normal, 2 paused, 3 slow, 4 fast
+    int replaySpeed;           // 0x1c: 0 no replay control, 1 normal, 2 paused, 3 slow, 4 fast
     BYTE demoMode;             // 0x20: demo / attract mode
     char sessionScores;        // 0x21: "/s"
     char relayRace;            // 0x22: "/r"
@@ -529,7 +527,7 @@ extern UnlockState g_unlocks;  // 0x501498
 
 // Progress/options file (0x1c8 bytes): a snapshot of the blocks above.
 #define PROGRESS_MAGIC 0x20011217
-#define PROGRESS_MAGIC_OLD 0x20010918 /* 0x1bc bytes: lacks unk1c0/unk1c4 */
+#define PROGRESS_MAGIC_OLD 0x20010918 /* 0x1bc bytes: lacks the last three fields */
 // The old file ends at 0x1bc: it lacks three fields, the pace note, speech and qualify switches.
 void SaveProgressFile(const char* name);
 void LimitFrameRate(int microseconds);
@@ -537,21 +535,21 @@ extern HWND g_gameWindow;          /* game window */  // 0x56b0cc
 extern class Vec2 g_screenScale; /* screen size relative to 1024x768 */  // 0x56aea8
 void LoadLanguageTexts(int language);
 
-// Key/value configuration file (e.g. data/language/language.ini), 20 bytes.
+// One known key of the configuration files: its name and the ConfigType of its value.
 struct ConfigKey {
     const char* name;
     int type;
 };
 
 // Common 0x1c-byte header; typed storage starts at 0x1c.
-// original: FUN_00409670 (constructor), FUN_004076c0 (allocation sizes).
+// Constructor 0x409670; Config::Define 0x4076c0 allocates the classes below.
 class ConfigEntry {
 public:
     ConfigEntry() { m_assigned = 0; } // 0x409670
     virtual ~ConfigEntry() {}
 
     std::string m_name; // 0x4
-    int m_type;         // 0x14: 1 = integer
+    int m_type;         // 0x14: enum ConfigType (1 = int)
     int m_assigned;     // 0x18: set after parsing a value
 };
 
@@ -559,7 +557,7 @@ public:
 // such). Included here and not at the top: std::operator+ 0x408fd0 (src/config.cpp) needs file_error declared before them.
 #include "vec2.h"
 #include "vec3.h"
-// Vector2/3/4 storage, confirmed by FUN_00405f50/00406390/004067e0.
+// Vector2/3/4 storage: Config::ParseVector2 0x405f50, ParseVector3 0x406390, ParseVector4 0x4067e0.
 // The empty constructor: Stage::Stage 0x40c9b0 builds Stage::splashColor with the array constructor helper.
 struct ConfigVector4 { ConfigVector4() {} ~ConfigVector4() {} float values[4]; };
 
@@ -622,8 +620,6 @@ public:
     std::vector<ConfigEntry*> m_entries; // 0x0
     const char* m_filename;              // 0x10: borrowed by Load for errors
 };
-
-// Original config data-integrity policy and CRC table (Load, 0x406ce0).
 
 /* language.cpp: languages and the game's text table */
 const char* GetLanguageInitials(int index);

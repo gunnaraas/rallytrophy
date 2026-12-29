@@ -1,4 +1,4 @@
-// Collision triangle tree and sphere-query collector (0x418570-0x419be0). Layouts inferred from pseudocode.
+// Collision triangle tree and sphere-query collector (0x418570-0x419be0).
 #ifndef TRI_COLLECTOR_H
 #define TRI_COLLECTOR_H
 #include <vector>

@@ -14,10 +14,10 @@ struct MsgState {                      // 0/0, 10 bytes
 struct MsgPlayerInfo {                 // 0/1, 0x27 bytes
     BYTE type;
     BYTE sub;
-    BYTE carModel;  // 0x2c
-    BYTE automaticGears;  // 0x24
+    BYTE carModel;  // Player::carModel
+    BYTE automaticGears;  // Player::automaticGears
     DWORD id;
-    BYTE nationality;  // 0x20
+    BYTE nationality;  // Player::nationality
     char name[30];
 };
 struct MsgStartTimes {                 // 0/2, 0x27 bytes
@@ -47,24 +47,24 @@ struct MsgCarState {                   // 1/0, 0x5e bytes (0x76 with the extensi
     BYTE sub;
     CarState state;
     BYTE remoteMask;                   // 0x59: bit (startSlot - 1) per other driving player
-    int ghostTime;                     // 0x5a [0x44]
+    int ghostTime;                     // 0x5a: Player::ghostTime of the sender
     // From here on a whole MsgCarFix (type 1, sub 1), which is sent once a second.
     BYTE fixType;                      // 0x5e
     BYTE fixSub;
-    CarState2 fix;                     // 0x60
+    CarState2 fix;                     // 0x60: the wear packet (CarWearData)
     short clockOffset;                 // 0x74
 };
-struct MsgCarFix {                     // 1/1, 0x18 bytes: the tail of a MsgCarState sent alone (state2, clockOffset)
+struct MsgCarFix {                     // 1/1, 0x18 bytes: the tail of a MsgCarState sent alone (the wear packet and clockOffset)
     BYTE type;
     BYTE sub;
-    CarSetup fix;                      // value[0] = time
+    CarSetup fix;                      // value[0] = time, then the bytes of CarWearData
     short clockOffset;                 // 0x16
 };
 struct MsgGridSlot {                   // 0/3, 7 bytes
     BYTE type;
     BYTE sub;
     DWORD id;
-    BYTE slot;                         // start position (1-based), 0 = any
+    BYTE slot;                         // start position from 1, 0 in ghost mode
 };
 struct MsgSetup {                      // 1/3, 8 bytes
     BYTE type;

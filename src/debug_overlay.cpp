@@ -16,8 +16,7 @@ DebugOverlay::DebugOverlay()
 }
 
 // FUNCTION: RALLYTROPHY 0x4031e0
-// The overlay's text pass, a thiscall member (RaceLoop calls it with ecx = 0x56aeb0).
-// original: FUN_004031e0
+// The overlay's text pass, empty in the release; a thiscall member (RaceLoop calls it with ecx = 0x56aeb0).
 void DebugOverlay::DrawDebugText(WrappedGlyphFont* text, int a, int b)
 {
 }

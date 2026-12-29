@@ -1,6 +1,6 @@
 // Car update and physics step (0x45ad10-0x45dabf, module end pair 0x45da90/0x45dab0). Map: analysis/range-459890.md section 2.
-// Merged from the work groups W3 (steering geometry, timing, SetBrake), W4 (PostUpdate, Update), W5 (PhysicsStep),
-// W6 (suspension, wheel contact, brakes) and W7 (Reset / PlaceOnTrack). File-local helpers keep their group prefix.
+// The prefixes of the file-local helpers: W3 steering geometry, W4 BeginFrame / EndFrame / Update, W5 PhysicsStep,
+// W6 suspension, wheel contact and brakes, W7 PlaceAt.
 #include "stage.h"   // the real Stage (Stage::CollectNearPoint), before race.h
 #include "race.h"
 #include "scene_object.h"
@@ -26,23 +26,23 @@
 #include "game_options.h"
 
 // ---- W3 helpers ----
-// 1 / g; nothing reads it (dead global). The compiler makes two functions of the dynamic initialiser: the init-table
-// entry (a jmp, 0x45ad10) and its body (0x45ad20).
 // The constants of this file, in the order of the original's .rdata (0x4e1c1c..0x4e1c2c).
 static const float W7_kOne = 1.0f;  // 0x4e1c1c
 static const float W7_kRay = 15.0f;  // 0x4e1c20
 static const float W3_kGravity = 9.81f;  // 0x4e1c24
 static const float kMsToSeconds = 0.001f;            // 0x4e1c28
 // 0x4e1c28 is a constant of this file (the literal 0.001f is at 0x4e1398).
+// 1 / g; nothing reads it (dead global). The compiler makes two functions of the dynamic initialiser: the init-table
+// entry (a jmp, 0x45ad10) and its body (0x45ad20).
 static float g_inverseGravity = 1.0f / W3_kGravity;  // 0x508f5c
 
 // FUNCTION: RALLYTROPHY 0x45ad10
 // SYMBOL: _$E19
-// Init-table entry of DAT_00508f5c (jmp to the body).
+// Init-table entry of g_inverseGravity (jmp to the body).
 
 // FUNCTION: RALLYTROPHY 0x45ad20
 // SYMBOL: _$E18
-// Dynamic initialiser body: DAT_00508f5c = 1.0f / 9.81f.
+// Dynamic initialiser body: g_inverseGravity = 1.0f / 9.81f.
 
 // A plain vector (the original's temporaries have no destructor).
 #include "cross_product.h"
@@ -63,8 +63,8 @@ static inline void W4_Zero(Vec3& p)
 
 // The two scale factors the tyre code reads (src/wheel.cpp): PhysicsStep is their only writer.
 // Defined in src/wheel.cpp, as their place in .bss shows (between those of two other files).
-extern float g_physicsStep;             // 0x50941c: Car+0x137c
-extern float g_physicsRate;             // 0x509418: Car+0x1380
+extern float g_physicsStep;             // 0x50941c: Car::dt (s)
+extern float g_physicsRate;             // 0x509418: Car::invDt
 
 // ---- W6 helpers ----
 // x87 transforms of a vector by the body matrix, as in the original (hand-written assembler, operands in
@@ -187,8 +187,6 @@ extern float g_physicsRate;             // 0x509418: Car+0x1380
     __asm fstp dword ptr [eax] \
     __asm fstp dword ptr [eax+8] \
     __asm fstp dword ptr [eax+4]
-
-// One suspension record (Car+0xce8 + i*0x34).
 
 // The contact depth of the body. UpdateWheelContact and PlaceAt load it before the rest of the sum, as an accessor's value is.
 static inline float Depth(const CarBody* b)
@@ -323,11 +321,15 @@ inline void W7_Normalize(float* p)
     p[2] *= inv;
 }
 
-// Non-folded constants (loaded from memory in the original: .rdata 0x4e1c18 / 0x4e1c1c / 0x4e1c20).
+// Radius of a wheel's probe sphere as a share of tireWidth (UpdateWheelContact writes the number out); .rdata 0x4e1c18.
 #define W7_kTyreScale 0.45f
 
 // ---- functions in address order ----
 // FUNCTION: RALLYTROPHY 0x45ad40
+// Steering and wheel angles for a step of dt seconds. With digital input steerAnalog moves toward the pressed side at a rate between
+// steeringSpeeds[0] and [1] (by steerPeak, the largest deflection since the last release) and decays when released. Then the
+// rotation of each wheel is built from its steering angle and its camber, which follows the spring travel. A damaged front wheel
+// (steerDamage) steers less and is turned by up to a quarter of the lock.
 // Use math.h's inline float wrappers cosf/sinf/atanf, not (float)cos(...): they delay the int copy past the fsin. The
 // front wheels share ONE set of function-scope scratch floats; the rear block reuses the front sp1/tb variables.
 // History: analysis/history/car_physics.md
@@ -445,9 +447,9 @@ void Car::UpdateSteering(float dt)
 }
 
 
-// original: FUN_0045b2c0
 // FUNCTION: RALLYTROPHY 0x45b2c0
-// prevVel.SetBits(body velocity) is a typed helper; the store order matters.
+// Starts a frame of dt ms at race time `time`: stores the clock and the velocity and clears the forces of the body. The steps
+// (Update) and EndFrame follow. The store order matters.
 // History: analysis/history/car_physics.md
 void Car::BeginFrame(void* camera, int time, int dt)
 {
@@ -471,8 +473,8 @@ void Car::BeginFrame(void* camera, int time, int dt)
 }
 
 // FUNCTION: RALLYTROPHY 0x45b390
-// StagePointCopy preserves the target's integer y-copy before the x87 x-load. The explicit z
-// delta store reproduces its stack spill. Evidence: `ev_482eda42dbfbd7e19e133ac34ae46d58a20274d24bb34531c85f16e68882584a`.
+// Ends a frame, after its steps: places the drive light, updates wheels, camera, particles, lights and moving parts, finds the
+// nearest reset point (within 10 m), and for a local player tests "wrong way" and the damage limits.
 void Car::EndFrame()
 {
     if (driveLight) {
@@ -534,6 +536,7 @@ void Car::EndFrame()
             n = idx - 1;
             if (n < 0)
                 n = 3;
+            // Wrong way: the indices of the last four reset points passed only went down.
             wrongWay = 1;
             for (int i = 0; i < 3; i++) {
                 int prev = resetPointHistory[n];
@@ -597,6 +600,7 @@ void Car::EndFrame()
                         messageId = 6;
                         messageTime = raceTime;
                     }
+                    // More than three parts over the limit: the car is wrecked (one local player, game mode 0, not arcade).
                     if (!wrecked && !g_race.networkGame && !g_race.arcadeMode && !g_race.gameMode
                         && g_race.netRace->m_localPlayers.size() == 1) {
                         int n = 0;
@@ -627,6 +631,8 @@ void Car::EndFrame()
 }
 
 // FUNCTION: RALLYTROPHY 0x45b900
+// One step of dt ms: physics, steering, split times and the follow camera. Particles, tyre tracks and contact damage run every
+// 0.02 s, the steering history every 16 ms.
 void Car::Update(int dt)
 {
     CarBody* b = body;
@@ -719,7 +725,6 @@ static inline void AddForceAt(CarBody* b, const Vec3& f, const Vec3& p)
 }
 
 // FUNCTION: RALLYTROPHY 0x45bc20
-// original: FUN_0045bc20
 // One physics step of dt seconds: gravity, aerodynamic drag and downforce, suspension, brakes, drivetrain, tyre
 // forces, rigid body integration and the collision with the stage (restoring the pose when the body hit).
 // History: analysis/history/car_physics.md
@@ -744,12 +749,14 @@ void Car::PhysicsStep(float dt)
             if (!this->wheel[i].active)
                 n++;
         }
+        // No wheel on the ground: 1.5 times the gravity.
         if (n == 4) {
             b->force += gravity * 0.5f;
         }
     }
     Vec3 vel(b->vel);
     float speed2 = vel.SquaredLength();
+    // The downforce falls with the ground clearance: exp(-3 * s^4), s = 2.5 times the mean of the four wheels.
     float s = (GroundClearance(wheel[0]) + GroundClearance(wheel[1]) + GroundClearance(wheel[2]) + GroundClearance(wheel[3])) * 0.625f;
     s *= s;
     float e = expf(s * s * -3.0f);
@@ -799,6 +806,7 @@ void Car::PhysicsStep(float dt)
         b->UpdateDerived();
         b->IntegrateRotation();
         b->Damp(this->linearDamping, this->angularDamping);
+        // First step with contact: back by a further 5 per cent of the step's movement.
         if (wasClear) {
             delta *= 0.05f;
             b->position += delta;
@@ -906,10 +914,10 @@ static inline void W7_ScaleNegated(Vec3& d, const float& length)
 // Wheel contact of the four wheels: spring travel and force, the surface under each wheel, its friction and tyre parameters.
 // Exact. (1) Base registers: the loop pass merges the field addresses of one object into the one with the most uses;
 // an address reached through a reference or a sub-object is made one round later and visited first. `rate` as a
-// reference makes spring.vel the base (+0x28), the copy constructor of `local` makes wheel.vec124.z the base (+0x12c);
-// vec124.y must keep fewer uses than z collects, so t2 and compress read it directly. (2) Scheduler: accesses through
+// reference makes spring.vel the base (+0x28), the copy constructor of `local` makes wheel.suspensionTop.z the base (+0x12c);
+// suspensionTop.y must keep fewer uses than z collects, so t2 and spring.length read it directly. (2) Scheduler: accesses through
 // references with equal offsets inside their object get alias edges. top / active hold the store of active below the
-// load of vec124.y; rate / height / active hold the stores of compress and vel above position.y and the load of active.
+// load of suspensionTop.y; rate / height / active hold the stores of spring.length and vel above position.y and the load of active.
 // (3) `add ecx,0x5a` has priority 27; the store of normal.y had 25 and needs two more edges: the 8-byte copy into
 // `params` through a reference overlaps it twice.
 // History: analysis/history/car_physics.md
@@ -1003,7 +1011,7 @@ void Car::UpdateWheelContact()
         rate = vel;
         height = t2;
         if (active) {
-            world -= body->local.Row(1) * dist; // original's vector class is ScenePoint (0x40b0c0)
+            world -= body->local.Row(1) * dist;
             // Failure first, `int tyre` before the normal copy and the range through a pointer: the shape of the exact
             // sibling Car::SetState (0x4658a0).
             if (!nearbyQuery.ContactList(radius + 0.01f, &world, &hitNormal[i], &contactPoint[i], &contactNormal[i], &wheelSurface[i])) {
@@ -1011,7 +1019,7 @@ void Car::UpdateWheelContact()
             } else {
                 Stage* st = this->stage;
                 int tyre = st->scene.dynamics[wheelSurface[i]];
-                w->normal = hitNormal[i]; // ScenePoint copy: the Vec3 assignment builds 1135 bytes / 277 differing
+                w->normal = hitNormal[i];
                 *(void**)&w->surface = &tyreSurface[tyre];
                 w->roughness = st->Roughness(wheelSurface[i]);
                 const Vec2* range = &st->forceRange[wheelSurface[i]];
@@ -1024,7 +1032,8 @@ void Car::UpdateWheelContact()
 }
 
 // FUNCTION: RALLYTROPHY 0x45cb80
-// original: FUN_0045cb80 (brake torque per wheel from input, bias and brake damage)
+// Brake torque of each wheel from the input, the balance and the brake damage (at most -70 %). The handbrake acts on the rear wheels
+// and does not feel the damage.
 void Car::SetupBrakes()
 {
     float b = this->brake * this->brakeTorque * 0.5f;
@@ -1037,16 +1046,15 @@ void Car::SetupBrakes()
     this->wheel[3].brakingTorque = (1.0f - this->wheel[3].brakeDamage * 0.7f) * r + h;
 }
 
-// original: FUN_0045cc30 (Car::Reset / PlaceOnTrack: clear the per-race state, place the car at `start` with the
-// orientation `world`, drop it onto the terrain and settle the suspension with 100 physics steps)
-// The vector-clear helper of the preamble: ctor-free stores into the Vec3 members (the inline-helper lever; plain
-// `v.x = v.y = v.z = 0` on a Vec3 member schedules its stores differently from the original's float[3]).
+// Clears a vector. An inline helper: written out at its uses, the stores are scheduled differently.
 static inline void W7_Zero(Vec3& v)
 {
     v.x = v.y = v.z = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x45cc30
+// Puts the car on the track: clears the per-race state, places the car at `start` (plus 1 m along the up axis) with the orientation `world`,
+// lowers it to the ground (a level car is also tilted along the slope) and settles the suspension with 100 physics steps of 0.01 s.
 // What makes it match: W7_ScaleNegated for `dir` in all three casts; the right / fwd axes stored through the body before
 // the operand pointers of the cross product; `wp` declared first in the settle loop; the translation row cleared as a
 // Vec3 before pos is assigned; the query's box corners copied whole by SetBox (Vec3 members).
@@ -1323,6 +1331,7 @@ void Car::PlaceAt(const Vec3& start, const SceneTransform& world)
 }
 
 // FUNCTION: RALLYTROPHY 0x45da60
+// The brake input 0..1; full brake while skipInput is set.
 void Car::SetBrake(float a)
 {
     this->brake = this->skipInput ? 1.0f : a;

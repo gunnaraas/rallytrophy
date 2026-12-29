@@ -57,7 +57,8 @@ inline void Set(Vec3& a, const Vec3& b)
 }
 
 // FUNCTION: RALLYTROPHY 0x4780f0
-// Ages, moves, damps and fades the particles; dead ones go back to the pool.
+// Ages, moves, damps and fades the particles; dead ones go back to the pool. The age advances by 2 * dt, so a particle lives half its
+// `lifetime`. Particle::gravity is the growth of the size per second here.
 void ExhaustSmoke::Update(float dt)
 {
     float damp = (float)pow(kDamp, dt);
@@ -156,8 +157,8 @@ static const float kInv32767 = 1.0f / 32767.0f;
 // FUNCTION: RALLYTROPHY 0x4786a0
 // Matches with `2.0f * r3` in the spin (`fadd st,st`; `r3 + r3` leaves pop edi one slot late), velocity copied
 // with Set() after `lifetime`, drag kept on the x87 stack (`drag * v->x`), size as `r1 * 0.05f + 0.05f`.
-// original: FUN_004786a0
-// Evidence: ev_645f0c500e94a3a1dd5ead843a64dde8d1dbb78f7bd7634c30af2623f8e75716.
+// Emits one particle at `pos` with the velocity `vel`. `throttle` gives the opacity (0.1 to 0.25), `step` is the time in seconds by which it is
+// set back on its way, `age` its age at the start.
 // History: analysis/history/exhaust_smoke.md
 void ExhaustSmoke::Emit(const Vec3* pos, const Vec3* vel, float throttle, float step, float age)
 {

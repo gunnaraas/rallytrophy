@@ -1,4 +1,4 @@
-/* CarRain (0x46d830-0x46e84f): rain drops running over the car body, owned by the Viewport at
+/* CarRain (0x46d830-0x46e84f): rain drops running over the car body, owned by the Car at
  * +0x2008 (0x300 bytes, vtable 0x4e1f3c). Map: analysis/range-46d830.md section 3.
  * Include after rallytrophy.h, race.h, car_particles.h, tex_scroller.h and window_rain.h. */
 #ifndef CAR_RAIN_H
@@ -32,7 +32,7 @@ public:
     virtual void Draw(RenderDevice* device, Camera* camera, class DrawQueue* queue) { Render(device, camera); } // slot 6 (0x477080, folded)
     void Respawn(CarDrop* drop);       // inlined into Init and Update
 
-    Sprite* texture;                   // 0x124: set by the viewport (base setter 0x4b2b30)
+    Sprite* texture;                   // 0x124: set by Car::AttachStage (base setter 0x4b2b30)
     MeshChunk* mesh;                 // 0x128: 4 vertices and 6 indices per drop
     int dropCount;                     // 0x12c
     CarDrop* drops;                    // 0x130

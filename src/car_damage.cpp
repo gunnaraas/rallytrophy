@@ -15,10 +15,10 @@
 #include "debug_log.h"
 #include "x87_xform.h"
 static const float kHitScale = 1.0f / 30.0f;
-// Limits a factor to 0..1, comparing the bits as an integer (as ClampChannel in src/vid_image.cpp).
 // The mesh of a part (the body, the trunk and hood crash models).
 inline MeshNode* PartMesh(ModelObject* part, int i) { return part->meshes.At(i); }
 
+// Limits a factor to 0..1, comparing the bits as an integer (as ClampChannel in src/vid_image.cpp).
 inline void Clamp01(float& x)
 {
     if (*(int*)&x < 0) {
@@ -61,9 +61,10 @@ inline float Brake(const Wheel& w) { return w.brakeDamage; }
 inline float SteerDamage(const Wheel& w) { return w.steerDamage; }
 inline void SetBrakeDamage(Wheel& w, float f) { w.brakeDamage = f; }
 inline void SetSteerDamage(Wheel& w, float f) { w.steerDamage = f; }
-// original: FUN_00459910
 
 // FUNCTION: RALLYTROPHY 0x459890
+// Notes a contact of this step for ProcessContacts, at most 256: a = the point and b = the normal, both in the axes of the body,
+// strength = the speed of the hit along the normal.
 // The record vectors are assigned through the inline component-wise operator= of Vec3.
 // History: analysis/history/car_damage.md
 void Car::AddContact(Vec3* a, Vec3* b, float strength)
@@ -99,7 +100,7 @@ void Car::ProcessContacts()
     Vec3 centre;
     X87XformT(&centre.x, &body->ownBounds.center.x, body->local.m, &body->position.x);
 
-    // statistics and strength scaling per record
+    // Per contact: counters and sounds, then its share of damageSpeedMin..damageSpeedMax (0..1) and the radii of the dent.
     for (i1 = 0; i1 < contactCount; i1++) {
         DamageContact* r = &contacts[i1];
         if (r->strength > 3.0f) {
@@ -207,7 +208,9 @@ void Car::ProcessContacts()
         }
     }
 
-    // wheel damage and brake/steering damage
+    // Suspension (wheelDamage), brakes and steering of each wheel. A contact counts fully inside its inner radius and falls off smoothly
+    // to 0 at the outer radius, here and in the two parts below. Braking wears the brakes a little on every call with a contact.
+    // The steering is only damaged while the brake of the wheel is not fully broken.
     float extra = 0.0f;
     if (brake > 0.5f) {
         extra = brake * 0.0002f;
@@ -271,7 +274,7 @@ void Car::ProcessContacts()
         }
     }
 
-    // front zone
+    // engine: contacts near the middle of the front, 0.25 m behind the end of the body's box
     if (damageEngine < 1.0f) {
         Vec3 p;
         p.x = body->ownBounds.center.x;
@@ -301,7 +304,7 @@ void Car::ProcessContacts()
         damageEngine = acc;
         Clamp01(damageEngine);
     }
-    // rear zone
+    // driveshaft: contacts near the middle line of the underside, over the whole length of the car (z is not used)
     if (damageDriveshaft < 1.0f) {
         float acc = damageDriveshaft;
         for (i8 = 0; i8 < contactCount; i8++) {
@@ -334,7 +337,7 @@ void Car::ProcessContacts()
     ApplyWheelDamage(2);
     ApplyWheelDamage(3);
 
-    // lamps and windows
+    // windows, and whether the hood and trunk come loose; dir points into the car, so a hit on the front has a negative z
     bool breakFront = false;
     bool breakBack = false;
     bool breakLeft = false;
@@ -426,6 +429,7 @@ void Car::ProcessContacts()
     if (breakRight) {
         Texture** t = this->windowRight.target;
         if (t) {
+            // Unlike the other three this window counts as newly broken at every hard hit.
             Texture* value = this->windowRight.damaged;
             *t = value;
             if (value) {
@@ -438,6 +442,7 @@ void Car::ProcessContacts()
 }
 
 // FUNCTION: RALLYTROPHY 0x45a7a0
+// Weakens the spring of wheel n by its damage: the spring constant by up to 45 %, the two damper rates by up to 96 %.
 void Car::ApplyWheelDamage(int n)
 {
     float base, b, c;
@@ -471,6 +476,7 @@ void Car::RepairAll()
 }
 
 // FUNCTION: RALLYTROPHY 0x45a890
+// Takes the dents out of the body, hood and trunk and makes windows and lamps intact.
 void Car::RepairBody()
 {
     damageBody = 0;
@@ -507,6 +513,7 @@ void Car::RepairBody()
 }
 
 // FUNCTION: RALLYTROPHY 0x45a980
+// Fastens all lamps and glow parts to the body again and makes the lamps intact (see AttachLights 0x4646c0).
 // Volatile byte stores preserve the target's ordering before each target-pointer load.
 void Car::RebuildLights()
 {
@@ -578,8 +585,6 @@ void Car::RebuildLights()
     }
 }
 
-// Module end: guard-bit initialiser of the STL header statics and its atexit registration.
-
 // FUNCTION: RALLYTROPHY 0x45ab30
 void Car::RepairGearbox()
 {
@@ -630,6 +635,7 @@ void Car::ResetSteeringDamage()
 }
 
 // FUNCTION: RALLYTROPHY 0x45abf0
+// The brake damage of the car, 0..1: half the sum of the four wheels, so two broken brakes give 1. The next two do the same.
 float Car::GetBrakeDamage()
 {
     float sum = 0;
@@ -682,6 +688,8 @@ float Car::GetSteeringDamage()
     }
     return sum;
 }
+
+// Module end: guard-bit initialiser of the STL header statics and its atexit registration.
 
 // FUNCTION: RALLYTROPHY 0x45ace0
 // SYMBOL: _$E23

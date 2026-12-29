@@ -27,8 +27,7 @@ static SceneVertex s_quad[4];
 
 // FUNCTION: RALLYTROPHY 0x46e8e0
 // Also resets the shared glow quad (zero normals/second uv set, white colour).
-// The culling sphere at 0xb8..0xcc is SceneNode::boundsA: SetOriginSphere(1.0f), then a plain `boundsA.flags |= 1`
-// among the colour stores.
+// The culling sphere at 0xb8..0xcc is SceneNode::ownBounds: SetOriginSphere(1.0f), then a plain `ownBounds.flags |= 1`
 // History: analysis/history/car_light.md
 CarLight::CarLight()
 {
@@ -88,7 +87,8 @@ void CarLight::SetSize(float s)
 
 inline float Dot(const Vec3& a, const Vec3& b) { return (a.y * b.y + a.z * b.z) + b.x * a.x; }
 // FUNCTION: RALLYTROPHY 0x46ea20
-// Draws the glow quad when the light is in front of the camera and faces it.
+// Draws the glow quad when the light is in front of the camera and faces it. Its brightness is cos(angle to the camera) ^ exponent
+// * scale + bias, limited to 1; nothing is drawn below 0.001.
 // The light's position is row 3 of the world matrix, read through SceneTransform::translation(); `world.m[12..14]`
 // or Position() there change the order of the Dot x term (6 bytes).
 // History: analysis/history/car_light.md

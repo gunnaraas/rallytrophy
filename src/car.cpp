@@ -1,5 +1,5 @@
-// 0x4649f0..0x464aa0 (CarEventQueue dtor, ResetMessage, LightRec ctor, SoundLayer ctor/dtor) are compiler-generated or inline members the Car constructor uses (COMDATs the linker placed after pair 0x4649c0).
-// Car constructor file (0x45e480-0x464aaf): Car::Car and Car::~Car, the car.ini, tire.ini and
+// 0x4649f0..0x464aa0 (TrailQueue dtor, Car::ResetMessage, LightRec ctor, SoundLayer ctor/dtor) are compiler-generated or inline members the Car constructor uses (COMDATs the linker placed after pair 0x4649c0).
+// Car constructor file (0x45e480-0x464aaf): Car::Car and Car::~Car, the car.ini, tires.ini and
 // texture loaders and the small helpers. Map: analysis/range-45e480.md. Layout: include/car.h.
 #define LIST_DESTRUCTOR_KEEPS_NEXT       // include/list.h: for ~Car
 #include "stage.h"
@@ -34,8 +34,6 @@
 //    expanded. The inline shares are given above the constructor.
 
 int g_carsCreated;  // 0x508f60: number of cars created so far (1 << n marks the parts of a car)
-// The lamp material changes of the constructor are one setter per field (SetOpacity, SetBlend, SetAlpha, Flags) above it; the
-// original's store order comes out of those.
 static const float kGlowSize = 0.008f;   // 0x004e1c38
 // The names of the parts of the car model: constant arrays of this unit, which lie in .rdata in the order below (a string literal lies in .data). The names are ours.
 static const char kBodyName[] = "body";  // 0x4e1c3c
@@ -78,7 +76,7 @@ static const char kLightBrakeRightName[] = "light_brake_right";  // 0x4e1e38
 static const char kLightReverse01Name[] = "light_reverse01";  // 0x4e1e4c
 static const char kLightReverse02Name[] = "light_reverse02";  // 0x4e1e5c
 static const char kExtPipe01Name[] = "ext_pipe01";  // 0x4e1e6c
-extern CarDetailLevel g_carDetailLevels[];     // the car class table (12 bytes per row) [0x4fb0f8]
+extern CarDetailLevel g_carDetailLevels[];     // one row per detail level of a car (Car::detailLevel) [0x4fb0f8]
 extern unsigned int g_carIniChecksums[];    // car.ini checksum per car model, model - 1 [0x4fb134]
 extern unsigned int g_engineIniChecksums[];    // engine.ini checksum, model - 1 [0x4fb18c]
 extern unsigned int g_tiresIniChecksums[];    // tires.ini checksum, model - 1 [0x4fb1e4]
@@ -95,12 +93,12 @@ inline float PassFloat(float v)
 static inline void Set2f(float* d, float a, float b) { d[0] = a; d[1] = b; }
 static inline void Set3f(float* d, float a, float b, float c) { d[0] = a; d[1] = b; d[2] = c; }
 static inline void Set4f(float* d, float a, float b, float c, float e) { d[0] = a; d[1] = b; d[2] = c; d[3] = e; }
-// The float at +0xc of spring block k (Car+0xcf4 + k*0x34). An indexed element store: VC6 then reloads setup[2]
+// The spring constant of spring k (CarSpring::springConst). An indexed element store: VC6 then reloads setup[2]
 // after each one, as the original does.
 static inline void SetSpringC(CarSpring* spring, int k, float v) { spring[k].springConst = v; }
 // A store through a wheel reference: VC6 keeps the later `|=` on the flags word as a read-modify-write.
 static inline void SetDriven(Wheel& w) { w.driven = 1; }
-// The damper mode and rate of one spring block (+0x2c, +0x30).
+// The bump stop of one spring: the spring length below which it acts, and its stiffness.
 static inline void SetBumper(CarSpring& spring, float length, float stiffness)
 {
     spring.limit = length;
@@ -576,7 +574,7 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
         skid[i].fullWidth = skidWidth;
         skid[i].width = skidWidth * 0.5f;
     }
-    // Float locals written to Sprite::unk40[3] give the original's mov copies, and lampA keeps a stack slot of its own.
+    // Float locals written to Sprite::diffuse[3] give the original's mov copies, and lampA keeps a stack slot of its own.
     float lampA = reflectivity;
     float lampOpacity = opacityBias;
     float lampB = reflectivity;
@@ -919,7 +917,7 @@ Car::~Car()
 
 // ===== LoadCarIni (0x462350) =====
 
-// Keys of tire.ini (0x4fac70, 5 tyre sets x 9 keys).
+// Keys of tires.ini (0x4fac70, 5 tyre sets x 9 keys).
 ConfigKey TireKeys[45] = {
     { "Tire0RollingResistance", CONFIG_FLOAT },
     { "Tire0InducedDragCoeff", CONFIG_FLOAT },
@@ -1128,7 +1126,7 @@ inline void Copy2(float* dst, const Vec2& c)
 // A literal: 0x4e1e84 lies among the literals of this file.
 #define DEG_TO_RAD 0.017453292f
 
-// The two hinge axes of the hood/trunk: rotation by `angle` (radians) about x.
+// The normal of a closed lid (hood or trunk) and a direction along it, both tilted by `angle` (radians) about x.
 static inline void HingeAxes(Vec3& a, Vec3& b, float angle)
 {
     a.x = 0;
@@ -1139,7 +1137,8 @@ static inline void HingeAxes(Vec3& a, Vec3& b, float angle)
     b.z = a.y;
 }
 
-// Five-point curves of a Vec3 (suspension tables): (lo, mid, y, mid, hi), or scaled around y.
+// Spread the three values of car.ini over the five setup settings: they are settings 0, 2 and 4; 1 and 3 are the means of their neighbours.
+// In PROD5 only the middle value is absolute, the outer two are factors of it.
 #define MID5(d, c) \
     do { \
         (d)[0] = (c).x; \
@@ -1158,11 +1157,10 @@ static inline void HingeAxes(Vec3& a, Vec3& b, float angle)
         (d)[4] = (c).z * (c).y; \
     } while (0)
 
-// original: FUN_00462350
 // FUNCTION: RALLYTROPHY 0x462350
-// HingeAxes uses math.h cosf/sinf. Error path is a real `throw std::runtime_error((std::string(...) +
-// path).c_str())`; LOAD3/LOAD2 are inline Copy3/Copy2 calls. Trailing discarded Bal calls spend the inliner budget so
-// the runtime_error copy keeps its out-of-line _Tidy.
+// Reads car.ini into the members of the car. Angles are converted to radians, the values with five settings are spread by MID5 / PROD5.
+// Throws std::runtime_error if a variable is missing; Config::Load compares the checksum.
+// HingeAxes uses math.h cosf/sinf. COPY3 / COPY2 are inline Copy3 / Copy2 calls.
 // History: analysis/history/car.md
 void Car::LoadCarIni(const char* path, unsigned int checksum)
 {
@@ -1285,6 +1283,7 @@ void Car::LoadCarIni(const char* path, unsigned int checksum)
     frontCamberTravelDown = config.GetFloat("FrontCamberTravelDown") * DEG_TO_RAD;
     rearCamberTravelUp = config.GetFloat("RearCamberTravelUp") * DEG_TO_RAD;
     rearCamberTravelDown = config.GetFloat("RearCamberTravelDown") * DEG_TO_RAD;
+    // 2.4525 = 9.81 / 4: the weight on one wheel. frontStatic and rearStatic are the spring lengths under it.
     float load = bodyMass * 2.4525f;
     for (int i = 0; i < 5; i++) {
         frontStatic[i] = frontRest[i] - load / frontConst[i];
@@ -1327,8 +1326,7 @@ void Car::LoadCarIni(const char* path, unsigned int checksum)
 // ===== LoadTiresIni (0x4634e0) =====
 
 
-// The message is a std::string and the records are filled through TyreF2 / TyreF3::operator=.
-// original: FUN_004634e0
+// Reads tires.ini into the tyre records of the car. The message of the exception is a std::string.
 // FUNCTION: RALLYTROPHY 0x4634e0
 // The surface records are TyreSurface, copied as vectors.
 // Keys of the file: docs/formats/config-keys.md.
@@ -1386,7 +1384,7 @@ static inline void SetSpriteTexture(Sprite* sprite, Texture* texture) { sprite->
 
 // FUNCTION: RALLYTROPHY 0x463940
 // Loads the car's flare, light, window and meter textures from its directory and sets up their sprites.
-// Exact with the real Sprite class, Sprite::SetColor for every colour group and each sprite written through its member. SetColor(unk60) stands before the
+// Exact with the real Sprite class, Sprite::SetColor for every colour group and each sprite written through its member. SetColor(emissive) stands before the
 // state words of the light sprite and the scheduler moves its stores down.
 // Inline budget: the first ten ~string calls must stay calls to _Tidy and the last five must be expanded. Writing through the members and the lamp / light
 // records, with one store statement per lamp and light, makes the body large enough (3 nodes above the lower limit, 340 below the upper one).
@@ -1538,8 +1536,8 @@ void Car::LoadTextures(const std::string& dir)
 
 // ===== wiring helpers (0x4644b0 - 0x464940) =====
 
-// original: FUN_004644b0
 // FUNCTION: RALLYTROPHY 0x4644b0
+// Sets the brightness (CarLight::scale) of the glow sprites of all lamps.
 void Car::SetLightIntensity(float level)
 {
     for (int i = 0; i < 3; i++) {
@@ -1561,8 +1559,9 @@ static inline void SetEffectTexture(Effect* e, void* tex)
     e->texture = tex;
 }
 
-// original: FUN_00464530
 // FUNCTION: RALLYTROPHY 0x464530
+// Puts the car on a stage: takes its environment map, light intensities, particle textures and colours, and notes whether it rains there.
+// The second argument is not used.
 // Store the five emitter textures through an Effect* (SetEffectTexture); a derived-member store schedules
 // differently.
 // History: analysis/history/car.md
@@ -1607,8 +1606,8 @@ void Car::AttachStage(Stage* stage, int)
     rainy = wet;
 }
 
-// original: FUN_00464680
 // FUNCTION: RALLYTROPHY 0x464680
+// Clears the pedals, the steering, the frame acceleration, the body contact and the replay mode.
 void Car::ResetControls()
 {
     handbrake = 0;
@@ -1623,8 +1622,9 @@ void Car::ResetControls()
     replayMode = 0;
 }
 
-// original: FUN_004646c0
 // FUNCTION: RALLYTROPHY 0x4646c0
+// Fastens the glow sprites of all lamps to the body and makes the lamps intact. For each it looks up the damage value of the
+// body mesh next to the lamp, which Car::UpdateLights watches. RebuildLights 0x45a980 does the same and also attaches the glow parts.
 void Car::AttachLights()
 {
     MeshNode* owner = body->meshes.At(0);
@@ -1668,8 +1668,8 @@ void Car::AttachLights()
     }
 }
 
-// original: FUN_00464800
 // FUNCTION: RALLYTROPHY 0x464800
+// Clears what a race adds up: dirt, tyre marks, time, splits, steering history, speech queue, hit counters and contacts.
 void Car::ResetState()
 {
     for (int n = 0; n < 4; n++) {
@@ -1709,8 +1709,8 @@ void Car::ResetState()
     messageTime = -60000;
 }
 
-// original: FUN_00464940
 // FUNCTION: RALLYTROPHY 0x464940
+// Sets the reflection texture (the second texture) of all reflective materials.
 void Car::SetEnvironmentMap(Texture* texture)
 {
     for (unsigned int i = 0; i < reflectiveMaterials.size(); i++) {

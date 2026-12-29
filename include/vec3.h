@@ -4,7 +4,7 @@
 #include <math.h>
 
 // The one 3D vector class: the out-of-line operators 0x419f00 (+), 0x414330 (-), 0x40b0c0 (* float) serve all its users, it has
-// an empty destructor (an EH state per local), 12 bytes x / y / z. ScenePoint is a typedef of it (scene_object.h).
+// an empty destructor (an EH state per local), 12 bytes x / y / z.
 struct SceneTransform;
 
 class Vec3 {

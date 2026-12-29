@@ -1,7 +1,7 @@
-/* Game (0x4303e0-0x437e9f): the 0x139894-byte front-end/game singleton at DAT_0056b0c8 that embeds every menu
+/* Game (0x4303e0-0x437e9f): the 0x139894-byte front-end/game singleton g_game (0x56b0c8) that embeds every menu
  * screen. Map: analysis/range-4303e0.md. Nonpolymorphic. Members are declared in construction order: the ctor's
  * unwind states (0x4e7840) number them 0x00..0x18 (HudPoint scale and the rects vector have no ctor call but an
- * unwind entry). Another view of the same object: Game (menu_screen.h).
+ * unwind entry).
  * Include after race.h, net_session.h, rallytrophy.h, menu_screen.h, service_menu.h, race_options_menu.h, network_options_menu.h,
  * menu_manager.h, lobby_screen.h, player_name_menu.h, slot_menu.h, replay_menu.h, track_select_menu.h and car.h. */
 #ifndef GAME_H
@@ -50,12 +50,12 @@ public:
     void DrawQuitLine(float x, float y); // 0x435710
     void DrawSelectLine(float x, float y); // 0x435880
     void DrawLongLine(float x, float y); // 0x4359f0
-    void DrawMenuFrame(int a, int b, int c, int d, int e, float f); // 0x435b60
+    void DrawMenuFrame(int a, int b, int c, int d, int e, float f); // 0x435b60: strips: a first row, b rows, c main, d cap, e quit with its y in f (-1 = 604)
     void DrawMenuFrameLong(int a, int b, int c, int d, int e, float f); // 0x435ca0
     void DrawBarStep(float x, float y, float size); // 0x437cc0
-    void DrawConfirmBackground();               // 0x436ed0: background/overlay draw helper
-    int ConfirmDialog(int a);           // 0x437220: first confirmation dialog, -1 while open (ret 4)
-    int FrameConfirmDialog(int unused);      // 0x437770: second confirmation dialog (same body, other title)
+    void DrawConfirmBackground();               // 0x436ed0: sureBox behind the confirmation dialogs
+    int ConfirmDialog(int a);           // 0x437220: dialog with text 0x21: -1 while open, 0 yes, 1 no (argument unused)
+    int FrameConfirmDialog(int unused);      // 0x437770: the same with text 0x19d
 
     void DrawLineBox(float x, float y);
     void DrawLineLoadSave(float x, float y);
@@ -64,7 +64,7 @@ public:
     int RunMainMenu();                // 0x432e10: the front-end menu loop; returns the chosen entry (0..6)
     int ConfirmExit(MenuScreen* screen); // 0x4368a0: Yes/No confirmation dialog (1 = confirmed)
     int RunConfirmDialog(MenuScreen* screen); // 0x436250: question / Yes / No dialog (1 = Yes; the profile screen's)
-    void DrawBarSteps(float x, float y, float size, float step, int count); // 0x437e20: FUN_00437cc0 cells down a column
+    void DrawBarSteps(float x, float y, float size, float step, int count); // 0x437e20: DrawBarStep cells down a column
     int StartRace();                   // 0x433220: front-end race start (single player, career, championship)
     int RunArcade();                   // 0x433bc0: arcade mode: mode / settings / name / car / track screens, then the stages against five AI cars
     int RunReplays();                  // 0x434a50: replay (attract) race from the front end
@@ -76,8 +76,9 @@ public:
     void StartMusic();                 // 0x432aa0: starts music set 0
     void SwitchMusic(int mode, int value); // 0x432b30
     void Update();                     // 0x432c00: per-frame update (music fade, effect volumes)
-    int UnlockCarsForRank(int rank, Player* player); // 0x452380: stores the stage result; bit 0/1 = new record
-    int UnlockCarsForRankEach(int rank, Player* player); // 0x452470
+    // Unlock the player's car when the place is good enough for the difficulty: 1 / 2 / 3 (arcade), 1 / 3 / 6 (rally).
+    int UnlockCarsForRank(int rank, Player* player); // 0x452380 (arcade): bit 0 = the car is newly unlocked, bit 1 = arcade expert is
+    int UnlockCarsForRankEach(int rank, Player* player); // 0x452470 (rally): bit 0 = the car is newly unlocked, bit 1 = expert is
     void ShowCountryVideo(int n);      // 0x4526e0: plays data/video/country<n>.bik with captions
     Vec2* GetScale();              // 0x4329e0: sets and returns scale (1, 1)
     void UpdateVideo();                // 0x432a10: advance the background video
@@ -88,7 +89,7 @@ public:
     // 16..19 (SoundSource::~SoundSource at 0x139224/0x139294/0x139304/0x139374), while the real member arrays labels[7] and sfx[32] are
     // one state each through the eh vector destructor iterator, so `SoundSource sounds[4]` would change the constructor. The callers'
     // bytes do show indexed address arithmetic: Play(0) sites are `mov eax,game; lea ecx,[eax+0x139224]`, Play(1..3) sites
-    // `mov ecx,game; add ecx,0x139294` (GameScreen2DD4::Frame 0x4267a0); direct `soundMove.Play()` calls give `add` at the 0 sites and a
+    // `mov ecx,game; add ecx,0x139294` (GameModeMenu::Frame 0x4267a0); direct `soundMove.Play()` calls give `add` at the 0 sites and a
     // switch over the four members gives `lea` at the 1..3 sites (both DIFF), so the original helper indexed from the first member.
     void Play(int index) { (&soundMove)[index].Play(); }
 
@@ -109,9 +110,9 @@ public:
     TrackSelectMenu trackSelect;       // 0x3aec (0x0a)
     CarSelectMenu carSelect;             // 0x59e4 (0x0b): the car selection screen
     RecordTable records;               // 0x5c30 (0x0c)
-    RecordTable* remoteRecords;        // 0x139074: only when DAT_00501471
-    int selection;                     // 0x139078: front-end state 0..6
-    int screensActive;                 // 0x13907c: 1 while the screens are set up (FUN_00430f60 .. FUN_00431c50)
+    RecordTable* remoteRecords;        // 0x139074: only when g_race.sessionScores
+    int selection;                     // 0x139078: selected entry of the main menu, 0..6
+    int screensActive;                 // 0x13907c: 1 while the screens are set up (BuildFrontEnd .. ReleaseFrontEnd)
     RaceSession session;               // 0x139080 (0x0d)
     WrappedGlyphFont* GetBigText() const { return bigText; }
     WrappedGlyphFont* bigText;         // 0x1390b8
@@ -152,15 +153,15 @@ public:
     std::vector<UIRect*> rects;        // 0x139460 (0x17)
     UIRect* yesRect;                   // 0x139470
     UIRect* noRect;                    // 0x139474
-    float cursorWidth;                 // 0x139478: 24.0, the mouse cursor quad (FUN_00435430)
+    float cursorWidth;                 // 0x139478: 24.0, the mouse cursor quad (DrawCursor)
     float cursorHeight;                // 0x13947c: 24.0
-    int unk139480;                     // 0x139480
-    int dialogChoice;                  // 0x139484: highlighted answer of the confirmation dialogs (0/1, starts at 1)
+    int unk139480;                     // 0x139480: never read or written
+    int dialogChoice;                  // 0x139484: highlighted answer of the confirmation dialogs (0 yes, 1 no; starts at 1)
     Sprite* paceNotes;                 // 0x139488: data/global/overlay/pacenotes.tga
     float torqueMultiplier;           // 0x13948c: game.ini TorqueMultiplier
     SfxRecord* GetSfx(int i) { return &sfx[i]; }
     SfxRecord sfx[32];                 // 0x139490 (0x18)
-    int videoFinished;                 // 0x139890
+    int videoFinished;                 // 0x139890: 1 = the background video has ended (BinkVideo::Update returned -1); BuildFrontEnd clears it
 };
 
 #endif

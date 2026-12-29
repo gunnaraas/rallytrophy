@@ -20,11 +20,11 @@ public:
     // Both written out: they stand behind the ctype guard of src/car_mirror.cpp, where VC6 puts explicit inline members.
     ViewFrustum() {}                   // 0x4653f0
     ~ViewFrustum() {}                  // 0x465460
-    void Init(RenderDevice* device);                             // original: FUN_004ba620
-    int TestSphere(const SceneBounds* b, const float* m);        // original: FUN_004ba830
-    int TestBounds(const SceneBounds* b);                        // original: FUN_004ba9d0
-    int TestTreeBounds(const SceneBounds* b);                    // original: FUN_004bab80
-    int TestSphereMargin(const SceneBounds* b, const float* m, float margin); // original: FUN_004bad30
+    void Init(RenderDevice* device);                             // 0x4ba620: the planes from the device's projection and camera
+    int TestSphere(const SceneBounds* b, const float* m);        // 0x4ba830: the bounding sphere moved by m; 0 = outside
+    int TestBounds(const SceneBounds* b);                        // 0x4ba9d0: bounds in world coordinates; 0 = outside
+    int TestTreeBounds(const SceneBounds* b);                    // 0x4bab80: the box when flag 2 is set, else the sphere; 0 = outside
+    int TestSphereMargin(const SceneBounds* b, const float* m, float margin); // 0x4bad30: as TestSphere with the radius enlarged by margin
     FrustumPlane planes[6];            // 0x00 the clip planes: normal, distance (Init scales the normal by it)
     FrustumPlane worldPlanes[6];       // 0x60 the planes transformed by the camera: normal, distance
     const float* camera;               // 0xc0 the device's camera matrix (RenderDevice::GetCameraToWorldMatrix)

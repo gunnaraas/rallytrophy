@@ -20,13 +20,12 @@ static DrawContext s_context;       // 0x509250
 static Camera s_view;               // 0x509080
 static ViewFrustum s_frustum;       // 0x508f68
 
-// The mirror reads the CarBody: its eye is SceneNode::boundsA.c (0xb8) with the front z / blended height from boundsA.b
-// (0xb4 / 0xb0) and world.m[17] (0xa4), the camera axes local.m rows 0 / 1 / 2 (0x20 / 0x30 / 0x40), the world rows at
-// 0x60 / 0x70 / 0x80. The negated rows are the original's Vec3 (Vec3::operator-() 0x4203b0).
+// The eye of the mirror is in the middle of the front end of the body's box (SceneNode::ownBounds), at 85 % of the way from its bottom to its
+// top: world.m[17] is ownBounds.min.y (0xa4), read through the matrix in front of it. The negated rows are the original's Vec3
+// (Vec3::operator-() 0x4203b0).
 
 void EmptyFunction();          // the folded empty function 0x48e660
 
-// Float to int with the x87 default rounding (inline assembler, as in the original).
 #include "float_to_int.h"
 
 // Passes a float through an inline function's parameter (the copy then goes through the FPU).
@@ -83,7 +82,7 @@ inline float PassFloat(float v)
 // Builds the mirror camera (eye placed on the car body, axes copied with the forward rows negated, so it looks
 // backwards) into s_view, programs the device with it, initialises the visibility frustum, then restores the
 // caller's `view` matrix and projection.
-// Evaluating eye height through body->m0[17] before declaring the matrix alias reproduces the target's in-place
+// Evaluating eye height through body->world.m[17] before declaring the matrix alias reproduces the target's in-place
 // `add eax,0x60` schedule. Exact 645-byte match, 47 relocations.
 void Car::SetupMirrorCamera(ViewManager* view)
 {
@@ -140,7 +139,7 @@ int Car::CanSee(CarBody* body)
 }
 
 // FUNCTION: RALLYTROPHY 0x464ef0
-// Renders the rear-view mirror: same camera as 0x464c10, then a second scene pass (stage, shadows, lights) into
+// Renders the rear-view mirror: same camera as SetupMirrorCamera, then a second scene pass (stage, shadows, lights) into
 // the mirror rectangle of the viewport, restoring the viewport and render states afterwards.
 // Reuse the member expression for eye height before declaring the matrix pointer to get the in-place `add
 // eax,0x60` schedule.
@@ -231,7 +230,7 @@ void Car::DrawMirror(float dt)
 }
 
 // Compiler-generated pieces of the file-scope statics (four per static: init-table wrapper, constructor,
-// atexit registration, destructor thunk) and of the SkidFrustum member functions. Symbols: objdump -t.
+// atexit registration, destructor thunk) and of the ViewFrustum member functions. Symbols: objdump -t.
 
 // FUNCTION: RALLYTROPHY 0x464ab0
 // SYMBOL: _$E21

@@ -10,13 +10,13 @@ struct CarSnapshot {
     CarSnapshot();                     // 0x46bb90
     ~CarSnapshot();                    // 0x46bbb0
     void Clear();                      // 0x46bbc0
-    BYTE setup[5];                     // 0x00: the five CarSetup values (default 2)
+    BYTE setup[5];                     // 0x00: Car::setup, the five presets (default 2)
     BYTE unk5[3];
-    float damage[3];                   // 0x08: Car+0x1c74c..
-    float wheelDamage[4];              // 0x14: Car+0x1c73c..
-    float steerDamage[4];              // 0x24: Wheel::steer
+    float damage[3];                   // 0x08: body, engine and driveshaft damage
+    float wheelDamage[4];              // 0x14: Car::wheelDamage
+    float steerDamage[4];              // 0x24: Wheel::steerDamage
     float brakeDamage[4];              // 0x34: Wheel::brakeDamage
-    float gearboxDamage;               // 0x44: Car+0x1c758
+    float gearboxDamage;               // 0x44: Car::damageGearbox
     BYTE unk48[0x64 - 0x48];
     BYTE windowBroken[4];              // 0x64: CarWindow::broken of the front, back, left and right window
     BYTE trunkLoose;                   // 0x68

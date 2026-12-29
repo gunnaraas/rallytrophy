@@ -1,14 +1,12 @@
-// Collision model helpers (0x419f00, 0x41b190-0x41b990).
+// Collision model ColModel (0x419f00-0x41b7ef): the constructors, Transform, ComputeSel and the edge table.
 #include <string>
 #include "col_model.h"
 #include <math.h>
-// Collision model constructor (0x419f30): filters triangles of a source mesh, welds vertices, builds the edge table.
 #include <stdexcept>
 #include <string.h>
 #include "mesh_model.h"
 #include "x87_cross.h"
 #include "sprite_list.h"
-// Collision model built from an axis-aligned box (0x41a890).
 #include "col_model_octahedron.h"
 
 // Definitions without initialiser, in the original's order (with a precompiled header the compiler lays them out from
@@ -20,8 +18,6 @@ int g_colModelVertexCount;  // 0x508504
 // While the constructor 0x419f30 builds the model, a triangle's vertex and edge slots hold numbers (vertex index,
 // 1-based edge id); it turns them into pointers at the end.
 struct EdgeEnt { int lo, hi, id; };
-
-// Edge-table insert, unrolled three times in the original (no k loop).
 
 // Edge-table lookup/insert for one triangle edge (lo < hi), returns the edge id (1-based). `id` is set only on the
 // match path (0 otherwise) and the insert tests `id`: VC6 then threads the search loop's empty-slot exit straight into
@@ -49,6 +45,9 @@ Vec3 Vec3::operator+(const Vec3& other) const
 }
 // FUNCTION: RALLYTROPHY 0x419f30
 // SYMBOL: ??0ColModel@@QAE@PAUMeshModel@@H@Z
+// Builds the model from a mesh: keeps the triangles with a surface number below 17 and three sides longer than 0, and the vertices they use, then makes
+// planes, bounding circles and the table of shared edges. A triangle without a circle gets surface 0x13 and makes `valid` 0.
+// Throws std::runtime_error for an empty mesh. The second argument is not used.
 // Exact. The two address adds (PlaneD's vertex, the centre) are ordered by the numbers of their temps, which count the
 // distinct expressions before them. What matters: the squared length's float conversion, V and W read back from the
 // members after the allocations, and `tris[i].` reads in the edge and edge-pointer loops. The centre is copied whole,
@@ -234,6 +233,8 @@ ColModel::ColModel(MeshModel* mesh, int)
 // (state 8 at the e2 slot), the left one has no state.
 // FUNCTION: RALLYTROPHY 0x41a890
 // SYMBOL: ??0ColModel@@QAE@PAUMeshModel@@HH@Z
+// Builds the model from the box of a mesh: with b = 0 a box (8 vertices, 12 triangles), else a roof shape whose two upper vertices are in the
+// middle of the length (6 vertices, 8 triangles). `a` is not used.
 // Why it matches: after the SetTriple call every access goes through tris[i] (not t), so t dies and VC6 reuses esi for the address of n; the SetTriple args read tris[i].v[k]; p1 is declared before p0 (load order); e2 is declared before p1 and the Sub temporaries sit in a {} block (e1 destructor state ends before the normalisation); this puts e2/e1 in the original frame slots.
 // History: analysis/history/unk_41a890.md
 ColModel::ColModel(MeshModel* mesh, int a, int b)
@@ -434,6 +435,7 @@ ColModel::~ColModel()
 }
 
 // FUNCTION: RALLYTROPHY 0x41b250
+// Sets the marks of all edges to 0.
 void ColModel::ClearInts()
 {
     int* p = ints;
@@ -488,7 +490,8 @@ inline void ColTransform(float* result, const float* point, const float* matrix)
 }
 
 // FUNCTION: RALLYTROPHY 0x41b270
-// Typed ColTri members (v, n, d, c); the sqrt result needs the named float `len`.
+// Moves the model into the world with the rotation of m and the position t, and works out the planes again.
+// Typed Tri members (v, n, d, circle); the sqrt result needs the named float `len`.
 // History: analysis/history/col_model.md
 void ColModel::Transform(const SceneTransform& m, const Vec3& t)
 {
@@ -526,6 +529,7 @@ void ColModel::Transform(const SceneTransform& m, const Vec3& t)
 }
 
 // FUNCTION: RALLYTROPHY 0x41b530
+// Frees the local vertices and centres; Transform cannot be used after that.
 void ColModel::FreeVerts()
 {
     if (verts) delete[] verts;
@@ -555,6 +559,7 @@ void ColModel::FreeVerts()
     }
 
 // FUNCTION: RALLYTROPHY 0x41b590
+// Notes for each triangle which of its vertices have the smallest and the largest x, y and z (four bits per axis, `sel`).
 // Counted `for (int i = nTris; i != 0; i--)` with `t++`; read vertices as t->v[k] at each use; `maxy << 2`, not `maxy
 // * 4`. In AXIS clear mini/maxi before the loads (spills minz to the stack like the original).
 // History: analysis/history/col_model.md
@@ -576,6 +581,7 @@ void ColModel::ComputeSel()
 }
 
 // FUNCTION: RALLYTROPHY 0x41b730
+// Builds the bounds tree if the model has at least minTris triangles.
 void ColModel::BuildTree(int minTris)
 {
     if (nTris >= minTris) {

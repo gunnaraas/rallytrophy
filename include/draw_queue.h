@@ -4,8 +4,8 @@
 #include <vector>
 class RenderDevice;
 struct MeshChunk;
-// The transparent-pass queue (global 0x57bda0).
-// The vectors a/b/c are the opaque, transparent and overlay lists of MeshChunks (ModelObject::Draw pushes them without a copy).
+// The queue g_drawQueue (0x57bda0).
+// opaque is sorted by DrawCompare before it is drawn; drawLast is drawn by FlushDrawLast (ModelObject::Draw pushes the chunks without a copy).
 class DrawQueue {
 public:
     DrawQueue();                                        // 0x4bc970

@@ -15,7 +15,7 @@ char g_playerNameSuffix[4];  // 0x569e6c: appended after each player name, alway
 int g_enumeratedPlayer;  // 0x569e68: player being enumerated
 int g_deviceCount;  // 0x569e64: devices collected by CollectDevice
 
-// Compiler-generated $E initialisers (construct, then atexit the destructor) of the three globals above.
+// Compiler-generated $E initialisers (construct, then atexit the destructor) of g_unusedVector, g_axisRanges and g_rotationAxisRanges.
 
 // FUNCTION: RALLYTROPHY 0x4952e0
 // SYMBOL: _$E29
@@ -128,8 +128,7 @@ extern GUID g_applicationGuid;   // the game's action-map GUID [0x5012d0]
 static void TraceAxisGuid(const GUID* type);
 
 // Calibration for one axis: DIPROP_RANGE unless OverrideRanges is set,
-// otherwise the matching input.ini axis range. Evidence:
-// ev_825188dc1a8a079e74990b56fb8aad7b0c8a9d2859529c45eb9182ca2c534d25.
+// otherwise the matching input.ini axis range.
 // FUNCTION: RALLYTROPHY 0x495410
 // One if-chain over all six axis GUIDs setting an analog index i or a rotation index j (both -1 if none).
 // An inline AxisIndex helper (-1 if none) fixes the layout; i is for X/Y/Z, j for RX/RY/RZ.
@@ -432,8 +431,7 @@ void ControllerInput::ReleaseDevices(int unmap)
 }
 
 // FUNCTION: RALLYTROPHY 0x496460
-// original: FUN_00496460
-// EnumDevicesBySemantics callback for Init (context = the T_56b0b4). Devices
+// EnumDevicesBySemantics callback for Init (context = the ControllerInput). Devices
 // already mapped to the user (flag 0x10) are set up at once; other usable
 // ones are remembered, and if the user ends up with no device the first
 // remembered one that accepts the action map is used instead.
@@ -1223,7 +1221,7 @@ void ForceEffect::Start()
 // FUNCTION: RALLYTROPHY 0x497d80
 // Shows DirectInput's device configuration UI, then rebuilds the device
 // and effect lists. The game draws a "config" image behind it when
-// DAT_00569e59 is set; otherwise rendering is paused meanwhile.
+// g_configureUiInGame is set; otherwise rendering is paused meanwhile.
 void ControllerInput::ConfigureDevices()
 {
     Texture* image = 0;

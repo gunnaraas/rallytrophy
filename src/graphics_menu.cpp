@@ -1,6 +1,5 @@
-// MenuScreen2A8 (0x4295c0-0x42c2af): the graphics/detail options screen at MenuManager+0x2a8. Map:
+// GraphicsMenu (0x4295c0-0x42c2af): the graphics/detail options screen at MenuManager+0x2a8. Map:
 // analysis/range-4266c0.md module 3; class in include/graphics_menu.h.
-// Work groups: H3a (UIRect setters, lifecycle, Setup, detail apply, Run, module-end stubs; prefix H3a_).
 #include <string>
 #include "race.h"
 #include "net_session.h"
@@ -27,8 +26,7 @@
 #include "config_type.h"
 
 // ---- Group H3a ----
-// UIRect's corner setters (called by GameScreen11A4's layout code 0x4286d0). The points are passed as POD pairs: the
-// original has no EH frame for a by-value HudPoint (empty dtor).
+// UIRect's corner setters below are called by GameSettingsMenu::LoadLayout 0x4286d0.
 
 
 // ---- from group draft H3b ----
@@ -88,8 +86,6 @@ ConfigKey g_graphicsMenuKeys[50] = {   // 0x4f6e18
     { "OpponentDetailArrow2_LowerRight", CONFIG_VECTOR2 },
 };
 
-// Inline-budget ballast (as B3_Nop in race_options_menu.cpp): VC6 spends its inline budget from the last call site
-// backwards, so these shift which push_back sites expand and how deeply.
 #include "hit_rects.h"
 #include "mouse_cursor.h"
 
@@ -192,11 +188,9 @@ void GraphicsMenu::Setup(Game* game)
     LoadLayout();
 }
 
-// Screen-layout constants the original reads from .rdata (not literals), scaled by the screen size.
-
-// original: FUN_0042a210
 // FUNCTION: RALLYTROPHY 0x42a210
-// Applies the detail options of the graphics menu to the renderer and to the global drawing settings.
+// Applies the detail options of the graphics menu to the renderer and to the global drawing settings; `arg` is not used. The view distance of 0..100
+// becomes 100..500 m. A reflection level that the card cannot draw becomes 0, not the next lower one.
 // EXACT with if / else. Traced (hooks 10728587, 107285f0, 10728ee5, 1072906a, 1072930f): any `>> 2 & 1` or `?:` form is one shift tree
 // before the unused-bits pass 0x1072865c, which drops a mask whose upper 24 bits nobody reads. With if / else that pass sees only a branch: it loads
 // the dword and narrows the test to its low byte; the branch becomes ((byte) >> 2) & 1 one pass later, and the byte's widening is the `and ecx,0xff`.
@@ -223,6 +217,7 @@ void GraphicsMenu::ApplyDetailSettings(int arg)
 }
 
 // FUNCTION: RALLYTROPHY 0x42a2c0
+// Runs the screen until Back and applies the settings. In a network game (net_) the network is served meanwhile. Always returns -1.
 int GraphicsMenu::Run(Game* game, NetRace* net_)
 {
     net = net_;
@@ -485,7 +480,8 @@ int GraphicsMenu::Frame()
 /* FUNCTION: RALLYTROPHY 0x42aee0 */
 // Exact 5014-byte match / 251 relocations. Final two insertion helper boundaries are explicit.
 // Layout and frame loop: docs/behaviour/menus.md.
-// original: FUN_0042aee0 (thiscall; graphics menu layout loader, called from 0x42a330)
+// Fills m_items from data/menu/graphicsmenu.ini: the nine lines, then a left and a right arrow for each of the lines 0-7. "ShadowDetail" is line 6, the
+// detail of the player's car.
 // Real std::string, std::vector push_back and UIRect (include/hit_rects.h).
 void GraphicsMenu::LoadLayout()
 {
@@ -528,7 +524,7 @@ void GraphicsMenu::LoadLayout()
 // SYMBOL: _$E33
 
 // Empty or one-line members the linker folded with an identical function of another class.
-// MenuScreen2A8::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).
+// GraphicsMenu::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).
 
 // The linker folded this copy with RaceOptionsMenu::Release 0x43ff80.
 void GraphicsMenu::Release()

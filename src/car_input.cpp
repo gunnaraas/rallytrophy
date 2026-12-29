@@ -101,6 +101,7 @@ void CarInput::Reset()
 }
 
 // FUNCTION: RALLYTROPHY 0x4588d0
+// Sets all force-feedback effects to 0 and starts their timers anew.
 void CarInput::StopEffects()
 {
     if (frictionEffect) {
@@ -121,6 +122,7 @@ void CarInput::StopEffects()
 }
 
 // FUNCTION: RALLYTROPHY 0x458940
+// Drops the requests for pause, camera and reset.
 void CarInput::ClearOneShots()
 {
     pauseButton = 0;
@@ -129,6 +131,7 @@ void CarInput::ClearOneShots()
 }
 
 // FUNCTION: RALLYTROPHY 0x458950
+// -1 = full left, 1 = full right. The analog setters and the digital ones below switch the control between the two kinds of input.
 void CarInput::SetSteering(float value)
 {
     steerAnalog = 1;
@@ -190,7 +193,6 @@ void CarInput::SetReverse(int pressed)
 }
 
 // FUNCTION: RALLYTROPHY 0x458a50
-// original: FUN_00458a50
 void CarInput::RequestPause()
 {
     pauseButton = 1;
@@ -209,7 +211,6 @@ void CarInput::ToggleMirror()
 }
 
 // FUNCTION: RALLYTROPHY 0x458a90
-// original: FUN_00458a90
 void CarInput::ToggleNameTags()
 {
     g_options.nameTagsEnabled ^= 1;
@@ -266,8 +267,9 @@ static inline int FloatBits(const float& f) { return *(const int*)&f; }
 static inline float MaxStrength(const Car* car) { return car->maxStrength; }
 
 // FUNCTION: RALLYTROPHY 0x458b30
-// The FloatToInt() helper must be used (not raw __asm fld/fistp blocks): inline asm in the body changes VC6's
-// register
+// One step of dtMs: the force feedback, then the pedals and the steering go to the car, and with flag 0 the gears.
+// The spring and rumble effects are set every 100 ms, friction and the slow rumble too, 50 ms later. Digital pedals move with the rates above.
+// The FloatToInt() helper must be used (not raw __asm fld/fistp blocks): inline asm in the body changes VC6's register
 // choice (car leaves ebx); use plain `timerA -= dtMs; timerB -= dtMs;` with the bools in-block.
 // History: analysis/history/car_input.md
 void CarInput::Update(Car* car, int dtMs, int flag)
@@ -298,6 +300,8 @@ void CarInput::Update(Car* car, int dtMs, int flag)
             timerB = 100 - -timerB % 100;
         }
         if (fireA || fireB) {
+            // w: strength of the centring, mostly from the front wheels. t: pull to one side, from the squared difference of the two front
+            // spring forces relative to a quarter of the weight (2.4525 = 9.81 / 4), and from the damage of the steering.
             float load = (car->wheel[1].ffCentering + car->wheel[0].ffCentering) * 0.3f;
             load = (car->wheel[3].ffCentering + car->wheel[2].ffCentering) * 0.2f + load;
             int w = FloatToInt(load * 10000.0f);
@@ -335,6 +339,8 @@ void CarInput::Update(Car* car, int dtMs, int flag)
             if (fireB && frictionEffect) {
                 frictionEffect->SetParameters(w, w, 0);
             }
+            // Rumble from the roughness under the front wheels, from 5 m/s and in full from 20 m/s; its period falls from 0.2 s to 0.025 s
+            // (given in microseconds). A hit (feedback) is mixed in by strength.
             float suspension = (car->wheel[1].ffFriction + car->wheel[0].ffFriction) * 0.5f;
             float speed = car->body->vel.Length();
             float level;
@@ -455,12 +461,15 @@ void CarInput::Update(Car* car, int dtMs, int flag)
 }
 
 // FUNCTION: RALLYTROPHY 0x4590b0
+// Shifts to the gear that the automatic gearbox would choose.
 void Car::ShiftToSelectedGear()
 {
     drivetrain.ShiftTo(drivetrain.SelectGear());
 }
 
 // FUNCTION: RALLYTROPHY 0x4590d0
+// Automatic gearbox: shifts to the gear the drivetrain selects. After a shift the opposite direction is blocked for 1.4 s.
+// The reverse button works below 10 m/s only.
 void CarInput::ShiftGears(Car* carPtr, float dt)
 {
     shiftTimerUp = shiftTimerUp - dt;
@@ -498,6 +507,7 @@ void CarInput::ShiftGears(Car* carPtr, float dt)
 }
 
 // FUNCTION: RALLYTROPHY 0x4591c0
+// Manual gearbox: carries out the requested step or gear (-10 = none).
 void CarInput::ApplyGearRequests(Car* carPtr, float dt)
 {
     if (step != 0) {

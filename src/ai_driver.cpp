@@ -14,7 +14,7 @@
 #include "game_options.h"
 
 // The player's segment on the AI path, read through a getter at every plain read in this file. Really a member of Player beside
-// GetAiPath(); it stands here because any new declaration in include/race.h flips StageConfigLoader::LoadConfig 0x411600 (tie by symbol count mod 64, NOTES 199).
+// GetAiPath(); it stands here because any new declaration in include/race.h flips StageConfigLoader::LoadConfig 0x411600 (tie by symbol count mod 64, NOTES-log.md iteration 199).
 static inline int SegmentIndex(const Player* player) { return player->segmentIndex; }
 
 // A structure per difficulty (the table is aligned to 8 in the original, an array of int is not).
@@ -28,7 +28,8 @@ extern AIWander g_aiWander[];          // [0x500db8]
 extern float g_aiLookAheadTime;             // 1.43 [0x500d00]
 extern float g_aiPathStep;             // 1.25 [0x500cfc]
 extern float g_aiNoviceThrottleCut;             // 0.2 [0x500d20]
-extern float g_resetTimeAir;             // stuck times in seconds (0x501518..0x501528)
+// Limits of UpdateStuckState, in seconds (0x501518..0x501528).
+extern float g_resetTimeAir;             // 0x501518
 extern float g_resetTimeJam;  // 0x50151c
 extern float g_resetTimeOutOfTrack;  // 0x501520
 extern float g_resetTimeIllegal1;  // 0x501524
@@ -60,6 +61,7 @@ ConfigKey g_aiKeys[8] = {   // 0x500d38
     { "SlowDownStart", CONFIG_FLOAT },
     { "SlowDownHardness", CONFIG_FLOAT },
 };
+// Added to the overshoot, to SlowDownStart and to OversteeringStrength (UpdatePedals, ProportionalSteer).
 float g_aiSkillOffsets[5][3] = {   // 0x500d78: values that are added (none is a factor), a row per rally
     {1.0f, 0.0f, 1.0f},
     {1.0f, 0.0f, 1.0f},
@@ -227,6 +229,8 @@ void AIDriver::UpdateForward()
 }
 
 // FUNCTION: RALLYTROPHY 0x49c020
+// One step of the driver, dt in ms. For a computer player: steering, obstacles, pedals and the stuck test. For a local human
+// (`local`) only the place on the path is worked out, not the controls.
 void AIDriver::Update(float dt, int local)
 {
     lastDt = dt;
@@ -240,6 +244,7 @@ void AIDriver::Update(float dt, int local)
     if (!local) {
         UpdateWander();
         if (inStartPhase) {
+            // In the first 10 s the car moves over from its place on the grid (startOffset) to the racing line.
             int time = g_race.netRace->m_time;
             if (time > 10000) {
                 inStartPhase = 0;
@@ -269,7 +274,7 @@ float AIDriver::ComputeSteer()
     return ProportionalSteer(target);
 }
 
-// original: FUN_004a7f30 is Vec3Slot::Spline (a Catmull-Rom spline through p1..p2 with x,y,z = t, t^2, t^3).
+// Vec3Slot::Spline 0x4a7f30 is a Catmull-Rom spline from p1 to p2; the object holds x, y, z = t, t^2, t^3.
 // g_aiPathStep: the 1.25 m between the two points that give the path direction.
 
 // splineParams: x, y, z = t, t^2, t^3 for Vec3Slot::Spline.
@@ -343,7 +348,7 @@ float AIDriver::UpdatePathTarget()
 
     // The shorter one on the left in both tests: the original keeps |A| / |B| in a slot of their own.
     if (A.Length() < B.Length() && A.Length() < C.Length()) {
-        // Nearest to the first edge (node a to the first corner point).
+        // Nearest to the first piece (startNode to control[0]).
         splinePhase = 0;
         float inv0 = g_aiPathStep / len0;
         float inv1 = g_aiPathStep / len1;
@@ -353,6 +358,7 @@ float AIDriver::UpdatePathTarget()
         // `nearest` is an AiVec3 for the grouped length.
         nearest = seg->control[0] - seg->startNode->position;
         float t = A.Length() / nearest.LengthXZYGrouped();
+        // t is 0..1 on the piece, so splineParam is 0 except at its very end (all three arms).
         splineParam = (int)t;
         // Sum, then `/= total`, in all three arms: the quotient of a parenthesised sum leaves one x87 copy too many in the
         // scheduling window, and the statement gives the symbol numbers the SetSpline products need.
@@ -375,7 +381,7 @@ float AIDriver::UpdatePathTarget()
             pathPointAhead.z = splineParams.Spline(seg->startNode->position.z, seg->control[0].z, seg->control[1].z, seg->endNode->position.z);
         }
     } else if (B.Length() < C.Length()) {
-        // Nearest to the middle edge.
+        // Nearest to the middle piece (control[0] to control[1]).
         splinePhase = 1;
         float inv1 = g_aiPathStep / len1;
         float inv2 = g_aiPathStep / len2;
@@ -403,7 +409,7 @@ float AIDriver::UpdatePathTarget()
             pathPointAhead.z = splineParams.Spline(seg->control[0].z, seg->control[1].z, seg->endNode->position.z, next->control[0].z);
         }
     } else {
-        // Nearest to the last edge (second corner point to node b).
+        // Nearest to the last piece (control[1] to endNode).
         splinePhase = 2;
         float inv2 = g_aiPathStep / len2;
         float inv3 = g_aiPathStep / len3;
@@ -519,8 +525,10 @@ float AIDriver::UpdatePathTarget()
 #undef POS
 
 // FUNCTION: RALLYTROPHY 0x49d060
-// Keep an `int idx` local for the segment index and `double dz` for z*z (keeps z on the FPU stack). Chooses the
-// throttle and brake from the distance to the target on the path, the skill and tuning values and the speed.
+// Chooses throttle and brake. The overshoot is how far the car will be from the predicted path point in one second (its
+// velocity added to its position), less half the track width there; the more it exceeds SlowDownStart, the less throttle.
+// The brake grows from BrakingStart and is 0 again from BrakingEnd on. Then wheel spin, locked wheels, the car to be passed,
+// sharp curves (over 70) and the difficulty change both.
 // History: analysis/history/ai_driver.md
 void AIDriver::UpdatePedals()
 {
@@ -630,6 +638,7 @@ void AIDriver::SetCarPedals()
 }
 
 // FUNCTION: RALLYTROPHY 0x49d510
+// Steering angle to the steering input -1..1: divided by the mean of the two full lock angles.
 float AIDriver::SteerToAxis(float steer)
 {
     Car* car = player->car;
@@ -644,8 +653,9 @@ float AIDriver::SteerToAxis(float steer)
 }
 
 // FUNCTION: RALLYTROPHY 0x49d560
-// Finds the path segment closest to the car; stores its index in Player::unk1a7c; `full`: all, else next 5+prev.
-// Every path funnels into one trailing `unk1a7c = bestIndex`; VC6 clones that store per exit as the original.
+// Finds the path segment closest to the car and stores its index in Player::segmentIndex. `full`: tests all segments, else the
+// current one, the four after it and the one before it.
+// Every path ends in the one trailing `segmentIndex = bestIndex`; VC6 clones that store per exit as the original.
 // History: analysis/history/ai_driver.md
 void AIDriver::FindNearestSegment(int full)
 {
@@ -712,6 +722,7 @@ float AIDriver::DistanceToSegment(Vec3* point, AiSegment* seg)
 }
 
 // FUNCTION: RALLYTROPHY 0x49d950
+// Steering angle: gain (OversteeringStrength + skill) times the offset from the target, with the wander factor.
 float AIDriver::ProportionalSteer(float unused)
 {
     return (skill[2] + tuning[3]) * (avoidSteer - steerOffset) * steerWander;
@@ -723,6 +734,8 @@ float AIDriver::ProportionalSteer(float unused)
 static inline float LenZXY(const Vec3& v) { return (float)sqrt((v.z * v.z + v.x * v.x) + v.y * v.y); }
 
 // FUNCTION: RALLYTROPHY 0x49d970
+// Finds the point to steer for: goes along the path by the look-ahead distance (forward speed * 1.43 + 1 m, at least 5 and,
+// with limitLookAhead, at most 36), takes the point of the racing line there and stores its sideways part as steerOffset. Always returns 0.
 // The names of the locals fix the frame slots (tools/localslots.py): the unused one must be at the original's ebp-0x80.
 // History: analysis/history/ai_driver.md
 float AIDriver::UpdateLookAheadTarget()
@@ -854,7 +867,7 @@ float AIDriver::UpdateLookAheadTarget()
         w[0] = seg->offsetControl1; w[1] = seg->endNode->offset;
         w[2] = next->offsetControl0; w[3] = next->offsetControl1;
         break;
-    case 3:
+    case 3: // never reached: phase is 0..2
         pts[0].x = seg->endNode->position.x; pts[0].y = seg->endNode->position.z;
         pts[1].x = next->control[0].x; pts[1].y = next->control[0].z;
         pts[2].x = next->control[1].x; pts[2].y = next->control[1].z;
@@ -867,7 +880,7 @@ float AIDriver::UpdateLookAheadTarget()
     float f1 = g_aiPathStep / dir.Length();
     float len2 = LenZXY(dir2);
     float f2 = g_aiPathStep / len2;
-    Vec3Slot* spline = &splineParams;        // the original keeps &unk134 in a register for the stores and the Spline calls
+    Vec3Slot* spline = &splineParams;        // the original keeps &splineParams in a register for the stores and the Spline calls
     SetSpline(splineParams, t);
     targetLineOffset = spline->Spline(w[0], w[1], w[2], w[3]);
     pathPoint.x = spline->Spline(pts[0].x, pts[1].x, pts[2].x, pts[3].x);
@@ -929,7 +942,8 @@ float AIDriver::UpdateLookAheadTarget()
 
 
 
-// Finds the point the driver aims at a little ahead on the AI path: nearest spline piece, position and width on it, then the steering line and its offset.
+// The path point, track width, racing line point and steerOffset for the place where the car will be in 1.43 s (at most 15 m/s), on the nearest
+// spline piece there. Always returns 0.
 // FUNCTION: RALLYTROPHY 0x49e3d0
 // Which square of a length VC6 loads first follows from the number of its shared-expression temp (key 192 * number
 // mod 65536; NOTES); the lines tagged fakematch settle the numbers.
@@ -976,7 +990,7 @@ float AIDriver::UpdatePredictedTarget()
 #define u0 (&cur->control[0])
 #define u1 (&cur->control[1])
 
-    // The segment is three pieces: a -> u0, u0 -> u1, u1 -> b; find the n p on each.
+    // The segment is three pieces: startNode -> u0, u0 -> u1, u1 -> endNode; find the point nearest to p on each.
     Vec3 v0;
     v0.x = u0->x - cur->startNode->position.x;
     v0.z = u0->z - cur->startNode->position.z;
@@ -1153,7 +1167,9 @@ void AIDriver::UpdateStuck()
 }
 
 // FUNCTION: RALLYTROPHY 0x49f1f0
-// Decides whether the driver can pass another car: compares both speeds and directions and the room beside it.
+// Decides whether the driver can pass another car: 1 if its squared speed times 2.5 is above the other's (times 1.5 is enough for a
+// local human closer than 12 m). Also sets overtakeFactor, the divisor of the throttle behind that car: 0 (no effect) unless
+// this car is at least as fast; it grows with the ratio of the speeds and as the distance falls below 15 m.
 // EXACT. What makes it match: the speeds are sqrtf(SquaredLength()) (with Vec3::Length() 499 bytes instead of 522), a and b
 // are copied by the Vec3 constructor (the original copies x, y, z), and q1 names a.z first, as q2 does.
 // History: analysis/history/ai_driver.md
@@ -1194,6 +1210,8 @@ int AIDriver::CanOvertake(Player* other)
 }
 
 // FUNCTION: RALLYTROPHY 0x49f400
+// wheelSpin and wheelLock (0..1): how far the largest slip ratio of the driven wheels on the ground is above 0.2, and the
+// smallest below -0.2. A slip below -1 gives no wheelLock.
 void AIDriver::UpdateTractionLimits()
 {
     float sum = 0.0f;
@@ -1242,6 +1260,9 @@ void AIDriver::UpdateTractionLimits()
 }
 
 // FUNCTION: RALLYTROPHY 0x49f560
+// Counts how long (ms) the car is stuck, puts it back on the track after the limit and then waits 1000 ms. stuckState: 1 no wheel and
+// no body contact, 2 stands still on its body, 3 stands still with a wheel off the surfaces 0..4, 4 a wheel on a surface with a reset flag.
+// Bug of the original: the test for state 4 compares the state with 4000, so state 4 never resets the car.
 void AIDriver::UpdateStuckState(float dt)
 {
     int active = 0;
@@ -1310,6 +1331,8 @@ void AIDriver::SetSkill(int rally)
 }
 
 // FUNCTION: RALLYTROPHY 0x49f7d0
+// Moves the random factors of steering and throttle toward their targets by 0.0001 per call. A new target (1 +- n per cent) is
+// drawn only when the factor is exactly equal to the old one.
 void AIDriver::UpdateWander()
 {
     int difficulty = g_options.difficulty;

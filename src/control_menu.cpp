@@ -1,4 +1,4 @@
-// MenuScreen8DC (0x4243b0-0x424a?? excluding the big draw routine 0x424960) and small accessors.
+// ControlMenu (0x424410-0x425d43): the control options screen, and small accessors.
 #include <string>
 #include "controller_input.h"
 #include "race.h"
@@ -24,13 +24,10 @@
 #include "config_type.h"
 #include "mouse_cursor.h"
 
-// The input object DAT_0056b0b4 (class ControllerInput in controller_input.h, which conflicts with rallytrophy.h).
-
 // 0x4243b0, WrappedGlyphFont::SetColor(ColorArg), is an inline member of include/glyph_font.h; its marker is in race_mode.cpp, which emits it.
 
 // FUNCTION: RALLYTROPHY 0x4243c0
-// MouseInput::GetPosition (its callers load ecx = DAT_0056b0c0: a thiscall member, declared in rallytrophy.h); the cursor
-// 0x57ba00 is MouseInput's static cursor (include/mouse_cursor.h; its first float is DAT_0057ba00).
+// The cursor position in pixels (MouseState::cursor 0x57ba00, include/mouse_cursor.h). Callers pass g_mouseInput.
 Vec2* MouseInput::GetPosition()
 {
     return &MouseState::cursor;
@@ -108,10 +105,6 @@ int ControlMenu::Run(Game* game, NetRace* net)
     return -1;
 }
 
-// ---- 0x424960 / 0x425220 ----
-// The HUD rectangle constructor (0x4390a0) as this loader calls it: the lower right corner is copied inline from the
-// config vector.
-// A 2D point whose copy constructor is out of line (0x424300) and whose destructor is empty.
 #include "hud_pair.h"
 #include "hit_rects.h"
 
@@ -149,7 +142,7 @@ class MouseInput;
 
 struct LoopCol0 { int v; LoopCol0() {} ~LoopCol0() {} };
 // FUNCTION: RALLYTROPHY 0x424960
-// original: FUN_00424960 (fastcall, SEH).
+// The loop of the screen: input and drawing until a line is chosen. Returns -1 for back or quit, else the line (0 = configure the devices).
 // Title colour through the inline SetColorObj(Color(...)) setter; the (1, 1) scale object is assigned in both arms of
 // the selected test. Scale constants are named statics so the constant loads first (reloc order).
 // History: analysis/history/control_menu.md
@@ -324,7 +317,7 @@ int ControlMenu::Frame()
 }
 
 // FUNCTION: RALLYTROPHY 0x425220
-// original: FUN_00425220 (SEH). Loads the 14 hit-test rectangles from data/menu/controlmenu.ini.
+// Loads the 14 hit-test rectangles from data/menu/controlmenu.ini.
 // History: analysis/history/control_menu.md
 void ControlMenu::LoadLayout()
 {

@@ -1,5 +1,5 @@
 /* WindowRain (0x4766d0-0x47736f): rain drops on the windscreen, one per
- * viewport owner (owner+0x2004), 0x240 bytes, vtable 0x4e206c. Map:
+ * Car (Car+0x2004), 0x240 bytes, vtable 0x4e206c. Map:
  * analysis/range-4741a0.md section 2.6. Include after rallytrophy.h,
  * race.h, car_particles.h and tex_scroller.h. */
 #ifndef WINDOW_RAIN_H
@@ -13,8 +13,8 @@
 struct RainSpot {
     RainSpot() {}
     ~RainSpot() {}
-    float angleA;                      // 0x00: azimuth of the vertex seen from view 0 (100.0 = out of range)
-    float angleB;                      // 0x04: same for view 1
+    float angleA;                      // 0x00: angle of the vertex seen from the pivot of wiper 0 (100.0 = outside the wiped area)
+    float angleB;                      // 0x04: the same for wiper 1
     Vec3 world;                        // 0x08: the window mesh vertex
     Vec3 right;                        // 0x14: (1, 0, 0), scaled by the drop size in Render
     Vec3 up;                           // 0x20: (0, 1, 0)
@@ -26,7 +26,7 @@ struct RainDrop {
     RainSpot* spot;                    // 0x04
 };
 
-// The Stage's scene object list.
+// A view of the ModelFile that Init gets (rain_drop.bmf).
 struct RainScene {
     BYTE unk0[0x48];
     std::vector<ModelObject*> objects; // 0x48 (first at 0x4c, last at 0x50)
@@ -38,15 +38,15 @@ public:
     ~WindowRain();                     // 0x476a90
     void AddView(int unused, const Vec3* position, float a, float b, float c, float d); // 0x476b70
     void Init(RainScene* scene);       // 0x476be0
-    void Update(float dt, float xMin, float xMax, float yMin, float yMax); // 0x476fa0
+    void Update(float dt, float xMin, float xMax, float yMin, float yMax); // 0x476fa0: the angle ranges the two wipers swept in this step
     virtual void Draw(class RenderDevice* device, class Camera* camera, class DrawQueue* queue) { Render(device, camera); } // 0x477080 (in the class: folded with the other Draw bodies of this kind)
     virtual void Render(RenderDevice* device, Camera* camera); // 0x4770a0
 
     Sprite sprite;                     // 0x124
-    int viewCount;                     // 0x1f8: 0..2 split-screen views
-    Vec3 viewPos[2];                   // 0x1fc
-    Vec2 viewRange[2];                 // 0x214
-    Vec2 viewSize;                     // 0x224: half sizes of the view (its empty dtor gives the ctor/dtor an unwind entry)
+    int viewCount;                     // 0x1f8: number of wipers, 0..2
+    Vec3 viewPos[2];                   // 0x1fc: pivots of the wipers
+    Vec2 viewRange[2];                 // 0x214: angle range of each wiper
+    Vec2 viewSize;                     // 0x224: inner (x) and outer (y) radius of the wiped area (its empty dtor gives an unwind entry)
     MeshChunk* mesh;                 // 0x22c
     int dropCount;                     // 0x230
     int spotCount;                     // 0x234: vertices of the window mesh

@@ -17,8 +17,8 @@ public:
     void StampVisible();                                // 0x4b8340
     void ClearViews() { roots.Clear(); }
     Array<SceneNode*> roots;                        // 0x124
-    Array<SceneNode*> solids;                       // 0x138: flagged-4 (translucent-bounds) nodes
-    Array<SceneNode*> normals;                      // 0x14c
+    Array<SceneNode*> solids;                       // 0x138: type-1 nodes with flag 4 (baked: already in world coordinates)
+    Array<SceneNode*> normals;                      // 0x14c: every other visible node
     Array<SceneNode*> lights;                       // 0x160: type-2 nodes
     // Destructible members (EH states 5-7 in the constructor): the original destroys those at 0x174, 0x178 and 0x188.
     Color fogColor;                                     // 0x174

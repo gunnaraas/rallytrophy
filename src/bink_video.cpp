@@ -1,4 +1,4 @@
-// Bink video: BinkVideo's constructor, destructor, Render and FillVideoTextures (0x409690..0x40a560), one original
+// Bink video: BinkVideo's constructor, destructor, Render, Update and FillVideoTextures (0x4097a0..0x40a560), one original
 // TU ended by the ctype<wchar_t>::id initialiser pair 0x40a600. The ConfigEntry constructor 0x409670 before it is a
 // COMDAT of config.cpp.
 #include <string>
@@ -133,7 +133,8 @@ BinkVideo::~BinkVideo()
 
 
 // FUNCTION: RALLYTROPHY 0x40a0f0
-// Color (not a local struct) + DrawQuad by value puts -1 in edi; keep w*0.5f / h*0.6666667f as repeated CSE temps.
+// Draws the current frame over the whole screen: 320x240 from two textures (256 + 64 wide), 512x384 from four (256x256 above, 256x128 below).
+// Keep w*0.5f / h*0.6666667f as repeated CSE temps.
 // History: analysis/history/bink_video.md
 void BinkVideo::Render(RenderDevice* device)
 {
@@ -194,7 +195,8 @@ void BinkVideo::Render(RenderDevice* device)
 }
 
 // FUNCTION: RALLYTROPHY 0x40a4a0
-// Advances the video: returns 1 when a new frame was copied to the surface, -1 on the last frame, 0 when not ready.
+// Advances the video: returns 1 when a new frame was copied to the surface, -1 on the last frame, 0 when not ready or not copied.
+// A 320x240 video is decoded, but its textures are never filled (EmptyStub).
 // The API behind each Bink call comes from analysis/api_callsites.csv (SecuROM sends them all through one slot).
 int BinkVideo::Update()
 {

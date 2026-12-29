@@ -59,7 +59,7 @@
 
 // Adds the edge e to the lower or upper corner of the box, per component, by the sign bit of e.
 // Each arm is the plain sum `a + corner`: a copy (`t = a; t = t + corner`) would rank the edge first in every sum, also in
-// the ax step whose two arms VC6 merges into one hoisted sum; the original loads mn first there (NOTES 298).
+// the ax step whose two arms VC6 merges into one hoisted sum; the original loads mn first there (NOTES-log.md, iteration 298).
 inline void Extend(const Vec3& e, Vec3& mn, Vec3& mx)
 {
     unsigned int sign = 0x80000000;
@@ -138,8 +138,8 @@ void Car::CollectNearbyGeometry()
     stage->CollectNearPoint(q, &sphere);
 }
 
-// Tests this car against another: when the bodies are close enough and their boxes overlap, both count a hit.
-// original: FUN_00458590
+// Tests this car against another: when the bodies are less than 31.6 m apart (1000 = its square), their boxes overlap and
+// CarBody::CollideWith finds contacts, both count a hit. Always returns 0.
 // FUNCTION: RALLYTROPHY 0x458590
 // `a` is declared before `b`.
 // History: analysis/history/car_collision.md
@@ -165,9 +165,8 @@ int Car::CollideWithCar(Car* other)
     return 0;
 }
 
-// Applies the collisions counted since the last call to the body.
+// Resolves the contacts that the hits counted since the last call left, and moves the body on.
 // FUNCTION: RALLYTROPHY 0x458690
-// original: FUN_00458690
 void Car::ApplyCarCollisions()
 {
     if (bodyHits > 0) {

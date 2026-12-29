@@ -64,7 +64,6 @@ static inline void SetSoundRange(SoundRange& range, const Vec3& value)
 
 // Gives sound slot k its 3D parameters: the sample, silent, looping, nearly flat range. The slot is
 // addressed by index: through a slot pointer VC6 sinks the flag stores below the SetRange pushes.
-// Gives a sound slot its 3D parameters: the sample, silent, looping, nearly flat range.
 // fakematch: 2026-12-24 (iteration 341): the sources go in as a view of the Car plus an index. With a SoundSource reference as the parameter the
 // is3D / loop stores sink below the SetRange pushes (InitSounds 2289 of 2361 bytes, 503 differ; pointer to the first element: 491 differ).
 static inline void InitSlot(Car* car, int k, Sample* sample, unsigned priority)
@@ -92,6 +91,7 @@ static inline void InitCrash(Car* car, int k, unsigned priority)
 // VC6 interleave the is3D/loop byte stores with the SetRange argument pushes as the original does (a constant
 // element address or a pointer local sinks them below the pushes).
 // History: analysis/history/car_sounds.md
+// Reads Sounds.ini in the directory of the car and loads the engine, exhaust and crash samples.
 void Car::InitSounds(const std::string& dir)
 {
     int i;
@@ -193,6 +193,7 @@ void Car::ReleaseSounds()
 }
 
 // FUNCTION: RALLYTROPHY 0x4670c0
+// Adds the sound sources of the car to the sound system and starts the loops silent; surfaces and crashes only for a local player.
 void Car::StartSounds()
 {
     int i;
@@ -369,7 +370,7 @@ void Car::StopSounds()
     }
 
 // FUNCTION: RALLYTROPHY 0x467440
-// Car::UpdateSounds(dt): per-frame update of the speech/crash one-shots, the engine and exhaust layers and the surface loops.
+// Car::UpdateSounds(dt): per-frame update (dt in ms) of the speech/crash one-shots, the engine and exhaust layers and the surface loops.
 // Exact: viewOffset is a float read twice in the cockpit branch, the second speed uses SoundVelocity::LengthYZX
 // ((y*y + z*z) + x*x as a member, z read before the pointer add), the averages overwrite the sums, the world
 // positions are named engine/exhaust (VC6 breaks their slot tie by name). The TRANSFORM_ADD macros are inline asm.
@@ -526,6 +527,7 @@ void Car::UpdateSounds(int dt)
 
     if (player->local) {
         int nIds = 0;
+        // The surface under most wheels gives the five loops (roll, ground, slide, acceleration, brake).
         int best = 0;
         int bestId = -1;
         int counts[4];
@@ -599,6 +601,7 @@ void Car::UpdateSounds(int dt)
 }
 
 // FUNCTION: RALLYTROPHY 0x468410
+// The volume factor 0..1 of an engine layer at engine speed x: 1 inside its range, falling to 0 over `fade` outside, on the sides asked for.
 float SoundRangeFade(float x, const SoundRange* r, float fade, int lowSide, int highSide)
 {
     float result = 1.0f;
@@ -622,6 +625,7 @@ float SoundRangeFade(float x, const SoundRange* r, float fade, int lowSide, int 
 }
 
 // FUNCTION: RALLYTROPHY 0x4684b0
+// Maps x from volRange to volMinMax, limited at both ends.
 float SoundVolumeCurve(float x, const SampleHolder* c)
 {
     if (x > c->volRange.x) {
@@ -635,6 +639,7 @@ float SoundVolumeCurve(float x, const SampleHolder* c)
 }
 
 // FUNCTION: RALLYTROPHY 0x468500
+// Maps x from pitchRange to pitchMinMax, limited at both ends. The original subtracts volRange.x instead of pitchRange.x in between.
 float SoundPitchCurve(float x, const SampleHolder* c)
 {
     if (x > c->pitchRange.x) {
@@ -648,6 +653,9 @@ float SoundPitchCurve(float x, const SampleHolder* c)
 }
 
 // FUNCTION: RALLYTROPHY 0x468550
+// Pace notes: when the car passes a new one (within 10 m of it, and at most 0.5 m before or behind it along its direction), queues
+// its up to four speech samples. The picture of each goes to the queue on the screen when the sound system reports the sample
+// through `done`; samples 14 and 15 have no picture.
 void Car::UpdateSurfaceSound()
 {
     int i;

@@ -24,7 +24,6 @@ struct DeviceInfo {
 };
 
 // A loaded sample, shared by reference count (0x2c bytes).
-// original: FUN_00498ec0 (allocation, fields), FUN_00499340 (release)
 struct Sample {
     int rate;         // 0x0
     int length;       // 0x4
@@ -40,7 +39,7 @@ struct SoundSource;
 
 // Changed-parameter bits of SoundSource::flags: the setters raise them, the sound system's Play/Update functions
 // push the changed parameters to the voice and clear the bits by group.
-// original: FUN_00499a10 copies the word and tests 0x100/0x8/0x20/0x80.
+// SoundSystem::Update3D (0x499a10) copies the word and tests 0x100/0x8/0x20/0x80.
 enum {
     SOUND_CHANGED_VOLUME = 0x4,
     SOUND_CHANGED_RATE = 0x8,
@@ -55,10 +54,10 @@ enum {
 // One Miles sample handle (0x14 bytes).
 struct Voice {
     HSAMPLE handle;      // 0x0 (H3DSAMPLE for 3D voices)
-    // 0x4, 0x8: written on the Miles thread (OnSampleEnd clears active, PlayNextSpeech(1) from it sets both). volatile:
-    // each store stays in source order (PlayNextSpeech's active/unk4 before the start push, Play3D's active before the
+    // 0x4, 0x8: written on the Miles thread too (OnSampleEnd clears active; PlayNextSpeech(1) from it sets active to 1 and unk4 to 0).
+    // volatile: each store stays in source order (PlayNextSpeech's active/unk4 before the start push, Play3D's active before the
     // handle load, AllocateVoices' template init) and Stop/Stop3D test a fresh load.
-    // Only cleared, never read.
+    // unk4 is only cleared, never read.
     volatile int unk4;   // 0x4
     volatile int active; // 0x8
     SoundSource* owner;  // 0xc
@@ -88,10 +87,10 @@ struct SoundSource {
     bool loop;        // 0xa
     int loopStart;    // 0xc
     int loopEnd;      // 0x10
-    int volume;       // 0x14
+    int volume;       // 0x14: 0..127
     int rate;         // 0x18: 0 = the sample's rate
-    int pan;          // 0x1c
-    float rolloff;    // 0x20: min distance grows with listener distance
+    int pan;          // 0x1c: 0..127, 64 = centre
+    float rolloff;    // 0x20: volume / 127; below full volume the min distance inside nearDistance is the listener distance * rolloff
     float minDistance; // 0x24: current Miles min distance
     float maxDistance; // 0x28: current Miles max distance
     float baseMinDistance; // 0x2c
@@ -110,9 +109,9 @@ struct SoundSource {
     // 0x60: cleared by the Miles end-of-sample callbacks (OnSampleEnd/On3DSampleEnd, Miles thread). volatile: the
     // original keeps every store in place (Play's and Update3D's playing = 1 are not moved past later loads).
     volatile int playing;
-    int culled;       // 0x64
-    int state;        // 0x68
-    float priority;   // 0x6c
+    int culled;       // 0x64: 1 = a looping source stopped for its distance or priority; it is played again when it fits
+    int state;        // 0x68: 1 = start requested, 2 = stop requested, 0 = none; carried out by Update
+    float priority;   // 0x6c: gain (1 near, nearDistance / distance, 0 beyond farDistance) + bias of the class
 };
 
 struct SpeechItem { // queued speech sample (8 bytes)
@@ -167,13 +166,13 @@ public:
     SceneTransform m_view;                       // 0x5c: inverse of m_listener
     Vec3 m_position;                  // 0x9c
     Vec3 m_velocity;                  // 0xa8
-    int m_speakers;                      // 0xb4
+    int m_speakers;                      // 0xb4: index into g_speakerTypes
     int m_rate;                          // 0xb8
     int m_bits;                          // 0xbc
     int m_channels;                      // 0xc0
     int m_voicesCount;                   // 0xc4
     HDIGDRIVER m_driver;                 // 0xc8
-    bool m_paused;                       // 0xcc
+    bool m_paused;                       // 0xcc: never set to true
     bool m_disabled;                     // 0xcd: no sound output
     std::vector<Voice> m_voices;         // 0xd0: 2D voices; [0] plays speech
     std::vector<Voice> m_voices3D;       // 0xe0
@@ -190,8 +189,8 @@ public:
     // A std::queue: 0x4985b0 stands directly behind the constructor, the place of the implicit ~queue (a ~deque is a template
     // member and comes behind the last function), and pop_front 0x49b000 and _Buyback 0x49b380 stand where queue::pop asks for them.
     std::queue<SpeechItem> m_speechQueue; // 0x25c
-    int m_volume;                        // 0x28c
-    int m_volumeDirty;                   // 0x290
+    int m_volume;                        // 0x28c: 0..127
+    int m_volumeDirty;                   // 0x290: 1 = m_volume must still go to the driver; Update clears it
     CRITICAL_SECTION m_lock;             // 0x294
 };
 

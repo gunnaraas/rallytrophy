@@ -1,5 +1,5 @@
 // AI driver, part 2 (0x49fee0-0x4a14af): opponent scan and obstacle geometry.
-// Obstacles are the other cars in front of this driver; see analysis/range-49b630.md section 4.
+// Obstacles are the slower cars in front of this driver; see analysis/range-49b630.md section 4.
 #include "car.h"
 #include "race.h"
 #include "net_session.h"
@@ -8,11 +8,11 @@
 #include "game_options.h"
 #include <math.h>
 
-float g_aiAvoidDistance = 0.28f;  // 0x500e98: base avoidance distance
+float g_aiAvoidDistance = 0.28f;  // 0x500e98: limit of avoidSteer in AvoidObstacles (not a distance), plus 0.15 / 0.03 for novice / intermediate
 
 // FUNCTION: RALLYTROPHY 0x49fee0
-// Flattened velocity is a copy-constructed Vec3 with y cleared afterwards (`Vec3 v(*(Vec3*)&body->vx); v.y = 0;`),
-// tested via v.Length(). Keep `Car* car` / `AiBody* body` as two named locals and `unk110 = 0` before the copy.
+// Clears the avoidance steering of the last tick and works it out again if the car moves and there are obstacles.
+// Keep `Car* car` / `CarBody* body` as two named locals and `avoidSteer = 0` before the copy of the velocity.
 // History: analysis/history/ai_obstacles.md
 void AIDriver::CheckObstacles()
 {
@@ -59,10 +59,11 @@ static inline float ForwardSpeed(const Vec3& fwd, const CarBody* body)
 }
 
 // FUNCTION: RALLYTROPHY 0x49ffa0
-// Collects the cars ahead of the driver that it would run into as obstacles, with their position, direction, velocity and corners.
+// Marks as obstacles the cars that are ahead, closer than 30 m and slower than this one, with their position, direction, velocity
+// and corners. obstacles[i] belongs to opponents[i]. r3 and v4 (relative places one second on) are worked out and never used.
 // The match rests on which reads share `&body->vel`: r3 through oc->body, v4's velocity through ocb, a `body` local in the success
-// arm; also otherFwd stored x, z, y and the success arm through obstacles[i] with whole-vector assignments of unk0 and unk40 (the
-// assignment keeps the dead copy of unk0.y, 7 bytes, and the cursor at +8).
+// arm; also otherFwd stored x, z, y and the success arm through obstacles[i] with whole-vector assignments of position and velocity
+// (the assignment keeps the dead copy of position.y, 7 bytes, and the cursor at +8).
 // History: analysis/history/ai_obstacles.md
 void AIDriver::ScanObstacles()
 {
@@ -145,8 +146,12 @@ static inline void ScaleVec(Vec3& v, float k)
 }
 
 // FUNCTION: RALLYTROPHY 0x4a0420
+// Works out avoidSteer: turns the direction to the path point to one side, then to the other, until no obstacle is in the way, and
+// takes the side whose direction is closer to the velocity and the path direction. side: 1 in the way, 2 left, 3 right.
+// Bugs of the original: `toPathPoint * rot` uses the address of the matrix, not its contents (scene_transform.cpp), so the turned direction
+// is meaningless; dotV1, dotA1, dotV2 and dotA2 can stay unset.
 // `float f` is declared inside each do-loop body (variable scope, not reference counts, decides the slot swap).
-// Function-scope RotMatrix (empty dtor, EH state 0) re-initialised by the out-of-line 0x4b5760; `up` is block-local.
+// Function-scope RawMatrix (empty dtor, EH state 0) re-initialised by the out-of-line FromAxisAngle 0x4b5760; `up` is block-local.
 // History: analysis/history/ai_obstacles.md
 void AIDriver::AvoidObstacles()
 {
@@ -387,6 +392,7 @@ void AIDriver::AvoidObstacles()
 
 
 // FUNCTION: RALLYTROPHY 0x4a0e60
+// Distance (m) to an obstacle that is in the way of the car's velocity, -1 if all its corners pass more than 1.2 m to one side.
 // The second parameter is unused (a Vec3* the caller passes). lat is normalised on all three components
 // (`lat.x *= inv; lat.y *= inv; lat.z *= inv;`), including the zeroed y: VC6 only folds lat.y * inv to 0 later, so the
 // y terms of the dot products below stay (NOTES-log.md, zero-fold). A plain full-vector scale, no steering.
@@ -472,9 +478,10 @@ float AIDriver::ObstacleDistance(Obstacle* ob, Vec3* unused)
 
 
 // FUNCTION: RALLYTROPHY 0x4a1050
+// 1 - cos of the angle between `dir` and the line from a front corner of this car to the obstacle's outermost corner on one side.
+// side: 1 = own corner at max x and the obstacle's corner least far along perp, 0 = min x and the farthest one.
 // `int idx;` is UNINITIALISED here: VC6 gives it the `side` argument's slot, so no volatile read is needed.
-// Matrix chains read through named per-branch locals; the position is re-read after the asm via a second `Car*
-// posCar`.
+// Matrix chains read through named per-branch locals; the position is re-read after the asm via a second `Car* posCar`.
 // History: analysis/history/ai_obstacles.md
 float AIDriver::ObstacleSideDeviation(Obstacle* ob, Vec3* dir, int side)
 {
@@ -544,7 +551,6 @@ float AIDriver::ObstacleSideDeviation(Obstacle* ob, Vec3* dir, int side)
     return (float)(1.0f - (ez * f.z + ey * f.y + e.x * f.x));
 }
 
-// original: FUN_004a1390
 // In-place x87 transform of *point by the body matrix (TRANSFORM_IN_PLACE above); as an inline function its asm
 // forces the ebp frame and memory homes of the original.
 inline void XformInPlace(Vec3* point, const float* matrix)

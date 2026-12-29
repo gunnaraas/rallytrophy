@@ -33,10 +33,10 @@ struct MatrixRow {
 };
 
 struct SceneTransform {
-    // __forceinline, because with the rows' constructors VC6 calls this one in Car::Car, CityLight and CarEmitterC::Render.
+    // __forceinline, because with the rows' constructors VC6 calls this one in Car::Car, CityLight and CarSparks::Render.
     __forceinline SceneTransform() {}
     __forceinline ~SceneTransform() {}
-    void Multiply(const SceneTransform* other); // original: FUN_004b55e0
+    void Multiply(const SceneTransform* other); // 0x4b55e0: this = this * other
     void Mul(const SceneTransform& o); // 0x4b5490: this = this * o
     void SetIdentity()
     {
@@ -120,7 +120,7 @@ struct SceneBounds {
         }
     }
     // CarLight's culling sphere (0x46e8e0): both radii r around the origin, bit 1 cleared. An inline member keeps the
-    // flags byte and z stores ahead of the vptr store; the ctor sets bit 0 with a plain `boundsA.flags |= 1`
+    // flags byte and z stores ahead of the vptr store; the ctor sets bit 0 with a plain `ownBounds.flags |= 1`
     // (exact; an Enable() member is not needed).
     void SetOriginSphere(float r)
     {
@@ -149,19 +149,19 @@ struct SceneVertex {
 };
 
 struct SceneSphere {
-    void AppendVertices(SceneVertex* vertices, int count, int build); // original: FUN_004b4530
-    void ResetPoints();                // original: FUN_004b47e0 (shared scratch list)
-    void Build();                      // original: FUN_004b4820
-    void BuildFromPoints(int count);   // original: FUN_004b4870
-    void SetPoint(const Vec3* point); // original: FUN_004b4c40
-    void SetPair(const Vec3* a, const Vec3* b); // original: FUN_004b4c60
-    void SetTriple(const Vec3* a, const Vec3* b, const Vec3* c); // original: FUN_004b4cd0
-    void SetQuad(const Vec3* a, const Vec3* b, const Vec3* c, const Vec3* d); // original: FUN_004b4e80
-    int Contains(const Vec3* point) const; // original: FUN_004b50c0
+    void AppendVertices(SceneVertex* vertices, int count, int build); // 0x4b4530: adds the positions to the shared point list; build: then Build()
+    void ResetPoints();                // 0x4b47e0: empties the shared point list
+    void Build();                      // 0x4b4820
+    void BuildFromPoints(int count);   // 0x4b4870
+    void SetPoint(const Vec3* point); // 0x4b4c40
+    void SetPair(const Vec3* a, const Vec3* b); // 0x4b4c60
+    void SetTriple(const Vec3* a, const Vec3* b, const Vec3* c); // 0x4b4cd0: the circle through three points
+    void SetQuad(const Vec3* a, const Vec3* b, const Vec3* c, const Vec3* d); // 0x4b4e80: the sphere through four points
+    int Contains(const Vec3* point) const; // 0x4b50c0
     // 0x414370: every caller of Stage::CollectNearPoint / CollectInSphere passes the SceneSphere it also stores as the
     // query's TriCollector::sphere (Car 0x4581f0, ViewManager 0x456b10, StageSign::Step 0x40a850), and 0x414370 reads it
     // as centre (+0 / +4 / +8) and radius (+0xc).
-    int Contains(const Vec3& p, float extra) const; // original: FUN_00414370: |centre - p| <= radius + extra
+    int Contains(const Vec3& p, float extra) const; // 0x414370: |centre - p| <= radius + extra
     Vec3 center;
     float radius;
 };

@@ -179,6 +179,7 @@ void Drivetrain::LoadConfig(const char* path, unsigned int checksum)
     SetGearing(2);
 }
 
+// Default values before the ini file is read.
 // FUNCTION: RALLYTROPHY 0x46adc0
 void Drivetrain::Reset()
 {
@@ -199,6 +200,7 @@ void Drivetrain::Reset()
 }
 
 // FUNCTION: RALLYTROPHY 0x46ae30
+// Engine at idle speed, neutral, no gear change under way.
 void Drivetrain::ResetState()
 {
     engineSpeed = idleRpm;
@@ -211,14 +213,11 @@ void Drivetrain::ResetState()
     shiftState = 0;
 }
 
-// original: FUN_0046ae70
-// Vec3Slot built from its three values. The original constructed the spline parameter in one step:
-// stores made during construction stay ahead of the Spline argument loads (plain member stores sink to the call).
-// File-local because a constructor added to Vec3Slot in race.h shifts SnowFall::SnowFall (snow_fall.cpp).
 
 // FUNCTION: RALLYTROPHY 0x46ae70
-// Build u with a three-float constructor `SplineParam u(x, x * x, x * x * x)` (file-local; on Vec3Slot it breaks
-// SnowFall::SnowFall). `float x = ...;` is declared before `u`.
+// The torque of the engine at full throttle: linear in the first and last interval of the curve, a spline between, times torqueMax; engine damage takes
+// up to 20 %.
+// u is built with the three-float constructor of Vec3Slot, and `float x = ...;` is declared before it.
 // History: analysis/history/drivetrain.md
 float Drivetrain::TorqueAtRpm(float rpm)
 {
@@ -242,8 +241,7 @@ float Drivetrain::TorqueAtRpm(float rpm)
     return t * torqueMax;
 }
 
-// original: FUN_0046afb0
-
+// The torque of the engine at the driven wheels, all together; damage of the driveshaft takes up to 20 %.
 // FUNCTION: RALLYTROPHY 0x46afb0
 float Drivetrain::GetDriveTorque()
 {
@@ -251,16 +249,13 @@ float Drivetrain::GetDriveTorque()
     return t * (1.0f - car->damageDriveshaft * 0.2f);
 }
 
-// original: FUN_0046aff0
-
 // FUNCTION: RALLYTROPHY 0x46aff0
 float Drivetrain::GetInertiaAtWheels()
 {
     return inertiaAtWheels;
 }
 
-// original: FUN_0046b000
-
+// The gear while the clutch is more than half closed, else 0.
 // FUNCTION: RALLYTROPHY 0x46b000
 int Drivetrain::GetEngagedGear()
 {
@@ -270,10 +265,9 @@ int Drivetrain::GetEngagedGear()
     return g;
 }
 
-// original: FUN_0046b020
-
+// The gear of the automatic gearbox for the present speed: from the target gear down or up until the engine speed lies between shiftDown and shiftUp.
+// The part of the velocity along the car does not count when it drives backwards.
 // FUNCTION: RALLYTROPHY 0x46b020
-// Evidence: ev_38a455eebb45bb71b016327f3427b840f47c2138b5826dc4d3e93599a7c8e104.
 // Copy construction and dot-product source order preserve VC6 copy/EH scheduling.
 int Drivetrain::SelectGear()
 {
@@ -309,8 +303,7 @@ int Drivetrain::SelectGear()
     return g;
 }
 
-// original: FUN_0046b1a0
-
+// Engine speed relative to exhaustPeakRpm, at most 1; the car's exhaust smoke uses it.
 // FUNCTION: RALLYTROPHY 0x46b1a0
 float Drivetrain::GetRpmFraction()
 {
@@ -320,8 +313,7 @@ float Drivetrain::GetRpmFraction()
     return f;
 }
 
-// original: FUN_0046b1d0
-
+// How far the clutch is open during a gear change: 0..1 while it opens, 1 during the change, 1..0 while it closes.
 // FUNCTION: RALLYTROPHY 0x46b1d0
 float Drivetrain::GetShiftProgress()
 {
@@ -346,8 +338,7 @@ float Drivetrain::GetShiftProgress()
     return r;
 }
 
-// original: FUN_0046b250
-
+// Sets the pedal; during a gear change it reaches the engine through the clutch in Update.
 // FUNCTION: RALLYTROPHY 0x46b250
 void Drivetrain::SetThrottle(float v)
 {
@@ -356,8 +347,7 @@ void Drivetrain::SetThrottle(float v)
         effectiveThrottle = v;
 }
 
-// original: FUN_0046b280
-
+// Changes the target gear by `delta` and starts, continues or restarts the gear change. With a gearbox damage of 0.9 or more the highest gear is lost.
 // FUNCTION: RALLYTROPHY 0x46b280
 void Drivetrain::ShiftBy(int delta)
 {
@@ -396,8 +386,7 @@ void Drivetrain::ShiftBy(int delta)
     }
 }
 
-// original: FUN_0046b360
-
+// Starts a change to gear g (-1 = reverse, 0 = neutral), with the same loss of the highest gear as ShiftBy.
 // FUNCTION: RALLYTROPHY 0x46b360
 void Drivetrain::ShiftTo(int g)
 {
@@ -417,8 +406,7 @@ void Drivetrain::ShiftTo(int g)
     }
 }
 
-// original: FUN_0046b3f0
-
+// Works out engineTorque (friction, proportional to the speed, up to the full torque, by the throttle) and the inertia of the engine and the gears at the wheels.
 // FUNCTION: RALLYTROPHY 0x46b3f0
 void Drivetrain::ComputeEngineTorque()
 {
@@ -435,10 +423,9 @@ void Drivetrain::ComputeEngineTorque()
     inertiaAtWheels = a + b;
 }
 
-// original: FUN_0046ba60
-
 // FUNCTION: RALLYTROPHY 0x46b4b0
-// Splits the drive between the wheels of the driven axles by their spin speeds.
+// Splits the drive between the wheels of the driven axles by their spin speeds: the faster wheel of an axle gets more. driveType: 3 = all wheels,
+// 2 = wheels 0 and 1, else wheels 2 and 3. The shares add up to 2.
 void Drivetrain::DistributeDifferential(int driveType)
 {
     if (driveType == 3) {
@@ -588,6 +575,7 @@ void Drivetrain::Update(int driveType, float dt)
 }
 
 // FUNCTION: RALLYTROPHY 0x46b940
+// The pull of the clutch is a share per step, independent of dt.
 // Moves the engine speed toward the speed the wheels impose through the clutch; returns the wheel speed the engine
 // speed corresponds to.
 // History: analysis/history/drivetrain.md
@@ -625,8 +613,7 @@ float Drivetrain::IntegrateEngineSpeed(float dt, float wheelSpeed)
     return result;
 }
 
-// Module end: static initialiser pieces of the STL header statics and the guard stub.
-
+// The engine speed for the gauges and the sound: below 1.5 times the idle speed it is bent so that it does not fall below the idle speed.
 // FUNCTION: RALLYTROPHY 0x46ba60
 float Drivetrain::GetSmoothedRpm()
 {
@@ -640,8 +627,8 @@ float Drivetrain::GetSmoothedRpm()
     return r;
 }
 
-// original: FUN_0046baa0
-
+// Chooses one of the five gearings: settings 0, 2 and 4 are the three ratios of the ini file (y is the middle one, x and z are factors of it), 1 and 3 the
+// means between them.
 // FUNCTION: RALLYTROPHY 0x46baa0
 void Drivetrain::SetGearing(int s)
 {
@@ -671,6 +658,8 @@ void Drivetrain::SetGearing(int s)
     for (int i = 0; i < 8; i++)
         ratio[i] = (a * rawRatio[i].x + b * rawRatio[i].z + c) * rawRatio[i].y;
 }
+
+// Module end: static initialiser pieces of the STL header statics and the guard stub.
 
 // FUNCTION: RALLYTROPHY 0x46bb60
 // SYMBOL: _$E23

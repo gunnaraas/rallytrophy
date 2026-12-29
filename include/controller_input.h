@@ -1,4 +1,4 @@
-/* Game controller input T_56b0b4 (0x495640-0x4982bf): DirectInput 8 action
+/* Game controller input ControllerInput (0x495640-0x4982bf): DirectInput 8 action
  * mapping for joysticks/wheels, per-player device lists and force-feedback
  * effects. Settings come from data/settings/input.ini. Only
  * src/controller_input.cpp includes this, before rallytrophy.h; other files use the
@@ -136,9 +136,9 @@ public:
     ActionFormat m_actionFormat;          // 0x028
     PlayerDevices* m_players;             // 0x170
     int m_playerCount;                    // 0x174
-    int m_retry;                          // 0x178
-    int unk17c;                           // 0x17c
-    int unk180;                           // 0x180
+    int m_retry;                          // 0x178: 1 = MapDevice builds the action maps with flag 4 (second pass of Init)
+    int unk17c;                           // 0x17c: never used
+    int unk180;                           // 0x180: never used
     class Texture* m_configImage;         // 0x184: shown behind the DirectInput configure UI
 };
 

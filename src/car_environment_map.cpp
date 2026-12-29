@@ -74,6 +74,8 @@ static DrawContext s_context;       // 0x508dc8
 
 // FUNCTION: RALLYTROPHY 0x459270
 // SYMBOL: ?DrawEnvironmentMap@Car@@QAEXPAVCamera@@PAVDrawContext@@@Z
+// Renders the surroundings of the car (stage and sky, seen from the middle of its box, up to 50 m) into its cube map.
+// The first time all six faces are drawn, after that three per call: the odd ones and the even ones in turn.
 void Car::DrawEnvironmentMap(Camera* view, DrawContext* context)
 {
     if (!cubeMap) {

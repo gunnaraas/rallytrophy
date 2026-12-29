@@ -347,8 +347,8 @@ void Car::LoadTyreDynamics(int value)
         surfaces[i].xFriction *= scale.xFriction;
     }
 }
-// original: FUN_00466500
 // FUNCTION: RALLYTROPHY 0x466500
+// Chooses one of the five gearings.
 void Car::SetGearingPreset(int value)
 {
     setup[1] = value;
@@ -363,10 +363,8 @@ static inline void SetRestLength(CarSpring& spring, float rate)
 
 // FUNCTION: RALLYTROPHY 0x466520
 // SYMBOL: ?SetSuspensionPreset@Car@@QAEXH@Z
-// original: FUN_00466520
-// Suspension preset: the four setup-derived values are stored before the four ApplyWheel calls.
-// The rates are `wheel[n].rate` of a typed CarWheelSetup array (stride 0x34) written through a forceinline
-// SetRate(v, n, rate).
+// Chooses one of the five suspension settings: the rest lengths of the springs here, their constants and dampers in ApplyWheelDamage,
+// which takes the damage into account. The four rest lengths are stored before the four calls.
 // History: analysis/history/car_setup.md
 void Car::SetSuspensionPreset(int value)
 {
@@ -381,8 +379,8 @@ void Car::SetSuspensionPreset(int value)
     ApplyWheelDamage(3);
 }
 
-// original: FUN_00466590
 // FUNCTION: RALLYTROPHY 0x466590
+// Chooses the front share of the brake force: settings 0, 2 and 4 are the three values of BrakeBalance, 1 and 3 the means between them.
 void Car::SetBalancePreset(int value)
 {
     setup[3] = value;
@@ -405,8 +403,8 @@ void Car::SetBalancePreset(int value)
     }
 }
 
-// original: FUN_00466610
 // FUNCTION: RALLYTROPHY 0x466610
+// Chooses the largest steering angle: 75 % to 125 % of the angles of the car, in steps of 12.5 %.
 void Car::SetSteeringPreset(int value)
 {
     float scale[5] = { 0.75f, 0.875f, 1.0f, 1.125f, 1.25f };

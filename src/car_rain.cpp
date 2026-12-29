@@ -41,7 +41,7 @@ static inline void SetZero(Vec3& p)
     p.x = p.y = p.z = 0.0f;
 }
 // One vertex of a drop's quad. The loop writes through `v`, one vertex pointer; the field references are what give
-// the original's six per-field induction pointers (member stores through `v` or an EffectVertex& parameter keep one
+// the original's six per-field induction pointers (member stores through `v` or a SceneVertex& parameter keep one
 // pointer: 1201 bytes).
 static inline void SetDropVertex(DWORD& color, Vec3& normal, float& u, float& v, float& u2, float& v2, float tu,
                                         float tv)
@@ -110,7 +110,7 @@ CarRain::CarRain(int count)
         SetDropVertex(v->color, v->normal, v->u, v->v, v->u2, v->v2, .25f, 1.0f);
         v++;
     }
-    lightMask = 0; // SceneNode::id
+    lightMask = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x46dc50
@@ -147,6 +147,8 @@ inline void CarRain::Respawn(CarDrop* drop)
 }
 
 // FUNCTION: RALLYTROPHY 0x46dd80
+// Takes the vertices of the meshes rain_body, rain_hood and rain_trunk as the places where drops can sit, and spreads the drops evenly over
+// the phases of their course.
 // totalCount is accumulated in the member itself (three += statements); a single sum expression
 // loads and adds the counts in a different order.
 void CarRain::Init(RainScene* scene)
@@ -212,10 +214,10 @@ void CarRain::Init(RainScene* scene)
 }
 
 
-// original: FUN_0046e1a0
 // FUNCTION: RALLYTROPHY 0x46e1a0
-// Bounds struct copied by an inline member-wise operator= (SceneBounds style), then scaled by an inline
-// CarPoint::operator*=(float).
+// Sets the three parts that carry drops, and the bounds: those of the body, 10 % larger.
+// Bounds struct copied by an inline member-wise operator= (SceneBounds style), then scaled by the inline
+// Vec3::operator*=(float).
 // Copy first, then scale the radius: VC6 treats the stores as unaliased and schedules the radius scale ahead of
 // the copy.
 // History: analysis/history/car_rain.md
@@ -231,8 +233,8 @@ void CarRain::SetBounds(CarBodyObject* body, CarBodyObject* trunk, CarBodyObject
 }
 
 
-// original: FUN_0046e2d0
 // FUNCTION: RALLYTROPHY 0x46e2d0
+// Moves every drop on in its course (dt in seconds); at the end it starts again at another place.
 // Use the counted `for (int left = n; left; left--, d++)` loop, not do/while: it fixes the count spill order.
 // History: analysis/history/car_rain.md
 void CarRain::Update(float dt)
@@ -297,6 +299,7 @@ void CarRain::Update(float dt)
     __asm fstp dword ptr [eax+4]
 
 // FUNCTION: RALLYTROPHY 0x46e430
+// Draws the drops as upright quads facing the camera; in its course a drop grows from 20 % to full size and fades out.
 void CarRain::Render(RenderDevice* device, Camera* camera)
 {
     if (texture == 0) {

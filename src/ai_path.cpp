@@ -57,6 +57,7 @@ void AiPath::Load(const char* path)
 }
 
 // FUNCTION: RALLYTROPHY 0x49fd50
+// Segment i goes from node i to node i + 1, the last one back to node 0.
 void AiPath::LinkSegments()
 {
     for (unsigned int i = 0; i < m_segments.size() - 1; i++) {
@@ -77,6 +78,7 @@ void AiPath::ClearSegments()
 }
 
 // FUNCTION: RALLYTROPHY 0x49fe70
+// Segment i of the closed path; wraps around once in each direction.
 AiSegment* AiPath::At(int i)
 {
     int size = m_segments.size();
