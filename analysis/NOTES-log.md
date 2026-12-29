@@ -12960,3 +12960,7 @@ rule has nothing to offer the source beyond the plain bodies of Stage::Stage and
 
 About 30 tags of skid_marks, scene_object, city_light, ai_obstacles, car_debris, car_damage, car_animation, game, race_mode and stage_sounds: one of them could be narrowed (one of three
 sums in Car::UpdatePointAccelerations) and one is gone (CityLight::Render, with the wording of its sibling CarLight::Render), the others still hold, nearly all with the byte counts they name. Tags of stage.cpp and ai_driver.cpp were not tried in this round.
+
+What worked twice on this day is to put the whole function into plain form first, with the wording of its nearest exact sibling, although more bytes differ on the way: single plain
+forms of UpdatePointAccelerations gave 9 to 31 bytes, all of them together 6, in one operand order. A small grid of ordinary spellings earlier in the function settled it.
+Trying one tag at a time misses this.

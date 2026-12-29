@@ -238,4 +238,6 @@ static inline void SetZero(Vec3& v) { v.x = v.y = v.z = 0; }
 
 ## 2026-12-29
 
-0x452eb0: the co-driver's smoothed sum is a plain `+=`; exact. The other two sums still need G_AddRev (front alone with `+=` 16 bytes, driver 9, both 31).
+0x452eb0: G_AddRev (`+=` with the operands swapped) and the scalings by component are gone: every sum is `+=`, every scaling `*=`, the speed is SquaredLength(), and the offsets of
+the two people are added by component as in Car::UpdatePointVelocities (no casts). Exact. What made the plain form fail was one operand order in the driver's sum
+(6 bytes), settled by the bonnet's block using `s` again; the boot lid's block needs two locals (one in both 7 bytes, two in both 13). That one line is tagged.
