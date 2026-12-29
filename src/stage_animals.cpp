@@ -9,7 +9,7 @@
 #include <stdlib.h>
 #include <math.h>
 #include "race.h"
-#include "tri_collector.h"
+#include "bounds_tree.h"
 #include "scene_object.h"
 #include "x87_cross.h"
 #include "model_file.h"             // ModelFile (Stage::Load)
@@ -57,7 +57,6 @@ void Stage::SetReplayMode(int mode)
 // Stage::UpdateAnimal (0x417540) sits between Stage::Reset 0x417430 and NearSphere 0x417e60 in the original.
 
 char g_propStageNumberText[12];  // 0x5084f4: _itoa scratch buffer
-extern int g_minSplitTriangles;  // 0x4f6048
 
 static const float kBoundsHeight = 25.0f;   // 0x004e13f4
 static const float kGroundProbe = 10.0f;   // 0x004e13f8

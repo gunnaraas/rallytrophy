@@ -24,6 +24,7 @@
 // not behind the ctype guard.
 #pragma hdrstop
 #include "game.h"
+#include "car_checkpoints.h"
 #include "bink_video.h"
 #include "config_type.h"
 #include "game_options.h"
@@ -117,7 +118,6 @@ void Game::SaveHighscores()
 // Defined without initialiser in the original's order: with a precompiled header the compiler lays them out from the last to the first.
 int g_demoIndex;  // 0x508be0
 int g_startDemo;  // 0x508bdc
-extern float g_cpuGapsNovice, g_cpuGapsIntermediate, g_cpuGapsExpert, g_resetTimeAir, g_resetTimeJam, g_resetTimeOutOfTrack, g_resetTimeIllegal1, g_resetTimeIllegal2;  // 0x50150c, 0x501510, 0x501514, 0x501518, 0x50151c, 0x501520, 0x501524, 0x501528
 extern ConfigKey g_gameIniKeys[12];
 
 // FUNCTION: RALLYTROPHY 0x4309d0
@@ -196,7 +196,6 @@ G2_cleanup:
 
 // ---- Group G11 (draft GB) ----
 
-extern RenderDevice* g_renderDevice;  // 0x56b0ac
 
 // FUNCTION: RALLYTROPHY 0x430cf0
 // The original's unwind table has maxState 11 (states 0-4 are the five `new` expressions, 5-10 have no cleanup and no state store in the code) against 5
@@ -1105,7 +1104,6 @@ int Game::RunMainMenu()
 
 // ---- Group G7 ----
 
-extern int g_carsCreated;               // number of cars created so far [0x508f60]
 
 // FUNCTION: RALLYTROPHY 0x433220
 // Matches with: case 0 sets state, then limit from `r != 0` in its own if/else; the selection read through the screens' accessors; saved
@@ -1404,7 +1402,6 @@ int Game::StartRace()
 
 // ---- Group G8 ----
 
-extern int g_carsCreated;  // 0x508f60
 
 // FUNCTION: RALLYTROPHY 0x433bc0
 // What makes it match:
@@ -1651,7 +1648,6 @@ int Game::RunArcade()
 
 // ---- Group G9 ----
 
-extern int g_carsCreated;  // 0x508f60
 
 // The whole game when it was started from a network lobby (NetSession::IsLobbied): name, car and lobby screens, then the races, then the end.
 // FUNCTION: RALLYTROPHY 0x434300

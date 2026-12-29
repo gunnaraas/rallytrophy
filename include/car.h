@@ -91,6 +91,8 @@ struct CarDetailLevel {
     BYTE shadowBodyLod;                // 0x07
     int shadowSize;                    // 0x08
 };
+extern CarDetailLevel g_carDetailLevels[]; // one row per detail level of a car (Car::detailLevel) [0x4fb0f8]
+extern int g_carsCreated;                  // number of cars created so far; 1 << n marks the parts of a car [0x508f60]
 
 // The object behind Car+0xfa0 (0x3c bytes) and Car+0xfa4 (0x20 bytes): shared model/texture
 // caches, either borrowed from the game object (arg a) or owned by the car (Car+0xfa8 != 0).

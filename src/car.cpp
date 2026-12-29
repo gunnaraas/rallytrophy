@@ -75,7 +75,6 @@ static const char kLightBrakeRightName[] = "light_brake_right";  // 0x4e1e38
 static const char kLightReverse01Name[] = "light_reverse01";  // 0x4e1e4c
 static const char kLightReverse02Name[] = "light_reverse02";  // 0x4e1e5c
 static const char kExtPipe01Name[] = "ext_pipe01";  // 0x4e1e6c
-extern CarDetailLevel g_carDetailLevels[];     // one row per detail level of a car (Car::detailLevel) [0x4fb0f8]
 extern unsigned int g_carIniChecksums[];    // car.ini checksum per car model, model - 1 [0x4fb134]
 extern unsigned int g_engineIniChecksums[];    // engine.ini checksum, model - 1 [0x4fb18c]
 extern unsigned int g_tiresIniChecksums[];    // tires.ini checksum, model - 1 [0x4fb1e4]

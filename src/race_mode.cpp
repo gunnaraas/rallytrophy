@@ -1354,8 +1354,6 @@ int RaceMode::WaitingScreen(int unused)
     return ready;
 }
 
-extern unsigned char g_keyPressed[0x100];  // 0x57ba28
-extern int g_leftButtonPressed, g_rightButtonPressed;     // left / right button pressed [0x57ba20, 0x57ba24]
 
 // FUNCTION: RALLYTROPHY 0x489300
 // The pause menu: resume, options, restart, quit; sub-states in m_confirming/m_optionsOpen. Returns 1 resume, -1 restart, -2

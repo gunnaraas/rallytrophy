@@ -64,7 +64,6 @@
 // 0x508460..0x508494 (dynamically initialised by the _$E stubs 0x40c790..0x40c990, 7 objects) are read only from Stage::Stage and
 // Stage::FillCells: file statics. The Stage body 0x40c790..0x4110c0 has no ctype<wchar_t>::id initialiser pair.
 
-extern class Game* g_game;  // 0x56b0c8
 
 #include "config_type.h"
 
@@ -1300,7 +1299,6 @@ enum { STAGE_INI_KEY_COUNT = 0x11d, STAGE_TIMES_KEY_COUNT = 0x1a,   // entries o
        SPLIT_KEY_DIGIT = 8, FTC_SPLIT_KEY_DIGIT = 11 };              // place of the digit in "CPUSplit0" and "CPUFTCSplit0"
 extern ConfigKey g_stageIniKeys[];     // 0x11d keys [0x4f3198]
 extern ConfigKey g_stageTimesKeys[];     // 0x1a keys [0x4f3a80]
-extern float g_cpuGapsNovice, g_cpuGapsIntermediate, g_cpuGapsExpert;  // 0x50150c, 0x501510, 0x501514
 extern char g_cpuSplitKey[];          // "CPUSplit0": the digit at [8] is patched in the loop [0x4f3bd8]
 extern char g_cpuFtcSplitKey[];          // "CPUFTCSplit0": digit at [11] [0x4f3bc8]
 

@@ -356,3 +356,10 @@ caller sizes. Without logs every combination needs 8 to 440 nodes more than it h
 at every size: `root = "data/tracks/track"` is expanded one level too far (share 73, it has to be below 69), and the total before the last c_str() is over 35000 (35016 in the whole plain form with logs,
 which is 16 too many, 35682 with logs alone). So the original has more inline calls of at most 40 nodes in the body, which lower the early shares without using the budget. SetStart has 40 nodes, Vec3::Set
 44, which is why SetStart fits. An accessor for the node names (GetName, 12 uses) is not enough: the same two decisions, 71 lines without logs.
+
+## 0x411600 LoadConfig: symbol count, 2026-12-28
+
+- The number of the first string literal's symbol, mod 64, must be 27, 38 or 43 with the present body (tools/shiftall-style scan: exact at 0, 5 and 53 more
+  declarations). These values change with the body and with what stands before it: measure them again, never trust an old list.
+- Settled by header cleanup only: globals that several files use are declared once in the header of their owner; reset times in car_checkpoints.h, the two
+  globals of the tree walk in bounds_tree.h.

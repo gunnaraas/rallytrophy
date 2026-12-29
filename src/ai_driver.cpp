@@ -9,6 +9,7 @@
 #include <math.h>
 #include "config_type.h"
 #include "game_options.h"
+#include "car_checkpoints.h"
 
 // The player's segment on the AI path, read through a getter at every plain read in this file. Really a member of Player beside
 // GetAiPath(); it stands here because any new declaration in include/race.h flips StageConfigLoader::LoadConfig 0x411600 (tie by symbol count mod 64, NOTES-log.md iteration 199).
@@ -25,12 +26,6 @@ extern AIWander g_aiWander[];          // [0x500db8]
 extern float g_aiLookAheadTime;             // 1.43 [0x500d00]
 extern float g_aiPathStep;             // 1.25 [0x500cfc]
 extern float g_aiNoviceThrottleCut;             // 0.2 [0x500d20]
-// Limits of UpdateStuckState, in seconds (0x501518..0x501528).
-extern float g_resetTimeAir;             // 0x501518
-extern float g_resetTimeJam;  // 0x50151c
-extern float g_resetTimeOutOfTrack;  // 0x501520
-extern float g_resetTimeIllegal1;  // 0x501524
-extern float g_resetTimeIllegal2;  // 0x501528
 float g_aiOversteeringStrength = 0.8f;  // 0x500cf8
 float g_aiPathStep = 1.25f;  // 0x500cfc
 float g_aiLookAheadTime = 1.43f;  // 0x500d00: seconds

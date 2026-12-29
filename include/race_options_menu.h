@@ -17,7 +17,8 @@ public:
     void LoadLayout();                 // 0x440890
 
     std::string title;                 // 0x20: text 0x46 "RACE OPTIONS"
-    int unk30[2];                      // 0x30
+    int unk30;                         // 0x30
+    int unk34;                         // 0x34
     float titleX;                      // 0x38: screen width / 1024 * 32
     float titleY;                      // 0x3c: screen height / 768 * 16
     int unk40;                         // 0x40: -1 after Setup

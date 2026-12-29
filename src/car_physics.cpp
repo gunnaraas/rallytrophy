@@ -40,9 +40,6 @@ static float g_inverseGravity = 1.0f / W3_kGravity;  // 0x508f5c
 #include <math.h>
 
 // The two scale factors the tyre code reads (src/wheel.cpp): PhysicsStep is their only writer.
-// Defined in src/wheel.cpp, as their place in .bss shows (between those of two other files).
-extern float g_physicsStep;             // 0x50941c: Car::dt (s)
-extern float g_physicsRate;             // 0x509418: Car::invDt
 
 // The contact depth of the body. UpdateWheelContact and PlaceAt load it before the rest of the sum, as an accessor's value is.
 static inline float Depth(const CarBody* b)

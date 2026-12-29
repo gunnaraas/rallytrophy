@@ -214,6 +214,7 @@ public:
     int aiBaseTimes[10];                        // 0x24e4: ms
     int aiTimeSpread[10];                        // 0x250c: ms
 };
+extern char g_stageNumberText[];               // text of the stage number for file names [0x508440]
 // Compile-time check of the offsets.
 #include <stddef.h>
 #ifdef RT_LAYOUT_CHECKS

@@ -11,7 +11,6 @@
 typedef char SceneNodeSizeCheck[sizeof(SceneNode) == 0x124 ? 1 : -1];
 #endif
 
-extern int g_drawStamp;  // 0x502470
 
 // Works on the sub-object through its address, as the constructor's stores show.
 static inline void ClearValid(SceneBounds& bounds) // bits 0 and 1: sphere and box are known

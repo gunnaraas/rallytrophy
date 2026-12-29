@@ -11,7 +11,6 @@
 #include <string.h>
 
 // The table of the detail levels (0x4fb0f8, src/car.cpp); hasInterior says whether the interior and the drivers show from outside.
-extern CarDetailLevel g_carDetailLevels[];
 
 
 // FUNCTION: RALLYTROPHY 0x468c40

@@ -118,4 +118,7 @@ public:
     float driveShare;                  // 0x32c: drive torque share
 };
 
+extern float g_physicsStep;            // length of the physics step in seconds (Car::dt) [0x50941c]
+extern float g_physicsRate;            // 1 / g_physicsStep (Car::invDt) [0x509418]
+
 #endif

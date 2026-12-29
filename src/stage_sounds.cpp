@@ -474,7 +474,6 @@ extern void* __cdecl S10Alloc(int bytes);   // 0x4c1276
 extern void __cdecl S10Free(void* p);       // 0x4bd000
 
 
-extern char g_stageNumberText[];   // _itoa scratch buffer [0x508440]
 
 // fakematch: 2026-12-28 (untagged until now): ours, and used by LoadSoundFiles only: the appends to `path` need four more inline calls behind them (these three and
 // Game::GetSfx); with fewer the third append is expanded, which the original calls. Any four would do, so which ones the original had is open.

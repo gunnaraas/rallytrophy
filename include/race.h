@@ -800,6 +800,8 @@ void FormatTime(int time, char* text);      // 0x4821d0: "MM:SS:hh"
 void FormatTimeDelta(int time, char* text); // 0x4822b0: "+M:SS:hh", leading zeros dropped
 // Race session loop state (0x493650).
 extern int g_raceLoopTime;               // accumulated race-loop time (ms) [0x56b0d0]
+// Rules from game.ini (defaults in src/winmain_preinit.cpp).
+extern float g_cpuGapsNovice, g_cpuGapsIntermediate, g_cpuGapsExpert; // spread of the computer drivers' stage times [0x50150c, 0x501510, 0x501514]
 
 #include "view_object.h"
 

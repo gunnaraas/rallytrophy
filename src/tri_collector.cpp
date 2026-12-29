@@ -1,6 +1,6 @@
 // Collision triangle tree and sphere-query collector (0x418570-0x419be0).
 // TriCollector 0x418760..0x419be0 (segment 0x418751..0x419ef0).
-#include "tri_collector.h"
+#include "bounds_tree.h"
 #include "col_model.h"
 #include "triangle_math.h"
 #include <math.h>

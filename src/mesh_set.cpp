@@ -11,6 +11,7 @@
 #include "mesh_set_loader.h"
 #include "model_triangle_cache.h"
 #include "float_to_int.h"
+#include "fpu_control.h"
 
 struct MeshElem { float* dst; Vec3* positions; Vec3* normals; }; // dst: position and normal, written by the spline; one key per frame
 #include "debug_log.h"
@@ -115,7 +116,6 @@ void MeshSet::Load(ModelFile* file)
 }
 
 
-extern unsigned int g_reciprocalSqrtTable[4096];  // 0x573bc0
 
 // Sets the mesh to time t (0..1, clamped) of the animation: a Catmull-Rom spline through the keys around t. With `loop` the last key
 // runs into the first; without it the first and the last key stand twice. The normals get length 1 again.

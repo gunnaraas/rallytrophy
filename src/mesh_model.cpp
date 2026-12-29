@@ -92,7 +92,6 @@ MeshModel::~MeshModel()
 
 
 
-extern unsigned int g_reciprocalSqrtTable[4096];  // 0x573bc0
 
 // LEAD (2026-12-25, iteration 350): Find and Push take a const Vec3&: every caller (src/car.cpp, src/car_damage.cpp) passes the x of a Vec3.
 

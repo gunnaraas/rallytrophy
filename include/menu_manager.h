@@ -20,7 +20,8 @@ public:
     int Frame();                       // 0x424960
     void LoadLayout();                 // 0x425220
     std::string title;                 // 0x20
-    int unk30[2];                      // 0x30
+    int unk30;                         // 0x30
+    int unk34;                         // 0x34
     float titleX;                      // 0x38: screen width / 1024 * 32 (as MenuManager)
     float titleY;                      // 0x3c: screen height / 768 * 16
     int unk40;                         // 0x40: -1 after Setup
@@ -42,7 +43,8 @@ public:
     void BuildRects();                 // 0x43d1b0
 
     std::string title;                 // 0x20: text 0x3a
-    int unk30[2];                      // 0x30
+    int unk30;                         // 0x30
+    int unk34;                         // 0x34
     float titleX;                      // 0x38: screen width / 1024 * 32
     float titleY;                      // 0x3c: screen height / 768 * 16
     int unk40;                         // 0x40: -1 after Setup

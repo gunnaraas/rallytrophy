@@ -105,7 +105,6 @@ ConfigKey g_trackInfoKeys[66] = {   // 0x4f92c8
     { "Stage10Surface2Amount", CONFIG_INT },
 };
 
-extern ConfigKey g_rallyInfoKeys[];       // info.ini keys (66 entries, table 0x4f92c8) [0x4f9d68]
 
 // The record entry fields LoadRallyData reads beyond RecordEntry (same object, 0x60 bytes).
 struct TrackRecordView {
