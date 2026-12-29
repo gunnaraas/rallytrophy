@@ -105,7 +105,7 @@ NetRace::~NetRace()
 // Puts all cars on their start places and the clock to -3000 ms. mode 0: a race, with the start slots the host assigned and cleared
 // times, and the clock stands until the start; otherwise a replay: slots and times stay and the clock runs at once.
 // FUNCTION: RALLYTROPHY 0x481700
-void NetRace::PlaceAtStart(int mode)  // 0x10
+void NetRace::PlaceAtStart(int replay)  // 0x10
 {
     m_splitsShown = 0;
     m_time = -3000;
@@ -114,7 +114,7 @@ void NetRace::PlaceAtStart(int mode)  // 0x10
     lastClockSend = -4000;
     intro = 0;
     running = 0;
-    replaying = mode;
+    replaying = replay;
     frozen = 1;
     startTimesSent = 0;
     startPending = 0;
@@ -125,14 +125,14 @@ void NetRace::PlaceAtStart(int mode)  // 0x10
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Car* car = m_players[i]->car;
         car->EmptyStub();
-        if (!mode) {
+        if (!replay) {
             m_players[i]->startSlot = m_players[i]->assignedStartSlot;
             m_players[i]->startSlotAssigned = 0;
         }
         car->PlaceAt(m_stage->starts[m_players[i]->startSlot], BasisMatrix::identity);
         car->SetReplayMode(0);
         m_players[i]->ResetRaceState();
-        if (!mode) {
+        if (!replay) {
             m_players[i]->ResetStageTimes();
         }
         if (g_options.ghostMode && !m_players[i]->local) {
@@ -151,9 +151,9 @@ void NetRace::PlaceAtStart(int mode)  // 0x10
 }
 
 // FUNCTION: RALLYTROPHY 0x481860
-// The volatile `running` store stops the scheduler hoisting the mode load above the zero stores.
+// The volatile `running` store stops the scheduler hoisting the replay load above the zero stores.
 // History: analysis/history/net_race.md
-void NetRace::Reset(int mode)
+void NetRace::Reset(int replay)
 {
     lastStateSend = -5000;
     lastExtendedSend = -5000;
@@ -165,12 +165,12 @@ void NetRace::Reset(int mode)
     intro = 1;
     running = 0;
     frozen = 1;
-    replaying = mode;
+    replaying = replay;
     startTimesSent = 0;
     startPending = 0;
     syncAdjust = 0;
     lastSentSplit = 0;
-    int state = (mode != 0) + 1;
+    int state = (replay != 0) + 1;
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Car* car = m_players[i]->car;
         m_players[i]->ClearGhosted();
@@ -603,7 +603,7 @@ int NetRace::IsJoined()
 void NetRace::CloseLobbyAndSendGrid()
 {
     if (m_host) {
-        g_netSession->m_connected = 0;
+        g_netSession->m_joinable = 0;
         AssignStartSlots(1);
     }
 }
@@ -778,7 +778,7 @@ Player* NetRace::AddPlayer(const WCHAR* name, DWORD id, int host, int local)
     m_players.push_back(player);
     statesChanged = 1;
     playerInfoChanged = 1;
-    if (IsHost() && !g_netSession->m_connected) {
+    if (IsHost() && !g_netSession->m_joinable) {
         RemovePlayer(player);
     }
     Unlock();

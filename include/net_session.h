@@ -52,7 +52,7 @@ public:
     // Set to 1 with m_networkStart when the lobby gives an address; nothing reads it.
     int unk18;                                 // 0x018
     int m_providerFound;                       // 0x01c
-    int m_connected;                           // 0x020
+    int m_joinable;                           // 0x020
     NetRace* m_race;                           // 0x024: the race receiving player events
     volatile int m_joined;                     // 0x028: connect completed, cleared on terminate (DirectPlay thread)
     HRESULT m_result;                          // 0x02c

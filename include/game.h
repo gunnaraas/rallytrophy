@@ -55,7 +55,7 @@ public:
     void DrawBarStep(float x, float y, float size); // 0x437cc0
     void DrawConfirmBackground();               // 0x436ed0: sureBox behind the confirmation dialogs
     int ConfirmDialog(int a);           // 0x437220: dialog with text 0x21: -1 while open, 0 yes, 1 no (argument unused)
-    int FrameConfirmDialog(int unused);      // 0x437770: the same with text 0x19d
+    int ConfirmOverwriteDialog(int unused);      // 0x437770: the same with text 0x19d
 
     void DrawLineBox(float x, float y);
     void DrawLineLoadSave(float x, float y);

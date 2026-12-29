@@ -93,7 +93,7 @@ public:
     void LoadAnimal();                     // 0x416f30: stage<N>.apf path records and the roaming animal
     void ResetAnimal();                    // 0x417430
     int AnimalWithin(const float* p, float r); // 0x417e60: 1 = the roaming animal is within r of p
-    void CollectNearSphere(TriCollector* out, SceneSphere* pos); // 0x4114c0: collision meshes of pos's cell whose sphere touches the sphere pos
+    void CollectNearSphere(TriCollector* out, SceneSphere* sphere); // 0x4114c0: collision meshes of the sphere's cell whose own sphere touches it
     void CollectInSphere(TriCollector* out, SceneSphere* sph);   // 0x411520: collision meshes of the cell whose sphere touches sph (XZ)
     void AddPoint();                       // 0x4149d0: appends a track point when the recorded body moved > 10 units
     Camera* FindCameraZone(const float* p); // 0x414870: the camera zone whose view cone holds p

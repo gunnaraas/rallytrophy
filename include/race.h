@@ -484,8 +484,8 @@ public:
     virtual void Update(int dt) = 0;   // slot 1 (slots 1, 4 and 5 are pure, __purecall in the vtable)
     virtual void Lock();               // slot 2
     virtual void Unlock();             // slot 3
-    virtual void PlaceAtStart(int mode) = 0;  // 0x10
-    virtual void Reset(int mode) = 0;  // slot 5
+    virtual void PlaceAtStart(int replay) = 0;  // 0x10
+    virtual void Reset(int replay) = 0;  // slot 5
     virtual void FinishRace();  // 0x18
     virtual bool HasAllResults();  // 0x1c
     virtual void SimulateStageTimes();  // 0x20
@@ -536,7 +536,7 @@ public:
     // volatile: every mode's constructor, Reset, PlaceAtStart, Update and the start polls order it as a fresh load / store
     volatile int running;              // 0x40: the race clock runs: set after 10 ticks once startReady is set (NetRace: when the start delay is over)
     int startReady;                    // 0x44: set by SendStartTimes
-    int replaying;                     // 0x48: 1 = the cars play their recordings (set by ReplayRace; PlaceAtStart / Reset get it as mode): the clock runs although running is clear
+    int replaying;                     // 0x48: 1 = the cars play their recordings (set by ReplayRace; PlaceAtStart / Reset get it as replay): the clock runs although running is clear
     int frozen;                        // 0x4c: 1 before time 0 and before the start: the cars take no input, the animal stands
     int intro;                         // 0x50: intro/countdown phase, cleared at 1000 ms or when not running
     int m_runEnded;                    // 0x54: the race is over for good (car wrecked, or not qualified)
@@ -625,7 +625,7 @@ public:
     // 0x48e800 sits between RaceMode methods and is called with the RaceMode in ecx (ret 8; it never reads this).
     int GetTyreDynamicsId(int rally, int stage); // 0x48e800
     int HasDriveLights();              // 0x48e820
-    int PauseMenu(int reset, int noRestart); // 0x48cf80: the menu after the results: next stage, restart, quit; 1 / -1 / -2, 0 while open
+    int StageEndMenu(int reset, int lastPlayer); // 0x48cf80: the menu after the results: next stage, restart, quit; 1 / -1 / -2, 0 while open
     int SaveReplayMenu(int reset);     // 0x48bd10: saves the replay in a slot under a typed name; 1 = closed
     int DrawGameOver(int unused, int variant); // 0x48cca0
     int OptionsMenu(bool init);       // 0x48d7f0: the four volumes; -1 = closed
@@ -673,9 +673,9 @@ public:
     virtual void SendStartTimes();     // 0x483c10
     virtual void AssignStartSlots(int newRace); // 0x4825d0
     virtual void SendState(int state); // 0x482fe0
-    virtual void Reset(int mode);      // 0x481860
+    virtual void Reset(int replay);      // 0x481860
     virtual void Update(int dt);       // 0x481940
-    virtual void PlaceAtStart(int mode); // 0x481700 [0x10]
+    virtual void PlaceAtStart(int replay); // 0x481700 [0x10]
     virtual void Draw();               // 0x481fa0
 
     int StartSession();                // 0x4824d0
@@ -750,8 +750,8 @@ public:
     ReplayRace();                      // 0x48f130
     virtual ~ReplayRace();             // 0x48f180
     virtual void Update(int dt);       // 0x48f2e0
-    virtual void PlaceAtStart(int mode); // 0x48f1b0 [0x10]
-    virtual void Reset(int mode);      // 0x48f260
+    virtual void PlaceAtStart(int replay); // 0x48f1b0 [0x10]
+    virtual void Reset(int replay);      // 0x48f260
     virtual int RespawnPlayer(Player* player); // 0x48f5f0 [0x34]
     void Load(File* file);             // 0x48f600
 
@@ -765,8 +765,8 @@ public:
     GhostRace();                       // 0x48f6c0
     virtual ~GhostRace();              // 0x48f710
     virtual void Update(int dt);       // 0x48f760
-    virtual void PlaceAtStart(int mode); // 0x48f8d0 [0x10]
-    virtual void Reset(int mode);      // 0x48f9e0
+    virtual void PlaceAtStart(int replay); // 0x48f8d0 [0x10]
+    virtual void Reset(int replay);      // 0x48f9e0
     virtual void SimulateStageTimes(); // 0x48fa60 [0x20]
     virtual void SaveSnapshots(int a, int b); // 0x48fd30 [0x28]
     virtual void RestoreSnapshots(int a, int b); // 0x48fd90 [0x2c]
@@ -782,8 +782,8 @@ public:
     SingleRace();                      // 0x4807d0
     virtual ~SingleRace();             // 0x480820
     virtual void Update(int dt);       // 0x480a50
-    virtual void PlaceAtStart(int mode); // 0x480830 [0x10]
-    virtual void Reset(int mode);      // 0x4809d0
+    virtual void PlaceAtStart(int replay); // 0x480830 [0x10]
+    virtual void Reset(int replay);      // 0x4809d0
     virtual void FinishRace();         // 0x480ce0 [0x18]
     virtual void AssignStartSlots(int newRace); // 0x4811c0
     virtual int RespawnPlayer(Player* player); // 0x481160 [0x34]

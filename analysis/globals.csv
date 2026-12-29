@@ -7,7 +7,7 @@ address,name,type,evidence
 0x4327d0,Game::ReleaseMenus,function,"frees the menu sprites, rectangles and sounds"
 0x4360c0,Game::DrawFlag,function,draws one 64 x 16 cell of the flags atlas
 0x436250,Game::RunConfirmDialog,function,"question / Yes / No loop, returns 1 for Yes"
-0x437770,Game::FrameConfirmDialog,function,"one frame of the same dialog, -1 while open"
+0x437770,Game::ConfirmOverwriteDialog,function,"one frame of the same dialog, -1 while open"
 0x437cc0,Game::DrawBarStep,function,draws one cell of a bar
 0x437e20,Game::DrawBarSteps,function,draws count cells down a column
 0x4578c0,ViewManager::GetPresetPosition,function,world position of a camera preset
@@ -386,7 +386,7 @@ address,name,type,evidence
 0x5654e8,g_ghostCompareSplitColumn,int,split column CompareSplits sorts by
 0x5654f0,g_unusedScreenPos,Vec2,"(768, 96); only its initialiser refers to it"
 0x5654fc,g_finalStageOfRally,int,RaceMode::m_finalStage at the last local player: the points screen follows the total results
-0x565500,g_lastLocalPlayer,int,1 while the last local player drives: the total results follow the stage results; PauseMenu's noRestart
+0x565500,g_lastLocalPlayer,int,1 while the last local player drives: the total results follow the stage results; StageEndMenu's lastPlayer
 0x565504,g_cameraKeyLocked,int,"nonzero: RaceLoop ignores the camera key; read there only, never written"
 0x565508,g_gameOverVariant,int,"passed to DrawGameOver: 1 ""top 3"", 2 ""top 6"" text"
 0x565510,g_candidateInstances,DeviceInstance[],DeviceInstance of each candidate device
