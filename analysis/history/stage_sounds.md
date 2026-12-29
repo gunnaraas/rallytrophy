@@ -67,3 +67,7 @@ With the two logs of 1.00 ("loc: ...", "axis: ...") AddSplit 0x4150b0 got an exc
 
 LoadSoundFiles 0x416260 with its three logs: the third append to `path` is a call and the fourth is expanded only with four more inline calls behind them (Snd three times, GetSfx once; traced shares 106 and 112,
 append needs 111). Without GetSfx, without one Snd, with `path(name)`: 78 lines; `path += r->file.c_str()` in place of GetSfx: 31 lines. Snd had no tag; it has one now.
+
+## 0x416260 LoadSoundFiles, 2026-12-28: Snd() and GetSfx stay
+
+Forced Vec3 members (stage.md, 0x40c9b0, sets S1 and S2) change nothing: without Snd() 1973 bytes, with `&g_game->sfx[idx]` 1899, without both 1980, instead of 1822.

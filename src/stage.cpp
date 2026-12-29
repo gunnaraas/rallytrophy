@@ -68,14 +68,14 @@
 #include "config_type.h"
 
 // Length of a vector. __forceinline: its two uses then take nothing from the inliner's budget in Stage::Stage.
-// fakematch: 2026-12-25 (iteration 363, untagged until now): the helper is ours; as plain inline 606 bytes of Stage::Stage differ, with Vec3::Length() 622.
+// fakematch: 2026-12-25 (iteration 363, untagged until now): the helper is ours; as plain inline 606 bytes of Stage::Stage differ, with Vec3::Length() 622. Not needed once small Vec3 members are __forceinline (history file, 0x40c9b0).
 static __forceinline float Length3(const Vec3& v)
 {
     float c = v.z, b = v.y, a = v.x;
     return (float)sqrt(a * a + b * b + c * c);
 }
 
-// fakematch: 2026-12-25 (iteration 363, untagged until now): the helper is ours; `starts[0] = Vec3(..)` and so on give 8690 bytes in Stage::Stage instead of 8656.
+// fakematch: 2026-12-25 (iteration 363, untagged until now): the helper is ours; `starts[0] = Vec3(..)` and so on give 8690 bytes in Stage::Stage instead of 8656. Not needed once small Vec3 members are __forceinline (history file, 0x40c9b0).
 static inline void SetStart(Vec3& s, float x, float y, float z)
 {
     s.x = x;
@@ -153,7 +153,7 @@ ConfigKey FlareKeys[51] = {
     { "Ring15ScaleLocRot", CONFIG_VECTOR3 },
 };
 
-// fakematch: 2026-12-25 (iteration 363, untagged until now): integer copies of three floats; `sunPosition = p->position` gives 6251 differing bytes in Stage::Stage, plain inline 412.
+// fakematch: 2026-12-25 (iteration 363, untagged until now): integer copies of three floats; `sunPosition = p->position` gives 6251 differing bytes in Stage::Stage, plain inline 412. Not needed once small Vec3 members are __forceinline (history file, 0x40c9b0).
 static __forceinline int& Bits(float& f) { return *(int*)&f; }   // the int bit pattern of a float member (the original copies them with integer moves)
 
 // FUNCTION: RALLYTROPHY 0x40c790
