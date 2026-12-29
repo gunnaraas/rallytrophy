@@ -1,4 +1,4 @@
-/* GameScreen1E9C (0x42c2b0-0x42e92f): a MenuScreen subclass embedded in the Game object at +0x1e9c (0x16c bytes,
+/* HighScoreMenu (0x42c2b0-0x42e92f): a MenuScreen subclass embedded in the Game object at +0x1e9c (0x16c bytes,
  * vtable 0x4e1630 {0x42c360, Setup 0x42c400, Release 0x42c860, Slot3 0x4414c0}). It shows the high-score box
  * (data/menu/highscorebox.tga) and country flags. Map: analysis/range-4266c0.md module 4. Include after
  * race.h, rallytrophy.h and menu_screen.h (MenuScreen, MenuLabel, Game, Sprite). Members recovered from the
@@ -25,14 +25,14 @@ public:
     Sprite* box;                       // 0x11c: data/menu/highscorebox.tga
     Sprite* flags;                     // 0x120: the Game's flag sheet (Game+0x1390f8)
     int unk124;                        // 0x124: 0 (ctor, never read)
-    int rally;                        // 0x128: 1 (ctor): rally 1..5 (selector, indexes limitA/limitB, text 0xb4 + rally)
+    int rally;                        // 0x128: 1 (ctor): rally 1..5 (selector, indexes numExpert/numArcade, text 0xb4 + rally)
     int stage;                        // 0x12c: 1 (ctor): selected stage row, 1..limit (guess)
     int carFilter;                     // 0x130: 0 (ctor): the car the ranking is filtered by (g_carByRankingFilter; 0 = all, 1..22), item 3
     int mode;                        // 0x134: 0 (Setup)
     int rallyStage;                    // 0x138: 1 (ctor)
     int arcadeStage;                   // 0x13c: 1 (ctor)
-    int numExpert[5];               // 0x140: TrackSelectMenu count[i].limitA (+0x2c), copied in Setup
-    int numArcade[5];               // 0x154: TrackSelectMenu count[i].limitB (+0x30)
+    int numExpert[5];               // 0x140: RallyInfo::numExpert of each rally, copied in Setup
+    int numArcade[5];               // 0x154: RallyInfo::numArcade of each rally
     int unk168;                        // 0x168: unused
 };
 

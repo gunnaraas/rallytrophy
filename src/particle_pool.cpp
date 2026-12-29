@@ -1,9 +1,7 @@
 // Particle pool ParticlePool (0x478870-0x478bdf): the global free list
-// (DAT_0056ae90) of 4096-particle blocks the effect emitters draw from.
+// (g_particlePool) of 4096-particle blocks the effect emitters draw from.
 // Map: analysis/range-478870.md.
 #include "race.h"
-#include "net_session.h"
-#include "rallytrophy.h"
 #include "car_particles.h"
 
 // FUNCTION: RALLYTROPHY 0x478870

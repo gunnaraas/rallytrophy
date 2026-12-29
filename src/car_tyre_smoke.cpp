@@ -1,7 +1,6 @@
-// Car wheel/slide emitter CarEmitterB (0x479170-0x47b48f, vtable 0x4e2204). Map:
+// The smoke and dust clouds of the wheels, class TyreSmoke (0x479170-0x47b48f, vtable 0x4e2204). Map:
 // analysis/range-478870.md section 2.3.
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "car_particles.h"
 #include "effect_tables.h"           // EffectTables
@@ -9,6 +8,8 @@
 #include "car_tyre_smoke.h"
 #include <math.h>
 #include <stdlib.h>
+#include "x87_xform.h"
+#include "float_bits.h"
 
 // Statics set by Spawn and read by the spawn cores.
 // Defined without initialiser in the original's order: with a precompiled header the compiler lays them out from the last to the first.
@@ -41,7 +42,7 @@ TyreSmoke::TyreSmoke()
 
 // FUNCTION: RALLYTROPHY 0x479220
 // SYMBOL: ??_GTyreSmoke@@UAEPAXI@Z
-// CarEmitterB scalar deleting destructor
+// TyreSmoke scalar deleting destructor
 
 // FUNCTION: RALLYTROPHY 0x479240
 TyreSmoke::~TyreSmoke()
@@ -49,8 +50,8 @@ TyreSmoke::~TyreSmoke()
 }
 
 // FUNCTION: RALLYTROPHY 0x479250
-// Exact 564-byte match; target evidence: ev_800fbf6b258e5b69ddabeac3f9e79bd350789cf724f68c1239eec27da32c2333.
-// Ages, moves, damps and fades the particles; keeps their bounding box.
+// Ages, moves, damps and fades the particles; keeps their bounding box. dt in seconds. The age advances by 2 * dt, so a particle lives half
+// its `lifetime`. Particle::gravity is the growth of the size per second here.
 void TyreSmoke::Update(float dt)
 {
     float damp[5];
@@ -73,21 +74,7 @@ void TyreSmoke::Update(float dt)
         if (FloatBelow(p->age, p->lifetime)) {
             Vec3* vel = &p->velocity;
             p->position += *vel * dt;
-            if (p->position.x > ownBounds.max.x) {
-                ownBounds.max.x = p->position.x;
-            } else if (p->position.x < ownBounds.min.x) {
-                ownBounds.min.x = p->position.x;
-            }
-            if (p->position.y > ownBounds.max.y) {
-                ownBounds.max.y = p->position.y;
-            } else if (p->position.y < ownBounds.min.y) {
-                ownBounds.min.y = p->position.y;
-            }
-            if (p->position.z > ownBounds.max.z) {
-                ownBounds.max.z = p->position.z;
-            } else if (p->position.z < ownBounds.min.z) {
-                ownBounds.min.z = p->position.z;
-            }
+            ownBounds.Extend(p->position);
             int row = (p->frame >> 4) - 0x11;
             float d = damp[row];
             vel->x = d * vel->x;
@@ -115,7 +102,8 @@ void TyreSmoke::Update(float dt)
 }
 
 // FUNCTION: RALLYTROPHY 0x479490
-// Emits particles of the given kind (0..4); returns the emission ratio of the core.
+// Emits particles of the given kind (0..4) from a wheel; returns the emission ratio of the core. scale = the time in seconds by which a
+// particle is set back on its way, age = its age at the start.
 float TyreSmoke::Spawn(int type, float scale, float age, Wheel* wheel, CarBody* body)
 {
     s_wheel = wheel;
@@ -136,7 +124,6 @@ float TyreSmoke::Spawn(int type, float scale, float age, Wheel* wheel, CarBody* 
 }
 
 // FUNCTION: RALLYTROPHY 0x479530
-// Evidence: ev_5b4d48f9ab52efad57ec064c262bdb82f9becfd1de97d3481bb7a5c1be9901b1
 // Separate size locals for the sine products preserve the original x87 operand order.
 // Draws every visible live particle as a rotated camera-facing quad.
 void TyreSmoke::Render(RenderDevice* device, Camera* camera)
@@ -170,8 +157,8 @@ void TyreSmoke::Render(RenderDevice* device, Camera* camera)
         if (((BYTE*)&p->color)[3] == 0) {
             continue;
         }
-        // fakematch: 2026-12-25 (iteration 361, untagged until now): the parentheses round the products mean nothing to a reader; without them 6 bytes differ.
-        float depth = ((m[10] * p->position.z) + (m[6] * p->position.y)) + (m[2] * p->position.x) + m[14];
+        const Vec3& pos = p->position;
+        float depth = pos.x * m[2] + pos.y * m[6] + pos.z * m[10] + m[14];
         if (*(int*)&depth > nearZ && *(int*)&depth < farZ) {
             Vec3 a, b;
             int idx = FloatToInt(p->rotation) & 0x3ff;
@@ -186,15 +173,15 @@ void TyreSmoke::Render(RenderDevice* device, Camera* camera)
             d.x = a.x - b.x;
             d.y = a.y - b.y;
             d.z = a.z - b.z;
-            v[0].position = p->position;
+            v[0].position = pos;
             v[0].position -= d;
-            v[1].position = p->position;
+            v[1].position = pos;
             v[1].position += c;
-            v[2].position = p->position;
+            v[2].position = pos;
             v[2].position += d;
-            v[3].position.x = p->position.x;
-            v[3].position.y = p->position.y;
-            v[3].position.z = p->position.z;
+            v[3].position.x = pos.x;
+            v[3].position.y = pos.y;
+            v[3].position.z = pos.z;
             v[3].position -= c;
             v[0].color = p->color;
             v[1].color = p->color;
@@ -250,52 +237,9 @@ static const float F5_hi1 = 30.0f;  // 0x4e21f8
 static const float F5_lo2 = 1.0f;  // 0x4e21fc
 static const float F5_hi2 = 4.0f;  // 0x4e2200
 
-// local point -> world: point * rotation (rows at matrix) + trans, a hand-written x87 block in the original
-// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
-#define TRANSFORM_POINT() \
-    __asm mov ecx, point \
-    __asm mov edx, matrix \
-    __asm mov eax, result \
-    __asm mov ebx, trans \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+16] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+20] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+24] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+32] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+36] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+40] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [ebx] \
-    __asm fxch st(1) \
-    __asm fadd dword ptr [ebx+4] \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [ebx+8] \
-    __asm fxch st(1) \
-    __asm fstp dword ptr [eax] \
-    __asm fstp dword ptr [eax+8] \
-    __asm fstp dword ptr [eax+4]
-
 // FUNCTION: RALLYTROPHY 0x4799f0
-// Spawn core 1: emits one particle with a probability from the slips and the body speed.
+// Spawn core 1: emits one particle with a probability of total / 512 and returns total / 255. total is the sum of three ramps of 0..256 (slip along
+// and across the wheel, speed of the car), at most 256; the ramps also give the opacity.
 // slip/speed/lat are ONE float scratch `v` (as in SpawnCore2); separate floats change the slot order.
 // History: analysis/history/car_tyre_smoke.md
 // In the five cores the pool lines and `p->age = age` are plain statements: the random number is a local of its own, which takes no
@@ -367,11 +311,7 @@ float TyreSmoke::SpawnCore1(float scale, float age)
         jx = -jx;
     }
     local.x += jx;
-    const float* trans = (const float*)&s_body->position;
-    const float* matrix = s_body->local.m;
-    const float* point = (const float*)&local;
-    float* result = (float*)&p->position;
-    TRANSFORM_POINT();
+    X87XformT(&p->position.x, &local.x, s_body->local.m, &s_body->position.x);
     Vec3 v = s_body->vel * 0.85f;
     v += s_body->PointVel(p->position) * 0.85f;
     Vec3* vel = &p->velocity;
@@ -419,7 +359,7 @@ static const float kInv32767 = 1.0f / 32767.0f;
 
 // The scale is the pooled literal 256.0 (0x4e14e0), applied after the static reciprocal.
 // FUNCTION: RALLYTROPHY 0x479f60
-// Spawn core 2 (tyre-slip dust): emission amount from slip, speed and lateral slip, one particle.
+// Spawn core 2: like core 1, with slower growth and a small push upwards.
 // The three jitters are plain floats, evaluated in the order x, y, z and then added.
 // History: analysis/history/car_tyre_smoke.md
 float TyreSmoke::SpawnCore2(float a, float b)
@@ -487,11 +427,7 @@ float TyreSmoke::SpawnCore2(float a, float b)
         off = -off;
     }
     local.x = local.x + off;
-    const Vec3* trans = &s_body->position;
-    const float* matrix = s_body->local.m;
-    const Vec3* point = &local;
-    Vec3* result = &p->position;
-    TRANSFORM_POINT();
+    X87XformT(&p->position.x, &local.x, s_body->local.m, &s_body->position.x);
     Vec3 vel = s_body->vel * 0.85f;
     vel += s_body->PointVel(p->position) * 0.85f;
     Vec3* pv = &p->velocity;
@@ -521,7 +457,7 @@ float TyreSmoke::SpawnCore2(float a, float b)
 
 // The scale is the pooled literal 256.0 (0x4e14e0), applied after the static reciprocal.
 // FUNCTION: RALLYTROPHY 0x47a4c0
-// Spawn core 3: like core 2 with longer slow particles (size 0.5, no y jitter).
+// Spawn core 3: like core 2 with larger particles that live shorter (size 0.5, lifetime 2) and no y jitter.
 float TyreSmoke::SpawnCore3(float a, float b)
 {
     static float inv0 = 1.0f / (C3_hi0 - C3_lo0);
@@ -587,11 +523,7 @@ float TyreSmoke::SpawnCore3(float a, float b)
         off = -off;
     }
     local.x = local.x + off;
-    const Vec3* trans = &s_body->position;
-    const float* matrix = s_body->local.m;
-    const Vec3* point = &local;
-    Vec3* result = &p->position;
-    TRANSFORM_POINT();
+    X87XformT(&p->position.x, &local.x, s_body->local.m, &s_body->position.x);
     Vec3 vel = s_body->vel * 0.85f;
     vel += s_body->PointVel(p->position) * 0.85f;
     Vec3* pv = &p->velocity;
@@ -615,12 +547,10 @@ float TyreSmoke::SpawnCore3(float a, float b)
     return ret;
 }
 
-// Cores 4 and 5 were drafted against the ParticleWheel view of the car state.
-
 // inv1 is initialised before inv2 (0x4e21dc 5.0 comes ahead of 0x4e21e4 2.0).
 // The scale is the pooled literal 256.0 (0x4e14e0) and comes after the static reciprocal: `(v - lo) * inv * 256.0f`.
 // FUNCTION: RALLYTROPHY 0x47aa00
-// Spawn core 4: decides from wheel slip and body speed whether to emit; fills a particle.
+// Spawn core 4: like core 3, but from the ground under the wheel, smaller (0.3) and with lifetime 1.
 float TyreSmoke::SpawnCore4(float a, float b)
 {
     static float inv0 = 1.0f / (F4_hi0 - F4_lo0);
@@ -685,11 +615,7 @@ float TyreSmoke::SpawnCore4(float a, float b)
         side = -side;
     }
     local.x += side;
-    const Vec3* trans = &s_body->position;
-    const float* matrix = s_body->local.m;
-    const Vec3* point = &local;
-    Vec3* result = &p->position;
-    TRANSFORM_POINT();
+    X87XformT(&p->position.x, &local.x, s_body->local.m, &s_body->position.x);
     Vec3 vel = s_body->vel * 0.85f;
     vel += s_body->PointVel(p->position) * 0.85f;
     Vec3* pv = &p->velocity;
@@ -714,7 +640,7 @@ float TyreSmoke::SpawnCore4(float a, float b)
 
 // The scale is the pooled literal 256.0 (0x4e14e0), applied after the static reciprocal.
 // FUNCTION: RALLYTROPHY 0x47af50
-// Spawn core 5: decides from wheel slip and body speed whether to emit; fills a particle.
+// Spawn core 5: like core 3, with another growth and row of pictures.
 float TyreSmoke::SpawnCore5(float a, float b)
 {
     static float inv0 = 1.0f / (F5_hi0 - F5_lo0);
@@ -778,11 +704,7 @@ float TyreSmoke::SpawnCore5(float a, float b)
         side = -side;
     }
     local.x += side;
-    const Vec3* trans = &s_body->position;
-    const float* matrix = s_body->local.m;
-    const Vec3* point = &local;
-    Vec3* result = &p->position;
-    TRANSFORM_POINT();
+    X87XformT(&p->position.x, &local.x, s_body->local.m, &s_body->position.x);
     Vec3 vel = s_body->vel * 0.85f;
     vel += s_body->PointVel(p->position) * 0.85f;
     Vec3* pv = &p->velocity;

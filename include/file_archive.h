@@ -19,8 +19,8 @@ struct ArchiveEntry {
 // Header bytes +0x10..+0x1b are read directly from the archive.
 class FileArchiveCache {
 public:
-    FileArchiveCache();               // original: FUN_004a4b10
-    ~FileArchiveCache();              // original: FUN_004a4bd0
+    FileArchiveCache();               // 0x4a4b10
+    ~FileArchiveCache();              // 0x4a4bd0
 
     std::string m_name;               // +0x00
     unsigned char m_header[8];        // +0x10: untouched by constructor

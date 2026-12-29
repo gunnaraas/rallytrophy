@@ -160,7 +160,6 @@ include/unk_40c280.h,include/stage_cell.h,function of the code,"StageLoader (a g
 include/unk_40c830.h,include/stage_scene.h,our inferred class name,"StageScene and StageWeather: colours, fog and weather of a stage"
 include/unk_40c9b0.h,include/stage_caches.h,function of the code,the model and texture cache as stage.h includes them
 include/unk_40fcc0.h,include/stage_grid.h,function of the code,retired views of the object grid; includes only
-include/unk_410720.h,include/stage_water.h,function of the code,scales and speeds of the river and water textures
 include/unk_411170.h,include/race_scene.h,function of the code,retired RaceScene; includes only
 include/unk_414330.h,include/sprite_list.h,our inferred class name,SpriteList
 include/unk_414750.h,include/stage_base.h,our inferred class name,"StageBase, StageDerived, CpRecord and the track points"

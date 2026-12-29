@@ -1,28 +1,19 @@
-// The loading screen TU (0x403230..0x403ba0, pair 0x403c60). std::string::append 0x403ba0 is the instance the replay TU calls too.
-// Loading screen object (0x403270-0x403ca0): background quads, "LoadingT<n>.tga" textures, progress bar,
-// plus the replay file code of 0x403ca0-0x404b9f (loader, SaveReplay/SaveChamp/Write/WriteState/Load; one TU) and the std::string::append(const char*, size_t) instantiation.
+// LoadScreen (0x403230..0x403ba0, ctype pair 0x403c60): the screen shown while a stage loads: two full-screen images
+// "LoadingT<n>.tga" / "LoadingT<n>C.tga" (the second one fades in), a text line and the progress bar.
+// std::string::append 0x403ba0 is the instance the replay file code (src/replay_files.cpp) calls too.
 #include <windows.h>
 #include <stdlib.h>
 #include <string.h>
 #include "rallytrophy.h"
-#include "load_progress_includes.h"
-#include "recorder_includes.h"
 
 #include "vec2.h"
+#include "float_to_int.h"
 extern const char* GetText(int index);   // text by index
 // Defined without initialiser in the original's order: with a precompiled header the compiler lays them out from the last to the first.
 static Vec2 g_loadTextPosition(32.0f, 600.0f);     // loading screen: text position in the 1024x768 design space [0x5070d8]
 
 class Game; // the one definition is include/game.h
 extern Game* g_game;  // 0x56b0c8
-
-static inline int RoundF(float v)
-{
-    int r;
-    __asm { fld v }
-    __asm { fistp r }
-    return r;
-}
 
 // The _$E block is the initialiser of g_loadTextPosition (ctor thunk 0x403230, atexit registration 0x403250, empty destructor 0x403260, wrapper 0x403220).
 char g_loadLevelText[32];  // 0x5070b8: _itoa scratch buffer
@@ -39,10 +30,8 @@ char g_loadLevelText[32];  // 0x5070b8: _itoa scratch buffer
 // FUNCTION: RALLYTROPHY 0x403260
 // SYMBOL: _$E19
 
-#include "loading_replay.h"
 #include "race.h"             // NetRace
 // Game and the headers it needs first: LoadScreen::Draw calls Game::Update 0x432c00.
-#include "net_session.h"
 #include "menu_screen.h"
 #include "service_menu.h"
 #include "race_options_menu.h"
@@ -128,6 +117,9 @@ void LoadScreen::SetText(const char* s)
     text = s;
 }
 
+// Draws the screen for the progress t (0..1) of the current half of the loading, at most every 40 ms (always at t >= 1).
+// Every 150 ms a network game also sends the total progress in percent: t * 50, plus 50 when mode is not 0 (the second half).
+// front's alpha (float 0xf, +0x3c) is t * scale + offset. The bar covers y 687..719 of the 1024 x 768 screen.
 // FUNCTION: RALLYTROPHY 0x403890
 void LoadScreen::Draw(float t)
 {
@@ -135,7 +127,7 @@ void LoadScreen::Draw(float t)
     if ((unsigned)(now - lastDraw) >= 0x28 || t >= 1.0f) {
         if ((unsigned)(now - lastSendTime) > 0x96) {
             if (g_race.networkGame) {
-                int v = mode == 0 ? RoundF(t * 50.0f) : RoundF(t * 50.0f) + 0x32;
+                int v = mode == 0 ? FloatToInt(t * 50.0f) : FloatToInt(t * 50.0f) + 0x32;
                 if (v < 0)
                     v = 0;
                 else if (v > 100)

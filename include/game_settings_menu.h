@@ -1,4 +1,4 @@
-/* GameScreen11A4 (0x427600-0x4295bf): the menu screen embedded in the Game object at +0x11a4 (0x1d4 bytes,
+/* GameSettingsMenu (0x427600-0x4295bf): the menu screen embedded in the Game object at +0x11a4 (0x1d4 bytes,
  * vtable 0x4e157c = {deleting dtor 0x427a50, Setup 0x427b10, Release 0x427b30, Slot3 0x4414c0}).
  * Map: analysis/range-4266c0.md module 2. Members from the ctor 0x427630 and its unwind table: three MenuLabel arrays
  * (eh vector ctor 0x4c11f4 with MenuLabel ctor/dtor 0x430700/0x430720). Include after race.h, net_session.h,
@@ -21,7 +21,7 @@ public:
     MenuLabel playerCountTexts[6];     // 0x20: "1".."6"
     MenuLabel lapCountTexts[3];        // 0xf8: "3", "6", "9"
     MenuLabel difficultyTexts[3];      // 0x164: language texts 9, 10, 11
-    int maxDifficulty;                 // 0x1d0: 1, or 2 once the one-shot flag 0x5014c9 / 0x5014c8 is set
+    int maxDifficulty;                 // 0x1d0: 1, or 2 once g_unlocks.arcadeExpert (arcade) or g_unlocks.expert (rally) is set
 };
 
 #endif

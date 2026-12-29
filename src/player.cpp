@@ -1,13 +1,11 @@
-// Player (0x490950-0x491f7f, class Player, 0x1a88 bytes). This file holds the
-// constructors, destructor and init (group B1); see analysis/range-48fe20.md.
+// Player (0x490950-0x491f7f, class Player, 0x1a88 bytes): one driver of a race with his car, times and results.
+// Map: analysis/range-48fe20.md.
 #include <string.h>
 #include "car.h"
 #include "stage.h"
 #include "race.h"
 #include "net_messages.h"
-#include "net_session.h"
 #include "rallytrophy.h"
-#include "model_triangle_cache.h"
 #include "menu_screen.h"
 #include "service_menu.h"
 #include "race_options_menu.h"
@@ -20,6 +18,7 @@
 #include "track_select_menu.h"
 #include "game.h"
 #include "config_type.h"
+#include "debug_log.h"
 
 // 0x491c10 (cdecl): derive the interpolation slopes between two samples.
 void BuildSampleSlopes(SampleBuffer* buffer, PlayerSample* from, PlayerSample* to, int copyFrom);
@@ -88,7 +87,7 @@ char g_cpuIniPath[] = "data/settings/cpu01.ini";  // 0x4ff5b8: the digits are pa
 char g_trackRateKey[] = "Track1Rate1";  // 0x4ff5d0: the digits are patched in place
 
 // FUNCTION: RALLYTROPHY 0x490950
-// Stores in the order time, 173c, 1738, b88, b8c, 1724 with unkba0 = 0 AFTER them (as the 1.00 inlined ctors).
+// Empties both sample rings and sets every time to one before the start of the race.
 // History: analysis/history/player.md
 void SampleBuffer::Reset()
 {
@@ -121,6 +120,7 @@ Player::Player(int a, int remote)
     } else {
         kind = 0;
     }
+    DEBUG_LOG("pl type: %i", kind);
 }
 
 // FUNCTION: RALLYTROPHY 0x490ae0
@@ -157,6 +157,7 @@ Player::Player(PlayerKind tag, int index)
     local = 0;
     kind = 3;
     aiTable = new float[50];
+    DEBUG_LOG("Create cpu driver");
     g_cpuIniPath[0x11] = '0' + index / 10;
     g_cpuIniPath[0x12] = '0' + index % 10;
     Config config;
@@ -291,8 +292,8 @@ int g_opponentReflectionLimit[5] = {0, 0, 1, 1, 2};  // 0x4ff5dc
 int g_opponentEffectLimit[5] = {0, 1, 1, 1, 1};  // 0x4ff5f0
 
 // FUNCTION: RALLYTROPHY 0x491130
-// Matches with the fakematch copy `isLocal` of `local` (register ranking mode=esi, setup=ebp, a=ebx) and the
-// unk40==2 zeroing order mode, flag, b, a, setup.
+// Creates the player's car (not for a player of kind 3) with the detail his kind allows: the cars of other players are
+// limited by the g_opponent*Limit tables, a ghost (kind 2) gets no effects. A single arcade race adds an AIDriver.
 // History: analysis/history/player.md
 void Player::CreateCar()
 {
@@ -403,6 +404,7 @@ void Player::ResetRallyProgress()
 // FUNCTION: RALLYTROPHY 0x491410
 void Player::ClearChampionship()
 {
+    DEBUG_LOG("player::ResetChampionship()");
     points = 0;
     rank = 0;
     savedPoints = 0;
@@ -412,6 +414,7 @@ void Player::ClearChampionship()
 // FUNCTION: RALLYTROPHY 0x491430
 void Player::RestoreChampionship()
 {
+    DEBUG_LOG("restore championship: rank/points %i/%i", savedRank, savedPoints);
     rank = savedRank;
     points = savedPoints;
 }
@@ -419,6 +422,7 @@ void Player::RestoreChampionship()
 // FUNCTION: RALLYTROPHY 0x491450
 void Player::SaveChampionship()
 {
+    DEBUG_LOG("backup championship: rank/points %i/%i", rank, points);
     savedRank = rank;
     savedPoints = points;
 }
@@ -436,9 +440,8 @@ void Player::Unlock()
 }
 
 // FUNCTION: RALLYTROPHY 0x491490
-// Case 2 reads the existing MsgStage struct (11 bytes = the return value) and delta re-reads msg->time, so VC6 keeps
-// delta live. Case 3 is memcpy(appearance); delta is the plain if-form `delta = time; if (sections > 0) delta -=
-// ...`. Handles one network message about this player and returns its length.
+// Handles one network message about this player and returns its length. Types: 0 car state (queued), 1 exact car position,
+// 2 split time (also lap and finish), 3 car setup, 4 load progress.
 // History: analysis/history/player.md
 int Player::HandleMessage(const void* data, int size)
 {
@@ -448,9 +451,11 @@ int Player::HandleMessage(const void* data, int size)
     case 0:
         splitTimes[0]++;
         QueueSample(p);
+        DEBUG_LOG("-RTNET_PCMD_KEYFRAME: id/time [%i / %i]", id, ((const MsgCarState*)p)->state.time);
         return offsetof(MsgCarState, fixType);
     case 1: {
         const MsgCarFix* msg = (const MsgCarFix*)p;
+        DEBUG_LOG("-RTNET_PCMD_DAMAGEFRAME: %i / %i", id, msg->fix.value[0]);
         Lock();
         if (msg->fix.value[0] > samples.newestFix.value[0]) {
             samples.newestFix = msg->fix;
@@ -462,6 +467,7 @@ int Player::HandleMessage(const void* data, int size)
     case 2: {
         const MsgSplit* msg = (const MsgSplit*)p;
         Lock();
+        DEBUG_LOG("-RTNET_PCMD_CHECKPOINT %i %i", id, msg->split);
         float distance = msg->maxSpeed;
         splitTimes[1 + msg->split] = msg->time;
         splitsPassed = msg->split + 1;
@@ -488,11 +494,13 @@ int Player::HandleMessage(const void* data, int size)
     }
     case 3:
         Lock();
+        DEBUG_LOG("-RTNET_PCMD_SETUP %i", id);
         memcpy(setupMessage, data, sizeof(setupMessage));
         setupReceived = 1;
         Unlock();
         return 8;
     case 4:
+        DEBUG_LOG("-RTNET_PCMD_PROGRESS %i: %i", id, p[2]);
         loadProgress = p[2];
         length = 3;
         break;
@@ -773,10 +781,9 @@ AiPath* Player::GetAiPath()
     return car->stage->aiPath;
 }
 
-// Computes the stage times of a simulated opponent from its skill table: each of the ten
-// splits is the reference split scaled by the skill, plus random error, rounded to 10 ms.
-// target[i] is written out twice (raises its use weight so VC6 steps the 0x250c array and
-// reaches 0x24e4 by runtime offset); base read first, target after the unk1a50 store.
+// Computes the stage times of a simulated opponent from its skill table. Each of the ten splits is the reference time plus
+// the spread scaled by (1 - skill) and by a random error, with a chance of `fatal` percent up to 4095 ms more, rounded
+// down to 10 ms; the times are summed up. target[i] is written out twice, which raises its use weight in VC6.
 // FUNCTION: RALLYTROPHY 0x491e20
 void Player::SimulateStageTimes(Stage* stage)
 {
@@ -819,8 +826,6 @@ int Player::GetStageTime()
     return (&stageTimes)[resultCount];
 }
 
-// original: 0x491f80 is the guard-byte stub that registers the empty destructor
-// 0x402c90 with atexit (module end); not written (see analysis/range-48fe20.md).
 
 // Compiler-generated functions.
 

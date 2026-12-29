@@ -2,7 +2,6 @@
 // Map: analysis/range-4649f0.md section 3 (file F4; stub 0x466670).
 #include "car.h"
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "drivetrain.h"
 #include "car_setup.h"
@@ -284,37 +283,8 @@ ConfigKey TyreKeys[270] = {
 
 char g_tireSetNumberText[32];  // 0x5093f8: _itoa scratch buffer for the set number
 
-// fakematch: 2026-12-24 (iteration 340): one scale helper per field, its named factors give the original's operand orders; the natural
-// form is one `d[i] *= k[i]` per vector (32 bytes differ, operand orders only).
-static inline void ScaleZ(float* d, const float* k)
-{
-    { float c_ = k[0]; d[0] = c_ * d[0]; }
-    { float c_ = d[1]; d[1] = k[1] * c_; }
-    { float c_ = d[2]; d[2] = k[2] * c_; }
-}
-static inline void ScaleX(float* d, const float* k)
-{
-    { float c_ = k[0]; d[0] = c_ * d[0]; }
-    { float c_ = k[1]; d[1] = c_ * d[1]; }
-    { float c_ = k[2]; d[2] = c_ * d[2]; }
-}
-static inline void ScaleC(float* d, const float* k)
-{
-    { float c_ = d[0]; d[0] = k[0] * c_; }
-    { float c_ = k[1]; d[1] = c_ * d[1]; }
-}
-static inline void ScaleZF(float* d, const float* k)
-{
-    { float c_ = k[0]; d[0] = c_ * d[0]; }
-    { float c_ = d[1]; d[1] = k[1] * c_; }
-}
-static inline void ScaleXF(float* d, const float* k)
-{
-    { float c_ = k[0]; d[0] = c_ * d[0]; }
-    { float c_ = k[1]; d[1] = c_ * d[1]; }
-}
 // FUNCTION: RALLYTROPHY 0x465e90
-// std::string, and each vector is assigned (TyreF2 / TyreF3::operator=) and then scaled: ten inline sites.
+// Loads the dynamics of a tyre set: each value of the 30 surfaces is multiplied by the car's own scale for that set.
 // History: analysis/history/car_setup.md
 void Car::LoadTyreDynamics(int value)
 {
@@ -337,7 +307,8 @@ void Car::LoadTyreDynamics(int value)
     char cStiffness[] = "Dyn00CStiffness";
     char zFriction[] = "Dyn00ZFriction";
     char xFriction[] = "Dyn00XFriction";
-    const TyreSurface* scale = (TyreSurface*)&tireSets[value];
+    TyreSurface* surfaces = (TyreSurface*)tyreSurface;
+    const TyreSurface& scale = ((TyreSurface*)tireSets)[setup[0]];
     for (int i = 0; i < 30; i++) {
         int tens = i / 10;
         int ones = i % 10;
@@ -359,59 +330,50 @@ void Car::LoadTyreDynamics(int value)
         cStiffness[4] = (char)(ones + '0');
         zFriction[4] = (char)(ones + '0');
         xFriction[4] = (char)(ones + '0');
-        TyreSurface* s_ = (TyreSurface*)&tyreSurface[i];
-        s_->rollingResistance = config.GetFloat(rollingResistance) * scale->rollingResistance;
-        s_->inducedDrag = config.GetFloat(inducedDrag) * scale->inducedDrag;
-        s_->pneumaticTrail = config.GetFloat(pneumaticTrail) * scale->pneumaticTrail;
-        s_->pneumaticOffset = config.GetFloat(pneumaticOffset) * scale->pneumaticOffset;
-        s_->zStiffness = config.GetVector3(zStiffness);
-        ScaleZ(s_->zStiffness.v, scale->zStiffness.v);
-        s_->xStiffness = config.GetVector3(xStiffness);
-        ScaleX(s_->xStiffness.v, scale->xStiffness.v);
-        s_->cStiffness = config.GetVector2(cStiffness);
-        ScaleC(s_->cStiffness.v, scale->cStiffness.v);
-        s_->zFriction = config.GetVector2(zFriction);
-        ScaleZF(s_->zFriction.v, scale->zFriction.v);
-        s_->xFriction = config.GetVector2(xFriction);
-        ScaleXF(s_->xFriction.v, scale->xFriction.v);
+        surfaces[i].rollingResistance = config.GetFloat(rollingResistance) * scale.rollingResistance;
+        surfaces[i].inducedDrag = config.GetFloat(inducedDrag) * scale.inducedDrag;
+        surfaces[i].pneumaticTrail = config.GetFloat(pneumaticTrail) * scale.pneumaticTrail;
+        surfaces[i].pneumaticOffset = config.GetFloat(pneumaticOffset) * scale.pneumaticOffset;
+        surfaces[i].zStiffness = config.GetVector3(zStiffness);
+        surfaces[i].zStiffness *= scale.zStiffness;
+        surfaces[i].xStiffness = config.GetVector3(xStiffness);
+        surfaces[i].xStiffness *= scale.xStiffness;
+        surfaces[i].cStiffness = config.GetVector2(cStiffness);
+        surfaces[i].cStiffness *= scale.cStiffness;
+        surfaces[i].zFriction = config.GetVector2(zFriction);
+        surfaces[i].zFriction *= scale.zFriction;
+        surfaces[i].xFriction = config.GetVector2(xFriction);
+        surfaces[i].xFriction *= scale.xFriction;
     }
 }
-// original: FUN_00466500
 // FUNCTION: RALLYTROPHY 0x466500
+// Chooses one of the five gearings.
 void Car::SetGearingPreset(int value)
 {
     setup[1] = value;
     drivetrain.SetGearing(value);
 }
 
-// fakematch: 2026-12-25 (iteration 363, untagged until now): the setter is ours and has one user; `spring[0].rest = frontRest[setup[2]]` and so on give 102 bytes instead of 111.
-static inline void SetRestLength(CarSpring& spring, float rate)
-{
-    spring.rest = rate;
-}
-
 // FUNCTION: RALLYTROPHY 0x466520
 // SYMBOL: ?SetSuspensionPreset@Car@@QAEXH@Z
-// original: FUN_00466520
-// Suspension preset: the four setup-derived values are stored before the four ApplyWheel calls.
-// The rates are `wheel[n].rate` of a typed CarWheelSetup array (stride 0x34) written through a forceinline
-// SetRate(v, n, rate).
+// Chooses one of the five suspension settings: the rest lengths of the springs here, their constants and dampers in ApplyWheelDamage,
+// which takes the damage into account. The four rest lengths are stored before the four calls.
 // History: analysis/history/car_setup.md
 void Car::SetSuspensionPreset(int value)
 {
     setup[2] = value;
-    SetRestLength(spring[0], frontRest[setup[2]]);
-    SetRestLength(spring[1], frontRest[setup[2]]);
-    SetRestLength(spring[2], rearRest[setup[2]]);
-    SetRestLength(spring[3], rearRest[setup[2]]);
+    spring[0].SetRest(frontRest[setup[2]]);
+    spring[1].SetRest(frontRest[setup[2]]);
+    spring[2].SetRest(rearRest[setup[2]]);
+    spring[3].SetRest(rearRest[setup[2]]);
     ApplyWheelDamage(0);
     ApplyWheelDamage(1);
     ApplyWheelDamage(2);
     ApplyWheelDamage(3);
 }
 
-// original: FUN_00466590
 // FUNCTION: RALLYTROPHY 0x466590
+// Chooses the front share of the brake force: settings 0, 2 and 4 are the three values of BrakeBalance, 1 and 3 the means between them.
 void Car::SetBalancePreset(int value)
 {
     setup[3] = value;
@@ -434,8 +396,8 @@ void Car::SetBalancePreset(int value)
     }
 }
 
-// original: FUN_00466610
 // FUNCTION: RALLYTROPHY 0x466610
+// Chooses the largest steering angle: 75 % to 125 % of the angles of the car, in steps of 12.5 %.
 void Car::SetSteeringPreset(int value)
 {
     float scale[5] = { 0.75f, 0.875f, 1.0f, 1.125f, 1.25f };

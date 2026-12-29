@@ -1,6 +1,6 @@
 #ifndef STAGE_SIGN_H
 #define STAGE_SIGN_H
-// Types for 0x40a7b0-0x40b4e0 helpers (layouts inferred from pseudocode).
+// The signs and checkpoints of a stage that a car can knock over (0x40a680-0x40b4e0).
 #include "scene_object.h"
 class CarBody;
 class RaceMode;
@@ -24,10 +24,10 @@ struct StageSign {
     int m_60;                    // 0x60: cleared by Sync, not read by Step
     int time;                    // 0x64: ms since the last hit
     StageSign();                 // 0x40a680
-    ~StageSign();                // original: FUN_0040a7b0
-    void Sync();                 // original: FUN_0040a7f0
-    void SetRace(RaceMode* race, Stage* stage); // original: FUN_0040a830
-    void Step(int dt);           // original: FUN_0040a850 (was U40A850Prop::Fn)
+    ~StageSign();                // 0x40a7b0
+    void Sync();                 // 0x40a7f0
+    void SetRace(RaceMode* race, Stage* stage); // 0x40a830
+    void Step(int dt);           // 0x40a850
 };
 #include "surface_zone.h"
 #endif

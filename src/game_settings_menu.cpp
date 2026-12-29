@@ -1,9 +1,7 @@
-// GameScreen11A4 (0x427600-0x4295bf): the menu screen embedded in the Game object at +0x11a4. Map:
+// GameSettingsMenu (0x427600-0x4295bf): the menu with players, difficulty, laps, load game and continue. Map:
 // analysis/range-4266c0.md module 2; class in include/game_settings_menu.h.
-// Work groups: H2a (ctor/dtors, Setup, Release, Run, vector insert 0x4293c0, module-end stubs; prefix H2a_).
 #include <string>
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "text_colors.h"
 #include "menu_screen.h"
@@ -17,8 +15,6 @@
 #include "replay_menu.h"
 #include "track_select_menu.h"
 #include "car.h"
-#include "hud_prims.h"
-#include "bonus_cars.h"
 #include "game_settings_menu.h"
 #include "game.h"
 #include "config_type.h"
@@ -28,7 +24,6 @@
 #include <string.h>
 #include <vector>
 #include "mouse_cursor.h"
-#include "game_state.h"
 
 // ---- Group H2a ----
 
@@ -133,6 +128,7 @@ void GameSettingsMenu::Release()
 }
 
 // FUNCTION: RALLYTROPHY 0x427b40
+// Limits the settings to what is unlocked, runs the screen and sets the number of laps. Returns -1 for back, 3 for load game, 4 for continue.
 int GameSettingsMenu::Run(Game* game)
 {
     Setup(game);
@@ -165,9 +161,8 @@ int GameSettingsMenu::Run(Game* game)
 }
 
 // FUNCTION: RALLYTROPHY 0x427c10
-// original: FUN_00427c10 (thiscall; one frame loop of the screen)
-// Title colour goes through the inline SetColorObj(Color(...)) setter; the (1, 1) scale object is assigned in both
-// arms of the selected test.
+// The loop of the screen. Lines that the mode does not have are skipped and not drawn.
+// Title colour goes through the inline SetColorObj(Color(...)) setter.
 // The mouse test is two ifs, each with its own `clicked = 1` (VC6 merges them); that orders the clicked/sy slots.
 // History: analysis/history/game_settings_menu.md
 int GameSettingsMenu::Frame()
@@ -420,9 +415,8 @@ int GameSettingsMenu::Frame()
 }
 
 // FUNCTION: RALLYTROPHY 0x4286d0
-// Builds the 12 hit rectangles of gamesettingsmenu.ini, then hides and shifts rows by game mode (DAT_00501458,
-// DAT_00501464).
-// original: FUN_004286d0 (thiscall; GameScreen11A4 layout loader, called by 0x427c10)
+// Builds the 12 hit rectangles of gamesettingsmenu.ini (six lines, then two arrows for each of the first three), then disables the lines that
+// g_race.arcadeMode and g_race.gameMode do not have and moves up those below them.
 void GameSettingsMenu::LoadLayout()
 {
     Config config;

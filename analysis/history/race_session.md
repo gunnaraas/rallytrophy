@@ -97,3 +97,9 @@ RaceLoop 0x493650, the accessors:
 // fakematch: 2026-12-23 (iteration 320) IsFrozen, CarOf, GearMode and HasFinished have one use each; free functions only until the classes have them.
 // 2026-12-24 (iteration 347): CarOf and GearMode are the Player's own GetCar() and GetAutomaticGears(): exact with the real precompiled header. The rest of the tag stays. Previous form: commit eb74bfbf.
 ```
+
+## Log statements of the 1.00 build (2026-12-28)
+
+1.00 calls its log at these places (tools/v100log.py; place and arguments read from its code); 1.01 emits nothing for them:
+
+- 0x493650: "Call mpTrack->audiostart", "clear events", "enter gameloop", "Exit gameloop"

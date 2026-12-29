@@ -9,18 +9,18 @@ class File;
 // name menu's slots). A plain record: ReplayMenu embeds eight of them without a constructor loop.
 struct ReplayRecord {
     char label[0x20];                                       // 0x00: replay name (printed in the list)
-    int carModel;                                           // 0x20: the local player's +0x2c (the car model; text id 0x138 + value)
-    int rally;                                              // 0x24: race +0x28 (text id 0xb4 + value; index into the Game stage records at +0x3680)
-    int stage;                                              // 0x28: race +0x2c
-    int difficulty;                                         // 0x2c: DAT_0050132c
-    int gameMode;                                           // 0x30: DAT_00501464
-    int lapCount;                                           // 0x34: DAT_00501468
+    int carModel;                                           // 0x20: the local player's carModel (text id 0x138 + value)
+    int rally;                                              // 0x24: RaceMode::m_rally (text id 0xb4 + value)
+    int stage;                                              // 0x28: RaceMode::m_stageNumber
+    int difficulty;                                         // 0x2c: g_options.difficulty
+    int gameMode;                                           // 0x30: g_race.gameMode
+    int lapCount;                                           // 0x34: g_race.lapCount
     SYSTEMTIME date;                                        // 0x38: when the replay was saved
     char driver[0x20];                                      // 0x48: the local player's name (shown in the list and the detail panel)
-    int otherPlayers;                                       // 0x68: players besides the local one (when recorded with ghosts)
-    BYTE damageEnabled;                                     // 0x6c: DAT_0050145c != 0
-    BYTE networkGame;                                       // 0x6d: DAT_00501454 != 0 (selects text 0x1a2 over 0x1a1)
-    BYTE arcadeMode;                                        // 0x6e: DAT_00501458 != 0 (selects text 0x2a over 0x1b, subtracts the rally table entry)
+    int otherPlayers;                                       // 0x68: players besides the local one (network and arcade races)
+    BYTE damageEnabled;                                     // 0x6c: g_race.damageEnabled != 0
+    BYTE networkGame;                                       // 0x6d: g_race.networkGame != 0 (selects text 0x1a2 over 0x1a1)
+    BYTE arcadeMode;                                        // 0x6e: g_race.arcadeMode != 0 (selects text 0x2a over 0x1b, subtracts the rally table entry)
     BYTE empty;                                             // 0x6f: slot unused (1 when the header could not be read)
     // Accessors: ReplayMenu::DrawField needs their inline call sites for the original's std::string calls.
     int GetRally() const { return rally; }

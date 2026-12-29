@@ -1,4 +1,4 @@
-// SplineCoefficients::Eval (0x4a7f30).
+// Vec3Slot::Spline (0x4a7f30).
 // One TU per ctype<wchar_t>::id pair segment of 0x4a65b1..0x4aac40; this one ends with the pair at 0x4a7fa0 (tools/tu/boundary_map.py). History: analysis/history/model_triangle_cache.md
 #define LOADING_SCREEN_FULL_LAYOUT
 #define SPRITE_EH_LAYOUT
@@ -6,10 +6,7 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
-#include "model_triangle_cache.h"
-#include "loading_screen.h"
 #include "bitmap_ops.h"
-#include "x87_xform.h"
 
 // Catmull-Rom spline value between p1 and p2 for the stored powers t, t^2, t^3 of the parameter.
 // The class is Vec3Slot (include/race.h), as every caller has it.

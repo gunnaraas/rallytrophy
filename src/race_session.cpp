@@ -1,17 +1,13 @@
-// Race session (in-race game loop object, 0x491fb0-0x4952af): the small
-// functions. Types are in include/race.h.
+// RaceSession (0x491fb0-0x4952af): loading of a stage and the frame loop of a race, a replay or the demo.
+// Types are in include/race.h.
 #include "color_f.h"
 #include "stage.h"
 #include <string>
 #include "car.h"
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
-#include "model_triangle_cache.h"
 #include "menu_screen.h"
 #include "slot_menu.h"
-#include "save_game.h"                 // SaveGame (SaveStats)
-#include "replay_files.h"
 #include "service_menu.h"
 #include "race_options_menu.h"
 #include "network_options_menu.h"
@@ -371,8 +367,8 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
 
 // FUNCTION: RALLYTROPHY 0x492e40
 // Variant of Run for the alternative Game entry (0x434300): loads the stage, plays the first local player.
-// The 'rect' is the renderer's Clear(colour) argument: four floats (ShadowColor); zero stores are float immediates.
-// Named locals stageNumber/font pick registers; CameraName::Assign uses std::char_traits<char>::copy.
+// The renderer's Clear takes its colour as four floats (ColorF); the zero stores are float immediates.
+// Named locals stageNumber/font pick registers.
 // History: analysis/history/race_session.md
 int RaceSession::RunAttract(RaceMode* mode)
 {
@@ -514,22 +510,16 @@ void EmptyFunction();
 extern DebugOverlay g_debugOverlay;  // 0x56aeb0
 
 // Sets the projection from a view (inlined at both draw passes).
-inline void SetViewPerspective(RenderDevice* device, float z, float x, float y)
-{
-    device->SetPerspective(z, 1.0f, x, y, 1);
-}
 
 // FUNCTION: RALLYTROPHY 0x493650
-// RaceSession::RaceLoop (Run logs "enter loop" before each call).
-// Evidence: Run 0x4921d0 calls it for the drive and for the replay after it (its first branch logs "enter loop" before both calls)
-// and for the demo-mode replay, RunAttract 0x492e40 for the attract replay; it is the race's frame loop: PumpMessages until quit or phase 2, 4 ms steps (16 ms at the replay's quarter speed, x4 at its fast
-// forward) of RaceMode::Update, the camera / draw passes, the per-state menus (7 waiting, 2 replay bar, 1 in-game menu,
-// 9 pause, 3-6 results, 8 awards, 10 too far behind, 11 name entry) and the F12 screenshot; it returns the menus' result (1 go on,
-// -1 / -2 restart / leave). demo = 1 plays the car's recorded replay instead of driving.
-// State 10 is game over (not qualified, or the game over confirmed), 11 the slot for saving the replay.
+// The frame loop of a race: runs until a menu ends it or the program quits. Returns 1 go on, -1 restart, -2 leave.
+// demo = 1 plays the recorded replay instead of driving. RaceMode::Update runs in steps of 4 ms (a replay: 16 ms at a
+// quarter of the speed, or four times the speed).
+// States: 0 driving, 1 in-game menu, 2 replay bar, 3 comparison with the record, 4 stage results, 5 totals, 6 points,
+// 7 waiting for the other players, 8 awards, 9 menu after the stage, 10 game over, 11 saving the replay.
 // What makes it exact:
-// - Scratch rotor: the time test, the `frozen` argument, SetRetired's arguments, the car and the store of 1 are read through
-//   accessors, which makes them register webs. LocalPlayer() at SetRetired is also the original's `mov ecx,eax`.
+// - Scratch rotor: the time test, the `frozen` argument, SetGhosted's arguments, the car and the store of 1 are read through
+//   accessors, which makes them register webs. GetLocalPlayer() at SetGhosted is also the original's `mov ecx,eax`.
 // - The value stored before phase / accum / timer is read through an accessor: demo is loaded and the zero is in eax.
 // - Light and fog block: the registers follow the rotor in source order, so the order is x, y, z, colour, near, far, density;
 //   the store order needs the alias edges of three class assignments.
@@ -570,7 +560,7 @@ int RaceSession::RaceLoop(int demo)
     m_view->SelectView(view);
     m_view->PlaceCamera();
     g_renderDevice->SetRenderState(RS_CULL_MODE, CULL_COUNTERCLOCKWISE);
-    SetViewPerspective(g_renderDevice, m_view->fov, m_view->nearPlane, m_view->farPlane);
+    SetProjection(g_renderDevice, m_view->fov, m_view->nearPlane, m_view->farPlane);
     g_renderDevice->SetAlphaTest(5, 0.04f, 0.49f);
     g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 1);
     g_renderDevice->SetDepthFunc(DEPTH_LESS_EQUAL);
@@ -607,12 +597,15 @@ int RaceSession::RaceLoop(int demo)
         m_paused = 0;
     }
     m_mode->StartSounds();
+    DEBUG_LOG("Call mpTrack->audiostart");
     m_stage->PlayAll();
     int speech = 0;
     quit = 0;
     m_mode->PlaceAtStart(demo);
     m_view->SelectView(view);
+    DEBUG_LOG("clear events");
     m_input->ClearOneShots();
+    DEBUG_LOG("enter gameloop");
     int awards;
     int soundTimer = 0;
     int resumed = 1;
@@ -778,7 +771,7 @@ int RaceSession::RaceLoop(int demo)
             ViewManager* v = m_view;
             v->UpdateWorldTransforms(0);
             v->UpdateBasis();
-            SetViewPerspective(g_renderDevice, v->fov, v->nearPlane, v->farPlane);
+            SetProjection(g_renderDevice, v->fov, v->nearPlane, v->farPlane);
             g_renderDevice->SetCameraMatrix(v->world.m, 1);
             DrawContext* ctx = m_drawContext;
             ctx->ClearViews();
@@ -799,7 +792,7 @@ int RaceSession::RaceLoop(int demo)
             mode->DrawCars(ctx, v, dt);
             if (g_renderDevice->BeginScene()) {
                 g_renderDevice->SetCameraMatrix(v->world.m, 1);
-                SetViewPerspective(g_renderDevice, v->fov, v->nearPlane, v->farPlane);
+                SetProjection(g_renderDevice, v->fov, v->nearPlane, v->farPlane);
                 m_stage->RenderSky(g_renderDevice, v);
                 mode->UpdateSounds(dt);
                 mode->UpdateCarLighting(ctx, v);
@@ -1276,10 +1269,12 @@ int RaceSession::RaceLoop(int demo)
         g_soundSystem->StopSpeech();
         g_soundSystem->Update();
     }
+    DEBUG_LOG("Exit gameloop");
     return result;
 }
 
 // FUNCTION: RALLYTROPHY 0x494c80
+// Unlocks the rally and stage the player has reached (not in network games).
 void RaceSession::RecordStageProgress()
 {
     if (!g_race.networkGame) {
@@ -1305,6 +1300,7 @@ void RaceSession::RecordStageProgress()
 }
 
 // FUNCTION: RALLYTROPHY 0x494d00
+// The keys that change the camera; flag = 1 in a replay.
 void RaceSession::HandleCameraKeys(ViewManager* view, int flag)
 {
     int allowed = (!flag && !m_raceOver) ? 0 : 1;
@@ -1369,6 +1365,7 @@ void RaceSession::HandleCameraKeys(ViewManager* view, int flag)
 }
 
 // FUNCTION: RALLYTROPHY 0x494f00
+// Lets the camera follow the player m_followed, or with keep = 1 the local player.
 void RaceSession::UpdateViewport(int keep)
 {
     RaceMode* mode = m_mode;
@@ -1405,6 +1402,7 @@ void RaceSession::UpdateViewport(int keep)
 }
 
 // FUNCTION: RALLYTROPHY 0x495000
+// Follows another player. In spite of the name it takes the active, unfinished remote player with the fewest splits.
 void RaceSession::PickBestPlayer()
 {
     RaceMode* mode = m_mode;
@@ -1423,6 +1421,7 @@ void RaceSession::PickBestPlayer()
 }
 
 // FUNCTION: RALLYTROPHY 0x495080
+// Draws the start countdown from -3000 to 1000 ms: one picture per second, which grows and fades.
 void RaceSession::DrawCountdown(RaceMode* mode)
 {
     int active = mode->running;

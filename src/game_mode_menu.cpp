@@ -1,12 +1,10 @@
-// GameScreen2DD4 (0x4266c0-0x4275ff): the 0x20-byte menu screen at Game+0x2dd4. Map: analysis/range-4266c0.md;
-// class in include/game_mode_menu.h. Work group H1a (lifecycle, Run, module end).
+// GameModeMenu (0x4266c0-0x4275ff): the menu for the kind of race (championship, rally, stage, time trial). Map: analysis/range-4266c0.md;
+// class in include/game_mode_menu.h.
 #include <string>
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "text_colors.h"
 #include "menu_screen.h"
-#include "hud_prims.h"
 #include "hit_rects.h"
 #include "game_mode_menu.h"
 #include <vector>
@@ -80,6 +78,7 @@ void GameModeMenu::Setup(Game* game)
 }
 
 // FUNCTION: RALLYTROPHY 0x426770
+// Returns the chosen g_race.gameMode (0..3), or -1 for back. The arcade mode has no time trial.
 int GameModeMenu::Run(Game* game)
 {
     Setup(game);
@@ -92,9 +91,8 @@ int GameModeMenu::Run(Game* game)
 // Module end: guard-bit initialiser of the STL header statics and its atexit registration.
 
 // FUNCTION: RALLYTROPHY 0x4267a0
-// original: FUN_004267a0.
+// The loop of the screen: input and drawing until a line is chosen.
 // Title colour goes through the inline SetColorObj(Color(...)) setter.
-// The item (1, 1) scale object is assigned in both arms of the selected test (reference-count slot rule, see NOTES).
 // History: analysis/history/game_mode_menu.md
 int GameModeMenu::Frame()
 {
@@ -269,7 +267,7 @@ int GameModeMenu::Frame()
 
 /* FUNCTION: RALLYTROPHY 0x4270c0 */
 // Exact 1286-byte match / 67 relocations. Five insertions use explicit helper boundaries.
-// Local comparison and call audit: docs/analysis/game-mode-layout.md.
+// Layout and frame loop: docs/behaviour/menus.md.
 void GameModeMenu::LoadLayout()
 {
     Config config;
@@ -291,7 +289,7 @@ void GameModeMenu::LoadLayout()
 // SYMBOL: _$E32
 
 // Empty or one-line members the linker folded with an identical function of another class.
-// GameScreen2DD4::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).
+// GameModeMenu::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).
 
 // The linker folded this copy with RaceOptionsMenu::Release 0x43ff80.
 void GameModeMenu::Release()

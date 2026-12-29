@@ -72,3 +72,46 @@ __forceinline void SkCopy(Vec3& d, const Vec3& r)
 __forceinline void SkVertA(SkidSegment* s, int k, BYTE a)
 __forceinline void SkLink(SkidSegment* s, SkidSegment* p)
 ```
+
+2026-12-28 (iteration 364): Render: `s->v->position` and ViewDepth replace the split depth sum; AddSegment 0x4746b0: `side = *fallback` and `side *= width` are exact only together (240 and 223 bytes alone). Still open: the normalisation (`delta *= 1.0f / len`: 307 bytes), the pointer pd (4), the int copies. The replaced lines:
+
+```cpp
+static inline void SetZero(Vec3& v) { v.x = v.y = v.z = 0; }
+        SetZero(seg[i].v[0].position);
+        SetZero(seg[i].v[0].normal);
+        SetZero(seg[i].v[1].position);
+        SetZero(seg[i].v[1].normal);
+        SetZero(seg[i].v[2].position);
+        SetZero(seg[i].v[2].normal);
+        SetZero(seg[i].v[3].position);
+        SetZero(seg[i].v[3].normal);
+inline void SkCopy(Vec3& d, const Vec3& r)
+{
+    d = r;
+}
+        moved = t.x * t.x + t.y * t.y + t.z * t.z > 0.25f;
+    SkCopy(cur->end, *pos);
+    SkCopy(delta, s->end);
+        side.x = fallback->x;
+        side.y = fallback->y;
+        side.z = fallback->z;
+    // fakematch: 2026-12-25 (iteration 361, untagged until now): width twice, as two doubles; `side *= width` gives 223 differing bytes.
+    double w = width;
+    double wx = w;
+    side.x *= wx;
+    side.y *= w;
+    side.z *= w;
+    SkCopy(s->v[0].position, s->start + side);
+    SkCopy(s->v[1].position, s->start - side);
+    SkCopy(s->v[2].position, s->end - side);
+    SkCopy(s->v[3].position, s->end + side);
+// Cull each segment and submit its quad with depth accumulated in target y,x,z order.
+// The depth terms read `quad->position.` at each use instead of the `q` reference (the sphere copy keeps `q`).
+        SceneVertex* quad = s->v;
+        // fakematch: 2026-12-25 (iteration 363, untagged until now): the reference is read once; `sphere.center = quad->position` gives 6 differing bytes.
+        const Vec3& q = quad->position;
+        sphere.center = q;
+            float depth = view[6] * quad->position.y + view[2] * quad->position.x + view[10] * quad->position.z;
+            depth += view[14];
+            device->DrawQuad(quad, texture, depth);
+```

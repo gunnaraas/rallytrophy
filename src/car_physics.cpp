@@ -1,353 +1,64 @@
 // Car update and physics step (0x45ad10-0x45dabf, module end pair 0x45da90/0x45dab0). Map: analysis/range-459890.md section 2.
-// Merged from the work groups W3 (steering geometry, timing, SetBrake), W4 (PostUpdate, Update), W5 (PhysicsStep),
-// W6 (suspension, wheel contact, brakes) and W7 (Reset / PlaceOnTrack). File-local helpers keep their group prefix.
+// The prefixes of the file-local helpers: W3 steering geometry, W4 BeginFrame / EndFrame / Update, W5 PhysicsStep,
+// W6 suspension, wheel contact and brakes, W7 PlaceAt.
 #include "stage.h"   // the real Stage (Stage::CollectNearPoint), before race.h
 #include "race.h"
 #include "scene_object.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "car.h"
 #include "car_particles.h"
-#include "wheel_spray.h"
-#include "exhaust_smoke.h"
-#include "car_tyre_smoke.h"
-#include "car_debris.h"
 #include "drivetrain.h"
 #include "wheel.h"
-#include "spring_follower.h"
-#include "skid_marks.h"
-#include "trail_queue.h"
 #include "rec_pool.h"
 #include <math.h>
 #include <string.h>
 #include <stddef.h>
 #include "x87_cross.h"
+#include "x87_xform.h"
 #include "game_options.h"
+#include "debug_log.h"
 
-// ---- W3 helpers ----
-// 1 / g; nothing reads it (dead global). The compiler makes two functions of the dynamic initialiser: the init-table
-// entry (a jmp, 0x45ad10) and its body (0x45ad20).
 // The constants of this file, in the order of the original's .rdata (0x4e1c1c..0x4e1c2c).
 static const float W7_kOne = 1.0f;  // 0x4e1c1c
 static const float W7_kRay = 15.0f;  // 0x4e1c20
 static const float W3_kGravity = 9.81f;  // 0x4e1c24
 static const float kMsToSeconds = 0.001f;            // 0x4e1c28
 // 0x4e1c28 is a constant of this file (the literal 0.001f is at 0x4e1398).
+// 1 / g; nothing reads it (dead global). The compiler makes two functions of the dynamic initialiser: the init-table
+// entry (a jmp, 0x45ad10) and its body (0x45ad20).
 static float g_inverseGravity = 1.0f / W3_kGravity;  // 0x508f5c
 
 // FUNCTION: RALLYTROPHY 0x45ad10
 // SYMBOL: _$E19
-// Init-table entry of DAT_00508f5c (jmp to the body).
+// Init-table entry of g_inverseGravity (jmp to the body).
 
 // FUNCTION: RALLYTROPHY 0x45ad20
 // SYMBOL: _$E18
-// Dynamic initialiser body: DAT_00508f5c = 1.0f / 9.81f.
+// Dynamic initialiser body: g_inverseGravity = 1.0f / 9.81f.
 
-// A plain vector (the original's temporaries have no destructor).
 #include "cross_product.h"
-
-// ---- W4 helpers ----
 #include <math.h>
 
-// Plain vector helpers over Car members.
-static inline void W4_Zero(Vec3& p)
-{
-    p.z = 0;
-    p.y = 0;
-    p.x = 0;
-}
-
-// ---- W5 helpers ----
-#include <stddef.h>
-
 // The two scale factors the tyre code reads (src/wheel.cpp): PhysicsStep is their only writer.
-// Defined in src/wheel.cpp, as their place in .bss shows (between those of two other files).
-extern float g_physicsStep;             // 0x50941c: Car+0x137c
-extern float g_physicsRate;             // 0x509418: Car+0x1380
 
-// ---- W6 helpers ----
-// x87 transforms of a vector by the body matrix, as in the original (hand-written assembler, operands in
-// stack locals): same macros as the Wheel file.
-// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
-#define W6_XFORM_ADD() \
-    __asm mov ecx, point \
-    __asm mov edx, matrix \
-    __asm mov eax, result \
-    __asm mov ebx, trans \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+16] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+20] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+24] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+32] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+36] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+40] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [ebx] \
-    __asm fxch st(1) \
-    __asm fadd dword ptr [ebx+4] \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [ebx+8] \
-    __asm fxch st(1) \
-    __asm fstp dword ptr [eax] \
-    __asm fstp dword ptr [eax+8] \
-    __asm fstp dword ptr [eax+4]
-// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
-#define W6_XFORM() \
-    __asm mov ecx, point \
-    __asm mov edx, matrix \
-    __asm mov eax, result \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+16] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+20] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+24] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+32] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+36] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+40] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fxch st(2) \
-    __asm fstp dword ptr [eax] \
-    __asm fstp dword ptr [eax+4] \
-    __asm fstp dword ptr [eax+8]
-// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
-#define W6_XFORM_ROW() \
-    __asm mov ecx, point \
-    __asm mov edx, matrix \
-    __asm mov eax, result \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+16] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+20] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+24] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+32] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+36] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+40] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [edx+48] \
-    __asm fxch st(1) \
-    __asm fadd dword ptr [edx+52] \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [edx+56] \
-    __asm fxch st(1) \
-    __asm fstp dword ptr [eax] \
-    __asm fstp dword ptr [eax+8] \
-    __asm fstp dword ptr [eax+4]
-
-// One suspension record (Car+0xce8 + i*0x34).
-
-// CarBody::depth is the float contact depth at 0x230.
-// fakematch: 2026-12-25 (iteration 361, untagged until now): the accessor is ours and has one user, UpdateWheelContact; with body->depth it is 1142 bytes long and 630 differ.
-static inline float W6_Depth(const CarBody* b)
+// The contact depth of the body. UpdateWheelContact and PlaceAt load it before the rest of the sum, as an accessor's value is.
+static inline float Depth(const CarBody* b)
 {
     return b->depth;
-}
-
-// fakematch: 2026-12-25 (iteration 361, untagged until now): the helper is ours; the plain copy of the roughness gives 4 differing bytes in UpdateWheelContact.
-static inline float W6_PassFloat(float v)
-{
-    return v;
-}
-
-// dst += v written as v + dst (the original's operand order).
-static inline void W6_AddTo(float* dst, const Vec3& v)
-{
-    dst[0] = v.x + dst[0];
-    dst[1] = v.y + dst[1];
-    dst[2] = v.z + dst[2];
 }
 
 // The anti-roll terms read the lengths through CarSpring::Length(), as CarInput::Update does: an accessor's value is
 // a web of its own, so both lengths are loaded before the subtraction.
 
-
-// ---- W7 helpers ----
-
-// fakematch: 2026-12-25 (iteration 361, untagged until now): the helper is ours; the plain copy of the roughness gives 217 differing bytes in PlaceAt.
-inline float W7_PassFloat(float v)
-{
-    return v;
-}
-
-// Transforms *point by the rotation *matrix (rows 0x10 apart), adds *trans and stores the result in *result.
-// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
-#define W7_TRANSFORM_ADD() \
-    __asm mov ecx, point \
-    __asm mov edx, matrix \
-    __asm mov eax, result \
-    __asm mov ebx, trans \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+16] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+20] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+24] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+32] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+36] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+40] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [ebx] \
-    __asm fxch st(1) \
-    __asm fadd dword ptr [ebx+4] \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [ebx+8] \
-    __asm fxch st(1) \
-    __asm fstp dword ptr [eax] \
-    __asm fstp dword ptr [eax+8] \
-    __asm fstp dword ptr [eax+4]
-// The same with the translation row of the matrix (matrix+0x30) instead of *trans.
-// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
-#define W7_TRANSFORM() \
-    __asm mov ecx, point \
-    __asm mov edx, matrix \
-    __asm mov eax, result \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+16] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+20] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+24] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+32] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+36] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+40] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [edx+0x30] \
-    __asm fxch st(1) \
-    __asm fadd dword ptr [edx+0x34] \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [edx+0x38] \
-    __asm fxch st(1) \
-    __asm fstp dword ptr [eax] \
-    __asm fstp dword ptr [eax+8] \
-    __asm fstp dword ptr [eax+4]
-
-// out = a x b of the three-float vectors (inline assembler in the original: the operands are loaded from the stack).
-// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
-#define W7_CROSS() \
-    __asm mov ecx, a \
-    __asm mov edx, b \
-    __asm mov eax, dst \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx] \
-    __asm fxch st(2) \
-    __asm fsubp st(5), st \
-    __asm fsubp st(3), st \
-    __asm fsubp st(1), st \
-    __asm fxch st(2) \
-    __asm fstp dword ptr [eax] \
-    __asm fstp dword ptr [eax+4] \
-    __asm fstp dword ptr [eax+8]
-
-inline void W7_Normalize(float* p)
-{
-    float inv = 1.0f / (float)sqrt(p[0] * p[0] + p[1] * p[1] + p[2] * p[2]);
-    p[0] *= inv;
-    p[1] *= inv;
-    p[2] *= inv;
-}
-
-// Non-folded constants (loaded from memory in the original: .rdata 0x4e1c18 / 0x4e1c1c / 0x4e1c20).
+// Radius of a wheel's probe sphere as a share of tireWidth (UpdateWheelContact writes the number out); .rdata 0x4e1c18.
 #define W7_kTyreScale 0.45f
 
 // ---- functions in address order ----
 // FUNCTION: RALLYTROPHY 0x45ad40
+// Steering and wheel angles for a step of dt seconds. With digital input steerAnalog moves toward the pressed side at a rate between
+// steeringSpeeds[0] and [1] (by steerPeak, the largest deflection since the last release) and decays when released. Then the
+// rotation of each wheel is built from its steering angle and its camber, which follows the spring travel. A damaged front wheel
+// (steerDamage) steers less and is turned by up to a quarter of the lock.
 // Use math.h's inline float wrappers cosf/sinf/atanf, not (float)cos(...): they delay the int copy past the fsin. The
 // front wheels share ONE set of function-scope scratch floats; the rear block reuses the front sp1/tb variables.
 // History: analysis/history/car_physics.md
@@ -465,9 +176,9 @@ void Car::UpdateSteering(float dt)
 }
 
 
-// original: FUN_0045b2c0
 // FUNCTION: RALLYTROPHY 0x45b2c0
-// prevVel.SetBits(body velocity) is a typed helper; the store order matters.
+// Starts a frame of dt ms at race time `time`: stores the clock and the velocity and clears the forces of the body. The steps
+// (Update) and EndFrame follow. The store order matters.
 // History: analysis/history/car_physics.md
 void Car::BeginFrame(void* camera, int time, int dt)
 {
@@ -478,10 +189,10 @@ void Car::BeginFrame(void* camera, int time, int dt)
     frameStartTime = time;
     CarBody* b = body;
     frameStartVelocity = b->vel;
-    W4_Zero(b->force);
-    W4_Zero(b->torque);
-    W4_Zero(b->force2);
-    W4_Zero(b->torque2);
+    b->force.Clear();
+    b->torque.Clear();
+    b->force2.Clear();
+    b->torque2.Clear();
     tracksUpdated = 0;
     if (camera) {
         ((ViewManager*)camera)->UpdateZone();
@@ -491,8 +202,8 @@ void Car::BeginFrame(void* camera, int time, int dt)
 }
 
 // FUNCTION: RALLYTROPHY 0x45b390
-// StagePointCopy preserves the target's integer y-copy before the x87 x-load. The explicit z
-// delta store reproduces its stack spill. Evidence: `ev_482eda42dbfbd7e19e133ac34ae46d58a20274d24bb34531c85f16e68882584a`.
+// Ends a frame, after its steps: places the drive light, updates wheels, camera, particles, lights and moving parts, finds the
+// nearest reset point (within 10 m), and for a local player tests "wrong way" and the damage limits.
 void Car::EndFrame()
 {
     if (driveLight) {
@@ -554,6 +265,7 @@ void Car::EndFrame()
             n = idx - 1;
             if (n < 0)
                 n = 3;
+            // Wrong way: the indices of the last four reset points passed only went down.
             wrongWay = 1;
             for (int i = 0; i < 3; i++) {
                 int prev = resetPointHistory[n];
@@ -617,6 +329,7 @@ void Car::EndFrame()
                         messageId = 6;
                         messageTime = raceTime;
                     }
+                    // More than three parts over the limit: the car is wrecked (one local player, game mode 0, not arcade).
                     if (!wrecked && !g_race.networkGame && !g_race.arcadeMode && !g_race.gameMode
                         && g_race.netRace->m_localPlayers.size() == 1) {
                         int n = 0;
@@ -647,6 +360,8 @@ void Car::EndFrame()
 }
 
 // FUNCTION: RALLYTROPHY 0x45b900
+// One step of dt ms: physics, steering, split times and the follow camera. Particles, tyre tracks and contact damage run every
+// 0.02 s, the steering history every 16 ms.
 void Car::Update(int dt)
 {
     CarBody* b = body;
@@ -716,123 +431,77 @@ void Car::Update(int dt)
 }
 
 
-// Vector copies between a Vec3 and a float[3] (the Vec3 side is read/written through its pointer, as the original
-// does for the body position).
-// fakematch: 2026-12-25 (iteration 361, untagged until now): W5_Copy and W5_Set are ours and used once each; with a plain assignment for W5_Copy PhysicsStep is 1974 bytes instead of 2002, for W5_Set 6 bytes differ.
-static inline void W5_Copy(float* d, const Vec3& s) { d[0] = s.x; d[1] = s.y; d[2] = s.z; }
-static inline void W5_Set(Vec3& d, const float* s) { d.x = s[0]; d.y = s[1]; d.z = s[2]; }
+// The step of the tyre model (wheel.cpp).
+// fakematch: 2026-12-28 (iteration 364): the setter is ours and has one user; with two assignments 28 bytes of PhysicsStep differ (the original copies the rate through the FPU).
+static inline void SetPhysicsStep(float step, float rate) { g_physicsStep = step; g_physicsRate = rate; }
 
-// Squared length, summed x, z, y as the original (VC6 canonicalises a plain one-expression sum to z, x, y).
-// fakematch: 2026-12-24 (iteration 338, replaces an older steered form; the parentheses mean nothing to a reader): the (float)(double) round trip on x*x; parentheses keep x first at the speed2 site.
-static inline float W5_LengthSq(const Vec3& v) { return (v.x * v.x) + v.z * v.z + v.y * v.y; }
-// fakematch: one-use named squares keep the x, z, y order at the normalise site
-// one named square is enough.
-static inline float W5_LengthSqN(const Vec3& v) { float xx = v.x * v.x; return v.y * v.y + (xx + v.z * v.z); }
-
-// Dot product, summed z, y, x.
-static inline float W5_Dot(const Vec3& a, const float* b) { return a.y * b[1] + a.z * b[2] + a.x * b[0]; }
-
-// The force f applied at the world point p: added to the body force, and (f x (p - centre)) to the torque.
-static inline void W5_AddForceAt(CarBody* b, const Vec3& f, const Vec3& p)
+// The force f applied at the world point p: added to the body force, and (f x (p - centre)) to the torque. Written per
+// component: with `+=` and `-=` for the first two PhysicsStep exceeds its inline budget.
+static inline void AddForceAt(CarBody* b, const Vec3& f, const Vec3& p)
 {
     Vec3 arm;
-    W6_AddTo(&b->force.x, f);
-    // fakematch: 2026-12-25 (iteration 363, untagged until now): the reference `centre`; with b->centre at the three reads 6 bytes of PhysicsStep differ, with `arm -= b->centre` 1942 bytes instead of 2002.
-    const Vec3& centre = b->centre;
-    arm.x = p.x - centre.x;
-    arm.y = p.y - centre.y;
-    arm.z = p.z - centre.z;
+    b->force.x += f.x;
+    b->force.y += f.y;
+    b->force.z += f.z;
+    arm.x = p.x - b->centre.x;
+    arm.y = p.y - b->centre.y;
+    arm.z = p.z - b->centre.z;
     b->torque += CrossProduct(f, arm);
 }
 
 // FUNCTION: RALLYTROPHY 0x45bc20
-// original: FUN_0045bc20
-// Exact with tagged steering: rate/step temps, double k, -(down + 0.0f), the two squared-length spellings and six
-// unused locals (the x87 operand orders of the torque adds follow the local count).
 // One physics step of dt seconds: gravity, aerodynamic drag and downforce, suspension, brakes, drivetrain, tyre
 // forces, rigid body integration and the collision with the stage (restoring the pose when the body hit).
 // History: analysis/history/car_physics.md
 void Car::PhysicsStep(float dt)
 {
     CarBody* b = this->body;
-    // The torque add's load order follows the count of named values: the forms below (whole-vector drag, the centre
-    // by reference, i per loop, sq) give the right count together, none of them alone.
     // The original reads W3_kGravity (0x4e1c24) here, not the shared literal; with the name 25 bytes differ (order of the loads).
     float weight = b->mass * 9.81f;
     Vec3 gravity(0.0f, -weight, 0.0f);
-    float rate = this->invDt; // fakematch: temp copies give the fld/fstp stores
-    // Without the copy one commuted add stays (gravity * 0.5f, 6 bytes): an inline setter with both values, `b->force += f` in W5_AddForceAt and `downForce = b->Up()`.
-    g_physicsStep = this->dt;
-    g_physicsRate = rate;
+    SetPhysicsStep(this->dt, this->invDt);
     this->savedOrientation.v[0] = b->orientation.v[0];
     this->savedOrientation.v[1] = b->orientation.v[1];
     this->savedOrientation.v[2] = b->orientation.v[2];
     this->savedOrientation.v[3] = b->orientation.v[3];
     this->savedMatrix = b->local;
-    W5_Copy(&this->savedPosition.x, b->position);
+    this->savedPosition = b->position;
     b->dt = dt;
-    // fakematch: 2026-12-25 (iteration 363, untagged until now): the reference is read once; `b->force += gravity` gives 1974 bytes instead of 2002.
-    Vec3& force = b->force;
-    force += gravity;
+    b->force += gravity;
     {
         int n = 0;
         for (int i = 0; i < 4; i++) {
-            if (this->wheel[i].active == 0) {
+            if (!this->wheel[i].active)
                 n++;
-            }
         }
+        // No wheel on the ground: 1.5 times the gravity.
         if (n == 4) {
             b->force += gravity * 0.5f;
         }
     }
     Vec3 vel(b->vel);
-    float speed2 = W5_LengthSq(vel);
-    float e;
-    {
-        // fakematch: 2026-12-25 (iteration 361, untagged until now): the four locals are for the bytes only; the sum written directly gives 1960 bytes instead of 2002.
-        float q0 = this->wheel[0].groundClearance, q1 = this->wheel[1].groundClearance, q2 = this->wheel[2].groundClearance, q3 = this->wheel[3].groundClearance;
-        float s = (q3 + q2 + q1 + q0) * 0.625f;
-        float sq = s * s;
-        // fakematch: 2026-12-25 (iteration 361, untagged until now): a double only for the bytes; `e = (float)exp(..)` gives 1974 bytes instead of 2002.
-        double ex = exp(sq * sq * -3.0f);
-        e = (float)ex;
-    }
+    float speed2 = vel.SquaredLength();
+    // The downforce falls with the ground clearance: exp(-3 * s^4), s = 2.5 times the mean of the four wheels.
+    float s = (wheel[0].GroundClearance() + wheel[1].GroundClearance() + wheel[2].GroundClearance() + wheel[3].GroundClearance()) * 0.625f;
+    s *= s;
+    float e = expf(s * s * -3.0f);
     Vec3 wp;
-    {
-        const float* matrix = b->local.m;
-        const float* trans = &b->position.x;
-        const float* point = (const float*)&this->downForceCenter;
-        float* result = (float*)&wp;
-        W6_XFORM_ADD();
-    }
+    X87XformT(&wp.x, &this->downForceCenter.x, b->local.m, &b->position.x);
     Vec3 downForce;
-    W5_Set(downForce, &b->local.m[4]);
+    downForce = b->Up();
     downForce *= -(e * this->downForceConst * speed2);
-    W5_AddForceAt(b, downForce, wp);
+    AddForceAt(b, downForce, wp);
     if (speed2 > 1.0f) {
         Vec3 wp2;
-        float inv;
-        // fakematch: 2026-12-25 (iteration 361, untagged until now): the assignment inside the product keeps inv on the x87 stack; in a statement of its own 7 bytes differ.
-        vel.x *= (inv = 1.0f / (float)sqrt(W5_LengthSqN(vel)));
-        vel.y = vel.y * inv;
-        vel.z = vel.z * inv;
-        float dragForce;
-        {
-            float d0 = W5_Dot(vel, &b->local.m[0]);
-            float d1 = W5_Dot(vel, &b->local.m[4]);
-            float d2 = W5_Dot(vel, &b->local.m[8]);
-            float sc = this->damageBody * 0.4f + 1.0f;
-            float factor = (d2 * this->aero.z * d2 + d1 * this->aero.y * d1 + d0 * this->aero.x * d0) * sc;
-            dragForce = factor * speed2;
-        }
-        {
-            const float* matrix = b->local.m;
-            const float* trans = &b->position.x;
-            const float* point = (const float*)&this->aeroDragLoc;
-            float* result = (float*)&wp2;
-            W6_XFORM_ADD();
-        }
-        W5_AddForceAt(b, vel * -(dragForce + 0.0f), wp2); // fakematch: flips fchs/push order and the torque add
+        vel *= 1.0f / vel.Length();
+        float d0 = vel.Dot(b->local.Row(0));
+        float d1 = vel.Dot(b->local.Row(1));
+        float d2 = vel.Dot(b->local.Row(2));
+        float sc = this->damageBody * 0.4f + 1.0f;
+        float factor = (d2 * this->aero.z * d2 + d1 * this->aero.y * d1 + d0 * this->aero.x * d0) * sc;
+        float dragForce = factor * speed2;
+        X87XformT(&wp2.x, &this->aeroDragLoc.x, b->local.m, &b->position.x);
+        AddForceAt(b, vel * -dragForce, wp2);
     }
     ApplySuspensionForces();
     b->Integrate();
@@ -862,10 +531,9 @@ void Car::PhysicsStep(float dt)
         b->UpdateDerived();
         b->IntegrateRotation();
         b->Damp(this->linearDamping, this->angularDamping);
+        // First step with contact: back by a further 5 per cent of the step's movement.
         if (wasClear) {
-            delta.x *= 0.05f;
-            delta.y *= 0.05f;
-            delta.z *= 0.05f;
+            delta *= 0.05f;
             b->position += delta;
             Vec3 centre = b->centre; // the centre of mass moves with the body (copied out and back, as the original)
             centre.x += delta.x;
@@ -925,13 +593,8 @@ void Car::ApplySuspensionForces()
             if (*(unsigned int*)&f & 0x80000000) {
                 f = 0.0f;
             }
-            const float* point = &w->local.Row(1).x; // stored before dead's EH state (row 1 of SceneNode::local)
             Vec3 dead;
-            {
-                const float* matrix = body->local.m;
-                float* result = (float*)&dead;
-                W6_XFORM();
-            }
+            X87Rotate(&dead.x, &w->local.Row(1).x, body->local.m);
             Vec3 force = body->local.Row(1) * f;
             Vec3 world;
             { // own operand locals (the original re-stores matrix in a new slot)
@@ -939,7 +602,7 @@ void Car::ApplySuspensionForces()
                 const float* matrix = body->local.m;
                 const float* point = &s->anchor.x;
                 float* result = (float*)&world;
-                W6_XFORM_ADD();
+                X87XformT(result, point, matrix, trans);
             }
             {
                 Vec3 arm; // declared before the force add, in its own block (frame slot below dead)
@@ -971,10 +634,10 @@ static inline void W7_ScaleNegated(Vec3& d, const float& length)
 // Wheel contact of the four wheels: spring travel and force, the surface under each wheel, its friction and tyre parameters.
 // Exact. (1) Base registers: the loop pass merges the field addresses of one object into the one with the most uses;
 // an address reached through a reference or a sub-object is made one round later and visited first. `rate` as a
-// reference makes spring.vel the base (+0x28), the copy constructor of `local` makes wheel.vec124.z the base (+0x12c);
-// vec124.y must keep fewer uses than z collects, so t2 and compress read it directly. (2) Scheduler: accesses through
+// reference makes spring.vel the base (+0x28), the copy constructor of `local` makes wheel.suspensionTop.z the base (+0x12c);
+// suspensionTop.y must keep fewer uses than z collects, so t2 and spring.length read it directly. (2) Scheduler: accesses through
 // references with equal offsets inside their object get alias edges. top / active hold the store of active below the
-// load of vec124.y; rate / height / active hold the stores of compress and vel above position.y and the load of active.
+// load of suspensionTop.y; rate / height / active hold the stores of spring.length and vel above position.y and the load of active.
 // (3) `add ecx,0x5a` has priority 27; the store of normal.y had 25 and needs two more edges: the 8-byte copy into
 // `params` through a reference overlaps it twice.
 // History: analysis/history/car_physics.md
@@ -1001,14 +664,14 @@ void Car::UpdateWheelContact()
         const float* matrix = body->local.m;
         const float* point = (const float*)&local;
         float* result = (float*)&world;
-        W6_XFORM_ROW();
+        X87Xform(result, point, matrix);
         Vec3 dir = body->Up();
         W7_ScaleNegated(dir, t);
         world += body->position;
         float hFrac = nearbyQuery.Cast(radius, &world, &dir, 0, 0);
         float dist = hFrac * t;
         // comp and the rideTop test use the x87 product hFrac * t, not the stored dist (the original's operands)
-        float comp = W6_Depth(body) + (hFrac * t + radius - local.y);
+        float comp = Depth(body) + (hFrac * t + radius - local.y);
         if (comp < 0.0f) {
             comp = 0.0f;
         }
@@ -1068,17 +731,18 @@ void Car::UpdateWheelContact()
         rate = vel;
         height = t2;
         if (active) {
-            world -= body->local.Row(1) * dist; // original's vector class is ScenePoint (0x40b0c0)
+            world -= body->local.Row(1) * dist;
             // Failure first, `int tyre` before the normal copy and the range through a pointer: the shape of the exact
             // sibling Car::SetState (0x4658a0).
             if (!nearbyQuery.ContactList(radius + 0.01f, &world, &hitNormal[i], &contactPoint[i], &contactNormal[i], &wheelSurface[i])) {
                 active = 0;
+                DEBUG_LOG("false contact");
             } else {
                 Stage* st = this->stage;
                 int tyre = st->scene.dynamics[wheelSurface[i]];
-                w->normal = hitNormal[i]; // ScenePoint copy: the Vec3 assignment builds 1135 bytes / 277 differing
+                w->normal = hitNormal[i];
                 *(void**)&w->surface = &tyreSurface[tyre];
-                w->roughness = W6_PassFloat(st->roughness[wheelSurface[i]]);
+                w->roughness = st->Roughness(wheelSurface[i]);
                 const Vec2* range = &st->forceRange[wheelSurface[i]];
                 // fakematch: 2026-12-23 (iteration 328): `range` and `params` are used once; see the note above the function.
                 Vec3& params = w->params;
@@ -1089,7 +753,8 @@ void Car::UpdateWheelContact()
 }
 
 // FUNCTION: RALLYTROPHY 0x45cb80
-// original: FUN_0045cb80 (brake torque per wheel from input, bias and brake damage)
+// Brake torque of each wheel from the input, the balance and the brake damage (at most -70 %). The handbrake acts on the rear wheels
+// and does not feel the damage.
 void Car::SetupBrakes()
 {
     float b = this->brake * this->brakeTorque * 0.5f;
@@ -1102,16 +767,9 @@ void Car::SetupBrakes()
     this->wheel[3].brakingTorque = (1.0f - this->wheel[3].brakeDamage * 0.7f) * r + h;
 }
 
-// original: FUN_0045cc30 (Car::Reset / PlaceOnTrack: clear the per-race state, place the car at `start` with the
-// orientation `world`, drop it onto the terrain and settle the suspension with 100 physics steps)
-// The vector-clear helper of the preamble: ctor-free stores into the Vec3 members (the inline-helper lever; plain
-// `v.x = v.y = v.z = 0` on a Vec3 member schedules its stores differently from the original's float[3]).
-static inline void W7_Zero(Vec3& v)
-{
-    v.x = v.y = v.z = 0;
-}
-
 // FUNCTION: RALLYTROPHY 0x45cc30
+// Puts the car on the track: clears the per-race state, places the car at `start` (plus 1 m along the up axis) with the orientation `world`,
+// lowers it to the ground (a level car is also tilted along the slope) and settles the suspension with 100 physics steps of 0.01 s.
 // What makes it match: W7_ScaleNegated for `dir` in all three casts; the right / fwd axes stored through the body before
 // the operand pointers of the cross product; `wp` declared first in the settle loop; the translation row cleared as a
 // Vec3 before pos is assigned; the query's box corners copied whole by SetBox (Vec3 members).
@@ -1145,7 +803,7 @@ void Car::PlaceAt(const Vec3& start, const SceneTransform& world)
     paceNoteRingHead = 0;
     for (i = 0; i < 16; i++)
         paceNoteRing[i] = 0;
-    W7_Zero(frameAcceleration);
+    frameAcceleration.Clear();
     bodyContact = 0;
     bodyHits = 0;
     skipInput = 0;
@@ -1158,17 +816,17 @@ void Car::PlaceAt(const Vec3& start, const SceneTransform& world)
     drivetrain.ResetState();
     trunkSpring.Reset();
     hoodSpring.Reset();
-    W7_Zero(smoothAcceleration);
-    W7_Zero(smoothRearAcceleration);
-    W7_Zero(smoothFrontAcceleration);
-    W7_Zero(smoothDriverAcceleration);
-    W7_Zero(smoothCoDriverAcceleration);
+    smoothAcceleration.Clear();
+    smoothRearAcceleration.Clear();
+    smoothFrontAcceleration.Clear();
+    smoothDriverAcceleration.Clear();
+    smoothCoDriverAcceleration.Clear();
     contactTimer = 0.02f;
     effectsTimer = 0.02f;
     tracksTimer = 0.02f;
-    W7_Zero(driverSway);
+    driverSway.Clear();
     steeringNoise = 0;
-    W7_Zero(cockpitCameraSway);
+    cockpitCameraSway.Clear();
     for (i = 0; i < 8; i++)
         steerHist[i] = 0;
     steerIndex = steerCount = 0;
@@ -1209,12 +867,7 @@ void Car::PlaceAt(const Vec3& start, const SceneTransform& world)
         BYTE hit[4];
         for (i = 0; i < 4; i++) {
             Vec3 wp;
-            {
-                const float* point = &wheel[i].suspensionTop.x;
-                const float* matrix = (const float*)&body->local.m[0];
-                float* result = (float*)&wp;
-                W7_TRANSFORM();
-            }
+            X87Xform(&wp.x, &wheel[i].suspensionTop.x, &body->local.m[0]);
             wp += body->position;
             Vec3 dir(body->Up());
             W7_ScaleNegated(dir, W7_kRay);
@@ -1265,12 +918,9 @@ void Car::PlaceAt(const Vec3& start, const SceneTransform& world)
             body->local.m[1] = 0;
             body->local.m[2] = 0;
             body->local.m[10] = wheel[0].position.z - wheel[2].position.z;
-            float* a = &body->local.m[8];
-            const float* b = &body->local.m[0];
-            W7_Normalize(a);
-            float* dst = &body->local.m[4];
-            W7_CROSS();
-            W7_Normalize(&body->local.m[4]);
+            body->local.Row(2).Normalize();
+            X87Cross(&body->local.m[4], &body->local.m[8], &body->local.m[0]);
+            body->local.Row(1).Normalize();
         }
     }
 
@@ -1278,12 +928,7 @@ void Car::PlaceAt(const Vec3& start, const SceneTransform& world)
     float off = 0.0f;
     for (i = 0; i < 4; i++) {
         Vec3 wp;
-        {
-            const float* point = &wheel[i].suspensionTop.x;
-            const float* matrix = (const float*)&body->local.m[0];
-            float* result = (float*)&wp;
-            W7_TRANSFORM();
-        }
+        X87Xform(&wp.x, &wheel[i].suspensionTop.x, &body->local.m[0]);
         wp += body->position;
         Vec3 dir(body->Up());
         W7_ScaleNegated(dir, W7_kRay);
@@ -1311,15 +956,14 @@ void Car::PlaceAt(const Vec3& start, const SceneTransform& world)
             const float* point = (const float*)&qp;
             const float* matrix = (const float*)&this->body->Right();
             float* result = (float*)&wp;
-            W7_TRANSFORM();
+            X87Xform(result, point, matrix);
         }
         wp += this->body->position;
         Vec3 dir(this->body->Up());
         W7_ScaleNegated(dir, len);
         float r = q->Cast(rr, &wp, &dir, 0, 0);
         float dist = r * len;
-        float base = this->body->depth;
-        float c = base + (dist + rr - qp.y);
+        float c = Depth(this->body) + (dist + rr - qp.y);
         if (c < 0.0f)
             c = 0.0f;
         w->groundClearance = c;
@@ -1358,7 +1002,7 @@ void Car::PlaceAt(const Vec3& start, const SceneTransform& world)
                 const float* matrix = (const float*)&this->body->Right();
                 const float* point = (const float*)&u;
                 float* result = (float*)&wp;
-                W7_TRANSFORM_ADD();
+                X87XformT(result, point, matrix, trans);
             }
             if (!q->ContactList(rr + 0.01f, &wp, &hitNormal[i], &contactPoint[i], &contactNormal[i], &wheelSurface[i])) {
                 w->active = 0;
@@ -1366,7 +1010,7 @@ void Car::PlaceAt(const Vec3& start, const SceneTransform& world)
                 int s = this->stage->scene.dynamics[wheelSurface[i]];
                 w->normal = hitNormal[i];
                 w->surface = (WheelTyreSurface*)&tyreSurface[s];
-                w->roughness = W7_PassFloat(this->stage->roughness[wheelSurface[i]]);
+                w->roughness = this->stage->Roughness(wheelSurface[i]);
                 const Vec2* pr = &this->stage->forceRange[wheelSurface[i]];
                 w->params.x = pr->x;
                 w->params.y = pr->y;
@@ -1389,6 +1033,7 @@ void Car::PlaceAt(const Vec3& start, const SceneTransform& world)
 }
 
 // FUNCTION: RALLYTROPHY 0x45da60
+// The brake input 0..1; full brake while skipInput is set.
 void Car::SetBrake(float a)
 {
     this->brake = this->skipInput ? 1.0f : a;

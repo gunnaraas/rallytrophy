@@ -276,3 +276,23 @@ Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the 
     G1_Set(smoothLook, look - *pos);
     G1_Set(smoothEye, eye - *pos);
 ```
+
+## 2026-12-28 (fakematch tags replaced)
+
+UpdatePose 0x456b10: whole-vector statements for the field copies (eye, position, the box centre, `c = d; c *= 0.5f`, e, rows.Row(1), worldUp and f as Vec3), `n *= 1.0f / n.Length()`
+instead of G2_NormLen, `local.Row(0) *= 1.0f / local.Row(0).Length()` in view 6; G2_UnitDir takes the length into a local instead of an assignment inside the product (tag gone).
+Several of these are exact only together (single ones 2 bytes off). Left: G2_NormalizeZXY (112 bytes), d and previousPosition by field (6 and 25 bytes),
+GetInCarLookAt / SetPoint in the constructor.
+
+## 2026-12-28 (second pass, nothing replaced)
+
+Constructor 0x456490: `g_inCarCameraLookAt = Vec3(...)`, a local copy, Clear() and two fields, operator[]: 105 to 111 lines.
+
+## 2026-12-28 (third pass)
+
+Constructor 0x456490: `buffer.Reserve(0x400); g_inCarCameraLookAt.Set(0.0f, -0.1f, 10.0f);` instead of `buffer.hits.reserve` with the helpers GetInCarLookAt and SetPoint (one tag gone). Cause:
+reserve is expanded one inline level down, through TriCollector::Reserve, which Car::Car uses too.
+UpdatePose 0x456b10: `previous = local` instead of a memcpy; the unused helpers G2_Normalize and G2_NormLen are gone. G2_NormalizeZXY stays: with MatrixRow::Normalize or
+Vec3::Normalize on the row 9 lines differ, all from the one sum (ours x, y, z, the original z, x, y). With `previousPosition = position`, `d -= p0` and Normalize together the order of
+d's length and one load in the chase block change too; both are ties of the symbol numbers (right with 4 to 7 more symbols at the head of the function), the row's sum is not
+(1 to 31 more symbols, 1 to 15 more shared-expression temporaries: never right).

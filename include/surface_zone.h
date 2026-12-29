@@ -6,7 +6,7 @@
 
 struct PaceNote {
     signed char sound[4];              // 0x00: speech ids, -1 = none
-    int done[4];                       // 0x04: the id has been queued (0 = still to flush)
+    int done[4];                       // 0x04: 0 when the id is queued, 1 when its sample starts; then Car::UpdateSurfaceSound shows the picture and clears it
     Vec3 position;                     // 0x14
     Vec3 direction;                    // 0x20
     PaceNote() {}

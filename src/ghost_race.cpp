@@ -20,6 +20,7 @@
 #include "game_options.h"
 #include <stdlib.h>
 #include <string.h>
+#include "debug_log.h"
 
 int CompareSplits(const void* a, const void* b); // 0x48fcf0
 extern int g_ghostCompareSplitColumn;  // 0x5654e8
@@ -102,6 +103,7 @@ void GhostRace::Update(int dt)
 }
 
 // FUNCTION: RALLYTROPHY 0x48f8d0
+// Puts the player and the ghost on the start line, 3 s before the start. mode 0 is a new race: the ghost is loaded anew and the times are cleared.
 void GhostRace::PlaceAtStart(int mode)  // 0x10
 {
     m_splitsShown = 0;
@@ -137,6 +139,7 @@ void GhostRace::PlaceAtStart(int mode)  // 0x10
     m_localRank = -1;
 }
 // FUNCTION: RALLYTROPHY 0x48f9e0
+// Sets the clock to 3 s before the start and starts recording (mode 0) or playing back (else) from the beginning.
 void GhostRace::Reset(int mode)
 {
     int state = (mode != 0) + 1;
@@ -157,6 +160,7 @@ void GhostRace::Reset(int mode)
 }
 
 // FUNCTION: RALLYTROPHY 0x48fa60
+// Works out the times of the computer players that do not drive on the stage.
 void GhostRace::SimulateStageTimes()  // 0x20
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
@@ -191,10 +195,11 @@ void GhostRace::Draw()
 }
 
 // FUNCTION: RALLYTROPHY 0x48fb10
-// The rank search is driven by rank itself (`rank - 1 < count`, `DAT_00565494[rank - 1]`): the zero-based index is then
+// The rank search is driven by rank itself (`rank - 1 < count`, `g_sortedPlayers[rank - 1]`): the zero-based index is then
 // a derived induction variable, set up after the count test and stepped after the pointer, as in the original.
 // Rebuilds the standings when the local player passes a split: the leader
-// and the players around the local one, with their time differences.
+// and the players around the local one, with their time differences. splitTime is the time to compare with: of the leader, or of the second if the
+// local player leads. In a time trial it is that of the record, and there are no standings.
 void GhostRace::UpdateStandings()
 {
     int split = m_localPlayer->splitsPassed;
@@ -257,7 +262,7 @@ void GhostRace::UpdateStandings()
 }
 
 // FUNCTION: RALLYTROPHY 0x48fcf0
-// qsort comparator: by the split time selected by DAT_005654e8.
+// qsort comparator: by the time at split g_ghostCompareSplitColumn + 1.
 int CompareSplits(const void* a, const void* b)
 {
     Player* left = *(Player**)a;
@@ -272,30 +277,34 @@ int CompareSplits(const void* a, const void* b)
 }
 
 // FUNCTION: RALLYTROPHY 0x48fd30
+// Stores the cars of the human and other driving players in snapshot slot a; b = also those of inactive players.
 void GhostRace::SaveSnapshots(int a, int b)  // 0x28
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Player* player = m_players[i];
         Car* car = player->car;
         if (car && player->kind != 3 && (b || player->active)) {
+            DEBUG_LOG("host:save snapshot for car[%i]", i);
             car->SaveSnapshot(a);
         }
     }
 }
 
 // FUNCTION: RALLYTROPHY 0x48fd90
+// Takes the cars back to snapshot slot a, for the same players.
 void GhostRace::RestoreSnapshots(int a, int b)  // 0x2c
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Player* player = m_players[i];
         Car* car = player->car;
         if (car && player->kind != 3 && (b || player->active)) {
+            DEBUG_LOG("host:load snapshot for car[%i]", i);
             car->RestoreSnapshot(a);
         }
     }
 }
 
-// File-scope static DAT_005654f0 (original: 0x48f670-0x48f6b0): wrapper (_$E), initialiser,
+// File-scope static g_unusedScreenPos (original: 0x48f670-0x48f6b0): wrapper (_$E), initialiser,
 // atexit registration and the empty destructor thunk.
 
 // FUNCTION: RALLYTROPHY 0x48f670

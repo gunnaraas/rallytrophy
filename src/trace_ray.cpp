@@ -5,7 +5,10 @@
 #include <math.h>
 #include <string.h>
 
-#include "frustum_x87.h"
+#include "x87_xform.h"
+#include "float_to_int.h"
+#include "float_bits.h"
+#include "dot_product.h"
 
 // One class with an empty constructor and destructor, for the global and the locals.
 struct SegmentInfo {
@@ -19,12 +22,9 @@ struct SegmentInfo {
     Vec3 dir;                          // 0x24: diff at unit length
     float dist;                        // 0x30
     float len;                         // 0x34
-    void Update();                                  // original: FUN_004bb170
+    void Update();
 };
 // The constructor and destructor of the global at 0x581de8 are the linker's folded empty functions 0x490ad0 and 0x402c90.
-
-// The dot product, summed from z down.
-static inline float DotZYX(const Vec3& a, const Vec3& b) { return a.z * b.z + a.y * b.y + a.x * b.x; }
 
 // FUNCTION: RALLYTROPHY 0x4bb170
 // Segment b-a, its length and unit direction, and the plane distance of a along it.
@@ -54,27 +54,17 @@ static SegmentInfo g_segment;  // 0x581de8
 // FUNCTION: RALLYTROPHY 0x4bb240
 // SYMBOL: _$E16
 
-// Sky ray tracing (cdecl), 0x4bb260-0x4bbdef (bb3a0 lives elsewhere). Map: analysis/range-4b7a40.md.
+// Ray tracing against the triangles of the scene (0x4bb260-0x4bbdef); Sky uses it for the sight of the sun. Map: analysis/range-4b7a40.md.
 #include "race.h"
-#include "light.h"
 #include "trace_ray.h"
-#include "draw_globals.h"
 #include "trace_node_sweep.h"
 #include "triangle_math.h"
 
 extern const float g_floatZero;  // 0x4e134c
 
-static inline int RoundF(float v)
-{
-    int r;
-    __asm { fld v }
-    __asm { fistp r }
-    return r;
-}
-
 // FUNCTION: RALLYTROPHY 0x4bb260
-// Traces the segment from -> to against every flagged node of the scene tree (depth-first over firstChild/next);
-// returns the nearest hit fraction left in DAT_00581e20, or 1.0 as soon as a node reports no closer hit.
+// How much of the segment from -> to is covered by the scene (0 free, 1.0 blocked). Goes through every node of type 1 with a bounding sphere
+// (depth-first over firstChild/next); TraceNodeSweep adds the coverage of each triangle hit to g_traceCoverage.
 float TraceRay(DrawContext* world, const Vec3* from, const Vec3* to)
 {
     g_segment.start = *from;
@@ -114,12 +104,11 @@ float TraceRay(DrawContext* world, const Vec3* from, const Vec3* to)
     return g_traceCoverage;
 }
 
-// FloatBits as in the collision units: the original compares the bits.
-static inline int FloatBits(const float& f) { return *(const int*)&f; }
 // The local SegmentInfo has an empty constructor and destructor (state 0 at the lowest frame slot, 0x38 bytes).
 extern const float g_floatZero;  // 0x4e134c
 // FUNCTION: RALLYTROPHY 0x4bb3a0
-// Sweeps a segment against the triangles of a model and its children; returns the nearest hit as a fraction of the segment.
+// Tests g_segment against the triangles of one model. g_traceMode 0: returns the nearest hit as a fraction of the segment; 1: the same without
+// the transparent texels; 2 (the only one used): adds the coverage of every hit to g_traceCoverage. Returns 0 once that reaches 1, 1.0 without a hit.
 // What makes it match: count (own loop counter) takes ecx and the
 // list's data eax; material's web takes edx, which splits the index web early (edi). With twoSided computed before the record is read, the records' begin is left ebx only.
 // Then only s[k] * normal[k] ties were left: the inlined parameters' numbers mod 8 (start 0, record 1) and the record pointers' numbers 0 mod 4. The segment's named
@@ -141,8 +130,8 @@ float __cdecl TraceNodeSweep(ModelObject* n)
             m.m[12] = -DotZYX(w.Row(0), w.translation());
             m.m[13] = -DotZYX(w.Row(1), w.translation());
             m.m[14] = -DotZYX(w.Row(2), w.translation());
-            Xform(&loc.start.x, &g_segment.start.x, m.m);
-            Xform(&loc.end.x, &g_segment.end.x, m.m);
+            X87Xform(&loc.start.x, &g_segment.start.x, m.m);
+            X87Xform(&loc.end.x, &g_segment.end.x, m.m);
             loc.Update();
             seg = &loc;
         }
@@ -171,40 +160,39 @@ float __cdecl TraceNodeSweep(ModelObject* n)
                             continue;
                         float r = rec->circle.radius;
                         const Vec3& center = rec->circle.center;
-                        // fakematch: 2026-12-25 (iteration 363, untagged until now): the reference sd; with seg->dir at the two reads 10 bytes differ.
-                        const Vec3& sd = seg->dir; d = DotZYX(sd, center); d = d - seg->dist;
+                        // fakematch: 2026-12-28: only the argument order, dir first (the three other plane distances have the point first): with center first 4 bytes differ.
+                        d = DotZYX(seg->dir, center); d = d - seg->dist;
                         if (!(-r <= d && d <= r + seg->len))
                             continue;
                         Vec3 w = start;
-                        w += d * sd;
+                        w += d * seg->dir;
                         Vec3 ef(w);
                         ef -= center;
                         float t;
-                        float den;
                         float t2;
                         if (!(ef.y * ef.y + (ef.z * ef.z + ef.x * ef.x) <= r * r
                             && (t = DotZYX(start, rec->normal) - rec->offset,
                                 t2 = DotZYX(seg->end, rec->normal) - rec->offset,
                                 t2 * t <= 0.0f)))
                             continue;
-                        den = DotZYX(seg->diff, rec->normal);
+                        float den = DotZYX(seg->diff, rec->normal);
                         if (!((double)0.0001f <= (float)fabs(den)))
                             continue;
-                        t = -(t / den);
-                        if (!(t >= 0.0f && t <= 1.0f))
+                        float f = -(t / den);
+                        if (!(f >= 0.0f && f <= 1.0f))
                             continue;
                         Vec3 hit = start;
-                        hit += t * seg->diff;
+                        hit += f * seg->diff;
                         if (!PointInTriangle(&hit, &rec->normal, &verts[tri[0]].position, &verts[tri[1]].position, &verts[tri[2]].position))
                             continue;
                         switch (g_traceMode) {
                         case 0:
-                            if (t < best)
-                                best = t;
+                            if (f < best)
+                                best = f;
                             break;
                         case 1:
-                            if (t < best && SkySampleBit(model, tri, verts, &hit))
-                                best = t;
+                            if (f < best && SkySampleBit(model, tri, verts, &hit))
+                                best = f;
                             break;
                         case 2:
                             g_traceCoverage = SkySampleBilinear(model, tri, verts, &hit) + g_traceCoverage;
@@ -222,7 +210,7 @@ float __cdecl TraceNodeSweep(ModelObject* n)
 }
 
 // FUNCTION: RALLYTROPHY 0x4bba10
-// Nearest-texel lookup in the 1-bit shade map under the point (barycentric weights of the triangle).
+// Nearest-texel lookup in the 1-bit alpha image of the texture (Texture::alphaImage) under the point (barycentric weights of the triangle).
 int SkySampleBit(Sprite* t, const unsigned short* tri, SceneVertex* verts, const Vec3* point)
 {
     VidImage* m;
@@ -238,14 +226,14 @@ int SkySampleBit(Sprite* t, const unsigned short* tri, SceneVertex* verts, const
     BarycentricWeights(&a.position, &b.position, &c.position, point, &w);
     float fu = (w.x * a.u + w.y * b.u + w.z * c.u) * m->width;
     float fv = (w.x * a.v + w.y * b.v + w.z * c.v) * m->height;
-    int u = (m->width - 1) & RoundF(fu);
-    int v = (m->height - 1) & RoundF(fv);
+    int u = (m->width - 1) & FloatToInt(fu);
+    int v = (m->height - 1) & FloatToInt(fv);
     return (m->data[v * m->pitch + (u >> 3)] & (1 << (u & 7))) != 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x4bbb30
-// Bilinear filter of the 1-bit shade map: the four corner texels weight (1-fx)(1-fy), fx(1-fy), (1-fx)fy, fx*fy.
-// Why it matches: the tests read m->bits directly; with the p0/p1/b0/b1 locals VC6 held pitch in a register, spilled r0 and gave r1 eax.
+// Bilinear filter of the 1-bit alpha image: the four corner texels weight (1-fx)(1-fy), fx(1-fy), (1-fx)fy, fx*fy. 1.0 without such an image.
+// Why it matches: the tests read m->data directly; with the p0/p1/b0/b1 locals VC6 held pitch in a register, spilled r0 and gave r1 eax.
 // History: analysis/history/unk_4bb260.md
 float SkySampleBilinear(Sprite* t, const unsigned short* tri, SceneVertex* verts, const Vec3* point)
 {
@@ -281,8 +269,8 @@ float SkySampleBilinear(Sprite* t, const unsigned short* tri, SceneVertex* verts
                     fv = lim;
             }
         }
-        unsigned iu = ((m->width * 0x10000 - 1U) | 0xffff) & RoundF(65536.0f * fu);
-        unsigned iv = ((m->height * 0x10000 - 1U) | 0xffff) & RoundF(65536.0f * fv);
+        unsigned iu = ((m->width * 0x10000 - 1U) | 0xffff) & FloatToInt(65536.0f * fu);
+        unsigned iv = ((m->height * 0x10000 - 1U) | 0xffff) & FloatToInt(65536.0f * fv);
         unsigned col0 = iu >> 16;
         unsigned u1 = (m->width - 1U) & (col0 + 1);
         unsigned row0 = iv >> 16;
@@ -304,10 +292,7 @@ float SkySampleBilinear(Sprite* t, const unsigned short* tri, SceneVertex* verts
     }
 }
 
-// 0x4bb3a0: sweep a segment-vs-sphere test over a scene node's model triangles.
 #include <string>
-#include "triangle_projection.h"
-#include "trace_node_sweep.h"
 
 // Behind its use: visible before it, VC6 takes the value. In the original this is the 0.0f literal all files share, so `return 0.0f;`; with it the 15
 // bytes of one dot product stand in another order (a tie), so the named constant stays: 4 bytes too many in .rdata.

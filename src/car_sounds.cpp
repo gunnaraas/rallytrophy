@@ -2,7 +2,6 @@
 #include "stage.h"             // Stage
 #include "car.h"
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "drivetrain.h"
 #include "car_sounds.h"
@@ -10,6 +9,8 @@
 #include <math.h>
 #include <stdlib.h>
 #include <stddef.h>
+#include "debug_log.h"
+#include "x87_xform.h"
 
 // The body velocity with the second speed sound's length: (y*y + z*z) + x*x.
 // LEAD (2026-12-25, iteration 355): Vec3::Length() here is 6 of 4039 bytes off in Car::UpdateSounds (the order of the sum).
@@ -64,7 +65,6 @@ static inline void SetSoundRange(SoundRange& range, const Vec3& value)
 
 // Gives sound slot k its 3D parameters: the sample, silent, looping, nearly flat range. The slot is
 // addressed by index: through a slot pointer VC6 sinks the flag stores below the SetRange pushes.
-// Gives a sound slot its 3D parameters: the sample, silent, looping, nearly flat range.
 // fakematch: 2026-12-24 (iteration 341): the sources go in as a view of the Car plus an index. With a SoundSource reference as the parameter the
 // is3D / loop stores sink below the SetRange pushes (InitSounds 2289 of 2361 bytes, 503 differ; pointer to the first element: 491 differ).
 static inline void InitSlot(Car* car, int k, Sample* sample, unsigned priority)
@@ -92,9 +92,11 @@ static inline void InitCrash(Car* car, int k, unsigned priority)
 // VC6 interleave the is3D/loop byte stores with the SetRange argument pushes as the original does (a constant
 // element address or a pointer local sinks them below the pushes).
 // History: analysis/history/car_sounds.md
+// Reads Sounds.ini in the directory of the car and loads the engine, exhaust and crash samples.
 void Car::InitSounds(const std::string& dir)
 {
     int i;
+    DEBUG_LOG("audioinit");
     for (i = 0; i < 4; i++) {
         engineLayer[i].sample = 0;
         engineLayer[i].source.loop = engineLayer[i].source.is3D = true;
@@ -128,8 +130,8 @@ void Car::InitSounds(const std::string& dir)
         exhaustLayer[2].source.SetSample(exhaustLayer[2].sample = g_soundSystem->LoadSample(name.c_str()));
         name = dir + config.GetString("ExhaustSound3");
         exhaustLayer[3].source.SetSample(exhaustLayer[3].sample = g_soundSystem->LoadSample(name.c_str()));
-        SetVector(engineLoc, config.GetVector3("EngineLoc"));
-        SetVector(exhaustLoc, config.GetVector3("ExhaustLoc"));
+        engineLoc = config.GetVector3("EngineLoc");
+        exhaustLoc = config.GetVector3("ExhaustLoc");
         SetSoundRange(engineLayer[1].range, config.GetVector3("EngineSound1Range"));
         SetSoundRange(engineLayer[2].range, config.GetVector3("EngineSound2Range"));
         SetSoundRange(engineLayer[3].range, config.GetVector3("EngineSound3Range"));
@@ -173,6 +175,7 @@ void Car::InitSounds(const std::string& dir)
 // FUNCTION: RALLYTROPHY 0x466fe0
 void Car::ReleaseSounds()
 {
+    DEBUG_LOG("audiodeinit");
     StopSounds();
     if (g_soundSystem) {
         int i;
@@ -193,6 +196,7 @@ void Car::ReleaseSounds()
 }
 
 // FUNCTION: RALLYTROPHY 0x4670c0
+// Adds the sound sources of the car to the sound system and starts the loops silent; surfaces and crashes only for a local player.
 void Car::StartSounds()
 {
     int i;
@@ -200,14 +204,19 @@ void Car::StartSounds()
     for (i = 0; i < 8; i++) {
         speechQueue[i].id = 0;
     }
+    DEBUG_LOG("audiostart");
     for (i = 1; i <= 3; i++) {
+        DEBUG_LOG("set volumes");
         engineLayer[i].source.SetVolume(0);
         exhaustLayer[i].source.SetVolume(0);
+        DEBUG_LOG("add engine sounds");
         g_soundSystem->AddSource(&engineLayer[i].source);
         g_soundSystem->AddSource(&exhaustLayer[i].source);
+        DEBUG_LOG("play");
         engineLayer[i].source.Play();
         exhaustLayer[i].source.Play();
     }
+    DEBUG_LOG("dummy samples");
     Sample* idle = engineLayer[1].sample;
     slotSound0.SetSample(idle);
     slotSound2.SetSample(idle);
@@ -220,6 +229,7 @@ void Car::StartSounds()
     slotSurface4 = 0;
     slotSurface1 = 0;
     if (player->local) {
+        DEBUG_LOG("add surface sounds");
         g_soundSystem->AddSource(&slotSound0);
         g_soundSystem->AddSource(&slotSound2);
         g_soundSystem->AddSource(&slotSound3);
@@ -228,6 +238,7 @@ void Car::StartSounds()
         g_soundSystem->AddSource(&windowSmashSound);
         g_soundSystem->AddSource(&impactSound);
         g_soundSystem->AddSource(&lightSmashSound);
+        DEBUG_LOG("start sounds");
         slotSound0.fadeLevel = 0;
         slotSound0.Play();
         slotSound0.SetVolume(0);
@@ -243,6 +254,7 @@ void Car::StartSounds()
         slotSound1.fadeLevel = 0;
         slotSound1.Play();
         slotSound1.SetVolume(0);
+        DEBUG_LOG("audio start ok");
     }
 }
 
@@ -283,50 +295,6 @@ void Car::StopSounds()
 }
 
 #include "float_to_int.h"
-
-// Transforms *point by the rotation *matrix (rows 0x10 apart) and adds *trans into *result.
-// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
-#define TRANSFORM_ADD() \
-    __asm mov ecx, point \
-    __asm mov edx, matrix \
-    __asm mov eax, result \
-    __asm mov ebx, trans \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+16] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+20] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+24] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+32] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+36] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+40] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [ebx] \
-    __asm fxch st(1) \
-    __asm fadd dword ptr [ebx+4] \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [ebx+8] \
-    __asm fxch st(1) \
-    __asm fstp dword ptr [eax] \
-    __asm fstp dword ptr [eax+8] \
-    __asm fstp dword ptr [eax+4]
 
 // One looped surface source: fades the stage's surface sound for `x` in or out and applies the curves.
 #define SURFACE_BLOCK(SRC, GETTER, XEXPR, GUARD) \
@@ -369,10 +337,10 @@ void Car::StopSounds()
     }
 
 // FUNCTION: RALLYTROPHY 0x467440
-// Car::UpdateSounds(dt): per-frame update of the speech/crash one-shots, the engine and exhaust layers and the surface loops.
+// Car::UpdateSounds(dt): per-frame update (dt in ms) of the speech/crash one-shots, the engine and exhaust layers and the surface loops.
 // Exact: viewOffset is a float read twice in the cockpit branch, the second speed uses SoundVelocity::LengthYZX
 // ((y*y + z*z) + x*x as a member, z read before the pointer add), the averages overwrite the sums, the world
-// positions are named engine/exhaust (VC6 breaks their slot tie by name). The TRANSFORM_ADD macros are inline asm.
+// positions are named engine/exhaust (VC6 breaks their slot tie by name).
 // History: analysis/history/car_sounds.md
 void Car::UpdateSounds(int dt)
 {
@@ -384,6 +352,7 @@ void Car::UpdateSounds(int dt)
         for (i = 0; i < 8; i++) {
             QueuedSpeech* q = &speechQueue[i];
             if (q->id > 0 && q->timeout >= raceTime) {
+                DEBUG_LOG("pending: %i", q->id);
                 g_soundSystem->QueueSpeech(q->id, q->aux, 0);
                 q->id = 0;
             }
@@ -505,20 +474,8 @@ void Car::UpdateSounds(int dt)
         engineLoc.x = interiorLoc.x;
         exhaustLoc.x = interiorLoc.x;
     }
-    {
-        const float* trans = (const float*)&body->position;
-        const float* matrix = body->local.m;
-        const float* point = (const float*)&engineLoc;
-        float* result = (float*)&engine;
-        TRANSFORM_ADD();
-    }
-    {
-        const float* trans = (const float*)&body->position;
-        const float* matrix = body->local.m;
-        const float* point = (const float*)&exhaustLoc;
-        float* result = (float*)&exhaust;
-        TRANSFORM_ADD();
-    }
+    X87XformT(&engine.x, &engineLoc.x, body->local.m, &body->position.x);
+    X87XformT(&exhaust.x, &exhaustLoc.x, body->local.m, &body->position.x);
     for (i = 0; i < 4; i++) {
         engineLayer[i].source.SetPosition(&engine);
         exhaustLayer[i].source.SetPosition(&exhaust);
@@ -526,6 +483,7 @@ void Car::UpdateSounds(int dt)
 
     if (player->local) {
         int nIds = 0;
+        // The surface under most wheels gives the five loops (roll, ground, slide, acceleration, brake).
         int best = 0;
         int bestId = -1;
         int counts[4];
@@ -599,6 +557,7 @@ void Car::UpdateSounds(int dt)
 }
 
 // FUNCTION: RALLYTROPHY 0x468410
+// The volume factor 0..1 of an engine layer at engine speed x: 1 inside its range, falling to 0 over `fade` outside, on the sides asked for.
 float SoundRangeFade(float x, const SoundRange* r, float fade, int lowSide, int highSide)
 {
     float result = 1.0f;
@@ -622,6 +581,7 @@ float SoundRangeFade(float x, const SoundRange* r, float fade, int lowSide, int 
 }
 
 // FUNCTION: RALLYTROPHY 0x4684b0
+// Maps x from volRange to volMinMax, limited at both ends.
 float SoundVolumeCurve(float x, const SampleHolder* c)
 {
     if (x > c->volRange.x) {
@@ -635,6 +595,7 @@ float SoundVolumeCurve(float x, const SampleHolder* c)
 }
 
 // FUNCTION: RALLYTROPHY 0x468500
+// Maps x from pitchRange to pitchMinMax, limited at both ends. The original subtracts volRange.x instead of pitchRange.x in between.
 float SoundPitchCurve(float x, const SampleHolder* c)
 {
     if (x > c->pitchRange.x) {
@@ -648,6 +609,9 @@ float SoundPitchCurve(float x, const SampleHolder* c)
 }
 
 // FUNCTION: RALLYTROPHY 0x468550
+// Pace notes: when the car passes a new one (within 10 m of it, and at most 0.5 m before or behind it along its direction), queues
+// its up to four speech samples. The picture of each goes to the queue on the screen when the sound system reports the sample
+// through `done`; samples 14 and 15 have no picture.
 void Car::UpdateSurfaceSound()
 {
     int i;

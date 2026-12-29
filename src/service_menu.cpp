@@ -1,9 +1,7 @@
 // ServiceMenu (0x445e80-0x44b92f): the rally service-area screen. Map: analysis/range-445e80.md; class in
 // include/service_menu.h.
-// Work groups: SM-A (ctor, dtors, Release, UnloadTextures, module end: prefix SMA_), and the other eight groups.
 #include <string>
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "text_colors.h"
 #include "menu_screen.h"
@@ -21,9 +19,9 @@
 #include "replay_menu.h"
 #include "track_select_menu.h"
 #include "car.h"
-#include "hud_prims.h"
 #include "game.h"
 #include "config_type.h"
+#include "debug_log.h"
 
 
 // ---- Data of the unit, in the order of the original (0x4f9ca8..0x4fa010) ----
@@ -119,7 +117,6 @@ static float g_tuneCellY = 552.0f;    // 0x4f9fa0: tune cell y
 static float g_serviceRowStep = 42.0f;     // 0x4f9fa4: row pitch
 static float g_serviceFirstRowY = 262.0f;      // 0x4f9fa8: first tab row
 
-// ---- Group SM-A ----
 // The repairtimes.ini key table (12 integer keys).
 ConfigKey SMA_Keys[12] = {
     { "TuneTime_Tyres", CONFIG_INT },
@@ -166,34 +163,25 @@ ConfigKey SMA_Keys[12] = {
     (s).colorOp = 2;
 
 
-// ---- from group draft V2 ----
-
-// ---- from group draft V3 ----
 
 
-// ---- from group draft V4 ----
+
 #include "hud_pair.h"
 #include "game_options.h"
 #include "game_state.h"
 #include "mouse_cursor.h"
-// The HUD rectangle as BuildRects calls it: constructor 0x4390a0 out of line.
 
 
 
-// ---- from group draft V5 ----
 #ifdef RT_LAYOUT_CHECKS
 typedef char SME_SizeCheck[sizeof(ServiceMenu) == 0x11a0 ? 1 : -1];
 #endif
 
-// ---- Group SM-E: Frame ----
-// The game object's confirmation dialog (0x4368a0).
-// Layout constants of the 1024x768 design space (the original does not fold the sum). 16.0f and 400.0f (0x4e15c4) are
-// pooled float literals in the original: written as the literals. 552.0f and 598.0f are .data globals (0x4f9fa0 / 0x4f9f9c).
+// Layout constants of the 1024x768 design space: 16.0f and 400.0f (0x4e15c4) are literals where used, 552.0f and 598.0f
+// are variables (0x4f9fa0 / 0x4f9f9c).
 
 
-// ---- from group draft V6 ----
 
-// ---- from group draft V7 ----
 
 // FUNCTION: RALLYTROPHY 0x445e80
 // Colour quads are written through float pointers (SMA_C/SMA_D); the sprite order damageIcons ... load is required.
@@ -318,6 +306,7 @@ void ServiceMenu::Setup(Game* game)
     path += "/textures/infomap.tga";
     infoMap.texture = new Texture(path.c_str(), 0x841, 1);
     infoMap.texture->Upload(g_renderDevice);
+    DEBUG_LOG("firstindex: %i", stage);
     for (int i = 0; i < stageCount; i++) {
         path = base;
         path += "/textures/RTMStage";
@@ -326,6 +315,7 @@ void ServiceMenu::Setup(Game* game)
         path += ".tga";
         stageSprites[i].texture = new Texture(path.c_str(), 0x841, 1);
         stageSprites[i].texture->Upload(g_renderDevice);
+        DEBUG_LOG("loaded image: %s", path.c_str());
     }
 }
 
@@ -407,9 +397,11 @@ void ServiceMenu::UnloadTextures()
 // Module end: guard-bit initialiser of the STL header statics and its atexit registration.
 
 // FUNCTION: RALLYTROPHY 0x4470a0
-// What makes it match: the 0-based stage index `k` and the text id `rallyNo * 10 + k + 0xbf`, as in the exact
+// Reads the names, lengths, times and surfaces of `count` stages from the info.ini of the rally.
+// Two oddities of the original: the last digit of the seconds is `t & 1`, so it is only ever 0 or 1, and the length
+// of stage 6 of rally 1 is fixed at 4.8 km.
+// What makes it match: the 0-based stage index `k` and the text id `rallyNo * 10 + k + 0xbf`, as in
 // TrackSelectMenu::Setup (0x4418d0), the number being k + 1 everywhere, and no named fraction.
-// original: FUN_004470a0 (thiscall, ret 0xc; info.ini loader: per-stage strings)
 // History: analysis/history/service_menu.md
 void ServiceMenu::Init(int rallyNo, int stageNo, int count)
 {
@@ -505,6 +497,7 @@ void ServiceMenu::Init(int rallyNo, int stageNo, int count)
 }
 
 // FUNCTION: RALLYTROPHY 0x447ba0
+// 1 when tune item i is already changed or there is time enough left to change it.
 int ServiceMenu::CanTune(int i)
 {
     int r = 0;
@@ -515,6 +508,7 @@ int ServiceMenu::CanTune(int i)
 }
 
 // FUNCTION: RALLYTROPHY 0x447bd0
+// 1 when repair i is already chosen, or the part is damaged and there is time enough left.
 int ServiceMenu::CanRepair(int i)
 {
     int ok = 0;
@@ -617,9 +611,9 @@ int ServiceMenu::Run(Game* game, int playerIndex, Car* car)
 }
 
 // FUNCTION: RALLYTROPHY 0x447e50
-// original: FUN_00447e50. The mouse warps build an inline-constructed temporary (SME_WarpPoint). The first arcade-tab
-// test reads DAT_00501454 directly while the later ones use the hoisted local copy (a local there lets the compiler
-// thread the hidden-tab jump, the original does not).
+// The mouse warps build an inline-constructed temporary (Vec2). The first arcade-tab test reads g_race.networkGame directly
+// while the later ones use the hoisted local copy (a local there lets the compiler thread the hidden-tab jump, the
+// original does not).
 int ServiceMenu::Frame()
 {
     int done = 0;
@@ -973,8 +967,8 @@ int ServiceMenu::Frame()
 }
 
 // FUNCTION: RALLYTROPHY 0x448f80
-// original: FUN_00448f80 (page 0 of ServiceMenu::Slot3)
-// The string table at Game+0x39a4 is the record texts of the track selection screen (TrackSelectMenu::GetRecordTime
+// Page 0 of Draw, the information about the rally.
+// The texts at g_game->trackSelect are the record texts of the track selection screen (TrackSelectMenu::GetRecordTime
 // ..., n and m from 1); with these inline calls the unused std::string has the original's calls.
 // History: analysis/history/service_menu.md
 void ServiceMenu::DrawInfo()
@@ -1076,7 +1070,6 @@ void ServiceMenu::DrawInfo()
 }
 
 // FUNCTION: RALLYTROPHY 0x449860
-// original: FUN_00449860 (page 1, the Tune tab)
 // Page 1, the Tune tab. All colour stores use `lil->SetColorObj(Color(...))`: the Color temporary takes a scratch
 // register, which moves the row spill and the later eax/ecx/edx rotation. buf[32]; scaleX/scaleY are direct member
 // stores.
@@ -1260,7 +1253,7 @@ void ServiceMenu::DrawTune()
 
 // FUNCTION: RALLYTROPHY 0x44a420
 // The first bar quad's pos[0].y store is volatile (see the fakematch below).
-// original: FUN_0044a420 (page 2 of Draw)
+// Page 2, the Repair tab. The damage icons change at 0.33 and 0.66.
 // History: analysis/history/service_menu.md
 void ServiceMenu::DrawRepair()
 {
@@ -1401,7 +1394,7 @@ void ServiceMenu::DrawRepair()
 }
 
 // FUNCTION: RALLYTROPHY 0x44acf0
-// Evidence: ev_6fc0b140bd6335fa62960afcee5a4cf1fbfee81964a056e964e6bfc884dfecfb.
+// The picture of the save page.
 // Color lifetime and UV store order preserve the target instruction schedule.
 void ServiceMenu::DrawSavePage()
 {
@@ -1422,7 +1415,7 @@ void ServiceMenu::DrawSavePage()
 }
 
 // FUNCTION: RALLYTROPHY 0x44ae60
-// Evidence: ev_a8f6e0372fbee2ac1dccb990627abad0c70a0937029c31261834cc13f03597b4.
+// The picture of the start page.
 // Color lifetime and UV store order preserve the target instruction schedule.
 void ServiceMenu::DrawContinuePage()
 {
@@ -1443,7 +1436,8 @@ void ServiceMenu::DrawContinuePage()
 }
 
 // FUNCTION: RALLYTROPHY 0x44afd0
-// Evidence: ev_8d4506e624020115e9343d63b221610b94babd90b3c05083705beb2b24128ca2.
+// Builds the hit rectangles: 0-4 the tabs, 5 Back, then seven rows, then five tune cells. The bottom of Back is
+// g_serviceRowStep * 607, a product as in NetworkOptionsMenu: a slip of the original.
 // Reuse one counter and reset it before n += 7 to preserve target slots and scheduling.
 void ServiceMenu::BuildRects()
 {
@@ -1497,16 +1491,16 @@ void ServiceMenu::BuildRects()
         b.y = g_tuneCellY + 32.0f;
         rect = new UIRect(a, b);
         // fakematch: 2026-12-25 (iteration 363, untagged until now): a second name for m_items; m_items.insert(m_items.end(), rect) gives 1334 bytes instead of 1331, push_back 1003.
+        // Cause: the caller is too small. With push_back the string and vector calls expand as the original's from 1076 to 1201 nodes; it has 940.
         std::vector<UIRect*>& v = m_items;
         v.insert(v.end(), rect);
     }
 }
 
 // FUNCTION: RALLYTROPHY 0x44b510
-// original: FUN_0044b510 (vtable slot 3, Draw; the jump table 0x44b8e8 is its switch)
 // Inline SetColorObj(Color(...)) for both title colours, `rally + 0xb5` written twice, inline SetScale for the 0.75
 // block. ONE x variable for the rally title and the item list (its lifetime decides which stack slot the title
-// temporaries share). Vtable slot 3 (Draw); the jump table 0x44b8e8 is its switch.
+// temporaries share). The jump table 0x44b8e8 is its switch.
 // History: analysis/history/service_menu.md
 // MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1).
 void ServiceMenu::Draw(int skipPresent)

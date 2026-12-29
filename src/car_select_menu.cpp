@@ -1,4 +1,4 @@
-// Module 1 of 0x420490-0x4243af: body helpers, car selection screen helpers, STL stubs. Types: include/car_select_menu.h.
+// CarBody::SetScale and PointVel, and the car selection screen CarSelectMenu (0x420490-0x4243af). Types: include/car_select_menu.h.
 #include <string>
 #include "race.h"
 #include "net_session.h"
@@ -6,7 +6,6 @@
 #include "text_colors.h"
 #include "menu_screen.h"
 #include "car_select_menu.h"
-#include "profile_names.h"
 #include "service_menu.h"
 #include "slot_menu.h"
 #include "race_options_menu.h"
@@ -17,7 +16,6 @@
 #include "replay_menu.h"
 #include "track_select_menu.h"
 #include "car.h"
-#include "hud_prims.h"
 #include "game.h"
 #include "input_state.h"
 #include "stage_cell.h"
@@ -26,6 +24,7 @@
 #include "config_type.h"
 #include "car_body.h"
 #include "game_options.h"
+#include "x87_cross.h"
 
 // FUNCTION: RALLYTROPHY 0x420490
 void CarBody::SetScale(Vec3 s)
@@ -36,46 +35,17 @@ void CarBody::SetScale(Vec3 s)
     scaleInv.z = 1.0f / scale.z;
 }
 
-// Inline x87 cross helper (same shape as PlaceCross in stage_sounds.cpp): pointer args land in ebp slots.
-inline void CrossAsm(float* cresult, const float* ca, const float* cb)
-{
-    __asm mov ecx, ca
-    __asm mov edx, cb
-    __asm mov eax, cresult
-    __asm fld dword ptr [ecx+4]
-    __asm fmul dword ptr [edx+8]
-    __asm fld dword ptr [ecx+8]
-    __asm fmul dword ptr [edx]
-    __asm fld dword ptr [ecx]
-    __asm fmul dword ptr [edx+4]
-    __asm fld dword ptr [ecx+8]
-    __asm fmul dword ptr [edx+4]
-    __asm fld dword ptr [ecx]
-    __asm fmul dword ptr [edx+8]
-    __asm fld dword ptr [ecx+4]
-    __asm fmul dword ptr [edx]
-    __asm fxch st(2)
-    __asm fsubp st(5), st
-    __asm fsubp st(3), st
-    __asm fsubp st(1), st
-    __asm fxch st(2)
-    __asm fstp dword ptr [eax]
-    __asm fstp dword ptr [eax+4]
-    __asm fstp dword ptr [eax+8]
-}
-
 // FUNCTION: RALLYTROPHY 0x4204f0
-// CrossAsm must take the result pointer first (inline params get slots in declaration order); returns Vec3
-// by value.
 // History: analysis/history/car_select_menu.md
-// CarBody::PointVel, the velocity of a world point: (point - centre) x angVel, as CrossAsm(r, rel, angVel) computes it.
+// CarBody::PointVel, the rotational part of the velocity of a world point: (point - centre) x angVel, as X87Cross(r, rel, angVel)
+// computes it. The callers add the velocity of the body themselves.
 // Callers: the contact code of CarBody (CarBody::Respond 0x41ef60), the wheels (0x46c2c0), the particles (0x47c460).
 Vec3 CarBody::PointVel(const Vec3& point)
 {
     Vec3 rel = point;
     rel -= centre;
     Vec3 r;
-    CrossAsm(&r.x, &rel.x, &angVel.x);
+    X87Cross(&r.x, &rel.x, &angVel.x);
     return r;
 }
 
@@ -190,6 +160,7 @@ ConfigKey g_carInfoKeys[11] = {   // 0x4f6078
 
 // FUNCTION: RALLYTROPHY 0x420db0
 // History: analysis/history/car_select_menu.md
+// Reads info.ini of every car (data/cars/car_<N>) into the texts of its entry and loads its pictures.
 void CarSelectMenu::LoadCars()
 {
     entries = new CarMenuEntry[count];
@@ -286,8 +257,8 @@ CarMenuEntry::~CarMenuEntry()
 }
 
 // FUNCTION: RALLYTROPHY 0x421d00
-// A plain `delete holder` (holder destructor 0x4a86d0 out of line): a null h0 skips the whole entry.
-// h1 is freed inside the `if (e->h0)` block; each holder member is read through e->, not cached.
+// A plain `delete` of the sprites (Sprite destructor 0x4a86d0 out of line): a null photo skips the whole entry.
+// book is freed inside the `if (e->photo)` block; each member is read through e->, not cached.
 // History: analysis/history/car_select_menu.md
 void CarSelectMenu::Release()
 {
@@ -340,7 +311,8 @@ extern int g_carOrder[];  // 0x4f6150
 // Shift loop is a counted `for (k = 0; k < car; k++)` so sel stays in edx; the head reads the globals directly.
 // Head is an else-if chain with mode != 3 first.
 // History: analysis/history/car_select_menu.md
-// Returns Frame()'s result (the original's tail is `call 0x421fa0; pop esi; pop ebp; ret 0xc`).
+// Lists the cars the player may choose, then runs the screen. Cars that are not unlocked are listed as unavailable when their index is even
+// and left out when it is odd. Returns Frame()'s result (the original's tail is `call 0x421fa0; pop esi; pop ebp; ret 0xc`).
 int CarSelectMenu::Run(Game* game, int index, NetRace* race)
 {
     player = index;
@@ -386,11 +358,6 @@ int g_carOrder[22] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 13, 14, 15, 16, 17, 10, 
 
 // ---- CarSelectMenu::RefreshUnits (0x423b90) and CarSelectMenu::Frame (0x421fa0) ----
 
-// One-line std::string helpers used by RefreshUnits for every unit string.
-// fakematch: 2026-12-25 (iteration 363, untagged until now): both helpers are ours and serve RefreshUnits only; without SetText 1 byte differs, without AddText it is 1801 bytes long instead of 1800.
-static inline void SetText(std::string& s, const char* text) { s = text; }
-static inline void AddText(std::string& s, const char* text) { s += text; }
-
 // The constants of this file in the order the original has them in .rdata (0x4e144c..0x4e14ac).
 static const float kTitleX = 54.0f;  // title position; the original has a second 54.0f pool entry for it (0x4e144c)
 static const float kTitleY = 142.0f;  // 0x4e1450
@@ -417,14 +384,16 @@ static const float kCounterWidth = 130.0f;  // 0x4e14a0
 static const float kPhotoFadeTime = 800.0f;   // 0x004e14a4
 static const float kPhotoFadeDelay = 500.0f;   // 0x004e14a8
 // FUNCTION: RALLYTROPHY 0x421fa0
+// The loop of the screen: input, drawing, until a car is chosen (1) or the player goes back or quits (-1).
 // Matches because: the `one` stores sit in both arms of the colour select (cross-jumped back into one tail, so VC6
-// cannot hoist them out of the row loop), the colour stores come before the ia/ib float reads, and both row loops
-// share the r4 counter (its counts lead the delta slot, so y/sx/sa take the original's frame slots).
+// cannot hoist them out of the row loop), the colour stores come before the ia/ib float reads, and all loops
+// share the counter i (its references lead those of delta, so y/sx/sa take the original's frame slots).
 // History: analysis/history/car_select_menu.md
 int CarSelectMenu::Frame()
 {
     float x;
     int exitFlag = 0;
+    int i;
     g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 0);
     g_renderDevice->SetDepthFunc(DEPTH_ALWAYS);
     float sx = g_renderDevice->GetWidth() * 0.0009765625f;
@@ -448,7 +417,7 @@ int CarSelectMenu::Frame()
             g_keyboardInput->ClearKeys();
             SetLeftPressed(0);
             SetRightPressed(0);
-            for (int i = 0; i < 4; i++) {
+            for (i = 0; i < 4; i++) {
                 if (m_items[i]->Contains(*g_mouseInput->GetPosition())) {
                     m_selected = i;
                 }
@@ -552,7 +521,7 @@ int CarSelectMenu::Frame()
                 break;
             }
         }
-        for (int i = 0; i < 4; i++) {
+        for (i = 0; i < 4; i++) {
             if (m_selected != i && m_items[i]->Contains(*g_mouseInput->GetPosition())) {
                 m_selected = i;
                 m_game->Play(0);
@@ -571,12 +540,9 @@ int CarSelectMenu::Frame()
             DrawPhoto(entry, avail);
             DrawBook(entry, avail);
             float y = kFirstRowY * sy;
-            // fakematch: one counter shared by both row loops (the second loop reuses r4 only for its frame slot)
-            // 2026-12-25 (iteration 357): `for (int r4 = 0; ...)` here, used on by the second loop as VC6 allows, is exact too, and likely the original's; tools/ci.py (clang) rejects it.
-            int r4;
-            for (r4 = 0; r4 < 4; r4++) {
+            for (i = 0; i < 4; i++) {
                 x = kTextX * sx;
-                bool selected = (m_selected == r4);
+                bool selected = (m_selected == i);
                 Color rc;
                 Vec2 one;
                 // The scale of the row, passed to its Print calls below, as in the sibling menus.
@@ -591,7 +557,7 @@ int CarSelectMenu::Frame()
                 }
                 text->SetColorObj(rc);
                 std::string s;
-                switch (r4) {
+                switch (i) {
                 case 0: {
                     text->Print(g_renderDevice, x, y, carSelectionText.c_str(), 0, one.x, one.y);
                     x = kCounterX * sx;
@@ -653,14 +619,14 @@ int CarSelectMenu::Frame()
             text->SetScaleY(ib);
             float sa = ia * 1.25f;
             float sb = ib * 1.25f;
-            for (r4 = 0; r4 < 4; r4++) {
+            for (i = 0; i < 4; i++) {
                 std::string* v;
                 std::string* u;
                 x = kInfoLeftX * sx;
-                text2->Print(g_renderDevice, x, y, infoLabels[r4].c_str(), 0, 1.0f, 1.0f);
+                text2->Print(g_renderDevice, x, y, infoLabels[i].c_str(), 0, 1.0f, 1.0f);
                 x = kInfoRightX * sx;
-                text2->Print(g_renderDevice, x, y, infoLabels[4 + r4].c_str(), 0, 1.0f, 1.0f);
-                switch (r4) {
+                text2->Print(g_renderDevice, x, y, infoLabels[4 + i].c_str(), 0, 1.0f, 1.0f);
+                switch (i) {
                 case 0: v = &entry->year; u = &entry->length; break;
                 case 1: v = &entry->engine; u = &entry->width; break;
                 case 2: v = &entry->power; u = &entry->height; break;
@@ -711,7 +677,6 @@ int CarSelectMenu::Frame()
 #include "hit_rects.h"
 
 // FUNCTION: RALLYTROPHY 0x422fc0
-// original: FUN_00422fc0. Loads the 8 hit-test rectangles from data/menu/carmenu.ini.
 // Loads the 8 hit-test rectangles from data/menu/carmenu.ini.
 // Same shape as its twin TrackSelectMenu::BuildRects 0x4451c0: seven out-of-line push_back calls, the eighth expanded; three
 // rect locals.
@@ -755,8 +720,8 @@ struct FColor {
 };
 
 // FUNCTION: RALLYTROPHY 0x423670
-// original: FUN_00423670 (thiscall, ret 8). Draws the car photo: the placeholder (+0x234) when flag is 0, else the
-// Entry's wire photo (+0xa0) fades in over 800 ms starting 500 ms after the selection time stamp (+0x244).
+// Draws the car photo: the placeholder (carNo) when flag is 0, else the entry's photo, where the wire drawing
+// fades to the full picture over 800 ms, starting 500 ms after the car was selected (photoFadeStart).
 // Each branch has its own FColor and quad; the time call must be the real timeGetTime import (nothrow, no EH state).
 // Widths/heights are pooled float literals shared with game; a literal is loaded second (`left + 417.0f`).
 // History: analysis/history/car_select_menu.md
@@ -804,6 +769,7 @@ void CarSelectMenu::DrawPhoto(CarMenuEntry* e, int flag)
 }
 
 // FUNCTION: RALLYTROPHY 0x4239c0
+// Draws the page of the car book: of this car, or the one for a car that is not available when flag is 0.
 // The widths/heights are float literals (pooled constants shared with game); a literal loads second, so
 // `left + 417.0f`.
 // History: analysis/history/car_select_menu.md
@@ -829,43 +795,67 @@ void CarSelectMenu::DrawBook(CarMenuEntry* e, int flag)
     g_renderDevice->DrawTexturedQuad(pos, uv, *(Color*)&color, 1.0f, 1.0f);
 }
 // FUNCTION: RALLYTROPHY 0x423b90
-// All four units are plain real std::string code (no hand twins). Assign/append go through the two one-line helpers above.
-// The function needs one inline call after the loop: the GetCount of the loop's end condition.
+// Rewrites the length, width, height and weight texts of every entry in the chosen units.
 // History: analysis/history/car_select_menu.md
 void CarSelectMenu::RefreshUnits()
 {
-    int i = 0;
-    if (GetCount() <= 0) return;
-    CarMenuEntry* list = entries;
-    do {
-        CarMenuEntry* e = &list[i];
+    for (int i = 0; i < count; i++) {
+        CarMenuEntry* e = &entries[i];
         char buf[32];
         char num[32];
-        int v;
         Config ini;
         ini.Define(g_carInfoKeys, 0xb);
-        _itoa(i + 1, num, 10);                         // car number i + 1
+        _itoa(i + 1, num, 10);
         std::string dir("data/cars/car_");
         dir += num;
-        std::string path(dir);
+        std::string path = dir;
         path += "/info.ini";
         ini.Load(path.c_str(), true, false, 0);
-#define UNIT(field, key, metric, imperial, K)                  \
-        { v = ini.GetInt(key);                                  \
-        if (g_options.imperialUnits != 0) v = (int)((float)v * K);    \
-        _itoa(v, buf, 10);                             \
-        SetText(e->field, buf);                               \
-        if (g_options.imperialUnits != 0) { AddText(e->field, " "); AddText(e->field, GetText(imperial)); } \
-        else AddText(e->field, GetText(metric)); }
-        UNIT(length, "Length", 0x12, 0x13, 0.0393701f)
-        UNIT(width, "Width", 0x12, 0x13, 0.0393701f)
-        UNIT(height, "Height", 0x12, 0x13, 0.0393701f)
-        UNIT(weight, "Weight", 0x10, 0x11, 2.2046225f)
-#undef UNIT
-    } while (++i < GetCount());
+        int v = ini.GetInt("Length");
+        if (g_options.imperialUnits)
+            v *= 0.0393701f;
+        _itoa(v, buf, 10);
+        e->length = buf;
+        if (g_options.imperialUnits) {
+            e->length += " ";
+            e->length += GetText(0x13);
+        } else
+            e->length += GetText(0x12);
+        v = ini.GetInt("Width");
+        if (g_options.imperialUnits)
+            v *= 0.0393701f;
+        _itoa(v, buf, 10);
+        e->width = buf;
+        if (g_options.imperialUnits) {
+            e->width += " ";
+            e->width += GetText(0x13);
+        } else
+            e->width += GetText(0x12);
+        v = ini.GetInt("Height");
+        if (g_options.imperialUnits)
+            v *= 0.0393701f;
+        _itoa(v, buf, 10);
+        e->height = buf;
+        if (g_options.imperialUnits) {
+            e->height += " ";
+            e->height += GetText(0x13);
+        } else
+            e->height += GetText(0x12);
+        v = ini.GetInt("Weight");
+        if (g_options.imperialUnits)
+            v *= 2.2046225f;
+        _itoa(v, buf, 10);
+        e->weight = buf;
+        if (g_options.imperialUnits) {
+            e->weight += " ";
+            e->weight += GetText(0x11);
+        } else
+            e->weight += GetText(0x10);
+    }
 }
 
 // FUNCTION: RALLYTROPHY 0x4242a0
+// 1 for a car with an odd index (menu text 0x71 is then shown), else 0.
 // The switch index/jump tables after the function are emitted by the compiler (the original has them too).
 // History: analysis/history/car_select_menu.md
 int CarSelectMenu::IsOddCar(int car)

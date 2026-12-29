@@ -2,7 +2,6 @@
 // view, transparent (ghost) look and body alpha. Map: analysis/range-4666a0.md section 4.
 #include "car.h"
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "light.h"
 #include "window_rain.h"
@@ -11,13 +10,11 @@
 #include "game_options.h"
 #include <string.h>
 
-// Table of 12-byte entries at 0x4fb0f4; the byte at +0xa says whether the damage-free model shows the part.
-// That byte is CarClassRow::hasInterior of g_carClasses (0x4fb0f8, src/car.cpp).
-extern CarDetailLevel g_carDetailLevels[];
+// The table of the detail levels (0x4fb0f8, src/car.cpp); hasInterior says whether the interior and the drivers show from outside.
 
 
 // FUNCTION: RALLYTROPHY 0x468c40
-// Reloads the texture list and mesh root with the given argument once the textures have been loaded.
+// Uploads the textures and models of the car to the render device `a` again; only for a car with caches of its own.
 void Car::ReloadTextures(int a)
 {
     if (ownsCaches) {
@@ -31,6 +28,8 @@ void Car::ReloadTextures(int a)
 static inline void SetVisible(SceneNode* part, int visible) { if (visible) part->flags &= 0xfe; else part->flags |= 1; }
 
 // FUNCTION: RALLYTROPHY 0x468c70
+// Shows or hides every part of the car for the state it is in (transparent, seen from the cockpit or from outside, rain) and adds
+// the body to the roots of the draw context.
 // The visibility write goes through the inline SetVisible; the inverted `visible = 1` branch gives `jne X; jmp end`.
 // Use direct list->data expressions so the old-buffer argument lands after the rep movs.
 // History: analysis/history/car_model_parts.md
@@ -161,9 +160,9 @@ void Car::BuildVisibleParts(DrawContext* context)
 }
 
 // FUNCTION: RALLYTROPHY 0x4691e0
-// original: FUN_004691e0
-// The five emitters are reached through SceneNode* locals (their flag bytes). Switches between outside and cockpit camera: re-parents the interior effects, picks the cockpit variants of
-// the 0x200c / 0x2048 effects and flips the cockpit bit of the part flags and the wheel flags.
+// The five emitters are reached through SceneNode* locals (their flag bytes). Switches between the outside and the cockpit camera: takes the
+// detailed or the simple model of the interior, the steering wheel, the arms and the gear lever, hides the particles in the cockpit and sets the
+// cockpit bit of the wheels.
 // History: analysis/history/car_model_parts.md
 void Car::SetCockpitView(int cockpit)
 {
@@ -227,8 +226,8 @@ void Car::SetCockpitView(int cockpit)
 // FUNCTION: RALLYTROPHY 0x4693a0
 // Switches the transparent (ghost) look of the car on and off (no damage is involved): on, every live material
 // (materials) gets a fixed flat-colour blend setup, otherwise the materials are restored from the saved copies
-// (materials3, walked in step); the lamp state is reset too.
-// Test the alternate-blend flag as `orig->unk9c & 0x4000`, not ((BYTE*)o)[0x9d] & 0x40: it settles the live/saved/1/2
+// (savedMaterials, walked in step); the effect of the windows is set anew too.
+// Test the alternate-blend flag as `orig->flags & 0x4000`: it settles the live/saved/1/2
 // register order.
 // Loop is `while(live){if(!saved)break;}` with the else branch loading saved then live.
 // History: analysis/history/car_model_parts.md
@@ -244,7 +243,7 @@ void Car::SetTransparent(int mode)
             if (!saved) break;
             Sprite* mat = live->data;
             Sprite::SetColor(mat->diffuse, 1.0f, 1.0f, 1.0f, 0.0f);
-            // The four colours through SetQuad: its reference stores keep the flag words in place.
+            // The four colours through Sprite::SetColor: its reference stores keep the flag words in place.
             mat->flags = 2;
             mat->alphaOp = 2;
             Sprite* orig = saved->data;

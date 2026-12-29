@@ -2,7 +2,6 @@
 #include <string>
 #include "car.h"
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "rec_pool.h"
 #include "car_state.h"
@@ -50,23 +49,24 @@ void RecPool::Stop()
 float __cdecl Lerp8(float t, BYTE a, BYTE b);
 struct RecSample {
     CarStateData state;                // 0x00
-    BYTE remoteMask;                   // 0x57: Player::unk50 [0x50]
-    int ghostTime;                     // 0x58: Player::flagTime
+    BYTE remoteMask;                   // 0x57: Player::remoteMask
+    int ghostTime;                     // 0x58: Player::ghostTime
 };
 
-// Stores one interpolated control value. The playback writes throttle, clutch, damage and handbrake through a
-// setter (the original sinks those fstp's past the next call's argument loads; a plain member store does not).
-// fakematch: 2026-12-25 (iteration 361, untagged until now): the helper is ours; plain assignments give 66 differing bytes in Push.
+// Stores the interpolated shift progress.
+// fakematch: 2026-12-28: the helper is ours and used once; Car has no setter for shiftProgress as it has for throttle, brake and handbrake. With
+// `SetShiftProgress(float)` in include/car.h Push is exact without it; the plain assignment gives 11 differing bytes.
 static inline void SetControl(float& field, float value)
 {
     field = value;
 }
 
 // FUNCTION: RALLYTROPHY 0x4013c0
-// Typed program (Player* player = car->player, RecSample/CarStateView members); no volatile `self` copy (it moves
-// registers).
-// `t = clock - a; t /= b - a;` and the throttle/clutch/damage/handbrake stores through an inline setter are load-
-// bearing.
+// One step of the recorder. Mode 1 records a sample every 40 ms. Mode 2 plays back: the whole state at the time of a
+// sample, in between only interpolated controls. As in the original the hand brake is interpolated from the BRAKE bytes,
+// although CarStateData has a hand brake byte of its own (0x06).
+// `t = clock - a; t /= b - a;` and the throttle, handbrake and clutch stores through the inline setters of Car and Drivetrain are
+// load-bearing.
 // History: analysis/history/format_decimal.md
 void RecPool::Push(Car* car, int clock)
 {
@@ -112,13 +112,12 @@ void RecPool::Push(Car* car, int clock)
         float s0 = (float)(a->state.steer - 0x80) * kSteerUnit;
         float s1 = (float)(b->state.steer - 0x80) * kSteerUnit;
         float steer = (s1 - s0) * t + s0;
-        SetControl(car->throttle, Lerp8(t, a->state.throttle, b->state.throttle));
+        car->SetThrottle(Lerp8(t, a->state.throttle, b->state.throttle));
         car->SetBrake(Lerp8(t, a->state.brake, b->state.brake));
-        SetControl(car->handbrake, Lerp8(t, a->state.brake, b->state.brake));
-        car->steerAnalog = steer;
-        car->analog = 1;
+        car->SetHandbrake(Lerp8(t, a->state.brake, b->state.brake));
+        car->SetSteering(steer);
         SetControl(car->shiftProgress, Lerp8(t, a->state.shiftProgress, b->state.shiftProgress));
-        SetControl(car->drivetrain.clutch, Lerp8(t, a->state.clutch, b->state.clutch));
+        car->drivetrain.SetClutch(Lerp8(t, a->state.clutch, b->state.clutch));
         int tm = a->ghostTime;
         if ((float)(clock - tm) < 5000.0f)
             player->SetGhosted(1, tm);
@@ -170,20 +169,15 @@ RecSlot* RecPool::Alloc()
     return s;
 }
 
-// A recorded sample: the car state packet plus the player's flag state.
 #pragma pack(push, 1)
 #pragma pack(pop)
 
 // Replay record list (0x4018f0-0x401b00) and the std::vector destructor 0x401bb0.
-#include "recorder_includes.h"
-#include "race.h"
 #include <math.h>
 #include <vector>
 #include <string>
 #include <stdexcept>
 #include <string.h>
-#include "mesh_set_loader.h"
-#include "debug_log.h"
 
 // FUNCTION: RALLYTROPHY 0x4018f0
 // SYMBOL: ?Insert@RecPool@@QAEXPAURecSlot@@@Z
@@ -266,6 +260,5 @@ BOOL RecPool::ReadFrom(File* f)
 
 // FUNCTION: RALLYTROPHY 0x401bb0
 // SYMBOL: ??1?$vector@PAURecSlot@@V?$allocator@PAURecSlot@@@std@@@std@@QAE@XZ
-// std::vector<T*>::~vector(), out of line; must be the real template instance (callers: stage.h StPtrVecOut,
-// shared_tri_collector_query.h).
+// std::vector<T*>::~vector(), out of line; must be the real template instance.
 // History: analysis/history/unk_4018f0.md

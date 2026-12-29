@@ -1,10 +1,9 @@
-// 0x4649f0..0x464aa0 (CarEventQueue dtor, ResetMessage, LightRec ctor, SoundLayer ctor/dtor) are compiler-generated or inline members the Car constructor uses (COMDATs the linker placed after pair 0x4649c0).
-// Car constructor file (0x45e480-0x464aaf): Car::Car and Car::~Car, the car.ini, tire.ini and
+// 0x4649f0..0x464aa0 (TrailQueue dtor, Car::ResetMessage, LightRec ctor, SoundLayer ctor/dtor) are compiler-generated or inline members the Car constructor uses (COMDATs the linker placed after pair 0x4649c0).
+// Car constructor file (0x45e480-0x464aaf): Car::Car and Car::~Car, the car.ini, tires.ini and
 // texture loaders and the small helpers. Map: analysis/range-45e480.md. Layout: include/car.h.
 #define LIST_DESTRUCTOR_KEEPS_NEXT       // include/list.h: for ~Car
 #include "stage.h"
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "car.h"
 #include "model_file.h"             // ModelFile
@@ -19,8 +18,8 @@
 #include "parallel_shadow.h"
 #include <math.h>
 #include <stdlib.h>
-#include "debug_log.h"
 #include "config_type.h"
+#include "debug_log.h"
 #include <string.h>
 #include <stdlib.h>
 #include <string.h>
@@ -34,8 +33,6 @@
 //    expanded. The inline shares are given above the constructor.
 
 int g_carsCreated;  // 0x508f60: number of cars created so far (1 << n marks the parts of a car)
-// The lamp material changes of the constructor are one setter per field (SetOpacity, SetBlend, SetAlpha, Flags) above it; the
-// original's store order comes out of those.
 static const float kGlowSize = 0.008f;   // 0x004e1c38
 // The names of the parts of the car model: constant arrays of this unit, which lie in .rdata in the order below (a string literal lies in .data). The names are ours.
 static const char kBodyName[] = "body";  // 0x4e1c3c
@@ -78,55 +75,34 @@ static const char kLightBrakeRightName[] = "light_brake_right";  // 0x4e1e38
 static const char kLightReverse01Name[] = "light_reverse01";  // 0x4e1e4c
 static const char kLightReverse02Name[] = "light_reverse02";  // 0x4e1e5c
 static const char kExtPipe01Name[] = "ext_pipe01";  // 0x4e1e6c
-extern CarDetailLevel g_carDetailLevels[];     // the car class table (12 bytes per row) [0x4fb0f8]
 extern unsigned int g_carIniChecksums[];    // car.ini checksum per car model, model - 1 [0x4fb134]
 extern unsigned int g_engineIniChecksums[];    // engine.ini checksum, model - 1 [0x4fb18c]
 extern unsigned int g_tiresIniChecksums[];    // tires.ini checksum, model - 1 [0x4fb1e4]
 
 // Passes a float through an inline function's parameter (the copy then goes through the FPU).
 // fakematch: 2026-12-25 (iteration 363, untagged until now): it does nothing but copy; without it Car::Car is 13817 bytes long instead of 13705 and 251 bytes of AttachStage differ.
+// Setters SetBias and SetExponent of CarLight give the same code there, but with them no choice of the other spellings meets the inline budget.
 inline float PassFloat(float v)
 {
     return v;
 }
 
 
-// fakematch: 2026-12-25 (iteration 363, untagged until now): Set2f, Set3f, SetSpringC and SetBumper are ours and serve the constructor only; with plain member stores for any of them it is 13809 to 13821 bytes long instead of 13705; Set4f likewise (13663 with Light::SetColor and colorAlpha).
+// fakematch: 2026-12-25 (iteration 363, untagged until now): Set2f and Set3f are ours and serve the constructor only; with plain member stores for either it is 13809 to 13821 bytes long instead of 13705.
 static inline void Set2f(float* d, float a, float b) { d[0] = a; d[1] = b; }
 static inline void Set3f(float* d, float a, float b, float c) { d[0] = a; d[1] = b; d[2] = c; }
-static inline void Set4f(float* d, float a, float b, float c, float e) { d[0] = a; d[1] = b; d[2] = c; d[3] = e; }
-// The float at +0xc of spring block k (Car+0xcf4 + k*0x34). An indexed element store: VC6 then reloads setup[2]
-// after each one, as the original does.
-static inline void SetSpringC(CarSpring* spring, int k, float v) { spring[k].springConst = v; }
 // A store through a wheel reference: VC6 keeps the later `|=` on the flags word as a read-modify-write.
 static inline void SetDriven(Wheel& w) { w.driven = 1; }
-// The damper mode and rate of one spring block (+0x2c, +0x30).
-static inline void SetBumper(CarSpring& spring, float length, float stiffness)
-{
-    spring.limit = length;
-    spring.bumperConst = stiffness;
-}
 
-// fakematch: 2026-12-25 (iteration 363, untagged until now): the setters from here to SetPosition, SetDriven above and IsNamed are ours and serve the constructor only (inline budget); written out, each of them
-// changes its length by 80 to 130 bytes (SetPosition: 3 differing bytes).
+// fakematch: 2026-12-25 (iteration 363, untagged until now): the setters from here to IsNamed and SetDriven above are ours and serve the constructor only (inline budget); written out, each of them
+// changes its length by 80 to 130 bytes.
 // The material slot of a lamp and its unlit texture.
 static inline void SetLampSprite(LightRec& l, Sprite* s) { l.target = &s->texture; l.intact = s->texture; }
 static inline void SetLampSprite(CarWindow& l, Sprite* s) { l.target = &s->texture; l.intact = s->texture; }
-static inline void SetFollower(SpringFollower& f, float stiffness, float damping, float rest, float lower, float upper)
-{
-    f.stiffness = stiffness;
-    f.damping = damping;
-    f.rest = rest;
-    f.lower = lower;
-    f.upper = upper;
-}
-static inline void SetZero(Vec3& v) { v.x = v.y = v.z = 0; }
 static inline void SetInertia(Wheel& w, float inertia) { w.inertia = inertia; w.invInertia = 1.0f / inertia; }
 static inline void SetEffect(Sprite* m, int v) { m->effect = v; }
-// Three helpers of the constructor; they and their names are inferred from the inline budget, not read from the original.
+// The helper and its name are inferred from the inline budget, not read from the original.
 static inline bool IsNamed(const char* name, const char* other) { return !stricmp(name, other); }
-static inline void SetTexture(CarLight* light, void* texture) { light->texture = texture; }
-static inline void SetPosition(SceneNode* node, const Vec3& p) { node->position.x = p.x; node->position.y = p.y; node->position.z = p.z; }
 // See the fakematch line at its only use, in the constructor.
 static inline void AddText(std::string& s, const char* text, int length) { s.append(text, length); }
 
@@ -137,8 +113,8 @@ static inline void AddText(std::string& s, const char* text, int length) { s.app
 //   The same sort places the five locals of the material loop (the window* locals).
 // - Exact with std::string, std::vector::push_back, List::Next / Data and ModelObject::FirstMesh.
 // - Every inline decision follows from the share budget / sites left (tools/c2trace/plan.py): first `+=` at most 110 and the second at least 111, "drive light" at
-//   most 369, "rearlights left" 416 to 493, the last push_back 1320 to 1431, the path copy 1370 to 1389 or 1416 to 1533, total before the path append 34110 to 34355.
-//   Here: 110, 111, 334, 425, 1350, 1377, 34338. Braces count (2 nodes each), so a brace around a single statement can move a share. No DEBUG_LOG lines: with the
+//   most 369, "rearlights left" 416 to 493, the last push_back 1320 to 1431, the path copy 1348 is enough, total before the path append 34110 to 34355.
+//   Here: 110, 111, 328, 417, 1327, 1348, 34337. Braces count (2 nodes each), so a brace around a single statement can move a share. No DEBUG_LOG lines: with the
 //   29 of 1.00 the total is 35545, past the limit of 35000, and the first `+=` gets 116.
 // - The operands of the window flags: the load goes first when the number of the temporary that holds &m->flags is 2 or 3 modulo 4 (key: number << 14).
 // - MatrixRow has a constructor and destructor, so each of the three SceneTransform members costs 80 nodes (total before the path append 34354). A one-use
@@ -195,8 +171,8 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
     trunkCrash = 0;
     hoodMatrix.Identity();
     trunkMatrix.Identity();
-    SetFollower(trunkSpring, 250.0f, 3.5f, 0.100000001f, 0, 0.5f);
-    SetFollower(hoodSpring, 250.0f, 3.5f, 0.100000001f, 0, 0.5f);
+    trunkSpring.Set(250.0f, 3.5f, 0.100000001f, 0, 0.5f);
+    hoodSpring.Set(250.0f, 3.5f, 0.100000001f, 0, 0.5f);
     stage = 0;
     wipers = 0;
     wiperAnim = 0;
@@ -354,14 +330,14 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
         else if (IsNamed(name, kShadowTireRlName))
             shadowTyre[3] = new ModelObject(part);
 #define UNMIRRORED
-#define MIRRORED light->mirror = 1;
+#define MIRRORED light->SetMirror(1);
 #define LIGHT_BRANCH(NAME, SLOT, K, MIRROR)                                                          \
         else if (IsNamed(name, NAME))                                                                \
         {                                                                                           \
             CarLight* light = new CarLight;                                                         \
             light->local = part->local;                                                             \
-            SetPosition(light, part->position);                                                     \
-            SetTexture(light, flareMaterials[K]);                                                         \
+            light->position = part->position;                                                     \
+            light->texture = flareMaterials[K];                                                         \
             light->SetSize(flare[K].radius);                                                        \
             light->bias = PassFloat(flare[K].bias);                                                 \
             MIRROR                                                                                  \
@@ -419,11 +395,7 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
         for (i = 0; i < 4; i++) {
             ModelObject* t = tyre[i];
             MeshNode* mesh = t->FirstMesh();
-            // fakematch: 2026-12-25 (iteration 363, untagged until now): the reference is there for its number of symbols; with spring[i].anchor.x and so on 18 bytes differ, with a whole assignment Car::Car is 13679 bytes long instead of 13705.
-            Vec3& anchor = spring[i].anchor;
-            anchor.x = t->position.x;
-            anchor.y = t->position.y;
-            anchor.z = t->position.z;
+            spring[i].anchor = t->position;
             wheel[i].position = t->position;
             wheel[i].suspensionTop = t->position;
             wheel[i].LoadModel(mesh); // the tyre mesh
@@ -449,21 +421,13 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
     }
     drivetrain.car = this;
     for (i = 0; i < 4; i++) {
-        float radius = tireRadius;
-        wheel[i].tireRadius = radius;
-        wheel[i].invRadius = 1.0f / radius;
-        float k = 1.0f / (radius * 3.14159274f);
-        wheel[i].latRelaxRate = k;
-        wheel[i].lonRelaxRate = k * 10.0f;
+        wheel[i].SetRadius(tireRadius);
         wheel[i].car = this;
         wheel[i].index = i;
         wheel[i].tireMass = tireMass;
-        // fakematch: 2026-12-25 (iteration 363, untagged until now): frontC and rearC are read once each; without either Car::Car is 13675 bytes long instead of 13705, without both 13671.
-        float frontC = ffFrictionNominalLoad;
-        wheel[i].invFfFrictionLoad = 1.0f / frontC;
+        wheel[i].SetFfFrictionLoad(ffFrictionNominalLoad);
         wheel[i].ffFrictionOffset = ffFrictionOffset;
-        float rearC = ffCenteringNominalLoad;
-        wheel[i].invFfCenteringLoad = 1.0f / rearC;
+        wheel[i].SetFfCenteringLoad(ffCenteringNominalLoad);
         wheel[i].ffCenteringOffset = ffCenteringOffset;
     }
     tractionMask = 0;
@@ -485,25 +449,25 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
     Set2f(&spring[1].bump, frontBump[setup[2]], frontRebound[setup[2]]);
     Set2f(&spring[3].bump, rearBump[setup[2]], rearRebound[setup[2]]);
     Set2f(&spring[2].bump, rearBump[setup[2]], rearRebound[setup[2]]);
-    SetSpringC(spring, 0, frontConst[setup[2]]);
-    SetSpringC(spring, 1, frontConst[setup[2]]);
-    SetSpringC(spring, 3, rearConst[setup[2]]);
-    SetSpringC(spring, 2, rearConst[setup[2]]);
+    spring[0].SetSpringConst(frontConst[setup[2]]);
+    spring[1].SetSpringConst(frontConst[setup[2]]);
+    spring[3].SetSpringConst(rearConst[setup[2]]);
+    spring[2].SetSpringConst(rearConst[setup[2]]);
     int level = setup[2];
     Set3f(&spring[0].rest, frontRest[level], frontSuspMin, frontSuspMax);
     Set3f(&spring[1].rest, frontRest[level], frontSuspMin, frontSuspMax);
     Set3f(&spring[3].rest, rearRest[level], rearSuspMin, rearSuspMax);
     Set3f(&spring[2].rest, rearRest[level], rearSuspMin, rearSuspMax);
-    SetBumper(spring[0], frontBumperLength, frontBumperConst);
-    SetBumper(spring[1], frontBumperLength, frontBumperConst);
-    SetBumper(spring[3], rearBumperLength, rearBumperConst);
-    SetBumper(spring[2], rearBumperLength, rearBumperConst);
+    spring[0].SetBumper(frontBumperLength, frontBumperConst);
+    spring[1].SetBumper(frontBumperLength, frontBumperConst);
+    spring[3].SetBumper(rearBumperLength, rearBumperConst);
+    spring[2].SetBumper(rearBumperLength, rearBumperConst);
     char driverDir[22] = "data/drivers/driver1/";
-    SetZero(driverBodyPosition);
-    SetZero(driverHeadPosition);
+    driverBodyPosition.Clear();
+    driverHeadPosition.Clear();
     driverDir[19] = (char)(driverType + '0');
-    SetZero(coDriverBodyPosition);
-    SetZero(coDriverHeadPosition);
+    coDriverBodyPosition.Clear();
+    coDriverHeadPosition.Clear();
     if (row->hasInterior || (flags & 1)) {
         LoadDriver(driverDir);
         if (row->hasInterior) {
@@ -528,7 +492,7 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
     }
     SpotLight* so = new SpotLight;
     so->SetColor(driveLightColor.x, driveLightColor.y, driveLightColor.z);
-    Set4f(&so->color.x, 1.0f, 1.0f, 0.85f, 0.0f);
+    Sprite::SetColor(&so->color.x, 1.0f, 1.0f, 0.85f, 0.0f);
     so->intensity = 1.0f;
     so->lightMask = ~(1 << g_carsCreated) & 0x7f;
     driveLight = so;
@@ -576,7 +540,7 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
         skid[i].fullWidth = skidWidth;
         skid[i].width = skidWidth * 0.5f;
     }
-    // Float locals written to Sprite::unk40[3] give the original's mov copies, and lampA keeps a stack slot of its own.
+    // Float locals written to Sprite::diffuse[3] give the original's mov copies, and lampA keeps a stack slot of its own.
     float lampA = reflectivity;
     float lampOpacity = opacityBias;
     float lampB = reflectivity;
@@ -919,7 +883,7 @@ Car::~Car()
 
 // ===== LoadCarIni (0x462350) =====
 
-// Keys of tire.ini (0x4fac70, 5 tyre sets x 9 keys).
+// Keys of tires.ini (0x4fac70, 5 tyre sets x 9 keys).
 ConfigKey TireKeys[45] = {
     { "Tire0RollingResistance", CONFIG_FLOAT },
     { "Tire0InducedDragCoeff", CONFIG_FLOAT },
@@ -1097,38 +1061,16 @@ unsigned int g_tiresIniChecksums[22] = {   // 0x4fb1e4, car models 1..22
     0x57b0, 0x57b0, 0x6d5d, 0x6d5d, 0x1a7b, 0x1a7b,
 };
 
-inline void Copy2(Vec2& dst, const Vec2& c)
-{
-    dst.x = c.x;
-    dst.y = c.y;
-}
-
-inline void Copy3(Vec3& dst, const Vec3& c)
-{
-    dst = c;
-}
-
-inline void Copy3(RawVec3& dst, const Vec3& c)
-{
-    dst.x = c.x;
-    dst.y = c.y;
-    dst.z = c.z;
-}
-
 inline void Copy2(float* dst, const Vec2& c)
 {
     dst[0] = c.x;
     dst[1] = c.y;
 }
 
-#define COPY2(dst, src) Copy2(dst, src)
-#define COPY3(dst, src) Copy3(dst, src)
-
-
 // A literal: 0x4e1e84 lies among the literals of this file.
 #define DEG_TO_RAD 0.017453292f
 
-// The two hinge axes of the hood/trunk: rotation by `angle` (radians) about x.
+// The normal of a closed lid (hood or trunk) and a direction along it, both tilted by `angle` (radians) about x.
 static inline void HingeAxes(Vec3& a, Vec3& b, float angle)
 {
     a.x = 0;
@@ -1139,7 +1081,8 @@ static inline void HingeAxes(Vec3& a, Vec3& b, float angle)
     b.z = a.y;
 }
 
-// Five-point curves of a Vec3 (suspension tables): (lo, mid, y, mid, hi), or scaled around y.
+// Spread the three values of car.ini over the five setup settings: they are settings 0, 2 and 4; 1 and 3 are the means of their neighbours.
+// In PROD5 only the middle value is absolute, the outer two are factors of it.
 #define MID5(d, c) \
     do { \
         (d)[0] = (c).x; \
@@ -1158,11 +1101,10 @@ static inline void HingeAxes(Vec3& a, Vec3& b, float angle)
         (d)[4] = (c).z * (c).y; \
     } while (0)
 
-// original: FUN_00462350
 // FUNCTION: RALLYTROPHY 0x462350
-// HingeAxes uses math.h cosf/sinf. Error path is a real `throw std::runtime_error((std::string(...) +
-// path).c_str())`; LOAD3/LOAD2 are inline Copy3/Copy2 calls. Trailing discarded Bal calls spend the inliner budget so
-// the runtime_error copy keeps its out-of-line _Tidy.
+// Reads car.ini into the members of the car. Angles are converted to radians, the values with five settings are spread by MID5 / PROD5.
+// Throws std::runtime_error if a variable is missing; Config::Load compares the checksum.
+// HingeAxes uses math.h cosf/sinf.
 // History: analysis/history/car.md
 void Car::LoadCarIni(const char* path, unsigned int checksum)
 {
@@ -1173,11 +1115,11 @@ void Car::LoadCarIni(const char* path, unsigned int checksum)
     }
     Vec3 t3;
     Vec2 t2;
-    COPY2(&damageSpeedMin, config.GetVector2("DamageSpeedRange"));
-    COPY2(dashPos, config.GetVector2("OverlayMeterLocation"));
-    COPY2(overlaySpeedLocation, config.GetVector2("OverlaySpeedLocation"));
-    COPY2(overlayRpmLocation, config.GetVector2("OverlayRpmLocation"));
-    COPY2(overlayGearLocation, config.GetVector2("OverlayGearLocation"));
+    Copy2(&damageSpeedMin, config.GetVector2("DamageSpeedRange"));
+    CopyVector(dashPos, config.GetVector2("OverlayMeterLocation"));
+    Copy2(overlaySpeedLocation, config.GetVector2("OverlaySpeedLocation"));
+    Copy2(overlayRpmLocation, config.GetVector2("OverlayRpmLocation"));
+    Copy2(overlayGearLocation, config.GetVector2("OverlayGearLocation"));
     t3 = config.GetVector3("OverlaySpeedSize");
     overlaySpeedSize.x = t3.x;
     overlaySpeedSize.y = t3.y;
@@ -1191,38 +1133,32 @@ void Car::LoadCarIni(const char* path, unsigned int checksum)
     interiorRpmMax = config.GetFloat("InteriorRpmMax");
     interiorSpeedMax = config.GetFloat("InteriorSpeedMax");
     driverType = config.GetInt("DriverType");
-    COPY3(interiorLoc, config.GetVector3("InteriorLoc"));
-    COPY3(bumperLoc, config.GetVector3("BumperLoc"));
-    COPY3(hoodLoc, config.GetVector3("HoodLoc"));
-    COPY3(driverLoc, config.GetVector3("DriverLoc"));
-    COPY3(coDriverLoc, config.GetVector3("CoDriverLoc"));
+    interiorLoc = config.GetVector3("InteriorLoc");
+    bumperLoc = config.GetVector3("BumperLoc");
+    hoodLoc = config.GetVector3("HoodLoc");
+    driverLoc = config.GetVector3("DriverLoc");
+    coDriverLoc = config.GetVector3("CoDriverLoc");
     steeringShake.x = config.GetFloat("WheelDisplacement");
-    COPY2(&steeringShake.y, config.GetVector2("WheelAligningTorqueLimits"));
+    Copy2(&steeringShake.y, config.GetVector2("WheelAligningTorqueLimits"));
     reflectivity = config.GetFloat("Reflection");
     opacityBias = config.GetFloat("OpacityBias");
     ffFrictionNominalLoad = config.GetFloat("FFFrictionNominalLoad");
     ffFrictionOffset = config.GetFloat("FFFrictionOffset");
     ffCenteringNominalLoad = config.GetFloat("FFCenteringNominalLoad");
     ffCenteringOffset = config.GetFloat("FFCenteringOffset");
-    float mass = config.GetFloat("Mass");
-    bodyMass = mass;
-    // mass held as a double across the copy keeps it on the x87 stack (fld st(0) per axis)
-    // fakematch: 2026-12-25 (iteration 363, untagged until now): that double; with `*= mass` or `*= bodyMass` LoadCarIni is 4488 bytes long instead of 4484.
-    const Vec3& r_ = config.GetVector3("MomentOfInertia");
-    double kd = mass;
-    float k = (float)kd;
-    Copy3(momentOfInertia, r_);
-    (Vec3&)momentOfInertia *= k;
-    COPY3(centerOfMass, config.GetVector3("CenterOfMass"));
-    COPY3(aero, config.GetVector3("AeroDrag"));
-    COPY3(aeroDragLoc, config.GetVector3("AeroDragLoc"));
-    COPY2(t2, config.GetVector2("Damping"));
+    bodyMass = config.GetFloat("Mass");
+    momentOfInertia = config.GetVector3("MomentOfInertia");
+    (Vec3&)momentOfInertia *= bodyMass;
+    centerOfMass = config.GetVector3("CenterOfMass");
+    aero = config.GetVector3("AeroDrag");
+    aeroDragLoc = config.GetVector3("AeroDragLoc");
+    CopyVector(t2, config.GetVector2("Damping"));
     linearDamping = t2.x;
     angularDamping = t2.y;
-    COPY3(downForceCenter, config.GetVector3("CenterOfDownForce"));
+    downForceCenter = config.GetVector3("CenterOfDownForce");
     downForceConst = config.GetFloat("DownForceConst");
-    COPY3(driveLightPos, config.GetVector3("DriveLightLocation"));
-    COPY3(driveLightColor, config.GetVector3("DriveLightColor"));
+    driveLightPos = config.GetVector3("DriveLightLocation");
+    driveLightColor = config.GetVector3("DriveLightColor");
     driveLightAngle = config.GetFloat("DriveLightAngle");
     flare[0].radius = config.GetFloat("FrontFlareRadius");
     flare[0].exponent = config.GetFloat("FrontFlareSharpness");
@@ -1241,7 +1177,7 @@ void Car::LoadCarIni(const char* path, unsigned int checksum)
     steeringSpeeds[1] = steer.y;
     steeringLimit = config.GetFloat("SteeringLimit");
     steeringReduction = config.GetFloat("SteeringReduction");
-    COPY3(brakeBalance, config.GetVector3("BrakeBalance"));
+    brakeBalance = config.GetVector3("BrakeBalance");
     brakeTorque = config.GetFloat("BrakeTorque");
     handBrakeTorque = config.GetFloat("HandBrakeTorque");
     tireWidth = config.GetFloat("TireWidth");
@@ -1257,15 +1193,15 @@ void Car::LoadCarIni(const char* path, unsigned int checksum)
     frontSuspMax = config.GetFloat("FrontSuspensionMaxLength");
     frontBumperLength = config.GetFloat("FrontBumperLength");
     frontBumperConst = config.GetFloat("FrontBumperConst");
-    COPY3(t3, config.GetVector3("FrontRollBarStiffness"));
+    t3 = config.GetVector3("FrontRollBarStiffness");
     PROD5(frontRollBar, t3);
-    COPY3(t3, config.GetVector3("FrontSuspensionRestLength"));
+    t3 = config.GetVector3("FrontSuspensionRestLength");
     MID5(frontRest, t3);
-    COPY3(t3, config.GetVector3("FrontSuspensionConst"));
+    t3 = config.GetVector3("FrontSuspensionConst");
     PROD5(frontConst, t3);
-    COPY3(t3, config.GetVector3("FrontBumpDamp"));
+    t3 = config.GetVector3("FrontBumpDamp");
     PROD5(frontBump, t3);
-    COPY3(t3, config.GetVector3("FrontReboundDamp"));
+    t3 = config.GetVector3("FrontReboundDamp");
     PROD5(frontRebound, t3);
     solidRearAxle = config.GetInt("SolidRearAxle");
     rearTireMomentOfInertia = config.GetFloat("RearTireMomentOfInertia");
@@ -1273,15 +1209,15 @@ void Car::LoadCarIni(const char* path, unsigned int checksum)
     rearSuspMax = config.GetFloat("RearSuspensionMaxLength");
     rearBumperLength = config.GetFloat("RearBumperLength");
     rearBumperConst = config.GetFloat("RearBumperConst");
-    COPY3(t3, config.GetVector3("RearRollBarStiffness"));
+    t3 = config.GetVector3("RearRollBarStiffness");
     PROD5(rearRollBar, t3);
-    COPY3(t3, config.GetVector3("RearSuspensionRestLength"));
+    t3 = config.GetVector3("RearSuspensionRestLength");
     MID5(rearRest, t3);
-    COPY3(t3, config.GetVector3("RearSuspensionConst"));
+    t3 = config.GetVector3("RearSuspensionConst");
     PROD5(rearConst, t3);
-    COPY3(t3, config.GetVector3("RearBumpDamp"));
+    t3 = config.GetVector3("RearBumpDamp");
     PROD5(rearBump, t3);
-    COPY3(t3, config.GetVector3("RearReboundDamp"));
+    t3 = config.GetVector3("RearReboundDamp");
     PROD5(rearRebound, t3);
     frontTraction = config.GetInt("FrontTraction");
     rearTraction = config.GetInt("RearTraction");
@@ -1291,7 +1227,8 @@ void Car::LoadCarIni(const char* path, unsigned int checksum)
     frontCamberTravelDown = config.GetFloat("FrontCamberTravelDown") * DEG_TO_RAD;
     rearCamberTravelUp = config.GetFloat("RearCamberTravelUp") * DEG_TO_RAD;
     rearCamberTravelDown = config.GetFloat("RearCamberTravelDown") * DEG_TO_RAD;
-    float load = mass * 2.4525f;
+    // 2.4525 = 9.81 / 4: the weight on one wheel. frontStatic and rearStatic are the spring lengths under it.
+    float load = bodyMass * 2.4525f;
     for (int i = 0; i < 5; i++) {
         frontStatic[i] = frontRest[i] - load / frontConst[i];
         rearStatic[i] = rearRest[i] - load / rearConst[i];
@@ -1314,11 +1251,11 @@ void Car::LoadCarIni(const char* path, unsigned int checksum)
     trunkMaxAngle = config.GetFloat("TrunkMaxAngle") * DEG_TO_RAD;
     wiperAnimSpeed = config.GetFloat("WiperAnimSpeed");
     numWipers = config.GetInt("NumWipers");
-    COPY2(wiperRadius, config.GetVector2("WiperRadius"));
-    COPY2(wiper1Angle, config.GetVector2("Wiper1Angle"));
-    COPY2(wiper2Angle, config.GetVector2("Wiper2Angle"));
-    COPY3(wiper1Pivot, config.GetVector3("Wiper1Pivot"));
-    COPY3(wiper2Pivot, config.GetVector3("Wiper2Pivot"));
+    Copy2(wiperRadius, config.GetVector2("WiperRadius"));
+    Copy2(wiper1Angle, config.GetVector2("Wiper1Angle"));
+    Copy2(wiper2Angle, config.GetVector2("Wiper2Angle"));
+    wiper1Pivot = config.GetVector3("Wiper1Pivot");
+    wiper2Pivot = config.GetVector3("Wiper2Pivot");
     float* w = wiper1Angle;
     // The wiper angles read 0x4e1e80, neither kDegToRad's 0x4e1e84 nor the literal 0x4e1b54: a division gives a constant of its own (a guess).
     // `* 3.1415927f / 180.0f` gives such a third constant too, but then 174 bytes differ here (not solved).
@@ -1333,11 +1270,10 @@ void Car::LoadCarIni(const char* path, unsigned int checksum)
 // ===== LoadTiresIni (0x4634e0) =====
 
 
-// The message is a std::string and the records are filled through TyreF2 / TyreF3::operator=.
-// original: FUN_004634e0
+// Reads tires.ini into the tyre records of the car. The message of the exception is a std::string.
 // FUNCTION: RALLYTROPHY 0x4634e0
 // The surface records are TyreSurface, copied as vectors.
-// Probe history and relocation audit: docs/analysis/tire-config-loader.md.
+// Keys of the file: docs/formats/config-keys.md.
 void Car::LoadTiresIni(const char* path, unsigned int checksum)
 {
     Config config;
@@ -1382,22 +1318,17 @@ void Car::LoadTiresIni(const char* path, unsigned int checksum)
 
 // ===== LoadTextures (0x463940) =====
 
-// `name = "flare brake"` has the original's calls when the flare and light sprites get their texture through an inline setter (inferred, the name is ours;
-// the two meter sprites are written directly).
-// fakematch: 2026-12-25 (iteration 363, untagged until now): the setter is ours and serves LoadTextures only; with plain stores that is 2953 bytes long instead of 2926.
-static inline void SetSpriteTexture(Sprite* sprite, Texture* texture) { sprite->texture = texture; }
-
 // With the real Sprite and Sprite::SetColor the scheduler gives the
 // original order for every store of LoadTextures.
 
 // FUNCTION: RALLYTROPHY 0x463940
 // Loads the car's flare, light, window and meter textures from its directory and sets up their sprites.
-// Exact with the real Sprite class, Sprite::SetColor for every colour group and each sprite written through its member. SetColor(unk60) stands before the
+// Exact with the real Sprite class, Sprite::SetColor for every colour group and each sprite written through its member. SetColor(emissive) stands before the
 // state words of the light sprite and the scheduler moves its stores down.
 // Inline budget: the first ten ~string calls must stay calls to _Tidy and the last five must be expanded. Writing through the members and the lamp / light
-// records, with one store statement per lamp and light, makes the body large enough (3 nodes above the lower limit, 340 below the upper one).
-// fakematch: 2026-12-24 (iteration 343): on the Car's own members (CarTextureView is gone) the body was 20 nodes under that lower limit (2411, needs 2431);
-// the arrays meters / lightTex, the locals `braking` and `interior` (as `lit` before them) and the `!= 0` tests supply them.
+// records, with one store statement per lamp and light, makes the body large enough (1 node above the lower limit, 340 below the upper one).
+// fakematch: 2026-12-24 (iteration 343): on the Car's own members the plain body is 20 nodes under that lower limit (2411, needs 2431); Sprite::SetTexture, the arrays
+// meters / lightTex, the local `braking` and the `!= 0` tests supply them.
 // fakematch: 2026-12-23 (iteration 334): the separate stores of `damaged` and `windows` (previously chained assignments) were chosen because they supply the
 // last 14 nodes of that budget; the trace shows that the nodes are missing, not that they come from these lines.
 // History: analysis/history/car.md
@@ -1408,7 +1339,7 @@ void Car::LoadTextures(const std::string& dir)
 
     a = dir + "FlareFront.tga";
     flareMaterials[0] = new Sprite;
-    SetSpriteTexture(flareMaterials[0], textureCache->Load(a.c_str(), 0x40));
+    flareMaterials[0]->SetTexture(textureCache->Load(a.c_str(), 0x40));
     flareMaterials[0]->srcBlend = 2;
     flareMaterials[0]->destBlend = 2;
     flareMaterials[0]->materialSources = 0xb;
@@ -1421,7 +1352,7 @@ void Car::LoadTextures(const std::string& dir)
 
     a = dir + "FlareRear.tga";
     flareMaterials[1] = new Sprite;
-    SetSpriteTexture(flareMaterials[1], textureCache->Load(a.c_str(), 0x40));
+    flareMaterials[1]->SetTexture(textureCache->Load(a.c_str(), 0x40));
     flareMaterials[1]->srcBlend = 2;
     flareMaterials[1]->destBlend = 2;
     flareMaterials[1]->materialSources = 0xb;
@@ -1435,7 +1366,7 @@ void Car::LoadTextures(const std::string& dir)
     a = dir + "FlareBrake.tga";
     flareMaterials[2] = new Sprite;
     flareMaterials[2]->name = "flare brake";
-    SetSpriteTexture(flareMaterials[2], textureCache->Load(a.c_str(), 0x40));
+    flareMaterials[2]->SetTexture(textureCache->Load(a.c_str(), 0x40));
     flareMaterials[2]->srcBlend = 2;
     flareMaterials[2]->destBlend = 2;
     Sprite::SetColor(flareMaterials[2]->emissive, 0, 0, 0, 0);
@@ -1449,7 +1380,7 @@ void Car::LoadTextures(const std::string& dir)
 
     a = dir + "FlareReverse.tga";
     flareMaterials[3] = new Sprite;
-    SetSpriteTexture(flareMaterials[3], textureCache->Load(a.c_str(), 0x40));
+    flareMaterials[3]->SetTexture(textureCache->Load(a.c_str(), 0x40));
     flareMaterials[3]->srcBlend = 2;
     flareMaterials[3]->destBlend = 2;
     Sprite::SetColor(flareMaterials[3]->emissive, 0, 0, 0, 0);
@@ -1462,13 +1393,12 @@ void Car::LoadTextures(const std::string& dir)
     materials2.AddTail(flareMaterials[3]);
 
     a = dir + "LightsLit.tga";
-    Texture* lit = textureCache->Load(a.c_str(), 0x40);
-    lightTex[0] = lit;
+    lightTex[0] = textureCache->Load(a.c_str(), 0x40);
     a = dir + "LightsBraking.tga";
     Texture* braking = textureCache->Load(a.c_str(), 0x40);
     lightTex[1] = braking;
     glowMaterial = new Sprite;
-    SetSpriteTexture(glowMaterial, lit);
+    glowMaterial->SetTexture(lightTex[0]);
     glowMaterial->srcBlend = 2;
     glowMaterial->destBlend = 2;
     Sprite::SetColor(glowMaterial->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
@@ -1503,8 +1433,7 @@ void Car::LoadTextures(const std::string& dir)
     }
 
     b = dir + "interior_windows_damaged.tga";
-    Texture* interior = textureCache->Load(b.c_str(), 0x40);
-    windowTexture = interior;
+    windowTexture = textureCache->Load(b.c_str(), 0x40);
 
     if ((flags & 1) != 0) {
         b = dir + "OverlayMetersKmh.tga";
@@ -1544,8 +1473,8 @@ void Car::LoadTextures(const std::string& dir)
 
 // ===== wiring helpers (0x4644b0 - 0x464940) =====
 
-// original: FUN_004644b0
 // FUNCTION: RALLYTROPHY 0x4644b0
+// Sets the brightness (CarLight::scale) of the glow sprites of all lamps.
 void Car::SetLightIntensity(float level)
 {
     for (int i = 0; i < 3; i++) {
@@ -1559,18 +1488,10 @@ void Car::SetLightIntensity(float level)
     }
 }
 
-// Each emitter's texture is set through its Effect base, as the original does (the derived member
-// spelling lets VC6 hoist the debris store above the others).
-// fakematch: 2026-12-25 (iteration 363, untagged until now): the helper is ours; `dust.texture = smoke` and so on give 26 differing bytes in AttachStage.
-static inline void SetEffectTexture(Effect* e, void* tex)
-{
-    e->texture = tex;
-}
-
-// original: FUN_00464530
 // FUNCTION: RALLYTROPHY 0x464530
-// Store the five emitter textures through an Effect* (SetEffectTexture); a derived-member store schedules
-// differently.
+// Puts the car on a stage: takes its environment map, light intensities, particle textures and colours, and notes whether it rains there.
+// The second argument is not used.
+// The five emitter textures go through Effect::SetTexture; a store through the derived member is scheduled differently.
 // History: analysis/history/car.md
 void Car::AttachStage(Stage* stage, int)
 {
@@ -1589,15 +1510,13 @@ void Car::AttachStage(Stage* stage, int)
         skid[i].texture = &stage->skidSprites[0];
     }
     if (driveLight) {
-        driveLight->intensity = PassFloat(stage->scene.driveLightIntensity);
+        driveLight->SetIntensity(stage->scene.driveLightIntensity);
     }
-    Sprite* smoke = stage->particleSprites[1];
-    Sprite* dirt = stage->particleSprites[0];
-    SetEffectTexture(&dust, smoke);
-    SetEffectTexture(&spray, smoke);
-    SetEffectTexture(&tyreSmoke, smoke);
-    SetEffectTexture(&sparks, dirt);
-    SetEffectTexture(&exhaust, smoke);
+    dust.SetTexture(stage->particleSprites[1]);
+    spray.SetTexture(stage->particleSprites[1]);
+    tyreSmoke.SetTexture(stage->particleSprites[1]);
+    sparks.SetTexture(stage->particleSprites[0]);
+    exhaust.SetTexture(stage->particleSprites[1]);
     dust.SetColor((const Vec3*)stage->scene.particleColor.v);
     if (windowsMaterial) {
         memcpy(windowsMaterial->factorColor, this->stage->scene.interiorWindowColor.v, sizeof(windowsMaterial->factorColor));
@@ -1608,15 +1527,17 @@ void Car::AttachStage(Stage* stage, int)
     if (bodyRain) {
         bodyRain->texture = stage->WeatherMaterial();
     }
+    DEBUG_LOG("weather query");
     int wet = 0;
     if (this->stage && this->stage->scene.weatherEffect == 1) {
         wet = 1;
     }
+    DEBUG_LOG("activate wipers");
     rainy = wet;
 }
 
-// original: FUN_00464680
 // FUNCTION: RALLYTROPHY 0x464680
+// Clears the pedals, the steering, the frame acceleration, the body contact and the replay mode.
 void Car::ResetControls()
 {
     handbrake = 0;
@@ -1631,8 +1552,9 @@ void Car::ResetControls()
     replayMode = 0;
 }
 
-// original: FUN_004646c0
 // FUNCTION: RALLYTROPHY 0x4646c0
+// Fastens the glow sprites of all lamps to the body and makes the lamps intact. For each it looks up the damage value of the
+// body mesh next to the lamp, which Car::UpdateLights watches. RebuildLights 0x45a980 does the same and also attaches the glow parts.
 void Car::AttachLights()
 {
     MeshNode* owner = body->meshes.At(0);
@@ -1676,8 +1598,8 @@ void Car::AttachLights()
     }
 }
 
-// original: FUN_00464800
 // FUNCTION: RALLYTROPHY 0x464800
+// Clears what a race adds up: dirt, tyre marks, time, splits, steering history, speech queue, hit counters and contacts.
 void Car::ResetState()
 {
     for (int n = 0; n < 4; n++) {
@@ -1685,6 +1607,7 @@ void Car::ResetState()
     }
     unk1bcbc.x = 0;
     unk1bcbc.y = 0;
+    DEBUG_LOG("reset skidmarks");
     for (int i = 0; i < 4; i++) {
         skid[i].Reset();
     }
@@ -1707,6 +1630,7 @@ void Car::ResetState()
     hardCount = 0;
     softCount = 0;
     contactCount = 0;
+    DEBUG_LOG("reset collisionlist");
     placementQuery.hits.clear();
     nearbyQuery.hits.clear();
     speechQueueHead = 0;
@@ -1717,8 +1641,8 @@ void Car::ResetState()
     messageTime = -60000;
 }
 
-// original: FUN_00464940
 // FUNCTION: RALLYTROPHY 0x464940
+// Sets the reflection texture (the second texture) of all reflective materials.
 void Car::SetEnvironmentMap(Texture* texture)
 {
     for (unsigned int i = 0; i < reflectiveMaterials.size(); i++) {

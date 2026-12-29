@@ -1,7 +1,7 @@
 #ifndef QUAT_INCLUDES_H
 #define QUAT_INCLUDES_H
 #include "car_body.h"
-// The network header uses CarBody for a separate partial class view.
+// car_body_integration.h is included with the name CarBody replaced.
 #define CarBody NetworkCarBody
 #include "car_body_integration.h"
 #undef CarBody

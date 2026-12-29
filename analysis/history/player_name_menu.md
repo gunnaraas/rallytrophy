@@ -25,3 +25,9 @@ include/player_name_menu.h, MenuScreen::HitTest (in `#if 0` since):
 ```
 // fakematch: 2026-12-15 (iteration 227): phantom (MenuScreen::HitTest 0x438f90) kept (to be replaced by a real residue): removing it flips FUN_004a2440 (declaration-count effect, winmain.cpp includes this header); SlotMenu\'s is gone.
 ```
+
+## PlayerNameMenu::BuildRects 0x43ee70 (2026-12-28, tag kept)
+
+Cause found: `m_items.push_back(rect)` needs 1153 to 1278 caller nodes for the original's expansion, the source has 1037, and 1.00 has no
+dropped log call here. `__forceinline Vec2(const Vec2&)` makes this function exact with push_back but breaks 18 others, among them
+HighScoreMenu::Frame, SlotMenu::Frame and TrackSelectMenu::Run.

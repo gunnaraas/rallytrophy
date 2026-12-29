@@ -51,3 +51,40 @@ t = depth - size;
 // ----
 DrawQuad(s_quad, texture, z)
 ```
+
+2026-12-28 (iteration 364): Render: whole Vec3 operations (`v *= 1.0f / v.Length()`, Dot) and ViewDepth replace the double, the two float reads and the references `facing` and `depth`. The replaced lines:
+
+```cpp
+inline float Dot(const Vec3& a, const Vec3& b) { return (a.y * b.y + a.z * b.z) + b.x * a.x; }
+// The light's position is row 3 of the world matrix, read through SceneTransform::translation(); `world.m[12..14]`
+// or Position() there change the order of the Dot x term (6 bytes).
+    v = world.translation();
+    v -= camera->world.translation();
+    float forwardDistance = v.x * camera->Forward().x + v.y * camera->Forward().y
+                          + v.z * camera->Forward().z;
+        float inv = 1.0f / (float)sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
+        // fakematch: 2026-12-25 (iteration 361, untagged until now): zz and yy are read once each; `v *= inv` gives 1122 bytes instead of 1124.
+        float zz = v.z;
+        float yy = v.y;
+        v.x = inv * v.x;
+        v.y = yy * inv;
+        v.z = zz * inv;
+        float t = Dot(-v, Forward());
+        float& facing = t;
+        if (*(unsigned*)&facing & 0x80000000) {
+        if (*(int*)&facing < 0) {
+            facing = 0.0f;
+        } else if (*(int*)&facing > 0x3f800000) {
+            facing = 1.0f;
+        float a = (float)pow(facing, e) * scale + bias;
+        const float* m = device->GetViewMatrix();
+        // fakematch: 2026-12-25 (iteration 361, untagged until now): the double and the cast to float; as one float sum 1126 bytes instead of 1124.
+        double d2 = world.translation().z * m[10];
+        t = (float)(d2 + world.translation().y * m[6]) + world.translation().x * m[2] + m[14];
+        float& depth = t;
+        if (*(int*)&depth > *(int*)&n && (n = camera->farPlane, *(int*)&depth < *(int*)&n)) {
+            depth = depth - size;
+            if (*(int*)&depth <= *(int*)&n) {
+                depth = n;
+            device->DrawQuad(s_quad, texture, depth);
+```

@@ -1,4 +1,4 @@
-/* Sky (0x4758b0-0x47648f): the cloud/sky layers of a Stage (Stage+0x6ac, 0xf70 bytes, not polymorphic).
+/* Sky (0x4758b0-0x47648f): the sun picture and the lens flare of a Stage (Stage+0x6ac, 0xf70 bytes, not polymorphic).
  * Map: analysis/range-4741a0.md. Include after rallytrophy.h, race.h and car_particles.h. */
 #ifndef SKY_H
 #define SKY_H
@@ -14,19 +14,15 @@ public:
 // The texture loader behind Stage+0xd4 (another module).
 class TextureCacheState; // include/texture_cache.h
 
-// The five layer parameters from the stage ini (sprite scale, alpha exponent, view offset gain, screen parallax,
-// rotation gain), indexable like the material colours (SpriteColor): AddLayer's stores through operator float*
-// keep their source order and the layerCount reload after them.
-struct SkyParams {
-    enum { Scale, AlphaExponent, OffsetGain, Parallax, RotationGain };
-    operator float*() { return v; }
-    float v[5];
-};
-
-// One cloud layer: a Material plus its parameters.
+// One lens flare sprite: a Material plus the five parameters from the stage ini (RingNNSizeSharpness and RingNNScaleLocRot): size, exponent on the
+// sun's brightness, growth with the brightness, place on the line from the sun to the middle of the screen, rotation gain.
 class SkyLayer : public Sprite {
 public:
-    SkyParams params;                  // 0xd4
+    enum { Size, Sharpness, Scale, Location, Rotation };
+    // fakematch: 2026-12-28: the accessor is ours; Update is exact without it. In AddLayer a store through its address makes the compiler read layerCount again,
+    // as the original does; `layer.params[Size] = size` and so on, or a Vec2 and a Vec3, give 213 bytes instead of 219.
+    float& Param(int i) { return params[i]; }
+    float params[5];                   // 0xd4
 };
 
 class Sky {
@@ -34,7 +30,7 @@ public:
     Sky();                             // 0x4758f0
     ~Sky();                            // 0x475a10
     void SetBase(const char* path, TextureCacheState* loader, float scale); // 0x475a70
-    void AddLayer(const char* path, TextureCacheState* loader, float p0, float p1, float p2, float p3, float p4); // 0x475b20
+    void AddLayer(const char* path, TextureCacheState* loader, float size, float sharpness, float scale, float location, float rotation); // 0x475b20
     void Render(RenderDevice* device, Camera* camera); // 0x475c00
     void Update(RenderDevice* device, Camera* camera, DrawContext* world, float dt); // 0x475eb0
 
@@ -43,8 +39,8 @@ public:
     int hasBase;                       // 0xe84
     Sprite base;                       // 0xe88
     float scale;                       // 0xf5c
-    Vec3 direction;                    // 0xf60: set by the stage loader
-    float visibility;                  // 0xf6c
+    Vec3 direction;                    // 0xf60: from the camera to the sun (InitEnvironment stores Stage::sunPosition)
+    float visibility;                  // 0xf6c: 0..1, how much of the sun is seen
 };
 
 #endif

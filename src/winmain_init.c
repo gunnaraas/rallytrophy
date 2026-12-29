@@ -14,7 +14,6 @@ static void __cdecl SoundExitHandler()
     AIL_shutdown();
 }
 // FUNCTION: RALLYTROPHY 0x4a4ae0
-// original: FUN_004a4ae0
 int SoundStaticInitializer()
 {
     atexit(SoundExitHandler);

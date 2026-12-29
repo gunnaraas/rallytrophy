@@ -1,7 +1,5 @@
-// Model-part objects and the texture/sprite/loading-screen helpers that share their address range
-// (0x4a65c0-0x4a9b00). Data structures: analysis/mesh-triangle-cache.md, analysis/model-name-state.md;
-// layouts: include/model_triangle_cache.h, include/texture.h, include/loading_screen.h.
-// This file is the ModelObject TU (0x4a6890..0x4a7b80, pair 0x4a7d00).
+// ModelObject, the scene node with a mesh list (0x4a6890..0x4a7b80, ctype pair 0x4a7d00).
+// Data structures: analysis/mesh-triangle-cache.md, analysis/model-name-state.md; layout: include/model_object.h.
 #define LOADING_SCREEN_FULL_LAYOUT
 #define SPRITE_EH_LAYOUT
 #include <math.h>
@@ -9,15 +7,15 @@
 #include <stdio.h>
 #include <string.h>
 #include "model_triangle_cache.h"
-#include "loading_screen.h"
-#include "bitmap_ops.h"
 #include "x87_xform.h"
 #include "draw_queue.h"
 #include "fpu_control.h"
 #include "race.h"
 #include "scene_object.h"
+#include "debug_log.h"
 
-// Kind-1 materials and the flagged ones go into the sorted opaque list, the rest is drawn after it (overlay or transparent).
+// Materials without blending (destBlend 1) and the flagged ones go into the opaque list, the rest is drawn after it (drawLast or
+// transparent).
 inline void DrawQueue::Add(MeshChunk* const& chunk)
 {
     Sprite* material = chunk->material;
@@ -120,10 +118,13 @@ void ModelObject::UpdateBoundsFromMesh()
 }
 
 // FUNCTION: RALLYTROPHY 0x4a6e50
-// Slot 3 (SceneNode::Slot3 0x4b2d50 is the plain node's): the bounds of the object and its children. boundsB
-// starts as the own bounds and grows by the box of every child in world space; the sphere around it has the box's centre and half diagonal.
-// The inliner's budget (2 x the body's nodes, shared by the call sites left) decides the form: the third Vec3 copy of `boundsB = boundsA` stays
+// Slot 3 (SceneNode::UpdateBounds 0x4b2d50 is the plain node's): the bounds of the object and its children. treeBounds
+// starts as the own bounds and grows by the box of every child that is baked into world space (flag 4) and has a valid box; the sphere around it
+// has the box's centre and half diagonal.
+// The inliner's budget (2 x the body's nodes, shared by the call sites left) decides the form: the third Vec3 copy of `treeBounds = ownBounds` stays
 // inline only without SetSphere, and the last scaling is written by component because a second `*=` would be one site too many.
+// The 1.00 build logs "%s: has no ha box" and "%s: not static sub mesh" (child->name.c_str()) in the else branches of the two flag tests. With both
+// 520 bytes differ: the c_str calls are two more sites, and the copy of the bounds then gets 163 nodes, where its third Vec3 needs 171.
 void ModelObject::UpdateBounds()  // 0xc
 {
     treeBounds = ownBounds;
@@ -158,7 +159,8 @@ void ModelObject::UpdateBounds()  // 0xc
 }
 
 // FUNCTION: RALLYTROPHY 0x4a70e0
-// Slot 4: hands the children's and the own first mesh's vertices to the sphere's point list.
+// Slot 4: hands the vertices of the own first mesh to the sphere's point list, and those of the children that have children themselves
+// (a child without children is left out, as in the original).
 void ModelObject::AppendToSphere(SceneSphere* sphere)  // 0x10
 {
     for (SceneNode* child = firstChild; child; child = child->next) {
@@ -214,9 +216,8 @@ void ModelObject::Draw(RenderDevice* device, Camera* camera, DrawQueue* queue)
 }
 
 // FUNCTION: RALLYTROPHY 0x4a73d0
-// Keep FindByRadiusSquared defined at the end of the file: only then does VC6 /GX emit the EH frame (two block-local
-// ScenePoints). Keep begin() before end() and the lightState store before the transformOwner store. Draws the mesh
-// whose radius band contains the camera distance (squared), through the device.
+// Draws the mesh whose radius band contains the camera distance (squared), through the device.
+// begin() stands before end() and the lightState store before the transformOwner store, as in the original.
 // History: analysis/history/model_triangle_cache.md
 void ModelObject::Render(RenderDevice* device, Camera* camera)
 {
@@ -245,7 +246,7 @@ void ModelObject::Render(RenderDevice* device, Camera* camera)
             chunk->transformOwner = owner;
             if (chunk->animator && chunk->animator->stamp != device->frame)
                 chunk->animator->Update();
-            // MeshMaterial is the Sprite of race.h; chunks are the renderer's mesh objects
+            // srcBlend 2 / destBlend 1 is "one / zero": opaque chunks come from the uploaded buffers, the others from memory.
             if (material->destBlend == 1 && material->srcBlend == 2) {
                 device->SetMaterial(material);
                 device->DrawBufferedMesh(chunk);
@@ -267,8 +268,7 @@ void ModelObject::CopyModel(const ModelObject* source)
 
 // FUNCTION: RALLYTROPHY 0x4a75a0
 // Bakes the object's local transform into its meshes (or clears the baked flag).
-// X87XformT (inline asm, forced ebp frame) writes into ONE shared ScenePoint temp; keep this function declared
-// last in the file.
+// X87XformT (inline asm, forced ebp frame) writes into ONE shared Vec3 temp.
 // History: analysis/history/model_triangle_cache.md
 void ModelObject::SetBaked(int baked)
 {
@@ -347,8 +347,11 @@ int ModelObject::CheckTriangles()
                 if (edge.SquaredLength() == 0)
                     good = 0;
                 edge = p2 - p1;
-                if (edge.SquaredLength() == 0 || !good)
+                if (edge.SquaredLength() == 0 || !good) {
+                    DEBUG_LOG("indices: %i %i %i", a, b, c);
+                    DEBUG_LOG("locations: %f %f %f   %f %f %f   %f %f %f", p0.x, p0.y, p0.x, p1.x, p1.y, p1.z, p2.x, p2.y, p2.z);
                     ok = 0;
+                }
             }
         }
     }
@@ -357,7 +360,7 @@ int ModelObject::CheckTriangles()
 
 // FUNCTION: RALLYTROPHY 0x4a7b80
 // Plain vertex->red/green/blue fields with a result-local ClampByte; read and store in red, green, blue order. Scales
-// the vertex colour of every opaque chunk by (r, g, b).
+// the vertex colour of every chunk whose material does not glow (emissive red up to 0.5) by (r, g, b).
 // History: analysis/history/model_triangle_cache.md
 void ModelObject::TintVertices(const float* rgb)
 {

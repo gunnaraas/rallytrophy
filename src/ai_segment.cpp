@@ -1,7 +1,5 @@
 // AiSegment constructor and destructor (module 0x4a1530-0x4a169f): a 0x98-byte segment of the AI racing line.
 #include "race.h"
-#include "net_session.h"
-#include "rallytrophy.h"
 
 // FUNCTION: RALLYTROPHY 0x4a1530
 AiSegment::AiSegment(int unused)

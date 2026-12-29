@@ -173,3 +173,9 @@ Moved from the source on 2026-12-25 (iteration 361); remaining replaced lines (h
 ```cpp
 static __forceinline int RoundF(float v)
 ```
+
+## 2026-12-28 (second pass)
+
+TraceNodeSweep 0x4bb3a0: the reference `sd = seg->dir` is gone; `den` is declared at its value and the hit fraction is a local of its own, `f = -(t / den)`. The tag at the plane
+distance is now about the argument order only (4 bytes). With `const Vec3& normal = rec->normal` and seg->Length() at both tests uniform argument orders leave 4 lines
+(the load order of `r + seg->Length()`). The loop count cannot go (114 lines).

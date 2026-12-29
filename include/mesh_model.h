@@ -1,4 +1,4 @@
-// Mesh container / deformation model (0x4b8b10-0x4b9b50). Layout notes from the pseudocode; see analysis/range-4b7a40.md.
+// Mesh container / deformation model (0x4b8b10-0x4b9b50). See analysis/range-4b7a40.md.
 #ifndef MESH_MODEL_H
 #define MESH_MODEL_H
 #include <vector>
@@ -19,7 +19,7 @@ struct DeformList {
     int dirty;                         // 0x08
 };
 
-class ChunkList {                      // vector<MeshChunk**> at +0 (first at +4)
+class ChunkList {                      // a vector of the MeshChunks
 public:
     // The Car's mesh list (Car+0x20f0) is constructed by the shared vector constructor 0x405580.
     ChunkList();                       // 0x405580 (folded with Config::Config)
@@ -33,12 +33,12 @@ struct ColSrcTri {                     // a collision triangle: its material and
     int a, b, c;
 };
 struct MeshModel {
-    SceneBounds bounds;                // 0x00 (min, max, center, radius, radius2, flags)
+    SceneBounds bounds;                // 0x00 (min, max, center, radius, originRadius, flags)
     std::vector<MeshChunk*> chunks;        // 0x30 (first at 0x34)
     int vertexCount;                   // 0x40
     int triangleCount;                 // 0x44
     Vec3* vertices;              // 0x48: vertexCount points
-    ColSrcTri* triangles;              // 0x4c: polyCount triangles
+    ColSrcTri* triangles;              // 0x4c: triangleCount triangles
     int dirtyCount;                    // 0x50
     std::vector<DeformList*> deform;   // 0x54 (first at 0x58)
 

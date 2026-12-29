@@ -317,3 +317,17 @@ Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the 
 // ----
             d -= *position;
 ```
+
+## 2026-12-28 (iteration 364): spellings replaced
+
+`Car::PhysicsStep` 0x45bc20: all tricks taken out together (copy / set / length / dot helpers, references `centre` and `force`, quaternion temporaries, a double
+exponent, a product with the inverse, `+ 0.0f`, a copy of the rate). The plain body needs: `expf` of math.h, `vel *= 1.0f / vel.Length()`, `downForce = b->Up()`,
+Vec3 operators, and one helper AddForceAt for both aerodynamic forces (written per component for the first two sums: `+=` and `-=` there exceed the inline budget).
+Left with a tag: GroundClearance (1988 bytes without) and SetPhysicsStep (28 bytes differ without).
+
+`Car::UpdateWheelContact` 0x45c700 and `Car::PlaceAt` 0x45cc30: W6_PassFloat and W7_PassFloat stood for an accessor of the stage. Stage::Roughness(surface) gives the
+copy through the FPU in both and in Car::SetState 0x4658a0 (there it was a block with a local). The contact depth is read through Depth() in both functions.
+Still tagged in UpdateWheelContact: the four references (each needed: 16, 558, 865, 16 bytes; as references to the whole vectors 467, 921) and range / params
+(a Vec2 assignment 96, two floats 13 bytes).
+
+2026-12-28 (iteration 365): `Car::PhysicsStep`: the ground clearance is read through a member, Wheel::GroundClearance (was a free helper).

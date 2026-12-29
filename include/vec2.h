@@ -21,8 +21,14 @@ public:
     Vec2 operator-(const Vec2& o) const { return Vec2(x - o.x, y - o.y); } // 0x46fdf0
     Vec2 operator*(float s) const { return Vec2(s * x, s * y); } // 0x46fe20
     Vec2 operator/(float s) const { float t = 1.0f / s; return Vec2(t * x, t * y); } // 0x46fe50
+    Vec2& operator*=(float k) { x *= k; y *= k; return *this; }
     float x;
     float y;
 };
+
+// Member by member copy; the class has no operator= of its own (the implicit one copies both floats at once).
+// LEAD (2026-12-28): as `__forceinline Vec2& operator=(const Vec2& o)` it serves every caller of CopyVector and LobbyScreen::Draw stays exact; SlotMenu::Frame
+// then has 1 byte left (`[edi+eax]` of a string's end). As a plain inline member it is not expanded in Stage::LoadConfig (8295 of 8628 bytes).
+inline void CopyVector(Vec2& d, const Vec2& s) { d.x = s.x; d.y = s.y; }
 
 #endif

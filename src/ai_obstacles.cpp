@@ -1,18 +1,17 @@
 // AI driver, part 2 (0x49fee0-0x4a14af): opponent scan and obstacle geometry.
-// Obstacles are the other cars in front of this driver; see analysis/range-49b630.md section 4.
+// Obstacles are the slower cars in front of this driver; see analysis/range-49b630.md section 4.
 #include "car.h"
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
-#include "scene_object.h"
 #include "game_options.h"
 #include <math.h>
+#include "x87_xform.h"
 
-float g_aiAvoidDistance = 0.28f;  // 0x500e98: base avoidance distance
+float g_aiAvoidDistance = 0.28f;  // 0x500e98: limit of avoidSteer in AvoidObstacles (not a distance), plus 0.15 / 0.03 for novice / intermediate
 
 // FUNCTION: RALLYTROPHY 0x49fee0
-// Flattened velocity is a copy-constructed Vec3 with y cleared afterwards (`Vec3 v(*(Vec3*)&body->vx); v.y = 0;`),
-// tested via v.Length(). Keep `Car* car` / `AiBody* body` as two named locals and `unk110 = 0` before the copy.
+// Clears the avoidance steering of the last tick and works it out again if the car moves and there are obstacles.
+// Keep `Car* car` / `CarBody* body` as two named locals and `avoidSteer = 0` before the copy of the velocity.
 // History: analysis/history/ai_obstacles.md
 void AIDriver::CheckObstacles()
 {
@@ -32,13 +31,6 @@ void AIDriver::CheckObstacles()
 }
 
 // Scales v to unit length (an inline helper in the original: the inverse is formed once, then x, y, z).
-static inline void Normalize(Vec3& v)
-{
-    float inv = 1.0f / v.Length();
-    v.x *= inv;
-    v.y *= inv;
-    v.z *= inv;
-}
 
 
 // The speed of a car along a forward axis, 0 while the car is at rest (both speed tests of ScanObstacles).
@@ -59,10 +51,11 @@ static inline float ForwardSpeed(const Vec3& fwd, const CarBody* body)
 }
 
 // FUNCTION: RALLYTROPHY 0x49ffa0
-// Collects the cars ahead of the driver that it would run into as obstacles, with their position, direction, velocity and corners.
+// Marks as obstacles the cars that are ahead, closer than 30 m and slower than this one, with their position, direction, velocity
+// and corners. obstacles[i] belongs to opponents[i]. r3 and v4 (relative places one second on) are worked out and never used.
 // The match rests on which reads share `&body->vel`: r3 through oc->body, v4's velocity through ocb, a `body` local in the success
-// arm; also otherFwd stored x, z, y and the success arm through obstacles[i] with whole-vector assignments of unk0 and unk40 (the
-// assignment keeps the dead copy of unk0.y, 7 bytes, and the cursor at +8).
+// arm; also otherFwd stored x, z, y and the success arm through obstacles[i] with whole-vector assignments of position and velocity
+// (the assignment keeps the dead copy of position.y, 7 bytes, and the cursor at +8).
 // History: analysis/history/ai_obstacles.md
 void AIDriver::ScanObstacles()
 {
@@ -81,7 +74,7 @@ void AIDriver::ScanObstacles()
     obstacleAhead = 0;
     for (unsigned i = 0; i < opponents.size(); i++) {
         Vec3 dir(forward);
-        Normalize(dir);
+        dir *= 1.0f / dir.Length();
         Car* oc = opponents[i]->car;
         CarBody* ownBody = ownCar->body;
         rel = oc->body->position - ownBody->position;
@@ -137,16 +130,20 @@ void AIDriver::ScanObstacles()
 static inline void ScaleVec(Vec3& v, float k)
 {
     // fakematch: 2026-12-24 (iteration 338, replaces an older steered form; the parentheses mean nothing to a reader): the y and z locals are gone; the parentheses keep each component's own x87 copy.
-    // 2026-12-25 (iteration 358): lead: `vel *= 1.0f / vel.Length()`, the same for axis, and in both loops `n = dir; n *= 1.0f / n.Length()` with n.Dot(vel), n.Dot(axis) has the
-    // right size and registers; 44 lines are left, all of them the order of the terms y and z in dir's length and in dotV, and vel.z * k.
+    // 2026-12-28: lead: `vel *= 1.0f / vel.Length()`, the same for axis, and in both loops `n = dir; n *= 1.0f / n.Length()` with n.Dot(vel), n.Dot(axis) has the right size;
+    // 24 lines are left: the order of x and z in vel's length, of y and z in dir's length, and of dotV2 + dotA2 (see the history file).
     v.x = (v.x) * k;
     v.y = (v.y) * k;
     v.z = (v.z) * k;
 }
 
 // FUNCTION: RALLYTROPHY 0x4a0420
+// Works out avoidSteer: turns the direction to the path point to one side, then to the other, until no obstacle is in the way, and
+// takes the side whose direction is closer to the velocity and the path direction. side: 1 in the way, 2 left, 3 right.
+// Bugs of the original: `toPathPoint * rot` uses the address of the matrix, not its contents (scene_transform.cpp), so the turned direction
+// is meaningless; dotV1, dotA1, dotV2 and dotA2 can stay unset.
 // `float f` is declared inside each do-loop body (variable scope, not reference counts, decides the slot swap).
-// Function-scope RotMatrix (empty dtor, EH state 0) re-initialised by the out-of-line 0x4b5760; `up` is block-local.
+// Function-scope RawMatrix (empty dtor, EH state 0) re-initialised by the out-of-line FromAxisAngle 0x4b5760; `up` is block-local.
 // History: analysis/history/ai_obstacles.md
 void AIDriver::AvoidObstacles()
 {
@@ -385,8 +382,8 @@ void AIDriver::AvoidObstacles()
 }
 
 
-
 // FUNCTION: RALLYTROPHY 0x4a0e60
+// Distance (m) to an obstacle that is in the way of the car's velocity, -1 if all its corners pass more than 1.2 m to one side.
 // The second parameter is unused (a Vec3* the caller passes). lat is normalised on all three components
 // (`lat.x *= inv; lat.y *= inv; lat.z *= inv;`), including the zeroed y: VC6 only folds lat.y * inv to 0 later, so the
 // y terms of the dot products below stay (NOTES-log.md, zero-fold). A plain full-vector scale, no steering.
@@ -427,54 +424,11 @@ float AIDriver::ObstacleDistance(Obstacle* ob, Vec3* unused)
     return d.Length();
 }
 
-// Transforms *point in place by the 4x4 matrix (row vectors, translation in row 3); the same
-// hand-written x87 block as the sound module's TRANSFORM_POINT, storing back into the point.
-// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
-#define TRANSFORM_IN_PLACE() \
-    __asm mov ecx, point \
-    __asm mov edx, matrix \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+16] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+20] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+24] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+32] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+36] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+40] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [edx+48] \
-    __asm fxch st(1) \
-    __asm fadd dword ptr [edx+52] \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [edx+56] \
-    __asm fxch st(1) \
-    __asm fstp dword ptr [ecx] \
-    __asm fstp dword ptr [ecx+8] \
-    __asm fstp dword ptr [ecx+4]
-
-
 // FUNCTION: RALLYTROPHY 0x4a1050
+// 1 - cos of the angle between `dir` and the line from a front corner of this car to the obstacle's outermost corner on one side.
+// side: 1 = own corner at max x and the obstacle's corner least far along perp, 0 = min x and the farthest one.
 // `int idx;` is UNINITIALISED here: VC6 gives it the `side` argument's slot, so no volatile read is needed.
-// Matrix chains read through named per-branch locals; the position is re-read after the asm via a second `Car*
-// posCar`.
+// Matrix chains read through named per-branch locals; the position is re-read after the asm via a second `Car* posCar`.
 // History: analysis/history/ai_obstacles.md
 float AIDriver::ObstacleSideDeviation(Obstacle* ob, Vec3* dir, int side)
 {
@@ -488,9 +442,7 @@ float AIDriver::ObstacleSideDeviation(Obstacle* ob, Vec3* dir, int side)
         c.y = own->ownBounds.min.y;
         Car* xformCar = player->car;
         CarBody* body = xformCar->body;
-        const float* matrix = body->local.m;
-        Vec3* point = &c;
-        TRANSFORM_IN_PLACE();
+        X87XformInPlace(&c.x, body->local.m);
         Car* posCar = player->car;
         c += posCar->body->position;
     } else {
@@ -499,9 +451,7 @@ float AIDriver::ObstacleSideDeviation(Obstacle* ob, Vec3* dir, int side)
         c.y = own->ownBounds.min.y;
         Car* xformCar = player->car;
         CarBody* body = xformCar->body;
-        const float* matrix = body->local.m;
-        Vec3* point = &c;
-        TRANSFORM_IN_PLACE();
+        X87XformInPlace(&c.x, body->local.m);
         Car* posCar = player->car;
         c += posCar->body->position;
     }
@@ -544,14 +494,6 @@ float AIDriver::ObstacleSideDeviation(Obstacle* ob, Vec3* dir, int side)
     return (float)(1.0f - (ez * f.z + ey * f.y + e.x * f.x));
 }
 
-// original: FUN_004a1390
-// In-place x87 transform of *point by the body matrix (TRANSFORM_IN_PLACE above); as an inline function its asm
-// forces the ebp frame and memory homes of the original.
-inline void XformInPlace(Vec3* point, const float* matrix)
-{
-    TRANSFORM_IN_PLACE();
-}
-
 // FUNCTION: RALLYTROPHY 0x4a1390
 // The corner loop is float if/else stores through the indexed `ob->corners[n].x` (no corner pointer: VC6 builds the original's
 // .y-based induction pointer itself); the transform loop is a plain `for (i = 0; i < 8; i++)` with `Vec3* pos` read after the
@@ -572,7 +514,7 @@ void AIDriver::BuildObstacleCorners(Obstacle* ob, CarBody* src)
     // Into world space: rotate by the body matrix (translation = row 3), then add the position.
     for (int i = 0; i < 8; i++) {
         Vec3* p = &ob->corners[i];
-        XformInPlace(p, src->local.m);
+        X87XformInPlace(&p->x, src->local.m);
         // fakematch: 2026-12-25 (iteration 363, untagged until now): the pointer is read once; `*p += src->position` gives 4 differing bytes.
         Vec3* pos = &src->position;
         *p += *pos;

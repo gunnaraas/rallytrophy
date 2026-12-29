@@ -1,11 +1,9 @@
-// TU 0x40b0c0..0x40b600 (pair 0x40b8a0): Vec3 scale operator, the dynamically initialised HudVec2 globals (file-statics: only
-// read in this range) and the trail queue.
+// TU 0x40b0c0..0x40b600 (pair 0x40b8a0): Vec3's scale operator, the place and size of the pace-note pictures (Vec2 file-statics) and
+// TrailQueue, the queue of the pace-note pictures on the screen.
 #include <string>
 #include <vector>
 #include <windows.h>
-#include "stage_sign.h"
 #include "race.h"
-#include "net_session.h"                 // before rallytrophy.h, for the Game
 #include "rallytrophy.h"
 // The Game class and its remaining prerequisite headers.
 #include "menu_screen.h"
@@ -20,22 +18,12 @@
 #include "track_select_menu.h"
 #include "car.h"
 #include "game.h"
-#include "scene_object.h"
-#include "hud_layout.h"
 #include "trail_queue.h"
+#include "float_to_int.h"
 
 float g_paceNoteGap = 16.0f;  // 0x4f2ffc
 
 
-static inline int TrailFloatToInt(float value)
-{
-    int result;
-    __asm {
-        fld value
-        fistp result
-    }
-    return result;
-}
 // FUNCTION: RALLYTROPHY 0x40b0c0
 // SYMBOL: ??DScenePoint@@QBE?AU0@M@Z
 // SYMBOL: ??DVec3@@QBE?AV0@M@Z
@@ -123,8 +111,7 @@ TrailQueue::TrailQueue()
 
 
 // FUNCTION: RALLYTROPHY 0x40b560
-// History: memset(used) gave the right size but the wrong store order. head = 0 first, then a k < 4 clear loop
-// (unrolled to one dword store through lea) is exact.
+// Empties the queue. head = 0 first, then a loop to 4, which VC6 unrolls to one dword store.
 void TrailQueue::Clear()
 {
     head = 0;
@@ -133,6 +120,7 @@ void TrailQueue::Clear()
 }
 
 // FUNCTION: RALLYTROPHY 0x40b580
+// Queues picture `corner`, a cell of the 4 x 4 sheet (g_paceNoteCells), shown from time t (ms). The queue is a ring of four.
 void TrailQueue::Push(int corner, int t)
 {
     int i = head;
@@ -146,6 +134,7 @@ void TrailQueue::Push(int corner, int t)
 }
 
 // FUNCTION: RALLYTROPHY 0x40b600
+// Draws the pictures in a row centred on g_paceNoteOrigin. A picture fades in for 500 ms, fades out from 4500 ms and is dropped after 5000 ms.
 // The cutoff is a named local (cut = now - 5000) and the loop is k < 4: without the local, k < 4 materialises
 // the used[] cursor through eax and only k <= 3 keeps the original's register use (with cmp 3/jle).
 void TrailQueue::Draw(int now)
@@ -164,7 +153,7 @@ void TrailQueue::Draw(int now)
                     // The original divides (the constant has its own place in .rdata, 0x4e13b0: VC6 names an unrounded reciprocal differently).
                     float scaled = (float)age / 500.0f; // original: (age * 0.002) * 255, VC6 regroups the one-liner
                     scaled = scaled * 255.0f;
-                    int a = TrailFloatToInt(scaled);
+                    int a = FloatToInt(scaled);
                     BYTE alpha = (BYTE)a;
                     color[k].a = alpha;
                     total += alpha;
@@ -173,7 +162,7 @@ void TrailQueue::Draw(int now)
                 {
                     float scaled = (float)(age - 0x1194) / 500.0f;
                     scaled = scaled * 255.0f;
-                    int delta = TrailFloatToInt(scaled);
+                    int delta = FloatToInt(scaled);
                     color[k].a = (BYTE)(0xff - delta);
                     total += 0x1fe - (BYTE)(0xff - delta);
                 }

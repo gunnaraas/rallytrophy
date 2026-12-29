@@ -1,6 +1,6 @@
 #ifndef DRAW_GLOBALS_H
 #define DRAW_GLOBALS_H
-// DrawContext (0x194 bytes, vtable 0x4e29ec): per-frame scene draw lists. See analysis/range-4b7a40.md.
+// The global draw queue and draw stamp, with DrawContext (draw_context.h). See analysis/range-4b7a40.md.
 #include <string>
 #include <vector>
 #include <string.h>

@@ -1,15 +1,13 @@
-// Collision model helpers (0x419f00, 0x41b190-0x41b990).
+// Collision model ColModel (0x419f00-0x41b7ef): the constructors, Transform, ComputeSel and the edge table.
 #include <string>
 #include "col_model.h"
 #include <math.h>
-// Collision model constructor (0x419f30): filters triangles of a source mesh, welds vertices, builds the edge table.
 #include <stdexcept>
 #include <string.h>
 #include "mesh_model.h"
-#include "sprite_list.h"
 #include "x87_cross.h"
-// Collision model built from an axis-aligned box (0x41a890).
-#include "col_model_octahedron.h"
+#include "x87_xform.h"
+#include "dot_product.h"
 
 // Definitions without initialiser, in the original's order (with a precompiled header the compiler lays them out from
 // the last to the first).
@@ -20,8 +18,6 @@ int g_colModelVertexCount;  // 0x508504
 // While the constructor 0x419f30 builds the model, a triangle's vertex and edge slots hold numbers (vertex index,
 // 1-based edge id); it turns them into pointers at the end.
 struct EdgeEnt { int lo, hi, id; };
-
-// Edge-table insert, unrolled three times in the original (no k loop).
 
 // Edge-table lookup/insert for one triangle edge (lo < hi), returns the edge id (1-based). `id` is set only on the
 // match path (0 otherwise) and the insert tests `id`: VC6 then threads the search loop's empty-slot exit straight into
@@ -37,7 +33,6 @@ static inline int EdgeId(EdgeEnt* e, int lo, int hi, int& next)
     if (id == 0) { id = next; e->id = id; next++; e->lo = lo; e->hi = hi; }
     return id;
 }
-static inline float PlaneD(const Vec3& a, const Vec3& n) { return a.z * n.z + a.y * n.y + a.x * n.x; }
 
 // FUNCTION: RALLYTROPHY 0x419f00
 // SYMBOL: ??HScenePoint@@QBE?AU0@ABU0@@Z
@@ -49,7 +44,10 @@ Vec3 Vec3::operator+(const Vec3& other) const
 }
 // FUNCTION: RALLYTROPHY 0x419f30
 // SYMBOL: ??0ColModel@@QAE@PAUMeshModel@@H@Z
-// Exact. The two address adds (PlaneD's vertex, the centre) are ordered by the numbers of their temps, which count the
+// Builds the model from a mesh: keeps the triangles with a surface number below 17 and three sides longer than 0, and the vertices they use, then makes
+// planes, bounding circles and the table of shared edges. A triangle without a circle gets surface 0x13 and makes `valid` 0.
+// Throws std::runtime_error for an empty mesh. The second argument is not used.
+// Exact. The two address adds (the vertex of DotZYX, the centre) are ordered by the numbers of their temps, which count the
 // distinct expressions before them. What matters: the squared length's float conversion, V and W read back from the
 // members after the allocations, and `tris[i].` reads in the edge and edge-pointer loops. The centre is copied whole,
 // as in the sibling 0x41a890.
@@ -187,9 +185,7 @@ ColModel::ColModel(MeshModel* mesh, int)
             tr->n.y = 1.0f;
             tr->n.z = 0;
         } else {
-            // fakematch: 2026-12-25 (iteration 361, untagged until now): the pointer is read once; &tris[i].n.x as the argument gives 33 differing bytes.
-            float* n = &tris[i].n.x;
-            X87Cross(n, &((const Vec3&)(*pb - *pa)).x, &((const Vec3&)(*pc - *pa)).x);
+            CrossInto(*pb - *pa, *pc - *pa, tris[i].n);
             // The normal is scaled by element: one inline site less than operator*=, which the real std::string of the
             // throw above needs.
             float k = 1.0f / (float)sqrt(tris[i].n.z * tris[i].n.z + tris[i].n.y * tris[i].n.y + tris[i].n.x * tris[i].n.x);
@@ -197,9 +193,9 @@ ColModel::ColModel(MeshModel* mesh, int)
             tris[i].n.y = k * tris[i].n.y;
             tris[i].n.z = k * tris[i].n.z;
         }
-        // The plane distance through PlaneD, as the sibling 0x41a890 writes it (the original flds the vertex before the
+        // The plane distance through DotZYX, as the sibling 0x41a890 writes it (the original flds the vertex before the
         // normal).
-        tris[i].d = PlaneD(verts[a].position, tris[i].n);
+        tris[i].d = DotZYX(verts[a].position, tris[i].n);
         centers[i] = tris[i].circle.center;
         int e0lo, e0hi;
         if (a < b) { e0lo = a; e0hi = b; } else { e0lo = b; e0hi = a; }
@@ -232,11 +228,13 @@ ColModel::ColModel(MeshModel* mesh, int)
 }
 
 
-// `X87Cross(n, &(p1 - p0).x, &(p2 - p0).x)`: the right argument runs first and lives across the second operator call
+// `CrossInto(p1 - p0, p2 - p0, tris[i].n)`: the right argument runs first and lives across the second operator call
 // (state 8 at the e2 slot), the left one has no state.
 // FUNCTION: RALLYTROPHY 0x41a890
 // SYMBOL: ??0ColModel@@QAE@PAUMeshModel@@HH@Z
-// Why it matches: after the SetTriple call every access goes through tris[i] (not t), so t dies and VC6 reuses esi for the n pointer; the SetTriple args read tris[i].v[k]; p1 is declared before p0 (load order); e2 is declared before p1 and the Sub temporaries sit in a {} block (e1 destructor state ends before the normalisation); this puts e2/e1 in the original frame slots.
+// Builds the model from the box of a mesh: with b = 0 a box (8 vertices, 12 triangles), else a roof shape whose two upper vertices are in the
+// middle of the length (6 vertices, 8 triangles). `a` is not used.
+// Why it matches: after the SetTriple call every access goes through tris[i] (not t), so t dies and VC6 reuses esi for the address of n; the SetTriple args read tris[i].v[k]; p1 is declared before p0 (load order); e2 is declared before p1 and the Sub temporaries sit in a {} block (e1 destructor state ends before the normalisation); this puts e2/e1 in the original frame slots.
 // History: analysis/history/unk_41a890.md
 ColModel::ColModel(MeshModel* mesh, int a, int b)
 {
@@ -414,12 +412,10 @@ ColModel::ColModel(MeshModel* mesh, int a, int b)
         Vec3& p1 = t->v[1]->position;
         Vec3& p0 = t->v[0]->position;
         Vec3& p2 = t->v[2]->position;
-        // fakematch: 2026-12-25 (iteration 361, untagged until now): the pointer is read once; &tris[i].n.x as the argument gives 33 differing bytes.
-        float* n = &tris[i].n.x;
-        X87Cross(n, &((const Vec3&)(p1 - p0)).x, &((const Vec3&)(p2 - p0)).x);
+        CrossInto(p1 - p0, p2 - p0, tris[i].n);
         Vec3& m = tris[i].n;
         m *= 1.0f / m.Length();
-        tris[i].d = PlaneD(tris[i].v[0]->position, tris[i].n);
+        tris[i].d = DotZYX(tris[i].v[0]->position, tris[i].n);
         centers[i] = tris[i].circle.center;
     }
     ClearInts();
@@ -438,6 +434,7 @@ ColModel::~ColModel()
 }
 
 // FUNCTION: RALLYTROPHY 0x41b250
+// Sets the marks of all edges to 0.
 void ColModel::ClearInts()
 {
     int* p = ints;
@@ -447,82 +444,9 @@ void ColModel::ClearInts()
     }
 }
 
-// point * M (rows at stride 16, translation at +48) into result, a hand-written x87 block in the original.
-inline void ColTransform(float* result, const float* point, const float* matrix)
-{
-    __asm mov ecx, point
-    __asm mov edx, matrix
-    __asm mov eax, result
-    __asm fld dword ptr [ecx]
-    __asm fmul dword ptr [edx]
-    __asm fld dword ptr [ecx]
-    __asm fmul dword ptr [edx+4]
-    __asm fld dword ptr [ecx]
-    __asm fmul dword ptr [edx+8]
-    __asm fld dword ptr [ecx+4]
-    __asm fmul dword ptr [edx+16]
-    __asm fld dword ptr [ecx+4]
-    __asm fmul dword ptr [edx+20]
-    __asm fld dword ptr [ecx+4]
-    __asm fmul dword ptr [edx+24]
-    __asm fxch st(2)
-    __asm faddp st(5), st
-    __asm faddp st(3), st
-    __asm faddp st(1), st
-    __asm fld dword ptr [ecx+8]
-    __asm fmul dword ptr [edx+32]
-    __asm fld dword ptr [ecx+8]
-    __asm fmul dword ptr [edx+36]
-    __asm fld dword ptr [ecx+8]
-    __asm fmul dword ptr [edx+40]
-    __asm fxch st(2)
-    __asm faddp st(5), st
-    __asm faddp st(3), st
-    __asm faddp st(1), st
-    __asm fxch st(2)
-    __asm fadd dword ptr [edx+48]
-    __asm fxch st(1)
-    __asm fadd dword ptr [edx+52]
-    __asm fxch st(2)
-    __asm fadd dword ptr [edx+56]
-    __asm fxch st(1)
-    __asm fstp dword ptr [eax]
-    __asm fstp dword ptr [eax+8]
-    __asm fstp dword ptr [eax+4]
-}
-
-// cresult = ca x cb.
-// asm-kept: the original's hand-written x87 block: six products, then fxch st(2); fsubp st(5); fsubp st(3); fsubp st(1), the same instructions at 57 places
-// of the binary, and no fsubp st(5) anywhere else in it. VC6 compiles the plain C++ differences one at a time (fsubp st(1) only; control compile 2026-12-24, iteration 344).
-inline void ColCross(const float* ca, const float* cb, float* cresult)
-{
-    __asm mov ecx, ca
-    __asm mov edx, cb
-    __asm mov eax, cresult
-    __asm fld dword ptr [ecx+4]
-    __asm fmul dword ptr [edx+8]
-    __asm fld dword ptr [ecx+8]
-    __asm fmul dword ptr [edx]
-    __asm fld dword ptr [ecx]
-    __asm fmul dword ptr [edx+4]
-    __asm fld dword ptr [ecx+8]
-    __asm fmul dword ptr [edx+4]
-    __asm fld dword ptr [ecx]
-    __asm fmul dword ptr [edx+8]
-    __asm fld dword ptr [ecx+4]
-    __asm fmul dword ptr [edx]
-    __asm fxch st(2)
-    __asm fsubp st(5), st
-    __asm fsubp st(3), st
-    __asm fsubp st(1), st
-    __asm fxch st(2)
-    __asm fstp dword ptr [eax]
-    __asm fstp dword ptr [eax+4]
-    __asm fstp dword ptr [eax+8]
-}
-
 // FUNCTION: RALLYTROPHY 0x41b270
-// Typed ColTri members (v, n, d, c); the sqrt result needs the named float `len`.
+// Moves the model into the world with the rotation of m and the position t, and works out the planes again.
+// Typed Tri members (v, n, d, circle); the sqrt result needs the named float `len`.
 // History: analysis/history/col_model.md
 void ColModel::Transform(const SceneTransform& m, const Vec3& t)
 {
@@ -532,7 +456,7 @@ void ColModel::Transform(const SceneTransform& m, const Vec3& t)
     TVert* s = verts;
     for (int k = n; k != 0; k--) {
         {
-            ColTransform(&d->position.x, &s->position.x, M);
+            X87Xform(&d->position.x, &s->position.x, M);
             s++;
             d++;
         }
@@ -545,21 +469,22 @@ void ColModel::Transform(const SceneTransform& m, const Vec3& t)
         e1 -= v[0]->position;
         Vec3 e2 = v[2]->position;
         e2 -= v[0]->position;
-        ColCross(&e1.x, &e2.x, &tr->n.x);
+        CrossInto(e1, e2, tr->n);
         Vec3* q = &tr->n;
         {
             float c = q->z, b = q->y, a = q->x;
             float len = (float)sqrt(a * a + b * b + c * c);
             *q *= 1.0f / len;
         }
-        tr->d = PlaneD(tr->v[0]->position, tr->n);
-        ColTransform(&tr->circle.center.x, &c->x, M);
+        tr->d = DotZYX(tr->v[0]->position, tr->n);
+        X87Xform(&tr->circle.center.x, &c->x, M);
         tr++;
         c++;
     }
 }
 
 // FUNCTION: RALLYTROPHY 0x41b530
+// Frees the local vertices and centres; Transform cannot be used after that.
 void ColModel::FreeVerts()
 {
     if (verts) delete[] verts;
@@ -589,6 +514,7 @@ void ColModel::FreeVerts()
     }
 
 // FUNCTION: RALLYTROPHY 0x41b590
+// Notes for each triangle which of its vertices have the smallest and the largest x, y and z (four bits per axis, `sel`).
 // Counted `for (int i = nTris; i != 0; i--)` with `t++`; read vertices as t->v[k] at each use; `maxy << 2`, not `maxy
 // * 4`. In AXIS clear mini/maxi before the loads (spills minz to the stack like the original).
 // History: analysis/history/col_model.md
@@ -610,6 +536,7 @@ void ColModel::ComputeSel()
 }
 
 // FUNCTION: RALLYTROPHY 0x41b730
+// Builds the bounds tree if the model has at least minTris triangles.
 void ColModel::BuildTree(int minTris)
 {
     if (nTris >= minTris) {

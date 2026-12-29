@@ -1,11 +1,9 @@
-// TimedLists (an original TU, 0x40b8d0..0x40c4a0, initialiser pair 0x40c4c0) and the std::vector instances it needs
-// (0x40c280 vector<int>::insert, 0x40c430 _Ucopy / _Ufill / _Construct for the 8-byte TimedEntry).
+// NearbyLists (an original TU, 0x40b8d0..0x40c4a0, initialiser pair 0x40c4c0) and the helpers of its std::vector<NearbyEntry>
+// (0x40c430 _Ucopy, 0x40c470 _Ufill, 0x40c4a0 _Construct).
 #include <windows.h>
 #include <string>
 #include <vector>
-#include "race.h"
 #include "rallytrophy.h"
-#include "hud_layout.h"
 #include "trail_queue.h"
 #include "stage_cell.h"
 #include "draw_context.h"
@@ -39,6 +37,7 @@ void NearbyLists::Collect(DrawContext* out)
 }
 
 // FUNCTION: RALLYTROPHY 0x40bb40
+// Inserts by distance, the nearest first.
 void NearbyLists::InsertObject(int ptr, float key)
 {
     std::vector<NearbyEntry>::iterator it = objects.begin();

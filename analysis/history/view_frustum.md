@@ -14,3 +14,7 @@ Moved from the source on 2026-12-25 (iteration 361); an unused local removed (sa
 ```cpp
         FrustumPlane* P = &planes[i]; FrustumPlane* T = &worldPlanes[i];
 ```
+
+## 2026-12-28 (fakematch tags replaced)
+
+Init 0x4ba620: the second name for this (`self`) is gone; `camera` directly is exact.

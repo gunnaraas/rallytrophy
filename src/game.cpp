@@ -1,6 +1,5 @@
-// Game (0x4303e0-0x437e9f): the front-end/game singleton at DAT_0056b0c8. Map: analysis/range-4303e0.md; class in
+// Game (0x4303e0-0x437e9f): the front-end/game singleton g_game (0x56b0c8). Map: analysis/range-4303e0.md; class in
 // include/game.h.
-// Work groups: G1 (lifecycle, menu label ctor/dtor, module-end stubs; prefix G1_), G2..G17 (see the map).
 // controller_input.h: the full ControllerInput (Refresh 0x497010, Unacquire 0x497060), included before rallytrophy.h.
 #include "controller_input.h"
 #include "debug_log.h"
@@ -10,7 +9,6 @@
 #include "rallytrophy.h"
 #include "text_colors.h"
 #include "menu_screen.h"
-#include "hud_prims.h"
 #include "service_menu.h"
 #include "race_options_menu.h"
 #include "network_options_menu.h"
@@ -26,12 +24,13 @@
 // not behind the ctype guard.
 #pragma hdrstop
 #include "game.h"
+#include "car_checkpoints.h"
 #include "bink_video.h"
-#include "bitmap_ops.h"
 #include "config_type.h"
 #include "game_options.h"
+#include "game_state.h"
 
-// One menu music set (0x10 bytes, table at 0x4f7ae8): the tracks are played in turn.
+// One music set (0x10 bytes, table at 0x4f7ae8): the tracks are played in turn.
 struct MusicSet {
     int count;                         // 0x00: number of tracks in use
     int current;                       // 0x04: next track
@@ -119,11 +118,11 @@ void Game::SaveHighscores()
 // Defined without initialiser in the original's order: with a precompiled header the compiler lays them out from the last to the first.
 int g_demoIndex;  // 0x508be0
 int g_startDemo;  // 0x508bdc
-extern float g_cpuGapsNovice, g_cpuGapsIntermediate, g_cpuGapsExpert, g_resetTimeAir, g_resetTimeJam, g_resetTimeOutOfTrack, g_resetTimeIllegal1, g_resetTimeIllegal2;  // 0x50150c, 0x501510, 0x501514, 0x501518, 0x50151c, 0x501520, 0x501524, 0x501528
 extern ConfigKey g_gameIniKeys[12];
 
 // FUNCTION: RALLYTROPHY 0x4309d0
-// while(1){if(DAT_0057b9f4) goto cleanup;..} loop with the audio tail written out in each of cases 0-2 (no goto).
+// The game from start to exit: reads game.ini, builds the front end, then runs the choice of the main menu again and again.
+// The three Clear() calls are written out in each of cases 0, 1 and 4, and the exits are gotos.
 // History: analysis/history/game.md
 void Game::Run() {
     Config config;
@@ -159,9 +158,11 @@ void Game::Run() {
             case 0:
                 SaveProgressFile("data/options.cfg"); g_race.arcadeMode = 0; g_race.damageEnabled = 1; g_race.dataCorrupted = 0;
                 StartRace(); g_race.relayRace = 0;
+                DEBUG_LOG("unload caches");
                 textures1.Clear();
                 textures2.Clear();
                 models.Clear();
+                DEBUG_LOG("caches unloaded");
                 break;
             case 1:
                 g_race.relayRace = 0; SaveProgressFile("data/options.cfg"); g_race.arcadeMode = 1; g_race.damageEnabled = 0; g_race.dataCorrupted = 0;
@@ -185,6 +186,7 @@ void Game::Run() {
         }
     }
 G2_cleanup:
+    DEBUG_LOG("exit mainmenu loop");
     StopMusic();
     records.Save(g_highscoresFile);
     ReleaseMenus();
@@ -194,9 +196,6 @@ G2_cleanup:
 
 // ---- Group G11 (draft GB) ----
 
-// Private Game view for group G11. The complete Game layout is being assembled
-// in parallel; only fields touched by this group are named here.
-extern RenderDevice* g_renderDevice;  // 0x56b0ac
 
 // FUNCTION: RALLYTROPHY 0x430cf0
 // The original's unwind table has maxState 11 (states 0-4 are the five `new` expressions, 5-10 have no cleanup and no state store in the code) against 5
@@ -243,29 +242,16 @@ static float g_mainMenuTitleX = 54.0f;       // 0x4f75e4
 static float g_mainMenuTitleY = 142.0f;      // 0x4f75e8
 static float g_mainMenuBackY = 610.0f;          // 0x4f75ec
 
-// Sets all four components of a colour quad (four consecutive stores through the pointer).
-static inline void G3_Quad(float* v, float f)
-{
-    v[0] = f;
-    v[1] = f;
-    v[2] = f;
-    v[3] = f;
-}
-
-// fakematch: the four line sprites' quads are open-coded while the later three go through G3_Quad (and only the
-// first Setup goes through G3_Setup); this mix reproduces the original's inlining decisions for the string code.
-#define G3_QUADM(v, f) do { float* q_ = (v); q_[0] = (f); q_[1] = (f); q_[2] = (f); q_[3] = (f); } while (0)
-
-static inline void G3_Setup(MenuScreen* screen, Game* game)
-{
-    screen->Setup(game);
-}
+// fakematch: 2026-12-28: Sprite::SetColor under another name, __forceinline, ours and used by BuildFrontEnd only: its 14 calls must take nothing from the
+// inline budget. With Sprite::SetColor itself (49 nodes a call) the caller would need 2574 nodes and has 2237; a __forceinline Sprite::SetColor breaks
+// CreateUiResources, Car::LoadTextures and ModelFile::ReadMaterial.
+static __forceinline void SetFrontEndColor(float* c, float r, float g, float b, float a) { c[0] = r; c[1] = g; c[2] = b; c[3] = a; }
 
 // FUNCTION: RALLYTROPHY 0x430f60
-// Plain std::string code (labels[i].text = ..., name += ...); style stores go through this->sprite->field, colour
-// quads via a float* helper. Builds the front-end once: background image, line sprites, cursor, the seven main-menu
-// labels, the embedded screens' Setup, and a random background video data/video/menu<1..11>.bik.
-// Inline budget: 8 open-coded colour quads + 1 wrapped Setup call + SetX is what keeps this exact.
+// Builds the front-end once: background image, line sprites, cursor, the seven main-menu labels, the embedded screens' Setup, and a random background
+// video data/video/menu<1..11>.bik.
+// What makes it match: exactly two inline calls without cost (IsNetworkGame) between the label loop and `name`, and the log statement of the 1.00 build at
+// the end: without its nodes the string calls expand differently.
 // History: analysis/history/game.md
 void Game::BuildFrontEnd()
 {
@@ -291,31 +277,31 @@ void Game::BuildFrontEnd()
     lineLong->texture->Upload(g_renderDevice);
     lineMain->flags = 2;
     lineMain->materialSources = 15;
-    G3_QUADM(lineMain->emissive, 1.0f);
+    SetFrontEndColor(lineMain->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
     lineMain->srcBlend = 5;
     lineMain->destBlend = 6;
-    G3_QUADM(lineMain->diffuse, 1.0f);
+    SetFrontEndColor(lineMain->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
     lineMain->alphaOp = 2;
     lineQuit->flags = 2;
     lineQuit->materialSources = 15;
-    G3_QUADM(lineQuit->emissive, 1.0f);
+    SetFrontEndColor(lineQuit->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
     lineQuit->srcBlend = 5;
     lineQuit->destBlend = 6;
-    G3_QUADM(lineQuit->diffuse, 1.0f);
+    SetFrontEndColor(lineQuit->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
     lineQuit->alphaOp = 2;
     lineSelect->flags = 2;
     lineSelect->materialSources = 15;
-    G3_QUADM(lineSelect->emissive, 1.0f);
+    SetFrontEndColor(lineSelect->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
     lineSelect->srcBlend = 5;
     lineSelect->destBlend = 6;
-    G3_QUADM(lineSelect->diffuse, 1.0f);
+    SetFrontEndColor(lineSelect->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
     lineSelect->alphaOp = 2;
     lineLong->flags = 2;
     lineLong->materialSources = 15;
-    G3_QUADM(lineLong->emissive, 1.0f);
+    SetFrontEndColor(lineLong->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
     lineLong->srcBlend = 5;
     lineLong->destBlend = 6;
-    G3_QUADM(lineLong->diffuse, 1.0f);
+    SetFrontEndColor(lineLong->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
     lineLong->alphaOp = 2;
     lineBox = new Sprite();
     lineBox->texture = new Texture("data/menu/linebox.tga", 0x841, 0);
@@ -323,9 +309,9 @@ void Game::BuildFrontEnd()
     lineBox->flags = 2;
     lineBox->materialSources = 15;
     lineBox->srcBlend = 5;
-    G3_Quad(lineBox->emissive, 1.0f);
+    SetFrontEndColor(lineBox->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
     lineBox->destBlend = 6;
-    G3_Quad(lineBox->diffuse, 1.0f);
+    SetFrontEndColor(lineBox->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
     lineBox->alphaOp = 2;
     lineLoadSave = new Sprite();
     lineLoadSave->texture = new Texture("data/menu/lineloadsave.tga", 0x841, 0);
@@ -333,9 +319,9 @@ void Game::BuildFrontEnd()
     lineLoadSave->flags = 2;
     lineLoadSave->materialSources = 15;
     lineLoadSave->srcBlend = 5;
-    G3_Quad(lineLoadSave->emissive, 1.0f);
+    SetFrontEndColor(lineLoadSave->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
     lineLoadSave->destBlend = 6;
-    G3_Quad(lineLoadSave->diffuse, 1.0f);
+    SetFrontEndColor(lineLoadSave->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
     lineLoadSave->alphaOp = 2;
     mouseCursor = new Sprite("MouseCursor");
     mouseCursor->texture = new Texture("data/menu/MouseCursor.tga", 0x41, 1);
@@ -343,9 +329,9 @@ void Game::BuildFrontEnd()
     mouseCursor->flags = 2;
     mouseCursor->materialSources = 15;
     mouseCursor->srcBlend = 5;
-    G3_Quad(mouseCursor->emissive, 1.0f);
+    SetFrontEndColor(mouseCursor->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
     mouseCursor->destBlend = 6;
-    G3_Quad(mouseCursor->diffuse, 1.0f);
+    SetFrontEndColor(mouseCursor->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
     mouseCursor->alphaOp = 2;
     labels[0].text = GetText(0x29);
     labels[1].text = GetText(0x2a);
@@ -359,18 +345,18 @@ void Game::BuildFrontEnd()
         labels[i].unk20 = -1;
         labels[i].height = (float)smallText->lineHeight;
         labels[i].width = smallText->GetWidth(labels[i].text.c_str(), 1);
-        labels[i].SetX(g_mainMenuTextX * xs);
+        labels[i].x = g_mainMenuTextX * xs;
         labels[i].y = y;
         y += g_mainMenuRowStep * ys;
     }
     labels[6].y = g_mainMenuBackY * ys;
-    G3_Setup(&menu, this);
-    if (!g_race.networkGame) {
+    ((MenuScreen*)&menu)->Setup(this);
+    if (!IsNetworkGame()) {
         ((MenuScreen*)&gameModes)->Setup(this);
     }
     ((MenuScreen*)&lobby)->Setup(this);
     ((MenuScreen*)&playerName)->Setup(this);
-    if (!g_race.networkGame) {
+    if (!IsNetworkGame()) {
         ((MenuScreen*)&gameSettings)->Setup(this);
         ((MenuScreen*)&highScores)->Setup(this);
         ((MenuScreen*)&loadGame)->Setup(this);
@@ -385,6 +371,7 @@ void Game::BuildFrontEnd()
     video = new BinkVideo(name.c_str(), g_renderDevice, 0);
     videoFinished = 0;
     LoadMainMenuLayout();
+    DEBUG_LOG("load ok");
 }
 
 // ---- Group G4 ----
@@ -544,6 +531,7 @@ ConfigKey g_soundsKeys[128] = {   // 0x4f76e8
     { "Sfx31Volume", CONFIG_INT },
     { "Sfx31Attenuation", CONFIG_VECTOR2 },
 };
+// 0 = menus, 1 = replay, 2 = credits, 3 = loading, 4-8 = the five rallies, 9-13 = their arcade stages.
 MusicSet g_musicSets[14] = {   // 0x4f7ae8
     { 1, 0, { "data/music/menu.mp3", "" } },
     { 1, 0, { "data/music/replay.mp3", "" } },
@@ -888,7 +876,7 @@ void Game::DrawVideo(int flag)
 
 // FUNCTION: RALLYTROPHY 0x432aa0
 // History: analysis/history/game.md
-// Starts the menu music: set 0, track 0, volume 0.
+// Starts the menu music, set 0, silently; Update sets its volume.
 void Game::StartMusic()
 {
     int zero = 0;
@@ -905,7 +893,7 @@ void Game::StartMusic()
 }
 
 // FUNCTION: RALLYTROPHY 0x432b00
-// Closes the menu music stream; no set is playing or queued afterwards.
+// Stops the music; no set is playing or queued afterwards.
 void Game::StopMusic()
 {
     if (g_soundSystem) {
@@ -915,8 +903,8 @@ void Game::StopMusic()
     }
 }
 
-// original: FUN_00432b30
-// Switches the menu music to set `mode`; with `value` set and music already playing it fades out first.
+// Switches the music to set `mode`. With `value` set and music playing it fades out first and takes the next track of the set, else it starts the
+// first track at once.
 // FUNCTION: RALLYTROPHY 0x432b30
 void Game::SwitchMusic(int mode, int value)
 {
@@ -1003,6 +991,7 @@ void Game::Update()
 // ---- Group G6 ----
 
 // FUNCTION: RALLYTROPHY 0x432e10
+// The loop of the main menu. Returns the chosen entry 0..6, 6 also when the game is to end.
 // History: analysis/history/game.md
 int Game::RunMainMenu()
 {
@@ -1115,19 +1104,9 @@ int Game::RunMainMenu()
 
 // ---- Group G7 ----
 
-extern int g_carsCreated;               // number of cars created so far [0x508f60]
-
-// The menu's choice read through accessors: a value from an accessor is a register web of its own, which StartRace needs for the stage and
-// RunArcade for the rally.
-// fakematch: 2026-12-25 (iteration 363, untagged until now): the two accessors are ours; with the member curStage StartRace is 2452 bytes long instead of 2435, with curRally 1096 bytes of RunArcade differ.
-static inline int SelectedRally(const TrackSelectMenu& tracks) { return tracks.curRally; }
-static inline int SelectedStage(const TrackSelectMenu& tracks) { return tracks.curStage; }
-// The tyres of a leg (0 or 1) of an arcade rally (1 to 5); inferred from the register its value has in RunArcade.
-// fakematch: 2026-12-25 (iteration 363, untagged until now): ours and used once; the table read written out gives 12 differing bytes in RunArcade.
-static inline int ArcadeTyres(int rally, int leg) { return g_arcadeTyreDynamics[rally - 1].leg[leg]; }
 
 // FUNCTION: RALLYTROPHY 0x433220
-// Matches with: case 0 sets state, then limit from `r != 0` in its own if/else; the selection read through accessors of the screen; saved
+// Matches with: case 0 sets state, then limit from `r != 0` in its own if/else; the selection read through the screens' accessors; saved
 // stages/first stored after the player loops; the car local before service.Run and the split SaveRelay test.
 // History: analysis/history/game.md
 // Front-end race start: runs the mode / career / name / car / track screens as a state machine, creates the
@@ -1220,10 +1199,10 @@ int Game::StartRace()
             if (trackSelect.Open(this, 0) == -1) {
                 state = 3;
             } else {
-                rally = SelectedRally(trackSelect) + 1;
+                rally = trackSelect.SelectedRally() + 1;
                 state = 5;
                 if (g_race.gameMode >= MODE_SINGLE_STAGE) {
-                    stage = SelectedStage(trackSelect) + 1;
+                    stage = trackSelect.SelectedStage() + 1;
                 }
             }
             break;
@@ -1423,23 +1402,20 @@ int Game::StartRace()
 
 // ---- Group G8 ----
 
-extern int g_carsCreated;  // 0x508f60
 
 // FUNCTION: RALLYTROPHY 0x433bc0
 // What makes it match:
-// - Case 3 sets `state = 4` first and reads the choice through SelectedCar() / SelectedPair(), as StartRace does: state is then live while the screen's
+// - Case 3 sets `state = 4` first and reads the choice through SelectedCar() / SelectedAutomaticGears(), as StartRace does: state is then live while the screen's
 //   address is held, so the address takes ebx, the zero is reloaded on the back edge and the state loop has the original's shape.
-// - `this` has to outrank r2 (a tie goes to r2): SelectedRally() adds one web in a block with `this`.
+// - `this` has to outrank r2 (a tie goes to r2): the accessor SelectedRally() adds one web in a block with `this`.
 // - The four exits are `return -1;` as in StartRace, not `goto done`: with the gotos every definition of rally was stored to memory at once, now the state
 //   loop keeps rally in ebp.
 // - The opponents go through Player's setters; first, leg and tyres are values of their own.
 // The two-dimensional opponent and tyre tables are for reading only (no byte depends on them).
-// Game::Run calls RunArcade for main menu entry 1 after setting DAT_00501458 = 1 / DAT_0050145c = 0; DAT_00501458 is the arcade flag
-// (TrackSelectMenu::LoadRallyData shows record->arcadeTime instead of record->time when it is set; SaveGame::SaveSlot writes savegame/arcade<slot>.SAV for
-// it) and DAT_0050145c the damage switch (off here). The body races the player against five AI cars (data/AI/ai1.ini, names / icons / classes from the
-// per-rally opponent tables DAT_004f7c30 / DAT_004f7bc8) over each rally's arcade stages (TrackSelectMenu::rally[].firstArcade / numArcade,
-// GetArcadeStageCount) and on a resumed save unlocks the arcade stages (DAT_005014b0) and rallies (DAT_0050149c) reached. StartRace 0x433220 is entry 0,
-// the rally mode.
+// The arcade mode (entry 1 of the main menu; Game::Run sets g_race.arcadeMode and clears g_race.damageEnabled before it). The player races five computer
+// cars (data/AI/ai1.ini; names, nationalities and cars by difficulty from g_opponents and g_opponentCarModels) over the arcade stages of each rally
+// (TrackSelectMenu::rally[].firstArcade, numArcade). A resumed save unlocks the arcade stages and rallies it has reached. StartRace 0x433220 is
+// entry 0, the rally mode.
 // History: analysis/history/game.md
 int Game::RunArcade()
 {
@@ -1505,10 +1481,10 @@ int Game::RunArcade()
             if (trackSelect.Open(this, 1) == -1) {
                 state = 3;
             } else {
-                rally = SelectedRally(trackSelect) + 1;
+                rally = trackSelect.SelectedRally() + 1;
                 state = 5;
                 if (g_race.gameMode == MODE_SINGLE_STAGE) {
-                    stage = SelectedStage(trackSelect) + 1;
+                    stage = trackSelect.SelectedStage() + 1;
                 }
             }
             break;
@@ -1554,6 +1530,7 @@ int Game::RunArcade()
     trackSelect.LoadRallyData();
     for (; count > 0; count--, rally++) {
         int s, n, s0, n0;
+        DEBUG_LOG("countries left: %i", count);
         if (g_race.gameMode == MODE_SINGLE_STAGE) {
             s = stage;
             n = 1;
@@ -1634,7 +1611,9 @@ int Game::RunArcade()
                 // The original holds each of these three values in a register of its own.
                 int first = trackSelect.rally[rally - 1].firstArcade + 1;
                 int leg = s - first;
-                mode.SetTyreDynamics(ArcadeTyres(rally, leg));
+                // fakematch: 2026-12-28: the local tyres is ours; the table read written as the argument gives 12 differing bytes.
+                int tyres = g_arcadeTyreDynamics[rally - 1].leg[leg];
+                mode.SetTyreDynamics(tyres);
                 mode.SendGrid(0);
                 int r2 = session.Run(&mode, 0, lastA, lastB);
                 session.Shutdown();
@@ -1669,9 +1648,8 @@ int Game::RunArcade()
 
 // ---- Group G9 ----
 
-extern int g_carsCreated;  // 0x508f60
 
-// original: FUN_00434300 (thiscall; the alternative entry used when T_56b0b8::FUN_004853d0() is set)
+// The whole game when it was started from a network lobby (NetSession::IsLobbied): name, car and lobby screens, then the races, then the end.
 // FUNCTION: RALLYTROPHY 0x434300
 void Game::RunNetworkGame()
 {
@@ -1757,23 +1735,32 @@ void Game::RunNetworkGame()
         }
         if (state != 99) {
             trackSelect.LoadRallyData();
+            DEBUG_LOG("bugijahti: get modes");
             NetSession* n = g_netSession;
             g_race.arcadeMode = n->m_rallyInfo[2];
             g_race.gameMode = n->m_rallyInfo[3];
             g_options.ghostMode = n->m_ghostMode;
             g_race.damageEnabled = n->m_damage;
             int rally = n->m_rallyInfo[0];
+            DEBUG_LOG("track selected by host: %i", rally);
             int firstStage = n->m_rallyInfo[1];
-            g_race.lapCount = n->m_rallyInfo[2] ? 3 : 1;
+            DEBUG_LOG("stage selected by host: %i", firstStage);
+            if (g_race.arcadeMode) {
+                g_race.lapCount = 3;
+                DEBUG_LOG("ArcadeMode");
+            } else {
+                g_race.lapCount = 1;
+                DEBUG_LOG("RallyMode");
+            }
             int tracks = 1;
             if (g_race.gameMode == MODE_CHAMPIONSHIP) {
                 tracks = trackSelect.rallyCount;
             }
             Player* local = net.m_localPlayer;
             local->CreateCar();
+            DEBUG_LOG("bugijahti: champ loop");
             if (tracks > 0) {
-                // Walks RallyInfo.firstArcade of rally-1 onwards (rally numbers are 1-based here); numArcade is the
-                // int just before it.
+                // Walks trackSelect.rally[] from rally - 1 onwards (rally numbers are 1-based here): table[0] is firstArcade, table[-1] numArcade.
                 int* table = &trackSelect.rally[rally - 1].firstArcade;
                 do {
                     int stageCount;
@@ -1790,6 +1777,7 @@ void Game::RunNetworkGame()
                             stageCount = table[-1];
                         }
                     }
+                    DEBUG_LOG("numStages: %i", stageCount);
                     if (g_race.arcadeMode != 0) {
                         offset = table[0];
                     }
@@ -1856,7 +1844,9 @@ void Game::RunNetworkGame()
             }
         }
     done:
+        DEBUG_LOG("disconnect");
         net.CloseSession();
+        DEBUG_LOG("disconnect ok");
         StopMusic();
         records.Save(g_highscoresFile);
         ReleaseMenus();
@@ -1865,10 +1855,12 @@ void Game::RunNetworkGame()
         textures1.Clear();
         textures2.Clear();
         models.Clear();
+    } else {
+        DEBUG_LOG("Connection failed");
     }
 }
 
-// original: FUN_00434a50 (thiscall)
+// Lets the player choose a replay and shows it.
 // FUNCTION: RALLYTROPHY 0x434a50
 int Game::RunReplays()
 {
@@ -1895,9 +1887,8 @@ int Game::RunReplays()
     return -1;
 }
 
-// The two stores sit in an inline member in the original (writing them in the body schedules differently).
-
-// original: FUN_00434ba0 (thiscall)
+// The demo: one of the three races of data/replay/demo.ini, the next one at each call.
+// The two stores of SetStage sit in an inline member in the original (writing them in the body schedules differently).
 // FUNCTION: RALLYTROPHY 0x434ba0
 int Game::RunDemo()
 {
@@ -1935,7 +1926,6 @@ int Game::RunDemo()
     return -1;
 }
 
-// original: FUN_00434dd0 (thiscall)
 // FUNCTION: RALLYTROPHY 0x434dd0
 int Game::RunOptionsMenu()
 {
@@ -1943,7 +1933,6 @@ int Game::RunOptionsMenu()
     return -1;
 }
 
-// original: FUN_00434df0 (thiscall)
 // FUNCTION: RALLYTROPHY 0x434df0
 int Game::RunHighscores()
 {
@@ -1957,8 +1946,8 @@ int Game::RunHighscores()
 
 /* FUNCTION: RALLYTROPHY 0x434e00 */
 // Exact 1572-byte match / 81 relocations.
-// Local comparison and operand audit: docs/analysis/main-menu-layout.md.
-// original: FUN_00434e00 (thiscall; Game main-menu layout loader)
+// Layout and frame loop: docs/behaviour/menus.md.
+// Reads the seven hit rectangles of the main menu from data/extras/mainmenu.ini.
 void Game::LoadMainMenuLayout()
 {
     Config config;
@@ -1979,13 +1968,12 @@ void Game::LoadMainMenuLayout()
 
 // FUNCTION: RALLYTROPHY 0x490ad0
 // The shared empty constructor (every class with an empty ctor folds into it): returns this.
-// original: FUN_00490ad0
 // SYMBOL: ??0Vec2@@QAE@XZ
 // Vec2's own inline constructor. The out-of-line empty constructors (ReplayFiles, SaveGame) are the other copy, 0x403c90: the linker does not fold the
 // two kinds.
 
 // FUNCTION: RALLYTROPHY 0x435430
-// Draws the mouse cursor (sprite 0x1390d8, texture inset 0.01) at `p`; the point arrives by value (callee destroys it).
+// Draws the mouse cursor (mouseCursor, texture inset 0.01) at `p`; the point arrives by value (callee destroys it).
 void Game::DrawCursor(Vec2 p)
 {
     Vec2 uvs[4], positions[4];
@@ -2009,7 +1997,7 @@ void Game::DrawCursor(Vec2 p)
 }
 
 // FUNCTION: RALLYTROPHY 0x4355a0
-// Draws the 512 x 32 strip of sprite1390dc at (x, y), scaled to the screen.
+// Draws the 512 x 32 strip lineMain at (x, y), scaled to the screen.
 void Game::DrawMainLine(float x, float y)
 {
     Vec2 uvs[4], positions[4];
@@ -2030,7 +2018,7 @@ void Game::DrawMainLine(float x, float y)
 }
 
 // FUNCTION: RALLYTROPHY 0x435710
-// Draws the 256 x 32 strip of sprite1390e0 at (x, y), scaled to the screen.
+// Draws the 256 x 32 strip lineQuit at (x, y), scaled to the screen.
 void Game::DrawQuitLine(float x, float y)
 {
     Vec2 uvs[4], positions[4];
@@ -2051,7 +2039,7 @@ void Game::DrawQuitLine(float x, float y)
 }
 
 // FUNCTION: RALLYTROPHY 0x435880
-// Draws the 512 x 32 strip of sprite1390e4 at (x, y), scaled to the screen.
+// Draws the 512 x 32 strip lineSelect at (x, y), scaled to the screen.
 void Game::DrawSelectLine(float x, float y)
 {
     Vec2 uvs[4], positions[4];
@@ -2072,7 +2060,7 @@ void Game::DrawSelectLine(float x, float y)
 }
 
 // FUNCTION: RALLYTROPHY 0x4359f0
-// Draws the 1024 x 16 strip of sprite1390e8 at (x, y), scaled to the screen.
+// Draws the 1024 x 16 strip lineLong at (x, y), scaled to the screen.
 void Game::DrawLongLine(float x, float y)
 {
     Vec2 uvs[4], positions[4];
@@ -2093,8 +2081,8 @@ void Game::DrawLongLine(float x, float y)
 }
 
 // FUNCTION: RALLYTROPHY 0x435b60
-// Menu frame: b rows (42 px apart, the first at row a) of the 0x4355a0 strip (c set) or the 0x435880 strip, then if d
-// a cap strip (0x435710 when e, else 0x4355a0) whose y is f in 1024x768 units (-1: 604).
+// Menu frame: b rows, 42 units apart, the first at row a, with DrawMainLine (c set) or DrawSelectLine; then, if d is set, the line behind the Back row,
+// with DrawQuitLine (e set) or DrawMainLine, at the height f (-1: 604). All in units of 1024 x 768.
 void Game::DrawMenuFrame(int a, int b, int c, int d, int e, float f)
 {
     float x = g_screenScale.x * 48.0f;
@@ -2125,7 +2113,7 @@ void Game::DrawMenuFrame(int a, int b, int c, int d, int e, float f)
 }
 
 // FUNCTION: RALLYTROPHY 0x435ca0
-// Same layout as FUN_00435b60 with the 0x4359f0 strip instead of 0x435880 and rows starting 4 units lower.
+// As DrawMenuFrame, with DrawLongLine instead of DrawSelectLine and the rows starting 4 units lower.
 void Game::DrawMenuFrameLong(int a, int b, int c, int d, int e, float f)
 {
     float x = g_screenScale.x * 48.0f;
@@ -2156,6 +2144,7 @@ void Game::DrawMenuFrameLong(int a, int b, int c, int d, int e, float f)
 }
 
 // FUNCTION: RALLYTROPHY 0x435de0
+// Draws the 512 x 512 box lineBox at (x, y), both in units of 1024 x 768.
 void Game::DrawLineBox(float x, float y)
 {
     Vec2 uvs[4], positions[4];
@@ -2174,6 +2163,7 @@ void Game::DrawLineBox(float x, float y)
 }
 
 // FUNCTION: RALLYTROPHY 0x435f50
+// Draws the 512 x 128 box lineLoadSave at (x, y), both in units of 1024 x 768.
 void Game::DrawLineLoadSave(float x, float y)
 {
     Vec2 uvs[4], positions[4];
@@ -2192,9 +2182,8 @@ void Game::DrawLineLoadSave(float x, float y)
 }
 
 // FUNCTION: RALLYTROPHY 0x4360c0
-// Draws one cell of the flags atlas (sprite 0x1390f8: 4 columns x 16 rows) at (x, y), size (w, h) scaled to the screen.
-// History: the frame was 8 bytes too small until the colour was initialised before the column/row temps (so they
-// no longer share its slot); the x stores of vertices 1/2 are written 2-then-1 to match the original store order.
+// Draws one cell of the flags atlas (4 columns x 16 rows) at (x, y), size (w, h) scaled to the screen.
+// The x stores of vertices 1/2 are written 2-then-1 to match the original store order.
 void Game::DrawFlag(float x, float y, float w, float h, int flag)
 {
     Vec2 uvs[4], positions[4];
@@ -2221,7 +2210,7 @@ void Game::DrawFlag(float x, float y, float w, float h, int flag)
 // cancels.
 // Returns 1 for Yes. Real std::string (ctor, += twice, c_str) and the house inline TextRenderer::SetColorObj for
 // the five
-// text colours; the last two colour assignments are Color temporaries (sets the back-edge 1-before-0 reload order).
+// text colours; the last colour assignment is a Color temporary (sets the back-edge 1-before-0 reload order).
 // History: analysis/history/game.md
 int Game::RunConfirmDialog(MenuScreen* screen)
 {
@@ -2313,10 +2302,9 @@ int Game::RunConfirmDialog(MenuScreen* screen)
         x = x + t->GetWidth(GetText(0x22), 0);
         t->Print(g_renderDevice, x, y, "/", 0, 1.0f, 1.0f);
         x = x + t->GetWidth("/", 0);
-        // fakematch: these last two colours are assigned as Color temporaries (the earlier ones store the member);
-        // the two extra inline constructor calls set the inline budget that decides how the string members expand.
-    // Only the last one is now (it copies through Color::operator=(const Color&), one site more); the other four are plain `color = argb`.
-    // Which of the five assignments copies a Color makes no difference (32 combinations of `TextColors::x` and `.value`: 6 bytes each).
+        // fakematch: the last colour is assigned as a Color temporary (the other four store the member); without it the strings
+        // expand the same way and only one `xor ebx, ebx` stands elsewhere (6 bytes; which of the five assignments copies a Color makes no
+        // difference).
         if (choice == 1) {
             color = TextColors::selected.value;
         }
@@ -2336,7 +2324,7 @@ int Game::RunConfirmDialog(MenuScreen* screen)
 
 // ---- Group G14 (draft GE) ----
 
-// original: FUN_004368a0
+// The same dialog as RunConfirmDialog with another question (text 0x21), over `screen` or the main menu. Returns 1 for Yes.
 // FUNCTION: RALLYTROPHY 0x4368a0
 int Game::ConfirmExit(MenuScreen* screen)
 {
@@ -2463,8 +2451,6 @@ void Game::DrawConfirmBackground()
 }
 
 
-// The title position is a pair of plain (non-const) statics in the original: it multiplies memory by the scale.
-
 // FUNCTION: RALLYTROPHY 0x437040
 // Draws the main menu: background video, title, the seven labels (the current one highlighted), the frame and the
 // mouse cursor. Presents unless noPresent is 1.
@@ -2504,14 +2490,10 @@ void Game::DrawMainMenu(int noPresent)
     }
 }
 
-// ---- Group G17 (draft GH) ----
 
 
 
 
-// ---- Group G15 (draft GF) ----
-
-// ---- Group G16 (draft GG) ----
 
 
 // The mouse-warp temporary: inline constructor and empty destructor. Note the parameter order: VC6 evaluates the arguments right to left, so passing
@@ -2528,7 +2510,7 @@ struct GameWarpPoint {
 };
 
 // FUNCTION: RALLYTROPHY 0x437220
-// original: FUN_00437220 (fastcall; confirmation dialog, -1 while open, else the chosen answer)
+// One frame of a Yes / No dialog drawn into the running scene (question: text 0x21). Returns -1 while it is open, else 0 for Yes, 1 for No.
 // Twin of 0x437770 (tools/twins.py): same body on the same class; originals differ only in title id and EH table.
 // History: analysis/history/game.md
 int Game::ConfirmDialog(int a)
@@ -2582,7 +2564,7 @@ int Game::ConfirmDialog(int a)
     }
     t->SetColorObj(color);
     t->Print(g_renderDevice, x, y, GetText(0x22), 0, 1.0f, 1.0f);
-    color.value = TextColors::item.value;
+    color = TextColors::item;
     t->SetColorObj(color);
     x += t->GetWidth(GetText(0x22), 0);
     t->Print(g_renderDevice, x, y, "/", 0, 1.0f, 1.0f);
@@ -2593,13 +2575,16 @@ int Game::ConfirmDialog(int a)
     t->SetColorObj(color);
     t->Print(g_renderDevice, x, y, GetText(0x23), 0, 1.0f, 1.0f);
     t->SetColorObj(Color(TextColors::item.value));
-    if (pressed) return dialogChoice;
+    if (pressed) {
+        DEBUG_LOG("return selected");
+        return dialogChoice;
+    }
+    DEBUG_LOG("return unselected");
     return -1;
 }
 
 // FUNCTION: RALLYTROPHY 0x437770
-// Second modal confirmation (answers drawn as `a/b` under a title). Returns the answer, or -1 while the dialog
-// stays open.
+// As ConfirmDialog with the question of text 0x19d.
 // Colour store goes through the inline SetColorObj(Color(...)) setter.
 // History: analysis/history/game.md
 int Game::FrameConfirmDialog(int unused)
@@ -2670,8 +2655,8 @@ int Game::FrameConfirmDialog(int unused)
 
 // ---- Group G17 (draft GH, continued) ----
 // FUNCTION: RALLYTROPHY 0x437cc0
-// Draws a size x 32 slice (u 0.2-0.3 of the full height) of the sprite at 0x1390dc at (x, y): one step of a bar.
-// History: VC6 emits `fld x; fadd size` for `size + x` in any operand order; computing the right edge as
+// Draws a size x 32 slice (u 0.2-0.3 of the full height) of lineMain at (x, y): one step of a bar.
+// VC6 emits `fld x; fadd size` for `size + x` in any operand order; computing the right edge as
 // `right = size; right += x` gives the original `fld size; fadd x`.
 void Game::DrawBarStep(float x, float y, float size)
 {
@@ -2695,6 +2680,7 @@ void Game::DrawBarStep(float x, float y, float size)
 }
 
 // FUNCTION: RALLYTROPHY 0x437e20
+// Draws `count` bar steps below each other, `step` pixels apart.
 void Game::DrawBarSteps(float x, float y, float size, float step, int count)
 {
     float cy = y;

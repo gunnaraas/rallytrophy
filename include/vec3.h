@@ -4,7 +4,7 @@
 #include <math.h>
 
 // The one 3D vector class: the out-of-line operators 0x419f00 (+), 0x414330 (-), 0x40b0c0 (* float) serve all its users, it has
-// an empty destructor (an EH state per local), 12 bytes x / y / z. ScenePoint is a typedef of it (scene_object.h).
+// an empty destructor (an EH state per local), 12 bytes x / y / z.
 struct SceneTransform;
 
 class Vec3 {
@@ -16,6 +16,7 @@ public:
     float Length() const { return (float)sqrt(x * x + y * y + z * z); }
     float SquaredLength() const { return x * x + y * y + z * z; }
     float Dot(const Vec3& o) const { return (float)(x * o.x + y * o.y + z * o.z); }
+    void Clear() { x = y = z = 0.0f; }
     float X() const { return x; }
     float Y() const { return y; }
     float Z() const { return z; }
@@ -55,6 +56,15 @@ public:
         y *= k;
         z *= k;
         return *this;
+    }
+    void Set(float x_, float y_, float z_) { x = x_; y = y_; z = z_; }
+    // fakematch: 2026-12-28: the square root is written out: through Length() UpdateVisuals is 12 bytes longer and 2 bytes of RainEffect::Update differ.
+    void Normalize()
+    {
+        float inv = 1.0f / (float)sqrt(x * x + y * y + z * z);
+        x *= inv;
+        y *= inv;
+        z *= inv;
     }
     float& operator[](int axis) { return (&x)[axis]; } // BoundsNode's min/max are indexed by axis
     float x, y, z;

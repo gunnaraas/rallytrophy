@@ -9,7 +9,6 @@
 #include "model_triangle_cache.h"
 #include "loading_screen.h"
 #include "bitmap_ops.h"
-#include "x87_xform.h"
 
 // FUNCTION: RALLYTROPHY 0x4a8ae0
 // Tint goes through the file's SetColor setter first, zero stores before the argument stores,

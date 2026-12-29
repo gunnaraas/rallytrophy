@@ -1,19 +1,12 @@
 // Car render transforms, lighting, shadow hook, surface mix and gauges (0x469630-0x46a89f, stub 0x46a870).
-// Map: analysis/range-4666a0.md section 5. The Car members read their fields through the raw views of
-// include/car_render.h.
+// Map: analysis/range-4666a0.md section 5.
 #include "car.h"
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "drivetrain.h"
 #include <math.h>
 #include <string.h>
 #include "car_particles.h"
-#include "wheel_spray.h"
-#include "exhaust_smoke.h"
-#include "car_tyre_smoke.h"
-#include "car_debris.h"
-#include "skid_marks.h"
 #include <stdlib.h>
 #include "car_render.h"
 #include "stage.h"
@@ -29,54 +22,8 @@
 #include "replay_menu.h"
 #include "track_select_menu.h"
 #include "game.h"
+#include "x87_xform.h"
 
-// From the particle/tyre-track draft:
-// Car render, effects and gauges (0x469630-0x46a89f). Map: analysis/range-4666a0.md section 5.
-// Work group S7: particle emission (0x469a20) and tyre tracks (0x46a000).
-// Transforms the vector `in` by the 3x3 rows at `mat` and adds `trans` (body frame to world), as the inline
-// matrix multiply of the original does (same macro as car_particles.cpp).
-// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
-#define BODY_TRANSFORM() \
-    __asm mov ecx, in \
-    __asm mov edx, mat \
-    __asm mov eax, out \
-    __asm mov ebx, trans \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+16] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+20] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+24] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+32] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+36] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+40] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [ebx] \
-    __asm fxch st(1) \
-    __asm fadd dword ptr [ebx+4] \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [ebx+8] \
-    __asm fxch st(1) \
-    __asm fstp dword ptr [eax] \
-    __asm fstp dword ptr [eax+8] \
-    __asm fstp dword ptr [eax+4]
 static const float kInv32767 = 1.0f / 32767.0f;
 // 0x4fdf2c, nothing in the image reads it. It stands behind the data of car_sounds.cpp and outside the 8-byte alignment of
 // drivetrain.cpp's, so it belongs to one of the three units between them (car_checkpoints, car_model_parts, this one); which one is a guess.
@@ -84,7 +31,9 @@ static float g_unreadHalf = 0.5f;
 
 // FUNCTION: RALLYTROPHY 0x469630
 // `view` is the Camera and `context` the DrawContext (RaceMode::DrawCars passes them; ParallelShadow::Prepare takes the context third). The light matrix
-// is the world matrix of the context's first light (DrawContext::specials at 0x160).
+// is the world matrix of the context's first light (DrawContext::lights at 0x160).
+// Prepares what a car needs before the scene is drawn: the shadow with its casters, and the cube map of the surroundings when the car
+// can be seen, also in the mirror of `viewer`.
 void Car::DrawCar(Camera* view, DrawContext* context, int dt, Car* viewer)
 {
     CarBody* body = this->body;
@@ -133,6 +82,8 @@ void Car::DrawCar(Camera* view, DrawContext* context, int dt, Car* viewer)
 }
 
 // FUNCTION: RALLYTROPHY 0x4697c0
+// Refreshes the dented meshes, sets the brightness of the materials from the ground under the car (SunFactor, mapped from shadowRange to
+// shadowScale of the stage) and poses the arms and the gear lever. Only for a car that is drawn in this frame.
 void Car::UpdateLighting(Camera* view, DrawContext* context)
 {
     CarBody* body = this->body;
@@ -197,6 +148,7 @@ void Car::UpdateLighting(Camera* view, DrawContext* context)
 }
 
 // FUNCTION: RALLYTROPHY 0x4699d0
+// With reflection detail 1: works out the texture coordinates of the reflection for the camera (ShadowUpdater).
 void Car::UpdateShadowTarget(Camera* view, DrawContext* context)
 {
     if (reflectionDetail == 1) {
@@ -215,8 +167,9 @@ void Car::RenderShadow(Camera* view, DrawContext* context)
 }
 
 // FUNCTION: RALLYTROPHY 0x469a20
-// Per-frame particle emission of a car: exhaust smoke, body spray/debris, and dust, smoke and spray of each wheel
-// on an effect surface.
+// Particle emission of a car in one physics step: exhaust smoke, sparks where the body scrapes, and dust, smoke and spray of each wheel
+// on an effect surface. a = the step in seconds (taken from the budget of the sparks), b = the time by which the particles are set back
+// on their way, c = their age at the start.
 // Wheel and surface walked as two explicit cursors (`i++, sp++, w++`).
 // History: analysis/history/car_render.md
 void Car::EmitEffects(float a, float b, float c)
@@ -231,11 +184,7 @@ void Car::EmitEffects(float a, float b, float c)
                 Vec3 pos;
                 Vec3 vel2;
                 CarBody* bb = body;
-                const float* trans = (const float*)&bb->position;
-                const float* in = (const float*)&exhaustPos;
-                const float* mat = bb->local.m;
-                float* out = (float*)&pos;
-                BODY_TRANSFORM();
+                X87XformT(&pos.x, &exhaustPos.x, bb->local.m, &bb->position.x);
                 CarBody* body = this->body;
                 Vec3 vel = body->vel;
                 vel += body->PointVel(pos);
@@ -279,6 +228,7 @@ void Car::EmitEffects(float a, float b, float c)
 
 
 // FUNCTION: RALLYTROPHY 0x469e20
+// Makes the car clean.
 void Car::ClearDirt()
 {
     for (int j = 0; j < 4; j++) {
@@ -291,6 +241,8 @@ void Car::ClearDirt()
 }
 
 // FUNCTION: RALLYTROPHY 0x469ea0
+// Adds dirt from the surfaces under the wheels, k = the time step. A car has four kinds of dirt (Stage::splash gives the kind of a
+// surface, splashRate its rate); what one gains the others lose, and together they are at most 1.
 void Car::UpdateDirt(float k)
 {
     for (int i = 0; i < 4; i++) {
@@ -346,11 +298,7 @@ void Car::UpdateTyreTracks()
             continue;
         }
         Vec3 pos;
-        const float* trans = (const float*)&body->position;
-        const float* mat = body->local.m;
-        const float* in = (const float*)&wheel[i].position;
-        float* out = (float*)&pos;
-        BODY_TRANSFORM();
+        X87XformT(&pos.x, &wheel[i].position.x, body->local.m, &body->position.x);
         pos -= contactNormal[i] * (tireRadius - 0.015f);
         float slip = wheel[i].combinedSlip;
         if (slip < 2.5f) {
@@ -369,10 +317,12 @@ void Car::UpdateTyreTracks()
 // FUNCTION: RALLYTROPHY 0x46a200
 // Color is default-constructed (EH state 2) and assigned afterwards; Color color(0xffffffff) stores the
 // value before the state byte.
+// Draws the instrument panel: the meter picture, the gear, and with gauges on the needles for speed and engine speed.
+// Positions are in 1024 x 768 units.
 void Car::DrawGauges()
 {
     // The three textures are the Game's overlay Sprites (indicators 0x1390fc, gearFonts 0x139100, meters 0x139104) and the Car's
-    // metersKmh / metersMph Sprites; vf35 selects them.
+    // metersKmh / metersMph Sprites; the options gaugesEnabled and imperialUnits select them.
     Sprite* base;
     if (!g_options.gaugesEnabled) {
         base = g_game->meters;
@@ -467,7 +417,8 @@ void Car::DrawGauges()
 }
 
 // FUNCTION: RALLYTROPHY 0x46a790
-// Corners of a needle quad rotated about its pivot: half width a, lengths b (forward) and c (back).
+// Corners of a needle quad rotated about its pivot: half width a, lengths b (forward) and c (back). `fraction` 0..1 turns it from
+// base + 180 degrees to -base (base in radians).
 void RotateQuad(float* out, float base, float fraction, float a, float b, float c)
 {
     float angle = (base + 3.1415927f) - (base + base + 3.1415927f) * fraction;
@@ -484,6 +435,7 @@ void RotateQuad(float* out, float base, float fraction, float a, float b, float 
 }
 
 // FUNCTION: RALLYTROPHY 0x46a850
+// Draws the queue of pace-note pictures.
 void Car::FlushMessageQueue()
 {
     queue.Draw(raceTime);

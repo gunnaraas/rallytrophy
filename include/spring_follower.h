@@ -14,6 +14,8 @@ struct SpringFollower {
     SpringFollower();                                   // 0x46d720
     ~SpringFollower() {}                                // empty (folds to 0x402c90): gives Car an EH state per member
     void Update(float dt, float a, float b);            // 0x46d740
+    // fakematch: 2026-12-28 (iteration 365): the setter is ours and serves Car::Car only (inline budget).
+    void Set(float s, float d, float r, float low, float high) { stiffness = s; damping = d; rest = r; lower = low; upper = high; }
     void Reset();                                       // 0x46d7f0
 };
 

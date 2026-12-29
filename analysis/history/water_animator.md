@@ -20,3 +20,7 @@ Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the 
         copy[i].x = p[-1];
         copy[i].y = p[0];
 ```
+
+## 2026-12-28 (fakematch tags replaced)
+
+Update 0x46fc10: CopyV2 is CopyVector of include/vec2.h, which Stage::LoadConfig and Stage::LoadSounds use too (tag gone).

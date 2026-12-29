@@ -1,7 +1,7 @@
 #ifndef MODEL_FILE_H
 #define MODEL_FILE_H
 // ModelFile (.bmf loader, 0x4af950 constructor .. 0x4b2360): the one definition of the loader class.
-// Layout from 0x4af950/0x4afe20; see analysis/range-4a9b60.md
+// See analysis/range-4a9b60.md
 #include "model_file_includes.h"
 #include "list.h"                // List, the material list
 
@@ -28,7 +28,7 @@ public:
     void ReadPolylist(File* file, MeshModel* out);   // 0x4b2330
     void Attach(SceneNode* obj, int parent);               // 0x4b2530
     TextureCacheState* textures;   // 0x00
-    List<Sprite*>* materials;   // 0x04: the shared material list (the Car's materials; the stage passes its list98)
+    List<Sprite*>* materials;   // 0x04: the shared material list (the Car's materials; the stage passes one of its own lists)
     std::string path;              // 0x08: texture directory
     std::vector<void*> materialRefs;  // 0x18 (begin 0x1c, end 0x20)
     std::vector<ModelObject*> parts;   // 0x28: the root nodes (Attach with no parent), read as model parts by the car, MeshSet::Load and the stage

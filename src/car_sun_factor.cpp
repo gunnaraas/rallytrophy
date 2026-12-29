@@ -1,56 +1,12 @@
 // Car::SunFactor (0x45dac0-0x45de8f, stub 0x45de60). Map: analysis/range-459890.md section 3.
 #include "car.h"
 #include "race.h"
-#include "net_session.h"
-#include "rallytrophy.h"
 #include "draw_context.h"
 #include "model_triangle_cache.h"
 #include "mesh_chunk.h"
 #include "model_object.h"
 #include "triangle_math.h"
-
-// Transforms *point by *matrix (row vectors, translation at +0x30) into *result.
-// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
-#define SUN_TRANSFORM() \
-    __asm mov ecx, point \
-    __asm mov edx, matrix \
-    __asm mov eax, result \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+16] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+20] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+24] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+32] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+36] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+40] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [edx+48] \
-    __asm fxch st(1) \
-    __asm fadd dword ptr [edx+52] \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [edx+56] \
-    __asm fxch st(1) \
-    __asm fstp dword ptr [eax] \
-    __asm fstp dword ptr [eax+8] \
-    __asm fstp dword ptr [eax+4]
+#include "x87_xform.h"
 
 // False when p is more than r below the centre c, or outside the vertical cylinder of radius r around it.
 static inline bool SphereHit(const Vec3& c, float r, const Vec3& p)
@@ -63,6 +19,8 @@ static inline bool SphereHit(const Vec3& c, float r, const Vec3& p)
     return !(tx * tx + tz * tz > r * r);
 }
 // FUNCTION: RALLYTROPHY 0x45dac0
+// How bright the ground under the car is, 0..1: the green part of the vertex colours of the nearest triangle below the middle of the body,
+// 1 if there is none.
 // The record cursor at +0x18 is VC6 strength reduction of list[j].field; only tri walks by hand.
 // The sphere test reads cx/cy/cz through one centre pointer in inline SphereHit; `Vec3 cand(p); cand.y -= t;`.
 // History: analysis/history/car_sun_factor.md
@@ -70,15 +28,7 @@ static inline bool SphereHit(const Vec3& c, float r, const Vec3& p)
 float Car::SunFactor(DrawContext* context)
 {
     Vec3 p;
-    {
-        const float* point;
-        const float* matrix;
-        float* result;
-        matrix = body->world.m;
-        point = &body->ownBounds.center.x;
-        result = (float*)&p;
-        SUN_TRANSFORM();
-    }
+    X87Xform(&p.x, &body->ownBounds.center.x, body->world.m);
     const TriangleRecord* hitTri = 0;
     const SceneVertex* hitA = 0;
     Vec3 hit;

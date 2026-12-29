@@ -56,7 +56,7 @@ the protection.
 finds a function's partner. It misses some; `Stage::InitEnvironment`, for example, is at 0x411f00 there. 1.00 contains
 calls of a debug log. In 1.01 most of them are gone. Whether they are there as dead code has to be decided for each
 function, because dead calls take part in the inlining (2.6): `DEBUG_LOG` in [debug_log.h](../include/debug_log.h)
-stands in about 30 places, and the function that loads sound samples needs it. The constructors `Stage::Stage` and
+stands in about 210 places, and the function that loads sound samples needs it. The constructors `Stage::Stage` and
 `Car::Car` must not have it: they would exceed the inlining limit (log 324, 325, 347).
 
 ### Toolchain
@@ -633,6 +633,12 @@ these, with no change in the instructions:
 The patch is
 [initenvironment_348_surfaceid_after_sources.patch](leads/initenvironment_348_surfaceid_after_sources.patch). The
 other leads are in [leads/](leads/README.md).
+
+**Why the lead is stuck** (log 364): names, setters and helpers that leave the instructions alone can add a web only for
+the result of a call. That brings the constant 2 from 69 down to 68, and 66 is needed. Empty blocks, constant
+conditions and one-trip loops are gone before the colouring and add nothing. `surfaceId` has to stand behind
+`materialSources`, but not necessarily directly behind it. So the source would need a difference in structure, or the
+lead is a coincidence.
 
 **Tried without success:** every order of the glow fields (3,360), one helper for both sprites, setters for the
 integers, colour members as classes with constructors, accessors on `Stage`, `Sky`, `Sprite` and `Vec3` (75 forms and

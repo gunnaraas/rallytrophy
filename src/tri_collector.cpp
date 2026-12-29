@@ -1,6 +1,6 @@
 // Collision triangle tree and sphere-query collector (0x418570-0x419be0).
-// TriCollector/SweepQuery 0x418760..0x419be0 (segment 0x418751..0x419ef0).
-#include "tri_collector.h"
+// TriCollector 0x418760..0x419be0 (segment 0x418751..0x419ef0).
+#include "bounds_tree.h"
 #include "col_model.h"
 #include "triangle_math.h"
 #include <math.h>
@@ -16,6 +16,7 @@ Tri* g_walkTriangles;  // 0x508500
 // _Ucopy, _Ufill, _Destroy and size() left as calls (0x403140, 0x424320, 0x424350, 0x403130, 0x414460).
 
 // FUNCTION: RALLYTROPHY 0x418760
+// Collects the triangles below node n that overlap the query box and whose surface number is below limit.
 void TriCollector::Walk(BoundsNode* n)
 {
     while (n->min.x <= mx[0]) {
@@ -47,7 +48,7 @@ void TriCollector::Walk(BoundsNode* n)
 }
 
 // FUNCTION: RALLYTROPHY 0x418a70
-// reason: first draft; unchecked against original
+// Collects the triangles of m that overlap the query box, through the tree when the model has one.
 void TriCollector::Gather(ColModel* m)
 {
     BoundsNode* root = m->root;
@@ -71,16 +72,16 @@ void TriCollector::Gather(ColModel* m)
 
 #include <string>
 #include <math.h>
-#include "sweep_query.h"
-#include "tri_collector.h"
 
 
 // FUNCTION: RALLYTROPHY 0x418b90
+// Sweeps a sphere of radius r from org along dir against the collected triangles. Returns the fraction of dir at the first hit (1.0: none),
+// in outPt the contact and in outN the normal. Without a hit outPt gets an uninitialised local, as in the original. dir = 0: Closest.
 // What makes it match (tested step by step from traces, reference weights of hook 10725b42):
 // - `continue` after the face hit instead of an else around the edge sweeps (922 -> 33, size 2054): the zero constant's web weighed 2 and had
 //   only edi left, so outPt avoided edi (cost 100 * 2) and edge took it. With the continue its weight no longer counts against edi.
 // - sph declared with e / dv, sm declared then assigned (33 -> 24, then the last 9 bytes): schedule of the sum.
-// - `ScenePoint& n` in loop 1 as in loop 2: one more named local moves loop 2's n to a number whose sort key is above org's (n.x first).
+// - `Vec3& n` in loop 1 as in loop 2: one more named local moves loop 2's n to a number whose sort key is above org's (n.x first).
 // History: analysis/history/tri_collector.md
 float TriCollector::Cast(float r, Vec3* org, Vec3* dir, Vec3* outPt, Vec3* outN)
 {
@@ -206,14 +207,14 @@ float TriCollector::Cast(float r, Vec3* org, Vec3* dir, Vec3* outPt, Vec3* outN)
     return bestT;
 }
 
-// Query sphere: centre and radius, filled in after construction (declare-then-assign gives the original store order).
 
 // The state-4 local is unreferenced, so VC6 gives it a slot by symbol-table order, which depends on its name (bytes unchanged for every name); `p` gives
 // the original's ebp-0xc.
 // FUNCTION: RALLYTROPHY 0x4193a0
-// Loops use `continue` exits and declare-then-assign copies (SceneSphere P; P.c = pos; P.d = r; ScenePoint lo, hi).
+// Returns 0 when a collected triangle lies within r of pos, else 1.0. The first such triangle gives out (its closest point) and nrm, not the nearest.
+// Loops use `continue` exits and declare-then-assign copies (SceneSphere P; P.center = *pos; P.radius = r; Vec3 lo, hi).
 // Hit loop builds e1 by copy-ctor with pa/p1/p2 pointers up front; loop 2 walks headT itself; res copied last.
-// res is a ScenePoint and an unused ScenePoint supplies EH state 4.
+// res is a Vec3 and an unused Vec3 supplies EH state 4.
 // History: analysis/history/unk_418570.md
 float TriCollector::Closest(float r, Vec3* pos, Vec3* out, Vec3* nrm)
 {
@@ -303,8 +304,10 @@ float TriCollector::Closest(float r, Vec3* pos, Vec3* out, Vec3* nrm)
 }
 
 // FUNCTION: RALLYTROPHY 0x419770
+// Counts the collected triangles that face pos and lie within r of it. direction gets the unit sum of the vectors from their closest points to
+// pos; point, normal and surf describe the first one.
 // Use `if (...) continue;` exits, not nested ifs (each exit is an EH-state restore, which changes register weights).
-// Copy-construct dv/e1/e2 at first use; `Sph419 P; P.c = pos; P.d = r;`; lo/hi stay declare-then-assign.
+// Copy-construct dv/e1/e2 at first use; `SceneSphere P; P.center = *pos; P.radius = r;`; lo/hi stay declare-then-assign.
 // History: analysis/history/unk_418570.md
 int TriCollector::Contact(float r, Vec3* pos, Vec3* direction, Vec3* point, Vec3* normal, int* surf)
 {
@@ -338,9 +341,7 @@ int TriCollector::Contact(float r, Vec3* pos, Vec3* direction, Vec3* point, Vec3
         Vec3 dv(*pos);
         TVert* a = t->v[0];
         dv -= a->position;
-        float dp = dv.z * t->n.z;
-        dp = dv.y * t->n.y + dp;
-        dp = dv.x * t->n.x + dp;
+        float dp = dv.Dot(t->n);
         if (dp < 0.0f)
             continue;
         unsigned s_ = t->sel;
@@ -375,9 +376,7 @@ int TriCollector::Contact(float r, Vec3* pos, Vec3* direction, Vec3* point, Vec3
                 *point = cp;
             }
             if (normal != 0) {
-                normal->x = t->n.x;
-                normal->y = t->n.y;
-                normal->z = t->n.z;
+                *normal = t->n;
             }
             if (surf != 0) {
                 *surf = t->surfaceId;
@@ -387,7 +386,8 @@ int TriCollector::Contact(float r, Vec3* pos, Vec3* direction, Vec3* point, Vec3
         n++;
     }
     if (n != 0) {
-        // fakematch: 2026-12-25 (iteration 361, untagged until now): the doubles, the float copy of the length and the second use of zv are for the bytes only; `s *= 1.0f / s.Length()` gives 1126 bytes instead of 1130.
+        // fakematch: 2026-12-25 (iteration 361, untagged until now): the doubles, the float copy of the length and the second use of zv are for the bytes only.
+        // `s.Clear()` above with `s *= 1.0f / s.Length()` here, as in ContactList, differs in 9 bytes: x is squared before y, because about 57 numbers too few are taken in front (c2trace).
         double zv = s.z, yv = s.y;
         float len;
         double l = yv * yv;
@@ -406,14 +406,15 @@ int TriCollector::Contact(float r, Vec3* pos, Vec3* direction, Vec3* point, Vec3
 
 
 // FUNCTION: RALLYTROPHY 0x419be0
+// As Contact, but over the list `head` that the last Cast or Closest left.
 // A `for (; t; t = t->next)` loop with `continue` exits keeps EH state 1 in dl; e1/e2 use the copy-ctor form.
-// Sph419 P is set up after the zero stores and before `t = head; n = 0;`; no volatile q store, no do-while.
+// SceneSphere P is set up after the zero stores and before `t = head; n = 0;`.
 // History: analysis/history/unk_418570.md
 int TriCollector::ContactList(float r, Vec3* pos, Vec3* direction, Vec3* point, Vec3* normal, int* surf)
 {
     Vec3 ss;
     float rr = r * r;
-    ss.x = ss.y = ss.z = 0.0f;
+    ss.Clear();
     SceneSphere P;
     P.center = *pos;
     P.radius = r;
@@ -429,9 +430,7 @@ int TriCollector::ContactList(float r, Vec3* pos, Vec3* direction, Vec3* point, 
         Vec3 dv(*pos);
         TVert* a = t->v[0];
         dv -= a->position;
-        float dp = dv.z * t->n.z;
-        dp = dv.y * t->n.y + dp;
-        dp = dv.x * t->n.x + dp;
+        float dp = dv.Dot(t->n);
         if (dp < 0.0f)
             continue;
         Vec3* p1 = &t->v[1]->position;
@@ -448,9 +447,7 @@ int TriCollector::ContactList(float r, Vec3* pos, Vec3* direction, Vec3* point, 
                 *point = cp;
             }
             if (normal != 0) {
-                normal->x = t->n.x;
-                normal->y = t->n.y;
-                normal->z = t->n.z;
+                *normal = t->n;
             }
             if (surf != 0) {
                 *surf = t->surfaceId;
@@ -460,17 +457,7 @@ int TriCollector::ContactList(float r, Vec3* pos, Vec3* direction, Vec3* point, 
         n++;
     }
     if (n != 0) {
-        // fakematch: 2026-12-25 (iteration 361, untagged until now): the doubles, the float copy of the length and the second use of zv are for the bytes only; `ss *= 1.0f / ss.Length()` gives 744 bytes instead of 748.
-        double zv = ss.z, yv = ss.y;
-        float len;
-        double l = yv * yv + zv * zv;
-        l = l + ss.x * ss.x;
-        zv = sqrt(l);
-        len = (float)zv;
-        double k = 1.0f / len;
-        ss.x = (float)k * ss.x;
-        ss.y = ss.y * k;
-        ss.z = ss.z * k;
+        ss *= 1.0f / ss.Length();
     }
     *direction = ss;
     return n;

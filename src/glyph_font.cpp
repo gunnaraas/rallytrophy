@@ -9,10 +9,8 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
-#include "model_triangle_cache.h"
 #include "loading_screen.h"
 #include "bitmap_ops.h"
-#include "x87_xform.h"
 #include <stdlib.h>
 #include "race.h"
 #include "rallytrophy.h"
@@ -59,9 +57,8 @@ WrappedGlyphFont::~WrappedGlyphFont()
 }
 
 // FUNCTION: RALLYTROPHY 0x4a9660
-// History: sprite.unk9c |= 2 differed (original loads unk9c before the zero stores); a local read right after
-// the texture store matches.
 // Uploads the font image as the glyph atlas texture and sets up the atlas material.
+// A local reads sprite.flags right after the texture store, because the original loads it before the zero stores.
 void WrappedGlyphFont::CreateTexture(RenderDevice* device, VidImage* image)
 {
     VidDevice* textures = device->textures;
@@ -102,7 +99,8 @@ void WrappedGlyphFont::Print(RenderDevice* device, float x, float y, const char*
 }
 
 // FUNCTION: RALLYTROPHY 0x4a97f0
-// Draws a wide string glyph by glyph at (x, y), scaled by sx and sy; the pen position is kept unscaled.
+// Draws a wide string glyph by glyph at (x, y), scaled by sx and sy; the pen position is kept unscaled. With flags bit 0 the text is centred on (x, y),
+// otherwise it grows and shrinks about its own centre. A character that the font lacks is drawn as entry 5 of the map.
 // pen is one variable (no `left`) and the scaled steps are written out at each use, as in the sibling Measure 0x4aa5a0. With a
 // `bearing` local, `pen += bearing` and the later `pen += advance` are fused into one tree behind the vf68 call, and pen then
 // leaves the x87 stack (768 bytes).
@@ -169,7 +167,7 @@ void WrappedGlyphFont::PrintWide(RenderDevice* device, float x, float y, const u
 }
 
 // FUNCTION: RALLYTROPHY 0x4a9b00
-// original: FUN_004a9b00 (the caller declares TextRenderer::DrawNameTag with the Player; the 4th argument is really the name)
+// Draws a name above `position` in the scene, see DrawNameTagWide.
 void WrappedGlyphFont::DrawNameTag(RenderDevice* device, Camera* camera, Vec3* position, const char* name, float scale)
 {
     AnsiToWide(g_printText, name, -1);
@@ -266,6 +264,7 @@ void WrappedGlyphFont::DrawNameTagWide(RenderDevice* device, Camera* camera, Vec
 }
 
 // FUNCTION: RALLYTROPHY 0x4aa430
+// The width of the widest line; raw = 1 leaves out scaleX.
 float WrappedGlyphFont::GetWidth(const char* text, int raw)
 {
     AnsiToWide(g_printText, text, -1);
@@ -302,7 +301,7 @@ float WrappedGlyphFont::GetWidthW(const unsigned short* text, int raw)
     return maxW;
 }
 // FUNCTION: RALLYTROPHY 0x4aa5a0
-// NOTE: real signature is (out, text, sx, sy); the old (text, sx, sy, out) order was wrong
+// The size of a text on the screen. After a line break the width starts again, so it is that of the last line only.
 // Returns the size through a hidden by-value Vec2 return pointer (eax = out); the caller PrintWide 0x4a97f0 gets
 // an extra EH state.
 // History: analysis/history/glyph_font.md
@@ -335,6 +334,7 @@ Vec2 WrappedGlyphFont::Measure(const unsigned short* text, float sx, float sy)
 unsigned short g_wrappedText[4096];  // 0x577bcc
 
 // FUNCTION: RALLYTROPHY 0x4aa690
+// Breaks the text into lines of at most wrapWidth pixels (in g_wrappedText) and prints them.
 // The lw temp is assigned inside the else branch (not in the condition); keep decl order float line, word, int
 // start, out, i.
 // History: analysis/history/boxes_overlap.md
@@ -396,6 +396,7 @@ void WrappedGlyphFont::PrintWrapped(RenderDevice* device, float x, float y,
 }
 
 // FUNCTION: RALLYTROPHY 0x4aa9c0
+// Reads the picture <name>.tga and the glyph table. The path with .inf is built but not used: the original opens `name` without an extension.
 void WrappedGlyphFont::Load(const char* name)
 {
     char path[256];

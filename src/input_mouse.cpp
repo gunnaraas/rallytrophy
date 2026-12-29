@@ -1,4 +1,4 @@
-// Mouse position helpers. Layout-local view, as used by the race-mode callers.
+// The mouse input: a thread mouse hook, shared by all MouseInput objects, that keeps the cursor position and the button edges.
 // The mouse half of the input code: its range 0x4b6ac0..0x4b6d60 ends with the ctype<wchar_t>::id initialiser pair at 0x4b6d90; the keyboard code
 // (0x4b6dc0..0x4b7490, pair at 0x4b7460) is the next TU (input.cpp). The _$E stubs sit after this TU's pair, not between its functions.
 #include "rallytrophy.h"
@@ -16,13 +16,7 @@ HHOOK g_mouseHook;  // 0x57ba08
 
 extern LRESULT CALLBACK MouseHookProc(int code, WPARAM message, LPARAM data);
 
-inline assertion_error::assertion_error(const std::string& what)
-    : exception(""), m_message(what)
-{
-}
-
 // FUNCTION: RALLYTROPHY 0x4b6ac0
-// original: FUN_004b6ac0
 MouseInput::MouseInput()
 {
     if (g_mouseHookUsers < 1) {
@@ -48,8 +42,9 @@ MouseInput::~MouseInput()
 }
 
 // FUNCTION: RALLYTROPHY 0x4b6c10
-// original: FUN_004b6c10
-// Instruction body plus aligned six-entry jump table match; see input-initializers.md.
+// WH_MOUSE hook: WM_MOUSEMOVE (0x200) stores the cursor; WM_LBUTTONDOWN / UP (0x201 / 0x202) and WM_RBUTTONDOWN / UP
+// (0x204 / 0x205) set the button flags. The "released" flags last until the next mouse message, the "pressed" flags until a reader clears them.
+// Instruction body plus aligned six-entry jump table match.
 LRESULT CALLBACK MouseHookProc(int code, WPARAM message, LPARAM data)
 {
     if (code < 0) {
@@ -90,7 +85,6 @@ LRESULT CALLBACK MouseHookProc(int code, WPARAM message, LPARAM data)
 }
 
 // FUNCTION: RALLYTROPHY 0x4b6d00
-// original: FUN_004b6d00
 void MouseInput::SetPosition(Vec2* position)
 {
     SetCursorPos((int)position->x, (int)position->y);
@@ -110,7 +104,6 @@ void MouseInput::SetPosition(Vec2* position)
 Vec2 MouseState::cursor(0, 0);
 
 // FUNCTION: RALLYTROPHY 0x4b6d40
-// original: FUN_004b6d40
 // SYMBOL: _$E19
 // Compiler-generated initialiser of MouseInput::cursor.
 

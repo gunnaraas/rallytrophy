@@ -1,6 +1,5 @@
 /* Wheel (0x46c2c0-0x46d6ef, vtable 0x4e1ee8, 0x330 bytes): one tyre of a Car, a SceneNode with a
- * "tire" model child. Map: analysis/range-46a8a0.md section 4. The Car's real wheel array is at Car+0x28 (stride
- * 0x330); the CarWheel in race.h is the tail view of each wheel from wheel+0x298.
+ * "tire" model child. Map: analysis/range-46a8a0.md section 4. The Car's wheel array is at Car+0x28 (stride 0x330).
  * Include after rallytrophy.h, race.h and car_particles.h. */
 #ifndef WHEEL_H
 #define WHEEL_H
@@ -61,8 +60,8 @@ public:
     float LatSlipVelocity() const { return latSlipVelocity; }
     float angle;                       // 0x290: spin angle
     float combinedSlip;                /* combined slip (UpdateForces) */                        // 0x294
-    int active;                        // 0x298: CarWheel.active
-    int driven;                        // 0x29c: CarWheel.touching: the wheel is driven (ground contact is active)
+    int active;                        // 0x298: 0 = no tyre forces (no ground contact)
+    int driven;                        // 0x29c: 1 = driven by the drivetrain
     float brakeDamage;                 // 0x2a0
     float steerDamage;                 // 0x2a4: steering damage 0..1, which tilts the wheel by up to 5 degrees
     // The wheel's index on the car (Car::Car sets it; UpdateForces flips the lateral force for 2 / 3, the
@@ -84,13 +83,13 @@ public:
     Vec3 tireForce;                    // 0x2cc
     Vec3 dragForce;                    // 0x2d8
     float rollingResistance;           // 0x2e4
-    float latRelaxRate;                // 0x2e8
-    float lonRelaxRate;                // 0x2ec
+    float latRelaxRate;                // 0x2e8: slip relaxation of latSlipState
+    float lonRelaxRate;                // 0x2ec: slip relaxation of lonSlipState, 10 times latRelaxRate
     float lastLonVel;                  // 0x2f0
     float latSlipState;                // 0x2f4
     float lonSlipState;                // 0x2f8
     float slipAngle;                   // 0x2fc
-    float lonSlipRatio;                // 0x300: CarWheel.value
+    float lonSlipRatio;                // 0x300
     float lonSlipSpeed;                // 0x304
     float latSlipSpeed;                // 0x308
     // Only cleared, never read.
@@ -101,8 +100,25 @@ public:
     float invFfCenteringLoad;          // 0x31c: 0.0004
     float ffFrictionOffset;            // 0x320: 1.5
     float ffCenteringOffset;           // 0x324: 2.0
+    // fakematch: 2026-12-28 (iteration 365): this setter and the next two are ours and serve Car::Car only; with `1.0f / ffFrictionNominalLoad` there the divisor is not loaded first.
+    void SetFfFrictionLoad(float load) { invFfFrictionLoad = 1.0f / load; }
+    void SetFfCenteringLoad(float load) { invFfCenteringLoad = 1.0f / load; }
+    // fakematch: 2026-12-28 (iteration 364): the accessor is ours and has one user; with the member read directly Car::PhysicsStep is 1988 bytes instead of 2002 (inline
+    // budget, and the four values are loaded before the sum as an accessor's values are).
+    float GroundClearance() const { return groundClearance; }
+    void SetRadius(float value)
+    {
+        tireRadius = value;
+        invRadius = 1.0f / value;
+        float k = 1.0f / (value * 3.14159274f);
+        latRelaxRate = k;
+        lonRelaxRate = k * 10.0f;
+    }
     float roughness;                   // 0x328
     float driveShare;                  // 0x32c: drive torque share
 };
+
+extern float g_physicsStep;            // length of the physics step in seconds (Car::dt) [0x50941c]
+extern float g_physicsRate;            // 1 / g_physicsStep (Car::invDt) [0x509418]
 
 #endif

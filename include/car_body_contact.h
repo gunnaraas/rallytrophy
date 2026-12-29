@@ -1,4 +1,4 @@
-// Car body vs. triangle-list collision (0x41ca70). Layouts inferred from pseudocode.
+// Car body vs. triangle-list collision (0x41ca70).
 #ifndef CAR_BODY_CONTACT_H
 #define CAR_BODY_CONTACT_H
 #include <string>

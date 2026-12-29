@@ -57,6 +57,7 @@ Texture* TextureCacheState::Load(const char* name, int loadFlags)
 }
 
 // FUNCTION: RALLYTROPHY 0x4af030
+// As Load, but with mipMode 2, without the flags of the detail level, and a texture found in the cache gets no further reference.
 Texture* TextureCacheState::LoadSpecial(const char* name, int loadFlags)
 {
     TextureList::Node* node = Find(name);
@@ -101,6 +102,7 @@ int TextureCacheState::Count()
 }
 
 // FUNCTION: RALLYTROPHY 0x4af1c0
+// Uploads the next texture that is not on the device yet; returns how many textures it looked at (for the loading bar).
 int TextureCacheState::Step(RenderDevice* device)
 {
     TextureList::Node* node = textures.m_head;

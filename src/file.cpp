@@ -5,14 +5,13 @@
 #include "rt_fstream.h"
 #include <sys/stat.h>
 #include <string.h>
-// Archive-index cache supporting File's archive-backed lookup.
 
 extern unsigned int g_archiveXorTable[256];     // XOR key table [0x501d10]
 extern "C" int inflateInit_(FileZStream* state, const char* version, int stateSize);
 
 
 char g_archiveSignature[] = "(c) 2001 by JoWooD Productions Software AG"; // 0x501ce4: first bytes of an archive
-// XOR key of the archive's directory.
+// XOR key of the archive's directory and of the files in it.
 unsigned int g_archiveXorTable[256] = {   // 0x501d10
     139, 194, 105, 128, 70, 66, 24, 37, 128, 93, 170, 2, 109, 73, 17, 148,
     168, 1, 231, 88, 203, 141, 166, 48, 62, 131, 27, 9, 76, 206, 24, 187,
@@ -31,15 +30,13 @@ unsigned int g_archiveXorTable[256] = {   // 0x501d10
     108, 149, 144, 45, 218, 177, 65, 67, 89, 56, 233, 215, 56, 4, 134, 60,
     147, 151, 35, 165, 223, 95, 6, 138, 195, 57, 42, 78, 41, 51, 240, 30,
 };
-// Buffered disk/archive file access.
+// Buffered access to files on disk and in archives (<directory>.bzf), with a cache of the archives' directories.
 // One TU: File (0x4a4d40..), the archive cache (0x4a4b10, 0x4a5430..) and File::Reset 0x4a4e60 interleave in the original (0x4a4b10..0x4a63b0).
 
 extern "C" int inflate(FileZStream* state, int flush);
 extern "C" int inflateEnd(FileZStream* state);
-// Exact VC6 reset helper kept out of file.cpp so its caller retains the original EH model.
 
 // FUNCTION: RALLYTROPHY 0x4a4b10
-// original: FUN_004a4b10
 FileArchiveCache::FileArchiveCache()
 {
     m_name = "";
@@ -48,7 +45,6 @@ FileArchiveCache::FileArchiveCache()
 }
 
 // FUNCTION: RALLYTROPHY 0x4a4bd0
-// original: FUN_004a4bd0
 FileArchiveCache::~FileArchiveCache()
 {
     delete[] m_entries;
@@ -58,7 +54,7 @@ unsigned int g_archiveSignatureLength = strlen(g_archiveSignature) + 1; // 0x56b
 static std::vector<FileArchiveCache*> g_archiveCaches;
 // Defined without initialiser in the original's order: with a precompiled header the compiler lays them out from the last to the first.
 static char g_openPath[0x104];   // 0x56baa4: scratch path of File::OpenArchiveEntry
-static char g_lookupPath[0x104]; // 0x56b9a0: scratch path of FUN_004a5920
+static char g_lookupPath[0x104]; // 0x56b9a0: scratch path of ArchiveHasEntry
 
 // FUNCTION: RALLYTROPHY 0x4a4c20
 // SYMBOL: _$E35
@@ -81,7 +77,7 @@ void Generated_4a4c80();
 void Generated_4a4c90();
 
 // FUNCTION: RALLYTROPHY 0x4a4cb0
-// original: FUN_004a4cb0
+// Drops all cached archive directories.
 void FreeArchiveCaches(void)
 {
     for (unsigned int i = 0; i < g_archiveCaches.size(); i++) {
@@ -116,7 +112,6 @@ File::File(const char* name, int mode)
 }
 
 // FUNCTION: RALLYTROPHY 0x4a4e60
-// original: FUN_004a4e60
 void File::Reset()
 {
     m_size = -1;
@@ -137,8 +132,8 @@ void File::Reset()
 
 
 // FUNCTION: RALLYTROPHY 0x4a4f50
-// original: FUN_004a4f50
-// Opens a file through the archive index when it is packed, otherwise from disk.
+// Opens a file from its archive when it is packed, otherwise from disk. mode: the ios bits (1 = read, 2 = write, 0x80 = binary) and 0x100 = text.
+// Throws file_error when it is missing or the archive entry lacks the signature.
 bool File::Open(const char* name, int mode)
 {
     m_name = name;
@@ -171,8 +166,8 @@ bool File::Open(const char* name, int mode)
 }
 
 // FUNCTION: RALLYTROPHY 0x4a5430
-// original: FUN_004a5430
-// Looks the file up in the dir.bzf archive beside it; on success the stream is positioned at the payload.
+// Looks the file up in the dir.bzf archive beside it; on success the stream is positioned at the payload. The directory of the archive is read once and
+// kept. With `probe` it only answers whether the archive has the file.
 // Why it matches: single exit (`if (mode & 1) {..}`, `return result;` at the end) plus a second `return result;` closing the
 // probe branch (fakematch): an exit inside ebx's live region makes VC6 save ebx in the prologue with one shared epilogue.
 // History: analysis/history/file_archive.md
@@ -282,7 +277,6 @@ int File::OpenArchiveEntry(const char* name, int mode, int probe)
 
 
 // FUNCTION: RALLYTROPHY 0x4a5920
-// original: FUN_004a5920
 // Does the archive next to this path (dir.bzf) hold an entry for the leaf name?
 int ArchiveHasEntry(const char* name)
 {
@@ -355,7 +349,6 @@ int ArchiveHasEntry(const char* name)
 }
 
 // FUNCTION: RALLYTROPHY 0x4a5d00
-// original: FUN_004a5d00
 // m_name is the real std::string member; resize(0) expands to erase(0) with _Tidy/_Grow/_Eos out of line.
 // History: analysis/history/file.md
 void File::Close()
@@ -373,8 +366,7 @@ void File::Close()
 }
 
 // FUNCTION: RALLYTROPHY 0x4a5e00
-// original: FUN_004a5e00
-// Copies up to size bytes out of the decoded window, refilling it when it runs dry.
+// Copies size bytes out of the decoded window, refilling it when it runs dry, and returns size. Past the end of the file it never returns.
 int File::Read(void* data, int size)
 {
     int remaining = size;
@@ -399,7 +391,7 @@ int File::Read(void* data, int size)
 }
 
 // FUNCTION: RALLYTROPHY 0x4a5e90
-// original: FUN_004a5e90
+// Writes size bytes to the stream; throws file_error on failure.
 int File::Write(const void* data, int size)
 {
     m_stream->write((const char*)data, size);
@@ -416,8 +408,7 @@ char File::ReadByte()
 }
 
 // FUNCTION: RALLYTROPHY 0x4a5ee0
-// original: FUN_004a5ee0
-// Reads one line, skipping leading CR/LF bytes; no terminator is written when size runs out first.
+// Reads one line, skipping leading CR/LF bytes; no terminator is written when size runs out first. Always returns 1.
 int File::ReadLine(char* buffer, int size)
 {
     char* out = buffer;
@@ -530,7 +521,6 @@ bool File::Exists(const char* name)
 
 
 // FUNCTION: RALLYTROPHY 0x4a6090
-// original: FUN_004a6090
 // Refills the 8 KiB window, either straight from the stream or through zlib.
 // Index the window/packed buffers (buf[i], pk[i] with start + i); m_position += count goes last.
 // History: analysis/history/file.md
@@ -585,7 +575,6 @@ void File::Refill()
 }
 
 // FUNCTION: RALLYTROPHY 0x4a61d0
-// original: FUN_004a61d0
 void File::CheckWrite()
 {
     if (m_stream == 0 || m_stream->fail()) {
@@ -594,7 +583,6 @@ void File::CheckWrite()
 }
 
 // FUNCTION: RALLYTROPHY 0x4a63b0
-// original: FUN_004a63b0
 void File::CheckRead()
 {
     if (m_stream == 0 || m_stream->fail()) {

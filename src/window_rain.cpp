@@ -1,32 +1,25 @@
 // WindowRain (0x4766d0-0x47736f, vtable 0x4e206c). Map: analysis/range-4741a0.md section 2.6.
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "car_particles.h"
-#include "tex_scroller.h"
-#include "car_tyre_smoke.h"
 #include "window_rain.h"
 #include <math.h>
 #include <stdlib.h>
+#include "debug_log.h"
 
-// One vertex of a drop's quad. The loop writes through `vx`, one vertex pointer; the field
-// references are what give the original's six per-field induction pointers (CarRain's loop has the same form).
-static inline void SetDropVertex(DWORD& color, Vec3& normal, float& u, float& v, float& u2, float& v2, float tu,
-                                        float tv)
+// One vertex of a drop's quad. The normal is set through Vec3::Set, which gives the loop one induction pointer per field.
+static inline void SetDropVertex(SceneVertex* vertex, float u, float v)
 {
-    color = 0xffffffff;
-    // fakematch: 2026-12-25 (iteration 363, untagged until now): the pointer; normal.x = 0.0f and so on give 11 differing bytes in the constructor.
-    float* n = &normal.x;
-    n[0] = 0.0f; n[1] = 0.0f; n[2] = -1.0f;
-    u = tu;
-    v = tv;
-    u2 = 0.0f;
-    v2 = 0.0f;
+    vertex->color = 0xffffffff;
+    vertex->normal.Set(0.0f, 0.0f, -1.0f);
+    vertex->u = u;
+    vertex->v = v;
+    vertex->u2 = 0.0f;
+    vertex->v2 = 0.0f;
 }
 
 // FUNCTION: RALLYTROPHY 0x4766d0
-// The vertex loop writes through one EffectVertex pointer (`vx++` per vertex) and a helper that takes each field by
-// reference. The two sprite colours are Sprite::SetColor.
+// The two sprite colours are Sprite::SetColor.
 // History: analysis/history/window_rain.md
 WindowRain::WindowRain(int count)
 {
@@ -61,13 +54,13 @@ WindowRain::WindowRain(int count)
         float v0 = (float)((i >> 2) & 3) * 0.0625f + 0.75f;
         float u1 = u0 + 0.0624f;
         float v1 = v0 + 0.0624f;
-        SetDropVertex(vx->color, vx->normal, vx->u, vx->v, vx->u2, vx->v2, u0, v0);
+        SetDropVertex(vx, u0, v0);
         vx++;
-        SetDropVertex(vx->color, vx->normal, vx->u, vx->v, vx->u2, vx->v2, u1, v0);
+        SetDropVertex(vx, u1, v0);
         vx++;
-        SetDropVertex(vx->color, vx->normal, vx->u, vx->v, vx->u2, vx->v2, u1, v1);
+        SetDropVertex(vx, u1, v1);
         vx++;
-        SetDropVertex(vx->color, vx->normal, vx->u, vx->v, vx->u2, vx->v2, u0, v1);
+        SetDropVertex(vx, u0, v1);
         vx++;
     }
     Sprite::SetColor(sprite.emissive, 1.0f, 1.0f, 1.0f, 1.0f);
@@ -95,6 +88,7 @@ WindowRain::~WindowRain()
 }
 
 // FUNCTION: RALLYTROPHY 0x476b70
+// Adds a wiper: its pivot, inner and outer radius (a, b) and its two end angles (c, d).
 void WindowRain::AddView(int unused, const Vec3* position, float a, float b, float c, float d)
 {
     int i = viewCount;
@@ -110,6 +104,7 @@ void WindowRain::AddView(int unused, const Vec3* position, float a, float b, flo
 // SYMBOL: ?Draw@WindowRain@@UAEXPAVRenderDevice@@PAVCamera@@PAVDrawQueue@@@Z
 
 // FUNCTION: RALLYTROPHY 0x476be0
+// Takes the vertices of the object "rain_window" as places for the drops and stores the angle at which each wiper passes a place (100: never).
 // Indexed `RainSpot* s = &spots[j]` + `const Vec3& v = md->vertices[j]` and `Vec3* w = &s->world` build the
 // induction pair;
 // keep the angleA, angleB, right, up store order.
@@ -120,11 +115,13 @@ void WindowRain::Init(RainScene* scene)
     ModelObject* obj;
     for (;;) {
         if (i >= (int)scene->objects.size()) {
+            DEBUG_LOG("Cannot find rain_window object");
             return;
         }
         obj = scene->objects[i];
         if (obj->type == 1) {
             const char* name = obj->name.c_str();
+            DEBUG_LOG("obj name: %s", name);
             if (stricmp(name, "rain_window") == 0) {
                 break;
             }
@@ -193,8 +190,9 @@ extern const float kRainFadeAt = 0.2f;                   // 0x4e205c
 extern const float kRainFadeScale = 255.0f / 0.2f;       // 0x4e2060
 static const float kTwo = 2.0f; // 0x4e2064
 
-// original: FUN_00476fa0
 // FUNCTION: RALLYTROPHY 0x476fa0
+// Ages the drops (two seconds each). One that is too old, or was passed by a wiper, starts again at a random place. The two pairs are
+// the angles that the wipers swept in this step.
 // Matched: `d->age = (age = step + d->age)` (parenthesised chain gives fst/fstp) and a separate `left = n` loop counter (eax -> ebx copy).
 void WindowRain::Update(float dt, float xMin, float xMax, float yMin, float yMax)
 {
@@ -223,6 +221,7 @@ void WindowRain::Update(float dt, float xMin, float xMax, float yMin, float yMax
 }
 
 // FUNCTION: RALLYTROPHY 0x4770a0
+// Draws each drop as a quad that grows and fades with its age.
 void WindowRain::Render(RenderDevice* device, Camera* camera)
 {
     SceneVertex* v = mesh->vertices;

@@ -1,16 +1,14 @@
 // CityLight (0x46eec0-0x46fa7f): street-lamp glow and lens flare sprites of the city stages.
 // Map: analysis/range-46d830.md section 6.
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "car_particles.h"
-#include "car_debris.h"
 #include "snow_fall.h"
 #include "city_light.h"
 #include "scene_object.h"
 #include <math.h>
+#include "view_depth.h"
 
-// Float to int with the x87 default rounding (inline assembler, as in the original).
 #include "float_to_int.h"
 #include "texture_cache.h"
 
@@ -43,9 +41,8 @@ struct ParentMatrix : public SceneTransform {
 // exact constructor had them through the Point3 / CullSphere members of the old view. Measured
 // on SceneNode: plain stores, Vec3::operator=, SceneBounds::SetOriginSphere (an out-of-line Vec3 assignment here) or a helper
 // on the SceneBounds alone move the y store of the position copy or the first flags store (2-38 B); the culling helper needs
-// the centre as its own reference (the old CullSphere sub-object began at the centre, 0xb8), the translation copy reads the
-// matrix (not translation()) and the clear goes through a float pointer; with all four the constructor is exact.
-inline void ClearTriple(float* p) { p[0] = p[1] = p[2] = 0; }
+// the centre as its own reference (the old CullSphere sub-object began at the centre, 0xb8). The world position is read through
+// Row(3) and cleared through the row's own Clear().
 inline void SetCullSphere(SceneBounds& b, Vec3& centre, float r)
 {
     b.flags &= ~2;
@@ -59,7 +56,7 @@ inline void EnableCull(SceneBounds& b) { b.flags |= 1; }
 
 // FUNCTION: RALLYTROPHY 0x46eec0
 // History: analysis/history/city_light.md
-// Every store group is an inline helper above (ClearTriple, SetCullSphere(bounds, centre), EnableCull: tagged there); the
+// Every store group is an inline helper above (SetCullSphere(bounds, centre), EnableCull: tagged there); the
 // name copy is a plain std::string assignment. Exact, EH unchanged.
 CityLight::CityLight(SceneNode* source, TextureCacheState* loader, Sprite* glowSprite, Sprite* flareSprite)
 {
@@ -76,8 +73,8 @@ CityLight::CityLight(SceneNode* source, TextureCacheState* loader, Sprite* glowS
         tmp.m[14] = above->position.z;
         local.Multiply(&tmp);
     }
-    position = local.translation();
-    ClearTriple(&local.m[12]);
+    position = local.Row(3);
+    local.position.Clear();
     SetCullSphere(ownBounds, ownBounds.center, 3.0f);
     EnableCull(ownBounds);
     if (loader) {
@@ -113,20 +110,6 @@ CityLight::~CityLight()
 {
 }
 
-inline float Dot(const Vec3& a, const Vec3& b)
-{
-    return a.x * b.x + a.y * b.y + a.z * b.z;
-}
-
-// The squared length summed (x + z) + y, as Car::PhysicsStep 0x45bc20 does it (x and z squared into locals first).
-// fakematch: 2026-12-25 (iteration 361, untagged until now): the order of the sum is for the bytes only; with Vec3::SquaredLength() 12 bytes of Render differ.
-inline float SquaredLengthXZY(const Vec3& v)
-{
-    float a = v.x * v.x;
-    float c = v.z * v.z;
-    return v.y * v.y + (a + c);
-}
-
 // Rotated texture coordinates of the flare quad: the unit square turned by (c, s) about its centre.
 // ms by const reference: both calls pass the same caller variable, so `0.5f - ms` is one expression (one CSE temp, one
 // slot: the original's [ebp-0x38] in both calls).
@@ -142,23 +125,20 @@ inline void FlareUV(SceneVertex* v, float c, const float& s, const float& ms)
     v[3].v = 0.5f - ms + c;
 }
 
-inline float ViewDepth(const float* m, const Vec3& p)
-{
-    return p.z * m[10] + p.y * m[6] + m[2] * p.x + m[14];
-}
-
 // FUNCTION: RALLYTROPHY 0x46f360
 // Exact: R and U are scaled with Vec3::operator*= (`x *= (k = size)` leaves an x87 copy in the scheduling window), and the
 // operand ties follow whole-vector and uniform spellings: `quad[i].position = c` in the init loop as in the corner loop,
-// FlareUV's last corner written `0.5f - c + s` as the others, `Dot(-d, Forward())` as CarLight::Render.
+// FlareUV's last corner written `0.5f - c + s` as the others, `(-d).Dot(Forward())` as CarLight::Render.
 // History: analysis/history/city_light.md
+// Draws the glow, always facing the camera, and from the front side two flares turned against each other by an angle that depends on the
+// direction to the lamp; their brightness is cos ^ exponent * scale + bias.
 void CityLight::Render(RenderDevice* device, Camera* camera)
 {
     Vec3 d;
     d = Position();
     d -= camera->world.translation();
     float nearF = camera->nearPlane;
-    if (Dot(d, camera->Forward()) <= nearF) {
+    if (d.Dot(camera->Forward()) <= nearF) {
         return;
     }
     const float* m = device->GetViewMatrix();
@@ -167,11 +147,7 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
     if (*(int*)&depth <= *(int*)&n) {
         depth = n;
     }
-    float inv;
-    // fakematch: 2026-12-25 (iteration 361, untagged until now): the assignment inside the product; `inv = ..; d *= inv` gives 20 differing bytes.
-    d.x *= (inv = 1.0f / sqrtf(SquaredLengthXZY(d)));
-    d.y = d.y * inv;
-    d.z = d.z * inv;
+    d *= 1.0f / sqrtf(d.SquaredLength());
     SceneVertex quad[4];
     Vec3 c = Position();
     c -= d * 1.0f;
@@ -196,7 +172,7 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
     quad[3].position -= R;
     quad[3].position -= U;
     device->DrawQuad(quad, glow, depth);
-    float f = Dot(-d, Forward());
+    float f = (-d).Dot(Forward());
     if (*(unsigned*)&f & 0x80000000) {
         return;
     }
@@ -227,8 +203,8 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
     quad[1].color = col;
     quad[2].color = col;
     quad[3].color = col;
-    float rightAngle = (d.z * camera->Right().z + d.y * camera->Right().y + d.x * camera->Right().x) * 0.7f;
-    float upAngle = (d.z * camera->Up().z + d.y * camera->Up().y + d.x * camera->Up().x) * 0.7f;
+    float rightAngle = d.Dot(camera->Right()) * 0.7f;
+    float upAngle = d.Dot(camera->Up()) * 0.7f;
     float ang = (rightAngle + upAngle) * 3.1415927f;
     // cos in the spelling of sin below.
     float cs = (float)cos(ang) * 0.5f;

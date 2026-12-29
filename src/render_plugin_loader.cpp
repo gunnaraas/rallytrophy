@@ -1,4 +1,4 @@
-// Renderer plugin loader T_56b980 (0x4bbdf0-0x4bc1db).
+// Renderer plugin loader RenderPluginLoader (g_renderPluginLoader) (0x4bbdf0-0x4bc1db).
 #include "rallytrophy.h"
 #include "fpu_control.h"
 

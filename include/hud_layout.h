@@ -2,7 +2,7 @@
 #ifndef HUD_LAYOUT_H
 #define HUD_LAYOUT_H
 
-// DAT_005083d8, DAT_005083d0 and the trail corner uv table DAT_005082d0[32] are file-statics of src/bink_video.cpp
-// (referenced only from 0x40b122..0x40b7cb).
+// The place, size and picture cells of the pace notes (g_paceNoteOrigin 0x5083d8, g_paceNoteSize 0x5083d0, g_paceNoteCells[32]
+// 0x5082d0) are file-statics of src/trail_queue.cpp.
 
 #endif

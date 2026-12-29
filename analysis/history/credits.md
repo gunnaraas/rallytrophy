@@ -14,3 +14,9 @@ Moved from the source on 2026-12-25 (iteration 361); plainer spellings with the 
 ```cpp
             double pos = head >= 25.0f ? head - 25.0f : head;
 ```
+
+## Log statements of the 1.00 build (2026-12-28)
+
+1.00 calls its log at these places (tools/v100log.py; place and arguments read from its code); 1.01 emits nothing for them:
+
+- 0x4263f0: "[%i] %s"

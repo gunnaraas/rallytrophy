@@ -124,3 +124,13 @@ Moved from the source on 2026-12-25 (iteration 361); plainer spellings with the 
     direction->y = ss.y;
     direction->z = ss.z;
 ```
+
+## 2026-12-28 (fakematch tags replaced)
+
+ContactList: `ss.Clear()` and `ss *= 1.0f / ss.Length()` (tag gone), `dp = dv.Dot(t->n)` in both. Cause: `ss.x = ss.y = ss.z = 0` names the fields directly and gives them low numbers; through
+the inline member they are numbered late. Contact with the same form is 9 bytes off (about 57 numbers too few in front); its spelling stays, with the cause in the tag.
+
+## 2026-12-28 (second pass)
+
+Contact and ContactList: `*normal = t->n;` instead of three component copies (same bytes). Contact 0x419770 with `s.Clear()` and `s *= 1.0f / s.Length()`: 4 lines, x squared before y; not moved
+by lo / hi as `-= Vec3(r, r, r)`, hits.begin()[i] or *normal; everything else is worse. Cast 0x418b90: dv.Dot(t->n) 4 lines, also with sm and d2 as vector operations.

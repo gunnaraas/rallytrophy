@@ -4,7 +4,6 @@
 #include "col_model.h"
 #include "car_body.h"
 
-#include "mesh_model.h"            // MeshModel (the bounds the ColHolder copies)
 #include "model_triangle_cache.h"  // MeshNode
 
 // FUNCTION: RALLYTROPHY 0x41b7f0

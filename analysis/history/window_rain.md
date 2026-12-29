@@ -98,3 +98,32 @@ Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the 
         Vec3* w = &s->world;
         *w = v;
 ```
+
+2026-12-28 (iteration 364): the constructor's vertices: `vertex->normal.Set(...)` (a Vec3 member) replaces the component stores. The replaced lines:
+
+```cpp
+// One vertex of a drop's quad. The loop writes through `vx`, one vertex pointer; the field
+// references are what give the original's six per-field induction pointers (CarRain's loop has the same form).
+static inline void SetDropVertex(DWORD& color, Vec3& normal, float& u, float& v, float& u2, float& v2, float tu,
+                                        float tv)
+    color = 0xffffffff;
+    // fakematch: 2026-12-25 (iteration 363, untagged until now): the pointer; normal.x = 0.0f and so on give 11 differing bytes in the constructor.
+    float* n = &normal.x;
+    n[0] = 0.0f; n[1] = 0.0f; n[2] = -1.0f;
+    u = tu;
+    v = tv;
+    u2 = 0.0f;
+    v2 = 0.0f;
+// The vertex loop writes through one EffectVertex pointer (`vx++` per vertex) and a helper that takes each field by
+// reference. The two sprite colours are Sprite::SetColor.
+        SetDropVertex(vx->color, vx->normal, vx->u, vx->v, vx->u2, vx->v2, u0, v0);
+        SetDropVertex(vx->color, vx->normal, vx->u, vx->v, vx->u2, vx->v2, u1, v0);
+        SetDropVertex(vx->color, vx->normal, vx->u, vx->v, vx->u2, vx->v2, u1, v1);
+        SetDropVertex(vx->color, vx->normal, vx->u, vx->v, vx->u2, vx->v2, u0, v1);
+```
+
+## Log statements of the 1.00 build (2026-12-28)
+
+1.00 calls its log at these places (tools/v100log.py; place and arguments read from its code); 1.01 emits nothing for them:
+
+- 0x476be0: "Cannot find rain_window object", "obj name: %s"

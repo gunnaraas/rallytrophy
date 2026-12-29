@@ -1,12 +1,11 @@
 // TrackSelectMenu (0x441370-0x445e7f): the "Select Track" screen. Map: analysis/range-441370.md; class in
 // include/track_select_menu.h.
-// Work groups: TS-A (statics, ctor, dtors, RallyInfo; prefix TA_) and six more.
 #include <string>
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "text_colors.h"
 #include "menu_screen.h"
+#include "float_to_int.h"
 // The classes from here on are outside the precompiled part: TrackSelectMenu::Draw 0x4414c0 stands behind the first function that needs it, as in the original,
 // not behind the ctype guard.
 #pragma hdrstop
@@ -28,28 +27,13 @@
 #include <string.h>
 #include <vector>
 
-// ---- Group TS-A ----
-// The file's one static: the black text colour used by DrawDescription (original: 0x441370-0x4413a0).
+// The black text colour of the right-hand page (initialised by the stubs 0x441370-0x4413a0).
 Color g_infoTextColor(0xff000000);  // 0x508c14
 
 
-// ---- from group draft W2 ----
-inline int TSB_FloatToInt(float f)
-{
-    int i;
-    __asm {
-        fld f
-        fistp i
-    }
-    return i;
-}
 
 
-// ---- from group draft W3 ----
 
-// ---- Group TS-C: Setup ----
-
-// ---- from group draft W4 ----
 // An array (the original has three copies of this text; a literal would exist once).
 static char s_digits[] = "0123456789";  // 0x4f92b8
 ConfigKey g_trackInfoKeys[66] = {   // 0x4f92c8
@@ -121,7 +105,6 @@ ConfigKey g_trackInfoKeys[66] = {   // 0x4f92c8
     { "Stage10Surface2Amount", CONFIG_INT },
 };
 
-extern ConfigKey g_rallyInfoKeys[];       // info.ini keys (66 entries, table 0x4f92c8) [0x4f9d68]
 
 // The record entry fields LoadRallyData reads beyond RecordEntry (same object, 0x60 bytes).
 struct TrackRecordView {
@@ -134,7 +117,6 @@ struct TrackRecordView {
     float topSpeed;                    // 0x5c
 };
 
-// ---- from group draft W5 ----
 
 // Layout values of the 1024x768 design space. The original keeps them in .rdata as data objects (0x4e184c..0x4e18a4),
 // so they stay loads (`fld [const]; fmul [scale]`) instead of folding into the multiply.
@@ -166,7 +148,6 @@ static const float kPhotoFadeTime = 600.0f;   // 0x4e18a8: fade-in duration of t
 static const float kPhotoFadeDelay = 400.0f; // 0x4e18ac: delay before the fade-in starts (ms)
 static const float kSlideTime = 400.0f;  // 0x4e18b0
 
-// The slide animation length in milliseconds; a data object in the original (the division is not folded).
 
 #define TSE_WARP(items, sel, sx, sy)                                                                                  \
     do {                                                                                                             \
@@ -178,31 +159,15 @@ static const float kSlideTime = 400.0f;  // 0x4e18b0
     } while (0)
 
 
-// ---- from group draft W6 ----
-
-// Float to int with the x87 default rounding (the same inline assembler as FloatToInt in car_tyre_smoke.h).
-inline int TF_FloatToInt(float f)
-{
-    int i;
-    __asm {
-        fld f
-        fistp i
-    }
-    return i;
-}
 
 
-// Layout constants of the details table (file-scope const objects in the original: VC6 neither folds sums of them
-// nor hoists them out of the loop; .rdata 0x4e186c..0x4e1888).
 
 
-// ---- from group draft W7 ----
 
 // Rect/point/string helpers of the rallymenu.ini loader (same shapes as the soundmenu.ini loader in sound_menu.cpp).
 #include "hud_pair.h"
 #include "hit_rects.h"
 #include "game_options.h"
-#include "rec_pool.h"
 #include "format_decimal.h"
 #include "game_state.h"
 ConfigKey g_rallyMenuKeys[16] = {   // 0x4f94d8
@@ -224,8 +189,6 @@ ConfigKey g_rallyMenuKeys[16] = {   // 0x4f94d8
     { "SpecialStageArrow2_LowerRight", CONFIG_VECTOR2 },
 };
 
-// Layout values of the 1024x768 design space (0x4e1878, 0x4e187c, 0x4e188c). VC6 moves a literal to the right operand of
-// a commutative multiply; the original multiplies literal * scale, so they are plain (non-const) globals here.
 
 // FUNCTION: RALLYTROPHY 0x441370
 // SYMBOL: _$E32
@@ -269,7 +232,6 @@ TrackSelectMenu::TrackSelectMenu()
 // SYMBOL: ??1RallyInfo@@QAE@XZ
 // Implicit destructor of RallyInfo.
 
-// ---- module end (TS-A): the STL header statics' guard initialiser and atexit registration ----
 
 // FUNCTION: RALLYTROPHY 0x441760
 TrackSelectMenu::~TrackSelectMenu()
@@ -277,7 +239,8 @@ TrackSelectMenu::~TrackSelectMenu()
     Release();
 }
 
-// Exact with `!g_race.networkGame` (three times) and the real precompiled header.
+// Loads the texts, the ini file and the pictures of every rally. The length of stage 6 of rally 1 is fixed at 4.8 km. The last
+// digit of the time is t & 1, not t % 10: a slip of the original.
 // FUNCTION: RALLYTROPHY 0x4418d0
 // Matches with one `type`/`amount` pair reused for both surfaces: VC6 packs frame slots per variable, and separate
 // type2/amount2 locals put type in the $T-temp slot and amount next to the time digit (original: the reverse).
@@ -464,9 +427,9 @@ void TrackSelectMenu::LoadRallyData()
                 km *= 0.6213712f;
             }
             float d = km;
-            int whole = TSB_FloatToInt((float)floor(d));
+            int whole = FloatToInt((float)floor(d));
             double fr = d - floor(d);
-            int tenth = TSB_FloatToInt((float)(fr * 10.0));
+            int tenth = FloatToInt((float)(fr * 10.0));
             if (tenth == 10) {
                 tenth = 9;
             }
@@ -517,7 +480,7 @@ void TrackSelectMenu::LoadRallyData()
 }
 
 // FUNCTION: RALLYTROPHY 0x443480
-// original: FUN_00443480 (vtable slot 2)
+// Frees the pictures and the hit rectangles.
 void TrackSelectMenu::Release()
 {
     if (m_state) {
@@ -548,7 +511,7 @@ void TrackSelectMenu::Release()
 }
 
 // FUNCTION: RALLYTROPHY 0x443580
-// original: FUN_00443580 (never reads this)
+// Number of rallies the player may choose: by game mode, difficulty and unlocked rallies; 5 in a network game.
 int TrackSelectMenu::GetRallyCount()
 {
     if (g_race.networkGame) {
@@ -598,7 +561,7 @@ int TrackSelectMenu::GetRallyCount()
 }
 
 // FUNCTION: RALLYTROPHY 0x443620
-// original: FUN_00443620 (rally1 is the 1-based rally number)
+// Number of stages the player may choose in a rally; rally1 is the 1-based rally number.
 int TrackSelectMenu::GetStageCount(int rally1)
 {
     int count;
@@ -628,7 +591,6 @@ int TrackSelectMenu::GetStageCount(int rally1)
 }
 
 // FUNCTION: RALLYTROPHY 0x4436b0
-// original: FUN_004436b0
 int TrackSelectMenu::GetArcadeStageCount(int rally1)
 {
     if (g_race.networkGame) {
@@ -641,7 +603,6 @@ int TrackSelectMenu::GetArcadeStageCount(int rally1)
 }
 
 // FUNCTION: RALLYTROPHY 0x443700
-// original: FUN_00443700
 int TrackSelectMenu::Open(Game* game, int mode)
 {
     Setup(game);
@@ -659,17 +620,16 @@ int TrackSelectMenu::Open(Game* game, int mode)
     return Run();
 }
 
-// The track-book quad origin (a memory constant in the original: the sums below are not folded).
 
 // A colour built from four float channels (0..255), as the track-book quad passes it.
 class TrackBookColor {
 public:
     TrackBookColor()
     {
-        b = (BYTE)TSB_FloatToInt(255.0f);
-        g = (BYTE)TSB_FloatToInt(255.0f);
-        r = (BYTE)TSB_FloatToInt(255.0f);
-        a = (BYTE)TSB_FloatToInt(255.0f);
+        b = (BYTE)FloatToInt(255.0f);
+        g = (BYTE)FloatToInt(255.0f);
+        r = (BYTE)FloatToInt(255.0f);
+        a = (BYTE)FloatToInt(255.0f);
     }
     ~TrackBookColor() {}
     union {
@@ -681,6 +641,7 @@ public:
 };
 
 // FUNCTION: RALLYTROPHY 0x443790
+// Runs the menu; returns the selected row (2 = Continue) or -1 for Back and Escape.
 // Run: the 4 rows go through the jump table at 0x444c30; the rally goes to DrawRally by value.
 // DrawSelector's `selected` is int.
 // History: analysis/history/track_select_menu.md
@@ -966,7 +927,7 @@ int TrackSelectMenu::Run()
 }
 
 // FUNCTION: RALLYTROPHY 0x444c40
-// original: FUN_00444c40
+// Draws the right-hand page of a stage: record, length, time and surfaces.
 void TrackSelectMenu::DrawDetails()
 {
     float dy;
@@ -1050,18 +1011,16 @@ void TrackSelectMenu::DrawDetails()
     }
 }
 
-// Constants of the rally photo block (file-scope const objects: .rdata 0x4e1890..0x4e18b0).
-// The stage picture slide duration (400.0f ms, 0x4e18b0) is one static for both uses.
 
 // A colour built from float channels (1.0 = 255); the original's inline constructor.
 class PhotoColor {
 public:
     PhotoColor(float r, float g, float b, float a)
     {
-        this->b = TF_FloatToInt(b * 255.0f);
-        this->g = TF_FloatToInt(g * 255.0f);
-        this->r = TF_FloatToInt(r * 255.0f);
-        this->a = TF_FloatToInt(a * 255.0f);
+        this->b = FloatToInt(b * 255.0f);
+        this->g = FloatToInt(g * 255.0f);
+        this->r = FloatToInt(r * 255.0f);
+        this->a = FloatToInt(a * 255.0f);
     }
     ~PhotoColor() {}
     union {
@@ -1090,9 +1049,8 @@ void TrackSelectMenu::DrawDescription()
 }
 
 /* FUNCTION: RALLYTROPHY 0x4451c0 */
-// Exact 1700-byte match with 89 relocations.
-// Local comparison and target audit: docs/analysis/track-menu-layout.md.
-// original: FUN_004451c0
+// Builds the hit rectangles from data/menu/rallymenu.ini: the four rows and the four arrows.
+// Layout and frame loop: docs/behaviour/menus.md.
 void TrackSelectMenu::BuildRects()
 {
     Config config;
@@ -1111,7 +1069,8 @@ void TrackSelectMenu::BuildRects()
 }
 
 // FUNCTION: RALLYTROPHY 0x445870
-// original: FUN_00445870 (RallyInfo by value, destroyed by the callee: ret 0x5e8)
+// Draws the photo of the rally, which fades in, and over it the picture of the stage, which fades in while the stage row is selected.
+// RallyInfo is passed by value and destroyed by the callee: ret 0x5e8.
 // History: analysis/history/track_select_menu.md
 void TrackSelectMenu::DrawRally(RallyInfo info)
 {
@@ -1156,7 +1115,7 @@ void TrackSelectMenu::DrawRally(RallyInfo info)
 }
 
 // FUNCTION: RALLYTROPHY 0x445c90
-// original: FUN_00445c90 (the track-book background quad)
+// Draws the open book, the background of the right-hand page.
 // History: analysis/history/track_select_menu.md
 // Every corner has its own products, as in DrawRally above.
 void TrackSelectMenu::DrawTrackBook()

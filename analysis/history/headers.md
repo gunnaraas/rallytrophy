@@ -137,3 +137,8 @@ struct U40A7B0Target {
 ```
 
 scene_object.h, 2026-12-25 (iteration 363): MatrixRow::Scale and MatrixRow::Normalize were __forceinline; as plain members every function has the same bytes (commit d639a041).
+
+## 2026-12-28 (fakematch tags replaced)
+
+vec3.h: Vec3::Clear (users TriCollector::ContactList, SceneNode::SceneNode, Stage::Reset). vec2.h: Vec2::operator*= and the free CopyVector. drivetrain.h: Drivetrain::SetClutch. x87_cross.h: CrossInto,
+with vec3.h included. sky.h: SkyParams is part of SkyLayer (params, SetParam).

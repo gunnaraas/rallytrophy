@@ -1,4 +1,4 @@
-/* Module 1 of range 0x420490-0x4243af (analysis/range-420490.md): body helpers, car selection screen, STL stubs. */
+/* CarSelectMenu (0x420490-0x4243af): the car selection screen. Map: analysis/range-420490.md. */
 #ifndef CAR_SELECT_MENU_H
 #define CAR_SELECT_MENU_H
 #include <string>
@@ -28,11 +28,11 @@ public:
     CarSelectMenu();                      // 0x4205e0
     virtual ~CarSelectMenu();             // 0x420730 (deleting form 0x420710)
     virtual void Setup(Game* game);
-    virtual void Release();             // 0x421d00: release the stage entries and the item rectangles
+    virtual void Release();             // 0x421d00: release the car entries and the item rectangles
     virtual void Draw(int unused) {}
     int Run(Game* game, int index, NetRace* race);   // 0x421e30: build the car list, then lay it out; -1 on back (Frame's result)
     int Frame();                       // 0x421fa0: 1 once a car is chosen, -1 on back/quit
-    int IsOddCar(int car);              // 0x4242a0 (reads only its stack argument)
+    int IsOddCar(int car);              // 0x4242a0: 1 for the odd car numbers (reads only its stack argument)
     void RefreshUnits();               // 0x423b90: rewrite the four car-info strings of every entry in the chosen units
     void LoadCars();                   // 0x420db0: read the per-car info.ini files and load the photo sprites
     void LoadLayout();                 // 0x422fc0: hit rectangles from data/menu/carmenu.ini
@@ -52,13 +52,10 @@ public:
     int carSel[2];                     // 0x124: selected index, number of listed cars
     struct { int car; int available; } cars[32]; // 0x12c: car id and availability flag
 
-    int automaticGears;                // 0x22c: index into pair[] (two-valued option of the chosen car)
+    int automaticGears;                // 0x22c: 0 / 1: index into gearboxTexts
     Sprite* carBookNo;                 // 0x230: carbook_no.tga item
     Sprite* carNo;                     // 0x234: car_no.tga item
     int player;                        // 0x238: the player choosing a car (Run)
-    // Name ours; inferred from RefreshUnits (0x423b90): the loop's end condition is one inline call, which leaves _Eos a call in
-    // the last assignment, as in the original.
-    int GetCount() const { return count; }
     int count;                         // 0x23c
     CarMenuEntry* entries;               // 0x240
     int photoFadeStart;  // 0x244

@@ -56,3 +56,13 @@ Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the 
 // std::vector::size() as the original expands it inline (null begin -> 0).
 inline int PlayerListSize(const std::vector<Player*>& v) { return v.begin() == 0 ? 0 : (int)(v.end() - v.begin()); }
 ```
+
+## Log statements of the 1.00 build (2026-12-28)
+
+1.00 calls its log at these places (tools/v100log.py; place and arguments read from its code); 1.01 emits nothing for them:
+
+- 0x44d6a0: "savefile not found!"
+
+LoadSlot 0x44d6a0: the log in the old text gave 2105 bytes instead of 2053. The local `Car* car` was one inline site too few: `p->GetCar()` at both uses is exact
+with the log. The `goto fail` into the third header test is gone too: three plain `return 0` give the same bytes. The function still depends on the number of
+symbols in front of it (one more inline member in RenderDevice: 1220 bytes differ).

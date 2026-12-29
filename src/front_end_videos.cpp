@@ -1,8 +1,6 @@
 // Front-end video helpers (0x452530-0x452b1f): the victory video and the per-country videos.
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
-#include "front_end_videos.h"
 // The Game, with the headers it needs first, for Game::PlayVictoryVideo.
 #include "menu_screen.h"
 #include "service_menu.h"
@@ -18,13 +16,13 @@
 #include "game.h"
 #include "bink_video.h"
 
-// original: FUN_00452530 (cdecl, no arguments)
 // Nothing reads this table. It lies between the strings of src/sound_menu.cpp and of this file; that it belongs here and
 // not to src/bonus_cars.cpp is a guess.
 int g_unusedTable[24] = {0, 0, 0, 0, 0, 2, 2, 4, 10, 12, 16, 12, 14, 20, 21, 6, 17, 18, 0, 19, 0, 8, 15, 22};  // 0x4fa794
 
 // FUNCTION: RALLYTROPHY 0x452530
-// The callers (Game::StartRace, Game::FUN_00433bc0) pass the Game in ecx; this is never read.
+// Plays data/video/victory.bik until it ends or a click, Esc, Enter or Space.
+// The callers (Game::StartRace, Game::RunArcade) pass the Game in ecx; this is never read.
 void Game::PlayVictoryVideo()
 {
     BinkVideo* video = new BinkVideo("data/video/victory.bik", g_renderDevice, 1);
@@ -69,8 +67,9 @@ void Game::PlayVictoryVideo()
 }
 
 // FUNCTION: RALLYTROPHY 0x4526e0
-// Exact 1,040-byte match / 78 relocations. A volatile store through y2's address keeps the final caption-coordinate
-// store ahead of the first FUN_004b69f0(0) argument push without changing y2's type or the function's frame.
+// Shows the video of rally n (1..5) with its two texts before the rally begins, until a click or a key.
+// A volatile store through y2's address keeps the final caption-coordinate
+// store ahead of the first PumpMessages(0) argument push without changing y2's type or the function's frame.
 void Game::ShowCountryVideo(int n)
 {
     char path[24] = "data/video/country1.bik";

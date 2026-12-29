@@ -6,7 +6,6 @@
 #include "car.h"
 #include "stage.h"
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "text_colors.h"
 #include "replay_files.h"
@@ -22,7 +21,6 @@
 #include "track_select_menu.h"
 #include "game.h"
 #include "input_state.h"
-#include "model_triangle_cache.h"
 #include "game_options.h"
 #include "game_state.h"
 #include <math.h>
@@ -30,6 +28,8 @@
 #include <stdarg.h>
 #include <string.h>
 #include <stdlib.h>
+#include "debug_log.h"
+#include "x87_xform.h"
 
 int FormatHudText(const char* format, ...);
 void FormatSplitTime(int time, char* text);   // 0x4885a0
@@ -102,6 +102,7 @@ char g_timeText[32];  // 0x5653fc: formatted time text
 // SYMBOL: _$E84
 
 // FUNCTION: RALLYTROPHY 0x485a50
+// qsort comparator: the players by the time of the stage.
 int CompareByStageTime(const void* a, const void* b)
 {
     Player* left = *(Player**)a;
@@ -116,6 +117,7 @@ int CompareByStageTime(const void* a, const void* b)
 }
 
 // FUNCTION: RALLYTROPHY 0x485ad0
+// qsort comparator: the players by their total time.
 int CompareByTotal(const void* a, const void* b)
 {
     Player* left = *(Player**)a;
@@ -136,6 +138,7 @@ int CompareByTotal(const void* a, const void* b)
 }
 
 // FUNCTION: RALLYTROPHY 0x485b50
+// qsort comparator: the players by championship points, most points first.
 int CompareBy1a54(const void* a, const void* b)
 {
     Player* left = *(Player**)a;
@@ -150,7 +153,6 @@ int CompareBy1a54(const void* a, const void* b)
 }
 
 // FUNCTION: RALLYTROPHY 0x485bb0
-// The volatile running store preserves the target's LoadOverlays receiver setup order; exact 456-byte match.
 RaceMode::RaceMode()
 {
     m_confirming = 0;
@@ -256,8 +258,8 @@ void RaceMode::StopRecorders()
 UIRect::~UIRect() {}
 
 // FUNCTION: RALLYTROPHY 0x486240
-// The colour/scale quads are an inline four-store helper (as in G4_Quad); that is what hoists the next `push` of the allocation size.
 // Loads the cursor, the on-screen bar sprites, the replay buttons and the in-game image.
+// The colours go through the inline Sprite::SetColor; that is what hoists the next `push` of the allocation size.
 void RaceMode::LoadOverlays()
 {
     m_cursor = new Sprite("MouseCursor");
@@ -348,14 +350,11 @@ void RaceMode::ReloadModels(int a)
     }
 }
 
-#define RECORDS (&g_game->records)
-
 // FUNCTION: RALLYTROPHY 0x4866b0
-// Enters the finished stage in the record tables (local and, with /s, remote at game+0x139074) and fills the
-// results block.
-// `finished` is set for the local player; with the multiplayer option and !finished, other human players are
-// entered. A new record saves the ghost replay.
-// Ends by flushing the tables (0x4309b0) and saving data/highscores/sessionscores.hs (0x490820).
+// Enters the finished stage in the record tables (g_game->records and, with /s, g_race.sessionScores).
+// `finished` = 1: the local player, whose times are also set against the record for RallySummary; 0: in a network
+// game the other players who have finished. A new stage record saves the ghost replay.
+// Ends by saving both tables (data/highscores/sessionscores.hs for the second).
 // History: analysis/history/race_mode.md
 void RaceMode::SubmitRecords(BYTE finished)
 {
@@ -378,13 +377,13 @@ void RaceMode::SubmitRecords(BYTE finished)
                     if (g_race.arcadeMode) {
                         for (int lap = 0; lap < p->laps; lap++) {
                             record.time = p->splitTimes[91 + lap];
-                            RECORDS->InsertLapRecord(&record, m_rally - 1, m_stageNumber - 1);
+                            g_game->records.InsertLapRecord(&record, m_rally - 1, m_stageNumber - 1);
                             if (g_race.sessionScores) {
                                 g_game->remoteRecords->InsertLapRecord(&record, m_rally - 1, m_stageNumber - 1);
                             }
                         }
                     } else {
-                        if (RECORDS->InsertStageRecord(&record, m_rally - 1, m_stageNumber - 1)) {
+                        if (g_game->records.InsertStageRecord(&record, m_rally - 1, m_stageNumber - 1)) {
                             best = p;
                         }
                         if (g_race.sessionScores) {
@@ -412,7 +411,7 @@ void RaceMode::SubmitRecords(BYTE finished)
             for (int lap = 0; lap < p->laps; lap++) {
                 record.time = p->splitTimes[91 + lap];
                 if (!g_race.dataCorrupted) {
-                    if (RECORDS->InsertLapRecord(&record, m_rally - 1, m_stageNumber - 1)) {
+                    if (g_game->records.InsertLapRecord(&record, m_rally - 1, m_stageNumber - 1)) {
                         m_newRecord = 1;
                     }
                     if (g_race.sessionScores) {
@@ -421,7 +420,7 @@ void RaceMode::SubmitRecords(BYTE finished)
                 }
             }
         } else {
-            RecordEntry* entry = RECORDS->GetRecordSkip3(m_rally - 1, m_stageNumber - 1, 0, 0);
+            RecordEntry* entry = g_game->records.GetRecordSkip3(m_rally - 1, m_stageNumber - 1, 0, 0);
             int sum = 0;
             for (int i = 0; i < 10; i++) {
                 int a = p->splitTimes[1 + i];
@@ -444,7 +443,7 @@ void RaceMode::SubmitRecords(BYTE finished)
             m_carText = GetText(0x138 + p->carModel);
             m_recordCarText = GetText(0x138 + entry->carModel);
             if (!g_race.dataCorrupted) {
-                m_newRecord = RECORDS->InsertStageRecord(&record, m_rally - 1, m_stageNumber - 1);
+                m_newRecord = g_game->records.InsertStageRecord(&record, m_rally - 1, m_stageNumber - 1);
                 if (g_race.sessionScores) {
                     g_game->remoteRecords->InsertStageRecord(&record, m_rally - 1, m_stageNumber - 1);
                 }
@@ -461,10 +460,8 @@ void RaceMode::SubmitRecords(BYTE finished)
 }
 
 // FUNCTION: RALLYTROPHY 0x486be0
-// A two-digit clamp placed after its only use gives q = minutes / 10 a second use that keeps it in a register
-// ahead of the ones idiv.
-// The dead clamp stays: without it (tens = minutes / 10 % 10, a q local, div(), ternary mod) q is recomputed after ones
-// (277 differing bytes).
+// Writes a signed time difference as +MM:SS:hh, without leading zeros.
+// Splits the time into digits: `minutes` is cut down to its last digit, `tens` holds the digit in front of it.
 // History: analysis/history/race_mode.md
 void FormatSessionTime(int time, char* text)
 {
@@ -473,12 +470,9 @@ void FormatSessionTime(int time, char* text)
     if (time < 0)
         time = -time;
     int minutes = time / 60000;
-    int tensOfMinutes = minutes / 10;
-    int ones = minutes % 10;
-    int tens = tensOfMinutes % 10;
-    // fakematch: dead clamp (after the only use of tensOfMinutes); its extra use orders the minutes / 10 first.
-    if (tensOfMinutes > 9)
-        tensOfMinutes = 9;
+    int tens = minutes / 10;
+    minutes %= 10;
+    tens %= 10;
     int secTens = time / 10000 % 6;
     int secOnes = time / 1000 % 10;
     int hundredths = time / 100 % 10;
@@ -488,8 +482,8 @@ void FormatSessionTime(int time, char* text)
         started = 1;
         text[i++] = tens + '0';
     }
-    if (ones > 0 || started) {
-        text[i++] = ones + '0';
+    if (minutes > 0 || started) {
+        text[i++] = minutes + '0';
         text[i] = ':';
         started = 1;
         i++;
@@ -506,8 +500,8 @@ void FormatSessionTime(int time, char* text)
 #define STAGES (&g_game->trackSelect)
 
 // FUNCTION: RALLYTROPHY 0x486d20
-// At the end of a rally (last stage, single player) enters the total time in the record tables, then flushes them
-// like SubmitRecords.
+// After the last stage of a championship or single rally (not arcade) enters the total times of the players who have all
+// results in the record tables, then saves them like SubmitRecords. Network games use the list of difficulty 2.
 // History: analysis/history/race_mode.md
 void RaceMode::SubmitRally()
 {
@@ -536,7 +530,7 @@ void RaceMode::SubmitRally()
                 for (int k = 0; k < stages; k++) {
                     record.time += p->results[k];
                 }
-                RECORDS->InsertRallyRecord(&record, rally - 1, 2);
+                g_game->records.InsertRallyRecord(&record, rally - 1, 2);
                 if (g_race.sessionScores) {
                     g_game->remoteRecords->InsertRallyRecord(&record, rally - 1, 2);
                 }
@@ -557,7 +551,7 @@ void RaceMode::SubmitRally()
             record.time += p->results[k];
         }
         if (!g_race.dataCorrupted) {
-            RECORDS->InsertRallyRecord(&record, rally - 1, mode);
+            g_game->records.InsertRallyRecord(&record, rally - 1, mode);
             if (g_race.sessionScores) {
                 g_game->remoteRecords->InsertRallyRecord(&record, rally - 1, mode);
             }
@@ -658,7 +652,7 @@ void RaceMode::DrawBars()
 }
 
 // FUNCTION: RALLYTROPHY 0x4873b0
-// Same as 0x487200 with DAT_00565460 and m_barsLeft.
+// The same as DrawBars with g_barsLeftPos, g_barsLeftSize and m_barsLeft.
 void RaceMode::DrawBarsLeft()
 {
     float sx = g_renderDevice->GetWidth() * 0.0009765625f;
@@ -793,14 +787,6 @@ int FormatHudText(const char* format, ...)
     return vsprintf(g_hudText, format, args);
 }
 
-// fakematch: 2026-12-25 (iteration 363, untagged until now): the helper is ours and serves DrawLapCounter only (two inline sites); the ifs written out give 748 bytes instead of 674.
-inline void LimitTo(float& value, float limit)
-{
-    if (value > limit) {
-        value = limit;
-    }
-}
-
 // FUNCTION: RALLYTROPHY 0x487b50
 // char buffer[4] (the original overflows it for 4+ digit numbers); sx/sy are copies of scale multiplied in place.
 // Draws the lap counter "N/M" with the large font, with a unit label under it.
@@ -832,11 +818,16 @@ void RaceMode::DrawLapCounter()
     float sy = scale;
     sx *= g_screenScale.x;
     sy *= g_screenScale.y;
-    LimitTo(sx, 0.85f);
-    LimitTo(sy, 0.85f);
+    if (sx > 0.85f) {
+        sx = 0.85f;
+    }
+    if (sy > 0.85f) {
+        sy = 0.85f;
+    }
     text->SetScale(g_screenScale.x * sx, g_screenScale.y * sy);
     text->Print(g_renderDevice, x2, y, label, 0, 1.0f, 1.0f);
-    text->SetScale(g_screenScale.x, g_screenScale.y);
+    text->SetScaleX(g_screenScale.x);
+    text->SetScaleY(g_screenScale.y);
 }
 
 // The characters a player name may have.
@@ -846,8 +837,8 @@ static const char kNameCharacters[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ\xc5\xc4\xd6"
 static const float kRecordLeft = 16.0f;   // record list text x (read from .rdata, not a literal)
 
 // FUNCTION: RALLYTROPHY 0x487e00
-// kRecordLeft is a named `static const float` (VC6 loads a named constant before a literal). Draws the result rows:
-// record, this run, last lap, lap times and best lap.
+// kRecordLeft is a named `static const float` (VC6 loads a named constant before a literal). Draws four rows of times:
+// lap record, current lap, last lap and best lap of this race.
 // History: analysis/history/race_mode.md
 void RaceMode::DrawLapTimes()
 {
@@ -1047,7 +1038,7 @@ void FormatSplitTime(int time, char* text)
 }
 
 // FUNCTION: RALLYTROPHY 0x488690
-// Builds the table of active players at 0x7b0 and draws "name: status" lines.
+// Builds the table of active players (m_entries) and draws "name: status" lines.
 // The collect loop indexes the table with the running count (m_entries[count].player = p; count++), not a walking
 // entry pointer: that keeps the element in eax and its active flag in ebp.
 void RaceMode::DrawPlayerStatus()
@@ -1097,53 +1088,6 @@ void RaceMode::DrawPlayerStatus()
     text->SetScale(g_screenScale.x, g_screenScale.y);
 }
 
-// Hand-written x87 blocks (inline assembler in the original; the pointers live in stack locals).
-// Point times a 4x4 row-vector matrix, translation in row 3.
-inline void RmXform(float* o, const float* p, const float* m)
-{
-    __asm {
-        mov ecx, p
-        mov edx, m
-        mov eax, o
-        fld dword ptr [ecx]
-        fmul dword ptr [edx]
-        fld dword ptr [ecx]
-        fmul dword ptr [edx+4]
-        fld dword ptr [ecx]
-        fmul dword ptr [edx+8]
-        fld dword ptr [ecx+4]
-        fmul dword ptr [edx+0x10]
-        fld dword ptr [ecx+4]
-        fmul dword ptr [edx+0x14]
-        fld dword ptr [ecx+4]
-        fmul dword ptr [edx+0x18]
-        fxch st(2)
-        faddp st(5), st
-        faddp st(3), st
-        faddp st(1), st
-        fld dword ptr [ecx+8]
-        fmul dword ptr [edx+0x20]
-        fld dword ptr [ecx+8]
-        fmul dword ptr [edx+0x24]
-        fld dword ptr [ecx+8]
-        fmul dword ptr [edx+0x28]
-        fxch st(2)
-        faddp st(5), st
-        faddp st(3), st
-        faddp st(1), st
-        fxch st(2)
-        fadd dword ptr [edx+0x30]
-        fxch st(1)
-        fadd dword ptr [edx+0x34]
-        fxch st(2)
-        fadd dword ptr [edx+0x38]
-        fxch st(1)
-        fstp dword ptr [eax]
-        fstp dword ptr [eax+8]
-        fstp dword ptr [eax+4]
-    }
-}
-
 // FUNCTION: RALLYTROPHY 0x488880
 // The transform is the inline-asm Xform block, as in the original; the local declaration order sets the frame layout.
 // Draws name tags over the other players' cars.
@@ -1162,7 +1106,7 @@ void RaceMode::DrawNameTags(Camera* camera)
                 Vec3 local = body->ownBounds.center;
                 Vec3 world;
                 local.y = body->ownBounds.max.y;
-                RmXform(&world.x, &local.x, body->world.m);
+                X87Xform(&world.x, &local.x, body->world.m);
                 world.y += 0.5f;
                 positions[count] = world;
                 tagged[count] = player;
@@ -1180,8 +1124,8 @@ void RaceMode::DrawNameTags(Camera* camera)
 }
 
 // FUNCTION: RALLYTROPHY 0x488aa0
-// Per-car setup pass; also fades the ghost car with its distance to the view.
-// One FUN_00468c70 call after the if/else (VC6 duplicates it).
+// Prepares every car for drawing (Car::BuildVisibleParts). The ghost car is shown between 10 m and 1.5 times the draw
+// distance, with alpha (distance - 10) * 0.02; other ghosted cars get alpha 0.25.
 // History: analysis/history/race_mode.md
 void RaceMode::DrawSetup(DrawContext* context, Camera* view)
 {
@@ -1207,10 +1151,9 @@ void RaceMode::DrawSetup(DrawContext* context, Camera* view)
         if (m_time < expiry) {
             Vec3 d = view->position;
             d -= car->body->position;
-            // fakematch: 2026-12-25 (iteration 363, untagged until now): a double only for the bytes; as a float 14 bytes differ.
-            double range = g_renderOptions.drawDistance * 1.5;
+            float range = g_renderOptions.drawDistance * 1.5;
             float S = d.SquaredLength();
-            if (range * range > S && S > 100.0f) {
+            if (S < range * range && S > 100.0f) {
                 // fakematch: 2026-12-24 (iteration 341): the reference gives the alpha a memory home, as in the original; a plain float is pushed straight
                 // from the x87 stack (5 bytes shorter, 11 instructions differ; 13 forms tried).
                 const float& r = ((float)(int)d.Length() - 10.0f) * 0.02f;
@@ -1223,7 +1166,7 @@ void RaceMode::DrawSetup(DrawContext* context, Camera* view)
 }
 
 // FUNCTION: RALLYTROPHY 0x488c70
-// DrawSetup, skipping one car. Same form as 0x488aa0.
+// DrawSetup, skipping one car. Same form as that function.
 void RaceMode::DrawSetupExcept(DrawContext* context, Camera* view, Car* skip)
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
@@ -1248,10 +1191,9 @@ void RaceMode::DrawSetupExcept(DrawContext* context, Camera* view, Car* skip)
         if (m_time < expiry) {
             Vec3 d = view->position;
             d -= car->body->position;
-            // fakematch: 2026-12-25 (iteration 363, untagged until now): a double only for the bytes; as a float 14 bytes differ.
-            double range = g_renderOptions.drawDistance * 1.5;
+            float range = g_renderOptions.drawDistance * 1.5;
             float S = d.SquaredLength();
-            if (range * range > S && S > 100.0f) {
+            if (S < range * range && S > 100.0f) {
                 // fakematch: 2026-12-24 (iteration 341): a reference for the memory home, as in 0x488aa0.
                 const float& r = ((float)(int)d.Length() - 10.0f) * 0.02f;
                 car->SetBodyAlpha(r);
@@ -1412,11 +1354,9 @@ int RaceMode::WaitingScreen(int unused)
     return ready;
 }
 
-extern unsigned char g_keyPressed[0x100];  // 0x57ba28
-extern int g_leftButtonPressed, g_rightButtonPressed;     // left / right button pressed [0x57ba20, 0x57ba24]
 
 // FUNCTION: RALLYTROPHY 0x489300
-// The pause menu: resume, options, restart, quit; sub-states in unk244/unk240. Returns 1 resume, -1 restart, -2
+// The pause menu: resume, options, restart, quit; sub-states in m_confirming/m_optionsOpen. Returns 1 resume, -1 restart, -2
 // quit, else 0.
 // Entry colour is a default-constructed Color assigned from the ternary; y is a plain float local; `int activate =
 // 0;` after the showRestart test.
@@ -1583,8 +1523,8 @@ done:
 }
 
 // FUNCTION: RALLYTROPHY 0x4899a0
-// The local static (ScreenPoint 340,555; guard 0x5653f8) is never read; its atexit thunk is 0x48a060.
-// Rally summary screen: title, the three result columns and the continue prompt.
+// The local static `position` (340, 555; guard 0x5653f8) is never read; its atexit thunk is 0x48a060.
+// Compares the local player's run with the record: times at the splits, differences and total.
 // Returns 1 when a key was pressed (the keys are cleared).
 int RaceMode::RallySummary(int unused)
 {
@@ -1683,17 +1623,17 @@ int RaceMode::RallySummary(int unused)
     return result;
 }
 
-// Localised name of a player's car type (strings 0x138 onward; index = Player::unk2c).
+// Localised name of a player's car type (strings 0x138 onward; index = Player::carModel).
 static inline const char* CarTypeName(int type)
 {
     return GetText(type + 0x138);
 }
 
 // FUNCTION: RALLYTROPHY 0x48a070
-// Stage results table: collects the players that finished every stage (sorted by FUN_00491f70), writes
-// their place to Player+0x1a58/0x1a5c and draws title, rows (rank, country, name, time) and the prompt.
+// Stage results table: collects the players whose resultCount is the number of the stage, sorts them by
+// Player::GetStageTime, writes stagePlace and place, and draws title, rows (rank, flag, name, car, time) and the prompt.
 // Returns 1 when the continue key was pressed and the results are final.
-// The player count is the global itself (`DAT_00565494[DAT_00565490++] = player`), which VC6 keeps in a register
+// The player count is the global itself (`g_sortedPlayers[g_sortedPlayerCount++] = player`), which VC6 keeps in a register
 // across the loop; the place numbers are two separate stores through a Player* local.
 // History: analysis/history/race_mode.md
 int RaceMode::DrawStageResults(int recompute)
@@ -1850,8 +1790,8 @@ draw:
 // FUNCTION: RALLYTROPHY 0x48a920
 // Same idioms as DrawStageResults: the place loop counts against the global itself through a Player* local,
 // and the Color is default-constructed (EH state) before its value store.
-// Totals table: sorts the players collected by 0x48a070 by their summed stage times, writes the place
-// to Player+0x1a5c and draws title, rows (rank, country, name, total time) and the prompt.
+// Totals table: sorts the players collected by DrawStageResults by their summed stage times, writes
+// Player::place and draws title, rows (rank, country, name, total time) and the prompt.
 // Returns 1 when a key was pressed (the keys are cleared).
 // History: analysis/history/race_mode.md
 int RaceMode::DrawTotalResults(int sort)
@@ -2055,7 +1995,8 @@ int RaceMode::PointsScreen(int award)
 }
 
 // FUNCTION: RALLYTROPHY 0x48b620
-// Replay control bar: seven buttons, driver name/time/position; sets unk23c (0-4); returns -1 leave, 1 continue.
+// Replay control bar: seven buttons, driver name/time/position; sets m_replayCommand (0-4). Returns -1 to save the
+// replay (button 5) and 1 to go on.
 // Both scale resets use inline SetScale; class name goes through a one-argument inline helper (temp rotation).
 // The car icon index is a named local (takes over edi from `player`).
 // History: analysis/history/race_mode.md
@@ -2188,8 +2129,9 @@ int RaceMode::ReplayBar(int reset)
     return result;
 }
 // FUNCTION: RALLYTROPHY 0x48bd10
-// Name menu: two buttons and eight name slots, chosen by mouse or keys; a filled slot opens a confirmation dialog.
-// mouse is a HudPoint copy-constructed from the global; slot name is an if/else of two Print calls, empty arm first.
+// Screen for saving the replay: two buttons and eight name slots, chosen by mouse or keys; a filled slot asks before it is
+// overwritten. Returns 1 on Back.
+// mouse is a Vec2 copy-constructed from the global; slot name is an if/else of two Print calls, empty arm first.
 // Enter branch clears m_editing/textInput BEFORE fetching the replay list (ReplayFiles).
 // History: analysis/history/race_mode.md
 int RaceMode::NameMenu(int reset)
@@ -2439,7 +2381,7 @@ int RaceMode::NameMenu(int reset)
     return result;
 }
 
-// Centred text line used by FUN_0048c7e0.
+// Centred text line used by RaceMode::AwardsScreen.
 #define CENTER_TEXT(index, y) \
     text->Print(g_renderDevice, g_renderDevice->GetWidth() * 0.5f - text->GetWidth(GetText(index), 0) * 0.5f, y, \
                 GetText(index), 0, 1.0f, 1.0f)
@@ -2518,7 +2460,8 @@ skip:
     return result;
 }
 // FUNCTION: RALLYTROPHY 0x48cca0
-// Draws a titled message screen over the in-game image; returns 1 once Return or the mouse button was pressed.
+// The game over screen over the in-game image. `variant` != 0 adds a line of text: 0x162 when bit 0 is set, else 0x161.
+// Returns 1 once Return or the mouse button was pressed.
 // First Print's y is its own variable (y0), `float y = y2;` after.
 // History: analysis/history/race_mode.md
 int RaceMode::DrawGameOver(int unused, int variant)
@@ -2553,8 +2496,8 @@ int RaceMode::DrawGameOver(int unused, int variant)
 }
 
 // FUNCTION: RALLYTROPHY 0x48cf80
-// In-game pause menu: three entries (continue, restart, quit) navigated with the arrow keys or the
-// mouse. Returns 1 for the first entry, -1 for the second, -2 when the quit dialog was confirmed.
+// The menu after a stage, with three entries (go on with the next stage, rally or player; restart; quit), chosen with the
+// arrow keys or the mouse. Returns 1 for the first entry, -1 for the second, -2 when the quit dialog was confirmed.
 // `enter` and `y` are real locals that VC6 packs into the dead `reset` parameter slot (no pun on `reset`); the
 // delta chain tests 1 before -1.
 // History: analysis/history/race_mode.md
@@ -2701,6 +2644,7 @@ int RaceMode::PauseMenu(int reset, int noRestart)
                             best = g_game->trackSelect.GetNumArcade(stage);
                             time -= g_game->trackSelect.GetFirstArcadeStage(m_rally);
                         }
+                        DEBUG_LOG("curstage/numstages %i/%i", time, best);
                         if (time == best) {
                             if (stage == g_game->trackSelect.GetRallyCount()) {
                                 text.assign(GetText(0x17));
@@ -2772,11 +2716,12 @@ done:
 // FUNCTION: RALLYTROPHY 0x48d7f0
 // The race options menu: five entries (four volume sliders with +/- arrows, and "back"), driven by the keyboard
 // and the mouse. `init` re-selects the entry under the mouse. Returns -1 when the menu is closed, otherwise 1.
-// Title colour via inline SetColorObj(Color(...)); item (1, 1) scale assigned in both arms; cursor is an RM_Pt
+// Title colour via inline SetColorObj(Color(...)); item (1, 1) scale assigned in both arms; cursor is a Vec2
 // temporary.
 // History: analysis/history/race_mode.md
 int RaceMode::OptionsMenu(bool init)
 {
+    DEBUG_LOG("Starting soundmenu selection");
     float scaleX = g_renderDevice->GetWidth() * 0.0009765625f;
     float scaleY = g_renderDevice->GetHeight() * (1.0f / 768.0f);
     WrappedGlyphFont* text = g_game->GetBigText();
@@ -2817,6 +2762,7 @@ int RaceMode::OptionsMenu(bool init)
         } else if (m_selectedItem >= 5) {
             m_selectedItem = 0;
         }
+        DEBUG_LOG("mCurSelection: %i", m_selectedItem);
         int x = (int)(m_ui[m_selectedItem]->GetTopLeft().x + (m_ui[m_selectedItem]->GetBottomRight().x - m_ui[m_selectedItem]->GetTopLeft().x) * 0.5f);
         int y = (int)(m_ui[m_selectedItem]->GetTopLeft().y + (m_ui[m_selectedItem]->GetBottomRight().y - m_ui[m_selectedItem]->GetTopLeft().y) * 0.5f);
         g_mouseInput->SetPosition(&Vec2(x * scaleX, y * scaleY));
@@ -2864,9 +2810,11 @@ int RaceMode::OptionsMenu(bool init)
             break;
         }
     }
+    DEBUG_LOG("menusound: start drawing");
     m_image->Draw(g_renderDevice, 0);
     text->SetScale(g_screenScale.x, g_screenScale.y);
     text->SetColorObj(Color(TextColors::title.value));
+    DEBUG_LOG("menusound: start drawing, selections");
     for (i = 0; i < 5; i++) {
         int selected = i == m_selectedItem;
         Color color;
@@ -2877,6 +2825,7 @@ int RaceMode::OptionsMenu(bool init)
         Vec2 position;
         position.x = g_screenScale.x * 600.0f;
         position.y = (i * 43.0f + 233.0f) * g_screenScale.y;
+        DEBUG_LOG("menusound: start drawing, selections 2");
         switch (i) {
         case 0:
             DrawSlider(position.x, position.y, g_volumes.engine, selected);
@@ -2912,12 +2861,10 @@ void RaceMode::DeleteGhost()
     m_ghost = 0;
 }
 // Record tables and replay files of the race-mode base (0x4866b0-0x486d20, 0x48de10-0x48e1f0).
-// Note: these functions are compiled with the module's usual flags; the std::string handling below
-// reproduces the original's out-of-line calls (see PathString).
-// The replay header (0x1c bytes) is written from DAT_00565370 and read into DAT_00565390.
+// The replay header (0x1c bytes) is written from g_replayHeaderOut and read into g_replayHeaderIn.
 struct ReplayHeader {
     int magic;                         // 0x20010730
-    int carModel;                      // player+0x2c
+    int carModel;                      // Player::carModel
     CarSetup setup;
     void SetCarModel(int model) { carModel = model; }
     void SetSetup(int index, int preset) { setup.value[index] = preset; }
@@ -2926,7 +2873,7 @@ ReplayHeader g_replayHeaderIn;  // 0x565390
 
 // FUNCTION: RALLYTROPHY 0x48de10
 // Loads the ghost for the current rally and stage from the replay files, if both exist: the .ini
-// holds the 0x1c-byte header (magic 0x20010730, player+0x2c, five car setup values), the .rep the
+// holds the 0x1c-byte header (magic 0x20010730, Player::carModel, five car setup values), the .rep the
 // recorded car data.
 void RaceMode::LoadReplay()
 {
@@ -2978,7 +2925,7 @@ ReplayHeader g_replayHeaderOut;  // 0x565370
 // FUNCTION: RALLYTROPHY 0x48e1f0
 // Each header value goes through a parameter of its setter; that keeps the loads from being hoisted over stores.
 // Saves the ghost of a player: data/replay/replay<rally>_<stage>.ini holds the header (the car's
-// five setup values), .rep the recorded car data (Car 0x465550).
+// five setup values), .rep the recorded car data (Car::SaveReplay).
 void RaceMode::SaveReplay(Player* player)
 {
     std::string path;
@@ -3010,7 +2957,7 @@ void RaceMode::SaveReplay(Player* player)
 }
 
 // FUNCTION: RALLYTROPHY 0x48e4c0
-// Draws the 32x32 quad (uv inset 0.01) of the sprite at +0x250.
+// Draws the 32x32 quad (uv inset 0.01) of the cursor (m_cursor).
 // Order: SetQuad first, then the point-view position block, colour last (as 0x48eb20).
 // History: analysis/history/race_mode.md
 void RaceMode::DrawCursor(Vec2 mouse)
@@ -3067,6 +3014,7 @@ void RaceMode::SaveSnapshots(int a, int b)  // 0x28
         Player* player = m_players[i];
         Car* car = player->car;
         if (car && player->kind != 3) {
+            DEBUG_LOG("host:save snapshot for car[%i]", i);
             car->SaveSnapshot(a);
         }
     }
@@ -3079,6 +3027,7 @@ void RaceMode::RestoreSnapshots(int a, int b)  // 0x2c
         Player* player = m_players[i];
         Car* car = player->car;
         if (car && player->kind != 3) {
+            DEBUG_LOG("host:load snapshot for car[%i]", i);
             car->RestoreSnapshot(a);
         }
     }
@@ -3133,7 +3082,7 @@ int RaceMode::HasDriveLights()
 }
 
 // FUNCTION: RALLYTROPHY 0x48e840
-// Draws one 1/8-wide glyph cell of the HUD texture (flag selects the right half).
+// Draws the left arrow of a slider, a 1/8-wide cell of the HUD texture (flag = highlighted, takes the right half).
 // The x, y arguments are read as one Vec2 (struct copy into position[0]).
 // History: analysis/history/race_mode.md
 void RaceMode::DrawSliderLeft(float x, float y, float w, float h, Color color, int flag)
@@ -3156,7 +3105,7 @@ void RaceMode::DrawSliderLeft(float x, float y, float w, float h, Color color, i
 }
 
 // FUNCTION: RALLYTROPHY 0x48e9b0
-// Mirror cell of 0x48e840: uv + 0.125 (double) .. + 0.25. Same point-view form.
+// Draws the right arrow of a slider: the cell uv + 0.125 (double) .. + 0.25. Same point-view form as DrawSliderLeft.
 void RaceMode::DrawSliderRight(float x, float y, float w, float h, Color color, int flag)
 {
     Vec2 uv[4];
@@ -3177,7 +3126,7 @@ void RaceMode::DrawSliderRight(float x, float y, float w, float h, Color color, 
 }
 
 // FUNCTION: RALLYTROPHY 0x48eb20
-// Draws the bar: full strip, then the part scaled by n.
+// Draws the bar of a slider: the full strip, then the part for n percent (0..100).
 // SetQuad first, then the point-view position block (struct copy of x, y), colour last.
 // History: analysis/history/race_mode.md
 void RaceMode::DrawSliderBar(float x, float y, float w, float h, int n)
@@ -3228,7 +3177,7 @@ void RaceMode::AdjustVolume(int* value, int delta)
 }
 
 // FUNCTION: RALLYTROPHY 0x48ee60
-// Builds the HUD rectangles (four list rows and three buttons).
+// Builds the hit rectangles: the four slider rows, Back, then the columns of the left and of the right arrows.
 void RaceMode::BuildHud()
 {
     Vec2 topLeft;
@@ -3262,7 +3211,7 @@ void RaceMode::BuildHud()
     m_ui.push_back(rect);
 }
 
-// File-scope ScreenPoint statics (original: 0x4856e0-0x485a2b): per object a wrapper
+// File-scope Vec2 statics (original: 0x4856e0-0x485a2b): per object a wrapper
 // (_$E, the CRT initializer), the initialiser, the atexit registration and the empty
 // destructor thunk. The _$E numbers follow the order of the definitions and the headers.
 
@@ -3379,12 +3328,12 @@ void RaceMode::BuildHud()
 // RaceMode scalar deleting destructor
 
 #pragma warning(disable: 4800)
-// Destructor thunks of the function-local statics (the atexit callbacks): the empty ~ScreenPoint/~Vec2,
+// Destructor thunks of the function-local statics (the atexit callbacks): the empty ~Vec2,
 // one per static in declaration order; the linker lays them out in reverse order after each function.
 
 // FUNCTION: RALLYTROPHY 0x48a060
 // SYMBOL: _$E90
-// Static destructor of FUN_004899a0
+// Static destructor of RaceMode::RallySummary
 
 // FUNCTION: RALLYTROPHY 0x48a910
 // SYMBOL: _$E92
@@ -3404,10 +3353,10 @@ void RaceMode::BuildHud()
 
 // FUNCTION: RALLYTROPHY 0x48b610
 // SYMBOL: _$E98
-// Empty destructor thunk the function-local static `title` of 0x48b080 registers with atexit.
+// Empty destructor thunk the function-local static `title` of RaceMode::PointsScreen registers with atexit.
 
 // Module-end STL static initialiser pair: guard bit 0 of 0x5826d5, then atexit(0x402c90), the empty destructor of
-// std::ctype<unsigned short>::id (see the include note at the top of this file).
+// std::ctype<unsigned short>::id.
 
 // FUNCTION: RALLYTROPHY 0x48f100
 // SYMBOL: _$E104

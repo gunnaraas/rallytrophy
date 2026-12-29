@@ -1,7 +1,6 @@
 // Exhaust smoke ExhaustSmoke (0x478020-0x47886f, vtable 0x4e20fc), an Effect
 // embedded in a Car at +0x25e8. Map: analysis/range-4741a0.md section 2.8.
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "car_particles.h"
 #include "exhaust_smoke.h"
@@ -12,6 +11,7 @@
 #include "float_to_int.h"
 
 #include "effect_tables.h"           // EffectTables
+#include "float_bits.h"
 
 static const float kSpriteCell = 0.0625f;             // 0x4e20ec: 1 / 16 of the texture (the literal is at 0x4e1660)
 static const float kDamp = 0.1f;                      // 0x4e20f0
@@ -50,14 +50,9 @@ ExhaustSmoke::~ExhaustSmoke()
 {
 }
 
-// Component-wise copy (the original's three load/store pairs).
-inline void Set(Vec3& a, const Vec3& b)
-{
-    a = b;
-}
-
 // FUNCTION: RALLYTROPHY 0x4780f0
-// Ages, moves, damps and fades the particles; dead ones go back to the pool.
+// Ages, moves, damps and fades the particles; dead ones go back to the pool. The age advances by 2 * dt, so a particle lives half its
+// `lifetime`. Particle::gravity is the growth of the size per second here.
 void ExhaustSmoke::Update(float dt)
 {
     float damp = (float)pow(kDamp, dt);
@@ -65,13 +60,11 @@ void ExhaustSmoke::Update(float dt)
     particles = 0;
     while (p != 0) {
         Particle* next = p->next;
-        if (*(int*)&p->age < *(int*)&p->lifetime) {
-            // fakematch: 2026-12-25 (iteration 363, untagged until now): the pointer; with p->velocity at the two places 4 bytes differ.
-            Vec3* vel = &p->velocity;
-            p->position += *vel * dt;
-            *vel *= damp;
-            p->rotation = dt * p->spin + p->rotation;
-            p->size = dt * p->gravity + p->size;
+        if (FloatBelow(p->age, p->lifetime)) {
+            p->position += p->velocity * dt;
+            p->velocity *= damp;
+            p->rotation += p->spin * dt;
+            p->size += p->gravity * dt;
             float ratio = p->age / p->lifetime;
             float alpha;
             if (ratio < kFadeAt) {
@@ -82,7 +75,7 @@ void ExhaustSmoke::Update(float dt)
             ((BYTE*)&p->color)[3] = (BYTE)FloatToInt(alpha * 255.0f);
             p->next = particles;
             particles = p;
-            p->age = (dt + dt) + p->age;
+            p->age += dt * 2.0f;
         } else {
             p->next = g_particlePool.head;
             g_particlePool.head = p;
@@ -102,18 +95,10 @@ void ExhaustSmoke::Render(RenderDevice* device, Camera* camera)
     }
     SceneVertex v[4];
     Vec3* right = &camera->Right();
-    v[0].normal.x = 0;
-    v[0].normal.y = 0;
-    v[0].normal.z = 0;
-    v[1].normal.x = 0;
-    v[1].normal.y = 0;
-    v[1].normal.z = 0;
-    v[2].normal.x = 0;
-    v[2].normal.y = 0;
-    v[2].normal.z = 0;
-    v[3].normal.x = 0;
-    v[3].normal.y = 0;
-    v[3].normal.z = 0;
+    v[0].normal.Set(0, 0, 0);
+    v[1].normal.Set(0, 0, 0);
+    v[2].normal.Set(0, 0, 0);
+    v[3].normal.Set(0, 0, 0);
     v[0].u2 = v[0].v2 = 0;
     v[1].u2 = v[1].v2 = 0;
     v[2].u2 = v[2].v2 = 0;
@@ -123,7 +108,7 @@ void ExhaustSmoke::Render(RenderDevice* device, Camera* camera)
     int nearZ = *(int*)&camera->nearPlane;
     int farZ = *(int*)&camera->farPlane;
     for (Particle* p = particles; p; p = p->next) {
-        // fakematch: 2026-12-25 (iteration 361, untagged until now): the pointer is read once; p->position.y gives 8 differing bytes.
+        // fakematch: 2026-12-25 (iteration 361, untagged until now): the pointer is read once; p->position.y gives 8 differing bytes, ViewDepth() or one reference to p->position for the whole loop 6 (2026-12-28, iteration 364).
         Vec3* pp = &p->position;
         float depth = pp->y * m[6] + p->position.z * m[10] + p->position.x * m[2] + m[14];
         if (*(int*)&depth > nearZ && *(int*)&depth < farZ) {
@@ -155,9 +140,9 @@ static const float kInv32767 = 1.0f / 32767.0f;
 
 // FUNCTION: RALLYTROPHY 0x4786a0
 // Matches with `2.0f * r3` in the spin (`fadd st,st`; `r3 + r3` leaves pop edi one slot late), velocity copied
-// with Set() after `lifetime`, drag kept on the x87 stack (`drag * v->x`), size as `r1 * 0.05f + 0.05f`.
-// original: FUN_004786a0
-// Evidence: ev_645f0c500e94a3a1dd5ead843a64dde8d1dbb78f7bd7634c30af2623f8e75716.
+// with the position stored after `lifetime`, drag kept on the x87 stack (`drag * v->x`), size as `r1 * 0.05f + 0.05f`.
+// Emits one particle at `pos` with the velocity `vel`. `throttle` gives the opacity (0.1 to 0.25), `step` is the time in seconds by which it is
+// set back on its way, `age` its age at the start.
 // History: analysis/history/exhaust_smoke.md
 void ExhaustSmoke::Emit(const Vec3* pos, const Vec3* vel, float throttle, float step, float age)
 {
@@ -170,10 +155,10 @@ void ExhaustSmoke::Emit(const Vec3* pos, const Vec3* vel, float throttle, float 
     float r2 = rand() * kInv32767;
     float r3 = rand() * kInv32767;
     p->age = age;
-    Set(p->position, *pos);
+    p->position = *pos;
     p->size = r1 * 0.05f + 0.05f;
     p->lifetime = 1.0f;
-    Set(p->velocity, *vel);
+    p->velocity = *vel;
     p->gravity = r2 * 0.25f + 0.6f;
     p->alphaScale = throttle * 0.15f + 0.1f;
     p->frame = (rand() & 3) | 0x100;

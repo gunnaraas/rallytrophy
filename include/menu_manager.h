@@ -20,14 +20,15 @@ public:
     int Frame();                       // 0x424960
     void LoadLayout();                 // 0x425220
     std::string title;                 // 0x20
-    int unk30[2];                      // 0x30
+    int unk30;                         // 0x30
+    int unk34;                         // 0x34
     float titleX;                      // 0x38: screen width / 1024 * 32 (as MenuManager)
     float titleY;                      // 0x3c: screen height / 768 * 16
     int unk40;                         // 0x40: -1 after Setup
     MenuLabel onOff[2];                // 0x44
     MenuLabel items[6];                // 0x8c
-    int unk164;                        // 0x164
-    NetRace* net;                      // 0x168: serviced every frame in Frame (set by Reset)
+    int unk164;                        // 0x164: never used
+    NetRace* net;                      // 0x168: serviced every frame in Frame (set by Run)
 };
 class MenuManager : public MenuScreen {
 public:
@@ -36,7 +37,7 @@ public:
     virtual void Setup(Game* game); // 0x43c770
     virtual void Release();            // 0x43cae0
     virtual void Draw(int unused) {}    // 0x4414c0 (empty, folded with the other screens' copies)
-    void ApplyDetailSettings(int arg);        // 0x43cb50: forwards to 0x42a210 with this + 0x2a8 (ret 4)
+    void ApplyDetailSettings(int arg);        // 0x43cb50: forwards to GraphicsMenu::ApplyDetailSettings 0x42a210
     int Run(Game* game, NetRace* net_); // 0x43cb70
     int Frame();                       // 0x43cc50
     void BuildRects();                 // 0x43d1b0

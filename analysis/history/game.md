@@ -175,3 +175,60 @@ static inline void G4_Quad(float* v, float f)
     v[3] = f;
 }   // 14 uses, now Sprite::SetColor
 ```
+
+## Game::RunArcade 0x433bc0 (2026-12-28)
+
+The one-user helper `ArcadeTyres(rally, leg)` is gone: a plain local `int tyres = g_arcadeTyreDynamics[rally - 1].leg[leg];`
+in front of the `SetTyreDynamics` call gives the same code. Only the table read written as the argument itself differs (12 bytes).
+
+## Game::StartRace 0x433220, Game::RunArcade 0x433bc0 (2026-12-28)
+
+The file-local accessors `SelectedRally` / `SelectedStage` are gone. The menu's choice is copied into a local first
+(`int chosenRally = trackSelect.curRally; rally = chosenRally + 1;`, the same for the stage), which gives the same value of its
+own. The member used directly in `rally = trackSelect.curRally + 1` (or `++` afterwards) makes StartRace 2452 bytes long for
+2435 and differs in 1096 bytes of RunArcade.
+
+## Game::DrawBarStep 0x437cc0, Game::BuildFrontEnd 0x430f60 (2026-12-28, tags kept)
+
+- DrawBarStep: `float width = size;` with `width + x` is exact too: what matters is that the sum loads a local copy of `size`.
+  Every form that reads both parameters directly differs.
+- BuildFrontEnd: with `Sprite::SetColor` for all 14 quads the function is 3122 bytes for 3300; for only the first four it is
+  3302. No plain mix found.
+
+The locals `chosenRally`, `chosenStage` and `tyres` are used once and are there for the bytes, so they keep a tag each.
+
+## Game::StartRace 0x433220, Game::RunArcade 0x433bc0: chosen rally and stage (2026-12-28, second pass)
+
+Two tags retired. The locals `chosenRally` and `chosenStage` are replaced by the accessors `TrackSelectMenu::SelectedRally()` and
+`SelectedStage()` (names ours), the counterpart of `CarSelectMenu::SelectedCar()` that both functions already use. A member read through
+an inline accessor is a register web of its own; the member read directly is not. `tyres` in RunArcade keeps its tag: about 20 forms
+tried, the table read written as the argument differs only in the register turn.
+
+## Game::BuildFrontEnd 0x430f60 (2026-12-28, second pass, one tag left)
+
+Replaced: `G3_Quad`, the macro `G3_QUADM`, `G3_Setup`, `SetX` on the labels, and both direct `g_race.networkGame` tests. Present form: one
+__forceinline quad helper for all 14 quads (tagged), plain `Setup` call, `labels[i].x = ...`, `IsNetworkGame()`, and `DEBUG_LOG("load ok")`,
+which 1.00 has at this place. Without the log statement the form is not exact. With `Sprite::SetColor` (49 nodes, charged) the caller
+would need 2574 to 2607 nodes and has 2237. A __forceinline `Sprite::SetColor` breaks Game::CreateUiResources 0x431f40,
+Car::LoadTextures 0x463940 and ModelFile::ReadMaterial 0x4b0180, none of which has a dropped 1.00 log call.
+
+## Game::RunConfirmDialog 0x436250 (2026-12-28, tag kept)
+
+With `color = TextColors::item.value;` for the last colour only one `xor ebx, ebx` stands elsewhere; the string calls are the same. The
+same two lines differ with whole Color objects assigned (all five or the last), with `x += ...`, and with one log statement more.
+
+## Log statements of the 1.00 build (2026-12-28)
+
+1.00 calls its log at these places (tools/v100log.py; place and arguments read from its code); 1.01 emits nothing for them:
+
+- 0x4309d0: "unload caches", "caches unloaded", "exit mainmenu loop"
+- 0x433bc0: "countries left: %i"
+- 0x434300: "bugijahti: get modes", "track selected by host: %i", "stage selected by host: %i", "ArcadeMode", "RallyMode", "bugijahti: champ loop", "numStages: %i", "disconnect", "disconnect ok", "Connection failed"
+- 0x437220: "return selected", "return unselected"
+
+RunNetworkGame 0x434300: 1.00 logs "ArcadeMode" / "RallyMode" in an if / else on arcadeMode that sets lapCount 3 / 1; this replaces `n->m_rallyInfo[2] ? 3 : 1`.
+"get modes" stands in front of the reads from the session; 1.00 has other statements around it, so this place is within one statement only.
+ConfirmDialog 0x437220: both logs with the old text: 1348 bytes instead of 1346, 462 differ; `color = TextColors::item` instead of `color.value = ...value` for the slash
+makes it exact (the same change at the second `selected` instead does too). All three colour lines plain: 1346 bytes, 9 differ, one register pair (text pointer
+and choice); nine orders and locals tried, no gain. FrameConfirmDialog 0x437770 has no partner in 1.00, so nothing is known about logs in it.
+RunArcade 0x433bc0 with its log: without the local `tyres` still 12 bytes differ, the tag stays.

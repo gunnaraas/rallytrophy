@@ -2,7 +2,6 @@
 // module 4; class in include/high_score_menu.h.
 #include <string>
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "text_colors.h"
 #include "menu_screen.h"
@@ -16,15 +15,14 @@
 #include "replay_menu.h"
 #include "track_select_menu.h"
 #include "car.h"
-#include "hud_prims.h"
 #include "high_score_menu.h"
 #include "game.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #include <vector>
-#include "mouse_cursor.h"
 #include "input_state.h"
+#include "debug_log.h"
 
 // `text = GetText(id)` has the original's calls (the first four _Eos out of line, the last three inline) with six inline calls after
 // the last text: the two Sprite::SetColor, the two TrackSelectMenu accessors and these two (inferred, the names are ours).
@@ -61,12 +59,9 @@ static const float kToggleWidth = 320.0f;     // 0x4e162c
 
 int g_rowValueTextIds[3] = {9, 10, 11};  // 0x4f7548: text ids of the value row's first three entries (index stage - 1)
 
-// Layout constants (the original multiplies const * scale: fld const; fmul mem).
 
 
-// ---- from group draft H4d ----
-// The filter starts at 1, so the symbol lies one int before the real table (0x4f7554).
-// Car index per car class filter 1..22 (the values of g_carOrder).
+// Car index per value 1..22 of the menu's car filter (the same order as g_carOrder in src/car_select_menu.cpp).
 int g_carByRankingFilter[22] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 13, 14, 15, 16, 17, 10, 11, 18, 19, 20, 21};  // 0x4f7554
 
 // The layout constants stay variables (the original does not fold sums like 212 + 1024).
@@ -106,9 +101,7 @@ void HighScoreMenu::Setup(Game* game)
     m_game = game;
     m_state = 1;
     float x = g_screenScale.x * 54.0f;
-    // The original reads kFirstRowY (0x4e1610) here; with that name the inline budget changes and 506 bytes differ, so the
-    // literal stays (its constant then stands 4 bytes away from the original place).
-    float y = g_screenScale.y * 166.0f;
+    float y = kFirstRowY * g_screenScale.y;
     items[0].SetText(GetText(0xb1));
     items[0].x = x;
     items[0].y = y;
@@ -172,8 +165,8 @@ void HighScoreMenu::Run(Game* game)
 }
 
 // FUNCTION: RALLYTROPHY 0x42c8e0
-// original: Frame (thiscall; GameScreen1E9C::Frame)
-// Title colour goes through the inline SetColorObj(Color(...)) setter (see NOTES).
+// The menu loop. Rows: 0 mode, 1 rally, 2 stage, 3 car filter, 4 "Back". It ends with Escape, "Back" or a quit request, so
+// it always returns -1. Title colour goes through the inline SetColorObj(Color(...)) setter.
 // History: analysis/history/high_score_menu.md
 // All three clamps are written out.
 int HighScoreMenu::Frame()
@@ -182,6 +175,7 @@ int HighScoreMenu::Frame()
     int done = 0;
     std::string str;
     char buf[32];
+    DEBUG_LOG("loadmenu");
     g_renderDevice->SetRenderState(RS_DEPTH_WRITE, 0);
     g_renderDevice->SetDepthFunc(DEPTH_ALWAYS);
     float s = g_renderDevice->GetWidth() * 0.0009765625f;
@@ -277,6 +271,7 @@ int HighScoreMenu::Frame()
                 AdjustValue(&mode, dx, 0, 1);
                 if (mode) {
                     stage = arcadeStage;
+                    // As in the original: the limit is numExpert + 3 here, although this is the arcade mode.
                     if (numExpert[rally - 1] + 3 < stage) {
                         stage = numExpert[rally - 1] + 3;
                     }
@@ -398,7 +393,7 @@ int HighScoreMenu::Frame()
 // 0x4e1654, 0x4e1644): written as the literals.
 
 // All eight rectangles are added with insert(end(), rect), which has one more inline call site than push_back.
-// original: FUN_0042d710 (creates the hit rectangles)
+// Hit rectangles: 0..3 the value rows, 4 "Back", 5 the right arrows, 6 the left arrows of rows 1..3, 7 the left arrow of row 0.
 // FUNCTION: RALLYTROPHY 0x42d710
 // The `items` reference is taken after the first new.
 // History: analysis/history/high_score_menu.md
@@ -458,7 +453,7 @@ void HighScoreMenu::BuildRects()
     items.insert(items.end(), rect);
 }
 
-// original: FUN_0042ddc0
+// Draws the box, the headings and the ten best entries of the chosen rally, stage and car.
 // FUNCTION: RALLYTROPHY 0x42ddc0
 // History: analysis/history/high_score_menu.md
 void HighScoreMenu::DrawRanking()

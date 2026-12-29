@@ -361,3 +361,11 @@ Moved from the source on 2026-12-25 (iteration 361); remaining replaced lines (h
 ```cpp
 static __forceinline float PlaneDistance(const FrustumPlane& plane, const Vec3& p)
 ```
+
+## Log statements of the 1.00 build (2026-12-28)
+
+1.00 calls its log at these places (tools/v100log.py; place and arguments read from its code); 1.01 emits nothing for them:
+
+- 0x470940: "numpolys: %i"
+
+Prepare 0x470940 with its log: without `right` 23 bytes differ, without `centre` 9, with `Vec3 d = g_shadowCentre - ...` 208; the tags stay.

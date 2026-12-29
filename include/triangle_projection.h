@@ -1,10 +1,10 @@
-// Types for 0x41d7d0 (body-vs-body triangle collision). Layouts from pseudocode; see analysis/range-409690.md.
+// Types for 0x41d7d0 (body-vs-body triangle collision). See analysis/range-409690.md.
 #ifndef TRIANGLE_PROJECTION_H
 #define TRIANGLE_PROJECTION_H
 #include "shared_tri_collector.h"
-#include "car_body_contact.h" // CTri, CHit (contact record), CPlane: the one definition of the collision types
+#include "car_body_contact.h" // the collision types
 
-// Triangle vertices, edges from vertex 0, unit normal and plane offset (0x34 bytes); shared by Tri3 and CShape.
+// Triangle vertices, edges from vertex 0, unit normal and plane offset (0x34 bytes); the base of Tri3.
 struct TriangleProjection {
     const float* v[3];
     float e[3], f[3], n[3], d;

@@ -7,8 +7,8 @@
 // The ParallelShadow object at Car+0x20ec (vtable slot 5 renders it).
 #include "parallel_shadow.h"
 
-// The shadow target embedded at Car+0x20f0 is a ShadowUpdater (its 16 bytes are a std::vector<ShadowMesh*>). The camera is the view
-// that RaceMode::DrawShadows passes down through Car::UpdateLighting.
+// The ShadowUpdater of the reflection coordinates works on the chunk list Car::meshes at Car+0x20f0 (both are a vector of pointers).
+// The camera is the view that RaceMode::DrawShadows passes down through Car::UpdateLighting.
 #include "shadow_updater.h"
 
 #include "raw_vec3.h"
@@ -24,7 +24,6 @@ struct RawVec4 {
     float x, y, z, w;
 };
 
-// A coloured part (Car+0x2074..0x207c): the scene object at +0xc decides whether it is current.
 #include "mesh_set.h"
 
 class Car;

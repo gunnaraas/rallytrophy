@@ -67,4 +67,6 @@ public:
     int rowRectFirst;                  // 0x119c: first row rect index
 };
 
+extern ConfigKey g_rallyInfoKeys[];    // keys of info.ini, 66 entries [0x4f9d68]
+
 #endif

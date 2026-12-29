@@ -1,5 +1,6 @@
-// IntVec::Resize 0x4b83a0 is a vector<int>::resize instance (COMDAT) sitting in the previous TU's segment 0x4b79f1..0x4b85b0 (pair 0x4b8590); the SceneEntry code 0x4b8640.. is in the TU of the MeshModel code below (pair 0x4b9af0); not split.
-// Scene entry (0x4b83a0-0x4b8b10).
+// MeshModel (0x4b8640..0x4b9af0): the meshes of a model, its collision triangles and the deformation of the car bodies.
+// Map: analysis/range-4b7a40.md. IntVec::Resize 0x4b83a0 in front is a vector<int>::resize instance (COMDAT) of the TU before
+// (0x4b79f1..0x4b85b0, pair 0x4b8590).
 #include "int_vec.h"
 #include <string.h>
 #include <string>
@@ -7,6 +8,8 @@
 #include <stdexcept>
 #include "mesh_model.h"
 #include "fpu_control.h"
+#include "debug_log.h"
+#include "x87_xform.h"
 
 // FUNCTION: RALLYTROPHY 0x4b83a0
 void IntVec::Resize(unsigned int n, const int& x)
@@ -30,8 +33,8 @@ MeshModel::MeshModel()
 
 // FUNCTION: RALLYTROPHY 0x4b8680
 // SYMBOL: ??4MeshModel@@QAEXABU0@@Z
-// Deep-copy assignment; the original leaks the copied sets, then calls LinkDeformVertices 0x4b9170 and returns its
-// eax.
+// Deep copy of the meshes and triangles. As in the original the deformation sets are copied but never stored in `deform`:
+// they leak, and the copy has no deformation. Without triangles and points `vertices` and `triangles` stay the freed pointers.
 // History: analysis/history/unk_4b83a0.md
 void MeshModel::operator=(const MeshModel& o)
 {
@@ -88,16 +91,13 @@ MeshModel::~MeshModel()
 }
 
 
-// The MeshModel part of the 0x4b85b1..0x4b9b10 segment (pair 0x4b9af0), shared with SceneEntry above.
-// Mesh container / deformation model (0x4b8b10-0x4b9b50). Map: analysis/range-4b7a40.md
 
-extern unsigned int g_reciprocalSqrtTable[4096];  // 0x573bc0
 
 // LEAD (2026-12-25, iteration 350): Find and Push take a const Vec3&: every caller (src/car.cpp, src/car_damage.cpp) passes the x of a Vec3.
 
 // FUNCTION: RALLYTROPHY 0x4b8b10
-// ScenePoint min/max locals with whole-point stores (a = minP, b = maxP) reproduce the extra frame slot and the fstp order.
-// Axis-aligned bounds (bounds.a = min, bounds.b = max) of all chunk vertices.
+// Axis-aligned bounds (bounds.min, bounds.max) of all chunk vertices.
+// The Vec3 min/max locals with whole-point stores (min = minP, max = maxP) give the original's extra frame slot and fstp order.
 void MeshModel::ComputeBounds()
 {
     Vec3 minP(1000000.0f,1000000.0f,1000000.0f);
@@ -172,7 +172,6 @@ void MeshModel::ComputeBoundsAndSphere()
 }
 
 // FUNCTION: RALLYTROPHY 0x4b8e50
-// original: FUN_004b8e50
 void MeshModel::Translate(const Vec3& d)
 {
     for (unsigned i = 0; i < chunks.size(); i++) {
@@ -189,7 +188,6 @@ void MeshModel::Translate(const Vec3& d)
 }
 
 // FUNCTION: RALLYTROPHY 0x4b8ee0
-// original: FUN_004b8ee0
 void MeshModel::Scale(const Vec3& s)
 {
     for (unsigned i = 0; i < chunks.size(); i++) {
@@ -209,54 +207,7 @@ void MeshModel::Scale(const Vec3& s)
     }
 }
 
-// Hand-written x87 blocks (inline assembler in the original; the pointers live in stack locals).
-// Point times a 4x4 row-vector matrix, translation in row 3.
-inline void Xform(float* p, const float* m)
-{
-    __asm {
-        mov ecx, p
-        mov edx, m
-        fld dword ptr [ecx]
-        fmul dword ptr [edx]
-        fld dword ptr [ecx]
-        fmul dword ptr [edx+4]
-        fld dword ptr [ecx]
-        fmul dword ptr [edx+8]
-        fld dword ptr [ecx+4]
-        fmul dword ptr [edx+0x10]
-        fld dword ptr [ecx+4]
-        fmul dword ptr [edx+0x14]
-        fld dword ptr [ecx+4]
-        fmul dword ptr [edx+0x18]
-        fxch st(2)
-        faddp st(5), st
-        faddp st(3), st
-        faddp st(1), st
-        fld dword ptr [ecx+8]
-        fmul dword ptr [edx+0x20]
-        fld dword ptr [ecx+8]
-        fmul dword ptr [edx+0x24]
-        fld dword ptr [ecx+8]
-        fmul dword ptr [edx+0x28]
-        fxch st(2)
-        faddp st(5), st
-        faddp st(3), st
-        faddp st(1), st
-        fxch st(2)
-        fadd dword ptr [edx+0x30]
-        fxch st(1)
-        fadd dword ptr [edx+0x34]
-        fxch st(2)
-        fadd dword ptr [edx+0x38]
-        fxch st(1)
-        fstp dword ptr [ecx]
-        fstp dword ptr [ecx+8]
-        fstp dword ptr [ecx+4]
-    }
-}
-
 // FUNCTION: RALLYTROPHY 0x4b8f70
-// original: FUN_004b8f70
 void MeshModel::Transform(const SceneTransform& m)
 {
     for (unsigned i = 0; i < chunks.size(); i++) {
@@ -265,18 +216,18 @@ void MeshModel::Transform(const SceneTransform& m)
         int n = 0;
         if (c->vertexCount > 0) {
             do {
-                Xform(&p->position.x, m.m);
+                X87XformInPlace(&p->position.x, m.m);
                 n++;
                 p++;
             } while (n < (int)c->vertexCount);
         }
     }
     Vec3* p = vertices;
-    for (int k = 0; k < vertexCount; k++, p++) Xform(&p->x, m.m);
+    for (int k = 0; k < vertexCount; k++, p++) X87XformInPlace(&p->x, m.m);
 }
 
 // FUNCTION: RALLYTROPHY 0x4b90b0
-// original: FUN_004b90b0 (the vector at vertex +0xc, same matrix math)
+// As Transform for the normals, the translation row included: the caller passes a matrix without one.
 void MeshModel::TransformNormals(const SceneTransform& m)
 {
     for (unsigned i = 0; i < chunks.size(); i++) {
@@ -285,7 +236,7 @@ void MeshModel::TransformNormals(const SceneTransform& m)
         int n = 0;
         if (c->vertexCount > 0) {
             do {
-                Xform(&v->normal.x, m.m);
+                X87XformInPlace(&v->normal.x, m.m);
                 n++;
                 v++;
             } while (n < (int)c->vertexCount);
@@ -294,7 +245,7 @@ void MeshModel::TransformNormals(const SceneTransform& m)
 }
 
 // FUNCTION: RALLYTROPHY 0x4b9170
-// original: FUN_004b9170
+// Points every deform vertex at its vertex in the chunk of the same index.
 void MeshModel::LinkDeformVertices()
 {
     for (unsigned i = 0; i < deform.size(); i++) {
@@ -306,9 +257,11 @@ void MeshModel::LinkDeformVertices()
 }
 
 // FUNCTION: RALLYTROPHY 0x4b91c0
-// original: FUN_004b91c0
-// The first throw's string copy stays out of line and the second expands (by the inline budget alone); Vec3 operator=
-// copies for posA/posB/nrmA/nrmB; d read before sa/sb; loop counter incremented last in the for-increment list.
+// Makes `other` (the damaged model, with the same chunks and vertex counts) the target of the deformation: every vertex gets
+// a DeformVertex with both positions and normals and weight 0. In the flags of the deformation 1 means up to date and
+// 0 means "to be computed by Refresh".
+// The first throw's string copy stays out of line and the second expands (by the inline budget alone); d is read before sa/sb;
+// the loop counter is incremented last in the for-increment list.
 // History: analysis/history/mesh_model.md
 void MeshModel::SetDeformSource(MeshModel* other)
 {
@@ -359,7 +312,7 @@ void MeshModel::SetDeformSource(MeshModel* other)
 
 
 // FUNCTION: RALLYTROPHY 0x4b9530
-// Restores every deformed vertex to its original (A) position and normal and clears the weights.
+// Restores every deform vertex to its undamaged position and normal and clears the weights.
 void MeshModel::Repair()
 {
     for (unsigned i = 0; i < deform.size(); i++) {
@@ -375,7 +328,8 @@ void MeshModel::Repair()
 }
 
 // FUNCTION: RALLYTROPHY 0x4b95b0
-// original: FUN_004b95b0
+// Moves the vertices whose weight changed: position and normal are mixed from the undamaged and the damaged ones by the weight, and
+// the normal gets length 1 again with the table of reciprocal square roots.
 // Independent deform[i] reads defer the slot LEA until after the dirty test; the Vec3 operators with `normal *= inv` give the
 // original x87 load order.
 // History: analysis/history/mesh_model.md
@@ -411,7 +365,7 @@ void MeshModel::Refresh()
 }
 
 // FUNCTION: RALLYTROPHY 0x4b9790
-// original: FUN_004b9790
+// The weight of the deform vertex nearest to p (undamaged position), or 0 if none lies within 1000.
 float* MeshModel::Find(const Vec3& p)
 {
     float* best = 0;
@@ -429,9 +383,9 @@ float* MeshModel::Find(const Vec3& p)
 }
 
 // FUNCTION: RALLYTROPHY 0x4b9830
-// original: FUN_004b9830
-// Pulls the deform weights of all vertices within `outer` of p towards 1: full `strength` inside `inner`, a smoothstep
-// falloff in between. The comparisons are the original's (float bit patterns as ints, and one int-vs-float compare).
+// Adds to the deform weights of all vertices within `outer` of p (up to 1): `strength` times a smoothstep that falls to 0 at
+// `outer`. Inside `inner` the full strength was meant, but the test compares the bit pattern of the squared distance with innerSq as
+// a number, so it is true for practically every distance above 0 and the smoothstep is used there too, with t above 1.
 void MeshModel::Push(const Vec3& p, float strength, float inner, float outer)
 {
     if (outer > 0.0001f) {
@@ -471,13 +425,13 @@ void MeshModel::Push(const Vec3& p, float strength, float inner, float outer)
     }
 }
 // FUNCTION: RALLYTROPHY 0x4b99c0
-// original: FUN_004b99c0
 // Copies the weight of every deform vertex into a new array (see Load).
 void MeshModel::Save(float** out, int* count)
 {
     int total = 0;
     for (unsigned i = 0; i < deform.size(); i++)
         total += deform[i]->count;
+    DEBUG_LOG("GetDeformationData: %i vertices", total);
     if (total != 0) {
         float* p = new float[total];
         *out = p;
@@ -492,12 +446,16 @@ void MeshModel::Save(float** out, int* count)
 }
 
 // FUNCTION: RALLYTROPHY 0x4b9a60
-// original: FUN_004b9a60
+// Sets the weights that Save stored, if their number fits, and deforms the model.
 void MeshModel::Load(const float* src, int count)
 {
     int total = 0;
     for (unsigned i = 0; i < deform.size(); i++) total += deform[i]->count;
-    if (total == count && count != 0) {
+    if (total != count) {
+        DEBUG_LOG("Model::SetDeformationData() failed because vertex counts differ");
+        return;
+    }
+    if (count != 0) {
         for (unsigned i = 0; i < deform.size(); i++) {
             DeformList* l = deform[i];
             DeformVertex* d = l->verts;

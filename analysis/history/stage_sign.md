@@ -168,3 +168,13 @@ Moved from the source on 2026-12-25 (iteration 361); plainer spellings with the 
 // ----
     Rest(mat);
 ```
+
+## 2026-12-28 (traced, nothing replaced)
+
+Step 0x40a850: exact too without holderA / holderB (`float* boxA = &a->GetAttach()->box.min.x;`), but not without boxA / boxB (174 lines), so the tag stays. s.Length() 15 lines,
+s = mx - mn 146, `dv` and `dw` as vector differences about 600, d.SquaredLength() 4.
+
+## 2026-12-28 (third pass)
+
+Step 0x40a850: holderA and holderB are gone (same bytes). boxA / boxB as `SceneBounds*` or `SceneBounds&` with `&boxA->min.x` in the call: 6 bytes; as `Vec3&` to box.min: exact, but
+still two names used once. `rad`: Length(), Dot, SquaredLength, sqrtf, a sum in two or three statements, `s = mx; s -= mn;`, Set and a constructor: 13 to 177 lines.

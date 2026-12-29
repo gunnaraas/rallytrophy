@@ -1,11 +1,7 @@
-// Early helpers (0x401000-0x4018d0): float formatter, file cipher, replay recorder pool.
-// Own TU: Cipher 0x4010f0/0x401180 (pair 0x401260).
+// Cipher (0x4010f0, 0x401180): the Block TEA cipher over `count` 32-bit words with a key of four words, 6 + 52 / count rounds.
+// Decrypt starts from the last sum of Encrypt (0xb54cda56 is 6 * 0x9e3779b9) and counts down to 0.
 #include <string>
 #include "race.h"
-#include "net_session.h"
-#include "rallytrophy.h"
-#include "rec_pool.h"
-#include "car_state.h"
 
 #include "file_cipher.h"
 

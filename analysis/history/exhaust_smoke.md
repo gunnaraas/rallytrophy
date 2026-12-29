@@ -91,3 +91,29 @@ Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the 
 // ----
     *v *= drag;
 ```
+
+2026-12-28 (iteration 364): Update 0x4780f0: `p->position += p->velocity * dt; p->velocity *= damp;` and FloatBelow replace the component lines and the pointer. Render 0x478220: `normal.Set`; the depth keeps its pointer (6 bytes otherwise). The replaced lines:
+
+```cpp
+        if (*(int*)&p->age < *(int*)&p->lifetime) {
+            // fakematch: 2026-12-25 (iteration 363, untagged until now): the pointer; with p->velocity at the two places 4 bytes differ.
+            Vec3* vel = &p->velocity;
+            p->position += *vel * dt;
+            *vel *= damp;
+            p->rotation = dt * p->spin + p->rotation;
+            p->size = dt * p->gravity + p->size;
+            p->age = (dt + dt) + p->age;
+    v[0].normal.x = 0;
+    v[0].normal.y = 0;
+    v[0].normal.z = 0;
+    v[1].normal.x = 0;
+    v[1].normal.y = 0;
+    v[1].normal.z = 0;
+    v[2].normal.x = 0;
+    v[2].normal.y = 0;
+    v[2].normal.z = 0;
+    v[3].normal.x = 0;
+    v[3].normal.y = 0;
+    v[3].normal.z = 0;
+        // fakematch: 2026-12-25 (iteration 361, untagged until now): the pointer is read once; p->position.y gives 8 differing bytes.
+```

@@ -1,8 +1,6 @@
 // WaterAnimator (0x46fa80-0x46fdbb, vtable 0x4e1fac) and the module end. Map: analysis/range-46d830.md section 7.
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
-#include "car_particles.h"
 #include "tex_scroller.h"
 #include "water_animator.h"
 #include "stage.h"
@@ -11,7 +9,6 @@
 
 #include "float_to_int.h"
 
-// original: FUN_0046fa80
 // FUNCTION: RALLYTROPHY 0x46fa80
 WaterAnimator::WaterAnimator(MeshChunk* m, Stage* o, float r, Vec2* s, Vec2* v1, Vec2* v2)
 {
@@ -33,24 +30,20 @@ WaterAnimator::WaterAnimator(MeshChunk* m, Stage* o, float r, Vec2* s, Vec2* v1,
     }
 }
 
-// original: FUN_0046fb70
 // FUNCTION: RALLYTROPHY 0x46fb70
 // SYMBOL: ??_GWaterAnimator@@UAEPAXI@Z
 
-// original: FUN_0046fb90
 // FUNCTION: RALLYTROPHY 0x46fb90
 WaterAnimator::~WaterAnimator()
 {
     delete[] saved;
 }
 
-// original: FUN_0046fc10
-// fakematch: 2026-12-25 (iteration 361, untagged until now): the helper is ours and used once; `uv2 = ..` as for uv1 gives 61 differing bytes.
-static inline void CopyV2(Vec2& d, const Vec2& o) { d.x = o.x; d.y = o.y; }
 // FUNCTION: RALLYTROPHY 0x46fc10
-// Texture goes to the material's second slot (+4); the clock stamp is read as an int into a local; the frame index is
-// masked into its own int; `saved[i]` is indexed and v stepped in the for increment; uv2 assigned field by field
-// (CopyV2).
+// Shows one of the 32 lake pictures and moves two texture layers over the mesh: uv = saved * scale - velocity * time / 65536, with
+// scale.x and velocity1 for the first layer, scale.y and velocity2 for the second (which is shifted by 0.5).
+// The picture goes to the material's texture2; the clock stamp is read as an int into a local; the frame index is
+// masked into its own int; `saved[i]` is indexed and v stepped in the for increment.
 // History: analysis/history/water_animator.md
 void WaterAnimator::Update()
 {
@@ -68,7 +61,7 @@ void WaterAnimator::Update()
         Vec2 uv1;
         Vec2 uv2;
         uv1 = (saved[i] * scale.x) - d1;
-        CopyV2(uv2, (saved[i] * scale.y) - d2);
+        CopyVector(uv2, (saved[i] * scale.y) - d2);
         uv2.x += 0.5f; uv2.y += 0.5f;
         v->u = uv1.x; v->v = uv1.y; v->u2 = uv2.x; v->v2 = uv2.y;
     }

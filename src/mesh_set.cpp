@@ -1,21 +1,20 @@
-// Replay record list (0x4018f0-0x401b00), pointer holder and interpolated mesh set (0x401bb0-0x4021b0).
-// MeshSet + MeshSetLoader::Load + Interp (segment 0x401c01..0x402c80, pair 0x402c80 area).
-#include "recorder_includes.h"
+// MeshSet, an animated mesh (0x401c10-0x4021b0): the frames of a model file as keys of a spline, ending with the ctype pair
+// at 0x402c80.
 #include "race.h"
 #include <math.h>
 #include <vector>
-// The original places MeshSet::Interp 0x4021b0 after MeshSetLoader::Load 0x401cf0 (0x4018f0..0x401c30, 0x401cf0, 0x4021b0
-// interleave): one TU.
+// The original places MeshSet::Interp 0x4021b0 after MeshSet::Load 0x401cf0: one TU.
 #include <string>
 #include <stdexcept>
 #include <string.h>
 #include "model_file.h"
 #include "mesh_set_loader.h"
 #include "model_triangle_cache.h"
+#include "float_to_int.h"
+#include "fpu_control.h"
 
-struct MeshElem { float* dst; Vec3* positions; Vec3* normals; }; // dst: 6 floats (position, normal) written by the spline; a / b: per-frame keys
+struct MeshElem { float* dst; Vec3* positions; Vec3* normals; }; // dst: position and normal, written by the spline; one key per frame
 #include "debug_log.h"
-#include "mesh_set_empty.h"
 
 // FUNCTION: RALLYTROPHY 0x401c10
 MeshSet::MeshSet()
@@ -42,9 +41,10 @@ MeshSet::~MeshSet()
     if (owner != 0)
         delete owner;
 }
-// The two reads of ModelFile::parts and of ModelObject::meshes go through these (inline sites).
+// The two reads of ModelFile::parts go through this (inline sites).
 static inline ModelObject* Part(const ModelFile* f, int i) { return f->parts[i]; }
-static inline MeshNode* FirstMeshNode(ModelObject* o) { return o->meshes.At(0); }
+// Takes the parts of the model file as frames. Part 0 gives the mesh that is drawn; every part named "frameNN" gives key NN
+// for all its vertices.
 // FUNCTION: RALLYTROPHY 0x401cf0
 // Why it matches: one MeshNode* `node` serves the first part and every frame part, and the subs loop has its own counter j. Both decide
 // the order in which the webs of idx, the node and the counter are made, so their stack slots and the reload order at the latch.
@@ -53,11 +53,11 @@ void MeshSet::Load(ModelFile* file)
 {
     frames = file->parts.size();
     if (frames != 0) {
-        // The first frame part is copied straight into owner and its position into tint with Vec3::operator=, the original's
+        // The first part is copied straight into owner and its position into `position` with Vec3::operator=, the original's
         // copy shape (x and y loaded ahead of the stores, as at 0x401d62).
         owner = new ModelObject(Part(file, 0));
         position = owner->position;
-        MeshNode* node = FirstMeshNode(owner);
+        MeshNode* node = owner->FirstMesh();
         unsigned i;
         for (i = 0; i < node->chunks.size(); i++)
             count += node->chunks[i]->vertexCount;
@@ -95,7 +95,7 @@ void MeshSet::Load(ModelFile* file)
                     // The ThrowInfo behind every throw here names .?AVruntime_error@std@@.
                     throw std::runtime_error(msg);
                 }
-                node = FirstMeshNode(p);
+                node = p->FirstMesh();
                 MeshElem* d = el;
                 for (unsigned j = 0; j < node->chunks.size(); j++) {
                     MeshChunk* sb = node->chunks[j];
@@ -116,16 +116,9 @@ void MeshSet::Load(ModelFile* file)
 }
 
 
-extern unsigned int g_reciprocalSqrtTable[4096];  // 0x573bc0
 
-static inline int RoundF(float v)
-{
-    int r;
-    __asm { fld v }
-    __asm { fistp r }
-    return r;
-}
-
+// Sets the mesh to time t (0..1, clamped) of the animation: a Catmull-Rom spline through the keys around t. With `loop` the last key
+// runs into the first; without it the first and the last key stand twice. The normals get length 1 again.
 // FUNCTION: RALLYTROPHY 0x4021b0
 // Why it matches: the original addresses only the idx normal key off a pointer variable (offset as base); the folded ternary is steering for that.
 // History: analysis/history/unk_4018f0.md
@@ -150,11 +143,11 @@ void MeshSet::Interp(float t)
         f = 0.0f;
     else if (*(int*)&f > 0x3f800000)
         f = 1.0f;
-    int idx = RoundF((float)floor(x));
+    int idx = FloatToInt((float)floor(x));
 
     if (loop != 0) {
         x = frames * t;
-        idx = RoundF((float)floor(x));
+        idx = FloatToInt((float)floor(x));
         if (idx == frames) {
             f = 0.0f;
             idx = 0;
@@ -194,7 +187,7 @@ void MeshSet::Interp(float t)
     sp.z = f * f * f;
     MeshElem* e = elems;
     for (int k = count; k > 0; k--, e++) {
-        // positions (a) then normals (b), each a Catmull-Rom spline over four keyframes
+        // positions, then normals, each a Catmull-Rom spline over four keyframes
         const Vec3& p0 = e->positions[prev];
         const Vec3& p2 = e->positions[nxt];
         const Vec3& p3 = e->positions[nxt2];

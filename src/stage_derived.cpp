@@ -3,7 +3,6 @@
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
-#include "rallytrophy.h"
 #include "stage_base.h"
 
 // FUNCTION: RALLYTROPHY 0x4147f0

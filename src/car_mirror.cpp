@@ -5,11 +5,8 @@
 #include "car.h"
 #include "stage.h"
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "car_particles.h"
-#include "skid_marks.h"
-#include "car_mirror.h"
 #include "view_frustum.h"
 
 // The mirror rectangle in 1024x768 units (x, y, width, height), file-scope statics with an empty
@@ -20,70 +17,20 @@ static DrawContext s_context;       // 0x509250
 static Camera s_view;               // 0x509080
 static ViewFrustum s_frustum;       // 0x508f68
 
-// The mirror reads the CarBody: its eye is SceneNode::boundsA.c (0xb8) with the front z / blended height from boundsA.b
-// (0xb4 / 0xb0) and world.m[17] (0xa4), the camera axes local.m rows 0 / 1 / 2 (0x20 / 0x30 / 0x40), the world rows at
-// 0x60 / 0x70 / 0x80. The negated rows are the original's Vec3 (Vec3::operator-() 0x4203b0).
+// The eye of the mirror is in the middle of the front end of the body's box (SceneNode::ownBounds), at 85 % of the way from its bottom to its
+// top: world.m[17] is ownBounds.min.y (0xa4), read through the matrix in front of it. The negated rows are the original's Vec3
+// (Vec3::operator-() 0x4203b0).
 
 void EmptyFunction();          // the folded empty function 0x48e660
 
-// Float to int with the x87 default rounding (inline assembler, as in the original).
 #include "float_to_int.h"
-
-// Passes a float through an inline function's parameter (the copy then goes through the FPU).
-// fakematch: 2026-12-25 (iteration 361, untagged until now): the helper is ours; the plain copy of fog.z is an integer move (24 bytes differ).
-inline float PassFloat(float v)
-{
-    return v;
-}
-
-// Transforms *point by *matrix (row vectors, translation at +0x30) into *result.
-// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
-#define MIRROR_TRANSFORM() \
-    __asm mov ecx, point \
-    __asm mov edx, matrix \
-    __asm mov eax, offset s_view + 0x14 \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+16] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+20] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+24] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+32] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+36] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+40] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [edx+48] \
-    __asm fxch st(1) \
-    __asm fadd dword ptr [edx+52] \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [edx+56] \
-    __asm fxch st(1) \
-    __asm fstp dword ptr [eax] \
-    __asm fstp dword ptr [eax+8] \
-    __asm fstp dword ptr [eax+4]
+#include "x87_xform.h"
 
 // FUNCTION: RALLYTROPHY 0x464c10
 // Builds the mirror camera (eye placed on the car body, axes copied with the forward rows negated, so it looks
 // backwards) into s_view, programs the device with it, initialises the visibility frustum, then restores the
 // caller's `view` matrix and projection.
-// Evaluating eye height through body->m0[17] before declaring the matrix alias reproduces the target's in-place
+// Evaluating eye height through body->world.m[17] before declaring the matrix alias reproduces the target's in-place
 // `add eax,0x60` schedule. Exact 645-byte match, 47 relocations.
 void Car::SetupMirrorCamera(ViewManager* view)
 {
@@ -94,9 +41,7 @@ void Car::SetupMirrorCamera(ViewManager* view)
     Vec3 eye = body->ownBounds.center;
     eye.z = body->ownBounds.max.z;
     eye.y = body->ownBounds.max.y * 0.85f + body->world.m[17] * 0.15f;
-    const float* matrix = body->world.m;
-    const float* point = (const float*)&eye;
-    MIRROR_TRANSFORM();
+    X87Xform(&s_view.position.x, &eye.x, body->world.m);
     CarBody* b = this->body;
     s_view.local.m[0] = b->local.m[0];
     s_view.local.m[1] = b->local.m[1];
@@ -140,7 +85,7 @@ int Car::CanSee(CarBody* body)
 }
 
 // FUNCTION: RALLYTROPHY 0x464ef0
-// Renders the rear-view mirror: same camera as 0x464c10, then a second scene pass (stage, shadows, lights) into
+// Renders the rear-view mirror: same camera as SetupMirrorCamera, then a second scene pass (stage, shadows, lights) into
 // the mirror rectangle of the viewport, restoring the viewport and render states afterwards.
 // Reuse the member expression for eye height before declaring the matrix pointer to get the in-place `add
 // eax,0x60` schedule.
@@ -156,9 +101,7 @@ void Car::DrawMirror(float dt)
     Vec3 eye = body->ownBounds.center;
     eye.z = body->ownBounds.max.z;
     eye.y = body->ownBounds.max.y * 0.85f + body->world.m[17] * 0.15f;
-    const float* matrix = body->world.m;
-    const float* point = (const float*)&eye;
-    MIRROR_TRANSFORM();
+    X87Xform(&s_view.position.x, &eye.x, body->world.m);
     CarBody* b = body;
     s_view.local.m[0] = b->local.m[0];
     s_view.local.m[1] = b->local.m[1];
@@ -181,14 +124,15 @@ void Car::DrawMirror(float dt)
     s_context.ClearViews();
     EmptyFunction();
     Stage* stage = this->stage;
-    this->stage->CollectVisible(&s_view, &s_context);
+    stage->CollectVisible(&s_view, &s_context);
     DrawContext* ctx = &s_context;
-    // Whole assignments as in the race loop; the density goes through the FPU (PassFloat).
     ctx->ambient = stage->scene.ambientColor;
     ctx->fogColor = stage->scene.fogColor;
+    // fakematch: 2026-12-28 (iteration 364): the local; the original copies the density alone through the FPU, `ctx->fog = stage->scene.fog` as in the race loop gives 24 differing bytes.
+    float density = stage->scene.fog.z;
     ctx->fog.x = stage->scene.fog.x;
     ctx->fog.y = stage->scene.fog.y;
-    ctx->fog.z = PassFloat(stage->scene.fog.z);
+    ctx->fog.z = density;
     ctx->fogMode = g_detail.fog ? stage->scene.fogMode : 0;
     g_race.netRace->DrawSetupExcept(&s_context, &s_view, this);
     s_context.UpdateWorldTransforms(0);
@@ -231,7 +175,7 @@ void Car::DrawMirror(float dt)
 }
 
 // Compiler-generated pieces of the file-scope statics (four per static: init-table wrapper, constructor,
-// atexit registration, destructor thunk) and of the SkidFrustum member functions. Symbols: objdump -t.
+// atexit registration, destructor thunk) and of the ViewFrustum member functions. Symbols: objdump -t.
 
 // FUNCTION: RALLYTROPHY 0x464ab0
 // SYMBOL: _$E21

@@ -1,4 +1,4 @@
-// Bink video: BinkVideo's constructor, destructor, Render and FillVideoTextures (0x409690..0x40a560), one original
+// Bink video: BinkVideo's constructor, destructor, Render, Update and FillVideoTextures (0x4097a0..0x40a560), one original
 // TU ended by the ctype<wchar_t>::id initialiser pair 0x40a600. The ConfigEntry constructor 0x409670 before it is a
 // COMDAT of config.cpp.
 #include <string>
@@ -6,10 +6,9 @@
 #include "race.h"
 #include <vector>
 #include "bink_video.h"
-#include "shared_tri_collector.h"
 // BinkVideo constructor (0x4097a0): opens the video, picks a texture split for 320x240 / 512x384 and builds the surface.
 #include <stdexcept>
-#include "bink_video_includes.h"
+#include "debug_log.h"
 
 extern "C" {
 __declspec(dllimport) int __stdcall BinkSetSoundTrack(int);
@@ -26,6 +25,9 @@ __declspec(dllimport) int __stdcall BinkCopyToBuffer(void*, void*, int, int, int
 }
 // 0x409690..0x409720 are the destructors of ConfigEntry and ConfigValue<std::string>, emitted by config.cpp (their
 // markers are there).
+// The 1.00 build has one case per format in the last switch and logs its name there ("rgb 555", "rgb 565", "rgb 888", "xrgb 8888", "argb 1555",
+// "argb 4444", "argb 8888" for 1 to 7). With these seven statements 1454 bytes differ: the inline budget grows and _Eos of the first exception text
+// is expanded. One more inline call after it (any accessor) would make both true; none is known.
 // FUNCTION: RALLYTROPHY 0x4097a0
 BinkVideo::BinkVideo(const char* name, RenderDevice* device, int flags)
 {
@@ -123,6 +125,9 @@ BinkVideo::~BinkVideo()
     if (h != 0) {
         BinkSummary summary;
         BinkGetSummary(h, &summary);
+        DEBUG_LOG("bink::soundskips: %i", summary.unk08[10]);
+        DEBUG_LOG("bink::totaliomem: %i", summary.unk08[25]);
+        DEBUG_LOG("bink::highestio: %i", summary.unk08[26]);
         BinkClose(h);
         bink = 0;
     }
@@ -133,7 +138,8 @@ BinkVideo::~BinkVideo()
 
 
 // FUNCTION: RALLYTROPHY 0x40a0f0
-// Color (not a local struct) + DrawQuad by value puts -1 in edi; keep w*0.5f / h*0.6666667f as repeated CSE temps.
+// Draws the current frame over the whole screen: 320x240 from two textures (256 + 64 wide), 512x384 from four (256x256 above, 256x128 below).
+// Keep w*0.5f / h*0.6666667f as repeated CSE temps.
 // History: analysis/history/bink_video.md
 void BinkVideo::Render(RenderDevice* device)
 {
@@ -194,7 +200,8 @@ void BinkVideo::Render(RenderDevice* device)
 }
 
 // FUNCTION: RALLYTROPHY 0x40a4a0
-// Advances the video: returns 1 when a new frame was copied to the surface, -1 on the last frame, 0 when not ready.
+// Advances the video: returns 1 when a new frame was copied to the surface, -1 on the last frame, 0 when not ready or not copied.
+// A 320x240 video is decoded, but its textures are never filled (EmptyStub).
 // The API behind each Bink call comes from analysis/api_callsites.csv (SecuROM sends them all through one slot).
 int BinkVideo::Update()
 {
@@ -216,8 +223,10 @@ int BinkVideo::Update()
                 EmptyStub();
             else
                 FillVideoTextures();
-        } else if (result != -1)
+        } else if (result != -1) {
+            DEBUG_LOG("WARNING: video lagging");
             return 0;
+        }
     }
     return result;
 }

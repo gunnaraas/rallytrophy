@@ -1,11 +1,8 @@
 // SlotMenu (0x44ea60-0x450edf): the eight-slot list screen. Map: analysis/range-44ea60.md; classes in
 // include/slot_menu.h.
-// Work groups: A (lifecycle, Setup, Run, BuildRects: prefix A_), B (RefreshSlots, DrawCaret, Draw), C (Frame: prefix C_),
-// D (DrawField: prefix SMD_).
 #include <string>
 #include <stddef.h>
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "text_colors.h"
 #include "menu_screen.h"
@@ -19,7 +16,6 @@
 #include "replay_menu.h"
 #include "track_select_menu.h"
 #include "car.h"
-#include "hud_prims.h"
 #include "game.h"
 #include "input_state.h"
 #include <math.h>
@@ -27,7 +23,6 @@
 #include <string.h>
 #include <vector>
 
-// ---- Group A ----
 
 // Layout constants of the 1024x768 design space (kept as named constants: the original does not fold them).
 // In the order the original has them in .rdata (0x4e19d4..0x4e19f8).
@@ -61,7 +56,6 @@ SlotMenu::~SlotMenu()
 }
 
 // FUNCTION: RALLYTROPHY 0x44eb60
-// Evidence: ev_94392a4f4c7f0f32c6614794aa714c68ec62939dfe64d102fd817b4a11bb08d1.
 // Store the game pointer before float setup and reuse y for target stack slots.
 void SlotMenu::Setup(Game* game)
 {
@@ -97,14 +91,13 @@ int SlotMenu::Run(Game* game)
     return Frame();
 }
 
-// ---- Group C: Frame ----
-// The pointer at Game+0x2dcc (Game::save, an untyped GameSave in game.h) is the profile / slot store here.
+// Runs the menu. The mouse branch saves without SaveGame::SetName, which the Enter branch calls: a slip of the original.
+// Game::save (Game+0x2dcc) is the SaveGame that holds the eight slots.
 #ifdef RT_LAYOUT_CHECKS
 typedef char AssertMenuGameSave[offsetof(Game, save) == 0x2dcc ? 1 : -1];
 #endif
 
 // FUNCTION: RALLYTROPHY 0x44ed90
-// original: FUN_0044ed90
 // History: analysis/history/slot_menu.md
 int SlotMenu::Frame()
 {
@@ -311,7 +304,7 @@ int SlotMenu::Frame()
     return r;
 }
 
-// original: FUN_0044fad0 (thiscall; creates the ten hit rectangles)
+// Creates the ten hit rectangles: the title row, Back and the eight slots.
 // Right edges are width + left (the original's fld/fadd operand order); the back rect uses the pooled literal 200.0 (0x4e1648).
 // FUNCTION: RALLYTROPHY 0x44fad0
 void SlotMenu::BuildRects()
@@ -343,8 +336,8 @@ void SlotMenu::BuildRects()
     }
 }
 
-// original: FUN_0044fd30
 // FUNCTION: RALLYTROPHY 0x44fd30
+// Draws the details of slot k: player or number of players, rally and stage, place, rank and date.
 // History: analysis/history/slot_menu.md
 void SlotMenu::DrawField(int k)
 {
@@ -452,7 +445,7 @@ void SlotMenu::RefreshSlots()
 }
 
 // FUNCTION: RALLYTROPHY 0x450a70
-// original: FUN_00450a70 (thiscall that never reads this; the by-value Color parameter gives EH state 0)
+// Draws the text cursor (12 x 24 in the 1024 x 768 design space) at (x, y). The by-value Color parameter gives EH state 0.
 void SlotMenu::DrawCaret(RenderDevice* device, float x, float y, Color color)
 {
     void* material = g_game->GetMenuItems();
@@ -473,7 +466,6 @@ void SlotMenu::DrawCaret(RenderDevice* device, float x, float y, Color color)
 }
 
 // FUNCTION: RALLYTROPHY 0x450be0
-// original: FUN_00450be0 (vtable slot 3, Draw)
 // The caret's skip is `goto next` (label at body end), not `continue`: keeps i in ebp; caret uses the `ly` local.
 // Title position goes through named constants (the title x has its own, kTitleX at 0x4e19dc): the original loads the
 // constant before the scale.

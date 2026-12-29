@@ -18,7 +18,7 @@ struct SpriteColor {
     float v[4];
 };
 
-// The original's Sprite has an EH-destroyed member at 0x84 (unwind state between unk70 and unk88),
+// The original's Sprite has an EH-destroyed member at 0x84 (unwind state between ambient and factorColor),
 // not a base at 0 (ehcheck.py): the dword at 0x84 is this word-sized class with an (empty) destructor.
 struct SpriteFlag {
     SpriteFlag() {}
@@ -36,8 +36,10 @@ public:
     void InitDefaults();               // 0x4a8710
     void Assign(const Sprite* other);  // 0x4a87f0
     // One colour (r, g, b, a) of the sprite's material block, by-value floats (arguments loaded right to left). The
-    // engine's single inline setter. Static: it takes the colour (unk40 / unk50 / unk60 / unk70 / unk88, or a
+    // engine's single inline setter. Static: it takes the colour (diffuse / specular / emissive / ambient / factorColor, or a
     // SpriteColor like LoadingScreen::tint).
+    // fakematch: 2026-12-25 (iteration 363): the setter is ours and serves Car::LoadTextures only; with plain stores that is 2953 bytes long instead of 2926.
+    void SetTexture(Texture* value) { texture = value; }
     static void SetColor(float* c, float r, float g, float b, float a) { c[0] = r; c[1] = g; c[2] = b; c[3] = a; }
     Texture* texture;                  // 0x00
     // 0x04 is the second texture: ModelFile's material reader stores the BMF material's texture2 there, the car and
@@ -59,9 +61,8 @@ public:
     int alphaArg2;                     // 0x34
     int effect;                        // 0x38
     int fogColorMode;                  // 0x3c
-    // 0x40..0x83: four float[4] colours and the float at 0x80 (inference: a D3DMATERIAL7-sized block; ModelFile's material reader
-    // (src/model_file.cpp) fills the four colours from the BMF material's four RGB triples, 0x40's alpha from the record, and
-    // stores power * 100 at 0x80). Which colour is diffuse / ambient / specular / emissive is not settled, so the names stay.
+    // 0x40..0x83: four float[4] colours and the power at 0x80. ModelFile::ReadMaterial (src/model_file.cpp) reads the colours of the
+    // .bmf material in the order ambient, diffuse (with the alpha of the record), emissive, specular, and stores power * 100.
 #ifdef SPRITE_EH_LAYOUT
     SpriteColor diffuse;               // 0x40
     SpriteColor specular;              // 0x50
@@ -84,16 +85,15 @@ public:
 #else
     float factorColor[4];              // 0x88
 #endif
-    int materialSources;               // 0x98
+    int materialSources;               // 0x98: bit 0 ambient, 1 diffuse, 2 emissive, 3 specular: set = colour of the material, clear = colour of the vertex
     int flags;                         // 0x9c
     int zBias;                         // 0xa0
     std::string name;                  // 0xa4
     // From the .bmf file, only copied.
     int unkb4;                         // 0xb4
-    // The number of the surface (0..19, -1 none), the kind of effect, drawn after the other transparent parts.
-    int surfaceId;                     // 0xb8
-    int effectKind;                    // 0xbc
-    int drawLast;                      // 0xc0
+    int surfaceId;                     // 0xb8: number of the surface (0..19), -1 = none
+    int effectKind;                    // 0xbc: kind of effect
+    int drawLast;                      // 0xc0: drawn after the other transparent parts
     // Only set to 0 (they are not copied by Assign).
     int unkc4;                         // 0xc4
     int unkc8;                         // 0xc8

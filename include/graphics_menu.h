@@ -1,4 +1,4 @@
-/* MenuScreen2A8 (0x4295c0-0x42c2af): the graphics/detail options screen embedded in the menu manager at +0x2a8,
+/* GraphicsMenu (0x4295c0-0x42c2af): the graphics/detail options screen embedded in the menu manager at +0x2a8,
  * size 0x4a8, vtable 0x4e15b4 {0x429740, Setup 0x4298c0, Release 0x43ff80, Slot3 0x4414c0}. Map:
  * analysis/range-4266c0.md module 3. Include after race.h, rallytrophy.h and menu_screen.h (MenuScreen,
  * MenuLabel, Game). Member layout from the constructor/destructor and their unwind tables (FuncInfo 0x4e7090,
@@ -34,7 +34,7 @@ public:
     MenuLabel effectDetailTexts[3];    // 0x3c8: texts 2, 4, 6
     MenuLabel reflectionTexts[3];      // 0x434: texts 2, 0x58, 0x5a
     NetRace* net;                      // 0x4a0: network session (set by Run)
-    int maxReflections;                // 0x4a4: 2 if DAT_005012e8, else 1 if DAT_005012ec, else 0 (set by Run)
+    int maxReflections;                // 0x4a4: 2 if g_renderOptions.cubeReflections, else 1 if standardReflections, else 0 (set by Run)
 };
 
 #endif

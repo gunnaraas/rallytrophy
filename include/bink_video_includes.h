@@ -1,4 +1,4 @@
-// Types for src/unk_4097a0.cpp (BinkVideo constructor 0x4097a0).
+// Types for src/bink_video.cpp (BinkVideo constructor 0x4097a0).
 #ifndef BINK_VIDEO_INCLUDES_H
 #define BINK_VIDEO_INCLUDES_H
 #include <windows.h>

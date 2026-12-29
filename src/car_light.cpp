@@ -1,7 +1,6 @@
 // CarLight (0x46e880-0x46eebf): glow sprites of the car lights and their static quad.
 // Map: analysis/range-46d830.md section 5.
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "car_particles.h"
 #include "car_light.h"
@@ -27,8 +26,7 @@ static SceneVertex s_quad[4];
 
 // FUNCTION: RALLYTROPHY 0x46e8e0
 // Also resets the shared glow quad (zero normals/second uv set, white colour).
-// The culling sphere at 0xb8..0xcc is SceneNode::boundsA: SetOriginSphere(1.0f), then a plain `boundsA.flags |= 1`
-// among the colour stores.
+// The culling sphere at 0xb8..0xcc is SceneNode::ownBounds: SetOriginSphere(1.0f), then a plain `ownBounds.flags |= 1`
 // History: analysis/history/car_light.md
 CarLight::CarLight()
 {
@@ -82,44 +80,34 @@ void CarLight::SetSize(float s)
 }
 
 #include "float_to_int.h"
+#include "view_depth.h"
 
-
-
-
-inline float Dot(const Vec3& a, const Vec3& b) { return (a.y * b.y + a.z * b.z) + b.x * a.x; }
 // FUNCTION: RALLYTROPHY 0x46ea20
-// Draws the glow quad when the light is in front of the camera and faces it.
-// The light's position is row 3 of the world matrix, read through SceneTransform::translation(); `world.m[12..14]`
-// or Position() there change the order of the Dot x term (6 bytes).
+// Draws the glow quad when the light is in front of the camera and faces it. Its brightness is cos(angle to the camera) ^ exponent
+// * scale + bias, limited to 1; nothing is drawn below 0.001.
+// Every vector operation is a Vec3 member; ViewDepth takes the view matrix and row 3 of the world matrix directly (through a local for the
+// matrix 16 bytes differ, through Position() 6). t is the facing of the light, then its depth.
 // History: analysis/history/car_light.md
 void CarLight::Render(RenderDevice* device, Camera* camera)
 {
     Vec3 v;
-    v = world.translation();
-    v -= camera->world.translation();
+    v = Position();
+    v -= camera->world.Row(3);
     float nearPlane = camera->nearPlane;
-    float forwardDistance = v.x * camera->Forward().x + v.y * camera->Forward().y
-                          + v.z * camera->Forward().z;
+    float forwardDistance = v.Dot(camera->Forward());
     if (forwardDistance > nearPlane) {
-        float inv = 1.0f / (float)sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
-        // fakematch: 2026-12-25 (iteration 361, untagged until now): zz and yy are read once each; `v *= inv` gives 1122 bytes instead of 1124.
-        float zz = v.z;
-        float yy = v.y;
-        v.x = inv * v.x;
-        v.y = yy * inv;
-        v.z = zz * inv;
-        float t = Dot(-v, Forward());
-        float& facing = t;
-        if (*(unsigned*)&facing & 0x80000000) {
+        v *= 1.0f / v.Length();
+        float t = Forward().Dot(-v);
+        if (*(unsigned*)&t & 0x80000000) {
             return;
         }
-        if (*(int*)&facing < 0) {
-            facing = 0.0f;
-        } else if (*(int*)&facing > 0x3f800000) {
-            facing = 1.0f;
+        if (*(int*)&t < 0) {
+            t = 0.0f;
+        } else if (*(int*)&t > 0x3f800000) {
+            t = 1.0f;
         }
         float e = exponent;
-        float a = (float)pow(facing, e) * scale + bias;
+        float a = (float)pow(t, e) * scale + bias;
         if (*(int*)&a < 0) {
             return;
         }
@@ -128,17 +116,13 @@ void CarLight::Render(RenderDevice* device, Camera* camera)
         } else if (a <= 0.001f) {
             return;
         }
-        const float* m = device->GetViewMatrix();
-        // fakematch: 2026-12-25 (iteration 361, untagged until now): the double and the cast to float; as one float sum 1126 bytes instead of 1124.
-        double d2 = world.translation().z * m[10];
-        t = (float)(d2 + world.translation().y * m[6]) + world.translation().x * m[2] + m[14];
-        float& depth = t;
+        t = ViewDepth(device->GetViewMatrix(), world.Row(3));
         float n = camera->nearPlane;
-        if (*(int*)&depth > *(int*)&n && (n = camera->farPlane, *(int*)&depth < *(int*)&n)) {
-            depth = depth - size;
+        if (*(int*)&t > *(int*)&n && (n = camera->farPlane, *(int*)&t < *(int*)&n)) {
+            t -= size;
             n = camera->nearPlane;
-            if (*(int*)&depth <= *(int*)&n) {
-                depth = n;
+            if (*(int*)&t <= *(int*)&n) {
+                t = n;
             }
             // Whole vectors, and the four corners start as one chained copy of the centre: exact only together.
             Vec3 r = Right();
@@ -178,7 +162,7 @@ void CarLight::Render(RenderDevice* device, Camera* camera)
                 s_quad[2].u = 0.0f;
                 s_quad[3].u = 1.0f;
             }
-            device->DrawQuad(s_quad, texture, depth);
+            device->DrawQuad(s_quad, texture, t);
         } else {
             return;
         }

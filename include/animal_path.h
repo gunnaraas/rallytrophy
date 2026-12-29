@@ -1,4 +1,4 @@
-/* Stage animals/props (M8, 0x416f30 group): prop array, bounds tree over triangles. */
+/* The paths of the roaming animal of a stage (Stage::animalPaths, read by Stage::Load 0x416f30). */
 #ifndef ANIMAL_PATH_H
 #define ANIMAL_PATH_H
 #include <windows.h>

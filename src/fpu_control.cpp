@@ -6,26 +6,21 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
-#include "model_triangle_cache.h"
-#include "loading_screen.h"
 #include "bitmap_ops.h"
-#include "x87_xform.h"
+#include "float_bits.h"
 
 // Mantissa lookup tables for fast reciprocal and reciprocal-square-root approximations. Index = top 12
 // mantissa bits (bit 11 selects the exponent parity for the square-root tables).
 // Defined without initialiser in the original's order: with a precompiled header the compiler lays them out from the last to the first.
 static unsigned int g_fpuControlSaved;
-static unsigned short g_savedFpuControlWord;
+static unsigned short g_savedFpuControlWord; // x87 control word that the first SaveFpuControlWord() call found
 unsigned int g_reciprocalSqrtTable[4096]; // 1 / sqrt(x): exponent delta | mantissa [0x573bc0]
-
-static inline unsigned int FloatBits(float f) { return *(unsigned int*)&f; }
 
 class FastMathTables {
 public:
     FastMathTables();
 };
 
-// x87 control word of the last SaveFpuControlWord() call (set by 0x4a7d30).
 unsigned int g_sqrtTable[4096]; // sqrt(x): mantissa only [0x56fbc0]
 unsigned int g_reciprocalTable[4096]; // 1 / x: exponent delta | mantissa [0x56bbc0]
 
@@ -35,7 +30,6 @@ unsigned int g_reciprocalTable[4096]; // 1 / x: exponent delta | mantissa [0x56b
 // asm-kept: fstcw/fldcw have no VC6 C form (_controlfp is a CRT call); the original builds the new word in one hand-written block.
 // FUNCTION: RALLYTROPHY 0x4a7d30
 // SYMBOL: ?SaveFpuControlWord@@YGGXZ
-// original: FUN_004a7d30
 unsigned short __stdcall SaveFpuControlWord(void)
 {
     unsigned short control;
@@ -62,7 +56,7 @@ unsigned short __stdcall SaveFpuControlWord(void)
 
 // asm-kept: fldcw has no VC6 C/C++ form (_controlfp is a CRT call, not this instruction).
 // FUNCTION: RALLYTROPHY 0x4a7d90
-// original: FUN_004a7d90 (SetFpuControlWord)
+// Loads the x87 control word.
 void SetFpuControlWord(unsigned short control)
 {
     __asm fldcw control
@@ -70,7 +64,7 @@ void SetFpuControlWord(unsigned short control)
 
 // asm-kept: fstcw/fldcw have no VC6 C/C++ form (_controlfp is a CRT call, not these instructions).
 // FUNCTION: RALLYTROPHY 0x4a7da0
-// original: FUN_004a7da0 (GetFpuControlWord)
+// Returns the x87 control word and, if SaveFpuControlWord() has run, loads the word it saved.
 unsigned short GetFpuControlWord()
 {
     unsigned short control;

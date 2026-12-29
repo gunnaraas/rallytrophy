@@ -25,8 +25,8 @@ SingleRace::~SingleRace()
 }
 
 // FUNCTION: RALLYTROPHY 0x480830
-// Starts a race: countdown time -3000 ms, intro on, race frozen; resets every car and AI, puts each car on its
-// start slot, makes every AI driver listen to the other players and finally sets the stage's lap count.
+// Starts a race: countdown time -3000 ms, intro on, race frozen; resets every car and AI, puts each car on its start slot,
+// gives every AI driver the other players as opponents, loads the tyre data and sets the AI skill for the rally.
 void SingleRace::PlaceAtStart(int mode)  // 0x10
 {
     unsigned int i, j, k;
@@ -68,7 +68,8 @@ void SingleRace::PlaceAtStart(int mode)  // 0x10
     }
 }
 
-// PE transcription preserves the original reset-store and player-loop scheduling.
+// Sets the clock back to -3000 ms without moving the cars. mode != 0 puts the cars into replay mode 2 (playing), 0 into mode 1
+// (recording).
 // FUNCTION: RALLYTROPHY 0x4809d0
 void SingleRace::Reset(int mode)
 {
@@ -91,7 +92,7 @@ void SingleRace::Reset(int mode)
 
 // FUNCTION: RALLYTROPHY 0x480a50
 // One race tick: advances the clock (the race starts once running is set, after 10 ticks), then runs the cars in
-// steps of at most 4 ms (player input, collisions between unflagged cars, stage update) and finally lets finished
+// steps of at most 4 ms (player input, collisions between cars that are not ghosts, stage update) and finally lets finished
 // non-local players become ghosts.
 void SingleRace::Update(int dt)
 {
@@ -180,8 +181,8 @@ void SingleRace::Update(int dt)
 #include "float_to_int.h"
 
 // FUNCTION: RALLYTROPHY 0x480ce0
-// Estimates the stage time of every player still driving: distance along the stage interpolated between the
-// nearest reset points.
+// Ends the race: estimates the stage time of every player still driving from the distance along the stage, interpolated
+// between the nearest reset points.
 // Has an __asm block (ebp frame); `before += progress` at the end of each of the three branches; restored 1.00
 // debug-log calls are byte-neutral.
 // History: analysis/history/single_race.md
@@ -271,7 +272,7 @@ void SingleRace::FinishRace()  // 0x18
 }
 
 // FUNCTION: RALLYTROPHY 0x481120
-// Draws the race scene (seven draw passes of the base class).
+// Draws the on-screen displays of the race: bars, time, lap counter, lap times, position and split.
 void SingleRace::Draw()
 {
     DrawBars();
@@ -303,24 +304,28 @@ int SingleRace::RespawnPlayer(Player* player)  // 0x34
 }
 
 // FUNCTION: RALLYTROPHY 0x4811b0
-// Stores unk844, which Slot4 later passes to every car (FUN_00465e90).
+// Stores the tyre dynamics that PlaceAtStart passes to every car (Car::LoadTyreDynamics).
 void SingleRace::SetTyreDynamics(int value)
 {
     tyreDynamics = value;
 }
 
 // FUNCTION: RALLYTROPHY 0x4811c0
-// Assigns the start slots: by the previous result when there is one, else in order and then shuffled.
+// Assigns the start slots: in reverse order of the place in the last stage (or of the championship rank) when there is one, else
+// shuffled.
 void SingleRace::SendGrid(int newRace)
 {
     unsigned int i;
+    DEBUG_LOG("set raceorder");
     if (!newRace && (m_players[0]->place || m_players[0]->rank)) {
         unsigned int count = m_players.size();
         if (m_players[0]->place) {
+            DEBUG_LOG("race order");
             for (i = 0; i < m_players.size(); i++) {
                 m_players[i]->startSlot = count - m_players[i]->place + 1;
             }
         } else {
+            DEBUG_LOG("champ order");
             for (i = 0; i < m_players.size(); i++) {
                 m_players[i]->startSlot = count - m_players[i]->rank + 1;
             }
@@ -329,6 +334,7 @@ void SingleRace::SendGrid(int newRace)
             m_players[i]->assignedStartSlot = m_players[i]->startSlot;
         }
     } else {
+        DEBUG_LOG("random order");
         for (i = 0; i < m_players.size(); i++) {
             m_players[i]->startSlot = i + 1;
         }

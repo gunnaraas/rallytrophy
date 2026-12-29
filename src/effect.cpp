@@ -1,7 +1,6 @@
 // Effect base class and the shared sprite tables (0x478be0-0x47916f).
 // Map: analysis/range-478870.md.
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "car_particles.h"
 #include "effect_tables.h"

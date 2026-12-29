@@ -1,11 +1,8 @@
 // ReplayMenu (0x44b930-0x44d25f): the replay-list screen. Map: analysis/range-44b930.md; classes in
 // include/replay_menu.h.
-// Work groups: FA-1 (lifecycle, Setup, Run, BuildRects, RefreshRecords, Draw: prefix FA1_), FA-2 (Frame),
-// FA-3 (DrawField).
 #include <string>
 #include <stddef.h>
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "text_colors.h"
 #include "menu_screen.h"
@@ -23,10 +20,8 @@
 #include "player_name_menu.h"
 #include "track_select_menu.h"
 #include "car.h"
-#include "hud_prims.h"
 #include "game.h"
 
-// ---- Group FA-1 ----
 // A 2D point whose copy constructor is out of line (0x424300).
 #include "hud_pair.h"
 #include "mouse_cursor.h"
@@ -36,10 +31,10 @@
 // The constants of this file in the order the original has them in .rdata (0x4e19a0..0x4e19c4).
 static const float kFirstRowY = 262.0f;     // first row (0x4e19a0)
 static const float kRowStep = 42.0f;    // row pitch (0x4e19a4)
-static const float kTitleX = 54.0f;    // Slot3 header text x (its own constant at 0x4e19a8)
-static const float kTitleY = 142.0f;   // Slot3 header text y (0x4e19ac)
+static const float kTitleX = 54.0f;    // title x (its own constant at 0x4e19a8)
+static const float kTitleY = 142.0f;   // title y (0x4e19ac)
 static const float kBackY = 610.0f;   // back text y (0x4e19b0)
-static const float kTextX = 54.0f;     // title and back text x (0x4e19b4)
+static const float kTextX = 54.0f;     // text x of the two rows on the left (0x4e19b4)
 static const float kReplayX = 485.0f;    // replay column x (0x4e19b8)
 static const float kRecordX = 485.0f;    // the record text's column x, a constant of its own beside the slots' (0x4e19bc)
 static const float kRecordRight = 908.0f;    // DrawField: right-aligned value x (0x4e19c0)
@@ -47,14 +42,12 @@ static const float kRecordRight = 908.0f;    // DrawField: right-aligned value x
 // The margin 20.0f (0x4e1654), title width 420.0f (0x4e16a0), back width 200.0f (0x4e1648), slot width 430.0f (0x4e169c) and back margin 10.0f (0x4e1330)
 // are pooled literals in the original: written as literals.
 
-// ---- Group FA-2: Frame ----
 #ifdef RT_LAYOUT_CHECKS
 typedef char AssertReplayMenuGameStore[offsetof(Game, replayStore) == 0x2dd0 ? 1 : -1];
 #endif
 #define REPLAY_STORE (m_game->replayStore)
 
 
-// ---- Group FA-3: DrawField ----
 
 // FUNCTION: RALLYTROPHY 0x44b930
 ReplayMenu::ReplayMenu()
@@ -73,7 +66,6 @@ ReplayMenu::~ReplayMenu()
 }
 
 // FUNCTION: RALLYTROPHY 0x44ba30
-// original: FUN_0044ba30 (slot 1). y is declared after m_state = 1 and reused for label 1, which swaps the
 // y is declared after m_state = 1 and reused for label 1: this orders the shared y temporary and the pointer slots.
 // History: analysis/history/replay_menu.md
 void ReplayMenu::Setup(Game* game)
@@ -104,7 +96,7 @@ int ReplayMenu::Run(Game* game)
 }
 
 // FUNCTION: RALLYTROPHY 0x44bc30
-// original: FUN_0044bc30. The mouse warp builds a temporary with an inline constructor and destructor (FA2_Point).
+// The mouse warp builds a temporary with an inline constructor and destructor (Vec2).
 // The unused local std::string is only there for the frame layout and its inline constructor.
 int ReplayMenu::Frame()
 {
@@ -268,9 +260,8 @@ void ReplayMenu::BuildRects()
 }
 
 // FUNCTION: RALLYTROPHY 0x44c580
-// original: FUN_0044c580
-// The two rec->GetRally() reads must stay CSE partners; append the flagE label in each arm (not `s = flag ? .. : ..`) so
-// rally takes edx. 908 is a static const FA3_RIGHT (const loaded first).
+// The two rec->GetRally() reads must stay CSE partners; append the arcade label in each arm (not `s = flag ? .. : ..`) so
+// rally takes edx. 908 is the static const kRecordRight (const loaded first).
 // History: analysis/history/replay_menu.md
 void ReplayMenu::DrawField(int k)
 {
@@ -359,9 +350,8 @@ void ReplayMenu::RefreshRecords()
 
 // The title x is its own 54.0 constant (0x4e19a8).
 // FUNCTION: RALLYTROPHY 0x44cfb0
-// original: FUN_0044cfb0 (vtable slot 3, Draw)
 // Two Print calls (if/else on the record name, not a ternary argument), y loaded before x. `int sel = (i ==
-// m_selected)` is computed before `Color col` is constructed; constants scaled const * scale. Vtable slot 3 (Draw).
+// m_selected)` is computed before `Color col` is constructed; constants scaled const * scale.
 // History: analysis/history/replay_menu.md
 // MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1).
 void ReplayMenu::Draw(int skipPresent)

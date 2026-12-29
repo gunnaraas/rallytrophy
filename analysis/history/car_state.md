@@ -61,3 +61,10 @@ static __forceinline Drivetrain* Drive(Car* car)
 static __forceinline void CopyVector(float* to, const float* from)
 // control stores stay in source order via inline accessors (Controls, Drive), rpm/gear read into locals rpm first;
 ```
+
+## 2026-12-28 (iteration 364): `Car::SetState` 0x4658a0
+
+The roughness comes through Stage::Roughness (also in PlaceAt and UpdateWheelContact) and the controls through SetThrottle, SetHandbrake and SetSteering. Drive() stays
+tagged: setters for clutch, gear and engine speed are exact too, but all three are needed (without one 24 to 129 bytes differ) and gear and engine speed have no other user.
+
+2026-12-28 (iteration 365): `Car::SetState` 0x4658a0: Drivetrain::SetClutch, SetGear and SetEngineSpeed (was the accessor Drive()). All three are still tagged.

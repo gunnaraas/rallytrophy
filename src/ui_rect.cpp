@@ -1,6 +1,5 @@
 // Shared HUD geometry helpers (0x439080-0x43916f).
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "menu_screen.h"
 #include "hud_pair.h"
@@ -8,10 +7,8 @@
 #include "font_pen.h"
 
 // FUNCTION: RALLYTROPHY 0x439080
-// original: FUN_00439080
-// Returns a copy of the shared default point through a hidden pointer (cdecl). The target also keeps a dead
-// zero store to its first stack slot, which the compiler emits for the by-value return of a HudPoint.
-// Assembly and pseudocode: ev_1c6681c51a0e8928003868b8f4dd18ed9b27f612f657bf5dd18d4854b99dec08
+// Returns a copy of FontPen::end. The original also keeps a dead zero store to its first stack slot, which the compiler emits for
+// the by-value return of a Vec2.
 Vec2 GetDefaultPoint()
 {
     return FontPen::end;
@@ -32,6 +29,7 @@ UIRect::UIRect(Vec2 topLeft, Vec2 bottomRight)
 }
 
 // FUNCTION: RALLYTROPHY 0x4390d0
+// Is the point (in pixels) inside the rectangle (in the 1024 x 768 design space)?
 int UIRect::Contains(Vec2 point)
 {
     point.x *= 1024.0f / (float)g_renderDevice->m_width;

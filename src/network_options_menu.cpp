@@ -1,4 +1,4 @@
-// MenuScreenA48 (0x439170-0x43a38f): embedded in MenuManager at +0xa48.
+// NetworkOptionsMenu (0x439170-0x43a38f): the multiplayer options, embedded in MenuManager at +0xa48.
 #include <string>
 #include "race.h"
 #include "net_session.h"
@@ -19,7 +19,6 @@
 #include "replay_menu.h"
 #include "track_select_menu.h"
 #include "car.h"
-#include "hud_prims.h"
 #include "game.h"
 
 
@@ -34,7 +33,6 @@ static const float kListWidth = 400.0f;     // 0x4e171c
 static const float kBackY = 610.0f;  // 0x4e1720
 
 
-// ---- from group draft Z4 ----
 
 
 
@@ -59,8 +57,8 @@ NetworkOptionsMenu::~NetworkOptionsMenu()
 
 
 /* FUNCTION: RALLYTROPHY 0x439310 */
-// Exact 1401-byte match / 64 relocations. First four assigns remain calls.
-// Operand audit: docs/analysis/network-options-setup.md.
+// The rows: damage, ghost mode, available cars, kick-out time, "Back". The first four string assigns remain calls.
+// Layout and frame loop: docs/behaviour/menus.md.
 void NetworkOptionsMenu::Setup(Game* game)
 {
     if (m_state) return;
@@ -112,9 +110,8 @@ int NetworkOptionsMenu::Run(Game* game, NetRace* session)
 }
 
 // FUNCTION: RALLYTROPHY 0x4398e0
-// original: FUN_004398e0 (thiscall; MenuScreenA48::Frame)
-// Title colour through the inline SetColorObj(Color(...)); the item (1, 1) scale object is assigned in both arms
-// of the
+// The menu loop: returns the selected row after Return, or -1 for "Back", Escape or a quit request (Run calls it again until -1).
+// Title colour through the inline SetColorObj(Color(...)); the item (1, 1) scale object is assigned in both arms of the
 // selected test (reference-count slot rule, see NOTES).
 // History: analysis/history/network_options_menu.md
 int NetworkOptionsMenu::Frame()
@@ -281,8 +278,9 @@ int NetworkOptionsMenu::Frame()
 }
 
 /* FUNCTION: RALLYTROPHY 0x43a080 */
-// Exact 727-byte match / 38 relocations; all 16 calls and 18 float operands audited.
-// Evidence: docs/analysis/network-options-rects.md.
+// Hit rectangles: 0..3 the rows, 4 "Back", 5 the left arrows, 6 the right arrows. The bottom of "Back" is kRowStep * 607 as in the
+// original (surely meant as a sum), so the area reaches the bottom of the screen.
+// Areas of the menus: docs/behaviour/menus.md.
 void NetworkOptionsMenu::BuildRects()
 {
     Vec2 top, bottom;

@@ -1,4 +1,4 @@
-/* Sprite trail queue (0x40b560-0x40b600, 0xa8 bytes, W7_Queue in car_physics.cpp) and a five-vector holder (0x40b8d0-0x40c0d0). */
+/* The queue of pace-note pictures (TrailQueue 0x40b4e0-0x40b600, 0xa8 bytes) and NearbyLists, five lists (0x40b8d0-0x40c280). */
 #ifndef TRAIL_QUEUE_H
 #define TRAIL_QUEUE_H
 #include <vector>

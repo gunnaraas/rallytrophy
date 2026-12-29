@@ -102,8 +102,9 @@ NetRace::~NetRace()
     m_pingSprite = 0;
 }
 
+// Puts all cars on their start places and the clock to -3000 ms. mode 0: a race, with the start slots the host assigned and cleared
+// times; otherwise slots and times stay and the clock is held.
 // FUNCTION: RALLYTROPHY 0x481700
-// Volatile stores and a volatile mode read preserve the initializer order.
 void NetRace::PlaceAtStart(int mode)  // 0x10
 {
     m_splitsShown = 0;
@@ -188,7 +189,7 @@ void NetRace::Reset(int mode)
 // FUNCTION: RALLYTROPHY 0x481940
 // One simulation step of dt ms: clock correction, lag/ping classification of remote players, then physics in steps
 // of at most 4 ms.
-// Two FUN_0045b2c0 call sites (each branch calls and continues).
+// Two Car::BeginFrame call sites (each branch calls and continues).
 // History: analysis/history/net_race.md
 void NetRace::Update(int dt)
 {
@@ -197,6 +198,8 @@ void NetRace::Update(int dt)
     frameDeltaCount++;
     int started = running;
     ServiceNetwork();
+    // Pays off the host's clock correction, at most dt per step. As in the original a negative rest smaller than dt has the wrong sign in
+    // `step`: it doubles and this step gets longer instead of shorter; the following steps make up for it.
     if (syncAdjust) {
         int step = dt;
         if (abs(syncAdjust) < dt) {
@@ -342,9 +345,8 @@ void NetRace::Update(int dt)
     }
 }
 // FUNCTION: RALLYTROPHY 0x481e20
-// Flagged players are reset by FUN_00491110: at once for a remote player (DAT_00501314), else when flagged long
-// enough and not in contact.
-// "Flagged" is Player::ghosted; the ghost state ends here, nobody retires.
+// Keeps remote players ghosts all the time in ghost mode. Any other ghost becomes solid again after 5000 ms, once its
+// car no longer overlaps the box of a car that is not a ghost.
 // A while loop with i++ at the label (a for loop enregisters the outer index in edi).
 // History: analysis/history/net_race.md
 void NetRace::UpdateGhostedPlayers()
@@ -466,6 +468,7 @@ void NetRace::BuildStandings()
     }
 }
 
+// Writes a time in ms as "MM:SS:hh".
 // FUNCTION: RALLYTROPHY 0x4821d0
 void FormatTime(int time, char* text)
 {
@@ -481,22 +484,18 @@ void FormatTime(int time, char* text)
     text[8] = 0;
 }
 
+// Writes a time difference in ms as "+M:SS:hh" without leading zeros.
 // FUNCTION: RALLYTROPHY 0x4822b0
-// Same shape as FormatSessionTime 0x486be0: q, ones, tens; dead clamp; started = 1 first in each digit block.
-// The dead clamp stays: without it (tens = minutes / 10 % 10, a q local, div(), ternary mod) q is recomputed after ones
-// (277 differing bytes).
+// Same shape as FormatSessionTime 0x486be0; started = 1 comes first in each digit block.
 // History: analysis/history/net_race.md
 void FormatTimeDelta(int time, char* text)
 {
     int i = 1;
     text[0] = '+';
     int minutes = time / 60000;
-    int tensOfMinutes = minutes / 10;
-    int ones = minutes % 10;
-    int tens = tensOfMinutes % 10;
-    // fakematch: dead clamp (after the only use of tensOfMinutes); its extra use orders the minutes / 10 first.
-    if (tensOfMinutes > 9)
-        tensOfMinutes = 9;
+    int tens = minutes / 10;
+    minutes %= 10;
+    tens %= 10;
     int secTens = time / 10000 % 6;
     int secOnes = time / 1000 % 10;
     int hundredths = time / 100 % 10;
@@ -506,9 +505,9 @@ void FormatTimeDelta(int time, char* text)
         started = 1;
         text[i++] = tens + '0';
     }
-    if (ones > 0 || started) {
+    if (minutes > 0 || started) {
         started = 1;
-        text[i++] = ones + '0';
+        text[i++] = minutes + '0';
         text[i++] = ':';
     }
     if (secTens > 0 || started) {
@@ -610,7 +609,7 @@ void NetRace::CloseLobbyAndSendGrid()
 }
 
 // FUNCTION: RALLYTROPHY 0x482530
-// True when every active player has driven all stages.
+// True when every active player has a result for each stage up to the current one.
 bool NetRace::HasAllResults()  // 0x1c
 {
     bool result = true;
@@ -644,9 +643,8 @@ int NetRace::GetLatency(Player* player)
 }
 
 // FUNCTION: RALLYTROPHY 0x4825d0
-// Host: assigns start positions. For a new race, players not ready are
-// dropped and the rest shuffled; otherwise the grid is ordered by total
-// time (any position in ghost mode).
+// Host: assigns start positions. For a new race, players that are not ready (state 2, player check answered) are dropped and the
+// rest shuffled; otherwise the grid is ordered by total time, the shortest one with the highest slot. In ghost mode every slot is 0.
 void NetRace::SendGrid(int newRace)
 {
     if (!m_host) {
@@ -736,7 +734,6 @@ void NetRace::SendGrid(int newRace)
 }
 
 // Orders the Player* array of the net grid by total stage time, then by name.
-#include "race.h"
 #include <string.h>
 
 // FUNCTION: RALLYTROPHY 0x482850
@@ -765,6 +762,7 @@ void NetRace::SetRemovalAllowed(int value)
     removalAllowed = value;
 }
 
+// Adds a joined player. When the host has closed the session for new players the player is removed again.
 // FUNCTION: RALLYTROPHY 0x4828e0
 Player* NetRace::AddPlayer(const WCHAR* name, DWORD id, int host, int local)
 {
@@ -806,6 +804,7 @@ void NetRace::QueueRemoval(int value)
     removeQueue.push_back(value);
 }
 
+// The bits of authFlags: 1 challenge sent, 2 answer received, 4 check started, 8 failed. ServiceNetwork disconnects a player with bit 8.
 // FUNCTION: RALLYTROPHY 0x482bf0
 void NetRace::FlagAuthFailure(Player* player)
 {
@@ -1001,7 +1000,7 @@ void NetRace::SendLoadProgress(BYTE value)
 }
 
 // FUNCTION: RALLYTROPHY 0x483090
-// Tells the host the local player's name and options.
+// Tells the host the local player's name, car, gearbox and nationality.
 void NetRace::SendPlayerInfo()
 {
     MsgPlayerInfo message;
@@ -1281,8 +1280,8 @@ void ServiceCallback(int, int status, const char*, void* instance)
 }
 
 // FUNCTION: RALLYTROPHY 0x4839a0
-// Per-frame sends: the stage time when the local player finishes a stage,
-// and the car state ten times a second (once a second with the extension).
+// Per-frame sends: the split time when the local player passes a split gate, and the car state every 100 ms (once a second with
+// the extension).
 void NetRace::SendUpdate()
 {
     Player* local = m_localPlayer;
@@ -1352,7 +1351,8 @@ void NetRace::SendUpdate()
 }
 
 // FUNCTION: RALLYTROPHY 0x483bb0
-// True when every active player has finished (state 5).
+// Despite its name: true when every active player has loaded the stage and waits at the start (state 5, which Update sends after
+// ten frames).
 int NetRace::AllFinished()
 {
     int result = 1;
@@ -1414,6 +1414,7 @@ void NetRace::SendStartTimes()
     peer->SendTo(0, &buffer, 1, 0, 0, &handle, 0x88);
 }
 
+// A player who left still counts in a replay while the car's recording lasts.
 // FUNCTION: RALLYTROPHY 0x483d60
 int NetRace::IsPlayerActive(Player* player)  // 0x38
 {
@@ -1538,7 +1539,7 @@ void NetRace::DrawPingIcons()
 
 // FUNCTION: RALLYTROPHY 0x484190
 // Right/bottom edges are stored in place (not via SetQuad) so x+w is computed before y+h; w is declared first.
-// Draws one 16x16 icon from the 2x2 sheet at unk8f8 (kind 0..2).
+// Draws one 16x16 icon from the 2x2 sheet of m_pingSprite (kind 0..2, 2 = the best connection).
 void NetRace::DrawEntry(float x, float y, int kind)
 {
     Vec2 uv[4];
@@ -1563,8 +1564,7 @@ void NetRace::DrawEntry(float x, float y, int kind)
     g_renderDevice->DrawTexturedQuad(position, uv, color, 1.0f, 1.0f);
 }
 
-// Compiler-generated functions VC6 emits for this module. Each marker names
-// the exact COFF symbol; the typedef only gives match.py a definition line.
+// Compiler-generated functions VC6 emits for this module. Each marker names the exact COFF symbol.
 
 // FUNCTION: RALLYTROPHY 0x481580
 // SYMBOL: ??_GNetRace@@UAEPAXI@Z

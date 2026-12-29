@@ -1,12 +1,12 @@
 // The view frustum (0x4ba620..0x4bad30; ctype<wchar_t>::id initialiser pair 0x4baf10).
 #include <string>
-#include "light.h"
 #include "view_frustum.h"
 #include "rallytrophy.h"
 #include <math.h>
 #include <string.h>
 
-#include "frustum_x87.h"
+#include "x87_xform.h"
+#include "float_bits.h"
 
 // LEAD (2026-12-25, iteration 355): as a Vec3 with its own Length() ViewFrustum::Init is 15 of 523 bytes off (the order of the sum).
 struct FrW { float x, y, z; FrW(float a, float b, float c) { x = a; y = b; z = c; }
@@ -18,15 +18,13 @@ struct FrW { float x, y, z; FrW(float a, float b, float c) { x = a; y = b; z = c
 // History: analysis/history/light.md
 void ViewFrustum::Init(RenderDevice* device)
 {
-    // fakematch: 2026-12-25 (iteration 361, untagged until now): a second name for this, used for the camera only; without it 525 bytes instead of 523.
-    ViewFrustum* self = this;
     device->SetupFrustum(this);
     camera = device->GetCameraToWorldMatrix();
     for (int i = 0; i < 6; i++) {
         Vec3 t = planes[i].normal * planes[i].d;
-        XformSelf(&t.x, &t.x, self->camera);
+        X87XformInPlace(&t.x, camera);
         FrustumPlane* T = &worldPlanes[i];
-        Rot(&worldPlanes[i].normal.x, &planes[i].normal.x, self->camera);
+        X87Rotate(&worldPlanes[i].normal.x, &planes[i].normal.x, camera);
         float q = t.y * T->normal.y;
         q = t.z * T->normal.z + q;
         q = t.x * T->normal.x + q;
@@ -44,15 +42,16 @@ void ViewFrustum::Init(RenderDevice* device)
     radius = f;
 }
 
-// TestSphereMargin: `Vec3 pt(b->c); ... Vec3 dv = pt - *(const Vec3*)(cam + 12);` is exact (a three-float Vec3 constructor
+// TestSphereMargin: `Vec3 pt(b->center); ... Vec3 dv = pt - *(const Vec3*)(cam + 12);` (a three-float Vec3 constructor
 // for pt is 19 bytes off); the live copy of the operator- (0x414330) result gives the original its EH frame.
 
 // FUNCTION: RALLYTROPHY 0x4ba830
+// 0 when the bounding sphere, moved by the matrix m, lies outside the frustum. Bounds without a sphere (flag 1) count as visible.
 int ViewFrustum::TestSphere(const SceneBounds* b, const float* m)
 {
     if (b->flags & 1) {
         Vec3 pt;
-        Xform(&pt.x, &b->center.x, m);
+        X87Xform(&pt.x, &b->center.x, m);
         const float* cam = camera;
         Vec3 dv; dv.x = pt.x - cam[12]; dv.y = pt.y - cam[13]; dv.z = pt.z - cam[14];
         float d2 = dv.z * dv.z + dv.y * dv.y + dv.x * dv.x;
@@ -77,14 +76,8 @@ int ViewFrustum::TestSphere(const SceneBounds* b, const float* m)
     return 1;
 }
 
-// Sign test of a float through its bit pattern (the original masks 0x80000000).
-static inline int Negative(float f)
-{
-    float v = f;
-    return (*(unsigned int*)&v & 0x80000000) != 0;
-}
-
 // FUNCTION: RALLYTROPHY 0x4ba9d0
+// The same for bounds in world space: by the sphere (flag 1), else by the box (flag 2).
 int ViewFrustum::TestBounds(const SceneBounds* b)
 {
     const float* bf = (const float*)b;
@@ -130,7 +123,7 @@ int ViewFrustum::TestBounds(const SceneBounds* b)
             corner.y = bf[e[0]];
             corner.z = bf[e[6]];
             float v = (corner.z * p[1] + corner.x * p[-1]) + corner.y * p[0] - p[2];
-            if (Negative(v))
+            if (FloatBits(v) & 0x80000000)
                 return 0;
         }
     }
@@ -138,6 +131,7 @@ int ViewFrustum::TestBounds(const SceneBounds* b)
 }
 
 // FUNCTION: RALLYTROPHY 0x4bab80
+// As TestBounds, but the box is preferred to the sphere.
 int ViewFrustum::TestTreeBounds(const SceneBounds* b)
 {
     const float* bf = (const float*)b;
@@ -187,16 +181,14 @@ int ViewFrustum::TestTreeBounds(const SceneBounds* b)
 }
 
 // FUNCTION: RALLYTROPHY 0x4bad30
-// The `*(const Vec3*)(cam + 12)` row is left: cam is the frustum's camera matrix from the device (slot 0xe8 =
-// RenderDevice::GetMatrixB, `const float*` in rallytrophy.h; its owner is not decompiled), not a SceneTransform member, so
-// SceneTransform::Row would need a float* -> SceneTransform* cast. Retype camera only with evidence of the device's matrix
-// type (the Vec3::operator- 0x414330 call taking cam + 0x30 by reference says the row is a Vec3-like object).
+// TestSphere with a sphere larger by margin. cam is the device's camera-to-world matrix (RenderDevice::GetCameraToWorldMatrix, a const float*); its
+// fourth row, cam + 12, is the camera's position.
 int ViewFrustum::TestSphereMargin(const SceneBounds* b, const float* m, float margin)
 {
     if (b->flags & 1) {
         float rr = margin + b->radius;
         Vec3 pt(b->center);
-        XformSelf(&pt.x, &pt.x, m);
+        X87XformInPlace(&pt.x, m);
         const float* cam = camera;
         Vec3 dv = pt - *(const Vec3*)(cam + 12);
         float d2 = dv.x * dv.x + dv.z * dv.z + dv.y * dv.y;

@@ -1,22 +1,22 @@
-/* PlayerNameMenu (0x43d770-0x43f9df): the "Enter your name" screen (six name rows with a face icon each, Continue,
+/* PlayerNameMenu (0x43d770-0x43f9df): the "Enter your name" screen (six name rows with a flag each, Continue,
  * Back), a MenuScreen subclass embedded in the Game object at +0x14cc (0x9d0 bytes, vtable 0x4e17fc). Map:
  * analysis/range-43d770.md section 1. Include after race.h, rallytrophy.h and menu_screen.h (MenuScreen,
  * MenuLabel, Game). */
 #ifndef PLAYER_NAME_MENU_H
 #define PLAYER_NAME_MENU_H
 
-// One 64x32 pixel cell of the icon sheet (0x1c bytes): texture and UV corners. Implicit constructor 0x43db40 (vector
+// One 64x32 pixel cell of the flag sheet (0x1c bytes): texture and UV corners. Implicit constructor 0x43db40 (vector
 // constructor of the two HudPoints, empty ctor 0x490ad0 / dtor 0x402c90) and destructor 0x43db60.
 class SpriteCell {
 public:
-    Sprite* texture;                   // 0x00: Game+0x1390f8
+    Sprite* texture;                   // 0x00: Game::flags
     Vec2 uv[2];                    // 0x04: uv[0] top left, uv[1] bottom right (c * 0.25, r * 0.0625)
     float width;                       // 0x14: 64.0
     float height;                      // 0x18: 32.0
 };
 
-// Default player names: six 30-byte slots (0x501338) and the icon index of each (0x5013ec); the row count (0x501334,
-// initially 1) and the career flag (0x501458).
+// The menu edits g_options.playerNames (six 30-byte slots, 0x501338), playerNationalities (0x5013ec) and playerCount (0x501334); it
+// also reads g_race.arcadeMode (0x501458).
 
 #include "hud_pair.h"
 
@@ -40,12 +40,12 @@ public:
 
     MenuLabel labels[8];               // 0x20: [0..5] "Player n:", [6] Continue (text 0x17), [7] Back (text 0x18)
     MenuLabel positions[6];            // 0x140: only x/y written by the constructor
-    int nationality[6];                // 0x218: copy of the global 0x5013ec
+    int nationality[6];                // 0x218: copy of g_options.playerNationalities
     // 1 while the row still holds the name it opened with: the first edit empties it.
     int clearOnEdit[6];                // 0x230: set to 1 by Run
     SpriteCell cells[64];              // 0x248
-    int rowCount;                      // 0x948: = DAT_00501334
-    Sprite* flagsTexture;              // 0x94c: = game + 0x1390f8
+    int rowCount;                      // 0x948: g_options.playerCount
+    Sprite* flagsTexture;              // 0x94c: Game::flags
     Sprite* plate;                     // 0x950: data/menu/linename.tga
     DWORD blinkTick;                   // 0x954
     int blinkOn;                       // 0x958

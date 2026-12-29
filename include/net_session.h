@@ -61,11 +61,11 @@ public:
     int m_host;                                // 0x234: hosting rather than joining
     WCHAR m_playerName[30];                    // 0x238
     WCHAR m_sessionName[0x104];                // 0x274
-    int m_rally;                               // 0x47c: index into the rally table at 0x4fe7c0
-    int m_ghostMode;                           // 0x480: mirrors DAT_00501314 (+ghostmode 1)
-    int m_damage;                              // 0x484: mirrors DAT_00501318 (+damage 0 turns it off)
-    int m_cars;                                // 0x488: mirrors DAT_00501320 (novice, intermediate, expert, all)
-    int m_kickoutTime;                         // 0x48c: mirrors DAT_00501324
+    int m_rally;                               // 0x47c: index into g_rallyTable (0x4fe7c0)
+    int m_ghostMode;                           // 0x480: mirrors g_options.ghostMode (+ghostmode 1)
+    int m_damage;                              // 0x484: mirrors g_options.damageEffects (+damage 0 turns it off)
+    int m_cars;                                // 0x488: mirrors g_options.availableCars (novice, intermediate, expert, all)
+    int m_kickoutTime;                         // 0x48c: mirrors g_options.kickoutTime
     DWORD m_rallyInfo[4];                      // 0x490: copied from the rally table entry
 };
 

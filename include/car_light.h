@@ -20,6 +20,8 @@ public:
     const Vec3& Forward() const { return world.Row(2); }    // the lamp's axis
     Vec3& Position() { return world.Row(3); }
 
+    // fakematch: 2026-12-28 (iteration 365): the setter is ours and serves Car::Car only (inline budget; `mirror = 1` generates the same code there).
+    void SetMirror(int value) { mirror = value; }
     void* texture;                     // 0x124: glow texture of the light kind
     float exponent;                    // 0x128: falloff exponent of the facing term
     float size;                        // 0x12c: billboard half size

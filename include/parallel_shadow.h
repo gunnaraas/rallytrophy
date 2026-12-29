@@ -1,4 +1,4 @@
-/* ParallelShadow (0x46fdf0-0x472c8f): the car shadow renderer owned by the Stage at +0x20ec
+/* ParallelShadow (0x46fdf0-0x472c8f): the car shadow renderer owned by the Car at +0x20ec
  * (0x330 bytes, vtable 0x4e1fc8), its software scan converter and the file statics.
  * Map: analysis/range-46fdf0.md.
  * Include after rallytrophy.h, race.h, car_particles.h, car_debris.h and snow_fall.h. */
@@ -25,7 +25,6 @@ struct ProjVertex {
 };
 
 // A clip plane (0x10 bytes): normal and distance. Array of three at 0x509500.
-// Iteration 188: ClipPlane is ShadowPlane (the same array, once under each name); see ShadowPlane below.
 
 // Colour look-up tables built by BuildColourLuts (0x4701b0) from a light colour; read by the car code
 // and by ProjectMeshes. 0x561af8..0x561b04 is the light colour (r, g, b) and its weighted average.
@@ -125,7 +124,7 @@ public:
     SceneTransform lightMatrix;               // 0x210: SetLightMatrix copy (rows right/up/forward)
     MeshChunk* mesh;                        // 0x250
     int format;                        // 0x254: texture format 1..6, 7
-    Sprite casterMaterial;             // 0x258: material of the hardware pass; its unk60[0..2] (0x2b8) is the shadow colour, 0..1
+    Sprite casterMaterial;             // 0x258: material of the hardware pass; its emissive[0..2] (0x2b8) is the shadow colour, 0..1
     BYTE is32bit;                      // 0x32c: the software path writes 32-bit pixels (formats 4 and 7)
     BYTE ready;                        // 0x32d: Create succeeded
     BYTE unk32e[2];

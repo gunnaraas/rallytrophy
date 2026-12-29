@@ -20,39 +20,29 @@ extern std::queue<unsigned char> g_keyboardCharacterQueue;
 
 LRESULT CALLBACK KeyboardHookProc(int code, WPARAM key, LPARAM flags);
 
-inline assertion_error::assertion_error(const std::string& what)
-    : exception(""), m_message(what)
-{
-}
-
 // A std::queue: 0x4b73c0 and 0x4b7490 are queue's own constructor and destructor with the deque's expanded in them.
 std::queue<unsigned char> g_keyboardCharacterQueue;
-unsigned char g_keyStates[0x100];  // 0x57bb28
-unsigned char g_keyPressed[0x100];  // 0x57ba28
+unsigned char g_keyStates[0x100];  // 0x57bb28: per virtual key: bit 7 = down, bit 0 toggles at every press
+unsigned char g_keyPressed[0x100];  // 0x57ba28: per virtual key: 1 = pressed since the last ClearKeys
 
 // FUNCTION: RALLYTROPHY 0x4b6dc0
 // SYMBOL: _$E21
-// original: FUN_004b6dc0
 // Instruction evidence: ev_23848954be2b36fbe2cf5d0dbf09307ed5a61ce59be50689f8f3bad5a12b9b81
 // and ev_0fcd12520fbe22b9fb096df7eade2259493a4134a03eb09920f19decdd8aecd1
 // FUNCTION: RALLYTROPHY 0x4b6dd0
 // SYMBOL: _$E18
-// original: FUN_004b6dd0
 // Evidence: ev_84a551c584a67e76f3b94a2967a1518713dceb1e203a79dd540b3f666184066e
 
 // FUNCTION: RALLYTROPHY 0x4b6df0
 // SYMBOL: _$E20
-// original: FUN_004b6df0
 // Evidence: ev_c847cd2aa3c94f51b560f9358ee1a9280b29c7154ad8c165f173e28ea1319dd2
 
 // FUNCTION: RALLYTROPHY 0x4b6e00
 // SYMBOL: _$E19
-// original: FUN_004b6e00
 // Instruction evidence: ev_4af00e43c8acfb090bcde32cb6a3ad5464d09f8452ecd35462e52450cb12335e
 // and ev_55cbb4f10a232fff7b11b6bec8ddb367676f4a417a317686a1488fefe73541c5
 
 // FUNCTION: RALLYTROPHY 0x4b6e10
-// original: FUN_004b6e10
 KeyboardInput::KeyboardInput()
 {
     if (g_keyboardHookUsers < 1) {

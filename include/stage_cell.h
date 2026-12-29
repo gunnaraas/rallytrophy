@@ -9,8 +9,8 @@
 
 
 
-// One cell of the stage grid (Stage::cells19c, 0xb0 bytes, ctor 0x40c520, dtor 0x40c5e0): the centre, the five timed
-// lists (TimedLists), the track-block entries at 0x60 and the collision models at 0x80. It loads nothing.
+// One cell of the stage grid (Stage::gridCells, 0xb0 bytes, ctor 0x40c520, dtor 0x40c5e0): the centre, the five timed
+// lists (NearbyLists), the track-block entries at 0x60 and the collision models at 0x80. It loads nothing.
 class StageBase; class StageDerived; class SceneNode;   // include/stage_base.h
 struct ColHolder;                      // include/col_model.h
 struct ResetPoint; struct PaceNote;
@@ -28,8 +28,8 @@ public:
     ~StageCell();                        // 0x40c5e0
 };
 
-// Holder of one sound sample, released through DAT_0056b0b0 (0x40c6f0 ctor, 0x40c700 dtor).
-// 8 bytes each (the original destroys members at +4, +0xc, +0x14, +0x1c, +0x24; StSample is 0x2c bytes).
+// Holder of one sound sample, released through g_soundSystem (0x40c6f0 ctor, 0x40c700 dtor).
+// 8 bytes each (the original destroys members at +4, +0xc, +0x14, +0x1c, +0x24).
 class SampleHolder {
 public:
     Sample* sample;                // 0x00

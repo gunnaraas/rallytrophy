@@ -1,10 +1,9 @@
 // Car particle emitter CarParticles (0x47c460-0x47ef4f, vtable 0x4e237c): the
-// wheel dust / smoke / gravel effects embedded in a Car. Map:
+// dirt, gravel and splashes thrown up by the wheels of a Car. Map:
 // analysis/range-47c460.md. The GameSpy CD-key SDK after 0x47ef80 is out of
 // scope here.
 #include "x87_xform.h"
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "car_particles.h"
 #include "wheel.h"           // Wheel (the spawners' s_wheel)
@@ -15,7 +14,6 @@
 static Wheel* s_wheel; // 0x563fdc
 static CarBody* s_body; // 0x563fd8
 
-// original: sin/cos table filled elsewhere; [i*2] = sin, [i*2+1] = cos
 // The constants of this file, in the order of the original's .rdata (0x4e22b4..0x4e237c).
 static const float kInv32767 = 1.0f / 32767.0f;  // 0x4e22b4
 static const float SIZE_SMALL = 0.02f;                 // 0x4e22b8
@@ -75,7 +73,7 @@ static const float E_hi2 = 4.0f;  // 0x4e2378
 CarParticles::CarParticles()
 {
     SetBaked(1);
-    ownBounds.flags |= 2; // SceneNode::boundsA.flags
+    ownBounds.flags |= 2;
 }
 
 // FUNCTION: RALLYTROPHY 0x47c4c0
@@ -117,68 +115,6 @@ void CarParticles::SetColor(const Vec3* rgb)
     color.a = 255;
 }
 
-// Compares two non-negative floats as integers (their bit patterns order the same way).
-inline bool FloatBelow(const float& a, const float& b)
-{
-    return *(const int*)&a < *(const int*)&b;
-}
-
-// a = b + a, b * a per component (the operand order the original compiled).
-// Only Update's position step still needs it (`position += velocity * dt` there swaps one add); the other sums are
-// Vec3::operator+=.
-// fakematch: 2026-12-25 (iteration 361, untagged until now): Vec3::operator+= with the operands swapped; with += 4 bytes of Update differ.
-inline void AddTo(Vec3& a, const Vec3& b)
-{
-    a.x = b.x + a.x;
-    a.y = b.y + a.y;
-    a.z = b.z + a.z;
-}
-
-
-// local point -> world: point * rotation (rows at matrix) + trans, a hand-written x87 block in the original
-// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
-#define TRANSFORM_POINT() \
-    __asm mov ecx, point \
-    __asm mov edx, matrix \
-    __asm mov eax, result \
-    __asm mov ebx, trans \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+16] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+20] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+24] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+32] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+36] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+40] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [ebx] \
-    __asm fxch st(1) \
-    __asm fadd dword ptr [ebx+4] \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [ebx+8] \
-    __asm fxch st(1) \
-    __asm fstp dword ptr [eax] \
-    __asm fstp dword ptr [eax+8] \
-    __asm fstp dword ptr [eax+4]
-
 // Body-relative vectors: right axis (0x20), forward axis (0x40), velocity (0x1cc).
 #define BODY_RIGHT (s_body->local.Row(0))
 #define BODY_FORWARD (s_body->local.Row(2))
@@ -187,93 +123,30 @@ inline void AddTo(Vec3& a, const Vec3& b)
 // VC6 loads const float objects from memory instead of folding them, which
 // the guarded function statics below (1 / (hi - lo)) rely on.
 // RAND_SCALE (1.0f / 32767.0f, 0x4e22b4) is kInv32767: one static serves both.
-// SPEED_SCALE_C (0x4e23a4) is a division by 35 in the three cores that read it.
-
-// Same block as X87XformT (include/x87_xform.h); kept only for SpawnCoreC, where the helper call schedules differently.
-// Transforms the vector in ECX-load order by the 3x3 rows at ptr EDX and adds the vector at EBX.
-// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
-#define BODY_TRANSFORM() \
-    __asm mov ecx, in \
-    __asm mov edx, mat \
-    __asm mov eax, out \
-    __asm mov ebx, trans \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+16] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+20] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+24] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+32] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+36] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+40] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [ebx] \
-    __asm fxch st(1) \
-    __asm fadd dword ptr [ebx+4] \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [ebx+8] \
-    __asm fxch st(1) \
-    __asm fstp dword ptr [eax] \
-    __asm fstp dword ptr [eax+8] \
-    __asm fstp dword ptr [eax+4]
+// kInv32767 (0x4e22b4) serves all random numbers of this file; the literal 0x4e23a4 is the division by 35 in three cores.
 
 
 
 // FUNCTION: RALLYTROPHY 0x47c5a0
-// Ages, moves and recycles the particles; keeps their bounding box.
+// Ages, moves and recycles the particles (dt in seconds); keeps their bounding box. The damping base is 1, so nothing is damped.
 void CarParticles::Update(float dt)
 {
     float damping = (float)pow(kDampingBase, dt);
     Particle* p = particles;
     particles = 0;
     if (p != 0) {
-        ownBounds.min.x = p->position.x;
-        ownBounds.min.y = p->position.y;
-        ownBounds.min.z = p->position.z;
-        ownBounds.max.x = p->position.x;
-        ownBounds.max.y = p->position.y;
-        ownBounds.max.z = p->position.z;
+        ownBounds.min = p->position;
+        ownBounds.max = p->position;
     } else {
         ownBounds.min.x = ownBounds.min.y = ownBounds.min.z = 0;
         ownBounds.max.x = ownBounds.max.y = ownBounds.max.z = 0;
     }
     while (p != 0) {
         Particle* next = p->next;
-        if (FloatBelow(p->age, p->lifetime)) {
+        if (*(int*)&p->age < *(int*)&p->lifetime) {
             p->age = dt + p->age;
-            AddTo(p->position, p->velocity * dt);
-            if (p->position.x > ownBounds.max.x) {
-                ownBounds.max.x = p->position.x;
-            } else if (p->position.x < ownBounds.min.x) {
-                ownBounds.min.x = p->position.x;
-            }
-            if (p->position.y > ownBounds.max.y) {
-                ownBounds.max.y = p->position.y;
-            } else if (p->position.y < ownBounds.min.y) {
-                ownBounds.min.y = p->position.y;
-            }
-            if (p->position.z > ownBounds.max.z) {
-                ownBounds.max.z = p->position.z;
-            } else if (p->position.z < ownBounds.min.z) {
-                ownBounds.min.z = p->position.z;
-            }
+            p->position += p->velocity * dt;
+            ownBounds.Extend(p->position);
             p->next = particles;
             particles = p;
             p->velocity *= damping;
@@ -288,7 +161,8 @@ void CarParticles::Update(float dt)
 }
 
 // FUNCTION: RALLYTROPHY 0x47c790
-// Emits particles of the given kind (4 and 5 emit nothing).
+// Emits particles of the given kind (4 and 5 emit nothing) from a wheel. a = the time in seconds by which a particle is set back on its
+// way, b = its age at the start.
 void CarParticles::Spawn(int type, float a, float b, Wheel* wheel, CarBody* body)
 {
     s_wheel = wheel;
@@ -328,7 +202,8 @@ void CarParticles::Spawn(int type, float a, float b, Wheel* wheel, CarBody* body
 }
 
 // FUNCTION: RALLYTROPHY 0x47c8a0
-// Draws every live particle as a camera-facing quad (4 vertices) through the renderer.
+// Draws every live particle as a camera-facing quad (4 vertices) through the renderer. The rotation is in 1/1024 turns;
+// EffectTables::sinCos holds the cosine in x and the sine in y. The picture is 1/32 of the texture wide, from row 9 on 1/16.
 void CarParticles::Render(RenderDevice* device, Camera* camera)
 {
     if (texture == 0 || particles == 0) {
@@ -409,8 +284,9 @@ void CarParticles::Render(RenderDevice* device, Camera* camera)
 }
 
 // FUNCTION: RALLYTROPHY 0x47cd60
-// Spawn core A: emits a particle with probability from the slips and speed.
-// One shared float t for slip/speed/lat fixes the stack homes; copy-constructing local from the car position
+// Spawn core A: emits a particle under the wheel with a probability of rate * chance / 256. chance is the sum of three ramps (slip along
+// and across the wheel, speed of the car), and 256 when one of them is at its end.
+// One shared float t for slip/speed/lat fixes the stack homes; copy-constructing local from the wheel position
 // (not three field stores) places the delayed push edi.
 Particle* CarParticles::SpawnCoreA(float rate)
 {
@@ -456,17 +332,12 @@ Particle* CarParticles::SpawnCoreA(float rate)
     float h = s_wheel->tireRadius;
     local.y -= h;
     local.x += 0.05f - (rand() & 0xff) * 0.000390625f;
-    // fakematch: 2026-12-25 (iteration 363, untagged until now): trans, mat, in and out are read once each, for the order of the asm operands; without them, as in SpawnCoreB, 4 bytes differ.
-    const float* trans = &s_body->position.x;
-    const float* mat = s_body->local.m;
-    const float* in = (const float*)&local;
-    float* out = (float*)&p->position;
-    X87XformT(out, in, mat, trans);
+    // fakematch: 2026-12-25 (iteration 363, untagged until now): the matrix through BODY_RIGHT; with s_body->local.m, as in SpawnCoreB, 4 bytes differ: the operand order of the
+    // `+= BODY_RIGHT * ..` below. The number of symbols does not decide it (13 shifts from 0 to 1024 more in front change nothing).
+    X87XformT(&p->position.x, &local.x, &BODY_RIGHT.x, &s_body->position.x);
     Vec3 v = BODY_VELOCITY * ((rand() * kInv32767) * 0.25f + 0.7f);
     v += s_body->PointVel(p->position);
-    p->velocity.x = v.x;
-    p->velocity.y = v.y;
-    p->velocity.z = v.z;
+    p->velocity = v;
     float r1 = rand() * kInv32767;
     float r2 = rand() * kInv32767;
     rand();
@@ -487,6 +358,8 @@ Particle* CarParticles::SpawnCoreA(float rate)
 }
 
 // FUNCTION: RALLYTROPHY 0x47d240
+// The kinds differ in the core, the size, the lifetime (s), the gravity (m/s2) and the row of pictures: frame = row * 16 + column.
+// `scale` and `age` are a and b of Spawn.
 void CarParticles::Kind0(float scale, float age)
 {
     Particle* p = SpawnCoreA(0.3f);
@@ -563,8 +436,8 @@ void CarParticles::Kind3(float scale, float age)
 }
 
 // FUNCTION: RALLYTROPHY 0x47d500
-// Spawn core B: like core A with an integer 0..256 chance and no rate argument.
-// `(float)fabs` puts `xor esi,esi` before the first compare; local is copy-constructed from the car position.
+// Spawn core B: like core A with an integer 0..256 chance; the rate argument is not used.
+// `(float)fabs` puts `xor esi,esi` before the first compare; local is copy-constructed from the wheel position.
 // History: analysis/history/car_particles.md
 Particle* CarParticles::SpawnCoreB(float rate)
 {
@@ -704,7 +577,8 @@ void CarParticles::Kind8(float scale, float age)
 }
 
 // FUNCTION: RALLYTROPHY 0x47dc10
-// Spawn core C. local is copy-constructed from the car position (places the delayed push edi); side is
+// Spawn core C: like core A, thrown higher with the speed of the car, and sideways only away from the car.
+// local is copy-constructed from the wheel position (places the delayed push edi); side is
 // accumulated (side = slipLat; side *= r2; side *= 0.15f), which loads slipLat before r2.
 Particle* CarParticles::SpawnCoreC(float rate)
 {
@@ -747,14 +621,9 @@ Particle* CarParticles::SpawnCoreC(float rate)
     Particle* p = g_particlePool.head;
     g_particlePool.head = p->next;
     Vec3 local = s_wheel->position;
-    float h = s_wheel->tireRadius;
-    local.y -= h;
+    local.y -= s_wheel->TireRadius();
     local.x += 0.05f - (rand() & 0xff) * 0.000390625f;
-    const float* trans = &s_body->position.x;
-    const float* mat = s_body->local.m;
-    const float* in = (const float*)&local;
-    float* out = (float*)&p->position;
-    BODY_TRANSFORM(); // the X87XformT helper builds 4 bytes off here; A and B use the helper
+    X87XformT(&p->position.x, &local.x, s_body->local.m, &s_body->position.x);
     Vec3 vv = BODY_VELOCITY * ((rand() * kInv32767) * 0.25f + 0.7f);
     vv += s_body->PointVel(p->position);
     p->velocity.x = vv.x;
@@ -812,7 +681,8 @@ void CarParticles::Kind9(float scale, float age)
 }
 
 // FUNCTION: RALLYTROPHY 0x47e240
-// Spawn core D. The body speed is accumulated in f itself from three named component locals (vz, vy, vx;
+// Spawn core D: like core C, but thrown less high.
+// The body speed is accumulated in f itself from three named component locals (vz, vy, vx;
 // f = vz*vz; f += vx*vx; f += vy*vy; then sqrt in place): this keeps x and y on the FPU stack across fsqrt as
 // the original does. The x/y jitter goes through a Vec3 jit local as in cores A, C and E.
 Particle* CarParticles::SpawnCoreD(float rate)
@@ -858,11 +728,7 @@ Particle* CarParticles::SpawnCoreD(float rate)
     Vec3 local = s_wheel->position;
     local.y -= s_wheel->TireRadius();
     local.x += 0.05f - (float)(rand() & 0xff) * 3.9062500582e-4f;
-    const Vec3* trans = &s_body->position;
-    const float* matrix = s_body->local.m;
-    const Vec3* point = &local;
-    Vec3* result = &p->position;
-    TRANSFORM_POINT();
+    X87XformT(&p->position.x, &local.x, s_body->local.m, &s_body->position.x);
     float r1 = (float)rand() * kInv32767;
     float r2 = (float)rand() * kInv32767;
     float r3 = (float)rand() * kInv32767;
@@ -895,7 +761,7 @@ Particle* CarParticles::SpawnCoreD(float rate)
             lat = s_wheel->LatSlipVelocity() * r3 * 0.15f;
         }
     }
-    p->velocity += s_body->Right() * lat;
+    p->velocity += s_body->local.Row(0) * lat;
     p->velocity.y = (fabsf(s_wheel->latSlipVelocity) * 0.05f + f * 1.5f) * r4 + p->velocity.y + 2.0f;
     float j1 = (float)((rand() & 0x3fff) - 0x1fff) * (1.0f / 20480.0f);
     float j2 = (float)((rand() & 0x3fff) - 0x1fff) * (1.0f / 20480.0f);
@@ -931,7 +797,7 @@ void CarParticles::Kind10(float scale, float age)
 
 
 // FUNCTION: RALLYTROPHY 0x47e8f0
-// Spawn core E (dust-like variant of D, no y damping and no second force term).
+// Spawn core E (splashes): like core D without the y damping and the second force term, but thrown as high as in core C and always outwards.
 // The x/y jitter goes through a Vec3 jit local as in cores A and C: that keeps the x jitter spilled across the
 // second rand() and gives the original's x operand order.
 Particle* CarParticles::SpawnCoreE(float rate)
@@ -977,11 +843,7 @@ Particle* CarParticles::SpawnCoreE(float rate)
     Vec3 local = s_wheel->position;
     local.y -= s_wheel->TireRadius();
     local.x += 0.05f - (float)(rand() & 0xff) * 3.9062500582e-4f;
-    const Vec3* trans = &s_body->position;
-    const float* matrix = s_body->local.m;
-    const Vec3* point = &local;
-    Vec3* result = &p->position;
-    TRANSFORM_POINT();
+    X87XformT(&p->position.x, &local.x, s_body->local.m, &s_body->position.x);
     Vec3 vel0 = s_body->vel * ((float)rand() * kInv32767 * 0.25f + 0.7f);
     vel0 += s_body->PointVel(p->position);
     p->velocity.x = vel0.x;
@@ -1009,7 +871,7 @@ Particle* CarParticles::SpawnCoreE(float rate)
         }
         lat = f + lat;
     }
-    p->velocity += s_body->Right() * lat;
+    p->velocity += s_body->local.Row(0) * lat;
     p->velocity.y = (fabsf(s_wheel->latSlipVelocity) * 0.2f + f * 4.0f) * r4 + p->velocity.y + 3.0f;
     float j1 = (float)((rand() & 0x3fff) - 0x1fff) * (1.0f / 32768.0f);
     float j2 = (float)((rand() & 0x3fff) - 0x1fff) * (1.0f / 32768.0f);

@@ -1,6 +1,6 @@
 // The WinMain module (0x4a19f0..0x4a49b0, ctype pair 0x4a4a80). The static initialisers at 0x4a1760..0x4a19b0 are in
 // winmain_preinit.cpp, the unit at 0x4a4ae0 in winmain_init.c.
-// The symbol count before the setup dialog FUN_004a2440 has mattered for its bytes (NOTES-log.md "declared in rallytrophy.h"):
+// The symbol count before the setup dialog SetupDlgProc has mattered for its bytes (NOTES-log.md "declared in rallytrophy.h"):
 // the globals stay `extern` in rallytrophy.h.
 #define _WIN32_DCOM // CoInitializeEx (before the first <windows.h>, as in rallytrophy.h)
 #include "race.h"
@@ -20,8 +20,9 @@
 #include "game.h"
 #include "bink_video.h"
 #include "fpu_control.h"
+#include "debug_log.h"
 
-struct AdapterEntry { // 0x14 bytes; array at DAT_0056b968
+struct AdapterEntry { // 0x14 bytes; array at g_adapterEntries
     RenderDevice* adapter; // 0x0
     DisplayMode* mode;       // 0x4: selected mode
     int modeIndex;           // 0x8
@@ -29,7 +30,7 @@ struct AdapterEntry { // 0x14 bytes; array at DAT_0056b968
     int antialias;           // 0x10: Settings::antialias
 };
 
-// Game settings, saved as a 0x98-byte file (see FUN_004a4440 / FUN_004a45c0).
+// Game settings, saved as a 0x98-byte file (see LoadSettingsFile / SaveSettingsFile).
 struct Settings {
     DWORD magic;       // 0x00: SETTINGS_MAGIC
     GUID adapter;      // 0x04: selected adapter
@@ -44,13 +45,13 @@ struct Settings {
     // The control 0x3fa is not in the setup dialog (neither 1.00 nor 1.01), so OK always stores 0.
     char removedCheckBox; // 0x7d
     // Both callers of SaveSettingsFile pass 1; nothing in this program reads it.
-    char unk7e;        // 0x7e: set by FUN_004a45c0
+    char unk7e;        // 0x7e: set by SaveSettingsFile
     int language;      // 0x80: index into the language list
     int textureQuality; // 0x84: 0 = 16 bits, 1 = 32 bits, 2 = compressed (render state 6)
     int textureFilter;  // 0x88: 0 nearest, 1 linear, 2 anisotropic (render state 7)
     int mipFilter;      // 0x8c: 0 none, 1 nearest, 2 linear (render state 8)
-    int sampleRate;     // 0x90: index into DAT_005015b0 (11/22/44 kHz)
-    int voices;         // 0x94: index into DAT_00501590 (8..64 voices)
+    int sampleRate;     // 0x90: index into g_sampleRates (11/22/44 kHz)
+    int voices;         // 0x94: index into g_voiceCounts (8..64 voices)
 };
 
 struct Progress {
@@ -191,18 +192,25 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR commandLine
             g_race.relayRace = 1;
         }
     }
+    DEBUG_LOG("load icon");
     g_appIcon = LoadIconA(instance, MAKEINTRESOURCE(0x66));
+    DEBUG_LOG("munge");
     SaveFpuControlWord();
+    DEBUG_LOG("ok");
 
     try {
         try {
             remove("data/highscores/sessionscores.hs");
+            DEBUG_LOG("init translator");
             LoadLanguageList();
+            DEBUG_LOG("load settings");
             LoadSettingsFile("data/device.cfg");
+            DEBUG_LOG("load options");
             LoadProgressFile("data/options.cfg");
             if (!g_setupOnly && !(g_productKeyBlob[0] & 1) && !PromptProductKey(instance)) {
                 return -1;
             }
+            DEBUG_LOG("config");
             int result = RunSetup(instance);
             if (g_setupOnly) {
                 if (result == 1) {
@@ -212,6 +220,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR commandLine
                 MessageBoxA(NULL, "No suitable 3d-devices found", "ERROR", MB_ICONHAND);
             } else if (result == 1 && g_renderPluginLoader->SelectDevice(g_adapterEntries[g_selectedAdapter].adapter) && OpenWindowAndCreateSubsystems(instance)) {
                 if (g_progressInvalid) {
+                    DEBUG_LOG("set default options");
                     AutoDetectDetail();
                 }
                 SaveSettingsFile("data/device.cfg", 1);
@@ -271,6 +280,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR commandLine
         MessageBoxA(NULL, e.what(), "ERROR", MB_ICONHAND);
     }
     ShutdownSubsystems();
+    DEBUG_LOG("game exit ok!\n");
     CoUninitialize();
     if (g_commandLine) {
         delete g_commandLine;
@@ -330,7 +340,7 @@ int RunSetup(HINSTANCE instance)
 // Returns whether the saved device, adapter and display mode (including refresh
 // rate and anti-aliasing) are still available, selecting them if so.
 // FUNCTION: RALLYTROPHY 0x4a2270
-// Three scans one after the other, each with its own flag, as in the setup dialog FUN_004a2440 below: the adapter scan stores
+// Three scans one after the other, each with its own flag, as in SetupDlgProc below: the adapter scan stores
 // g_selectedAdapter, sets its flag and leaves the loop; the mode scan reads it back. The device scan is the dialog's
 // (`devices[i]`, no iterator).
 // History: analysis/history/winmain.md
@@ -385,7 +395,7 @@ int SelectSavedDevice(void)
 }
 
 // The controls of the setup dialog, named after what SetupDlgProc does with them (the names are ours).
-// 0x3eb and 0x3fa are check boxes of unknown meaning, 0x3fe to 0x40b the labels of the advanced options.
+// 0x3fa is the check box that is no longer in the dialog (Settings::removedCheckBox), 0x3fe to 0x40b are the labels of the advanced options.
 enum SetupControl {
     IDC_ADAPTER            = 0x3e8, // display adapter list
     IDC_DISPLAY_MODE       = 0x3e9, // width x height x depth list
@@ -797,6 +807,7 @@ bool OpenWindowAndCreateSubsystems(HINSTANCE instance)
     LoadLanguageTexts(g_settings.language);
     g_controllerInput = new ControllerInput(g_gameWindow, 1);
     g_netSession = new NetSession();
+    DEBUG_LOG("Creating connection");
     g_netSession->EmptyStub();
     return true;
 }
@@ -815,7 +826,6 @@ void LoadShaderFile(const char* name, int slot)
 
 // Shuts down the game's subsystems and frees loaded files.
 // FUNCTION: RALLYTROPHY 0x4a3a00
-// original: FUN_004a3a00
 // The tested pointer stays in ecx as the destructor's `this`; operator delete gets a local copy taken inside the if.
 // History: analysis/history/winmain_cleanup.md
 void ShutdownSubsystems(void)
@@ -837,10 +847,12 @@ void ShutdownSubsystems(void)
         delete g_controllerInput;
     }
     g_controllerInput = 0;
+    DEBUG_LOG("input closed");
     if (g_soundSystem) {
         delete g_soundSystem;
     }
     g_soundSystem = 0;
+    DEBUG_LOG("audio closed");
     if (g_renderDevice) {
         g_renderDevice->Release();
         g_renderDevice = 0;
@@ -857,6 +869,7 @@ void ShutdownSubsystems(void)
         delete g_netSession;
     }
     g_netSession = 0;
+    DEBUG_LOG("net closed");
     FreeLanguageTexts();
     FreeArchiveCaches();
     GetFpuControlWord();
@@ -944,7 +957,7 @@ void RunGameFlow(const char* commandLine)
 }
 
 // FUNCTION: RALLYTROPHY 0x4a3e40
-// Plays the JoWooD logo video (same loop as FUN_004a3b10, plus unused cycle counts).
+// Plays the JoWooD logo video (same loop as PlayBugbearLogo, plus the drawing time for the log).
 void PlayJoWooDLogo(void)
 {
     BinkVideo* video = new BinkVideo("data/video/jowood.bik", g_renderDevice, 1);
@@ -966,15 +979,17 @@ void PlayJoWooDLogo(void)
         case -1:
             done = 1;
             break;
-        case 1:
-            Timer::GetCycles();
+        case 1: {
+            int start = (int)Timer::GetCycles();
             if (g_renderDevice->m_active && g_renderDevice->BeginScene()) {
                 video->Render(g_renderDevice);
                 g_renderDevice->EndScene();
                 g_renderDevice->Present();
             }
-            Timer::GetCycles();
+            int time = (int)Timer::GetCycles() - start;
+            DEBUG_LOG("update dt: %i", time);
             break;
+        }
         default:
             LimitFrameRate(500);
             break;
@@ -989,7 +1004,7 @@ void PlayJoWooDLogo(void)
 }
 
 // FUNCTION: RALLYTROPHY 0x4a3fe0
-// Plays the intro video (same loop as FUN_004a3b10).
+// Plays the intro video (same loop as PlayBugbearLogo).
 void PlayIntroVideo(void)
 {
     BinkVideo* video = new BinkVideo("data/video/intro.bik", g_renderDevice, 1);
@@ -1125,6 +1140,7 @@ void LoadSettingsFile(const char* name)
             file.Read(&g_settings, sizeof(Settings));
             if (g_settings.magic == SETTINGS_MAGIC) {
                 valid = true;
+                DEBUG_LOG("lang: %i", g_settings.language);
             }
         }
     }

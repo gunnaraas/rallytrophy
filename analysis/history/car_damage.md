@@ -93,3 +93,95 @@ Moved unchanged from the comment above the function.
 // No gain (58 insdiff lines in vscan, as before): a body-centre accessor (both reads), a SceneBounds accessor or reference, Push() reading r->
 // directly, Records(this) + i2, a ContactCount() getter, p.y stored first. PartMesh(body, 0) through the local is far worse.
 ```
+
+2026-12-28 (iteration 364): ProcessContacts 0x459910: one loop counter replaces i1 .. i9. RebuildLights: the indexed form of Car::AttachLights replaces the stepped pointers, the volatile stores and the body reference. The replaced lines:
+
+```cpp
+    int i1, i2, i3, i4, i5, i6, i7, i8, i9;
+    for (i1 = 0; i1 < contactCount; i1++) {
+        DamageContact* r = &contacts[i1];
+        contacts[i1].amount = k;
+        contacts[i1].innerRadius = k * 0.2f;
+        contacts[i1].outerRadius = k * 0.7f + 0.1f;
+    for (i2 = 0; i2 < contactCount; i2++) {
+        DamageContact* r = &contacts[i2];
+        for (i3 = 0; i3 < contactCount; i3++) {
+            DamageContact* r = &contacts[i3];
+        for (i4 = 0; i4 < contactCount; i4++) {
+            DamageContact* r = &contacts[i4];
+            for (i5 = 0; i5 < contactCount; i5++) {
+                DamageContact* r = &contacts[i5];
+            for (i6 = 0; i6 < contactCount; i6++) {
+                DamageContact* r = &contacts[i6];
+        for (i7 = 0; i7 < contactCount; i7++) {
+            DamageContact* r = &contacts[i7];
+        for (i8 = 0; i8 < contactCount; i8++) {
+            DamageContact* r = &contacts[i8];
+    for (i9 = 0; i9 < contactCount; i9++) {
+        float s = contacts[i9].strength;
+            float px = s * contacts[i9].dir.x;
+            float py = s * contacts[i9].dir.y;
+            float pz = s * contacts[i9].dir.z;
+            if (s * contacts[i9].dir.z < -15.0f) {
+            if (s * contacts[i9].dir.z > 15.0f) {
+// Volatile byte stores preserve the target's ordering before each target-pointer load.
+    int i;
+    MeshNode* mesh = body->meshes.At(0);
+    // The original re-reads Car::body for every AttachTo call; VC6 keeps a plain member in a register across the
+    // calls, so it is read through a reference.
+    CarBody* const& attachBody = body;
+    // fakematch: 2026-12-25 (iteration 359, untagged until now): the volatile stores of `broken` below; with plain stores 24 of 421 bytes differ.
+    ModelObject** g = &glow[5];
+    LightRec* l = lightFrontLeft;
+    for (i = 0; i < 3; i++) {
+        if (l->light) {
+            l->light->AttachTo(attachBody);
+            l->damage = mesh->Find(l->light->position);
+            *(volatile BYTE*)&l->broken = 0;
+            Texture** t = l->target;
+            if (t) {
+                *t = l->intact;
+            }
+        }
+        if (l[3].light) {
+            l[3].light->AttachTo(attachBody);
+            l[3].damage = mesh->Find(l[3].light->position);
+            *(volatile BYTE*)&l[3].broken = 0;
+            Texture** t3 = l[3].target;
+            if (t3) {
+                *t3 = l[3].intact;
+            }
+        }
+        if (g[-3]) {
+            g[-3]->AttachTo(attachBody);
+        }
+        if (g[0]) {
+            g[0]->AttachTo(attachBody);
+        }
+        g++;
+        l++;
+    }
+    l = lightBrake;
+    for (i = 0; i < 2; i++) {
+        if (l->light) {
+            l->light->AttachTo(attachBody);
+            l->damage = mesh->Find(l->light->position);
+            *(volatile BYTE*)&l->broken = 0;
+            Texture** t = l->target;
+            if (t) {
+                *t = l->intact;
+            }
+        }
+        if (l[-2].light) {
+            l[-2].light->AttachTo(attachBody);
+            l[-2].damage = mesh->Find(l[-2].light->position);
+            l[-2].broken = 0;
+        }
+        if (l[2].light) {
+            l[2].light->AttachTo(attachBody);
+            l[2].damage = mesh->Find(l[2].light->position);
+            l[2].broken = 0;
+        l++;
+        glow[0]->AttachTo(attachBody);
+        glow[1]->AttachTo(attachBody);
+```

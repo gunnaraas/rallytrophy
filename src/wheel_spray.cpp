@@ -1,18 +1,20 @@
 // Car wheel spray effect WheelSpray (0x477370-0x47801f, vtable 0x4e20bc),
 // embedded in a Car at +0x2100. Map: analysis/range-4741a0.md section 2.7.
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "car_particles.h"
 #include "wheel.h"           // Wheel (the spawners' s_wheel)
 #include "wheel_spray.h"
 #include <math.h>
 #include <stdlib.h>
+#include "x87_xform.h"
+#include "float_bits.h"
 
 // Statics set by Spawn and read by the spawn core.
 static Wheel* s_wheel;   // 0x561b64
 static CarBody* s_body; // 0x561b60
 
+#include "view_depth.h"
 #include "effect_tables.h"           // EffectTables
 
 static const float kAtlasStep = 0.125f;  // 0x4e2094
@@ -72,29 +74,12 @@ void WheelSpray::Update(float dt)
     }
     while (p != 0) {
         Particle* next = p->next;
-        if (*(int*)&p->age < *(int*)&p->lifetime) {
-            Vec3* vel = &p->velocity;
-            p->position += *vel * dt;
-            if (p->position.x > ownBounds.max.x) {
-                ownBounds.max.x = p->position.x;
-            } else if (p->position.x < ownBounds.min.x) {
-                ownBounds.min.x = p->position.x;
-            }
-            if (p->position.y > ownBounds.max.y) {
-                ownBounds.max.y = p->position.y;
-            } else if (p->position.y < ownBounds.min.y) {
-                ownBounds.min.y = p->position.y;
-            }
-            if (p->position.z > ownBounds.max.z) {
-                ownBounds.max.z = p->position.z;
-            } else if (p->position.z < ownBounds.min.z) {
-                ownBounds.min.z = p->position.z;
-            }
-            vel->x = damp * vel->x;
-            vel->y = damp * vel->y;
-            vel->z = damp * vel->z;
-            p->rotation = dt * p->spin + p->rotation;
-            p->size = dt * p->gravity + p->size;
+        if (FloatBelow(p->age, p->lifetime)) {
+            p->position += p->velocity * dt;
+            ownBounds.Extend(p->position);
+            p->velocity *= damp;
+            p->rotation += p->spin * dt;
+            p->size += p->gravity * dt;
             float ratio = p->age / p->lifetime;
             float alpha;
             if (ratio < kFadeAt) {
@@ -103,7 +88,7 @@ void WheelSpray::Update(float dt)
                 alpha = (1.0f - ratio) * p->alphaScale * s_fadeOut;
             }
             ((BYTE*)&p->color)[3] = (BYTE)FloatToInt(alpha * 255.0f);
-            p->age = dt + p->age;
+            p->age += dt;
             p->next = particles;
             particles = p;
         } else {
@@ -115,7 +100,6 @@ void WheelSpray::Update(float dt)
 }
 
 // FUNCTION: RALLYTROPHY 0x477690
-// Atlas sums are double locals (stored back as float): the x87 add then schedules the depth argument load after it, as the original does (float locals put the load one slot early).
 // Draws every visible live particle as a rotated camera-facing quad.
 void WheelSpray::Render(RenderDevice* device, Camera* camera)
 {
@@ -124,18 +108,10 @@ void WheelSpray::Render(RenderDevice* device, Camera* camera)
     }
     SceneVertex v[4];
     Vec3* right = &camera->Right();
-    v[0].normal.x = 0;
-    v[0].normal.y = 0;
-    v[0].normal.z = 0;
-    v[1].normal.x = 0;
-    v[1].normal.y = 0;
-    v[1].normal.z = 0;
-    v[2].normal.x = 0;
-    v[2].normal.y = 0;
-    v[2].normal.z = 0;
-    v[3].normal.x = 0;
-    v[3].normal.y = 0;
-    v[3].normal.z = 0;
+    v[0].normal.Set(0, 0, 0);
+    v[1].normal.Set(0, 0, 0);
+    v[2].normal.Set(0, 0, 0);
+    v[3].normal.Set(0, 0, 0);
     v[0].u2 = v[0].v2 = 0;
     v[1].u2 = v[1].v2 = 0;
     v[2].u2 = v[2].v2 = 0;
@@ -147,9 +123,7 @@ void WheelSpray::Render(RenderDevice* device, Camera* camera)
     int nearZ = *(int*)&camera->nearPlane;
     int farZ = *(int*)&camera->farPlane;
     for (Particle* p = particles; p; p = p->next) {
-        float depth = p->position.y * m[6] + p->position.z * m[10];
-        depth += p->position.x * m[2];
-        depth += m[14];
+        float depth = ViewDepth(m, p->position);
         if (*(int*)&depth > nearZ && *(int*)&depth < farZ) {
             Vec3 a, b;
             int idx = FloatToInt(p->rotation) & 0x3ff;
@@ -158,21 +132,17 @@ void WheelSpray::Render(RenderDevice* device, Camera* camera)
             b = *right * -(p->size * EffectTables::sinCos[idx].y);
             b += *up * (p->size * EffectTables::sinCos[idx].x);
             Vec3 c, d;
-            c.x = a.x + b.x;
-            c.y = a.y + b.y;
-            c.z = a.z + b.z;
-            d.x = a.x - b.x;
-            d.y = a.y - b.y;
-            d.z = a.z - b.z;
+            c = a;
+            c += b;
+            d = a;
+            d -= b;
             v[0].position = p->position;
             v[0].position -= d;
             v[1].position = p->position;
             v[1].position += c;
             v[2].position = p->position;
             v[2].position += d;
-            v[3].position.x = p->position.x;
-            v[3].position.y = p->position.y;
-            v[3].position.z = p->position.z;
+            v[3].position = p->position;
             v[3].position -= c;
             v[0].color = p->color;
             v[1].color = p->color;
@@ -182,19 +152,15 @@ void WheelSpray::Render(RenderDevice* device, Camera* camera)
             int row = p->frame >> 4;
             v[0].u = v[3].u = EffectTables::uv2x2b[col].x + EffectTables::uv4x4a[row].x;
             v[0].v = v[1].v = EffectTables::uv2x2b[col].y + EffectTables::uv4x4a[row].y;
-            // fakematch: 2026-12-25 (iteration 361, untagged until now): a double only for the bytes; as a float, like atlasV, 8 bytes differ.
-            double atlasU = kAtlasStep;
-            atlasU += v[3].u;
-            v[1].u = v[2].u = (float)atlasU;
-            float atlasV = kAtlasStep;
-            atlasV += v[1].v;
-            v[2].v = v[3].v = atlasV;
+            v[1].u = v[2].u = v[3].u + kAtlasStep;
+            v[2].v = v[3].v = v[1].v + kAtlasStep;
             device->DrawQuad(v, texture, depth);
         }
     }
 }
 
 // FUNCTION: RALLYTROPHY 0x477b60
+// scale is the time (s) by which the new particle is moved back along its velocity, age its age at birth.
 // Emits spray for kind 0 only.
 void WheelSpray::Spawn(int type, float scale, float age, Wheel* wheel, CarBody* body)
 {
@@ -211,50 +177,6 @@ static const float kMax = 1.0f;                        // 0x4e20a0
 static const float kLongLo = 10.0f, kLongHi = 40.0f;   // 0x4e20a4, 0x4e20a8
 static const float kSpeedLo = 12.0f, kSpeedHi = 40.0f; // 0x4e20ac, 0x4e20b0
 static const float kLatLo = 10.0f, kLatHi = 40.0f;     // 0x4e20b4, 0x4e20b8
-
-// local point -> world: point * rotation (rows at matrix) + trans, a hand-written x87 block in the original
-// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
-#define TRANSFORM_POINT() \
-    __asm mov ecx, point \
-    __asm mov edx, matrix \
-    __asm mov eax, result \
-    __asm mov ebx, trans \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+16] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+20] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+24] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+32] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+36] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+40] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [ebx] \
-    __asm fxch st(1) \
-    __asm fadd dword ptr [ebx+4] \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [ebx+8] \
-    __asm fxch st(1) \
-    __asm fstp dword ptr [eax] \
-    __asm fstp dword ptr [eax+8] \
-    __asm fstp dword ptr [eax+4]
 
 // FUNCTION: RALLYTROPHY 0x477b90
 // Emits one particle with a probability from the body speed and the two slips.
@@ -304,11 +226,7 @@ void WheelSpray::SpawnCore(float scale, float age)
             Particle* p = g_particlePool.head;
             g_particlePool.head = p->next;
             Vec3 world;
-            const Vec3* trans = &s_body->position;
-            const float* matrix = s_body->local.m;
-            const Vec3* point = &s_wheel->position;
-            Vec3* result = &world;
-            TRANSFORM_POINT();
+            X87XformT(&world.x, &s_wheel->position.x, s_body->local.m, &s_body->position.x);
             Vec3 vel = s_body->vel * 0.75f;
             vel.y = 0.15f;
             vel.x += (float)((rand() & 0xff) - 0x80) * a * 0.00859375f;

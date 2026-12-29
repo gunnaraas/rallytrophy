@@ -12871,3 +12871,28 @@ combinations for PrintWide, Cast, TraceNodeSweep, WindowRain, CarRain, ShadowUpd
 - The `#if 0` blocks are gone from src and include: 923 blocks, 8,502 lines of replaced text. The last commit that has them is d9bfddc1. Comments that only pointed at such a block ("Old lines:") are shortened. No live code line changed.
 - analysis/leads keeps only the leads of Stage::InitEnvironment; see its README for the removed ones. The mentions of a separate port are gone.
 - The dated work notes in src and include are gone or are now short comments about the code as it is: about 5,770 lines fewer. The last commit that has them is 6e9653da. Kept with their dates: `fakematch:`, `asm-kept:`, open leads, and the attempts on Stage::InitEnvironment. Found on the way: in car.h the comments of aeroDragLoc and downForceCenter were swapped.
+
+## Iteration 364 (2026-12-28): Stage::InitEnvironment, the webs of the lead counted
+
+Measured in the real function on the lead of iteration 348, with the trace. That the list of free webs is complete is partly inference.
+
+**Web count of the lead, item by item**. Priority of the constant 2: `18*1 + 12*2 + 13*7 - 64 = 69` (three blocks with
+uses, 23 blocks it only passes). Priority of the new Sky: `4 + 56 + 14 - 8 = 66`; a tie is enough, Sky wins it.
+
+- A web of these blocks is one of four things: a value the instructions show (register, constant, literal address, loaded pointer), a
+  *named* variable or parameter that takes the result of a call, a value with two definitions, a shared expression. Same instructions
+  leave only the second and the `&texCache` pieces free.
+- The one free call result in the passed blocks is `carEnvTex = texCache.Load(..)` through a local or setter: 2 = 68. The same for the
+  skid texture gives +1, for the first particle texture +2. No free call result lies in the two Sky blocks (`rings` is counted already).
+- The state constants (2, 3, 6, 10) are stored as bytes, so their webs may only use eax, ecx, edx, ebx (web flag 0x80, 0x1072166a, 0x10733230).
+  They find none in the flare block and break into single uses there, which are folded: no constant web can be gained.
+- No construct leaves a block border: `do while (0)`, `if (0)`, labels, `switch (0)`, one-trip loops, inline functions with a condition or
+  loop on a constant argument, `if (x) { }` on a real value. All are gone before the colouring (84 blocks each time).
+- The order of `surfaceId`: 168 orders of one glow sprite (both alike; srcBlend, destBlend, materialSources, flags, fogColorMode fixed) x 8 mixes
+  of texture locals: 6 bytes at best. With the patched priority 13 orders are exact: all have `surfaceId` behind materialSources and the ambient
+  colour before flags. So "directly behind materialSources" is not proved, only "behind it"; the order of Car::LoadTextures (flags before
+  ambient) leaves 9 bytes.
+- One variable used again for several results (texture, file name, sprite, sky, rings set to 0 first), other spellings of the texture cache's
+  address, and the weather or glow part as an inline member of Stage: the same code, 2 = 69 (68 with carEnvTex in a local). The flare, skid
+  and particle parts as inline members do not give the original's calls at any caller size from 1500 to 2800 nodes.
+- So the free webs reach 68 against 66. The lead needs something other than a renamed value; no source form is known.

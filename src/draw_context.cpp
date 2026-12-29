@@ -55,6 +55,8 @@ static ViewFrustum s_cullFrustum;   // 0x57bc88
 // SYMBOL: _$E25
 
 // FUNCTION: RALLYTROPHY 0x4b7c80
+// Walks the trees below `roots` and sorts the visible nodes into solids (baked meshes, tested with their boxes), normals (all others, tested with
+// their spheres) and lights (up to 25 m outside the frustum). A visible node gets the stamp of this pass.
 // The three lists are reset through the inline Array::Clear() (hand-written stores mis-schedule the Init push).
 // `SceneNode** sp = 0; if (node) sp = stack;` gives the loop-top lea/store order.
 // History: analysis/history/draw_context.md
@@ -138,6 +140,8 @@ void DrawContext::CullViews(RenderDevice* device, Camera*)
 }
 
 // FUNCTION: RALLYTROPHY 0x4b8160
+// Sets fog, ambient light and lamps, lets all nodes in the lists draw or queue their meshes, then draws the queue (its drawLast list waits
+// for FlushDrawLast).
 void DrawContext::DrawViews(RenderDevice* device, Camera* view)
 {
     g_drawQueue.Clear();
@@ -178,6 +182,7 @@ void DrawContext::UpdateWorldTransforms(Camera* view)  // 0x4
 }
 
 // FUNCTION: RALLYTROPHY 0x4b8340
+// Marks the nodes in the lists as visible in the current pass once more.
 void DrawContext::StampVisible()
 {
     int stamp = g_drawStamp;

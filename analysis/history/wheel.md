@@ -130,3 +130,20 @@ Moved from the source on 2026-12-25 (iteration 361); remaining replaced lines (h
     v.z = z;
     v.y = y;
 ```
+
+2026-12-28 (iteration 364): 0x46c790 and the reset: Vec3::SetZero replaces ClearVector. UpdateForces keeps LengthSq (SquaredLength: 2127 bytes) and Combine (accessors: 16 bytes). The replaced lines:
+
+```cpp
+// fakematch: 2026-12-25 (iteration 361, untagged until now): the helper is ours and used once, for the order z, y, x; `tireForce = Vec3(0, 0, 0)` gives 2 differing bytes.
+static inline void ClearVector(Vec3& v)
+{
+    v.z = 0;
+    v.y = 0;
+    v.x = 0;
+}
+// tireForce is cleared by ClearVector (z, y, x).
+    ClearVector(tireForce);
+static inline void SetZero(Vec3& v) { v.x = v.y = v.z = 0; }
+    SetZero(tireForce);
+    SetZero(dragForce);
+```

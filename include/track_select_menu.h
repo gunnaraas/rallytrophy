@@ -43,7 +43,7 @@ public:
     int GetRallyCount();               // 0x443580
     int GetStageCount(int rally);      // 0x443620
     int GetArcadeStageCount(int rally); // 0x4436b0
-    // The "per-stage records" at Game+0x3680 (stride 0x5e8, index from 1) are this field of rally[n - 1].
+    // Accessors of rally[n - 1] (n from 1).
     int GetFirstArcadeStage(int n) { return rally[n - 1].firstArcade; }
     int GetNumExpert(int n) { return rally[n - 1].numExpert; }
     int GetNumArcade(int n) { return rally[n - 1].numArcade; }
@@ -52,6 +52,9 @@ public:
     std::string& GetRecordSpeed(int n, int m) { return rally[n - 1].recordSpeed[m - 1]; }
     std::string& GetRecordTopSpeed(int n, int m) { return rally[n - 1].recordTopSpeed[m - 1]; }
     int GetRecordCarModel(int n, int m) { return rally[n - 1].recordCarModel[m - 1]; }
+    // The chosen rally and stage (from 0), read by Game after Open; the counterpart of CarSelectMenu::SelectedCar.
+    int SelectedRally() { return curRally; }
+    int SelectedStage() { return curStage; }
     int Open(Game* game, int mode); // 0x443700
     int Run();                         // 0x443790
     void DrawDetails();                // 0x444c40
@@ -62,8 +65,8 @@ public:
 
     std::string title;                 // 0x20: text 0x101 "Select Track"
     MenuPoint unk30;                      // 0x30
-    MenuPoint textScale;                  // 0x38: screen width / 1024 * 32, height / 768 * 16
-    int selection;                      // 0x40: -1 after Setup (guess: highlighted item)
+    MenuPoint textScale;                  // 0x38: position of the title: screen width / 1024 * 32, height / 768 * 16
+    int selection;                      // 0x40: -1 after Setup, never read
     std::string continueText;                 // 0x44: text 0x17 "Continue"
     std::string backText;                 // 0x54: text 0x18 "Back"
     std::string countryText;                 // 0x64: text 0x19 "Country"
@@ -73,10 +76,10 @@ public:
     RallyInfo rally[5];                // 0x148
     int curRally;                      // 0x1ed0
     int curStage;                      // 0x1ed4
-    int lastStageArcade;               // 0x1ed8
-    int lastStage;                     // 0x1edc
+    int lastStageArcade;               // 0x1ed8: last arcade stage chosen, counted from firstArcade
+    int lastStage;                     // 0x1edc: last rally stage chosen
     int mode;                          // 0x1ee0: 0 = rally stages, else special/arcade stages
-    int rallyCount;                    // 0x1ee4: constant 3
+    int rallyCount;                    // 0x1ee4: game.ini NumberOfTracks (the constructor sets 3)
     int availableRallies;              // 0x1ee8
     int animStartTick;                 // 0x1eec
     int slideTick;                     // 0x1ef0

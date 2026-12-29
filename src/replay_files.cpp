@@ -6,10 +6,7 @@
 #include <stddef.h>
 #include "rallytrophy.h"
 #include "car_snapshot.h"
-#include "load_progress_includes.h"
 #include "replay_files.h"
-#include "recorder_includes.h"
-#include "stage_zone_lookup.h"
 #include "car.h"          // the Car (recorder 0x1bed0, snapshot[2] 0x1c874)
 
 void* __cdecl operator new(unsigned int bytes);
@@ -19,7 +16,6 @@ void* __cdecl operator new(unsigned int bytes);
 ReplayFiles::ReplayFiles() {}
 ReplayFiles::~ReplayFiles() {}
 
-// Opaque types for the replay loader (savegame/replay<n>.dat).
 // The two helpers are free functions (File gains no member for them: header-count effect).
 static inline void ReadInt(File* f, int& v) { f->Read(&v, 4); }
 static inline void ReadArray(File* f, float*& dst, int n)  // allocate n floats and read them
@@ -140,8 +136,9 @@ bool ReplayFiles::SaveReplay(int index, const char* label)
     return Write(s.c_str(), label);
 }
 
-// Exact once the rally and stage are read through accessors (two more inline call sites in the budget).
 // FUNCTION: RALLYTROPHY 0x4042c0
+// Saves the replay as savegame/champ<rally>_<stage>.dat with the label "autosave".
+// The rally and stage are read through accessors (two more inline call sites in the budget).
 bool ReplayFiles::SaveChamp(void)
 {
     NetRace* race = g_race.netRace;
@@ -160,6 +157,7 @@ bool ReplayFiles::SaveChamp(void)
 }
 
 // FUNCTION: RALLYTROPHY 0x404590
+// Writes the header, the local player, the other players (only in network and arcade races) and the state of the stage.
 // History: analysis/history/unk_403270.md
 bool ReplayFiles::Write(const char* filename, const char* label)
 {
@@ -207,17 +205,18 @@ bool ReplayFiles::Write(const char* filename, const char* label)
 }
 
 // FUNCTION: RALLYTROPHY 0x4047c0
+// Writes the block of one player, then snapshot 0 of his car and the recorded drive.
 void ReplayFiles::WriteState(Player* p, File* f)
 {
     // The 0x1d4-byte per-player block, in the order the original fills it.
     struct {
         int size;
         char name[0x20];
-        int a, b, c;                   // player +0x20, +0x24, +0x2c
-        float d;                       // player +0x1a20
-        int block[0x5a];               // player +0x1888
-        int tail[10];                  // player +0x1a28
-        int e, g, h, i;                // player +0x1a50, +0x1a58, +0x1a14, +0x1a6c
+        int a, b, c;                   // nationality, automaticGears, carModel
+        float d;                       // maxSpeed
+        int block[0x5a];               // splitTimes[1..90]
+        int tail[10];                  // results
+        int e, g, h, i;                // resultCount, stagePlace, timeDifference, startSlot
     } rec;
     strcpy(rec.name, p->name);
     rec.a = p->nationality;
@@ -248,6 +247,7 @@ void ReplayFiles::WriteState(Player* p, File* f)
 }
 
 // FUNCTION: RALLYTROPHY 0x404930
+// Reads only the header of a replay file; returns record->empty.
 // SYMBOL: ?Load@ReplayFiles@@QAEDHPAUReplayRecord@@@Z
 char ReplayFiles::Load(int index, ReplayRecord* record)
 {
@@ -271,7 +271,6 @@ char ReplayFiles::Load(int index, ReplayRecord* record)
 }
 
 
-// original: FUN_00404ba0
 // FUNCTION: RALLYTROPHY 0x404ba0
 // SYMBOL: ?assign@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@PBDI@Z
 

@@ -12,6 +12,7 @@
 #include <math.h>
 #include "bitmap_ops.h"
 #include "race.h"
+#include "float_to_int.h"
 
 // File-static in the original TU (0x50216c): an extern pointer gives the strlen copy the other register.
 static const char* outOfMemory = "Out of memory";
@@ -147,12 +148,12 @@ void VidImage::Clear()
     }
 }
 
-// Image format conversion (0x4ab010): decodes to 32-bit via 0x4ab910, repacks to the requested format.
+// Pixel formats: 0 = 8 bits with palette (grey after Convert), 1 = X1R5G5B5, 2 = R5G6B5, 3 = R8G8B8, 4 = X8R8G8B8, 5 = A1R5G5B5,
+// 6 = A4R4G4B4, 7 = A8R8G8B8, 10 = 1 bit alpha. Convert goes through a 32-bit copy (DecodeArgb32).
 
 // FUNCTION: RALLYTROPHY 0x4ab010
-// Exact with natural code. The old buffers and the 32-bit copy are freed with delete[] (operator delete, 0x4bd000), not with
-// PoolFree calls; format 10 sets the format before rowBytes, has no `h` local, and clears and walks img->data (through `row`);
-// format 0 reads each pixel into `v` with `*sp++`.
+// The old buffers and the 32-bit copy are freed with delete[]; format 10 sets the format before rowBytes, has no `h` local, and clears
+// and walks data through `row`; format 0 reads each pixel into `v` with `*sp++`.
 // The inline choice for the strings (assign(s, n) a call in the first six throws, expanded in the last) needs a function
 // of 1940 nodes or more: counted loops, pointer steps as statements of their own, sizes through bpp and an indexed palette give that.
 // History: analysis/history/vid_image.md
@@ -160,7 +161,7 @@ void VidImage::Convert(int fmt)
 {
     if (fmt == (unsigned int)format) return;
     unsigned int* src = DecodeArgb32();
-    delete[] data; // guess: extraout_ECX args; likely the old pixel/palette buffers
+    delete[] data; // the old pixels and palette
     delete[] palette;
     palette = 0;
     data = 0;
@@ -386,8 +387,9 @@ unsigned int* VidImage::DecodeArgb32()
     return result;
 }
 // FUNCTION: RALLYTROPHY 0x4abf30
-// The inline budget is 2 x the caller's node count (c2 0x107180fd). At the third throw the
-// original's calls at the third throw need a count of 1727..1790 (tools/c2trace/inlsim.py); the old body had 1668, 1645 with the switch. Braced bodies,
+// Reads a TGA file: true colour or palette, plain or run-length coded. Returns 0 for any other type.
+// The inline budget is 2 x the caller's node count (c2 0x107180fd). The original's calls at the third throw need a count of
+// 1727..1790 (tools/c2trace/inlsim.py). Braced bodies,
 // counted-up loops and explicit != 0 / == 0 tests give 1729, with `unsigned char top`, total = width * height, a `last` row
 // index and the step before row.
 // History: analysis/history/vid_image.md
@@ -507,7 +509,8 @@ int VidImage::LoadTga(const char* name)
 
 // FUNCTION: RALLYTROPHY 0x4ac730
 // SYMBOL: ?Save@VidImage@@QAEHPBD@Z
-// VidImage::Save (RaceSession saves the F12 screenshot through it).
+// Writes a TGA file of 24 or 32 bits and converts the image itself to that format. Returns 1 even when the file cannot be opened.
+// RaceSession saves the F12 screenshot through it.
 int VidImage::Save(const char* name)
 {
     unsigned char h[18];
@@ -542,17 +545,11 @@ int VidImage::Save(const char* name)
     return 1;
 }
 
-static inline int RoundF(float v)
-{
-    int r;
-    __asm { fld v }
-    __asm { fistp r }
-    return r;
-}
 static const float fixed16ToFloat = 0.0000152587890625f; // 1 / 65536: fraction of a 16.16 source coordinate
 // The original reads the shared literal 0.5f (0x4e138c); with the literal here Resize is 1085 bytes long, so the name stays.
 static const float roundingBias = 0.5f;                  // added to each blended channel
 // FUNCTION: RALLYTROPHY 0x4ac920
+// Resizes with bilinear filtering; outputFormat 0xffffffff keeps the old pixel format.
 // The original keeps the four fistp results at 2 references, below the PxQ copies; that needs a named float constant in the
 // function (without one each asm operand counts 3 references). With 1/65536 and 0.5 named the slots, the y-loop head and the
 // size agree; 1.0f stays a literal (naming it too: 1088 or more).
@@ -591,7 +588,7 @@ void BitmapOps::Resize(unsigned int newWidth, unsigned int newHeight, unsigned i
             float red=(float)c3.r*w3+(float)c2.r*w2+(float)c1.r*w1+(float)c0.r*w0+roundingBias;
             float alpha=(float)c0.a*w0+(float)c2.a*w2+(float)c1.a*w1+(float)c3.a*w3+roundingBias;
             if (*(int*)&blue<*(int*)&lo0) blue=0.0f; else if (*(int*)&blue>*(int*)&hi0) blue=255.0f; if (*(int*)&green<*(int*)&lo1) green=0.0f; else if (*(int*)&green>*(int*)&hi1) green=255.0f; if (*(int*)&red<*(int*)&lo2) red=0.0f; else if (*(int*)&red>*(int*)&hi2) red=255.0f; if (*(int*)&alpha<*(int*)&lo3) alpha=0.0f; else if (*(int*)&alpha>*(int*)&hi3) alpha=255.0f;
-            int ib=RoundF(blue), ig=RoundF(green), ir=RoundF(red), ia=RoundF(alpha);
+            int ib=FloatToInt(blue), ig=FloatToInt(green), ir=FloatToInt(red), ia=FloatToInt(alpha);
             *dst++=(((ia<<8|ir)<<8|ig)<<8)|ib;
         }
     }
@@ -603,7 +600,8 @@ void BitmapOps::Resize(unsigned int newWidth, unsigned int newHeight, unsigned i
 
 struct TX { unsigned char b, g, r, a; };
 // FUNCTION: RALLYTROPHY 0x4acd60
-// Texel bytes via a plain struct (no Color EH state); output row cursor walks in the for-increment; ConvertImageFormat called through a thiscall twin so no edx is set.
+// Averages blocks of 2^xShift x 2^yShift pixels; outputFormat -1 keeps the old pixel format. Both sides must be powers of two.
+// Texel bytes via a plain struct (no Color EH state); the output row cursor walks in the for-increment.
 void BitmapOps::Downsample(int xShift, int yShift, int outputFormat)
 {
     int shift = xShift + yShift;

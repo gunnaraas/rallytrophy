@@ -1,217 +1,64 @@
 // Car animation and model loaders (0x452b20-0x4563df, module end stub 0x4563b0). Map: analysis/range-450ee0.md
-// section 4. Work groups F (lamp points 0x452b20, interior tilt 0x454d10), G (springs 0x452eb0), H (0x453940 and its
-// static thunks), I (LoadDriver 0x455070) and J (wipers 0x455ec0, rain 0x4560a0); file-local helpers carry the
-// group prefix.
+// section 4. The prefixes of the file-local helpers: F UpdatePointVelocities 0x452b20 and UpdateDriverTilt 0x454d10,
+// G UpdateSpringPoints 0x452eb0, H UpdateVisuals 0x453940.
 #include <string>
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "car.h"
 #include "stage.h"
 #include "model_file.h"             // ModelFile
-#include "car_setup.h"
-#include "tex_scroller.h"
 #include "window_rain.h"
 #include "car_rain.h"
-#include "spring_follower.h"
-#include "recorder_includes.h"
 #include "car_render.h"             // RawVec4
 #include "x87_cross.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #include <stddef.h>
+#include "x87_xform.h"
 
-// ---- F helpers ----
-
-// x87 transform of the vector *point by the 3x3 part of *matrix (row vectors) plus *trans, written to *result. The
-// original is an inline function with an assembler body: its argument temporaries live in stack slots.
-inline void F_Xform(float* result, const float* point, const float* matrix, const float* trans)
-{
-    __asm {
-        mov ecx, point
-        mov edx, matrix
-        mov eax, result
-        mov ebx, trans
-        fld dword ptr [ecx]
-        fmul dword ptr [edx]
-        fld dword ptr [ecx]
-        fmul dword ptr [edx+4]
-        fld dword ptr [ecx]
-        fmul dword ptr [edx+8]
-        fld dword ptr [ecx+4]
-        fmul dword ptr [edx+16]
-        fld dword ptr [ecx+4]
-        fmul dword ptr [edx+20]
-        fld dword ptr [ecx+4]
-        fmul dword ptr [edx+24]
-        fxch st(2)
-        faddp st(5), st
-        faddp st(3), st
-        faddp st(1), st
-        fld dword ptr [ecx+8]
-        fmul dword ptr [edx+32]
-        fld dword ptr [ecx+8]
-        fmul dword ptr [edx+36]
-        fld dword ptr [ecx+8]
-        fmul dword ptr [edx+40]
-        fxch st(2)
-        faddp st(5), st
-        faddp st(3), st
-        faddp st(1), st
-        fxch st(2)
-        fadd dword ptr [ebx]
-        fxch st(1)
-        fadd dword ptr [ebx+4]
-        fxch st(2)
-        fadd dword ptr [ebx+8]
-        fxch st(1)
-        fstp dword ptr [eax]
-        fstp dword ptr [eax+8]
-        fstp dword ptr [eax+4]
-    }
-}
-
-inline void F_Set(Vec3& v, float x, float y, float z)
-{
-    v.x = x;
-    v.y = y;
-    v.z = z;
-}
-// Copies the point velocity of w (returned through the hidden pointer t) into a Car vector member.
-#define F_STORE(dst) \
-    H_Cp(dst, body->PointVel(w))
-
-static inline void H_Cp(Vec3& d, const Vec3& r) { d = r; }
 /* FUNCTION: RALLYTROPHY 0x452b20 */
+// Before the physics step: stores the rotational velocity of four points (front, rear, driver, co-driver) in the acceleration members.
+// UpdateSpringPoints makes accelerations of them after the step.
 void Car::UpdatePointVelocities()
 {
     Vec3 p;
     Vec3 w;
-    F_Set(p, 0.0f, 0.0f, body->ownBounds.max.z);
-    F_Xform(&w.x, &p.x, body->local.m, &body->position.x);
-    F_STORE(frontAcceleration);
-    F_Set(p, 0.0f, 0.0f, body->ownBounds.min.z);
-    F_Xform(&w.x, &p.x, body->local.m, &body->position.x);
-    F_STORE(rearAcceleration);
+    p.Set(0.0f, 0.0f, body->ownBounds.max.z);
+    X87XformT(&w.x, &p.x, body->local.m, &body->position.x);
+    frontAcceleration = body->PointVel(w);
+    p.Set(0.0f, 0.0f, body->ownBounds.min.z);
+    X87XformT(&w.x, &p.x, body->local.m, &body->position.x);
+    rearAcceleration = body->PointVel(w);
     p = driverHeadPosition;
     p.x += driverLoc.x;
     p.y += driverLoc.y;
     p.z += driverLoc.z;
-    F_Xform(&w.x, &p.x, body->local.m, &body->position.x);
-    F_STORE(driverAcceleration);
+    X87XformT(&w.x, &p.x, body->local.m, &body->position.x);
+    driverAcceleration = body->PointVel(w);
     p = coDriverHeadPosition;
     p.x += coDriverLoc.x;
     p.y += coDriverLoc.y;
     p.z += coDriverLoc.z;
-    F_Xform(&w.x, &p.x, body->local.m, &body->position.x);
-    F_STORE(coDriverAcceleration);
+    X87XformT(&w.x, &p.x, body->local.m, &body->position.x);
+    coDriverAcceleration = body->PointVel(w);
 }
 
 // ---- G: Car springs (0x452eb0) ----
 
-// Transforms the vector `in` by the 3x3 rows at `mat` and adds `trans` (the inline matrix multiply of the original).
-// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
-#define G_TRANSFORM_ADD() \
-    __asm mov ecx, in \
-    __asm mov edx, mat \
-    __asm mov eax, out \
-    __asm mov ebx, trans \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+16] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+20] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+24] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+32] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+36] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+40] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [ebx] \
-    __asm fxch st(1) \
-    __asm fadd dword ptr [ebx+4] \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [ebx+8] \
-    __asm fxch st(1) \
-    __asm fstp dword ptr [eax] \
-    __asm fstp dword ptr [eax+8] \
-    __asm fstp dword ptr [eax+4]
-// The same multiply with the translation row inside the matrix (+0x30..0x38).
-// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
-#define G_TRANSFORM() \
-    __asm mov ecx, in \
-    __asm mov edx, mat \
-    __asm mov eax, out \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+16] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+20] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+24] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+32] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+36] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+40] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [edx+48] \
-    __asm fxch st(1) \
-    __asm fadd dword ptr [edx+52] \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [edx+56] \
-    __asm fxch st(1) \
-    __asm fstp dword ptr [eax] \
-    __asm fstp dword ptr [eax+8] \
-    __asm fstp dword ptr [eax+4]
-
-static inline float G_DotV(const Vec3& a, const Vec3& b) { return a.Dot(b); }
-static inline float G_DotC(const Vec3& a, const Vec3& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
-static inline void G_Copy(Vec3& d, const Vec3& s) { d = s; }
-// fakematch: 2026-12-25 (iteration 361, untagged until now): Vec3::operator+= with the operands swapped; with += 46 bytes of UpdateSpringPoints differ.
+// fakematch: 2026-12-28: Vec3::operator+= with the operands swapped, for three of the sums; with += for them 31 bytes of UpdateSpringPoints differ.
 static inline void G_AddRev(Vec3& d, const Vec3& s) { float a = s.x; d.x = a + d.x; d.y = s.y + d.y; d.z = s.z + d.z; }
-static inline void G_Mul(Vec3& v, float k) { v *= k; }
-static inline void G_Set(Vec3& v, float x, float y, float z) { v.x = x; v.y = y; v.z = z; }
 
 // FUNCTION: RALLYTROPHY 0x452eb0
 // History: analysis/history/car_animation.md
-// Body-frame accelerations of the four spring points and the two SpringFollower updates.
+// After the physics step: the accelerations, in world axes, of the front, the rear, the driver and the co-driver (change of the rotational
+// velocity / dt + stepAcceleration), their smoothed values, and the springs of a loose bonnet and boot lid. Below 0.5 m/s the
+// accelerations of the two people fade out.
 void Car::UpdateSpringPoints(float dt)
 {
     Vec3 p;
     Vec3 world;
-    Vec3 v(body->vel);
+    Vec3 v = body->GetVelocity();
     float sp2 = v.y * v.y + v.z * v.z + v.x * v.x;
     float factor = 0.0f;
     if (sp2 > 0.1f * 0.1f) {
@@ -224,52 +71,36 @@ void Car::UpdateSpringPoints(float dt)
         }
     }
     {
-        G_Set(p, 0.0f, 0.0f, body->ownBounds.max.z);
-        const float* trans = &body->position.x;
-        const float* mat = body->local.m;
-        const float* in = (const float*)&p;
-        float* out = (float*)&world;
-        G_TRANSFORM_ADD();
-        G_Copy(frontAcceleration, body->PointVel(world) - frontAcceleration);
-        G_Mul(frontAcceleration, invDt);
+        p.Set(0.0f, 0.0f, body->ownBounds.max.z);
+        X87XformT(&world.x, &p.x, body->local.m, &body->position.x);
+        frontAcceleration = body->PointVel(world) - frontAcceleration;
+        frontAcceleration *= invDt;
         G_AddRev(frontAcceleration, stepAcceleration);
     }
     {
-        G_Set(p, 0.0f, 0.0f, body->ownBounds.min.z);
-        const float* trans = &body->position.x;
-        const float* mat = body->local.m;
-        const float* in = (const float*)&p;
-        float* out = (float*)&world;
-        G_TRANSFORM_ADD();
-        G_Copy(rearAcceleration, body->PointVel(world) - rearAcceleration);
-        G_Mul(rearAcceleration, invDt);
-        G_AddRev(rearAcceleration, stepAcceleration);
+        p.Set(0.0f, 0.0f, body->ownBounds.min.z);
+        X87XformT(&world.x, &p.x, body->local.m, &body->position.x);
+        rearAcceleration = body->PointVel(world) - rearAcceleration;
+        rearAcceleration *= invDt;
+        rearAcceleration += stepAcceleration;
     }
     {
-        G_Copy(p, driverHeadPosition);
+        p = driverHeadPosition;
         p += (const Vec3&)driverLoc;
-        const float* trans = &body->position.x;
-        const float* mat = body->local.m;
-        const float* in = (const float*)&p;
-        float* out = (float*)&world;
-        G_TRANSFORM_ADD();
-        G_Copy(driverAcceleration, body->PointVel(world) - driverAcceleration);
-        G_Mul(driverAcceleration, invDt);
-        G_AddRev(driverAcceleration, stepAcceleration);
-        G_Mul(driverAcceleration, factor);
+        X87XformT(&world.x, &p.x, body->local.m, &body->position.x);
+        driverAcceleration = body->PointVel(world) - driverAcceleration;
+        driverAcceleration *= invDt;
+        driverAcceleration += stepAcceleration;
+        driverAcceleration *= factor;
     }
     {
-        G_Copy(p, coDriverHeadPosition);
+        p = coDriverHeadPosition;
         p += (const Vec3&)coDriverLoc;
-        const float* trans = &body->position.x;
-        const float* mat = body->local.m;
-        const float* in = (const float*)&p;
-        float* out = (float*)&world;
-        G_TRANSFORM_ADD();
-        G_Copy(coDriverAcceleration, body->PointVel(world) - coDriverAcceleration);
-        G_Mul(coDriverAcceleration, invDt);
-        G_AddRev(coDriverAcceleration, stepAcceleration);
-        G_Mul(coDriverAcceleration, factor);
+        X87XformT(&world.x, &p.x, body->local.m, &body->position.x);
+        coDriverAcceleration = body->PointVel(world) - coDriverAcceleration;
+        coDriverAcceleration *= invDt;
+        coDriverAcceleration += stepAcceleration;
+        coDriverAcceleration *= factor;
     }
     smoothAcceleration.x *= 0.5f;
     smoothAcceleration.y *= 0.5f;
@@ -294,48 +125,31 @@ void Car::UpdateSpringPoints(float dt)
     if (hoodLoose) {
         Vec3 a;
         Vec3 b;
-        {
-            const float* mat = body->local.m;
-            const float* in = (const float*)&hoodNormal;
-            float* out = (float*)&a;
-            G_TRANSFORM();
-        }
-        {
-            const float* mat = body->local.m;
-            const float* in = (const float*)&hoodDirection;
-            float* out = (float*)&b;
-            G_TRANSFORM();
-        }
-        float d = G_DotV(b, body->vel);
+        X87Xform(&a.x, &hoodNormal.x, body->local.m);
+        X87Xform(&b.x, &hoodDirection.x, body->local.m);
+        float d = body->vel.Dot(b);
         float s = d * (float)fabs(d) * 0.001f;
-        hoodSpring.Update(dt, G_DotC(a, smoothFrontAcceleration), a.y - s);
+        hoodSpring.Update(dt, a.Dot(smoothFrontAcceleration), a.y - s);
     }
     if (trunkLoose) {
         Vec3 a;
         Vec3 b;
-        {
-            const float* mat = body->local.m;
-            const float* in = (const float*)&trunkNormal;
-            float* out = (float*)&a;
-            G_TRANSFORM();
-        }
-        {
-            const float* mat = body->local.m;
-            const float* in = (const float*)&trunkDirection;
-            float* out = (float*)&b;
-            G_TRANSFORM();
-        }
-        float d = G_DotV(b, body->vel);
+        X87Xform(&a.x, &trunkNormal.x, body->local.m);
+        X87Xform(&b.x, &trunkDirection.x, body->local.m);
+        float d = body->vel.Dot(b);
         float s = d * (float)fabs(d) * 0.001f;
-        trunkSpring.Update(dt, G_DotC(a, rearAcceleration), a.y + s);
+        // The value that is not smoothed, unlike the bonnet.
+        trunkSpring.Update(dt, a.Dot(rearAcceleration), a.y + s);
     }
 }
 
-// ---- H: Car::FUN_00453940 (wipers, hood/trunk flaps, driver, lamps) ----
+// ---- H: Car::UpdateVisuals 0x453940 (wipers, bonnet and boot lid, steering wheel, gauges, driver, dirt) ----
 
-// The Vec3 that UpdateVisuals copies from Car::ctrl10, moved as dwords.
+// The Vec3 that UpdateVisuals copies from Car::smoothDriverAcceleration, moved as dwords.
 // fakematch: 2026-12-24 (iteration 341): the copy moves dwords; `Vec3 d(ctrl10);` or a plain float copy leaves
 // UpdateVisuals at 5024 of 5036 bytes (1597 differ).
+// 2026-12-28 (iteration 364): in plain Vec3 form (`d *= 1.0f / d.Length(); d *= (len - 2.0f) * 0.083333336f;`, Clear(), `loc` declared after d, += for the
+// positions) the size is 5036 and 4 bytes differ: the y and z terms of d's squared length change places. Shifting the symbol numbers does not move them.
 // LEAD (2026-12-25, iteration 350): `d` lives in memory in the original (every read is an `fld [ebp-..]`), so something bound its address. Tried on a plain Vec3:
 // operator*=, operator[], Length(), scale / length / "compress" helpers by reference, pointer and value: 4880..5024 bytes; memcpy 5030; dword stores
 // through a free helper 5036 with 23 differing. Not found.
@@ -365,49 +179,12 @@ static const char kCoDriverHeadName[] = "co_driver_head";  // 0x4e1ac8
 static const float H_kSpeedLo = 5.0f;   // 0x4e1ad8
 static const float H_kSpeedHi = 20.0f;  // 0x4e1adc
 
-// Unit-length scaling of a three-float vector (inline function in the original).
-inline void H_Normalize(float* v)
-{
-    Vec3& row = *(Vec3*)v;
-    row *= 1.0f / row.Length();
-}
-
-// The same scaling at the driver basis, where the original multiplies x as `fld x; fmul st,st(1)`.
-inline void H_NormalizeDriver(float* v)
-{
-    // A Vec3 and its Length(), as in H_Normalize: exact with the real precompiled header.
-    Vec3* p = (Vec3*)v;
-    float len = p->Length();
-    // fakematch: a double inv used for x and narrowed for y/z gives the original's x operand order
-    double inv = 1.0f / len;
-    p->x *= inv;
-    p->y *= (float)inv;
-    p->z *= (float)inv;
-}
-// Same scaling with the squares summed x, z, y (part2020) and z, y, x (part2024).
-// fakematch: 2026-12-25 (iteration 361, untagged until now): two normalisations that differ only in the order of the sum; with one for both 6 bytes of UpdateVisuals differ, with `dir2 *= 1.0f / dir2.Length()` it is 8 bytes short.
-inline void H_NormalizeXZY(float* v)
-{
-    float s = v[0] * v[0];
-    s = v[2] * v[2] + s;
-    s = v[1] * v[1] + s;
-    float len = (float)sqrt(s);
-    v[0] *= 1.0f / len; v[1] *= 1.0f / len; v[2] *= 1.0f / len;
-}
-inline void H_NormalizeZYX(float* v)
-{
-    float s = v[2] * v[2];
-    s = v[1] * v[1] + s;
-    s = v[0] * v[0] + s;
-    float len = (float)sqrt(s);
-    v[0] *= 1.0f / len; v[1] *= 1.0f / len; v[2] *= 1.0f / len;
-}
-
 // FUNCTION: RALLYTROPHY 0x453940
+// Moves the visible parts once per frame, k = frame time in seconds: wipers and rain, loose bonnet and boot lid, steering wheel with shake,
+// rpm and speed needles, the driver's body, head and arms (sway against the acceleration) and the colour of the dirt.
 // The squared length is one sum, written the same way for all three square roots.
-// Matches: basis rows normalised through an x/y/z view (square order), the driver row through a double inv (x operand order),
-// and part2020/2024 build A and B by member copies after default construction, so the A.x load is not held behind
-// copy-constructor stores. This function reacts to its local-symbol count: one added or merged local flips the x87
+// Matches: the basis rows go through MatrixRow::Normalize, and the arms build A and B by whole assignments after default
+// construction, so the A.x load is not held behind copy-constructor stores. This function reacts to its local-symbol count: one added or merged local flips the x87
 // operand order of `steer += noise` (and others), so keep the declarations as they are.
 // History: analysis/history/car_animation.md
 void Car::UpdateVisuals(float k)
@@ -524,7 +301,7 @@ void Car::UpdateVisuals(float k)
         basis.m[9] = o->local.m[9];
         basis.m[10] = o->local.m[10];
         X87Cross(&basis.m[0], &up.x, &basis.m[8]);
-        H_NormalizeDriver(&basis.m[0]);
+        basis.right.Normalize();
         X87Cross(&basis.m[4], &basis.m[8], &basis.m[0]);
         float angle = steer * 1.5707964f;
         SceneTransform tmp;
@@ -541,7 +318,7 @@ void Car::UpdateVisuals(float k)
         basis.m[9] = rpmIndicatorAxis.y;
         basis.m[10] = rpmIndicatorAxis.z;
         X87Cross(&basis.m[0], &up.x, &basis.m[8]);
-        H_Normalize(&basis.m[0]);
+        basis.right.Normalize();
         X87Cross(&basis.m[4], &basis.m[8], &basis.m[0]);
         float r = drivetrain.GetSmoothedRpm() / interiorRpmMax;
         if (r > 1.0f) {
@@ -557,7 +334,7 @@ void Car::UpdateVisuals(float k)
         basis.m[9] = speedIndicatorAxis.y;
         basis.m[10] = speedIndicatorAxis.z;
         X87Cross(&basis.m[0], &up.x, &basis.m[8]);
-        H_Normalize(&basis.m[0]);
+        basis.right.Normalize();
         X87Cross(&basis.m[4], &basis.m[8], &basis.m[0]);
         float r = body->vel.Length() * 3.6f / interiorSpeedMax;
         if (r > 1.0f) {
@@ -619,6 +396,7 @@ void Car::UpdateVisuals(float k)
     float gain1 = 1.0f - keep1;
     float gain2 = 1.0f - keep2;
     H_Vec d(smoothDriverAcceleration);
+    // The length 2..14 m/s2 is mapped to 0..1; `loc` is the result in car axes.
     Vec3 loc;
     {
         float lenSq = d.y * d.y + d.z * d.z + d.x * d.x;
@@ -673,18 +451,14 @@ scaled:
             Vec3 A;
             Vec3 B;
             A = q->position;
-            B.x = q->position.x;
-            B.y = q->position.y;
-            B.z = q->position.z;
+            B = q->position;
             A.z = q->ownBounds.min.z;
             B.z = q->ownBounds.max.z;
             A.x -= t;
             A.y = A.y - loc.y * 0.024f;
             Vec3 dir2 = B - A;
-            H_NormalizeXZY(&dir2.x);
-            q->local.m[8] = dir2.x;
-            q->local.m[9] = dir2.y;
-            q->local.m[10] = dir2.z;
+            dir2.Normalize();
+            q->local.forward = dir2;
             X87Cross(&q->local.m[0], &up.x, &dir2.x);
             X87Cross(&leftArm->local.m[4], &dir2.x, &leftArm->local.m[0]);
             leftArm->position.z = leftArm->position.z - loc.z * 0.008f;
@@ -694,39 +468,28 @@ scaled:
             ModelObject* q = rightArm;
             Vec3 A;
             Vec3 B;
-            A.x = q->position.x;
-            A.y = q->position.y;
-            A.z = q->position.z;
-            B.x = q->position.x;
-            B.y = q->position.y;
-            B.z = q->position.z;
+            A = q->position;
+            B = q->position;
             A.z = q->ownBounds.min.z;
             B.z = q->ownBounds.max.z;
             A.x -= t;
             A.y = A.y - loc.y * 0.024f;
             Vec3 dir2 = B - A;
-            H_NormalizeZYX(&dir2.x);
-            q->local.m[8] = dir2.x;
-            q->local.m[9] = dir2.y;
-            q->local.m[10] = dir2.z;
+            dir2.Normalize();
+            q->local.forward = dir2;
             X87Cross(&q->local.m[0], &up.x, &dir2.x);
             X87Cross(&rightArm->local.m[4], &dir2.x, &rightArm->local.m[0]);
             rightArm->position.z = rightArm->position.z - loc.z * 0.008f;
             H_AddPos(&rightArm->position, &driverLoc);
         }
         Vec3 w;
-        float wa = loc.x * -0.3f;
+        w.x = loc.x * -0.3f;
+        w.y = 1.0f;
         w.z = loc.z * -0.2f;
-        float n = (float)sqrt(w.z * w.z + wa * wa + 1.0f);
-        float inv = 1.0f / n;
-        w.x = wa * inv;
-        w.y = inv;
-        w.z = inv * w.z;
+        w *= 1.0f / w.Length();
         SceneTransform tmp;
         X87Cross(&tmp.m[0], &w.x, &fwd.x);
-        tmp.m[4] = w.x;
-        tmp.m[5] = w.y;
-        tmp.m[6] = w.z;
+        tmp.up = w;
         X87Cross(&tmp.m[8], &tmp.m[0], &tmp.m[4]);
         float angle = steerAnalog * -0.2617994f;
         p->local.FromAxisAngle(up, angle);
@@ -775,38 +538,28 @@ scaled:
 // FUNCTION: RALLYTROPHY 0x454d00
 // SYMBOL: _$E19
 
-// ---- F: interior tilt (0x454d10) ----
+// ---- F: co-driver (0x454d10) ----
 
 // FUNCTION: RALLYTROPHY 0x454d10
-// The volatile v.y/v.z scales stay (tagged below); `static axis` is declared after the second normalise.
+// Sway of the co-driver's body and head against the acceleration, as UpdateVisuals does it for the driver.
+// Whole vector operations; `static axis` is declared after the second normalise.
 // History: analysis/history/car_animation.md
 void Car::UpdateDriverTilt()
 {
     Vec3 v = smoothCoDriverAcceleration;
-    float len2 = v.z * v.z + v.y * v.y + v.x * v.x;
+    float len2 = v.SquaredLength();
     if (len2 > 196.0f) {
-        // fakematch: the volatile y/z scales keep v.y/v.z in memory as the original does (without them VC6 keeps
-        // them on the x87 stack across the branches).
-        float k = 1.0f / v.Length();
-        v.x *= k;
-        *(volatile float*)&v.y *= k;
-        *(volatile float*)&v.z *= k;
+        v *= 1.0f / v.Length();
     } else if (len2 < 4.0f) {
-        v.x = 0.0f;
-        v.z = 0.0f;
-        v.y = 0.0f;
+        v.Clear();
     } else {
         float len = (float)sqrt(len2);
-        float k = (len - 2.0f) / (len * 12.0f);
-        v.x *= k;
-        *(volatile float*)&v.y *= k;
-        *(volatile float*)&v.z *= k;
+        v *= (len - 2.0f) / (len * 12.0f);
     }
-    CarBody* b = body;
     Vec3 d;
-    { float q = v.y * b->local.m[1]; q = v.z * b->local.m[2] + q; d.x = v.x * b->local.m[0] + q; }
-    { float q = v.y * b->local.m[5]; q = v.z * b->local.m[6] + q; d.y = v.x * b->local.m[4] + q; }
-    { float q = v.y * b->local.m[9]; q = v.z * b->local.m[10] + q; d.z = v.x * b->local.m[8] + q; }
+    d.x = v.Dot(body->local.Row(0));
+    d.y = v.Dot(body->local.Row(1));
+    d.z = v.Dot(body->local.Row(2));
     ModelObject* a = coDriverBody;
     if (a) {
         Vec3 t = coDriverBodyPosition;
@@ -849,7 +602,6 @@ void Car::UpdateDriverTilt()
 // ---- group I: LoadDriver (0x455070) ----
 
 // Sets a position to the origin.
-static inline void SetZero(Vec3& v) { v.x = v.y = v.z = 0; }
 // The list that the model loader adds the materials to.
 static inline List<Sprite*>* CarMaterials(Car* car) { return &car->materials; }
 
@@ -864,10 +616,10 @@ void Car::LoadDriver(const char* dir)
 {
     int i;
     std::string path;
-    SetZero(driverBodyPosition);
-    SetZero(driverHeadPosition);
-    SetZero(coDriverBodyPosition);
-    SetZero(coDriverHeadPosition);
+    driverBodyPosition.Clear();
+    driverHeadPosition.Clear();
+    coDriverBodyPosition.Clear();
+    coDriverHeadPosition.Clear();
     path = dir;
     path += "driver.bmf";
     ModelFile driver(path.c_str(), dir, textureCache, CarMaterials(this), 0);
@@ -977,8 +729,8 @@ void Car::LoadDriver(const char* dir)
 
 // ---- J: wiper and rain loaders ----
 
-// original: FUN_00455ec0 (thiscall, loads wipers.bmf of the car directory)
 // FUNCTION: RALLYTROPHY 0x455ec0
+// Loads wipers.bmf of the car directory, unless the effect detail is 0.
 void Car::LoadWipers(const std::string& dir)
 {
     rainy = 0;
@@ -1003,10 +755,8 @@ void Car::LoadWipers(const std::string& dir)
     node->flags |= 1;
 }
 
-// original: FUN_004560a0 (thiscall, loads rain_drop.bmf: the windscreen rain and the body rain)
 // FUNCTION: RALLYTROPHY 0x4560a0
-// Evidence: ev_046b6a95d3842d3fb060ae2ee4e5601ea23699ece8452983e9576767a3153def.
-// A named append destination preserves the target pointer/count register allocation.
+// Loads rain_drop.bmf for the rain on the windscreen (one view per wiper) and on the body. Only for a car with wipers.
 void Car::LoadRainDrops(const std::string& dir)
 {
     if (wiperAnim == 0) {
@@ -1035,7 +785,7 @@ void Car::LoadRainDrops(const std::string& dir)
         bodyRain = drops;
         drops->Init((RainScene*)&file);
         drops->AttachTo(parent);
-        drops->SetBounds((CarBodyObject*)parent, (CarBodyObject*)trunkCrash, (CarBodyObject*)hoodCrash);
+        drops->SetBounds(parent, trunkCrash, hoodCrash);
         for (int i = 0; i < (int)file.objects.size(); i++) {
             delete file.objects[i];
         }

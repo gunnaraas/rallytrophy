@@ -19,3 +19,17 @@ Was: NONMATCHING: built 939 vs orig 944 bytes: original keeps a zero in ebp (pus
 2026-12-04: deviceAddress/hostAddress = 0 after m_lobbied = 0 gives the ebp zero and dead stores; result = SetPeerInfo() directly fixed the size (939 -> 944 exact, 440 -> 260 differing); remaining: ls/ss store order.
 2026-12-05: exact. hostAddress zeroed before deviceAddress; playerName before hostAddress; maxPlayers/sessionName before ss.rally; deviceAddressCount = 1 before memset(&info) (imm store, not the edi 1); pending arm as `if (hr == PENDING) hr = 0; return hr;` (two-return forms all became sete/dec/and); delete[].
 Evidence: ev_5e1b51e2b6264b98a6ffab61f5ea16e1a79cc405cd1f8495a0388a700751e0c2
+
+## Log statements of the 1.00 build (2026-12-28)
+
+1.00 calls its log at these places (tools/v100log.py; place and arguments read from its code); 1.01 emits nothing for them:
+
+- 0x4844b0: "num threads: %i", "sysbuf size: %i", "setcaps: %s"
+- 0x484680: "connecting to: %s  (%i)", "host at: %i"
+- 0x484a90: name
+- 0x484bc0: "Connect failed"
+- 0x485020: "Connecting", "Failed to create device address: %s", "Failed to set service provider: %s", "create host port", "Failed to set port: %s", "create host address", "Failed to create host address: %s", "Failed to set service provider: %s", "Failed to set ip address: %s", "Failed to set port: %s", "Hosting...", "failed", "hosting ok", "Connecting host...", "connect hr: %s", "invalid device address", "invalid application", "host rejected connection", "invalid flags", "invalid instance", "invalid host address", "invalid interface", "no connection", "invalid password", "not host", "session full", "pending...", DXErrorString, "unknown error code %x", "nothost %x", "invalid flags %x", "Pending", "Pending", "Connection OK.", "ConnectResult: %s"
+- 0x485400: "update session settings", "hr: %s"
+
+The results of SetSPCaps and SetApplicationDesc are only logged. Start 0x485020: the error switch is 1.00's, twelve codes and the default with four calls.
+DXErrorString (0x49e390 in 1.00) is declared in the file, as in net_race.cpp.

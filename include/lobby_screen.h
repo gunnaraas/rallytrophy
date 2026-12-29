@@ -1,4 +1,4 @@
-/* Screen1378 (0x43a390-0x43c58f): a menu screen embedded in the Game object at +0x1378 (at most 0x154 bytes), vtable
+/* LobbyScreen (0x43a390-0x43c58f): a menu screen embedded in the Game object at +0x1378 (at most 0x154 bytes), vtable
  * 0x4e1764. Map: analysis/range-439080.md section 3. Include after race.h, rallytrophy.h, menu_screen.h and
  * menu_manager.h (MenuScreen, Game). The network lobby screen (player list, session description, ready state). */
 #ifndef LOBBY_SCREEN_H
@@ -10,9 +10,9 @@
 // One lobby row (0x30 bytes, six of them), filled from the NetRace player vector by Draw.
 struct LobbyEntry {
     char name[0x20];                   // 0x00: Player::name
-    int nationality;                   // 0x20: Player::unk20 (car icon index)
+    int nationality;                   // 0x20: Player::nationality (the flag)
     int state;                         // 0x24: Player::state
-    int carModel;                      // 0x28: Player::unk2c, copied when state == 2
+    int carModel;                      // 0x28: Player::carModel, copied when state == 2
     int ping;                          // 0x2c: NetRace latency
 };
 
@@ -25,8 +25,8 @@ public:
     virtual void Draw(int noPresent); // 0x43b1d0: Draw (Present unless the argument is 1)
     int Open(Game* game, NetRace* net); // 0x43a6b0
     int Frame();                       // 0x43a6e0
-    void BuildRects();                 // 0x43ad80
-    void Layout();                     // 0x43afa0
+    void BuildRects();                 // 0x43ad80: draws the two boxes
+    void Layout();                     // 0x43afa0: builds the hit rectangles
 
     NetRace* net;                      // 0x20
     Sprite* networkBox1;               // 0x24

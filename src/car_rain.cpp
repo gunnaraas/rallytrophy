@@ -1,9 +1,7 @@
 // CarRain (0x46d830-0x46e84f, vtable 0x4e1f3c). Map: analysis/range-46d830.md section 3.
 #include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "car_particles.h"
-#include "tex_scroller.h"
 #include "window_rain.h"
 #include "car_rain.h"
 #include <math.h>
@@ -11,53 +9,16 @@
 #include <string.h>
 
 #include "float_to_int.h"
+#include "debug_log.h"
+#include "x87_xform.h"
+#include "quad_vertex.h"
 
 // The size step (0x4e1f60, 0.055 / 1024) lies behind the vtable, among the literals: no named constant.
 static const float kDropPeriod = 0.25f;       // 0x4e1f38: seconds a drop takes to run its course
 
-// dst += o with the operands added in the original's order (o first).
-// fakematch: 2026-12-25 (iteration 361, untagged until now): AddRev and AddRevX are Vec3::operator+= with other operand orders; with += in place of either 2 bytes of Render differ.
-inline void AddRev(Vec3* dst, const Vec3& o)
-{
-    dst->x = o.x + dst->x;
-    dst->y = o.y + dst->y;
-    dst->z = o.z + dst->z;
-}
-
-// AddRev with the operands of the x add the other way round, dst first.
-static inline void AddRevX(Vec3* d, const Vec3& o)
-{
-    float a = o.x;
-    d->x = d->x + a;
-    d->y = o.y + d->y;
-    d->z = o.z + d->z;
-}
-
-// Resets a rain mesh's saved transform and position (hood and trunk, in the constructor). Both matrices are reset
-// before both positions: the stores go through references, so those at equal offsets get alias edges
-// (savedTrunk -> savedHood -> trunkPos -> hoodPos), which gives the original's scheduler order.
-static inline void SetZero(Vec3& p)
-{
-    p.x = p.y = p.z = 0.0f;
-}
-// One vertex of a drop's quad. The loop writes through `v`, one vertex pointer; the field references are what give
-// the original's six per-field induction pointers (member stores through `v` or an EffectVertex& parameter keep one
-// pointer: 1201 bytes).
-static inline void SetDropVertex(DWORD& color, Vec3& normal, float& u, float& v, float& u2, float& v2, float tu,
-                                        float tv)
-{
-    color = 0xffffffff;
-    // fakematch: 2026-12-25 (iteration 363, untagged until now): the pointer; normal.x = 0 and so on give 12 differing bytes in the constructor.
-    float* n = &normal.x;
-    n[0] = 0; n[1] = 0; n[2] = 0;
-    u = tu;
-    v = tv;
-    u2 = 0;
-    v2 = 0;
-}
-
 // FUNCTION: RALLYTROPHY 0x46d830
-// Exact: see SetZero above; the vertex loop is described at SetDropVertex.
+// Both saved matrices are reset before both positions: the stores at equal offsets keep their order (savedTrunk, savedHood, trunkPos,
+// hoodPos), which gives the original's schedule.
 // History: analysis/history/car_rain.md
 CarRain::CarRain(int count)
 {
@@ -76,8 +37,8 @@ CarRain::CarRain(int count)
     dropCount = count;
     savedTrunk.SetIdentity();
     savedHood.SetIdentity();
-    SetZero(trunkPos);
-    SetZero(hoodPos);
+    trunkPos.Clear();
+    hoodPos.Clear();
     drops = new CarDrop[count];
     MeshChunk* m = new MeshChunk;
     mesh = m;
@@ -101,16 +62,16 @@ CarRain::CarRain(int count)
     }
     SceneVertex* v = mesh->vertices;
     for (i = 0; i < count; i++) {
-        SetDropVertex(v->color, v->normal, v->u, v->v, v->u2, v->v2, .25f, .5f);
+        SetQuadVertex(v, .25f, .5f);
         v++;
-        SetDropVertex(v->color, v->normal, v->u, v->v, v->u2, v->v2, .5f, .5f);
+        SetQuadVertex(v, .5f, .5f);
         v++;
-        SetDropVertex(v->color, v->normal, v->u, v->v, v->u2, v->v2, .5f, 1.0f);
+        SetQuadVertex(v, .5f, 1.0f);
         v++;
-        SetDropVertex(v->color, v->normal, v->u, v->v, v->u2, v->v2, .25f, 1.0f);
+        SetQuadVertex(v, .25f, 1.0f);
         v++;
     }
-    lightMask = 0; // SceneNode::id
+    lightMask = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x46dc50
@@ -147,6 +108,8 @@ inline void CarRain::Respawn(CarDrop* drop)
 }
 
 // FUNCTION: RALLYTROPHY 0x46dd80
+// Takes the vertices of the meshes rain_body, rain_hood and rain_trunk as the places where drops can sit, and spreads the drops evenly over
+// the phases of their course.
 // totalCount is accumulated in the member itself (three += statements); a single sum expression
 // loads and adds the counts in a different order.
 void CarRain::Init(RainScene* scene)
@@ -163,6 +126,7 @@ void CarRain::Init(RainScene* scene)
         ModelObject* obj = scene->objects[i];
         if (obj->type == 1) {
             const char* name = obj->name.c_str();
+            DEBUG_LOG("obj name: %s", name);
             if (stricmp(name, "rain_body") == 0) {
                 body = obj->meshes.At(0);
                 memcpy(&savedBody, &obj->local, sizeof(savedBody));
@@ -212,16 +176,16 @@ void CarRain::Init(RainScene* scene)
 }
 
 
-// original: FUN_0046e1a0
 // FUNCTION: RALLYTROPHY 0x46e1a0
-// Bounds struct copied by an inline member-wise operator= (SceneBounds style), then scaled by an inline
-// CarPoint::operator*=(float).
+// Sets the three parts that carry drops, and the bounds: those of the body, 10 % larger.
+// Bounds struct copied by an inline member-wise operator= (SceneBounds style), then scaled by the inline
+// Vec3::operator*=(float).
 // Copy first, then scale the radius: VC6 treats the stores as unaliased and schedules the radius scale ahead of
 // the copy.
 // History: analysis/history/car_rain.md
-void CarRain::SetBounds(CarBodyObject* body, CarBodyObject* trunk, CarBodyObject* hood)
+void CarRain::SetBounds(SceneNode* body, SceneNode* trunk, SceneNode* hood)
 {
-    ownBounds = body->bounds;
+    ownBounds = body->ownBounds;
     ownBounds.radius *= 1.1f;
     bodyObject = body;
     trunkObject = trunk;
@@ -231,8 +195,8 @@ void CarRain::SetBounds(CarBodyObject* body, CarBodyObject* trunk, CarBodyObject
 }
 
 
-// original: FUN_0046e2d0
 // FUNCTION: RALLYTROPHY 0x46e2d0
+// Moves every drop on in its course (dt in seconds); at the end it starts again at another place.
 // Use the counted `for (int left = n; left; left--, d++)` loop, not do/while: it fixes the count spill order.
 // History: analysis/history/car_rain.md
 void CarRain::Update(float dt)
@@ -252,51 +216,8 @@ void CarRain::Update(float dt)
     }
 }
 
-// Transforms *point by *matrix (row vectors, translation in row 3) into *result: the original's
-// hand-written x87 block (also used by the sound module); pointer locals are reloaded into registers.
-// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
-#define CAR_TRANSFORM_POINT() \
-    __asm mov ecx, point \
-    __asm mov edx, matrix \
-    __asm mov eax, result \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+16] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+20] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+24] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+32] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+36] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+40] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [edx+48] \
-    __asm fxch st(1) \
-    __asm fadd dword ptr [edx+52] \
-    __asm fxch st(2) \
-    __asm fadd dword ptr [edx+56] \
-    __asm fxch st(1) \
-    __asm fstp dword ptr [eax] \
-    __asm fstp dword ptr [eax+8] \
-    __asm fstp dword ptr [eax+4]
-
 // FUNCTION: RALLYTROPHY 0x46e430
+// Draws the drops as upright quads facing the camera; in its course a drop grows from 20 % to full size and fades out.
 void CarRain::Render(RenderDevice* device, Camera* camera)
 {
     if (texture == 0) {
@@ -305,7 +226,7 @@ void CarRain::Render(RenderDevice* device, Camera* camera)
     // fakematch: 2026-12-25 (iteration 363, untagged until now): the reference is read once; bodyObject->world itself gives 43 differing bytes.
     const SceneTransform& bodyWorld = bodyObject->world;
     liveBody = bodyWorld;
-    CarBodyObject* hood = hoodObject;
+    SceneNode* hood = hoodObject;
     if (hood != 0) {
         liveHood = hood->world;
     } else {
@@ -334,22 +255,19 @@ void CarRain::Render(RenderDevice* device, Camera* camera)
         float h = s * 0.5f;
         color.a = (BYTE)FloatToInt((1.0f - d->phase) * 255.0f);
         Vec3 pos;
-        const SceneTransform* matrix = d->matrix;
-        const Vec3* point = &d->pos;
-        Vec3* result = &pos;
-        CAR_TRANSFORM_POINT();
+        X87Xform(&pos.x, &d->pos.x, d->matrix->m);
         v->position = pos;
-        AddRev(&v->position, up * s);
+        v->position += up * s;
         v->position -= right * h;
         v->color = color.value;
         v++;
         v->position = pos;
-        AddRevX(&v->position, up * s);
-        AddRev(&v->position, right * h);
+        v->position += up * s;
+        v->position += right * h;
         v->color = color.value;
         v++;
         v->position = pos;
-        AddRev(&v->position, right * h);
+        v->position += right * h;
         v->color = color.value;
         v++;
         v->position = pos;

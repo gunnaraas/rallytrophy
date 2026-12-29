@@ -3,23 +3,17 @@
 #include "race.h"
 #include "x87_xform.h"
 #include "x87_cross.h"
-#include "net_session.h"
-#include "rallytrophy.h"
 #include "car_particles.h"
-#include "drivetrain.h"
 #include "wheel.h"
 #include "cross_product.h"
 #include "car_body.h"
 #include <math.h>
 #include <string.h>
+#include "float_bits.h"
+#include "dot_product.h"
 
 
-// The Car as IntegrateSpin sees it: the drivetrain at +0xdb8.
 
-// From the tyre-force draft:
-// Wheel (0x46c2c0-0x46d6ef): the tyre force model. Map: analysis/range-46a8a0.md section 4.
-// Only UpdateForces (0x46c790) and the Pacejka helper (0x46d590) are written here; the other functions of the file
-// live in the same source in the original (address order).
 #ifdef RT_LAYOUT_CHECKS
 typedef char AssertWheelLoad[offsetof(Wheel, load) == 0x2ac ? 1 : -1];
 typedef char AssertWheelF32c[offsetof(Wheel, driveShare) == 0x32c ? 1 : -1];
@@ -27,61 +21,14 @@ typedef char AssertWheelF264[offsetof(Wheel, tireRadius) == 0x264 ? 1 : -1];
 typedef char AssertWheelF28c[offsetof(Wheel, latSlipVelocity) == 0x28c ? 1 : -1];
 #endif
 // Defined here: the .bss order says this unit.
-float g_physicsStep;                    // 0x50941c: runtime relaxation scale
-float g_physicsRate;                    // 0x509418: runtime friction scale
+float g_physicsStep;                    // 0x50941c: length of the physics step in seconds (set from Car::dt)
+float g_physicsRate;                    // 0x509418: 1 / g_physicsStep (set from Car::invDt)
 static const float kMinLoad = 0.01f;   // 0x4e1edc
 static const float kMinLengthSq = 0.0001f; // 0x4e1ee0
 static const float kLoadScale = 0.001f;    // 0x4e1ee4
 // The Pacejka "magic formula" (0x46d590, cdecl).
 static float Pacejka(float x, float B, float C, float D, float E);
-// x87 transform of the vector *point by the 3x3 part of *matrix (row vectors) plus *trans, written to *result; the
-// original is hand-written assembler whose pointer operands live in stack locals.
-// The same without a translation, outputs stored x, y, z.
-// asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
-#define WHEEL_XFORM() \
-    __asm mov ecx, point \
-    __asm mov edx, matrix \
-    __asm mov eax, result \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+4] \
-    __asm fld dword ptr [ecx] \
-    __asm fmul dword ptr [edx+8] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+16] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+20] \
-    __asm fld dword ptr [ecx+4] \
-    __asm fmul dword ptr [edx+24] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+32] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+36] \
-    __asm fld dword ptr [ecx+8] \
-    __asm fmul dword ptr [edx+40] \
-    __asm fxch st(2) \
-    __asm faddp st(5), st \
-    __asm faddp st(3), st \
-    __asm faddp st(1), st \
-    __asm fxch st(2) \
-    __asm fstp dword ptr [eax] \
-    __asm fstp dword ptr [eax+4] \
-    __asm fstp dword ptr [eax+8]
-// The block as a call; each use has its own operand homes, as in the original.
-static inline void X87Rotate(float* result, const float* point, const float* matrix) 
-{
-    WHEEL_XFORM()
-}
-
-// One dot helper for every sum of the file (camber, camber sign, stiction inertia and ground projections, Normalize), summed x, y, z: VC6 orders the terms by
-// symbol number, and z, y, x gives the wrong load order at the camber sign.
-static inline float Dot(const Vec3& a, const Vec3& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
-// Squared length through the accessors, the spelling of the exact Car::UpdateCheckpoints.
+// Squared length through the accessors, the spelling of Car::UpdateSplits.
 // Each accessor result is a value of its own: the original holds y and z on the x87 stack until after the compare. Read directly
 // (v.x * v.x ...) the products are shared with the square root's sum and the held values are gone.
 // fakematch: 2026-12-25 (iteration 361, untagged until now): the accessors are used for the bytes only; with Vec3::SquaredLength() UpdateForces is 3567 bytes long and 2127 differ.
@@ -102,16 +49,7 @@ static inline float NormalizeTo(Vec3& out, const Vec3& v)
     return len;
 }
 
-// fakematch: 2026-12-25 (iteration 361, untagged until now): the helper is ours and used once, for the order z, y, x; `tireForce = Vec3(0, 0, 0)` gives 2 differing bytes.
-static inline void ClearVector(Vec3& v)
-{
-    v.z = 0;
-    v.y = 0;
-    v.x = 0;
-}
-
 // FUNCTION: RALLYTROPHY 0x46c2c0
-// tireForce is cleared by ClearVector (z, y, x).
 // History: analysis/history/wheel.md
 Wheel::Wheel()
 {
@@ -127,7 +65,7 @@ Wheel::Wheel()
     normal = Vec3(0, 1.0f, 0);
     driven = 0;
     active = 0;
-    ClearVector(tireForce);
+    tireForce.Clear();
     surface = 0;
     brakeDamage = 0;
     steerDamage = 0;
@@ -150,7 +88,6 @@ void Wheel::LoadModel(const MeshModel* mesh)
     tire.name = "tire mesh";
 }
 
-static inline void SetZero(Vec3& v) { v.x = v.y = v.z = 0; }
 static inline float WrapAngle(float x) { return (float)fmod(x, 6.2831854820251465); }
 
 // FUNCTION: RALLYTROPHY 0x46c550
@@ -167,13 +104,12 @@ void Wheel::UpdateSpinMatrix(float dt)
 }
 
 // FUNCTION: RALLYTROPHY 0x46c6b0
-// original: FUN_0046c6b0
-// Evidence: ev_0c15dff8d085af1e417247cb7b4733d3841de445d06b0ae4852cb5506bd89e1e
-// Pin the first three stores before the shared 1.0f constant load.
+// Clears forces, slip and spin; the normal points up and the wheel is off the ground. params.x and params.y are the default
+// slip angle limit and speed scale of the force feedback.
 void Wheel::Reset()
 {
-    SetZero(tireForce);
-    SetZero(dragForce);
+    tireForce.Clear();
+    dragForce.Clear();
     unk27c = 0;
     brakingTorque = 0;
     spin = 0;
@@ -201,12 +137,9 @@ void Wheel::Reset()
     params.y = 2.0f;
 }
 
-// The bits of a float through a by-value parameter (the same helper as triangle_projection.cpp's): VC6 stores the parameter home and
-// compares a register copy, as at the original's load and spin tests.
 // |x| as a float. The products with |lonVel| use it, the two quotients take the double fabs: the
 // original evaluates fabs(lonVel) again at both divisions.
 static inline float Abs(float x) { x = (float)fabs(x); return x; }
-static inline int FloatBits(float f) { return *(int*)&f; }
 // result = a * s + b * t. The components are read before the first store, so result may be a or b.
 // fakematch: 2026-12-23 (iteration 319): used once. The original loads lat / lon before the forces in all three sums, so their operands are
 // not the numbered fields of lat / lon but copies; the plain expression per component gives 28 differing lines instead of 0.
@@ -218,20 +151,9 @@ static inline void Combine(Vec3& result, const Vec3& a, float s, const Vec3& b, 
     result.y = ay * s + by * t;
     result.z = az * s + bz * t;
 }
-// The force f applied at the world point p: added to the body force, and f x (p - centre) to the torque (the shape of
-// W5_AddForceAt in car_physics.cpp and AddWorldForce in car_body.cpp; arm is the helper's own local).
-static inline void WheelAddForceAt(CarBody* b, const Vec3& f, const Vec3& p)
-{
-    Vec3 arm;
-    b->force += f;
-    arm = p;
-    arm -= b->centre;
-    b->torque += CrossProduct(f, arm);
-}
 // FUNCTION: RALLYTROPHY 0x46c790
 // Tyre forces of one wheel: contact patch velocity, relaxed slip ratio/angle, Pacejka lateral and longitudinal
 // force with a friction-circle limit, low-speed stiction, and the reaction applied to the car body.
-// original: FUN_0046c790
 // The lon test goes through LengthSq() (accessors), lon's length is summed into a local before the reciprocal, as lat's is; one Dot() in x, y, z order; F
 // through Combine(); invRadius through a getter. Own symbols are numbered in order of first mention, declarations included: the length local puts lon's
 // fields first, and z before y in its sum gives y the larger number.
@@ -244,7 +166,7 @@ void Wheel::UpdateForces()
     slipAngle = 0.0f;
     lonSlipSpeed = 0.0f;
     latSlipSpeed = 0.0f;
-    if (active != 0 && FloatBits(Load()) > *(const int*)&kMinLoad) {
+    if (active != 0 && FloatValueBits(Load()) > *(const int*)&kMinLoad) {
         Vec3 lat, lon;
 
         // Contact point and its velocity in world space.
@@ -283,13 +205,13 @@ void Wheel::UpdateForces()
         }
 
         // Camber sine (signed) from the axle against the ground lateral direction.
-        float cq = Dot(axleW, lat);
+        float cq = DotXYZ(axleW, lat);
         float c = (float)fabs(cq);
         if (!(c < 1.0f)) {
             c = 1.0f;
         }
         float camber = sqrtf(1.0f - c * c);
-        if (Dot(axleW, normal) > 0.0f) {
+        if (DotXYZ(axleW, normal) > 0.0f) {
             camber = -camber;
         }
 
@@ -411,7 +333,7 @@ void Wheel::UpdateForces()
         ffCentering = (Load() * invFfCenteringLoad) * ffCentering * frictionLat;
         ffFriction = roughness * invFfFrictionLoad * Load() * frictionLon;
         dragForce.z = (float)fabs(sin(alpha) * latForce) * S->inducedDrag;
-        if ((FloatBits(spin) & 0x80000000) != 0) {
+        if ((FloatValueBits(spin) & 0x80000000) != 0) {
             dragForce.z = -dragForce.z;
         }
         dragForce.x = 0.0f;
@@ -432,14 +354,14 @@ void Wheel::UpdateForces()
                 axis = CrossProduct(r, dir);
                 X87Xform((float*)&tmp, (const float*)&axis, body->inertia.m);
                 X87Cross((float*)&axis, (const float*)&tmp, (const float*)&r);
-                float effInv = body->InvMass() + Dot(axis, dir);
+                float effInv = body->InvMass() + DotXYZ(axis, dir);
                 float k = Load() * len / (body->Mass() * effInv * 9.81f);
                 if (latStick) {
-                    latForce = latForce * blendSpeed - Dot(dir, lat) * (1.0f - blendSpeed) * k * g_physicsRate;
+                    latForce = latForce * blendSpeed - DotXYZ(dir, lat) * (1.0f - blendSpeed) * k * g_physicsRate;
                 }
                 if (lonStick) {
                     float r2 = (float)fabs(slipSpeed0 * g_physicsRate) / (frictionLon * 9.81f);
-                    float y = Dot(dir, lon) * k * g_physicsRate;
+                    float y = DotXYZ(dir, lon) * k * g_physicsRate;
                     lonForce = r2 * lonForce + (1.0f - r2) * y;
                 }
             }
@@ -451,7 +373,7 @@ void Wheel::UpdateForces()
         tireForce.z = lonForce;
         Vec3 F;
         Combine(F, lat, latForce, lon, lonForce);
-        WheelAddForceAt(body, F, contact);
+        body->AddForceAt(F, contact);
         rollingResistance = Load() * S->rollingResistance;
     } else {
         latSlipState = lonSlipState = ffFriction = ffCentering = unk30c = params.z = dragForce.x = dragForce.y = dragForce.z = rollingResistance = tireForce.x = tireForce.y = tireForce.z = 0.0f;
@@ -463,7 +385,6 @@ void Wheel::UpdateForces()
 }
 
 // FUNCTION: RALLYTROPHY 0x46d590
-// original: FUN_0046d590
 static float Pacejka(float x, float B, float C, float D, float E)
 {
     float bx = x * B;
@@ -471,10 +392,9 @@ static float Pacejka(float x, float B, float C, float D, float E)
     return (float)(sin(C * atan(y)) * D);
 }
 
-// Module end: guard-bit initialiser of the STL header statics and its atexit registration.
 
-// original: FUN_0046d5d0
 // FUNCTION: RALLYTROPHY 0x46d5d0
+// Turns the wheel for dt seconds: drive torque and tyre force first, then rolling resistance and brakes, which can stop it but not reverse it.
 // car->drivetrain is used directly at both calls (no Drivetrain local); `I = 1.0f / I` reuses the inertia
 // local.
 // The in-branch drivetrain term adds to the inertia I, not to wheelTorque.
