@@ -15,49 +15,20 @@
 // The size step (0x4e1f60, 0.055 / 1024) lies behind the vtable, among the literals: no named constant.
 static const float kDropPeriod = 0.25f;       // 0x4e1f38: seconds a drop takes to run its course
 
-// dst += o with the operands added in the original's order (o first).
-// fakematch: 2026-12-25 (iteration 361, untagged until now): AddRev and AddRevX are Vec3::operator+= with other operand orders; with += in place of either 2 bytes of Render differ.
-inline void AddRev(Vec3* dst, const Vec3& o)
+// One vertex of a drop's quad. The normal is set through Vec3::Set, which gives the loop one induction pointer per field.
+static inline void SetDropVertex(SceneVertex* vertex, float u, float v)
 {
-    dst->x = o.x + dst->x;
-    dst->y = o.y + dst->y;
-    dst->z = o.z + dst->z;
-}
-
-// AddRev with the operands of the x add the other way round, dst first.
-static inline void AddRevX(Vec3* d, const Vec3& o)
-{
-    float a = o.x;
-    d->x = d->x + a;
-    d->y = o.y + d->y;
-    d->z = o.z + d->z;
-}
-
-// Resets a rain mesh's saved transform and position (hood and trunk, in the constructor). Both matrices are reset
-// before both positions: the stores go through references, so those at equal offsets get alias edges
-// (savedTrunk -> savedHood -> trunkPos -> hoodPos), which gives the original's scheduler order.
-static inline void SetZero(Vec3& p)
-{
-    p.x = p.y = p.z = 0.0f;
-}
-// One vertex of a drop's quad. The loop writes through `v`, one vertex pointer; the field references are what give
-// the original's six per-field induction pointers (member stores through `v` or a SceneVertex& parameter keep one
-// pointer: 1201 bytes).
-static inline void SetDropVertex(DWORD& color, Vec3& normal, float& u, float& v, float& u2, float& v2, float tu,
-                                        float tv)
-{
-    color = 0xffffffff;
-    // fakematch: 2026-12-25 (iteration 363, untagged until now): the pointer; normal.x = 0 and so on give 12 differing bytes in the constructor.
-    float* n = &normal.x;
-    n[0] = 0; n[1] = 0; n[2] = 0;
-    u = tu;
-    v = tv;
-    u2 = 0;
-    v2 = 0;
+    vertex->color = 0xffffffff;
+    vertex->normal.Set(0, 0, 0);
+    vertex->u = u;
+    vertex->v = v;
+    vertex->u2 = 0;
+    vertex->v2 = 0;
 }
 
 // FUNCTION: RALLYTROPHY 0x46d830
-// Exact: see SetZero above; the vertex loop is described at SetDropVertex.
+// Both saved matrices are reset before both positions: the stores at equal offsets keep their order (savedTrunk, savedHood, trunkPos,
+// hoodPos), which gives the original's schedule.
 // History: analysis/history/car_rain.md
 CarRain::CarRain(int count)
 {
@@ -76,8 +47,8 @@ CarRain::CarRain(int count)
     dropCount = count;
     savedTrunk.SetIdentity();
     savedHood.SetIdentity();
-    SetZero(trunkPos);
-    SetZero(hoodPos);
+    trunkPos.SetZero();
+    hoodPos.SetZero();
     drops = new CarDrop[count];
     MeshChunk* m = new MeshChunk;
     mesh = m;
@@ -101,13 +72,13 @@ CarRain::CarRain(int count)
     }
     SceneVertex* v = mesh->vertices;
     for (i = 0; i < count; i++) {
-        SetDropVertex(v->color, v->normal, v->u, v->v, v->u2, v->v2, .25f, .5f);
+        SetDropVertex(v, .25f, .5f);
         v++;
-        SetDropVertex(v->color, v->normal, v->u, v->v, v->u2, v->v2, .5f, .5f);
+        SetDropVertex(v, .5f, .5f);
         v++;
-        SetDropVertex(v->color, v->normal, v->u, v->v, v->u2, v->v2, .5f, 1.0f);
+        SetDropVertex(v, .5f, 1.0f);
         v++;
-        SetDropVertex(v->color, v->normal, v->u, v->v, v->u2, v->v2, .25f, 1.0f);
+        SetDropVertex(v, .25f, 1.0f);
         v++;
     }
     lightMask = 0;
@@ -221,9 +192,9 @@ void CarRain::Init(RainScene* scene)
 // Copy first, then scale the radius: VC6 treats the stores as unaliased and schedules the radius scale ahead of
 // the copy.
 // History: analysis/history/car_rain.md
-void CarRain::SetBounds(CarBodyObject* body, CarBodyObject* trunk, CarBodyObject* hood)
+void CarRain::SetBounds(SceneNode* body, SceneNode* trunk, SceneNode* hood)
 {
-    ownBounds = body->bounds;
+    ownBounds = body->ownBounds;
     ownBounds.radius *= 1.1f;
     bodyObject = body;
     trunkObject = trunk;
@@ -308,7 +279,7 @@ void CarRain::Render(RenderDevice* device, Camera* camera)
     // fakematch: 2026-12-25 (iteration 363, untagged until now): the reference is read once; bodyObject->world itself gives 43 differing bytes.
     const SceneTransform& bodyWorld = bodyObject->world;
     liveBody = bodyWorld;
-    CarBodyObject* hood = hoodObject;
+    SceneNode* hood = hoodObject;
     if (hood != 0) {
         liveHood = hood->world;
     } else {
@@ -342,17 +313,17 @@ void CarRain::Render(RenderDevice* device, Camera* camera)
         Vec3* result = &pos;
         CAR_TRANSFORM_POINT();
         v->position = pos;
-        AddRev(&v->position, up * s);
+        v->position += up * s;
         v->position -= right * h;
         v->color = color.value;
         v++;
         v->position = pos;
-        AddRevX(&v->position, up * s);
-        AddRev(&v->position, right * h);
+        v->position += up * s;
+        v->position += right * h;
         v->color = color.value;
         v++;
         v->position = pos;
-        AddRev(&v->position, right * h);
+        v->position += right * h;
         v->color = color.value;
         v++;
         v->position = pos;

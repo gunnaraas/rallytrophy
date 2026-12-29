@@ -31,32 +31,28 @@ enum SnowNumbers {
 #define kPointTwo 0.2f
 
 
-// One vertex of a flake's quad, each field by reference, as SetDropVertex of the rain classes: the references
-// give the original's six per-field induction pointers.
-static inline void SetSnowVertex(DWORD& color, Vec3& normal, float& u, float& v, float& u2, float& v2, float tu,
-                                        float tv)
+// One vertex of a flake's quad, as SetDropVertex of the rain classes.
+static inline void SetSnowVertex(SceneVertex* vertex, float u, float v)
 {
-    color = 0xffffffff;
-    // fakematch: 2026-12-25 (iteration 363, untagged until now): the pointer; normal.x = 0 and so on give 11 differing bytes in the constructor.
-    float* n = &normal.x;
-    n[0] = 0; n[1] = 0; n[2] = 0;
-    u = tu;
-    v = tv;
-    u2 = 0;
-    v2 = 0;
+    vertex->color = 0xffffffff;
+    vertex->normal.Set(0, 0, 0);
+    vertex->u = u;
+    vertex->v = v;
+    vertex->u2 = 0;
+    vertex->v2 = 0;
 }
 
 // Vertex setup of the snow quads: 4 vertices per flake, white, zero normal, UVs 0/0.5.
 static inline void FillSnowVerts(SceneVertex* v, int n)
 {
     for (int j = 0; j < n; j++) {
-        SetSnowVertex(v->color, v->normal, v->u, v->v, v->u2, v->v2, 0, 0);
+        SetSnowVertex(v, 0, 0);
         v++;
-        SetSnowVertex(v->color, v->normal, v->u, v->v, v->u2, v->v2, 0.5f, 0);
+        SetSnowVertex(v, 0.5f, 0);
         v++;
-        SetSnowVertex(v->color, v->normal, v->u, v->v, v->u2, v->v2, 0.5f, 0.5f);
+        SetSnowVertex(v, 0.5f, 0.5f);
         v++;
-        SetSnowVertex(v->color, v->normal, v->u, v->v, v->u2, v->v2, 0, 0.5f);
+        SetSnowVertex(v, 0, 0.5f);
         v++;
     }
 }

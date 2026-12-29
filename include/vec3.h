@@ -57,6 +57,10 @@ public:
         z *= k;
         return *this;
     }
+    void Set(float x_, float y_, float z_) { x = x_; y = y_; z = z_; }
+    // fakematch: 2026-12-28 (iteration 364): one user function, the two arm directions of Car::UpdateVisuals; `*this *= 1.0f / len` as the body makes it 8 bytes short.
+    void Normalize() { float len = Length(); x *= 1.0f / len; y *= 1.0f / len; z *= 1.0f / len; }
+    void SetZero() { x = y = z = 0; }
     float& operator[](int axis) { return (&x)[axis]; } // BoundsNode's min/max are indexed by axis
     float x, y, z;
 };

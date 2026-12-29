@@ -13,3 +13,17 @@ Moved from the source on 2026-12-25 (iteration 361); an unused local removed (sa
 ```cpp
     float* result = &s_view.position.x;
 ```
+
+2026-12-28 (iteration 364): a local for the fog density replaces the PassFloat helper (still tagged; the whole assignment of the fog is 24 bytes off). The replaced lines:
+
+```cpp
+// Passes a float through an inline function's parameter (the copy then goes through the FPU).
+// fakematch: 2026-12-25 (iteration 361, untagged until now): the helper is ours; the plain copy of fog.z is an integer move (24 bytes differ).
+inline float PassFloat(float v)
+{
+    return v;
+}
+    this->stage->CollectVisible(&s_view, &s_context);
+    // Whole assignments as in the race loop; the density goes through the FPU (PassFloat).
+    ctx->fog.z = PassFloat(stage->scene.fog.z);
+```

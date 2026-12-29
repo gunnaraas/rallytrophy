@@ -9,24 +9,19 @@
 #include <math.h>
 #include <stdlib.h>
 
-// One vertex of a drop's quad. The loop writes through `vx`, one vertex pointer; the field
-// references are what give the original's six per-field induction pointers (CarRain's loop has the same form).
-static inline void SetDropVertex(DWORD& color, Vec3& normal, float& u, float& v, float& u2, float& v2, float tu,
-                                        float tv)
+// One vertex of a drop's quad. The normal is set through Vec3::Set, which gives the loop one induction pointer per field.
+static inline void SetDropVertex(SceneVertex* vertex, float u, float v)
 {
-    color = 0xffffffff;
-    // fakematch: 2026-12-25 (iteration 363, untagged until now): the pointer; normal.x = 0.0f and so on give 11 differing bytes in the constructor.
-    float* n = &normal.x;
-    n[0] = 0.0f; n[1] = 0.0f; n[2] = -1.0f;
-    u = tu;
-    v = tv;
-    u2 = 0.0f;
-    v2 = 0.0f;
+    vertex->color = 0xffffffff;
+    vertex->normal.Set(0.0f, 0.0f, -1.0f);
+    vertex->u = u;
+    vertex->v = v;
+    vertex->u2 = 0.0f;
+    vertex->v2 = 0.0f;
 }
 
 // FUNCTION: RALLYTROPHY 0x4766d0
-// The vertex loop writes through one SceneVertex pointer (`vx++` per vertex) and a helper that takes each field by
-// reference. The two sprite colours are Sprite::SetColor.
+// The two sprite colours are Sprite::SetColor.
 // History: analysis/history/window_rain.md
 WindowRain::WindowRain(int count)
 {
@@ -61,13 +56,13 @@ WindowRain::WindowRain(int count)
         float v0 = (float)((i >> 2) & 3) * 0.0625f + 0.75f;
         float u1 = u0 + 0.0624f;
         float v1 = v0 + 0.0624f;
-        SetDropVertex(vx->color, vx->normal, vx->u, vx->v, vx->u2, vx->v2, u0, v0);
+        SetDropVertex(vx, u0, v0);
         vx++;
-        SetDropVertex(vx->color, vx->normal, vx->u, vx->v, vx->u2, vx->v2, u1, v0);
+        SetDropVertex(vx, u1, v0);
         vx++;
-        SetDropVertex(vx->color, vx->normal, vx->u, vx->v, vx->u2, vx->v2, u1, v1);
+        SetDropVertex(vx, u1, v1);
         vx++;
-        SetDropVertex(vx->color, vx->normal, vx->u, vx->v, vx->u2, vx->v2, u0, v1);
+        SetDropVertex(vx, u0, v1);
         vx++;
     }
     Sprite::SetColor(sprite.emissive, 1.0f, 1.0f, 1.0f, 1.0f);

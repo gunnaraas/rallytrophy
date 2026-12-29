@@ -17,14 +17,6 @@
 #include <math.h>
 #include <stdlib.h>
 
-// Writing the normal through a Vec3 pointer gives the original single induction pointer per vertex field.
-static inline void ClearVec(Vec3* p)
-{
-    p->x = 0;
-    p->y = 0;
-    p->z = 0;
-}
-
 // FUNCTION: RALLYTROPHY 0x472d00
 // Codegen notes: int w = (WORD)count and `i << 2` in the splash index loop. The mesh counts and both array pointers
 // are read back through dropMesh/splashMesh (the local from new Mesh is used only for the material and array
@@ -75,22 +67,22 @@ RainEffect::RainEffect(TextureCacheState* loader, int dropCount_, int splashCoun
     SceneVertex* v = dropMesh->vertices;
     for (i = 0; i < dropCount_; i++) {
         v->color = -1;
-        ClearVec(&v->normal);
+        v->normal.Set(0, 0, 0);
         v->u = 0;
         v->v = 0.5f;
         v++;
         v->color = -1;
-        ClearVec(&v->normal);
+        v->normal.Set(0, 0, 0);
         v->u = 1.0f;
         v->v = 0.5f;
         v++;
         v->color = -1;
-        ClearVec(&v->normal);
+        v->normal.Set(0, 0, 0);
         v->u = 1.0f;
         v->v = 0;
         v++;
         v->color = -1;
-        ClearVec(&v->normal);
+        v->normal.Set(0, 0, 0);
         v->u = 0;
         v->v = 0;
         v++;
@@ -117,22 +109,22 @@ RainEffect::RainEffect(TextureCacheState* loader, int dropCount_, int splashCoun
     v = splashMesh->vertices;
     for (i = 0; i < splashCount_; i++) {
         v->color = -1;
-        ClearVec(&v->normal);
+        v->normal.Set(0, 0, 0);
         v->u = 0;
         v->v = 1.0f;
         v++;
         v->color = -1;
-        ClearVec(&v->normal);
+        v->normal.Set(0, 0, 0);
         v->u = 0.25f;
         v->v = 1.0f;
         v++;
         v->color = -1;
-        ClearVec(&v->normal);
+        v->normal.Set(0, 0, 0);
         v->u = 0.25f;
         v->v = 0.5f;
         v++;
         v->color = -1;
-        ClearVec(&v->normal);
+        v->normal.Set(0, 0, 0);
         v->u = 0;
         v->v = 0.5f;
         v++;
@@ -205,15 +197,10 @@ static inline void Normalize(Vec3& v)
 // original stores the three float parameters to homes ([ebp-0x28], dead dt and camera parameter slots) and pushes them
 // from registers, which a direct SetPerspective call does not do.
 
-// Sum in the order z, y, x, as the original adds it.
-static inline float Dot(const Vec3& a, const Vec3& b) { return a.z * b.z + a.y * b.y + a.x * b.x; }
-
-static inline void SetZero(Vec3& v) { v.x = v.y = v.z = 0; }
-
 // FUNCTION: RALLYTROPHY 0x473470
 // Draws the falling rain streaks around the camera and the splashes on the track triangles near it.
 // b is the Stage, passed as an int.
-// The whole function uses the one vocabulary of Vec3 (=, +=, -=, *=), SetZero for all zeroed vectors and the real SceneTransform,
+// The whole function uses the one vocabulary of Vec3 (=, +=, -=, *=, Dot), SetZero for all zeroed vectors and the real SceneTransform,
 // and moves the box corners by Vec3(20, 20, 20). `A *= size` is a member (include/vec3.h) and not a free Scale(Vec3&, float):
 // a member's `this` is typed as the address of the first float (4 bytes), a Vec3& argument as that of the whole object (12);
 // c2 0x1070cff9 folds `address + 4` into a field symbol in its first round only below that size, so Scale numbers A.y .. B.z
@@ -240,16 +227,15 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
         float scale = camera->frameTime;
         wind *= 0.05f / scale;
     } else {
-        SetZero(wind);
+        wind.SetZero();
     }
     wind += velocity * 0.05f;
     Vec3 qa, qb, qc, qd;
     qa = wind;
     qb = wind;
-    SetZero(qc);
-    SetZero(qd);
+    qc.SetZero();
+    qd.SetZero();
     Vec3 right;
-    Vec3* fwd = &camera->Forward();
     X87Cross(&right.x, &camera->Up().x, &camera->Forward().x);
     float w = streakWidth;
     qa -= (right * w) * 0.5f;
@@ -279,7 +265,7 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
         rel.x -= half;
         rel.y -= half;
         rel.z -= half;
-        if (Dot(rel, *fwd) > threshold) {
+        if (rel.Dot(camera->Forward()) > threshold) {
             v->position = rel + qa;
             v++;
             v->position = rel + qb;
@@ -313,16 +299,14 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
     hi = camera->position;
     lo -= Vec3(20.0f, 20.0f, 20.0f);
     hi += Vec3(20.0f, 20.0f, 20.0f);
-    // fakematch: 2026-12-25 (iteration 361, untagged until now): the pointer is read once; query.Reset(0xf) gives 15 differing bytes.
-    TriCollector* q = &query;
-    q->Reset(0xf);
+    query.Reset(0xf);
     query.SetSphere(&sphere);
     query.SetBox(lo, hi);
     std::vector<Tri*>* r = 0;
     int shown = 0;
     bool searched = false;
     bool found = false;
-    float eyeDot = Dot(camera->world.translation(), *fwd);
+    float eyeDot = camera->Forward().Dot(camera->world.translation());
     for (int j = 0; j < splashDrawCount; j++) {
         s->delay -= step;
         if (s->delay < 0) {
@@ -356,7 +340,7 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
             s->axisB = e;
             s->normal = tri->n;
         }
-        if (Dot(s->pos, *fwd) >= eyeDot) {
+        if (s->pos.Dot(camera->Forward()) >= eyeDot) {
             Vec3 A = s->axisA;
             Vec3 B = s->axisB;
             // The original divides (the constant has its own place in .rdata, 0x4e200c: VC6 names an unrounded reciprocal differently).

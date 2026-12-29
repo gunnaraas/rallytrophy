@@ -7,9 +7,9 @@
 #include "skid_marks.h"
 #include "car_tyre_smoke.h"
 #include "view_frustum.h"
+#include "view_depth.h"
 
 
-static inline void SetZero(Vec3& v) { v.x = v.y = v.z = 0; }
 // FUNCTION: RALLYTROPHY 0x4741a0
 // This constructor has to be the first function emitted in the translation unit: the target clones the full epilogue
 // at each `return` of the inlined string assign, and VC6 only does that for the first emitted function (with any
@@ -37,14 +37,14 @@ SkidMarks::SkidMarks()
         seg[i].v[1].color = 0xffffffff;
         seg[i].v[2].color = 0xffffffff;
         seg[i].v[3].color = 0xffffffff;
-        SetZero(seg[i].v[0].position);
-        SetZero(seg[i].v[0].normal);
-        SetZero(seg[i].v[1].position);
-        SetZero(seg[i].v[1].normal);
-        SetZero(seg[i].v[2].position);
-        SetZero(seg[i].v[2].normal);
-        SetZero(seg[i].v[3].position);
-        SetZero(seg[i].v[3].normal);
+        seg[i].v[0].position.SetZero();
+        seg[i].v[0].normal.SetZero();
+        seg[i].v[1].position.SetZero();
+        seg[i].v[1].normal.SetZero();
+        seg[i].v[2].position.SetZero();
+        seg[i].v[2].normal.SetZero();
+        seg[i].v[3].position.SetZero();
+        seg[i].v[3].normal.SetZero();
         seg[i].v[0].u = seg[i].v[0].v = 1.0f;
         seg[i].v[0].u2 = seg[i].v[0].v2 = 0;
         seg[i].v[1].u = seg[i].v[1].v = 0;
@@ -146,11 +146,6 @@ inline void Cross(const Vec3* a, const Vec3* b, Vec3* out)
     }
 }
 
-inline void SkCopy(Vec3& d, const Vec3& r)
-{
-    d = r;
-}
-
 // Vertex k of a mark: sets the alpha byte only. The int index makes VC6 interleave the stores
 // the way the original does.
 inline void SkVertA(SkidSegment* s, int k, BYTE a)
@@ -190,7 +185,7 @@ void SkidMarks::AddSegment(Vec3* pos, Vec3* axis, Vec3* fallback, float alpha, i
     if (active != 0 && markKind == newId) {
         Vec3 t(cur->end);
         t -= cur->start;
-        moved = t.x * t.x + t.y * t.y + t.z * t.z > 0.25f;
+        moved = t.SquaredLength() > 0.25f;
     }
     if (moved) {
         prev = cur;
@@ -206,7 +201,7 @@ void SkidMarks::AddSegment(Vec3* pos, Vec3* axis, Vec3* fallback, float alpha, i
     BYTE a = FloatToInt(alpha * 255.0f);
     ((BYTE*)&cur->v[2].color)[3] = a;
     ((BYTE*)&cur->v[3].color)[3] = a;
-    SkCopy(cur->end, *pos);
+    cur->end = *pos;
     SkidSegment* s = cur;
     if (isNew) {
         if (active != 0) {
@@ -233,7 +228,7 @@ void SkidMarks::AddSegment(Vec3* pos, Vec3* axis, Vec3* fallback, float alpha, i
     }
     Vec3 delta;
     Vec3 side;
-    SkCopy(delta, s->end);
+    delta = s->end;
     delta -= s->start;
     float q = delta.y * delta.y;
     q = delta.x * delta.x + q;
@@ -241,9 +236,7 @@ void SkidMarks::AddSegment(Vec3* pos, Vec3* axis, Vec3* fallback, float alpha, i
     float len = (float)sqrt(q);
     lastLength = len;
     if (len < 0.001f) {
-        side.x = fallback->x;
-        side.y = fallback->y;
-        side.z = fallback->z;
+        side = *fallback;
     } else {
         // fakematch: 2026-12-25 (iteration 361, untagged until now): inv twice, as a double and a float; `delta *= 1.0f / len` gives 332 differing bytes.
         double inv = 1.0f / len;
@@ -255,16 +248,11 @@ void SkidMarks::AddSegment(Vec3* pos, Vec3* axis, Vec3* fallback, float alpha, i
         Vec3* pd = &delta;
         Cross(axis, pd, &side);
     }
-    // fakematch: 2026-12-25 (iteration 361, untagged until now): width twice, as two doubles; `side *= width` gives 223 differing bytes.
-    double w = width;
-    double wx = w;
-    side.x *= wx;
-    side.y *= w;
-    side.z *= w;
-    SkCopy(s->v[0].position, s->start + side);
-    SkCopy(s->v[1].position, s->start - side);
-    SkCopy(s->v[2].position, s->end - side);
-    SkCopy(s->v[3].position, s->end + side);
+    side *= width;
+    s->v[0].position = s->start + side;
+    s->v[1].position = s->start - side;
+    s->v[2].position = s->end - side;
+    s->v[3].position = s->end + side;
     s->v[2].v = s->v[3].v = s->v[0].v + len + len;
     if (linked) {
         SkidSegment* p = prev;
@@ -282,8 +270,7 @@ void SkidMarks::AddSegment(Vec3* pos, Vec3* axis, Vec3* fallback, float alpha, i
 // SYMBOL: _$E22
 
 // FUNCTION: RALLYTROPHY 0x474a80
-// Cull each segment and submit its quad with depth accumulated in target y,x,z order.
-// The depth terms read `quad->position.` at each use instead of the `q` reference (the sphere copy keeps `q`).
+// Culls each segment and draws its quad.
 // History: analysis/history/skid_marks.md
 void SkidMarks::Render(RenderDevice* device, Camera* camera)
 {
@@ -303,14 +290,10 @@ void SkidMarks::Render(RenderDevice* device, Camera* camera)
     frustum.Init(device);
     SkidSegment* s = seg;
     for (int i = 0; i < n; i++, s++) {
-        SceneVertex* quad = s->v;
-        // fakematch: 2026-12-25 (iteration 363, untagged until now): the reference is read once; `sphere.center = quad->position` gives 6 differing bytes.
-        const Vec3& q = quad->position;
-        sphere.center = q;
+        sphere.center = s->v->position;
         if (frustum.TestBounds(&sphere)) {
-            float depth = view[6] * quad->position.y + view[2] * quad->position.x + view[10] * quad->position.z;
-            depth += view[14];
-            device->DrawQuad(quad, texture, depth);
+            float depth = ViewDepth(view, s->v->position);
+            device->DrawQuad(s->v, texture, depth);
         }
     }
 }

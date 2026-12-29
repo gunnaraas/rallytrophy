@@ -132,3 +132,102 @@ Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the 
 ```
 
 2026-12-25 (iteration 363): F2_Cross is gone, X87Cross (include/x87_cross.h) is the same assembler block. Previous lines: commit d639a041.
+
+2026-12-28 (iteration 364): UpdateDriverTilt 0x454d10: SquaredLength, `v *= ...`, SetZero and Dot with the matrix rows replace the volatile scales (exact only together: 26 to 531 bytes for parts). UpdateVisuals 0x453940: MatrixRow::Normalize replaces H_Normalize and H_NormalizeDriver, Vec3::Normalize the two sum orders of H_NormalizeXZY and H_NormalizeZYX; together with whole rows and whole assignments of A and B. The replaced lines:
+
+```cpp
+// fakematch: 2026-12-25 (iteration 361, untagged until now): Vec3::operator+= with the operands swapped; with += 46 bytes of UpdateSpringPoints differ.
+// Unit-length scaling of a three-float vector (inline function in the original).
+inline void H_Normalize(float* v)
+{
+    Vec3& row = *(Vec3*)v;
+    row *= 1.0f / row.Length();
+}
+// The same scaling at the driver basis, where the original multiplies x as `fld x; fmul st,st(1)`.
+inline void H_NormalizeDriver(float* v)
+{
+    // A Vec3 and its Length(), as in H_Normalize: exact with the real precompiled header.
+    Vec3* p = (Vec3*)v;
+    float len = p->Length();
+    // fakematch: a double inv used for x and narrowed for y/z gives the original's x operand order
+    double inv = 1.0f / len;
+    p->x *= inv;
+    p->y *= (float)inv;
+    p->z *= (float)inv;
+}
+// Same scaling with the squares summed x, z, y (part2020) and z, y, x (part2024).
+// fakematch: 2026-12-25 (iteration 361, untagged until now): two normalisations that differ only in the order of the sum; with one for both 6 bytes of UpdateVisuals differ, with `dir2 *= 1.0f / dir2.Length()` it is 8 bytes short.
+inline void H_NormalizeXZY(float* v)
+{
+    float s = v[0] * v[0];
+    s = v[2] * v[2] + s;
+    s = v[1] * v[1] + s;
+    float len = (float)sqrt(s);
+    v[0] *= 1.0f / len; v[1] *= 1.0f / len; v[2] *= 1.0f / len;
+}
+inline void H_NormalizeZYX(float* v)
+{
+    float s = v[2] * v[2];
+    s = v[1] * v[1] + s;
+    s = v[0] * v[0] + s;
+    float len = (float)sqrt(s);
+    v[0] *= 1.0f / len; v[1] *= 1.0f / len; v[2] *= 1.0f / len;
+}
+// Matches: basis rows normalised through an x/y/z view (square order), the driver row through a double inv (x operand order),
+// and part2020/2024 build A and B by member copies after default construction, so the A.x load is not held behind
+// copy-constructor stores. This function reacts to its local-symbol count: one added or merged local flips the x87
+        H_NormalizeDriver(&basis.m[0]);
+        H_Normalize(&basis.m[0]);
+        H_Normalize(&basis.m[0]);
+            B.x = q->position.x;
+            B.y = q->position.y;
+            B.z = q->position.z;
+            H_NormalizeXZY(&dir2.x);
+            q->local.m[8] = dir2.x;
+            q->local.m[9] = dir2.y;
+            q->local.m[10] = dir2.z;
+            A.x = q->position.x;
+            A.y = q->position.y;
+            A.z = q->position.z;
+            B.x = q->position.x;
+            B.y = q->position.y;
+            B.z = q->position.z;
+            H_NormalizeZYX(&dir2.x);
+            q->local.m[8] = dir2.x;
+            q->local.m[9] = dir2.y;
+            q->local.m[10] = dir2.z;
+        float wa = loc.x * -0.3f;
+        float n = (float)sqrt(w.z * w.z + wa * wa + 1.0f);
+        float inv = 1.0f / n;
+        w.x = wa * inv;
+        w.y = inv;
+        w.z = inv * w.z;
+        tmp.m[4] = w.x;
+        tmp.m[5] = w.y;
+        tmp.m[6] = w.z;
+// The volatile v.y/v.z scales stay (tagged below); `static axis` is declared after the second normalise.
+    float len2 = v.z * v.z + v.y * v.y + v.x * v.x;
+        // fakematch: the volatile y/z scales keep v.y/v.z in memory as the original does (without them VC6 keeps
+        // them on the x87 stack across the branches).
+        float k = 1.0f / v.Length();
+        v.x *= k;
+        *(volatile float*)&v.y *= k;
+        *(volatile float*)&v.z *= k;
+        v.x = 0.0f;
+        v.z = 0.0f;
+        v.y = 0.0f;
+        float k = (len - 2.0f) / (len * 12.0f);
+        v.x *= k;
+        *(volatile float*)&v.y *= k;
+        *(volatile float*)&v.z *= k;
+    CarBody* b = body;
+    { float q = v.y * b->local.m[1]; q = v.z * b->local.m[2] + q; d.x = v.x * b->local.m[0] + q; }
+    { float q = v.y * b->local.m[5]; q = v.z * b->local.m[6] + q; d.y = v.x * b->local.m[4] + q; }
+    { float q = v.y * b->local.m[9]; q = v.z * b->local.m[10] + q; d.z = v.x * b->local.m[8] + q; }
+static inline void SetZero(Vec3& v) { v.x = v.y = v.z = 0; }
+    SetZero(driverBodyPosition);
+    SetZero(driverHeadPosition);
+    SetZero(coDriverBodyPosition);
+    SetZero(coDriverHeadPosition);
+        drops->SetBounds((CarBodyObject*)parent, (CarBodyObject*)trunkCrash, (CarBodyObject*)hoodCrash);
+```

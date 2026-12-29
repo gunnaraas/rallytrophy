@@ -65,3 +65,37 @@ Moved from the source on 2026-12-25 (iteration 361); remaining replaced lines (h
 ```cpp
 static __forceinline void Normalize(Vec3& v)
 ```
+
+2026-12-28 (iteration 364): plain Vec3 members (Dot, SetZero, `query.Reset(0xf)`) replace ClearVec, the free Dot and SetZero and the `fwd` pointer. The replaced lines:
+
+```cpp
+// Writing the normal through a Vec3 pointer gives the original single induction pointer per vertex field.
+static inline void ClearVec(Vec3* p)
+{
+    p->x = 0;
+    p->y = 0;
+    p->z = 0;
+}
+        ClearVec(&v->normal);
+        ClearVec(&v->normal);
+        ClearVec(&v->normal);
+        ClearVec(&v->normal);
+        ClearVec(&v->normal);
+        ClearVec(&v->normal);
+        ClearVec(&v->normal);
+        ClearVec(&v->normal);
+// Sum in the order z, y, x, as the original adds it.
+static inline float Dot(const Vec3& a, const Vec3& b) { return a.z * b.z + a.y * b.y + a.x * b.x; }
+static inline void SetZero(Vec3& v) { v.x = v.y = v.z = 0; }
+// The whole function uses the one vocabulary of Vec3 (=, +=, -=, *=), SetZero for all zeroed vectors and the real SceneTransform,
+        SetZero(wind);
+    SetZero(qc);
+    SetZero(qd);
+    Vec3* fwd = &camera->Forward();
+        if (Dot(rel, *fwd) > threshold) {
+    // fakematch: 2026-12-25 (iteration 361, untagged until now): the pointer is read once; query.Reset(0xf) gives 15 differing bytes.
+    TriCollector* q = &query;
+    q->Reset(0xf);
+    float eyeDot = Dot(camera->world.translation(), *fwd);
+        if (Dot(s->pos, *fwd) >= eyeDot) {
+```

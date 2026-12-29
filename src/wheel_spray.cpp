@@ -13,6 +13,7 @@
 static Wheel* s_wheel;   // 0x561b64
 static CarBody* s_body; // 0x561b60
 
+#include "view_depth.h"
 #include "effect_tables.h"           // EffectTables
 
 static const float kAtlasStep = 0.125f;  // 0x4e2094
@@ -72,29 +73,12 @@ void WheelSpray::Update(float dt)
     }
     while (p != 0) {
         Particle* next = p->next;
-        if (*(int*)&p->age < *(int*)&p->lifetime) {
-            Vec3* vel = &p->velocity;
-            p->position += *vel * dt;
-            if (p->position.x > ownBounds.max.x) {
-                ownBounds.max.x = p->position.x;
-            } else if (p->position.x < ownBounds.min.x) {
-                ownBounds.min.x = p->position.x;
-            }
-            if (p->position.y > ownBounds.max.y) {
-                ownBounds.max.y = p->position.y;
-            } else if (p->position.y < ownBounds.min.y) {
-                ownBounds.min.y = p->position.y;
-            }
-            if (p->position.z > ownBounds.max.z) {
-                ownBounds.max.z = p->position.z;
-            } else if (p->position.z < ownBounds.min.z) {
-                ownBounds.min.z = p->position.z;
-            }
-            vel->x = damp * vel->x;
-            vel->y = damp * vel->y;
-            vel->z = damp * vel->z;
-            p->rotation = dt * p->spin + p->rotation;
-            p->size = dt * p->gravity + p->size;
+        if (FloatBelow(p->age, p->lifetime)) {
+            p->position += p->velocity * dt;
+            ownBounds.Extend(p->position);
+            p->velocity *= damp;
+            p->rotation += p->spin * dt;
+            p->size += p->gravity * dt;
             float ratio = p->age / p->lifetime;
             float alpha;
             if (ratio < kFadeAt) {
@@ -103,7 +87,7 @@ void WheelSpray::Update(float dt)
                 alpha = (1.0f - ratio) * p->alphaScale * s_fadeOut;
             }
             ((BYTE*)&p->color)[3] = (BYTE)FloatToInt(alpha * 255.0f);
-            p->age = dt + p->age;
+            p->age += dt;
             p->next = particles;
             particles = p;
         } else {
@@ -115,7 +99,6 @@ void WheelSpray::Update(float dt)
 }
 
 // FUNCTION: RALLYTROPHY 0x477690
-// Atlas sums are double locals (stored back as float): the x87 add then schedules the depth argument load after it, as the original does (float locals put the load one slot early).
 // Draws every visible live particle as a rotated camera-facing quad.
 void WheelSpray::Render(RenderDevice* device, Camera* camera)
 {
@@ -124,18 +107,10 @@ void WheelSpray::Render(RenderDevice* device, Camera* camera)
     }
     SceneVertex v[4];
     Vec3* right = &camera->Right();
-    v[0].normal.x = 0;
-    v[0].normal.y = 0;
-    v[0].normal.z = 0;
-    v[1].normal.x = 0;
-    v[1].normal.y = 0;
-    v[1].normal.z = 0;
-    v[2].normal.x = 0;
-    v[2].normal.y = 0;
-    v[2].normal.z = 0;
-    v[3].normal.x = 0;
-    v[3].normal.y = 0;
-    v[3].normal.z = 0;
+    v[0].normal.Set(0, 0, 0);
+    v[1].normal.Set(0, 0, 0);
+    v[2].normal.Set(0, 0, 0);
+    v[3].normal.Set(0, 0, 0);
     v[0].u2 = v[0].v2 = 0;
     v[1].u2 = v[1].v2 = 0;
     v[2].u2 = v[2].v2 = 0;
@@ -147,9 +122,7 @@ void WheelSpray::Render(RenderDevice* device, Camera* camera)
     int nearZ = *(int*)&camera->nearPlane;
     int farZ = *(int*)&camera->farPlane;
     for (Particle* p = particles; p; p = p->next) {
-        float depth = p->position.y * m[6] + p->position.z * m[10];
-        depth += p->position.x * m[2];
-        depth += m[14];
+        float depth = ViewDepth(m, p->position);
         if (*(int*)&depth > nearZ && *(int*)&depth < farZ) {
             Vec3 a, b;
             int idx = FloatToInt(p->rotation) & 0x3ff;
@@ -158,21 +131,17 @@ void WheelSpray::Render(RenderDevice* device, Camera* camera)
             b = *right * -(p->size * EffectTables::sinCos[idx].y);
             b += *up * (p->size * EffectTables::sinCos[idx].x);
             Vec3 c, d;
-            c.x = a.x + b.x;
-            c.y = a.y + b.y;
-            c.z = a.z + b.z;
-            d.x = a.x - b.x;
-            d.y = a.y - b.y;
-            d.z = a.z - b.z;
+            c = a;
+            c += b;
+            d = a;
+            d -= b;
             v[0].position = p->position;
             v[0].position -= d;
             v[1].position = p->position;
             v[1].position += c;
             v[2].position = p->position;
             v[2].position += d;
-            v[3].position.x = p->position.x;
-            v[3].position.y = p->position.y;
-            v[3].position.z = p->position.z;
+            v[3].position = p->position;
             v[3].position -= c;
             v[0].color = p->color;
             v[1].color = p->color;
@@ -182,13 +151,8 @@ void WheelSpray::Render(RenderDevice* device, Camera* camera)
             int row = p->frame >> 4;
             v[0].u = v[3].u = EffectTables::uv2x2b[col].x + EffectTables::uv4x4a[row].x;
             v[0].v = v[1].v = EffectTables::uv2x2b[col].y + EffectTables::uv4x4a[row].y;
-            // fakematch: 2026-12-25 (iteration 361, untagged until now): a double only for the bytes; as a float, like atlasV, 8 bytes differ.
-            double atlasU = kAtlasStep;
-            atlasU += v[3].u;
-            v[1].u = v[2].u = (float)atlasU;
-            float atlasV = kAtlasStep;
-            atlasV += v[1].v;
-            v[2].v = v[3].v = atlasV;
+            v[1].u = v[2].u = v[3].u + kAtlasStep;
+            v[2].v = v[3].v = v[1].v + kAtlasStep;
             device->DrawQuad(v, texture, depth);
         }
     }

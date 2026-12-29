@@ -542,14 +542,14 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         for (int v = 0; v < context->roots.m_count; v++) {
             ModelObject* o = (ModelObject*)context->roots.m_data[v];
             if (o->IsCurrent() && o->type == 1 && (o->flags & 4) && o->triangleCache != 0) {
-                // fakematch: 2026-12-25 (iteration 363, untagged until now): a second name for g_shadowCentre; without it 8 bytes differ, with `d -= o->ownBounds.center` 3371 bytes instead of 3336.
+                // fakematch: 2026-12-25 (iteration 363, untagged until now): a second name for g_shadowCentre; without it 8 bytes differ (1 if the caster loop also has a local for casters[i]: the x product of plane 1; 2026-12-28, iteration 364), with `d -= o->ownBounds.center` 3371 bytes instead of 3336.
                 const Vec3& centre = g_shadowCentre;
                 Vec3 d; d.x = centre.x - o->ownBounds.center.x; d.y = centre.y - o->ownBounds.center.y; d.z = centre.z - o->ownBounds.center.z;
                 float r = g_shadowRadius + o->ownBounds.radius;
-                float dist = DotFromZ(d, LightRow(2));
+                float dist = d.Dot(LightRow(2));
                 if (dist >= -r) {
                     d -= dist * LightRow(2);
-                    if (d.z * d.z + d.y * d.y + d.x * d.x <= r * r)
+                    if (d.SquaredLength() <= r * r)
                         ProjectMeshes(o);
                 }
             }

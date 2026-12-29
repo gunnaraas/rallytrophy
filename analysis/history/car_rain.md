@@ -138,3 +138,58 @@ memcpy(&liveTrunk, &trunkObject->world, sizeof(liveTrunk));
 // ----
 memcpy(&liveHood, &savedTrunk, sizeof(liveHood));
 ```
+
+2026-12-28 (iteration 364): `normal.Set(...)` in the constructor; SetBounds and Render: Vec3::operator+= replaces AddRev / AddRevX and SceneNode the view struct CarBodyObject. The tag of the copied body matrix stays (plain: 43 bytes). The replaced lines:
+
+```cpp
+// dst += o with the operands added in the original's order (o first).
+// fakematch: 2026-12-25 (iteration 361, untagged until now): AddRev and AddRevX are Vec3::operator+= with other operand orders; with += in place of either 2 bytes of Render differ.
+inline void AddRev(Vec3* dst, const Vec3& o)
+    dst->x = o.x + dst->x;
+    dst->y = o.y + dst->y;
+    dst->z = o.z + dst->z;
+}
+// AddRev with the operands of the x add the other way round, dst first.
+static inline void AddRevX(Vec3* d, const Vec3& o)
+{
+    float a = o.x;
+    d->x = d->x + a;
+    d->y = o.y + d->y;
+    d->z = o.z + d->z;
+}
+// Resets a rain mesh's saved transform and position (hood and trunk, in the constructor). Both matrices are reset
+// before both positions: the stores go through references, so those at equal offsets get alias edges
+// (savedTrunk -> savedHood -> trunkPos -> hoodPos), which gives the original's scheduler order.
+static inline void SetZero(Vec3& p)
+{
+    p.x = p.y = p.z = 0.0f;
+}
+// One vertex of a drop's quad. The loop writes through `v`, one vertex pointer; the field references are what give
+// the original's six per-field induction pointers (member stores through `v` or an EffectVertex& parameter keep one
+// pointer: 1201 bytes).
+static inline void SetDropVertex(DWORD& color, Vec3& normal, float& u, float& v, float& u2, float& v2, float tu,
+                                        float tv)
+{
+    color = 0xffffffff;
+    // fakematch: 2026-12-25 (iteration 363, untagged until now): the pointer; normal.x = 0 and so on give 12 differing bytes in the constructor.
+    float* n = &normal.x;
+    n[0] = 0; n[1] = 0; n[2] = 0;
+    u = tu;
+    v = tv;
+    u2 = 0;
+    v2 = 0;
+// Exact: see SetZero above; the vertex loop is described at SetDropVertex.
+    SetZero(trunkPos);
+    SetZero(hoodPos);
+        SetDropVertex(v->color, v->normal, v->u, v->v, v->u2, v->v2, .25f, .5f);
+        SetDropVertex(v->color, v->normal, v->u, v->v, v->u2, v->v2, .5f, .5f);
+        SetDropVertex(v->color, v->normal, v->u, v->v, v->u2, v->v2, .5f, 1.0f);
+        SetDropVertex(v->color, v->normal, v->u, v->v, v->u2, v->v2, .25f, 1.0f);
+void CarRain::SetBounds(CarBodyObject* body, CarBodyObject* trunk, CarBodyObject* hood)
+    ownBounds = body->bounds;
+    CarBodyObject* hood = hoodObject;
+        AddRev(&v->position, up * s);
+        AddRevX(&v->position, up * s);
+        AddRev(&v->position, right * h);
+        AddRev(&v->position, right * h);
+```

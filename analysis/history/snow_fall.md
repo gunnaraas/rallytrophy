@@ -84,3 +84,24 @@ static __forceinline void FillSnowVerts(SceneVertex* v, int n)
 // The vertex loop lives in the forceinline free helper FillSnowVerts(mesh->vertices, n); counts and array pointers
 static __forceinline void CpV(Vec3& d, const Vec3& s){ d.x=s.x; d.y=s.y; d.z=s.z; }
 ```
+
+2026-12-28 (iteration 364): the constructor's vertices: `vertex->normal.Set(...)` (a Vec3 member) replaces the component stores. The replaced lines:
+
+```cpp
+// One vertex of a flake's quad, each field by reference, as SetDropVertex of the rain classes: the references
+// give the original's six per-field induction pointers.
+static inline void SetSnowVertex(DWORD& color, Vec3& normal, float& u, float& v, float& u2, float& v2, float tu,
+                                        float tv)
+    color = 0xffffffff;
+    // fakematch: 2026-12-25 (iteration 363, untagged until now): the pointer; normal.x = 0 and so on give 11 differing bytes in the constructor.
+    float* n = &normal.x;
+    n[0] = 0; n[1] = 0; n[2] = 0;
+    u = tu;
+    v = tv;
+    u2 = 0;
+    v2 = 0;
+        SetSnowVertex(v->color, v->normal, v->u, v->v, v->u2, v->v2, 0, 0);
+        SetSnowVertex(v->color, v->normal, v->u, v->v, v->u2, v->v2, 0.5f, 0);
+        SetSnowVertex(v->color, v->normal, v->u, v->v, v->u2, v->v2, 0.5f, 0.5f);
+        SetSnowVertex(v->color, v->normal, v->u, v->v, v->u2, v->v2, 0, 0.5f);
+```

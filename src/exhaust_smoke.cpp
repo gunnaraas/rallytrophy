@@ -66,13 +66,11 @@ void ExhaustSmoke::Update(float dt)
     particles = 0;
     while (p != 0) {
         Particle* next = p->next;
-        if (*(int*)&p->age < *(int*)&p->lifetime) {
-            // fakematch: 2026-12-25 (iteration 363, untagged until now): the pointer; with p->velocity at the two places 4 bytes differ.
-            Vec3* vel = &p->velocity;
-            p->position += *vel * dt;
-            *vel *= damp;
-            p->rotation = dt * p->spin + p->rotation;
-            p->size = dt * p->gravity + p->size;
+        if (FloatBelow(p->age, p->lifetime)) {
+            p->position += p->velocity * dt;
+            p->velocity *= damp;
+            p->rotation += p->spin * dt;
+            p->size += p->gravity * dt;
             float ratio = p->age / p->lifetime;
             float alpha;
             if (ratio < kFadeAt) {
@@ -83,7 +81,7 @@ void ExhaustSmoke::Update(float dt)
             ((BYTE*)&p->color)[3] = (BYTE)FloatToInt(alpha * 255.0f);
             p->next = particles;
             particles = p;
-            p->age = (dt + dt) + p->age;
+            p->age += dt * 2.0f;
         } else {
             p->next = g_particlePool.head;
             g_particlePool.head = p;
@@ -103,18 +101,10 @@ void ExhaustSmoke::Render(RenderDevice* device, Camera* camera)
     }
     SceneVertex v[4];
     Vec3* right = &camera->Right();
-    v[0].normal.x = 0;
-    v[0].normal.y = 0;
-    v[0].normal.z = 0;
-    v[1].normal.x = 0;
-    v[1].normal.y = 0;
-    v[1].normal.z = 0;
-    v[2].normal.x = 0;
-    v[2].normal.y = 0;
-    v[2].normal.z = 0;
-    v[3].normal.x = 0;
-    v[3].normal.y = 0;
-    v[3].normal.z = 0;
+    v[0].normal.Set(0, 0, 0);
+    v[1].normal.Set(0, 0, 0);
+    v[2].normal.Set(0, 0, 0);
+    v[3].normal.Set(0, 0, 0);
     v[0].u2 = v[0].v2 = 0;
     v[1].u2 = v[1].v2 = 0;
     v[2].u2 = v[2].v2 = 0;
@@ -124,7 +114,7 @@ void ExhaustSmoke::Render(RenderDevice* device, Camera* camera)
     int nearZ = *(int*)&camera->nearPlane;
     int farZ = *(int*)&camera->farPlane;
     for (Particle* p = particles; p; p = p->next) {
-        // fakematch: 2026-12-25 (iteration 361, untagged until now): the pointer is read once; p->position.y gives 8 differing bytes.
+        // fakematch: 2026-12-25 (iteration 361, untagged until now): the pointer is read once; p->position.y gives 8 differing bytes, ViewDepth() or one reference to p->position for the whole loop 6 (2026-12-28, iteration 364).
         Vec3* pp = &p->position;
         float depth = pp->y * m[6] + p->position.z * m[10] + p->position.x * m[2] + m[14];
         if (*(int*)&depth > nearZ && *(int*)&depth < farZ) {

@@ -28,13 +28,6 @@ void EmptyFunction();          // the folded empty function 0x48e660
 
 #include "float_to_int.h"
 
-// Passes a float through an inline function's parameter (the copy then goes through the FPU).
-// fakematch: 2026-12-25 (iteration 361, untagged until now): the helper is ours; the plain copy of fog.z is an integer move (24 bytes differ).
-inline float PassFloat(float v)
-{
-    return v;
-}
-
 // Transforms *point by *matrix (row vectors, translation at +0x30) into *result.
 // asm-kept: the original's hand-written x87 block (fxch/faddp st(n) schedule VC6 does not emit from C or C++).
 #define MIRROR_TRANSFORM() \
@@ -180,14 +173,15 @@ void Car::DrawMirror(float dt)
     s_context.ClearViews();
     EmptyFunction();
     Stage* stage = this->stage;
-    this->stage->CollectVisible(&s_view, &s_context);
+    stage->CollectVisible(&s_view, &s_context);
     DrawContext* ctx = &s_context;
-    // Whole assignments as in the race loop; the density goes through the FPU (PassFloat).
     ctx->ambient = stage->scene.ambientColor;
     ctx->fogColor = stage->scene.fogColor;
+    // fakematch: 2026-12-28 (iteration 364): the local; the original copies the density alone through the FPU, `ctx->fog = stage->scene.fog` as in the race loop gives 24 differing bytes.
+    float density = stage->scene.fog.z;
     ctx->fog.x = stage->scene.fog.x;
     ctx->fog.y = stage->scene.fog.y;
-    ctx->fog.z = PassFloat(stage->scene.fog.z);
+    ctx->fog.z = density;
     ctx->fogMode = g_detail.fog ? stage->scene.fogMode : 0;
     g_race.netRace->DrawSetupExcept(&s_context, &s_view, this);
     s_context.UpdateWorldTransforms(0);

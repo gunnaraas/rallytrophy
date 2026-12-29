@@ -83,7 +83,7 @@ void Car::AddContact(Vec3* a, Vec3* b, float strength)
 // History: analysis/history/car_damage.md
 void Car::ProcessContacts()
 {
-    int i1, i2, i3, i4, i5, i6, i7, i8, i9;
+    int i;
     int w;
     if (contactCount == 0) {
         return;
@@ -101,8 +101,8 @@ void Car::ProcessContacts()
     X87XformT(&centre.x, &body->ownBounds.center.x, body->local.m, &body->position.x);
 
     // Per contact: counters and sounds, then its share of damageSpeedMin..damageSpeedMax (0..1) and the radii of the dent.
-    for (i1 = 0; i1 < contactCount; i1++) {
-        DamageContact* r = &contacts[i1];
+    for (i = 0; i < contactCount; i++) {
+        DamageContact* r = &contacts[i];
         if (r->strength > 3.0f) {
             float s = (r->strength - 3.0f) * 0.05f;
             Clamp01(s);
@@ -142,16 +142,16 @@ void Car::ProcessContacts()
         }
         float k = (r->strength - lo) * inv;
         Clamp01(k);
-        contacts[i1].amount = k;
-        contacts[i1].innerRadius = k * 0.2f;
-        contacts[i1].outerRadius = k * 0.7f + 0.1f;
+        contacts[i].amount = k;
+        contacts[i].innerRadius = k * 0.2f;
+        contacts[i].outerRadius = k * 0.7f + 0.1f;
     }
 
     // dents in the body mesh
     // The mesh being dented, also for the trunk and the hood below.
     MeshNode* mesh = PartMesh(this->body, 0);
-    for (i2 = 0; i2 < contactCount; i2++) {
-        DamageContact* r = &contacts[i2];
+    for (i = 0; i < contactCount; i++) {
+        DamageContact* r = &contacts[i];
         float fx = r->amount;
         float fy = r->innerRadius;
         float fz = r->outerRadius;
@@ -176,8 +176,8 @@ void Car::ProcessContacts()
         inv2.m[13] = part->position.y;
         inv2.m[14] = part->position.z;
         InvertRigid(inv2.m);
-        for (i3 = 0; i3 < contactCount; i3++) {
-            DamageContact* r = &contacts[i3];
+        for (i = 0; i < contactCount; i++) {
+            DamageContact* r = &contacts[i];
             Vec3 point;
             X87Xform(&point.x, &r->pos.x, inv2.m);
             float fx = r->amount;
@@ -197,8 +197,8 @@ void Car::ProcessContacts()
         inv2.m[13] = part->position.y;
         inv2.m[14] = part->position.z;
         InvertRigid(inv2.m);
-        for (i4 = 0; i4 < contactCount; i4++) {
-            DamageContact* r = &contacts[i4];
+        for (i = 0; i < contactCount; i++) {
+            DamageContact* r = &contacts[i];
             Vec3 point;
             X87Xform(&point.x, &r->pos.x, inv2.m);
             float fx = r->amount;
@@ -218,8 +218,8 @@ void Car::ProcessContacts()
     for (w = 0; w < 4; w++) {
         if (wheelDamage[w] < 1.0f) {
             Vec3 wp(spring[w].anchor);
-            for (i5 = 0; i5 < contactCount; i5++) {
-                DamageContact* r = &contacts[i5];
+            for (i = 0; i < contactCount; i++) {
+                DamageContact* r = &contacts[i];
                 Vec3 d(wp);
                 d -= r->pos;
                 float d2 = d.x * d.x; d2 = d.z * d.z + d2; d2 = d.y * d.y + d2;
@@ -244,8 +244,8 @@ void Car::ProcessContacts()
             float a = Brake(wheel[w]) + extra;
             Vec3 wp(wheel[w].position);
             float b = SteerDamage(wheel[w]);
-            for (i6 = 0; i6 < contactCount; i6++) {
-                DamageContact* r = &contacts[i6];
+            for (i = 0; i < contactCount; i++) {
+                DamageContact* r = &contacts[i];
                 Vec3 d(wp);
                 d -= r->pos;
                 float d2 = d.x * d.x; d2 = d.z * d.z + d2; d2 = d.y * d.y + d2;
@@ -281,8 +281,8 @@ void Car::ProcessContacts()
         p.y = 0.0f;
         p.z = body->ownBounds.max.z - 0.25f;
         float acc = damageEngine;
-        for (i7 = 0; i7 < contactCount; i7++) {
-            DamageContact* r = &contacts[i7];
+        for (i = 0; i < contactCount; i++) {
+            DamageContact* r = &contacts[i];
             Vec3 d(p);
             d -= r->pos;
             float d2 = d.x * d.x; d2 = d.z * d.z + d2; d2 = d.y * d.y + d2;
@@ -307,8 +307,8 @@ void Car::ProcessContacts()
     // driveshaft: contacts near the middle line of the underside, over the whole length of the car (z is not used)
     if (damageDriveshaft < 1.0f) {
         float acc = damageDriveshaft;
-        for (i8 = 0; i8 < contactCount; i8++) {
-            DamageContact* r = &contacts[i8];
+        for (i = 0; i < contactCount; i++) {
+            DamageContact* r = &contacts[i];
             // fakematch: 2026-12-25 (iteration 363, untagged until now): the reference; r->pos.x and r->pos.y give 12 differing bytes.
             const Vec3& p = r->pos;
             float dx = p.x;
@@ -342,12 +342,12 @@ void Car::ProcessContacts()
     bool breakBack = false;
     bool breakLeft = false;
     bool breakRight = false;
-    for (i9 = 0; i9 < contactCount; i9++) {
-        float s = contacts[i9].strength;
+    for (i = 0; i < contactCount; i++) {
+        float s = contacts[i].strength;
         if (s > 10.0f) {
-            float px = s * contacts[i9].dir.x;
-            float py = s * contacts[i9].dir.y;
-            float pz = s * contacts[i9].dir.z;
+            float px = s * contacts[i].dir.x;
+            float py = s * contacts[i].dir.y;
+            float pz = s * contacts[i].dir.z;
             if (pz < -10.0f) {
                 breakFront = true;
             } else if (pz > 10.0f) {
@@ -372,10 +372,10 @@ void Car::ProcessContacts()
                 trunkLoose = 1;
             }
         } else if (s > 15.0f) {
-            if (s * contacts[i9].dir.z < -15.0f) {
+            if (s * contacts[i].dir.z < -15.0f) {
                 hoodLoose = 1;
             }
-            if (s * contacts[i9].dir.z > 15.0f) {
+            if (s * contacts[i].dir.z > 15.0f) {
                 trunkLoose = 1;
             }
         }
@@ -513,75 +513,60 @@ void Car::RepairBody()
 }
 
 // FUNCTION: RALLYTROPHY 0x45a980
-// Fastens all lamps and glow parts to the body again and makes the lamps intact (see AttachLights 0x4646c0).
-// Volatile byte stores preserve the target's ordering before each target-pointer load.
+// Fastens all lamps and glow parts to the body again and makes the lamps intact: the same code as Car::AttachLights 0x4646c0, and the glows.
 void Car::RebuildLights()
 {
-    int i;
-    MeshNode* mesh = body->meshes.At(0);
-    // The original re-reads Car::body for every AttachTo call; VC6 keeps a plain member in a register across the
-    // calls, so it is read through a reference.
-    CarBody* const& attachBody = body;
-    // fakematch: 2026-12-25 (iteration 359, untagged until now): the volatile stores of `broken` below; with plain stores 24 of 421 bytes differ.
+    MeshNode* owner = body->meshes.At(0);
     noFrontLight = 0;
-    ModelObject** g = &glow[5];
-    LightRec* l = lightFrontLeft;
-    for (i = 0; i < 3; i++) {
-        if (l->light) {
-            l->light->AttachTo(attachBody);
-            l->damage = mesh->Find(l->light->position);
-            *(volatile BYTE*)&l->broken = 0;
-            Texture** t = l->target;
-            if (t) {
-                *t = l->intact;
+    for (int i = 0; i < 3; i++) {
+        if (lightFrontLeft[i].light) {
+            lightFrontLeft[i].light->AttachTo(body);
+            lightFrontLeft[i].damage = owner->Find(lightFrontLeft[i].light->position);
+            lightFrontLeft[i].broken = 0;
+            if (lightFrontLeft[i].target) {
+                *lightFrontLeft[i].target = lightFrontLeft[i].intact;
             }
         }
-        if (l[3].light) {
-            l[3].light->AttachTo(attachBody);
-            l[3].damage = mesh->Find(l[3].light->position);
-            *(volatile BYTE*)&l[3].broken = 0;
-            Texture** t3 = l[3].target;
-            if (t3) {
-                *t3 = l[3].intact;
+        if (lightFrontRight[i].light) {
+            lightFrontRight[i].light->AttachTo(body);
+            lightFrontRight[i].damage = owner->Find(lightFrontRight[i].light->position);
+            lightFrontRight[i].broken = 0;
+            if (lightFrontRight[i].target) {
+                *lightFrontRight[i].target = lightFrontRight[i].intact;
             }
         }
-        if (g[-3]) {
-            g[-3]->AttachTo(attachBody);
+        if (glow[2 + i]) {
+            glow[2 + i]->AttachTo(body);
         }
-        if (g[0]) {
-            g[0]->AttachTo(attachBody);
+        if (glow[5 + i]) {
+            glow[5 + i]->AttachTo(body);
         }
-        g++;
-        l++;
     }
-    l = lightBrake;
-    for (i = 0; i < 2; i++) {
-        if (l->light) {
-            l->light->AttachTo(attachBody);
-            l->damage = mesh->Find(l->light->position);
-            *(volatile BYTE*)&l->broken = 0;
-            Texture** t = l->target;
-            if (t) {
-                *t = l->intact;
+    for (int j = 0; j < 2; j++) {
+        if (lightBrake[j].light) {
+            lightBrake[j].light->AttachTo(body);
+            lightBrake[j].damage = owner->Find(lightBrake[j].light->position);
+            lightBrake[j].broken = 0;
+            if (lightBrake[j].target) {
+                *lightBrake[j].target = lightBrake[j].intact;
             }
         }
-        if (l[-2].light) {
-            l[-2].light->AttachTo(attachBody);
-            l[-2].damage = mesh->Find(l[-2].light->position);
-            l[-2].broken = 0;
+        if (lightRear[j].light) {
+            lightRear[j].light->AttachTo(body);
+            lightRear[j].damage = owner->Find(lightRear[j].light->position);
+            lightRear[j].broken = 0;
         }
-        if (l[2].light) {
-            l[2].light->AttachTo(attachBody);
-            l[2].damage = mesh->Find(l[2].light->position);
-            l[2].broken = 0;
+        if (lightReverse[j].light) {
+            lightReverse[j].light->AttachTo(body);
+            lightReverse[j].damage = owner->Find(lightReverse[j].light->position);
+            lightReverse[j].broken = 0;
         }
-        l++;
     }
     if (glow[0]) {
-        glow[0]->AttachTo(attachBody);
+        glow[0]->AttachTo(body);
     }
     if (glow[1]) {
-        glow[1]->AttachTo(attachBody);
+        glow[1]->AttachTo(body);
     }
 }
 

@@ -4,13 +4,6 @@
 #ifndef CAR_RAIN_H
 #define CAR_RAIN_H
 
-// A scene object as SetBounds and Render read it: the world matrix at +0x60, the bounds block at +0xa0.
-struct CarBodyObject {
-    BYTE unk0[0x60];
-    SceneTransform world;              // 0x60
-    SceneBounds bounds;                // 0xa0
-};
-
 // One drop (0x18 bytes, new[] with the empty ctor/dtor folded to 0x490ad0/0x402c90).
 struct CarDrop {
     CarDrop() {}
@@ -26,7 +19,7 @@ public:
     CarRain(int dropCount);            // 0x46d830 (scalar deleting dtor 0x46dc50)
     ~CarRain();                        // 0x46dc70
     void Init(RainScene* scene);       // 0x46dd80
-    void SetBounds(CarBodyObject* body, CarBodyObject* trunk, CarBodyObject* hood); // 0x46e1a0
+    void SetBounds(SceneNode* body, SceneNode* trunk, SceneNode* hood); // 0x46e1a0
     void Update(float dt);             // 0x46e2d0
     virtual void Render(RenderDevice* device, Camera* camera); // 0x46e430
     virtual void Draw(RenderDevice* device, Camera* camera, class DrawQueue* queue) { Render(device, camera); } // slot 6 (0x477080, folded)
@@ -54,9 +47,9 @@ public:
     Vec3 bodyPos;                      // 0x2d0: translations of the rain meshes
     Vec3 hoodPos;                      // 0x2dc
     Vec3 trunkPos;                     // 0x2e8
-    CarBodyObject* bodyObject;         // 0x2f4
-    CarBodyObject* hoodObject;         // 0x2f8
-    CarBodyObject* trunkObject;        // 0x2fc
+    SceneNode* bodyObject;         // 0x2f4
+    SceneNode* hoodObject;         // 0x2f8
+    SceneNode* trunkObject;        // 0x2fc
 };
 
 #endif

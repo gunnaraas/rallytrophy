@@ -96,16 +96,7 @@ static inline float NormalizeTo(Vec3& out, const Vec3& v)
     return len;
 }
 
-// fakematch: 2026-12-25 (iteration 361, untagged until now): the helper is ours and used once, for the order z, y, x; `tireForce = Vec3(0, 0, 0)` gives 2 differing bytes.
-static inline void ClearVector(Vec3& v)
-{
-    v.z = 0;
-    v.y = 0;
-    v.x = 0;
-}
-
 // FUNCTION: RALLYTROPHY 0x46c2c0
-// tireForce is cleared by ClearVector (z, y, x).
 // History: analysis/history/wheel.md
 Wheel::Wheel()
 {
@@ -121,7 +112,7 @@ Wheel::Wheel()
     normal = Vec3(0, 1.0f, 0);
     driven = 0;
     active = 0;
-    ClearVector(tireForce);
+    tireForce.SetZero();
     surface = 0;
     brakeDamage = 0;
     steerDamage = 0;
@@ -144,7 +135,6 @@ void Wheel::LoadModel(const MeshModel* mesh)
     tire.name = "tire mesh";
 }
 
-static inline void SetZero(Vec3& v) { v.x = v.y = v.z = 0; }
 static inline float WrapAngle(float x) { return (float)fmod(x, 6.2831854820251465); }
 
 // FUNCTION: RALLYTROPHY 0x46c550
@@ -165,8 +155,8 @@ void Wheel::UpdateSpinMatrix(float dt)
 // slip angle limit and speed scale of the force feedback.
 void Wheel::Reset()
 {
-    SetZero(tireForce);
-    SetZero(dragForce);
+    tireForce.SetZero();
+    dragForce.SetZero();
     unk27c = 0;
     brakingTorque = 0;
     spin = 0;
