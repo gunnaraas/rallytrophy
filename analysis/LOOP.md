@@ -33,7 +33,7 @@ All of these, on the merged tree. The numbers are those of 2026-12-27; none may 
 | `x87check.py --exact` (`--part i/8` for eight parts) | 0 findings, 0 skipped |
 | `phantoms.py --quiet` | 0 definite |
 | `linkcheck.py --with-data` | 0 left, 0 data definitions and 0 vtable slots differ |
-| `link.py` | both links finish |
+| `link.py` | both links finish, "size check" passes, 265 of 265 static initializers |
 | `ci.py` | all ok |
 
 Then `progress.py`, and `triage.py` if an open function changed. Merge the pull request only when every GitHub check says "pass": a

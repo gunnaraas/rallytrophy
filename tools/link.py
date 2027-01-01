@@ -759,6 +759,8 @@ def main(argv):
     row("  in the original's order", total, *(longest_run([v for _, v in sorted(x.functions.items())]) for x in (units, ordered)))
     row("  places where the distance changes", 0, *(len(x.breaks()) for x in (units, ordered)))
     row("  first address that differs", "-", *(hex(x.breaks()[0][0]) for x in (units, ordered)))
+    # An include that looks unused can carry data or a static initializer that only the original's size shows.
+    lost = [label for label, i in ((".text of the game", 0), (".data", 5)) if columns[1][i] != columns[0][i]]
     data = {key: a for key, a in home.items() if RDATA <= a < END and key in units.at and
             not (key if isinstance(key, str) else key[1]).startswith(("$", "??_C@", "__real@"))}
     for lo, hi, label in ((RDATA, DATA, ".rdata"), (DATA, BSS, ".data"), (BSS, END, ".bss")):
@@ -812,7 +814,8 @@ def main(argv):
     if shifted:
         print("no byte of these sections can stand at its address, they start on another page: " + ", ".join(shifted))
     print(f"the same with the order of the functions forced (/ORDER): {here} of {size} bytes at the original's address = {100 * here / size:.2f} %")
-    return 0
+    print("size check: " + (f"FAILED, {' and '.join(lost)} no longer has the original's size" if lost else "game code and .data have the original's size"))
+    return 1 if lost else 0
 
 
 if __name__ == "__main__":

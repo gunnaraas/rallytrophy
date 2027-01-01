@@ -8,7 +8,7 @@ the start of .rdata is intact and still holds every name. For each DLL without a
 mss32 and binkw32 export the full decorated name (_Foo@4), as DLLs do that were compiled with __declspec(dllexport). Their libraries were in the
 older form, with a small object file for each function (LIB /LINK50COMPAT): the original's Rich header counts 67 objects of the tool that
 writes them, the 62 functions of these two DLLs and the 5 objects that belong to the libraries themselves. This matters for more than the
-header: each of these objects has the call thunk as a COMDAT, which takes part in the sort before /OPT:ICF (analysis/linking.md, iteration 356).
+header: each of these objects has the call thunk as a COMDAT, which takes part in the sort before /OPT:ICF (analysis/linking.md, "How the original was linked").
 The library is made here from a compiled file with these exports (<dll>.c).
 dinput8 exports the bare name (Foo). LIB.EXE cannot express that: it stores a __stdcall name as `no prefix` (_Foo@4 is looked up as Foo@4), so
 the name type in the import member is set afterwards. A bare name needs the argument size, which is not in the exe: it is taken from the
