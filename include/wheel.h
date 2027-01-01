@@ -100,11 +100,12 @@ public:
     float invFfCenteringLoad;          // 0x31c: 0.0004
     float ffFrictionOffset;            // 0x320: 1.5
     float ffCenteringOffset;           // 0x324: 2.0
-    // fakematch: 2026-12-28 (iteration 365): this setter and the next two are ours and serve Car::Car only; with `1.0f / ffFrictionNominalLoad` there the divisor is not loaded first.
+    // fakematch: 2026-12-28: this setter and the next four are ours, for Car::Car; with plain stores its length differs.
     void SetFfFrictionLoad(float load) { invFfFrictionLoad = 1.0f / load; }
     void SetFfCenteringLoad(float load) { invFfCenteringLoad = 1.0f / load; }
-    // fakematch: 2026-12-28 (iteration 364): the accessor is ours and has one user; with the member read directly Car::PhysicsStep is 1988 bytes instead of 2002 (inline
-    // budget, and the four values are loaded before the sum as an accessor's values are).
+    void SetDriven() { driven = 1; }
+    void SetInertia(float value) { inertia = value; invInertia = 1.0f / value; }
+    // fakematch: 2026-12-28: an accessor with one user; with the member read directly Car::PhysicsStep is 14 bytes shorter.
     float GroundClearance() const { return groundClearance; }
     void SetRadius(float value)
     {

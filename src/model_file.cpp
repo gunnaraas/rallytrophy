@@ -359,8 +359,7 @@ void ModelFile::ReadMesh(File* file)
     object->position = record->position;
     memcpy(&object->local, &record->transform, sizeof(object->local));
     // As in ModelFile::ReadLight: the translation clear through a reference is issued ahead of the copy.
-    Vec3& translation = object->local.Row(3);
-    translation.x = translation.y = translation.z = 0;
+    object->local.Row(3).Clear();
     object->position.x = record->position.x;
     object->position.y = record->position.y;
     object->position.z = record->position.z;
@@ -374,12 +373,9 @@ void ModelFile::ReadMesh(File* file)
     scale.x = object->local.Row(0).Length();
     scale.y = object->local.Row(1).Length();
     scale.z = object->local.Row(2).Length();
-    float k = 1.0f / object->local.Row(0).Length();
-    object->local.Row(0) *= k;
-    k = 1.0f / object->local.Row(1).Length();
-    object->local.Row(1) *= k;
-    k = 1.0f / object->local.Row(2).Length();
-    object->local.Row(2) *= k;
+    object->local.Row(0).Normalize();
+    object->local.Row(1).Normalize();
+    object->local.Row(2).Normalize();
     Attach(object, record->parent);
     int start = file->Tell();
     ModelNamedValue tag(*ReadModelNamedValue(file));

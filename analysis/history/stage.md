@@ -597,3 +597,18 @@ already walked, so its piece is always split off and does not count. With the ru
 2026-12-31 (still 6): each ring digit is read once into a local (`tens`, `ones`). Same code for 1.01, 1894 inline nodes instead of 1916. Built as 1.00 (Config::Load with two arguments) the text
 gives the 1.00 code except for the size of SnowFall and the registers of 0xb / 1 (14 lines); with six direct reads of kDigits 30 lines. So a new form has two tests: both builds, and 1893 to 1896 nodes.
 Two more searches (log, 2026-12-31), no form found. On the lead's order one of three changes of priority gives the original: Sky up to the constant 2, the constant 2 down, or particleSprites[0] down.
+
+## Stage::Stage 0x40c9b0, 2027-01-01: the plain body
+
+Since 2027-01-01 the constructor has its plain body with the 16 log statements of the 1.00 build, on top of the header rule.
+Length3, SetStart and Bits are gone. `light->local.Row(0).Normalize()` or the up row as one Vec3 still differ (1 to 20 bytes).
+
+The comment that stood above the constructor before:
+
+// Exact (8656 bytes). What makes it match, each computed from a trace:
+// - texCache.enableAlpha = 1 through a reference (SetEnableAlpha): the scheduler then ranks the member stores before it above `push a` of _itoa(a, ...);
+// - sunPosition through SetStart, as the seven start positions;
+// - the light's rows: m[8], m[10], then m[4..6], by element (five Row() sites less);
+// - Length3 forced inline: 128 nodes less from the budget. The total before `ai += "data/stage"` is then 28471 (it has to be in
+//   (28463, 28499] with the three appends expanding max_size), root's share 67 (below 69), and the total before the last c_str 34972 (in (34964, 35000]).
+// The `node` local in the loop over blockObjs is part of it.

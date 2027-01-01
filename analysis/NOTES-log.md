@@ -13031,3 +13031,18 @@ Built as 1.00 (two-argument Config::Load) the same source gives the 1.00 code ex
 The local has a fakematch tag: it was found by searching for the web it adds. The agreement with 1.00 speaks for it, but does not prove it.
 
 About a dozen divisions into inline helpers (sprites, textures, digits, Sky, weather) were tried on the way. None that keeps the instructions moves the priority of Sky or lowers that of the constant 2.
+
+## The header rule adopted (2027-01-01)
+
+The small in-class members of Vec3, Vec2, MatrixRow and SceneTransform are `__forceinline` in the source now, except the assignment operators
+and Vec3::Normalize. With it the plain bodies of Stage::Stage and Car::Car, with their log statements, are exact, and ModelFile::ReadMesh
+normalises its rows through Vec3::Normalize. All 2,111 functions stay exact.
+
+- It replaces Length3, SetStart, Bits, PassFloat, the forced FloatToInt and the written-out root in Vec3::Normalize.
+- New tags: the rule itself, the setters of CarWindow and LightRec, and the three shared locals of Car::Car. Older tags now cover the new setters beside them.
+  The number of tags went from 160 to 159, so the gain is plainer code, not fewer tags.
+- It is evidence, not proof, that the original had such members: without the rule the three plain bodies and Stage::InitEnvironment
+  differ by 597 to 2,649 bytes.
+- Stage::LoadConfig depends on the number of symbols before it. Removing three includes that stage.cpp does not need (race.h, net_session.h, car.h) settled it.
+
+Details: history/car.md and history/stage.md. The patch that was in analysis/leads is in 40e86365.

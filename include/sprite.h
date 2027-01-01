@@ -38,8 +38,9 @@ public:
     // One colour (r, g, b, a) of the sprite's material block, by-value floats (arguments loaded right to left). The
     // engine's single inline setter. Static: it takes the colour (diffuse / specular / emissive / ambient / factorColor, or a
     // SpriteColor like LoadingScreen::tint).
-    // fakematch: 2026-12-25 (iteration 363): the setter is ours and serves Car::LoadTextures only; with plain stores that is 2953 bytes long instead of 2926.
+    // fakematch: 2026-12-25: setters of ours for Car::LoadTextures and Car::Car; with plain stores their lengths differ.
     void SetTexture(Texture* value) { texture = value; }
+    void SetEffect(int value) { effect = value; }
     static void SetColor(float* c, float r, float g, float b, float a) { c[0] = r; c[1] = g; c[2] = b; c[3] = a; }
     Texture* texture;                  // 0x00
     // 0x04 is the second texture: ModelFile's material reader stores the BMF material's texture2 there, the car and

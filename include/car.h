@@ -104,6 +104,8 @@ extern int g_carsCreated;                  // number of cars created so far; 1 <
 
 // One of the four window records at Car+0x1bcf0 (0x10 bytes, inline zeroing ctor, no dtor).
 struct CarWindow {
+    // fakematch: 2026-12-25: a setter of ours for Car::Car; with plain stores its length differs.
+    void SetMaterial(Sprite* sprite) { target = &sprite->texture; intact = sprite->texture; }
     CarWindow()
     {
         target = 0;
@@ -136,6 +138,8 @@ struct LightRec {
         damaged = 0;
     }
     ~LightRec() {}
+    // fakematch: 2026-12-25: a setter of ours for Car::Car; with plain stores its length differs.
+    void SetMaterial(Sprite* sprite) { target = &sprite->texture; intact = sprite->texture; }
     CarLight* light;                   // 0x00: the glow sprite (deleted by ~Car)
     BYTE broken;                       // 0x04: set when the light is broken
     float* damage;                     // 0x08: the damage value of the body mesh nearest the light
@@ -167,10 +171,10 @@ struct CarSpring {
     float MinLength() const { return suspMin; }
     // Name ours. Car::ApplySuspensionForces (52 lines off with the member) and CarInput::Update (132) both need the value as one of its own.
     float Length() const { return length; }
-    // fakematch: 2026-12-28 (iteration 365): the four setters are ours, with one user each. Car::SetSuspensionPreset is 102 bytes long instead of 111 without SetRest; without the
-    // other three the values in Car::Car lose their copy through the FPU.
+    // fakematch: 2026-12-28: setters of ours, used by Car::Car and SetSuspensionPreset; with plain stores both functions differ.
     void SetRest(float value) { rest = value; }
     void SetSpringConst(float value) { springConst = value; }
+    void SetTravel(float restLength, float minimum, float maximum) { rest = restLength; suspMin = minimum; suspMax = maximum; }
     void SetBumper(float length, float stiffness) { limit = length; bumperConst = stiffness; }
     void SetDamping(float bumpValue, float reboundValue) { bump = bumpValue; rebound = reboundValue; }
     Vec3 anchor;                       // 0x00: attachment point of the spring on the body
