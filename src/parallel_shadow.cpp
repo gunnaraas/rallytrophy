@@ -204,7 +204,7 @@ FrustumPlane g_shadowPlanes[3];        // 0x509500
 
 
 
-// Builds the three 256-entry color tables (B, G, R) from the light color: each is the light falloff curve of one
+// Builds the three 256-entry color tables (R, G, B) from the light color: each is the light falloff curve of one
 // channel (dim = 0.9 * channel) sampled at i / 255, zero beyond 1 - channel. A black channel clears its table.
 // Sharing `c` and the loop counter between the loops matters for the match.
 // FUNCTION: RALLYTROPHY 0x4701b0
@@ -406,7 +406,8 @@ static inline void SetAffineColumn(SceneTransform& out)
     out.m[15] = 1.0f;
 }
 // Sets up the shadow volume of a caster for this frame: the three box sides that face the light, the light space
-// matrices and extents, and the side planes.
+// matrices and extents, and the side planes. Then collects the triangles that receive the shadow (ProjectMeshes) and,
+// if there are any, draws the shadow texture; else the shadow stays hidden.
 // fakematch: 2026-12-23: which values have names is a computed set; they decide the operand order.
 // FUNCTION: RALLYTROPHY 0x470940
 // History: analysis/history/parallel_shadow.md
@@ -710,7 +711,8 @@ static inline float PlaneDistance(const FrustumPlane& plane, const Vec3& p)
 }
 
 // Lays the shadow over a piece of scenery that receives it: collects the triangles of `obj` that face the light and are
-// not completely outside one of the three planes of the shadow volume, with their colors and texture coordinates.
+// not completely outside one of the three planes of the shadow volume, with their colors and texture coordinates. Only
+// meshes with destBlend 1 are used.
 // The declaration order, DotFromZ and the reference to the shadow center matter for the match.
 // FUNCTION: RALLYTROPHY 0x471ab0
 // History: analysis/history/parallel_shadow.md
@@ -762,7 +764,6 @@ void ParallelShadow::ProjectMeshes(ModelObject* obj)
             if ((o.z * o.z + o.y * o.y) + o.x * o.x > s * s) {
                 continue;
             }
-            // The first plane is summed (x + y) + z, the other two (z + y) + x.
             bool outside = false;
             SceneVertex* v0 = verts + idx[0];
             SceneVertex* v1 = verts + idx[1];

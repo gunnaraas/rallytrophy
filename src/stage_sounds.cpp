@@ -247,8 +247,9 @@ void Stage::AddStart(PlaceObj* o)
     starts[n] = o->position;
 }
 
-// Adds a split gate from an object whose name ends in its two-digit number: the two ends of the object's x extent at
-// the height of its position, the unit direction and length between them, the side vector and a radius around it.
+// Adds a split gate from an object with its two-digit number in name[6] and name[7]: the two ends of the object's x
+// extent at the height of its position, the unit direction and length between them, the side vector and a radius around
+// it. Raises splitsPerLap to include the number.
 // FUNCTION: RALLYTROPHY 0x4150b0
 // History: analysis/history/stage_sounds.md
 void Stage::AddSplit(PlaceObj* o)
@@ -478,7 +479,7 @@ extern void __cdecl S10Free(void* p);       // 0x4bd000
 // `path` (these and Game::GetSfx), else the third append is expanded.
 static inline SoundSystem* Snd() { return g_soundSystem; }   // the sound system, at every use in LoadSoundFiles
 
-// Returns surface sound slot i of the stage (0..15), or null when out of range.
+// Returns acceleration sound slot i of the stage (0..15), or null when out of range.
 // FUNCTION: RALLYTROPHY 0x416240
 SampleHolder* Stage::GetAccelerationSound(int i)
 {

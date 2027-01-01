@@ -780,7 +780,7 @@ int FormatHudText(const char* format, ...)
     return vsprintf(g_hudText, format, args);
 }
 
-// Draws the lap counter "N/M" with the large font, with a unit label under it.
+// Draws the lap counter "N/M" with the large font, with its label to the left of it.
 // Bug of the original: the 4-byte buffer overflows for numbers of 4 or more digits.
 // FUNCTION: RALLYTROPHY 0x487b50
 void RaceMode::DrawLapCounter()
@@ -959,8 +959,8 @@ void RaceMode::DrawPosition()
     text->SetScale(g_screenScale.x, g_screenScale.y);
 }
 
-// Shows the split difference for 3 seconds. Once the other players have passed a split that the local player passed
-// (within a minute), takes the difference to the fastest of them.
+// Shows the split difference for 3 seconds. Once the local player and at least one other player have passed the next
+// split, takes the difference to the fastest of the others.
 // FUNCTION: RALLYTROPHY 0x488420
 void RaceMode::UpdateSplit()
 {
@@ -1301,8 +1301,8 @@ void RaceMode::SendStartTimes()
     startReady = 1;
 }
 
-// Draws the waiting screen before the race: a status line in the middle (waiting for players or start) and the player
-// list. Returns 1 when the race can start.
+// Draws the waiting screen before the race: a status line in the middle (waiting for players or start) and, in
+// network games, the player list. Returns 1 when the race can start.
 // FUNCTION: RALLYTROPHY 0x4890e0
 int RaceMode::WaitingScreen(int unused)
 {
@@ -1513,8 +1513,8 @@ done:
     return result;
 }
 
-// Compares the local player's run with the record: times at the splits, differences and total. Returns 1 when a key was
-// pressed (and clears the keys).
+// Compares the local player's run with the record: times at the splits, differences and total. Returns 1 on Enter or a
+// left click (and clears the keys).
 // FUNCTION: RALLYTROPHY 0x4899a0
 int RaceMode::RecordComparison(int unused)
 {
@@ -1777,7 +1777,7 @@ draw:
 
 // Draws the totals table: sorts the players that DrawStageResults collected by their summed stage times, sets
 // Player::place, and draws title, rows (rank, flag, name, car, total time and, from the second row on, the time behind
-// the leader) and the prompt. Returns 1 when a key was pressed (and clears the keys).
+// the leader) and the prompt. Returns 1 on Enter or a left click (and clears the keys).
 // FUNCTION: RALLYTROPHY 0x48a920
 // History: analysis/history/race_mode.md
 int RaceMode::DrawTotalResults(int sort)
@@ -1884,8 +1884,9 @@ int RaceMode::DrawTotalResults(int sort)
 }
 
 
-// Draws the championship points table after a race. With `award` set, scores the first six players of g_sortedPlayers
-// (g_championshipPoints) and ranks them first. Returns 1 when a key press ends the screen.
+// Draws the championship points table after a race. With `award` set, first scores the first six players of
+// g_sortedPlayers (g_championshipPoints), sorts them all by points and sets their rank. Returns 1 on Enter or a left
+// click.
 // The order and size of the locals matter for the match.
 // FUNCTION: RALLYTROPHY 0x48b080
 // History: analysis/history/race_mode.md
@@ -1977,7 +1978,7 @@ int RaceMode::PointsScreen(int award)
 }
 
 // Draws the replay control bar: seven buttons and the driver's name, time and position. Sets m_replayCommand (0-4).
-// Returns -1 to save the replay (button 5) and 1 to go on.
+// Returns -1 to save the replay (button 5), 1 to go on and else 0. Tab hides the bar.
 // FUNCTION: RALLYTROPHY 0x48b620
 // History: analysis/history/race_mode.md
 int RaceMode::ReplayBar(int reset)
@@ -2365,7 +2366,7 @@ int RaceMode::SaveReplayMenu(int reset)
                 GetText(index), 0, 1.0f, 1.0f)
 
 // Draws the awards screen: a title, lines chosen by `flags` (1/2/4/8 = one of four texts, 0x10, 0x20, 0x40 = more
-// lines) and the "press a key" footer. Returns 1 when a key or the mouse button was pressed.
+// lines) and the "press a key" footer. Returns 1 on Enter or a left click.
 // FUNCTION: RALLYTROPHY 0x48c7e0
 // History: analysis/history/race_mode.md
 int RaceMode::AwardsScreen(int unused, BYTE flags)
@@ -2471,7 +2472,7 @@ int RaceMode::DrawGameOver(int unused, int variant)
 }
 
 // The menu after a stage, chosen with the arrow keys or the mouse: go on with the next stage, rally or player; restart;
-// quit. Returns 1 for the first entry, -1 for the second and -2 when the quit dialog was confirmed.
+// quit. Returns 1 for the first entry, -1 for the second, -2 when the quit dialog was confirmed and else 0.
 // FUNCTION: RALLYTROPHY 0x48cf80
 // History: analysis/history/race_mode.md
 int RaceMode::StageEndMenu(int reset, int lastPlayer)
@@ -3049,7 +3050,7 @@ int RaceMode::HasDriveLights()
     return g_stageDriveLights[m_rally - 1][m_stageNumber - 1];
 }
 
-// Draws the left arrow of a slider, a 1/8-wide cell of the HUD texture. `flag` highlights it (the cell 1/4 further
+// Draws the left arrow of a slider, a 1/8-wide cell of MenuItems.tga. `flag` highlights it (the cell 1/4 further
 // right).
 // FUNCTION: RALLYTROPHY 0x48e840
 // History: analysis/history/race_mode.md
@@ -3328,7 +3329,7 @@ void RaceMode::BuildOptionRects()
 // FUNCTION: RALLYTROPHY 0x48f120
 // SYMBOL: _$E103
 
-// Empty or one-line members that the linker folded with an identical function of another class.
+// Empty or one-line members that the linker folded with an identical function.
 void RaceMode::Unlock() {}
 void RaceMode::FinishRace() {}
 void RaceMode::SimulateStageTimes() {}

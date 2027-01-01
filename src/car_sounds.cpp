@@ -332,7 +332,8 @@ void Car::StopSounds()
         } \
     }
 
-// Updates per frame (dt in ms) the speech and crash one-shots, the engine and exhaust layers and the surface loops.
+// Updates per frame (dt in ms) the speech and crash one-shots, the engine and exhaust layers and the surface loops. The
+// one-shots, speech and surface loops are only for a local player.
 // The second read of viewOffset, SoundVelocity::LengthYZX and the names `engine` and `exhaust` must stay for the match.
 // FUNCTION: RALLYTROPHY 0x467440
 // History: analysis/history/car_sounds.md
@@ -551,8 +552,8 @@ void Car::UpdateSounds(int dt)
     }
 }
 
-// The volume factor 0..1 of an engine layer at engine speed x: 1 inside its range, falling to 0 over `fade` outside, on
-// the sides asked for.
+// The volume factor 0..1 of an engine or exhaust layer at engine speed x: 1 inside its range, falling to 0 over `fade`
+// outside, on the sides asked for.
 // FUNCTION: RALLYTROPHY 0x468410
 float SoundRangeFade(float x, const SoundRange* r, float fade, int lowSide, int highSide)
 {

@@ -29,9 +29,6 @@ void AIDriver::CheckObstacles()
     }
 }
 
-// Scales v to unit length.
-
-
 // Returns the speed of a car along a forward axis, 0 while the car is at rest.
 // Reading the body through `body` matters for the match.
 // History: analysis/history/ai_obstacles.md
@@ -130,9 +127,9 @@ static inline void ScaleVec(Vec3& v, float k)
     v.z = (v.z) * k;
 }
 
-// Computes avoidSteer: turns the direction to the path point to one side, then to the other, until no obstacle is in
-// the way, and takes the side whose direction is closer to the velocity and the path direction. side: 1 in the way, 2
-// left, 3 right.
+// Computes avoidSteer: for one side, then the other, adds up ObstacleSideDeviation of the obstacles in the way, each
+// once, and turns the direction to the path point by the sum. Takes the second side if its direction has the smaller
+// sum of cosines with the velocity and the path direction, else the first. side: 1 in the way, 2 left, 3 right.
 // Bugs of the original: `toPathPoint * rot` uses the address of the matrix, not its contents, so the turned direction
 // is meaningless; dotV1, dotA1, dotV2 and dotA2 can stay unset.
 // The scopes of the locals matter for the match.

@@ -404,9 +404,9 @@ inline int Selected(const LobbyScreen* screen) { return screen->m_selected; }
 
 // Draws the joined players (a snapshot of NetRace::m_players taken under the lock: name, flag, car once the player's
 // state is 2, ping), the session settings of g_netSession, the connection status (GetStatus -1 / 0 / 1; for 1: host,
-// client or not joined) and the three buttons. Game::ConfirmExit calls it with 1 to draw the lobby under its question
-// box; only then is Present left out.
-// The accessors and the number of inlined calls must stay for the match.
+// client or not joined) and the three buttons; players and settings only at status 1. Game::ConfirmExit calls it with 1
+// to draw the lobby under its question box; only then is Present left out. The accessors and the number of inlined
+// calls must stay for the match.
 // FUNCTION: RALLYTROPHY 0x43b1d0
 // History: analysis/history/lobby_screen.md
 void LobbyScreen::Draw(int noPresent)

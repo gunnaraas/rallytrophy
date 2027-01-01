@@ -71,7 +71,7 @@ void TriCollector::Gather(ColModel* m)
 
 // Sweeps a sphere of radius r from org along dir against the collected triangles. Returns the fraction of dir at the
 // first hit (1.0: none), in outPt the contact and in outN the normal. Without a hit outPt gets an uninitialized local,
-// as in the original. dir = 0: Closest.
+// as in the original. dir = 0: Closest. Leaves the triangles that it tested in `head`, for ContactList.
 // The `continue` after the face hit must stay, not an else around the edge sweeps, for the match.
 // FUNCTION: RALLYTROPHY 0x418b90
 // History: analysis/history/tri_collector.md
@@ -197,7 +197,7 @@ float TriCollector::Cast(float r, Vec3* org, Vec3* dir, Vec3* outPt, Vec3* outN)
 }
 
 // Returns 0 when a collected triangle lies within r of pos, else 1.0. The first such triangle gives out (its closest
-// point) and nrm, not the nearest.
+// point) and nrm, not the nearest; without one both are zeroed. Leaves the triangles near pos in `head`.
 // FUNCTION: RALLYTROPHY 0x4193a0
 // History: analysis/history/unk_418570.md
 float TriCollector::Closest(float r, Vec3* pos, Vec3* out, Vec3* nrm)

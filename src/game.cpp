@@ -2148,7 +2148,8 @@ void Game::DrawLineLoadSave(float x, float y)
     g_renderDevice->DrawTexturedQuad((Vec2*)positions, (Vec2*)uvs, color, 1.0f, 1.0f);
 }
 
-// Draws one cell of the flags atlas (4 columns x 16 rows) at (x, y) with size (w, h), scaled to the screen.
+// Draws one cell of the flags atlas (4 columns x 16 rows) at the pixel position (x, y); the size (w, h) is scaled to
+// the screen.
 // The store order of vertices 1 and 2 matters for the match.
 // FUNCTION: RALLYTROPHY 0x4360c0
 void Game::DrawFlag(float x, float y, float w, float h, int flag)

@@ -44,7 +44,8 @@ public:
     Texture* texture;                  // 0x00
     // 0x04 is the second texture: ModelFile's material reader stores the BMF material's texture2 there, the car and
     // rally info photos keep InfoPhotoFull.tga there and free it with the first (CarSelectMenu::LoadCars / Release,
-    // TrackSelectMenu), WaterAnimator::Update writes its animation frame there.
+    // TrackSelectMenu), WaterAnimator::Update writes its animation frame there. Stage's water materials and Car's
+    // windows and reflective materials (SetEnvironmentMap) get their second textures there too.
     Texture* texture2;                 // 0x04
     Texture* texture3;                 // 0x08
     // 0x0c, 0x10 and 0x14 come from the .bmf file (0x10 is 1 or 2, 0x14 is 0 or 2); SetMaterial of bbdx8.dll does not
@@ -96,7 +97,7 @@ public:
     int unkb4;                         // 0xb4
     int surfaceId;                     // 0xb8: number of the surface (0..19), -1 = none
     int effectKind;                    // 0xbc: kind of effect
-    int drawLast;                      // 0xc0: drawn after the other transparent parts
+    int drawLast;                      // 0xc0: drawn after the other transparent parts; Assign clears it
     // Only set to 0 (they are not copied by Assign).
     int unkc4;                         // 0xc4
     int unkc8;                         // 0xc8

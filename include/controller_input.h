@@ -132,7 +132,7 @@ public:
     ActionFormat m_actionFormat;          // 0x028
     PlayerDevices* m_players;             // 0x170
     int m_playerCount;                    // 0x174
-    int m_retry;                          // 0x178: 1 = MapDevice builds the action maps with flag 4 (second pass of Init)
+    int m_retry;                          // 0x178: 1 = build action maps with flag 4, enumerate again; never set to 1
     int unk17c;                           // 0x17c: never used
     int unk180;                           // 0x180: never used
     class Texture* m_configImage;         // 0x184: shown behind the DirectInput configure UI

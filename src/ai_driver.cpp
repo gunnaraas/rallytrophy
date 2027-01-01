@@ -497,8 +497,9 @@ float AIDriver::UpdatePathTarget()
 
 // Chooses throttle and brake. The overshoot is how far the car will be from the predicted path point in one second (its
 // velocity added to its position), less half the track width there; the more it exceeds SlowDownStart, the less
-// throttle. The brake grows from BrakingStart and is 0 again from BrakingEnd on. Wheel spin, locked wheels, the car to
-// be passed, sharp curves (over 70) and the difficulty then change both.
+// throttle. The brake grows from BrakingStart and is 0 again from BrakingEnd on. Both rules need a segment that allows
+// braking and a speed above 5 m/s; otherwise the throttle is full and the brake 0. Wheel spin, locked wheels, the car
+// to be passed, sharp curves (over 70) and the difficulty then change both.
 // FUNCTION: RALLYTROPHY 0x49d060
 // History: analysis/history/ai_driver.md
 void AIDriver::UpdatePedals()
@@ -692,7 +693,7 @@ float AIDriver::DistanceToSegment(Vec3* point, AiSegment* seg)
     return best;
 }
 
-// Returns the steering angle: the gain (OversteeringStrength + skill) times the offset from the target, with the wander
+// Returns the steering angle: the gain (OversteeringStrength + skill) times (avoidSteer - steerOffset) and the wander
 // factor. `unused` is not read.
 // FUNCTION: RALLYTROPHY 0x49d950
 float AIDriver::ProportionalSteer(float unused)
@@ -701,8 +702,8 @@ float AIDriver::ProportionalSteer(float unused)
 }
 
 // Finds the point to steer for: goes along the path by the look-ahead distance (forward speed * 1.43 + 1 m, at least 5
-// and, with limitLookAhead, at most 36), takes the point of the racing line there and stores its sideways part as
-// steerOffset. Always returns 0.
+// and, with limitLookAhead, at most 36), takes the point of the racing line there (in the start phase moved towards
+// startOffset) and stores the sine of the angle from the heading to it as steerOffset. Always returns 0.
 // fakematch: 2026-12-28: the names step1, step2 and offset are picked for the frame slots (tools/localslots.py): `side`
 // must be at ebp-0x80, which only the unwind table shows. step1 and step2 mean the same in the functions below.
 // FUNCTION: RALLYTROPHY 0x49d970
@@ -1162,7 +1163,8 @@ int AIDriver::CanOvertake(Player* other)
 }
 
 // Sets wheelSpin and wheelLock (0..1): how far the largest slip ratio of the driven wheels on the ground is above 0.2,
-// and the smallest below -0.2. A slip below -1 gives no wheelLock.
+// and the smallest below -0.2. A slip below -1 gives no wheelLock. With no driven wheel on the ground only wheelSpin
+// is cleared.
 // FUNCTION: RALLYTROPHY 0x49f400
 void AIDriver::UpdateTractionLimits()
 {

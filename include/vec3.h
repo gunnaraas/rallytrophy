@@ -7,8 +7,9 @@
 // serve all its users. The empty destructor must stay for the match.
 struct SceneTransform;
 
-// fakematch: 2026-12-28: small members of Vec3, Vec2, MatrixRow and SceneTransform are __forceinline (not operator=,
-// Normalize); as plain inline, Car::Car, Stage::Stage, InitEnvironment and ReadMesh differ by 597 to 2649 bytes.
+// fakematch: 2026-12-28: small members of Vec3, Vec2, MatrixRow and SceneTransform are __forceinline (not the
+// assignment operators and Normalize); as plain inline, Car::Car, Stage::Stage, InitEnvironment and ReadMesh differ by
+// 597 to 2649 bytes.
 class Vec3 {
 public:
     __forceinline Vec3() {}
@@ -23,7 +24,8 @@ public:
     __forceinline float Y() const { return y; }
     __forceinline float Z() const { return z; }
     Vec3 operator+(const Vec3& o) const; // 0x419f00, out of line
-    // 0x4b5850: v * m = v times m's 3x3 rotation plus its translation row; the matrix class is SceneTransform.
+    // 0x4b5850: v * m is meant as v times m's 3x3 rotation plus its translation row, but reads the wrong memory (a bug
+    // of the original, see src/scene_transform.cpp); the matrix class is SceneTransform.
     Vec3 operator*(const SceneTransform& m) const; // 0x4b5850: out of line, hand-written x87 block
     Vec3 operator-(const Vec3& o) const; // 0x414330, out of line
     Vec3 operator*(float k) const;     // 0x40b0c0, out of line

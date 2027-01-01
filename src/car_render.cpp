@@ -79,8 +79,8 @@ void Car::DrawCar(Camera* view, DrawContext* context, int dt, Car* viewer)
 }
 
 // Refreshes the dented meshes, sets the brightness of the materials from the ground under the car (SunFactor, mapped
-// from shadowRange to shadowScale of the stage) and poses the arms and the gear lever. Only for a car that is drawn in
-// this frame.
+// from shadowRange to shadowScale of the stage), updates the reflection and poses the arms and the gear lever. Only for
+// a car that is drawn in this frame.
 // FUNCTION: RALLYTROPHY 0x4697c0
 void Car::UpdateLighting(Camera* view, DrawContext* context)
 {
@@ -165,9 +165,10 @@ void Car::RenderShadow(Camera* view, DrawContext* context)
 }
 
 // Particle emission of a car in one physics step: exhaust smoke, sparks where the body scrapes, and dust, smoke and
-// spray of each wheel on an effect surface. cost = the step in seconds (taken from the budget of the sparks), backTime
-// = the time by which the particles are set back on their way, age = their age at the start. The two cursors for wheel
-// and surface and the declaration order of the vectors must stay for the match.
+// spray of each wheel on an effect surface. Nothing with effect detail 0; sparks need 2 or more, spray exactly 2. cost
+// = the step in seconds (taken from the budget of the sparks), backTime = the time by which the particles are set back
+// on their way, age = their age at the start. The two cursors for wheel and surface and the declaration order of the
+// vectors must stay for the match.
 // FUNCTION: RALLYTROPHY 0x469a20
 // History: analysis/history/car_render.md
 void Car::EmitEffects(float cost, float backTime, float age)

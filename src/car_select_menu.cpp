@@ -254,7 +254,8 @@ CarMenuEntry::~CarMenuEntry()
 {
 }
 
-// Frees the pictures of the entries; an entry without a photo is skipped.
+// Frees the entries and their pictures (an entry without a photo is skipped), the placeholder pictures and the item
+// rectangles. Does nothing if not set up.
 // The nesting and the reads through e-> matter for the match.
 // FUNCTION: RALLYTROPHY 0x421d00
 // History: analysis/history/car_select_menu.md

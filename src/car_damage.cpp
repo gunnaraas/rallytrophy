@@ -63,7 +63,9 @@ void Car::AddContact(Vec3* a, Vec3* b, float strength)
     }
 }
 
-// Turns the contacts collected in a step into dents of the body, trunk, hood and wheel meshes and into damage.
+// Turns the contacts collected in a step into dents of the body, trunk and hood meshes, into damage of the parts and
+// wheels, and into broken windows and loose hood or trunk. Drops them when damage is off or the player has finished
+// (except in replay mode 2).
 // The `local` references of the trunk and hood blocks, the direct reads of `part->position` and one spelling for the
 // four falloffs must stay for the match.
 // FUNCTION: RALLYTROPHY 0x459910
@@ -199,7 +201,8 @@ void Car::ProcessContacts()
     }
 
     // Suspension (wheelDamage), brakes and steering of each wheel. A contact counts fully inside its inner radius and
-    // falls off smoothly to 0 at the outer radius, here and in the two parts below. Braking wears the brakes a little
+    // falls off smoothly to 0 at the outer radius (1.5 times that for brakes and steering), here and in the two parts
+    // below. Braking wears the brakes a little
     // on every call with a contact. The steering is only damaged while the brake of the wheel is not fully broken.
     float extra = 0.0f;
     if (brake > 0.5f) {

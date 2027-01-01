@@ -389,7 +389,8 @@ void ServiceMenu::UnloadTextures()
 }
 
 
-// Reads the names, lengths, times and surfaces of `count` stages from the info.ini of the rally.
+// Reads the lengths, times and surfaces of `count` stages from the info.ini of the rally, and takes their names from
+// the game texts.
 // Bugs and oddities of the original: the last digit of the seconds is `t & 1`, so it is only 0 or 1, and the length of
 // stage 6 of rally 1 is fixed at 4.8 km.
 // The index `k` and the form of the text id matter for the match.
@@ -602,7 +603,8 @@ int ServiceMenu::Run(Game* game, int playerIndex, Car* car)
     return r;
 }
 
-// Handles the input of one frame of the screen.
+// Runs the screen loop until the player picks tab 4 (start the race) or confirms leaving. Returns the selected tab, or
+// -1 when leaving or quitting.
 // The Vec2 temporaries and the direct read of g_race.networkGame in the first arcade tab test matter for the match.
 // FUNCTION: RALLYTROPHY 0x447e50
 // History: analysis/history/service_menu.md

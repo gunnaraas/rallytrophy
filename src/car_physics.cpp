@@ -1,5 +1,4 @@
 // The update and physics step of a car, and its placement on the track.
-// The prefixes of the file-local names: W3 steering geometry, W7 PlaceAt.
 #include "stage.h"   // the real Stage (Stage::CollectNearSphere), before race.h
 #include "race.h"
 #include "scene_object.h"
@@ -195,8 +194,9 @@ void Car::BeginFrame(void* camera, int time, int dt)
     hitCarOrSign = 0;
 }
 
-// Ends a frame, after its steps: places the drive light, updates wheels, camera, particles, lights and moving parts,
-// finds the nearest reset point (within 10 m), and for a local player tests "wrong way" and the damage limits.
+// Ends a frame, after its steps: places the drive light, updates wheels, camera, particles (these two not while
+// effectsSuspended), lights and moving parts, and takes over the nearest reset point if it is within 10 m. For a local
+// player, except in a replay playback, it then tests "wrong way" and the damage limits.
 // FUNCTION: RALLYTROPHY 0x45b390
 void Car::EndFrame()
 {
@@ -323,7 +323,8 @@ void Car::EndFrame()
                         messageId = 6;
                         messageTime = raceTime;
                     }
-                    // More than three parts over the limit wreck the car (one local player, game mode 0, not arcade).
+                    // More than three parts over the limit wreck the car (offline, not arcade, mode 0, one local
+                    // player).
                     if (!wrecked && !g_race.networkGame && !g_race.arcadeMode && !g_race.gameMode
                         && g_race.netRace->m_localPlayers.size() == 1) {
                         int n = 0;
@@ -553,7 +554,7 @@ void Car::PhysicsStep(float dt)
 }
 
 
-// Applies the spring force and anti-roll term of each wheel to the body force, and arm x force to the torque.
+// Applies the spring force and anti-roll term of each wheel to the body force, and force x arm to the torque.
 // The damping must stay an if/else of two products for the match.
 // FUNCTION: RALLYTROPHY 0x45c400
 // History: analysis/history/car_physics.md

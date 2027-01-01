@@ -59,7 +59,7 @@ extern const float g_floatZero;  // 0x4e134c
 
 // Returns how much of the segment from -> to the scene covers (0 free, 1.0 blocked). Goes through every node of type 1
 // with a bounding sphere (depth-first over firstChild/next); TraceNodeSweep adds the coverage of each triangle hit to
-// g_traceCoverage.
+// g_traceCoverage. It tests only nodes with a triangle cache that are baked (flag 4) or have flag 8.
 // FUNCTION: RALLYTROPHY 0x4bb260
 float TraceRay(DrawContext* world, const Vec3* from, const Vec3* to)
 {
@@ -103,7 +103,7 @@ float TraceRay(DrawContext* world, const Vec3* from, const Vec3* to)
 extern const float g_floatZero;  // 0x4e134c
 // Tests g_segment against the triangles of one model. g_traceMode 0 returns the nearest hit as a fraction of the
 // segment; 1 does the same without the transparent texels; 2 (the only one used) adds the coverage of every hit to
-// g_traceCoverage. Returns 0 once that reaches 1, and 1.0 without a hit.
+// g_traceCoverage. Returns 0 once that reaches 1. Returns 1.0 without a hit, and in mode 2 also with hits.
 // FUNCTION: RALLYTROPHY 0x4bb3a0
 // History: analysis/history/trace_ray.md
 float __cdecl TraceNodeSweep(ModelObject* n)
@@ -204,7 +204,7 @@ float __cdecl TraceNodeSweep(ModelObject* n)
 }
 
 // Nearest-texel lookup in the 1-bit alpha image of the texture (Texture::alphaImage) under the point (barycentric
-// weights of the triangle).
+// weights of the triangle). Returns 1 without such an image.
 // FUNCTION: RALLYTROPHY 0x4bba10
 int SampleAlphaBit(Sprite* t, const unsigned short* tri, SceneVertex* verts, const Vec3* point)
 {

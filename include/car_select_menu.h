@@ -29,8 +29,8 @@ public:
     virtual void Setup(Game* game);
     virtual void Release();             // 0x421d00: release the car entries and the item rectangles
     virtual void Draw(int unused) {}
-    int Run(Game* game, int index, NetRace* race);   // 0x421e30: build the car list, then lay it out; -1 on back
-                                                     // (Frame's result)
+    int Run(Game* game, int index, NetRace* race);   // 0x421e30: builds the car list, then runs the screen;
+                                                     // returns the result of Frame
     int Frame();                       // 0x421fa0: 1 once a car is chosen, -1 on back/quit
     int IsOddCar(int car);              // 0x4242a0: 1 for the odd car numbers
     void RefreshUnits();               // 0x423b90: rewrite the four car-info strings of every entry in the chosen units

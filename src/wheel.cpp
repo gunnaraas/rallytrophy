@@ -149,6 +149,7 @@ static inline void Combine(Vec3& result, const Vec3& a, float s, const Vec3& b, 
 }
 // Computes the tire forces of one wheel: contact patch velocity, relaxed slip ratio and angle, Pacejka lateral and
 // longitudinal force with a friction circle limit and low-speed stiction, and applies the reaction to the car body.
+// Also sets dragForce, rollingResistance and the force feedback values; off the ground or without load it only clears.
 // The declarations must stay as they are for the match: the order of first mention numbers the symbols.
 // FUNCTION: RALLYTROPHY 0x46c790
 // History: analysis/history/wheel.md

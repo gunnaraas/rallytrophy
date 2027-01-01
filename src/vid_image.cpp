@@ -144,7 +144,8 @@ void VidImage::Clear()
 }
 
 // Pixel formats: 0 = 8 bits with palette (gray after Convert), 1 = X1R5G5B5, 2 = R5G6B5, 3 = R8G8B8, 4 = X8R8G8B8,
-// 5 = A1R5G5B5, 6 = A4R4G4B4, 7 = A8R8G8B8, 10 = 1 bit alpha. Convert goes through a 32-bit copy (DecodeArgb32).
+// 5 = A1R5G5B5, 6 = A4R4G4B4, 7 = A8R8G8B8, 10 = 1 bit alpha. Convert goes through a 32-bit copy (DecodeArgb32), which
+// is left unset for format 10.
 
 // Converts the pixels to the format `fmt`.
 // The shape of the loops and of the pointer steps must stay as it is for the match.
@@ -377,7 +378,8 @@ unsigned int* VidImage::DecodeArgb32()
     }
     return result;
 }
-// Reads a TGA file: true color or palette, plain or run-length coded. Returns 0 for any other type.
+// Reads a TGA file: true color or palette, plain or run-length coded. Returns 1, or 0 for any other type; throws if the
+// file can't be opened.
 // The braced bodies, counted-up loops and explicit != 0 tests must stay for the match.
 // FUNCTION: RALLYTROPHY 0x4abf30
 // History: analysis/history/vid_image.md
@@ -386,7 +388,7 @@ int VidImage::LoadTga(const char* name)
     File file(name,0xa1);
     if (file.Error()) { throw std::runtime_error(std::string("Bitmap not loaded")); }
     unsigned char header[18];
-    unsigned char pixel[5];   // bug of the original: bpp > 40 would overrun it
+    unsigned char pixel[5];   // bug of the original: over 40 bits per pixel overruns it
     file.Read(header,18);
     file.Skip(header[0]);
     int count=header[5]|header[6]<<8;
@@ -536,7 +538,8 @@ int VidImage::Save(const char* name)
 static const float fixed16ToFloat = 0.0000152587890625f; // 1 / 65536: fraction of a 16.16 source coordinate
 // `roundingBias` must stay a named constant: with the literal 0.5f (0x4e138c) Resize is 1085 bytes.
 static const float roundingBias = 0.5f;                  // added to each blended channel
-// Resizes with bilinear filtering; outputFormat 0xffffffff keeps the old pixel format.
+// Resizes with bilinear filtering; outputFormat 0xffffffff keeps the old pixel format. Does nothing, not even the
+// format conversion, if the size is unchanged.
 // FUNCTION: RALLYTROPHY 0x4ac920
 // History: analysis/history/vid_image.md
 void BitmapOps::Resize(unsigned int newWidth, unsigned int newHeight, unsigned int outputFormat)
@@ -585,7 +588,7 @@ void BitmapOps::Resize(unsigned int newWidth, unsigned int newHeight, unsigned i
 
 struct TX { unsigned char b, g, r, a; };
 // Averages blocks of 2^xShift x 2^yShift pixels; outputFormat -1 keeps the old pixel format. Both sides must be powers
-// of two.
+// of two, else it throws. Does nothing if both shifts are 0.
 // FUNCTION: RALLYTROPHY 0x4acd60
 void BitmapOps::Downsample(int xShift, int yShift, int outputFormat)
 {

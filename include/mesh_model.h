@@ -28,7 +28,7 @@ public:
     std::vector<MeshChunk*> items;     // the chunks
 };
 
-struct ColSrcTri {                     // a collision triangle: its material and the numbers of its points in `extra`
+struct ColSrcTri {                     // a collision triangle: its material and the numbers of its points in `vertices`
     Sprite* obj;
     int a, b, c;
 };

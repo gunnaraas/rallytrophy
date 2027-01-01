@@ -19,8 +19,8 @@ struct WheelTyreSurface {
     // Names after tire.ini (x = sideways, z = along the wheel, c = camber).
     float lonStiffnessSquare, lonStiffnessLinear; // 0x10, 0x14: load-dependent term of the longitudinal stiffness
     float p18;
-    float latStiffnessMax;             // 0x1c: peak factor of the lateral force
-    float latStiffnessLoad;            // 0x20: reference load of the peak curve
+    float latStiffnessMax;             // 0x1c: maximum of the lateral stiffness
+    float latStiffnessLoad;            // 0x20: load at which that maximum is reached
     float p24;
     float camberStiffnessSquare, camberStiffnessLinear; // 0x28, 0x2c: load-dependent term of the camber stiffness
     float lonFriction, lonFrictionPerLoad; // 0x30, 0x34: longitudinal peak, linear in the load
@@ -41,7 +41,7 @@ public:
     Vec3 suspensionTop;          // 0x124: the wheel pivot on the body
     Car* car;                          // 0x130: owner
     ModelObject tire;                  // 0x134 (size 0x12c): the tire model ("tire mesh")
-    float groundClearance;             // 0x260: 0.3
+    float groundClearance;             // 0x260: 0.3 at first, then set by the car's wheel physics
     float tireRadius;                  // 0x264
     // The particle spawners must read tireRadius through this accessor for the match.
     float TireRadius() const { return tireRadius; }
@@ -64,8 +64,8 @@ public:
     int driven;                        // 0x29c: 1 = driven by the drivetrain
     float brakeDamage;                 // 0x2a0
     float steerDamage;                 // 0x2a4: steering damage 0..1, which tilts the wheel by up to 5 degrees
-    // The wheel's index on the car (Car::Car sets it; UpdateForces flips the lateral force for 2 / 3, the
-    // particle spawners test 1 / 2).
+    // The wheel's index on the car (Car::Car sets it; UpdateForces flips the sign of the pneumatic trail force for
+    // 2 / 3, the particle spawners test 1 / 2).
     int index;                         // 0x2a8
     float BrakeDamage() const { return brakeDamage; }
     float SteerDamage() const { return steerDamage; }
@@ -79,8 +79,9 @@ public:
     // UpdateForces must read the load through this accessor for the match.
     float Load() const { return load; }
     struct WheelTyreSurface* surface;                       // 0x2b0
-    Vec3 normal;                       // 0x2b4: (0, 1, 0)
-    Vec3 params;                       // 0x2c0: x = 0.005, y = 2.0, z = 0
+    Vec3 normal;                       // 0x2b4: ground normal under the wheel; (0, 1, 0) after Reset
+    Vec3 params;                       // 0x2c0: force feedback: x slip angle limit (0.005), y speed scale (2.0),
+                                       // both replaced per ground surface; z is never read
     Vec3 tireForce;                    // 0x2cc
     Vec3 dragForce;                    // 0x2d8
     float rollingResistance;           // 0x2e4
@@ -97,11 +98,12 @@ public:
     float unk30c;                      // 0x30c
     float ffCentering;                 // 0x310
     float ffFriction;                  // 0x314
-    float invFfFrictionLoad;           // 0x318: 0.0004
-    float invFfCenteringLoad;          // 0x31c: 0.0004
-    float ffFrictionOffset;            // 0x320: 1.5
-    float ffCenteringOffset;           // 0x324: 2.0
-    // fakematch: 2026-12-28: this setter and the next four are for Car::Car; with plain stores its length differs.
+    float invFfFrictionLoad;           // 0x318: 0.0004, replaced by 1 / car.ini FFFrictionNominalLoad
+    float invFfCenteringLoad;          // 0x31c: 0.0004, replaced by 1 / car.ini FFCenteringNominalLoad
+    float ffFrictionOffset;            // 0x320: 1.5, replaced from car.ini; never read
+    float ffCenteringOffset;           // 0x324: 2.0, replaced from car.ini; never read
+    // fakematch: 2026-12-28: this setter, the next three and SetRadius are for Car::Car; with plain stores its length
+    // differs.
     void SetFfFrictionLoad(float load) { invFfFrictionLoad = 1.0f / load; }
     void SetFfCenteringLoad(float load) { invFfCenteringLoad = 1.0f / load; }
     void SetDriven() { driven = 1; }

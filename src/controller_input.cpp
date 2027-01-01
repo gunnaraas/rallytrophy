@@ -115,7 +115,7 @@ int g_candidateCount;  // 0x569e60: unmapped candidates seen by MapDevice
 IDirectInput8A* g_directInput;  // 0x569e5c
 bool g_overrideRanges;  // 0x569e5b: input.ini
 bool g_forceDigitalSteering;  // 0x569e5a: input.ini
-bool g_configureUiInGame;  // 0x569e59: configure UI drawn by the game (windowed)
+bool g_configureUiInGame;  // 0x569e59: the game draws the configure UI; nothing sets it
 bool g_inputIniLoaded;  // 0x569e58
 std::vector<Vec3> g_unusedVector; // 0x569e48: never used in the game; the element type is unknown (it has an empty destructor, as Vec3)
 AxisCalibration g_axisRanges[3];  // 0x569e30
@@ -354,7 +354,8 @@ int ControllerInput::Init(int unused, int players)
     return 0;
 }
 
-// Names the mapped actions from the text table; the unused tail entries get a blank name and flag 0x10.
+// Names the mapped actions from the text table; the unused tail entries get a blank name and flag 0x10, as does
+// action 20.
 // FUNCTION: RALLYTROPHY 0x496080
 void ControllerInput::SetupActionNames()
 {
@@ -406,8 +407,8 @@ void ControllerInput::AddDevice(const void* instance, IDirectInputDevice8A* devi
     m_devices.push_back(entry);
 }
 
-// Unacquires and releases every device (saving its action map if `unmap`), then empties the device and per-player
-// lists.
+// Releases the effects, unacquires and releases every device (saving its action map if `unmap`), then empties the
+// device and per-player lists.
 // FUNCTION: RALLYTROPHY 0x496300
 void ControllerInput::ReleaseDevices(int unmap)
 {
@@ -528,7 +529,7 @@ BOOL __stdcall CollectDevice(const DeviceInstance* instance, IDirectInputDevice8
 }
 
 // Rebuilds the device list: every device mapped to a DirectInput user name gets the action map and is assigned to the
-// player with that name.
+// player with that name (to the first player if none has it).
 // FUNCTION: RALLYTROPHY 0x4966d0
 void ControllerInput::EnumerateDevices()
 {
@@ -837,7 +838,7 @@ void ControllerInput::SetDigitalSteering(float steering, Controls* controls)
     controls->SetSteerLeft(left);
 }
 
-// Enumerates the devices again and recreates force feedback when it is enabled.
+// Enumerates the devices again and, when force feedback is enabled, collects their effect types.
 // FUNCTION: RALLYTROPHY 0x497010
 void ControllerInput::Refresh()
 {
@@ -1016,8 +1017,9 @@ void ControllerInput::ReleaseEffects()
 }
 
 // Updates the effect parameters on every device: a constant force (type 1), conditions (types 4, 8) or periodic effects
-// (types 2, 0x20-0x100). Type 1 reads its magnitude from `a`; the condition types take coefficients, the periodic ones
-// a magnitude and period. The order of the stores to the zeroed structs must stay for the match.
+// (types 2, 0x20-0x100). Type 1 reads its magnitude from `a`; the condition types take coefficients
+// (type 8 also an offset, from `a`), the periodic ones a magnitude and period. The order of the stores to the zeroed
+// structs must stay for the match.
 // FUNCTION: RALLYTROPHY 0x4974c0
 // History: analysis/history/controller_input.md
 void ForceEffect::SetParameters(int a, int b, int c)
@@ -1227,8 +1229,8 @@ void ForceEffect::Start()
 }
 
 
-// Shows DirectInput's device configuration UI, then rebuilds the device and effect lists. The game draws a "config"
-// image behind it when g_configureUiInGame is set; otherwise rendering is paused meanwhile.
+// Shows DirectInput's device configuration UI, then rebuilds the device list and the effect types. The game draws a
+// "config" image behind it when g_configureUiInGame is set; otherwise rendering is paused meanwhile.
 // FUNCTION: RALLYTROPHY 0x497d80
 void ControllerInput::ConfigureDevices()
 {

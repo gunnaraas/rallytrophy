@@ -9,7 +9,7 @@
 extern unsigned int g_archiveXorTable[256];     // XOR key table [0x501d10]
 extern "C" int inflateInit_(FileZStream* state, const char* version, int stateSize);
 
-char g_archiveSignature[] = "(c) 2001 by JoWooD Productions Software AG"; // 0x501ce4: first bytes of an archive
+char g_archiveSignature[] = "(c) 2001 by JoWooD Productions Software AG"; // 0x501ce4: first bytes of each packed file
 // XOR key of the archive's directory and of the files in it.
 unsigned int g_archiveXorTable[256] = {   // 0x501d10
     139, 194, 105, 128, 70, 66, 24, 37, 128, 93, 170, 2, 109, 73, 17, 148,
@@ -128,7 +128,8 @@ void File::Reset()
 }
 
 // Opens a file from its archive when it is packed, otherwise from disk. mode: the ios bits (1 = read, 2 = write, 0x80 =
-// binary) and 0x100 = text. Throws file_error when it is missing or the archive entry lacks the signature.
+// binary) and 0x100 = text. Throws file_error when it cannot be opened or the archive entry lacks the signature. A
+// missing loose file is created empty even for reading (docs/formats/bzf.md).
 // FUNCTION: RALLYTROPHY 0x4a4f50
 bool File::Open(const char* name, int mode)
 {
@@ -161,9 +162,10 @@ bool File::Open(const char* name, int mode)
     return true;
 }
 
-// Looks the file up in the dir.bzf archive beside it; on success the stream is positioned at the payload. The directory
-// of the archive is read once and kept. With `probe` it only answers whether the archive has the file. The two exits,
-// one at the end and one that closes the probe branch, must stay for the match.
+// Looks the file up in the dir.bzf archive beside it and returns 1 when it is there, with the stream positioned at the
+// payload; 0 without the read bit in mode. The directory of the archive is read once and kept. With `probe` it only
+// answers whether the archive has the file. The two exits, one at the end and one that closes the probe branch, must
+// stay for the match.
 // FUNCTION: RALLYTROPHY 0x4a5430
 // History: analysis/history/file_archive.md
 int File::OpenArchiveEntry(const char* name, int mode, int probe)

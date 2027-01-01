@@ -119,7 +119,8 @@ void MeshModel::ComputeBounds()
     bounds.max = maxP;
 }
 
-// Axis-aligned bounds, radius around the origin and the bounding sphere of all chunk vertices.
+// Axis-aligned bounds, radius around the origin and the bounding sphere of all chunk vertices. As in the original, a
+// coordinate that lowers the minimum is not compared with the maximum.
 // The control word must stay an unsigned short (return, local and parameter) for the match.
 // FUNCTION: RALLYTROPHY 0x4b8c30
 // History: analysis/history/mesh_model.md
@@ -339,7 +340,7 @@ void MeshModel::Refresh()
     dirtyCount = 0;
 }
 
-// The weight of the deform vertex nearest to p (undamaged position), or 0 if none lies within 1000.
+// A pointer to the weight of the deform vertex nearest to p (undamaged position), or null if none lies within 1000.
 // FUNCTION: RALLYTROPHY 0x4b9790
 float* MeshModel::Find(const Vec3& p)
 {

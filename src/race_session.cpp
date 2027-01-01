@@ -109,7 +109,7 @@ extern int g_gameOverVariant, g_lastLocalPlayer, g_finalStageOfRally;  // 0x5655
 void BuildColourLuts(const Vec3* light);  // 0x4701b0 (include/parallel_shadow.h)
 
 // Loads the stage and runs the race. demo != 0 replays data/replay/demomode<N>.rep; otherwise there is one pass per
-// local player. Returns the last result of the loop.
+// local player. Returns 1 after a demo, -2 in the modes from MODE_SINGLE_STAGE up, else the last result of the loop.
 // The array sizes and named locals matter for the match.
 // FUNCTION: RALLYTROPHY 0x4921d0
 // History: analysis/history/race_session.md
@@ -359,7 +359,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
     return result;
 }
 
-// Variant of Run for the other entry of Game (0x434300): loads the stage and plays the first local player.
+// Variant of Run for Game::RunReplays: loads the stage and shows a replay of the first local player. Always returns 1.
 // The named locals matter for the match.
 // FUNCTION: RALLYTROPHY 0x492e40
 // History: analysis/history/race_session.md
@@ -501,11 +501,9 @@ void EmptyFunction();
 #include "hash_map.h"
 extern DebugOverlay g_debugOverlay;  // 0x56aeb0
 
-// Sets the projection from a view.
-
 // The frame loop of a race: runs until a menu ends it or the program quits. Returns 1 to go on, -1 to restart, -2 to
-// leave. demo = 1 plays the recorded replay instead of driving. RaceMode::Update runs in steps of 4 ms (in a replay: 16
-// ms at a quarter of the speed, or four times the speed).
+// leave. demo = 1 plays the recorded replay instead of driving. RaceMode::Update gets the time in multiples of 4 ms (a
+// replay can run it at a quarter of the speed or at four times the speed).
 // States: 0 driving, 1 in-game menu, 2 replay bar, 3 comparison with the record, 4 stage results, 5 totals, 6 points, 7
 // waiting for the other players, 8 awards, 9 menu after the stage, 10 game over, 11 saving the replay.
 // The accessor reads and the order of the light and fog block matter for the match.
@@ -1284,7 +1282,8 @@ void RaceSession::RecordStageProgress()
     }
 }
 
-// Handles the keys that change the camera; flag = 1 in a replay.
+// Handles the keys that change the camera (7 to 0 only in a replay or after the race) and the switch to another player
+// (after the race, in the demo, and in network or arcade replays). flag = 1 in a replay.
 // FUNCTION: RALLYTROPHY 0x494d00
 void RaceSession::HandleCameraKeys(ViewManager* view, int flag)
 {

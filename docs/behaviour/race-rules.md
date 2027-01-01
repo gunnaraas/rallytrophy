@@ -93,7 +93,7 @@ the body reset the car at once. With all four wheels on the road and no speed th
 | | Rally | Arcade, network | Replay |
 |---|---|---|---|
 | Place | the current reset point | 3 points back; wraps at the start of a lap in arcade, stops at the first point in a network rally | no reset |
-| Ghost afterwards | no | at least 5000 ms, and until it touches no other car; not after the finish | |
+| Ghost afterwards | no | at least 5000 ms, and until it touches no other car and no sign; not after the finish | |
 
 There is **no time penalty**: the clock goes on. `PlaceAt` clears speed, controls, gearbox, wheels, stuck and wrong-way state and the particles. Damage, setup, race time and passed gates
 stay.
@@ -149,7 +149,7 @@ Nothing of this is drawn in a replay, or after the result screens have started. 
 
 ## After the finish
 
-Screens are the overlay states of [main-loop.md](main-loop.md). Return goes on.
+Screens are the overlay states of [main-loop.md](main-loop.md). Return or a left click goes on.
 
 | Mode | Order |
 |---|---|

@@ -156,7 +156,7 @@ public:
     HPROVIDER m_provider;                // 0x14: open 3D provider
     int m_voices3DCount;                 // 0x18
     SceneTransform m_listener;                   // 0x1c
-    SceneTransform m_view;                       // 0x5c: inverse of m_listener
+    SceneTransform m_view;                       // 0x5c: inverse of m_listener with m_position as its position
     Vec3 m_position;                  // 0x9c
     Vec3 m_velocity;                  // 0xa8
     int m_speakers;                      // 0xb4: index into g_speakerTypes
