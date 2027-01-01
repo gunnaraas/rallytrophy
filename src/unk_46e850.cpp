@@ -1,5 +1,4 @@
-// Empty translation unit (0x46e850-0x46e87f): only the compiler-generated module-end
-// functions of the shared header statics exist. Map: analysis/range-46d830.md section 4.
+// A unit without code of its own: only the static initializer of the shared header statics.
 #include "rallytrophy.h"
 #include <math.h>
 #include <stdlib.h>

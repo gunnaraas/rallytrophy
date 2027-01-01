@@ -1,7 +1,6 @@
-/* WaterAnimator (0x46fa80-0x46fdbb, vtable 0x4e1fac): cycles the texture of a Stage water mesh
- * through the 32-entry texture table of the Stage and scrolls two texture coordinate layers.
- * Map: analysis/range-46d830.md section 7.
- * Include after rallytrophy.h, race.h, car_particles.h and tex_scroller.h. */
+// WaterAnimator (vtable 0x4e1fac): cycles the texture of a Stage water mesh through the 32-entry texture table of the
+// Stage and scrolls two texture coordinate layers. Include after rallytrophy.h, race.h, car_particles.h and
+// tex_scroller.h.
 #ifndef WATER_ANIMATOR_H
 #define WATER_ANIMATOR_H
 

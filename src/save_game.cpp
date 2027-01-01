@@ -48,9 +48,9 @@ struct RelayResults {
 SaveGame::SaveGame() {}
 SaveGame::~SaveGame() {}
 
-// FUNCTION: RALLYTROPHY 0x44d260
 // Writes the running race to slot `slot` (0 to 9) of savegame/arcade or savegame/rally.
 // `buf` must stay at function scope and `race` local to each branch for the match.
+// FUNCTION: RALLYTROPHY 0x44d260
 // History: analysis/history/save_game.md
 void SaveGame::SaveSlot(int slot)
 {
@@ -295,10 +295,10 @@ int SaveGame::LoadSlot(int slot)
 #include "track_select_menu.h"
 #include "game.h"
 
-// FUNCTION: RALLYTROPHY 0x44deb0
 // Reads savegame/relay.sav and rebuilds the race of a relay from it; returns 0 if it can't. ftcRace is set only while
 // the opponents are made. A file with a wrong magic number is deleted without Close.
 // The block around `cipher`, `tmp` in the else branch and the `int t` copy must stay for the match.
+// FUNCTION: RALLYTROPHY 0x44deb0
 // History: analysis/history/save_game.md
 int SaveGame::LoadRelay()
 {
@@ -415,10 +415,10 @@ int SaveGame::LoadRelay()
 }
 
 
-// FUNCTION: RALLYTROPHY 0x44e3e0
 // Writes savegame/relay.sav; `stage` is the stage to start with. `legRunning` is true before a leg is driven, which
 // makes LoadRelay refuse the file, and false after it.
 // `tmp` must stay one function-scope object, filled element by element through `p`, for the match.
+// FUNCTION: RALLYTROPHY 0x44e3e0
 // History: analysis/history/save_game.md
 void SaveGame::SaveRelay(int stage, bool legRunning)
 {
@@ -479,8 +479,8 @@ void SaveGame::SaveRelay(int stage, bool legRunning)
     delete file;
 }
 
-// FUNCTION: RALLYTROPHY 0x44e650
 // Keeps the top speed and the split times of the stage just driven. Rally 1 has eight stages in the table, the others six.
+// FUNCTION: RALLYTROPHY 0x44e650
 void SaveGame::SaveStats()
 {
     RaceMode* race = g_race.netRace;
@@ -496,8 +496,8 @@ void SaveGame::SaveStats()
     memcpy(body.splitTimes[step - 1], &player->splitTimes[1], sizeof(body.splitTimes[0]));
 }
 
-// FUNCTION: RALLYTROPHY 0x44e6a0
 // Reads only the header of a slot file; playerCount = 0 when there is no file.
+// FUNCTION: RALLYTROPHY 0x44e6a0
 void SaveGame::GetSlotInfo(int index, SlotRecord* record)
 {
     std::string path;
@@ -524,9 +524,9 @@ void SaveGame::GetSlotInfo(int index, SlotRecord* record)
     delete file;
 }
 
-// FUNCTION: RALLYTROPHY 0x44e960
 // Fills the header from the running race and the service menu.
 // `service` must stay one reference for the match.
+// FUNCTION: RALLYTROPHY 0x44e960
 // History: analysis/history/save_game.md
 void SaveGame::FillHeader()
 {

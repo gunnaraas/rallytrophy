@@ -12,8 +12,7 @@ struct ModelNamedValue {
     std::string name;
     unsigned int value;
 };
-// The record holds a std::string, Vec3s and a SceneTransform: their constructors are the inline sites that
-// make its own constructor call _Tidy.
+// The types of the members must stay for the match.
 struct ModelPartRecord {
     ModelPartRecord();
     std::string name;

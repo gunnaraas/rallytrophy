@@ -75,11 +75,11 @@ static inline void AddText(std::string& s, const char* text, int length) { s.app
 // fakematch: 2026-12-25: a helper for the constructor; with stricmp at each place the constructor has another length.
 static inline bool IsNamed(const char* name, const char* other) { return !stricmp(name, other); }
 
-// FUNCTION: RALLYTROPHY 0x45e480
 // Creates a car: reads its settings, loads its models and textures, and sets up the parts, springs, lights and sounds.
 // a: the shared texture cache, or null to give the car caches of its own. b: number of the car model. c: level of
 // detail. d: level of reflections. e: 0 for a ghost, else 1. f: level of effects. g: flags; 1 = car of the local player
 // (interior and gauges), 2 = no damage textures and no parallel shadow, 4 = ghost (no sounds).
+// FUNCTION: RALLYTROPHY 0x45e480
 // History: analysis/history/car.md
 Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g)
 {
@@ -811,9 +811,9 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
 // SYMBOL: ?copy@?$char_traits@D@std@@SAPADPADPBDI@Z
 // std::char_traits<char>::copy, which the constructor calls (0x4616ce).
 
+// The null checks on the two glow deletes in the first light loop must stay for the match.
 // FUNCTION: RALLYTROPHY 0x461a40
 // SYMBOL: ??1Car@@QAE@XZ
-// The null checks on the two glow deletes in the first light loop must stay for the match.
 // History: analysis/history/car.md
 Car::~Car()
 {
@@ -1097,10 +1097,10 @@ static inline void HingeAxes(Vec3& a, Vec3& b, float angle)
         (d)[4] = (c).z * (c).y; \
     } while (0)
 
-// FUNCTION: RALLYTROPHY 0x462350
 // Reads car.ini into the members of the car. Converts angles to radians (DriveLightAngle stays in degrees; the
 // constructor converts it) and spreads the values with five settings by MID5 / PROD5.
 // Throws std::runtime_error if a variable is missing; Config::Load compares the checksum.
+// FUNCTION: RALLYTROPHY 0x462350
 // History: analysis/history/car.md
 void Car::LoadCarIni(const char* path, unsigned int checksum)
 {
@@ -1306,8 +1306,8 @@ void Car::LoadTiresIni(const char* path, unsigned int checksum)
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x463940
 // Loads the car's flare, light, window and meter textures from its directory and sets up their sprites.
+// FUNCTION: RALLYTROPHY 0x463940
 // fakematch: 2026-12-24: Sprite::SetTexture, meters / lightTex, `braking` and the `!= 0` tests supply inline nodes;
 // without them the body has 2411 nodes and needs 2431.
 // fakematch: 2026-12-23: `damaged` and `windows` are stored separately, not chained, to supply the last 14 nodes of
@@ -1452,8 +1452,8 @@ void Car::LoadTextures(const std::string& dir)
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x4644b0
 // Sets the brightness (CarLight::scale) of the glow sprites of all lamps.
+// FUNCTION: RALLYTROPHY 0x4644b0
 void Car::SetLightIntensity(float level)
 {
     for (int i = 0; i < 3; i++) {
@@ -1467,10 +1467,10 @@ void Car::SetLightIntensity(float level)
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x464530
 // Puts the car on a stage: takes its environment map, light intensities, particle textures and colors, and notes
 // whether it rains there. The second argument is not used. The emitter textures must be set through Effect::SetTexture
 // for the match.
+// FUNCTION: RALLYTROPHY 0x464530
 // History: analysis/history/car.md
 void Car::AttachStage(Stage* stage, int)
 {
@@ -1517,8 +1517,8 @@ void Car::AttachStage(Stage* stage, int)
     rainy = wet;
 }
 
-// FUNCTION: RALLYTROPHY 0x464680
 // Clears the pedals, the steering, the frame acceleration, the body contact and the replay mode.
+// FUNCTION: RALLYTROPHY 0x464680
 void Car::ResetControls()
 {
     handbrake = 0;
@@ -1533,10 +1533,10 @@ void Car::ResetControls()
     replayMode = 0;
 }
 
-// FUNCTION: RALLYTROPHY 0x4646c0
 // Fastens the glow sprites of all lamps to the body and makes the lamps intact. For each it looks up the damage value
 // of the body mesh next to the lamp, which Car::UpdateLights watches. RebuildLights 0x45a980 does the same and also
 // attaches the glow parts.
+// FUNCTION: RALLYTROPHY 0x4646c0
 void Car::AttachLights()
 {
     MeshNode* owner = body->meshes.At(0);
@@ -1580,9 +1580,9 @@ void Car::AttachLights()
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x464800
 // Clears what a race adds up: dirt, tire marks, time, splits, steering history, speech queue, hit counters and
 // contacts.
+// FUNCTION: RALLYTROPHY 0x464800
 void Car::ResetState()
 {
     for (int n = 0; n < 4; n++) {
@@ -1624,8 +1624,8 @@ void Car::ResetState()
     messageTime = -60000;
 }
 
-// FUNCTION: RALLYTROPHY 0x464940
 // Sets the reflection texture (the second texture) of all reflective materials.
+// FUNCTION: RALLYTROPHY 0x464940
 void Car::SetEnvironmentMap(Texture* texture)
 {
     for (unsigned int i = 0; i < reflectiveMaterials.size(); i++) {

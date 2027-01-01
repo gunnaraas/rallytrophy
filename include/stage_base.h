@@ -1,12 +1,11 @@
 #ifndef STAGE_BASE_H
 #define STAGE_BASE_H
-// Types for 0x414750-0x414fb0 (stage checkpoints / zones).
+// Scene node references, camera zones and track points of a stage.
 #include <vector>
 #include <string>
 #include "race.h"
 #include "scene_object.h"
 
-// Base of the 0x4e13d8 class: ctor 0x416df0, dtor 0x416e30 (other TU).
 // An 8-byte reference to a scene node (vptr, node): Stage::Build news one for each loose object and the Stage
 // constructor the StageDerived of each track block.
 class StageBase {
@@ -25,8 +24,8 @@ public:
 // The stage's camera zones are Camera objects: the type-3 (camera) parts of model 1.
 
 // The matrix of a TrackPoint, a point of the recorded track (Stage::trackPoints, written by AddPoint).
-// The matrix is the SceneTransform with an element-wise copy constructor and a block assignment:
-// std::vector<TrackPoint>::insert (0x416a40) differs with a plain SceneTransform.
+// The element-wise copy constructor and the block assignment must stay for the match.
+// History: analysis/history/headers.md
 struct TrackMatrix : SceneTransform {
     TrackMatrix() {}
     ~TrackMatrix() {}

@@ -144,8 +144,8 @@ unsigned int __cdecl ModelPartFlagsFromName(const std::string& name)
     return result;
 }
 
-// FUNCTION: RALLYTROPHY 0x4af950
 // The three vectors must be zeroed with Zero3, a local copy of Vec3::Clear, for the match.
+// FUNCTION: RALLYTROPHY 0x4af950
 // History: analysis/history/unk_4af960.md
 ModelFile::ModelFile(const char* filename, const char* dir, TextureCacheState* cache, List<Sprite*>* mats, int flags)
 {
@@ -392,9 +392,9 @@ void ModelFile::ReadMesh(File* file)
 
 }
 
-// FUNCTION: RALLYTROPHY 0x4b13c0
 // Reads a MODEL chunk of `size` bytes: bounds, then VERTEXLIST, POLYLIST, BATCH and BATCH2 chunks.
 // `min` must be copied field by field for the match.
+// FUNCTION: RALLYTROPHY 0x4b13c0
 // History: analysis/history/unk_4b13c0.md
 MeshModel* ModelFile::ReadMeshChunk(File* file, unsigned int size)
 {
@@ -432,8 +432,8 @@ MeshModel* ModelFile::ReadMeshChunk(File* file, unsigned int size)
     return e;
 }
 
-// FUNCTION: RALLYTROPHY 0x4b1640
 // sizeof(Light) is 0x178.
+// FUNCTION: RALLYTROPHY 0x4b1640
 // History: analysis/history/unk_4b13c0.md
 void ModelFile::ReadLight(File* file)
 {

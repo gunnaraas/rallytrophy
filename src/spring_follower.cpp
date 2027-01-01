@@ -1,4 +1,4 @@
-// SpringFollower (0x46d720-0x46d7f8, stub 0x46d800). Map: analysis/range-46a8a0.md section 5.
+// SpringFollower: a damped spring between two stops.
 #include "rallytrophy.h"
 #include "spring_follower.h"
 
@@ -8,9 +8,10 @@ SpringFollower::SpringFollower()
     lower = upper = velocity = position = rest = damping = stiffness = 0;
 }
 
+// Advances the spring by dt. The spring and damper act only at and below the rest position. a (an acceleration, weight
+// 0.375) and b (the share of gravity) work against them. Bounces off the lower stop at half speed; stops at the upper
+// one.
 // FUNCTION: RALLYTROPHY 0x46d740
-// One step of a damped spring between two stops. The spring pushes back only below the rest position. a (an acceleration, weight 0.375) and b
-// (the share of gravity) work against it; it bounces off the lower stop at half speed. Moves the trunk and hood lids (Car::UpdatePointAccelerations).
 void SpringFollower::Update(float dt, float a, float b)
 {
     float old = position;
@@ -40,8 +41,6 @@ void SpringFollower::Reset()
 {
     velocity = position = 0;
 }
-
-// Module end: guard-bit initialiser of the STL header statics and its atexit registration.
 
 // FUNCTION: RALLYTROPHY 0x46d800
 // SYMBOL: _$E23

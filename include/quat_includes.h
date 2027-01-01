@@ -8,6 +8,6 @@
 #include "car_particles.h"
 #include "wheel.h"
 #include "reflection_updater.h"
-// Additional matrix entry points not declared on the existing matrix aliases.
+// BasisMatrix.
 #include "basis_matrix.h"
 #endif

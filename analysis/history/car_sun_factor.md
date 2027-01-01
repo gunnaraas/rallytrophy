@@ -29,3 +29,14 @@ not a hand-walked float pointer; only tri (nx, the call, hitTri) walks. Its base
 helper (SphereHit). Also `Vec3 cand(p); cand.y -= t;`, hit = cand before hits++, `for (j = 0; j != n; ...)`.
 No gain on the way: all fields indexed with &list[j] for the call (944 bytes), (*tris)[i][j] (979), continue-style exits,
 helper taking the record or three float references (base stays +0x14).
+
+## Notes moved from the source (2027-01-01)
+
+### Car::SunFactor (0x45dac0)
+
+FUNCTION: RALLYTROPHY 0x45dac0
+How bright the ground under the car is, 0..1: the green part of the vertex colours of the nearest triangle below the middle of the body,
+1 if there is none.
+The sphere test reads the centre through one reference in inline SphereHit; `Vec3 cand(p); cand.y -= t;`.
+History: analysis/history/car_sun_factor.md
+The triangle records are walked by one pointer and read through it everywhere.

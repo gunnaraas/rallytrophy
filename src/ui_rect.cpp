@@ -1,4 +1,4 @@
-// Shared HUD geometry helpers (0x439080-0x43916f).
+// Shared HUD geometry: the default print position and the constructor and hit test of UIRect.
 #include "race.h"
 #include "rallytrophy.h"
 #include "menu_screen.h"
@@ -6,16 +6,13 @@
 
 #include "font_pen.h"
 
+// Returns where the last printed line ended (FontPen::end).
 // FUNCTION: RALLYTROPHY 0x439080
-// Returns a copy of FontPen::end. The original also keeps a dead zero store to its first stack slot, which the compiler emits for
-// the by-value return of a Vec2.
+// History: analysis/history/ui_rect.md
 Vec2 GetDefaultPoint()
 {
     return FontPen::end;
 }
-
-// The class's own constructor, out of line as its place between the functions of this file says. The symbols with A_Rect are
-// those under an earlier class name.
 
 // FUNCTION: RALLYTROPHY 0x4390a0
 // SYMBOL: ??0A_Rect@@QAE@UPair@@VHudPoint@@@Z
@@ -28,8 +25,8 @@ UIRect::UIRect(Vec2 topLeft, Vec2 bottomRight)
     enabled = 1;
 }
 
+// Returns 1 if the point (in window pixels) is inside the rectangle (in the 1024 x 768 design space), else 0.
 // FUNCTION: RALLYTROPHY 0x4390d0
-// Is the point (in pixels) inside the rectangle (in the 1024 x 768 design space)?
 int UIRect::Contains(Vec2 point)
 {
     point.x *= 1024.0f / (float)g_renderDevice->m_width;

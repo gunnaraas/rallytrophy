@@ -1,15 +1,14 @@
-// Window message pump PumpMessages 0x4b69f0, an original TU of its own (between the initialiser pairs 0x4b69c0 and 0x4b6a90).
+// PumpMessages, the window message pump.
 #include <math.h>
 #include <string.h>
 #include "car_body_integration.h"
 int g_messageLoopRunning = 1;  // 0x50243c
-// Definitions without initialiser, in the original's order (with a precompiled header the compiler lays them out from
-// the last to the first).
+// These two definitions must stay in this order for the match.
 char g_quitRequested;  // 0x57b9f4
 MSG g_message;  // 0x57b9d8
+// Handles the waiting window messages. Returns 0 once WM_QUIT (0x12) came. `wait` is 0 or the RenderDevice: with a
+// device, blocks until it is active again (m_active).
 // FUNCTION: RALLYTROPHY 0x4b69f0
-// Handles the waiting window messages; returns 0 once WM_QUIT (0x12) came. `wait` is 0 or the RenderDevice: then the function
-// blocks until the device is active again (m_active).
 int __cdecl PumpMessages(int wait)
 {
     if(!g_messageLoopRunning)return 0;

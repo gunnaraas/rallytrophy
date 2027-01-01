@@ -1,5 +1,5 @@
 #pragma once
-// VidImage-like raw pixel buffer (0x20 bytes); layout per analysis/range-4a9b60.md.
+// VidImage, a raw pixel buffer (0x20 bytes).
 class VidImage {
 public:
     int width;      // 0
@@ -18,11 +18,9 @@ public:
     ~VidImage();                                  // 0x4aafa0
     void Convert(int format);                     // 0x4ab010
     unsigned int* DecodeArgb32();                 // 0x4ab910: the pixels as new 32-bit ARGB
-    int Save(const char* name);                   // 0x4ac730: writes a .tga, nonzero on success
+    int Save(const char* name);                   // 0x4ac730: writes a .tga and converts the image; always returns 1
 
-    // The Targa loader, a thiscall member: the caller passes the image in ecx and pushes the file name, edx
-    // untouched (a fastcall callee would take its second argument in edx).
-    int LoadTga(const char* name);                // 0x4abf30: reads a .tga, 0 for an unsupported image type
+    int LoadTga(const char* name);                // 0x4abf30: 0 for an unsupported type, throws if not opened
     void Base();                                  // 0x48e660 (empty, folded)
     void Clear();                                 // 0x4aafc0
 };

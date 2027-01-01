@@ -11,8 +11,8 @@ Tri* g_walkTriangles;  // 0x508500
      !((t)->v[((s) >> 6) & 3]->position.y < mn[1]) && (t)->v[((s) >> 4) & 3]->position.y <= mx[1] && \
      !((t)->v[((s) >> 10) & 3]->position.z < mn[2]) && (t)->v[((s) >> 8) & 3]->position.z <= mx[2])
 
-// FUNCTION: RALLYTROPHY 0x418760
 // Collects the triangles below node n that overlap the query box and whose surface number is below limit.
+// FUNCTION: RALLYTROPHY 0x418760
 // History: analysis/history/tri_collector.md
 void TriCollector::Walk(BoundsNode* n)
 {
@@ -44,8 +44,8 @@ void TriCollector::Walk(BoundsNode* n)
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x418a70
 // Collects the triangles of m that overlap the query box, through the tree when the model has one.
+// FUNCTION: RALLYTROPHY 0x418a70
 // History: analysis/history/tri_collector.md
 void TriCollector::Gather(ColModel* m)
 {
@@ -69,11 +69,11 @@ void TriCollector::Gather(ColModel* m)
 #include <string>
 #include <math.h>
 
-// FUNCTION: RALLYTROPHY 0x418b90
 // Sweeps a sphere of radius r from org along dir against the collected triangles. Returns the fraction of dir at the
 // first hit (1.0: none), in outPt the contact and in outN the normal. Without a hit outPt gets an uninitialized local,
 // as in the original. dir = 0: Closest.
 // The `continue` after the face hit must stay, not an else around the edge sweeps, for the match.
+// FUNCTION: RALLYTROPHY 0x418b90
 // History: analysis/history/tri_collector.md
 float TriCollector::Cast(float r, Vec3* org, Vec3* dir, Vec3* outPt, Vec3* outN)
 {
@@ -196,9 +196,9 @@ float TriCollector::Cast(float r, Vec3* org, Vec3* dir, Vec3* outPt, Vec3* outN)
     return bestT;
 }
 
-// FUNCTION: RALLYTROPHY 0x4193a0
 // Returns 0 when a collected triangle lies within r of pos, else 1.0. The first such triangle gives out (its closest
 // point) and nrm, not the nearest.
+// FUNCTION: RALLYTROPHY 0x4193a0
 // History: analysis/history/unk_418570.md
 float TriCollector::Closest(float r, Vec3* pos, Vec3* out, Vec3* nrm)
 {
@@ -287,9 +287,9 @@ float TriCollector::Closest(float r, Vec3* pos, Vec3* out, Vec3* nrm)
     return ret;
 }
 
-// FUNCTION: RALLYTROPHY 0x419770
 // Counts the collected triangles that face pos and lie within r of it. direction gets the unit sum of the vectors from
 // their closest points to pos; point, normal and surf describe the first one.
+// FUNCTION: RALLYTROPHY 0x419770
 // History: analysis/history/unk_418570.md
 int TriCollector::Contact(float r, Vec3* pos, Vec3* direction, Vec3* point, Vec3* normal, int* surf)
 {
@@ -386,8 +386,8 @@ int TriCollector::Contact(float r, Vec3* pos, Vec3* direction, Vec3* point, Vec3
     return n;
 }
 
-// FUNCTION: RALLYTROPHY 0x419be0
 // As Contact, but over the list `head` that the last Cast or Closest left.
+// FUNCTION: RALLYTROPHY 0x419be0
 // History: analysis/history/unk_418570.md
 int TriCollector::ContactList(float r, Vec3* pos, Vec3* direction, Vec3* point, Vec3* normal, int* surf)
 {

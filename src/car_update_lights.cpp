@@ -1,11 +1,12 @@
-// Car::UpdateLights (0x45de90-0x45e44d, stub 0x45e450). Map: analysis/range-459890.md section 4.
+// Car::UpdateLights: breaks and switches the lamps of a car.
 #include "car.h"
 #include "race.h"
 #include "x87_xform.h"
 
+// Breaks the lamps whose place on the body mesh is damaged by more than 0.3, and switches the brake and reversing
+// lamps. A broken front or brake lamp loses its glow; a broken brake lamp takes the rear lamp with it. Sets
+// noFrontLight when no front lamp is left.
 // FUNCTION: RALLYTROPHY 0x45de90
-// Breaks the lamps whose place on the body mesh is damaged by more than 0.3, and switches the brake and reversing lamps. A broken lamp loses its glow;
-// a broken brake lamp takes the rear lamp with it. noFrontLight is set when no front lamp is left.
 void Car::UpdateLights()
 {
     int i;
@@ -119,8 +120,6 @@ void Car::UpdateLights()
         }
     }
 }
-
-// Module end: guard-bit initialiser of the STL header statics and its atexit registration.
 
 // FUNCTION: RALLYTROPHY 0x45e450
 // SYMBOL: _$E23

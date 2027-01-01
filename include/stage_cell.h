@@ -14,7 +14,7 @@ class StageBase; class StageDerived; class SceneNode;   // include/stage_base.h
 struct ColHolder;                      // include/col_model.h
 struct ResetPoint; struct PaceNote;
 // The center must stay a base class for the match of Stage::Stage.
-class StageCell : public Vec3 {             // the cell centre
+class StageCell : public Vec3 {             // the cell center
 public:
     NearbyLists lists;                      // 0x0c
     BYTE unk5c[4];

@@ -1,12 +1,13 @@
-// TexScroller (0x4764c0-0x47669f, vtable 0x4e2050): moves the two texture layers of a mesh along v. Map: analysis/range-4741a0.md.
+// TexScroller: moves the two texture layers of a mesh along v.
 #include "race.h"
 #include "rallytrophy.h"
 #include "tex_scroller.h"
 #include <math.h>
 #include <stdlib.h>
 
+// Saves the v of every vertex, scales u by su for the first texture layer and by sv for the second, and gives the
+// second layer the v of the first.
 // FUNCTION: RALLYTROPHY 0x4764c0
-// Keeps every vertex's v; u is scaled once: by su for the first texture layer, by sv for the second.
 TexScroller::TexScroller(MeshChunk* m, float su, float sv, float spu, float spv)
 {
     scale1 = su;
@@ -43,8 +44,9 @@ TexScroller::~TexScroller()
     delete[] base;
 }
 
+// Sets v of both layers to scale * original v - speed * time + offset. The time is the low 16 bits of
+// g_raceLoopTime / 65536.
 // FUNCTION: RALLYTROPHY 0x4765d0
-// Sets v of both layers: scale * original v - speed * time + offset. The time is the low 16 bits of g_raceLoopTime / 65536.
 void TexScroller::Update()
 {
     RenderDevice* device = g_renderDevice;

@@ -61,8 +61,8 @@ ReplayMenu::~ReplayMenu()
     Release();
 }
 
-// FUNCTION: RALLYTROPHY 0x44ba30
 // `y` must be declared after `m_state = 1` and reused for label 1 for the match.
+// FUNCTION: RALLYTROPHY 0x44ba30
 // History: analysis/history/replay_menu.md
 void ReplayMenu::Setup(Game* game)
 {
@@ -91,9 +91,9 @@ int ReplayMenu::Run(Game* game)
     return Frame();
 }
 
-// FUNCTION: RALLYTROPHY 0x44bc30
 // Runs the menu loop. Returns the selected row, or -1 for Back or quit.
 // The unused local `std::string` must stay for the match.
+// FUNCTION: RALLYTROPHY 0x44bc30
 int ReplayMenu::Frame()
 {
     Vec2 mouse;
@@ -256,9 +256,9 @@ void ReplayMenu::BuildRects()
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x44c580
 // Draws the details of replay k: driver, car, rally and stage, network game or not, and date. Draws nothing for an
 // empty slot. The two `GetRally` reads and an arcade label appended in each `if` arm must stay for the match.
+// FUNCTION: RALLYTROPHY 0x44c580
 // History: analysis/history/replay_menu.md
 void ReplayMenu::DrawReplayDetails(int k)
 {
@@ -345,8 +345,8 @@ void ReplayMenu::RefreshRecords()
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x44cfb0
 // The two `Print` calls of a replay row must stay in an `if` / `else` for the match.
+// FUNCTION: RALLYTROPHY 0x44cfb0
 // History: analysis/history/replay_menu.md
 // MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1
 // (Game::ConfirmExit draws the screen under its box with 1).

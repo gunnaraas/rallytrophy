@@ -1,6 +1,4 @@
-// Module 0x4a16a0-0x4a16cf: a source file whose only code in this
-// range is the compiler-generated static initialiser pair of the STL headers it
-// includes; its functions (if any) are not identified yet.
+// A unit with no identified code: only the static initializer of the STL headers that it includes.
 #include "rallytrophy.h"
 
 // FUNCTION: RALLYTROPHY 0x4a16a0

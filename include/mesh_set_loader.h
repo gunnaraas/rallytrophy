@@ -1,4 +1,4 @@
-// Mesh-set loader (0x401cf0): fills a MeshSet from a loaded model's "frameNN" parts.
+// Mesh-set loader (0x401cf0): fills a MeshSet from the "frameNN" parts of a loaded model.
 #ifndef MESH_SET_LOADER_H
 #define MESH_SET_LOADER_H
 #include <vector>

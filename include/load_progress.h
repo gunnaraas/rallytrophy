@@ -1,5 +1,4 @@
-// Progress-bar spans of the stage loader (static initialisers at 0x40c780-0x40c960): the loading bar value of a
-// phase is `fraction * span + start`.
+// Progress-bar spans of the stage loader: the loading bar value of a phase is `fraction * span + start`.
 #ifndef LOAD_PROGRESS_H
 #define LOAD_PROGRESS_H
 

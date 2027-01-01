@@ -1,8 +1,5 @@
-/* Car wheel spray effect WheelSpray (0x477370-0x47801f): the debris/spray
- * effect embedded in a Car at +0x2100 (vtable 0x4e20bc, 0x12c bytes: no members
- * beyond Effect), spawned only at the highest effect detail. Map:
- * analysis/range-4741a0.md section 2.7. Include after rallytrophy.h,
- * race.h and car_particles.h. */
+// WheelSpray: the debris and spray effect in a Car at +0x2100 (vtable 0x4e20bc, 0x12c bytes, no members beyond Effect),
+// spawned only at the highest effect detail. Include after rallytrophy.h, race.h and car_particles.h.
 #ifndef WHEEL_SPRAY_H
 #define WHEEL_SPRAY_H
 

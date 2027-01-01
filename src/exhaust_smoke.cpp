@@ -49,9 +49,9 @@ ExhaustSmoke::~ExhaustSmoke()
 {
 }
 
-// FUNCTION: RALLYTROPHY 0x4780f0
 // Ages, moves, damps and fades the particles; dead ones go back to the pool. The age advances by 2 * dt, so a particle
 // lives half its `lifetime`. Particle::gravity is the growth of the size per second here.
+// FUNCTION: RALLYTROPHY 0x4780f0
 void ExhaustSmoke::Update(float dt)
 {
     float damp = (float)pow(kDamp, dt);
@@ -83,8 +83,8 @@ void ExhaustSmoke::Update(float dt)
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x478220
 // Draws every visible live particle as a rotated camera-facing quad.
+// FUNCTION: RALLYTROPHY 0x478220
 // History: analysis/history/exhaust_smoke.md
 void ExhaustSmoke::Render(RenderDevice* device, Camera* camera)
 {

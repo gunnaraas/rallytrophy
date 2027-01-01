@@ -1437,9 +1437,9 @@ void NetRace::ClearMessages()
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x483de0
 // Adds "name: left" / "name: is host" lines to the message log and expires
 // lines older than five seconds.
+// FUNCTION: RALLYTROPHY 0x483de0
 void NetRace::UpdateMessages()
 {
     if (running) {
@@ -1478,9 +1478,9 @@ void NetRace::UpdateMessages()
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x483f60
 // Draws the message log, oldest line first, fading lines out after four
 // seconds.
+// FUNCTION: RALLYTROPHY 0x483f60
 void NetRace::DrawMessages()
 {
     int count = 0;

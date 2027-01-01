@@ -1,4 +1,4 @@
-// SampleHolder: an original TU of its own (0x40c6f0..0x40c700, initialiser pair 0x40c750).
+// SampleHolder: releases its sound sample when destroyed.
 #include <string>
 #include "rallytrophy.h"
 #include "stage_cell.h"
@@ -9,7 +9,6 @@ SampleHolder::SampleHolder() : sample(0)
 }
 
 // FUNCTION: RALLYTROPHY 0x40c700
-// The header's empty-destructor members reproduce the original SEH state 4; the true owner class is still unknown.
 SampleHolder::~SampleHolder()
 {
     if (sample != 0)

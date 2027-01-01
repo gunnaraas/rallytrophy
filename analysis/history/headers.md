@@ -669,3 +669,185 @@ Written out: 0x4a94c0 stands behind the ctype guard of src/loading_screen.cpp, w
 Interpolated mesh set (0x20 bytes): ctor 0x401c10, dtor 0x401c30, loader 0x401cf0, Interp 0x4021b0.
 Its key points are Vec3 (12 bytes, empty destructor 0x402c90): MeshSet::Load allocates them with `new Vec3[frames]` and copies
 vertex positions / normals with Vec3::operator=.
+
+### include/effect_tables.h: EffectTables
+
+Shared sprite tables of the particle effects (0x478be0-0x478e7f). Only
+src/effect.cpp and the emitters that read the tables include this: the
+six static data members consume _$E/_$S numbers in the including
+translation unit, so car_particles.h must not declare them. Include after
+race.h and car_particles.h. They are static members (not plain globals)
+because their destructor thunks carry guard bits, which only static data
+members of a class produce. The owning class is unknown; Effect::InitTables
+(0x478f50) fills them.
+
+### include/stage_base.h: TrackMatrix
+
+The matrix of a TrackPoint, a point of the recorded track (Stage::trackPoints, written by AddPoint).
+The matrix is the SceneTransform with an element-wise copy constructor and a block assignment:
+std::vector<TrackPoint>::insert (0x416a40) differs with a plain SceneTransform.
+
+### include/car_render.h: ReflectionUpdater
+
+The ReflectionUpdater of the reflection coordinates works on the chunk list Car::meshes at Car+0x20f0 (both are a vector of pointers).
+The camera is the view that RaceMode::UpdateCarLighting and UpdateCarLightingExcept pass down through Car::UpdateLighting.
+
+### include/draw_context.h: DrawContext, members 0x174 to 0x188
+
+Destructible members (EH states 5-7 in the constructor): the original destroys those at 0x174, 0x178 and 0x188.
+
+### include/light.h: Light
+
+Light hierarchy (SceneNode + 0x54 bytes, vtables 0x4e2a28 / 0x4e2a4c / 0x4e2a70): from 0x124 on the kind and the fields of a D3DLIGHT8.
+Three members with empty destructors (unwind states 1-3 of the ctor: this+0x128, +0x138, +0x148).
+
+### include/light.h: Light::~Light (0x4ba5f0)
+
+Inline: 0x4ba5f0 stands behind the guard of light.cpp, and the three vtables share one deleting destructor (0x4ba600).
+
+### include/animal_path.h: PathPoint::PathPoint
+
+2026-12-15 (iteration 228): fakematch: __forceinline default ctor. With the full Stage (include/stage.h, vector<AnimalPath> member) in the TU, VC6 calls
+PathPoint::PathPoint() out of line for AnimalPath::b in Stage::LoadAnimal (1287 bytes, 674 differing); the plain `PathPoint() {}` was inlined before.
+
+### include/x87_cross.h: CrossInto
+
+asm-kept: the original's hand-written x87 block: six products, then fxch st(2); fsubp st(5); fsubp st(3); fsubp st(1), the same instructions at 57 places
+of the binary, and no fsubp st(5) anywhere else in it. VC6 compiles the plain C++ differences one at a time (fsubp st(1) only; control compile 2026-12-24, iteration 344).
+
+### include/editor_note_icons.h: pace-note editor tables
+
+(static variables with an initialiser stay in the object file, used or not). The names are ours.
+
+### include/editor_note_icons.h: PaceNoteIcon
+
+LEAD (2026-12-25, iteration 355): the layout is that of the Vec2, but the table is constant data: a class with constructors cannot be initialised with braces.
+
+### include/color.h: Color
+
+An ARGB colour with an (empty) destructor; its unwind entry calls the
+folded empty function at 0x402c90.
+
+### include/color.h: Color::operator=
+
+User-written copy assignment: RaceSession::RaceLoop copies the fog colour through a reference (schedule).
+
+### include/dot_product.h: dot product functions
+
+The dot product as a function of two vectors. The three differ only in the order of their sums, which the original's code shows (the x87
+sums are not re-ordered across the functions); Vec3::Dot is the fourth form, with its result converted to float.
+
+### include/dot_product.h: DotZYX
+
+fakematch: 2026-12-25 (iteration 361): __forceinline: as plain inline 1009 bytes of ParallelShadow::Prepare and 707 of RasteriseObject differ. Forced
+inline, VC6 regroups the sum to (x + z) + y in Prepare and keeps (z + y) + x in RasteriseObject, as the original in both.
+
+### include/draw_queue.h: DrawQueue
+
+The queue g_drawQueue (0x57bda0).
+opaque is sorted by DrawCompare before it is drawn; drawLast is drawn by FlushDrawLast (ModelObject::Draw pushes the chunks without a copy).
+
+### include/draw_queue.h: DrawQueue::~DrawQueue (0x4b85c0)
+
+Written out: it stands behind the ctype guard of src/draw_context.cpp, where VC6 puts explicit inline members.
+
+### include/shared_tri_collector.h: SharedTriCollector
+
+The shared query object at 0x508298: a static data member (guarded destructor), defined in src/stage_sign.cpp. The original's
+$E19 0x40a640 calls its constructor out of line (0x40b0f0: the vector's three zero words, limit = 0x11, i.e. TriCollector's
+inline constructor, which VC6 does not expand in a dynamic initialiser) and the atexit destructor 0x40a660 jumps to the shared
+out-of-line ~vector 0x401bb0.
+
+### include/game_state.h: game state accessors
+
+The mode of the running game as the race screens read it. Include after rallytrophy.h.
+The accessors are inferred, as those of include/input_state.h. Each one is an inline call site in VC6's inline budget: with them RaceMode::StageEndMenu
+(0x48cf80), RaceSession::Run (0x4921d0) and RunAttract (0x492e40) call the std::string members the original calls, without them the members are expanded.
+The names are ours.
+
+### include/input_state.h: input state accessors
+
+The mouse, keyboard and quit state as the screen loops read and clear it. Include after rallytrophy.h and menu_screen.h.
+Inferred. Each accessor is an inline call site in VC6's inline budget: with them SlotMenu::Frame (0x44ed90)
+is exact with plain std::string, without them the budget reaches further into the string operations than in the original. The state
+is static data of the input classes (MouseInput's cursor has the guarded destructor of a static member, src/input_mouse.cpp), so the
+accessors were probably theirs; they are free functions here because rallytrophy.h carries symbol-count ties. The names are ours.
+
+### include/stage_animator.h: StageAnimator
+
+Stage animator base. The constructor 0x4bb130 stores the vtable 0x4e1fb4 (slot 0 the scalar deleting destructor
+0x46fe90, whose body 0x46fe80 sits out of line; slot 1 _purecall) and -1 at +4; TexScroller (0x4764c0) and
+WaterAnimator (0x46fa80) derive from it, and nothing else uses the vtable.
+
+### include/mouse_cursor.h: MouseState
+
+The mouse cursor in window pixels, 0x57ba00: written by the mouse hook and by MouseInput::SetPosition (src/input_mouse.cpp), read by the menus.
+In the original it is a static member of MouseInput (rallytrophy.h). It has a holder and a header of its own because every declaration of a static member
+advances VC6's `_$E` / `_$S` counter: only the files that use the cursor include this.
+
+### include/config_type.h: ConfigType
+
+The names are ours. A header of its own: in rallytrophy.h the enumerators would move the symbol-count ties of many files.
+
+### include/hit_rects.h: ADD_HIT_RECT
+
+Two statements without braces: the nine functions that use it are exact only without a block around them (its nodes count in the inline budget).
+
+### include/editor_stage_icons.h: pace-note editor tables
+
+(static variables with an initialiser stay in the object file, used or not). The names are ours.
+
+### include/font_pen.h: FontPen
+
+Where the last printed line of a WrappedGlyphFont ended (unscaled x, base y). Defined in src/glyph_font.cpp, read by
+GetDefaultPoint (0x439080). A header of its own: a static member renumbers the _$E symbols of every includer.
+Vec2 must be complete where this is included (race.h or vec2.h). The class name is ours.
+
+### include/menu_point.h: MenuPoint
+
+A 2D point with an empty inline constructor and no destructor: the two in TrackSelectMenu and in CarSelectMenu take an inline site each in its constructor
+(the budget then leaves the first string's _Tidy a call) but have no unwind state in the original. Its real name is not known.
+
+### include/load_progress.h: LoadSpan
+
+Progress-bar spans of the stage loader (static initialisers at 0x40c780-0x40c960): the loading bar value of a
+phase is `fraction * span + start`.
+
+### include/quad_vertex.h: SetQuadVertex
+
+The normal is set through Vec3::Set, which gives the loops over the vertices one induction pointer per field.
+
+### include/bitmap_ops.h: BitmapOps::Resize (0x4ac920)
+
+parameters unsigned (the div / jb code).
+
+### include/model_file_records.h: ModelPartRecord
+
+The record holds a std::string, Vec3s and a SceneTransform: their constructors are the inline sites that
+make its own constructor call _Tidy.
+
+### include/pace_note_queue.h: PaceNoteQueue::~PaceNoteQueue (0x4649f0)
+
+Written out: it stands behind the ctype guard of src/car.cpp, where VC6 puts explicit inline members.
+
+### include/text_colors.h: TextColors
+
+The colours of the menu and standings texts (src/menu_screen.cpp). Static members of one class: their guard bits share
+two bytes (0x508be4), and every unit that includes this header counts ten more generated `_$E` / `_$S` names.
+
+### include/debug_log.h: DEBUG_LOG
+
+The game's printf-style debug logger (0x470cf0 in the 1.00 build). The 1.01 release build compiles every call out,
+but the dead statements still count in VC6's inlining decisions, so they are kept where 1.00 shows them
+(tools/v100log.py lists the sites and format strings). The macro spelling is a guess: `if (1) {} else` matched
+LoadSample where `1 ? (void)0 :` and `if (0)` did not.
+extern "C": VC6 takes such a function as one that does not throw. Stage::AddSplit shows that the release build's statement has that property: the
+calls give the function an exception frame in 1.00, and 1.01 has none (as a C++ function 641 bytes differ).
+
+### include/car_mirror.h: rear-view mirror
+
+Rear-view mirror (0x464ab0-0x4653ef, stub 0x4653c0; ViewFrustum ctor/dtor 0x4653f0/0x465460).
+
+### include/game_mode_menu.h: GameModeMenu
+
+GameModeMenu (0x4266c0-0x4275ff): the 0x20-byte menu screen embedded at Game+0x2dd4 (vtable 0x4e1548). It adds no

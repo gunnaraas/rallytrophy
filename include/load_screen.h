@@ -5,7 +5,7 @@ class Sprite;
 class LoadingScreen;
 class WrappedGlyphFont;
 
-// The loading-screen object (size 0x34): ctor 0x403270, dtor 0x403380, init 0x4033f0, draw 0x403890.
+// The loading screen (0x34 bytes): constructor 0x403270, destructor 0x403380, Init 0x4033f0, Draw 0x403890.
 class LoadScreen {
 public:
     Sprite* quad;       // +0x00: loadpattern.tga
@@ -24,7 +24,7 @@ public:
     void Init(int level);
     void SetText(const char* s);
     void Draw(float t);
-    // Inferred inline call sites of RaceSession::Run / RunAttract (include/game_state.h); the names are ours.
+    // Inferred accessors of RaceSession::Run and RunAttract (include/game_state.h); the names are ours.
     void SetFont(WrappedGlyphFont* f) { font = f; }
     void SetMode(int m) { mode = m; }
     void SetAlphaOffset(float o) { alphaOffset = o; }

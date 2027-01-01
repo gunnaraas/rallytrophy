@@ -51,9 +51,9 @@ SlotMenu::~SlotMenu()
     Release();
 }
 
-// FUNCTION: RALLYTROPHY 0x44eb60
 // Places the texts and builds the hit rectangles; does nothing if the screen is set up already.
 // The literal 260.0f and the reuse of `y` for the Back row must stay for the match.
+// FUNCTION: RALLYTROPHY 0x44eb60
 void SlotMenu::Setup(Game* game)
 {
     if (m_state) {
@@ -324,9 +324,9 @@ void SlotMenu::BuildRects()
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x44fd30
 // Draws the details of slot k: player or number of players, rally and stage, and date; for one player also place and
 // rank. Draws nothing for an empty slot.
+// FUNCTION: RALLYTROPHY 0x44fd30
 // History: analysis/history/slot_menu.md
 void SlotMenu::DrawSlotDetails(int k)
 {
@@ -433,8 +433,8 @@ void SlotMenu::RefreshSlots()
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x450a70
 // Draws the text cursor (12 x 24 in 1024x768 screen units) at (x, y).
+// FUNCTION: RALLYTROPHY 0x450a70
 void SlotMenu::DrawCaret(RenderDevice* device, float x, float y, Color color)
 {
     void* material = g_game->GetMenuItems();
@@ -454,8 +454,8 @@ void SlotMenu::DrawCaret(RenderDevice* device, float x, float y, Color color)
     device->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
 }
 
-// FUNCTION: RALLYTROPHY 0x450be0
 // The skip over the caret must stay `goto next`, not `continue`, for the match.
+// FUNCTION: RALLYTROPHY 0x450be0
 // History: analysis/history/slot_menu.md
 // MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit
 // draws the screen under its box with 1).

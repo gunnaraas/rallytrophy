@@ -1,4 +1,5 @@
-// Model-part object ModelObject (vtable 0x4e2930, 0x12c bytes): a SceneNode with the mesh list at +0x124 and the triangle cache at +0x128.
+// ModelObject, a model part (vtable 0x4e2930, 0x12c bytes): a SceneNode with meshes (+0x124) and a triangle cache
+// (+0x128).
 #ifndef MODEL_OBJECT_H
 #define MODEL_OBJECT_H
 #include "scene_object.h"

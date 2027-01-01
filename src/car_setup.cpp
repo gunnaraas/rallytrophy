@@ -1,4 +1,4 @@
-// Car: loads the tyre dynamics and applies the setup presets.
+// Car: loads the tire dynamics and applies the setup presets.
 #include "car.h"
 #include "race.h"
 #include "rallytrophy.h"
@@ -282,7 +282,7 @@ ConfigKey TyreKeys[270] = {
 
 char g_tireSetNumberText[32];  // 0x5093f8: _itoa scratch buffer for the set number
 
-// Loads the dynamics of a tyre set: each value of the 30 surfaces is multiplied by the car's own scale for that set.
+// Loads the dynamics of a tire set: each value of the 30 surfaces is multiplied by the car's own scale for that set.
 // FUNCTION: RALLYTROPHY 0x465e90
 // History: analysis/history/car_setup.md
 void Car::LoadTyreDynamics(int value)

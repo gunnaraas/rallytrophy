@@ -170,10 +170,10 @@ char g_stageNumberText[32];  // 0x508440: _itoa scratch buffer
 // FUNCTION: RALLYTROPHY 0x40c990
 // SYMBOL: _$E50
 
-// FUNCTION: RALLYTROPHY 0x40c9b0
 // Loads a stage: the track, object and collision models, the grid, start positions, signs and checkpoints, sprites,
 // environment and AI path. a = rally (track number), b = stage number, c = the LoadScreen* as an int; d != 0 also
 // loads the path of the AI drivers.
+// FUNCTION: RALLYTROPHY 0x40c9b0
 // History: analysis/history/stage.md
 Stage::Stage(int a, int b, int c, int d)
 {
@@ -562,8 +562,8 @@ Stage::Stage(int a, int b, int c, int d)
 // FUNCTION: RALLYTROPHY 0x414460
 // SYMBOL: ?size@?$vector@PAUResetPoint@@V?$allocator@PAUResetPoint@@@std@@@std@@QBEIXZ
 
-// FUNCTION: RALLYTROPHY 0x40ebc0
 // Deletes the owned objects. The compiler then destroys the members (layout in include/stage.h).
+// FUNCTION: RALLYTROPHY 0x40ebc0
 Stage::~Stage()
 {
     delete[] gridCells;
@@ -609,9 +609,9 @@ Stage::~Stage()
     delete[] positionalSounds;
 }
 
-// FUNCTION: RALLYTROPHY 0x40f390
 // Lists the things of each cell in all cells within their reach: objects within draw radius + own radius, collision
 // models within 15 m + radius, reset points 100 m, pace notes 25 m; lights go into every cell.
+// FUNCTION: RALLYTROPHY 0x40f390
 // History: analysis/history/stage.md
 void Stage::FillCells()
 {
@@ -757,9 +757,9 @@ void Stage::FillCells()
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x40fcc0
 // Puts the objects into their cells: an object that touches the first node of its cell is attached to that node, any
 // other gets an entry of its own. Then puts the reset points and the pace notes into their cells.
+// FUNCTION: RALLYTROPHY 0x40fcc0
 // History: analysis/history/stage.md
 void Stage::Build()
 {
@@ -817,9 +817,9 @@ void Stage::Build()
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x410380
 // Loads the effects of every mesh holder (blockObjs, then the type-1 holders of sceneObjs).
 // `sceneObjs[i]` must stay held in a reference for the match.
+// FUNCTION: RALLYTROPHY 0x410380
 // History: analysis/history/unk_40c830.md
 void Stage::ScanEffects()
 {
@@ -922,10 +922,10 @@ float g_waterAnimationRate;  // 0x5083e0
 // FUNCTION: RALLYTROPHY 0x4106f0
 // SYMBOL: _$E104
 
-// FUNCTION: RALLYTROPHY 0x410720
 // Gives a mesh of moving water its animator and effect: kinds 2 and 3 are waterfalls, 4 and 5 rivers, 6 a lake or the
 // sea. The material names waterfall_1, waterfall_2 and water set the kind too.
 // The name tests must read `mesh->material->name` and the local `m` must be taken after them, for the match.
+// FUNCTION: RALLYTROPHY 0x410720
 // History: analysis/history/stage.md
 void Stage::LoadEffect(MeshChunk* mesh)
 {
@@ -1062,8 +1062,8 @@ void Stage::LoadEffect(MeshChunk* mesh)
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x410f70
 // Adds the nodes of the cell's lists and the bodies of all signs to `out`.
+// FUNCTION: RALLYTROPHY 0x410f70
 // History: analysis/history/unk_40c830.md
 void Stage::CollectRoots(StageCell* cell, DrawContext* out)
 {
@@ -1075,8 +1075,8 @@ void Stage::CollectRoots(StageCell* cell, DrawContext* out)
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x411080
 // Returns the grid cell under `pos`.
+// FUNCTION: RALLYTROPHY 0x411080
 StageCell* Stage::Cell(float* pos)
 {
     int x, z;
@@ -1084,8 +1084,8 @@ StageCell* Stage::Cell(float* pos)
     return gridCells + z * gridCols + x;
 }
 
-// FUNCTION: RALLYTROPHY 0x4110c0
 // Returns the column and row of the grid cell under `pos`, clamped to the grid.
+// FUNCTION: RALLYTROPHY 0x4110c0
 void Stage::CellCoords(float* pos, int* x, int* z)
 {
     int cx = FloatToInt((pos[0] - gridMin.x) / cellSize.x - 0.5f);
@@ -1127,8 +1127,8 @@ void Stage::CollectVisible(Camera* view, DrawContext* context)
     if (trackRecording != 0)
         AddPoint();
 }
-// FUNCTION: RALLYTROPHY 0x411260
 // Puts every sign back to its place and resets the animal.
+// FUNCTION: RALLYTROPHY 0x411260
 // History: analysis/history/unk_411170.md
 void Stage::ResetSignsAndAnimal()
 {
@@ -1145,8 +1145,8 @@ void Stage::SetRace(RaceMode* race)
         signs[i]->SetRace(race, this);
 }
 
-// FUNCTION: RALLYTROPHY 0x4112e0
 // Steps every sign by `a` ms.
+// FUNCTION: RALLYTROPHY 0x4112e0
 // History: analysis/history/unk_411170.md
 void Stage::StepSigns(int a)
 {
@@ -1154,8 +1154,8 @@ void Stage::StepSigns(int a)
         signs[i]->Step(a);
 }
 
-// FUNCTION: RALLYTROPHY 0x411320
 // a is the RenderDevice* passed as an int.
+// FUNCTION: RALLYTROPHY 0x411320
 void Stage::ReloadModels(int a)
 {
     modelCache.Upload((RenderDevice*)a);
@@ -1252,10 +1252,10 @@ enum StageSurface {
     SURFACE_S0, SURFACE_S1, SURFACE_S2, SURFACE_S3, SURFACE_S4,
     SURFACE_COUNT
 };
-// FUNCTION: RALLYTROPHY 0x411600
 // Reads the stage ini and data/stagetimes<N>.ini. Scales colors by 1/255 (not those of fog and splashes) and split
 // times from seconds to ms (the comment times stay in seconds). Time trial and network games take the times of the
 // intermediate level.
+// FUNCTION: RALLYTROPHY 0x411600
 // History: analysis/history/unk_411170.md
 // fakematch: 2026-12-25: braced case and if blocks and a loop variable per loop supply inline nodes; the function
 // has 7437 with plain `v.x * gap * 1000.0f` products and needs 7455 to 7582.
@@ -1627,9 +1627,9 @@ void Stage::LoadConfig(const char* path)
 // The digits of the ring keys (0x4e13b8).
 static const char kDigits[] = "0123456789";
 
-// FUNCTION: RALLYTROPHY 0x4137c0
 // Loads what surrounds the track: the sun with its lens flare, the weather effect, the skid mark, car environment and
 // particle textures, and sets up the two sprites of the city lights.
+// FUNCTION: RALLYTROPHY 0x4137c0
 // History: analysis/history/stage.md
 void Stage::InitEnvironment(const std::string& dir)
 {
@@ -2081,10 +2081,10 @@ char g_waterLoopPath[] = "data/global/effects/water_loop1000.tga";  // 0x4f3ba0
 char g_cpuFtcSplitKey[] = "CPUFTCSplit0";   // 0x4f3bc8
 char g_cpuSplitKey[] = "CPUSplit0";         // 0x4f3bd8
 
+// Returns this minus `other`.
 // FUNCTION: RALLYTROPHY 0x414330
 // SYMBOL: ??GScenePoint@@QBE?AU0@ABU0@@Z
 // SYMBOL: ??GVec3@@QBE?AV0@ABV0@@Z
-// Returns this minus `other`.
 // History: analysis/history/unk_414330.md
 Vec3 Vec3::operator-(const Vec3& other) const
 {
@@ -2102,8 +2102,8 @@ Sprite* Stage::WeatherMaterial()
     return material;
 }
 
-// FUNCTION: RALLYTROPHY 0x414370
 // Returns 1 if a sphere of radius `extra` at `p` touches this sphere. Compares the squares as integer bit patterns.
+// FUNCTION: RALLYTROPHY 0x414370
 int SceneSphere::Contains(const Vec3& p, float extra) const
 {
     float rr = extra + radius;

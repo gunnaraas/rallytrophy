@@ -23,10 +23,10 @@ SingleRace::~SingleRace()
 {
 }
 
-// FUNCTION: RALLYTROPHY 0x480830
 // Puts the race at its start: the clock at -3000 ms, intro on, frozen. Resets the cars and AI drivers, puts each car on
-// its start slot, gives every non-local player's AI the other players as opponents, loads the tyre data and sets the AI
+// its start slot, gives every non-local player's AI the other players as opponents, loads the tire data and sets the AI
 // skill from the stage's track number. replay 0 also clears the stage times.
+// FUNCTION: RALLYTROPHY 0x480830
 void SingleRace::PlaceAtStart(int replay)  // 0x10
 {
     unsigned int i, j, k;
@@ -90,10 +90,10 @@ void SingleRace::Reset(int replay)
     m_stage->ResetSignsAndAnimal();
 }
 
-// FUNCTION: RALLYTROPHY 0x480a50
 // Runs one race tick of dt ms: advances the clock (the race runs once it is ready and 10 ticks have passed), runs the
 // cars in steps of at most 4 ms (player input, collisions between cars that are not ghosts, stage update) and lets
 // finished players other than the local one become ghosts.
+// FUNCTION: RALLYTROPHY 0x480a50
 void SingleRace::Update(int dt)
 {
     unsigned int i, j;
@@ -180,10 +180,10 @@ void SingleRace::Update(int dt)
 
 #include "float_to_int.h"
 
-// FUNCTION: RALLYTROPHY 0x480ce0
 // Ends the race: estimates the stage time of every computer driver on the track (kind 1) that has not finished, from
 // the distance along the stage, interpolated between the nearest reset points.
 // `before += progress` must stay at the end of each of the three branches for the match.
+// FUNCTION: RALLYTROPHY 0x480ce0
 // History: analysis/history/single_race.md
 void SingleRace::FinishRace()  // 0x18
 {
@@ -270,8 +270,8 @@ void SingleRace::FinishRace()  // 0x18
     DEBUG_LOG("finish done");
 }
 
-// FUNCTION: RALLYTROPHY 0x481120
 // Draws the on-screen displays of the race: bars, time, lap counter, lap times, position and split.
+// FUNCTION: RALLYTROPHY 0x481120
 void SingleRace::Draw()
 {
     DrawBars();
@@ -283,9 +283,9 @@ void SingleRace::Draw()
     UpdateSplit();
 }
 
-// FUNCTION: RALLYTROPHY 0x481160
 // Makes a player who has not finished a ghost from the present time and puts the car back to the reset point
 // three before its current one (wrapping); it goes on racing. Returns 1 when the player was handled.
+// FUNCTION: RALLYTROPHY 0x481160
 int SingleRace::RespawnPlayer(Player* player)  // 0x34
 {
     int result = 0;
@@ -302,16 +302,16 @@ int SingleRace::RespawnPlayer(Player* player)  // 0x34
     return result;
 }
 
+// Stores the tire dynamics that PlaceAtStart passes to every car (Car::LoadTyreDynamics).
 // FUNCTION: RALLYTROPHY 0x4811b0
-// Stores the tyre dynamics that PlaceAtStart passes to every car (Car::LoadTyreDynamics).
 void SingleRace::SetTyreDynamics(int value)
 {
     tyreDynamics = value;
 }
 
-// FUNCTION: RALLYTROPHY 0x4811c0
 // Assigns the start slots: in reverse order of the place in the last stage (or of the championship rank) when there is one, else
 // shuffled.
+// FUNCTION: RALLYTROPHY 0x4811c0
 void SingleRace::AssignStartSlots(int newRace)
 {
     unsigned int i;

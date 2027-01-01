@@ -1,7 +1,5 @@
-/* Exhaust smoke ExhaustSmoke (0x478020-0x47886f), an Effect embedded in a Car
- * at +0x25e8 (vtable 0x4e20fc; no members beyond the 0x12c bytes of Effect, the car reserves 0x160).
- * Map: analysis/range-4741a0.md section 2.8.
- * Include after rallytrophy.h, race.h and car_particles.h. */
+// ExhaustSmoke, an Effect in a Car at +0x25e8 (vtable 0x4e20fc; no members beyond the 0x12c bytes of Effect, the car
+// reserves 0x160). Include after rallytrophy.h, race.h and car_particles.h.
 #ifndef EXHAUST_SMOKE_H
 #define EXHAUST_SMOKE_H
 

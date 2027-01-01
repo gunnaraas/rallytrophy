@@ -1,4 +1,4 @@
-// Bitmap font (0x4aa430-0x4aac50): glyph table + wide-char measuring. Layout from the loader 0x4aa9c0.
+// Bitmap font: glyph table and wide-character measuring. The loader is 0x4aa9c0.
 #ifndef UNK_W1_H
 #define UNK_W1_H
 #include "race.h"

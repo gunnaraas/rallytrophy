@@ -1,4 +1,4 @@
-/* The queue of pace-note pictures (PaceNoteQueue 0x40b4e0-0x40b600, 0xa8 bytes) and NearbyLists, five lists (0x40b8d0-0x40c280). */
+// PaceNoteQueue, the queue of pace-note pictures (0xa8 bytes), and NearbyLists.
 #ifndef PACE_NOTE_QUEUE_H
 #define PACE_NOTE_QUEUE_H
 #include <vector>
@@ -9,7 +9,7 @@
 class PaceNoteQueue {
 public:
     PaceNoteQueue();                   // 0x40b4e0
-    // Written out: it stands behind the ctype guard of src/car.cpp, where VC6 puts explicit inline members.
+    // Must stay written out for the match.
     ~PaceNoteQueue() {}                // 0x4649f0
     void Clear();                      // 0x40b560
     void Push(int corner, int time);   // 0x40b580

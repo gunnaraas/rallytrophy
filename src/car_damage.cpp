@@ -50,9 +50,9 @@ static inline void InvertRigid(float* m)
 inline float Brake(const Wheel& w) { return w.brakeDamage; }
 inline float SteerDamage(const Wheel& w) { return w.steerDamage; }
 
-// FUNCTION: RALLYTROPHY 0x459890
 // Notes a contact of this step for ProcessContacts, at most 256: a = the point and b = the normal, both in the axes of
 // the body, strength = the speed of the hit along the normal.
+// FUNCTION: RALLYTROPHY 0x459890
 // History: analysis/history/car_damage.md
 void Car::AddContact(Vec3* a, Vec3* b, float strength)
 {
@@ -63,10 +63,10 @@ void Car::AddContact(Vec3* a, Vec3* b, float strength)
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x459910
 // Turns the contacts collected in a step into dents of the body, trunk, hood and wheel meshes and into damage.
 // The `local` references of the trunk and hood blocks, the direct reads of `part->position` and one spelling for the
 // four falloffs must stay for the match.
+// FUNCTION: RALLYTROPHY 0x459910
 // History: analysis/history/car_damage.md
 void Car::ProcessContacts()
 {
@@ -434,8 +434,8 @@ void Car::ProcessContacts()
     contactCount = 0;
 }
 
-// FUNCTION: RALLYTROPHY 0x45a7a0
 // Weakens the spring of wheel n by its damage: the spring constant by up to 45 %, the two damper rates by up to 96 %.
+// FUNCTION: RALLYTROPHY 0x45a7a0
 void Car::ApplyWheelDamage(int n)
 {
     float base, b, c;
@@ -468,8 +468,8 @@ void Car::RepairAll()
     wrecked = 0;
 }
 
-// FUNCTION: RALLYTROPHY 0x45a890
 // Takes the dents out of the body, hood and trunk and makes windows and lamps intact.
+// FUNCTION: RALLYTROPHY 0x45a890
 void Car::RepairBody()
 {
     damageBody = 0;
@@ -505,9 +505,9 @@ void Car::RepairBody()
     RebuildLights();
 }
 
-// FUNCTION: RALLYTROPHY 0x45a980
 // Fastens all lamps and glow parts to the body again and makes the lamps intact: the same code as Car::AttachLights
 // 0x4646c0, and the glows.
+// FUNCTION: RALLYTROPHY 0x45a980
 void Car::RebuildLights()
 {
     MeshNode* mesh = body->FirstMesh();
@@ -614,9 +614,9 @@ void Car::ResetSteeringDamage()
     damageLatch[6] = 0;
 }
 
-// FUNCTION: RALLYTROPHY 0x45abf0
 // The brake damage of the car, 0..1: half the sum of the four wheels, so two broken brakes give 1. The next two do the
 // same.
+// FUNCTION: RALLYTROPHY 0x45abf0
 float Car::GetBrakeDamage()
 {
     float sum = 0;

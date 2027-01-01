@@ -39,10 +39,10 @@ MouseInput::~MouseInput()
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x4b6c10
 // WH_MOUSE hook: WM_MOUSEMOVE (0x200) stores the cursor; WM_LBUTTONDOWN / UP (0x201 / 0x202) and WM_RBUTTONDOWN / UP
 // (0x204 / 0x205) set the button flags. The "released" flags last until the next mouse message, the "pressed" flags
 // until a reader clears them.
+// FUNCTION: RALLYTROPHY 0x4b6c10
 LRESULT CALLBACK MouseHookProc(int code, WPARAM message, LPARAM data)
 {
     if (code < 0) {

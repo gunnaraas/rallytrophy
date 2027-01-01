@@ -1,14 +1,11 @@
-// Timer (0x4b7520-0x4b766f).
+// Timer: millisecond times of the multimedia timer, and the processor cycle counter.
 #include "rallytrophy.h"
 
-// The definitions without initialiser are in the original's order: with a precompiled header the compiler lays them out
-// from the last to the first.
+// These four definitions must stay in this order for the match.
 int Timer::s_refCount;  // 0x57bc80
 UINT Timer::s_period;  // 0x57bc7c
 BOOL Timer::s_hasPerfCounter;  // 0x57bc78
 LARGE_INTEGER Timer::s_frequency;  // 0x57bc70
-
-// 0x4b73c0-0x4b751f: the std::queue instances of input.cpp.
 
 // FUNCTION: RALLYTROPHY 0x4b7520
 Timer::Timer()
@@ -67,6 +64,3 @@ __int64 Timer::GetCycles()
     }
     return cycles;
 }
-
-// The string and registry helpers from 0x4b7670 on are string_convert.cpp: the ctype<wchar_t>::id initialiser pair
-// 0x4b7640/0x4b7660 lies between Timer::GetCycles 0x4b7620 and 0x4b7670, so they are two units.

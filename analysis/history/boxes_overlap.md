@@ -52,3 +52,13 @@ Moved from the source on 2026-12-25 (iteration 361); remaining replaced lines (h
 ```cpp
 static __forceinline void BoxWorldPoint(Vec3* o, const float* p, const float* m, const float* t)
 ```
+
+## Notes moved from the source (2027-01-01)
+
+### BoxesOverlap (0x4ad1d0)
+
+FUNCTION: RALLYTROPHY 0x4ad1d0
+1 if two turned boxes overlap (separating axes), after a test of their spheres. A box is 10 floats: min, max, centre and radius of its sphere.
+Exact, natural code: centerA and centerB are declared together so that both EH state markers (scheduling barriers) come
+first; the x sum then outranks the y load and the B stores mix with the A.z add.
+History: analysis/history/boxes_overlap.md

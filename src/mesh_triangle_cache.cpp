@@ -5,14 +5,13 @@
 #include "x87_cross.h"
 #include "mesh_model.h"
 #include "model_triangle_cache.h"
-// SceneSphere::SetTriple (0x4b4cd0) is in scene_sphere.cpp; this file is the separate TU of 0x4bc390/0x4bc5d0.
+// SceneSphere::SetTriple (0x4b4cd0) is in scene_sphere.cpp.
 
 static inline const float* Floats(const Vec3& v) { return &v.x; }
 
-// One record per triangle of every chunk: circumcircle, unit normal and plane offset (normal . p0).
+// Builds one record per triangle of every chunk: circumcircle, unit normal and plane offset (normal . p0).
+// The record pointer per triangle and the (z + y) + x grouping of the offset must stay for the match.
 // FUNCTION: RALLYTROPHY 0x4bc390
-// The record pointer is recomputed per triangle, the loop is a for with triangle++ at the bottom, and the plane offset keeps its
-// explicit (z + y) + x grouping.
 // History: analysis/history/mesh_triangle_cache.md
 MeshTriangleCache::MeshTriangleCache(const MeshModel* source)
 {
@@ -44,6 +43,6 @@ MeshTriangleCache::~MeshTriangleCache()
         delete[] records[i];
 }
 
+// std::vector<TriangleRecord*>::insert(it, n, x)
 // FUNCTION: RALLYTROPHY 0x4bc680
 // SYMBOL: ?insert@?$vector@PAUTriangleRecord@@V?$allocator@PAUTriangleRecord@@@std@@@std@@QAEXPAPAUTriangleRecord@@IABQAU3@@Z
-// std::vector<TriangleRecord*>::insert(it, n, x)

@@ -1,6 +1,5 @@
-/* CityLight (0x46eec0-0x46fa7f): the street-lamp glow and lens flare of the city stages, one per
- * lamp object of the Stage (0x16c bytes, vtable 0x4e1f88). Map: analysis/range-46d830.md section 6.
- * Include after rallytrophy.h, race.h, car_particles.h, car_debris.h and snow_fall.h. */
+// CityLight: the street-lamp glow and lens flare of the city stages, one per lamp object of the Stage (0x16c bytes,
+// vtable 0x4e1f88). Include after rallytrophy.h, race.h, car_particles.h, car_debris.h and snow_fall.h.
 #ifndef CITY_LIGHT_H
 #define CITY_LIGHT_H
 #include "scene_object.h"

@@ -13,8 +13,8 @@
 // show from outside.
 
 
-// FUNCTION: RALLYTROPHY 0x468c40
 // Uploads the textures and models of the car to the render device `a` again; only for a car with caches of its own.
+// FUNCTION: RALLYTROPHY 0x468c40
 void Car::ReloadTextures(int a)
 {
     if (ownsCaches) {
@@ -26,10 +26,10 @@ void Car::ReloadTextures(int a)
 // Shows (clears flag bit 0) or hides a model part. It must stay a helper for the match.
 static inline void SetVisible(SceneNode* part, int visible) { if (visible) part->flags &= 0xfe; else part->flags |= 1; }
 
-// FUNCTION: RALLYTROPHY 0x468c70
 // Shows or hides every part of the car for its state (transparent, seen from the cockpit or from outside, rain) and
 // adds the body to the roots of the draw context. `context` is the DrawContext (RaceMode::DrawSetup passes it) and the
 // list its roots (+0x124).
+// FUNCTION: RALLYTROPHY 0x468c70
 // History: analysis/history/car_model_parts.md
 void Car::BuildVisibleParts(DrawContext* context)
 {
@@ -156,10 +156,10 @@ void Car::BuildVisibleParts(DrawContext* context)
     context->roots.Add(body);
 }
 
-// FUNCTION: RALLYTROPHY 0x4691e0
 // Switches between the outside and the cockpit camera: takes the detailed or the simple model of the interior, the
 // steering wheel, the arms and the gear lever, hides the particles in the cockpit and sets the cockpit bit of the
 // wheels.
+// FUNCTION: RALLYTROPHY 0x4691e0
 // History: analysis/history/car_model_parts.md
 void Car::SetCockpitView(int cockpit)
 {
@@ -220,11 +220,11 @@ void Car::SetCockpitView(int cockpit)
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x4693a0
 // Switches the transparent (ghost) look of the car on or off. On, every live material (materials) gets a flat color
 // blend setup. Off, the materials are restored from savedMaterials, walked in step, and the window material's effect is
 // set anew.
 // The flag test on `orig` and the `break` in the loop must stay for the match.
+// FUNCTION: RALLYTROPHY 0x4693a0
 // History: analysis/history/car_model_parts.md
 void Car::SetTransparent(int mode)
 {
@@ -293,8 +293,8 @@ void Car::SetTransparent(int mode)
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x4695c0
 // While the car is transparent (the ghost look), sets the alpha of every live material to fade * 0.75.
+// FUNCTION: RALLYTROPHY 0x4695c0
 void Car::SetBodyAlpha(float fade)
 {
     if (transparent) {

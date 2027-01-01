@@ -25,8 +25,8 @@ struct SegmentInfo {
     void Update();
 };
 
-// FUNCTION: RALLYTROPHY 0x4bb170
 // Computes the segment b - a, its length, its unit direction and the plane distance of a along it.
+// FUNCTION: RALLYTROPHY 0x4bb170
 // History: analysis/history/light.md, analysis/history/trace_ray.md
 void SegmentInfo::Update()
 {
@@ -57,10 +57,10 @@ static SegmentInfo g_segment;  // 0x581de8
 
 extern const float g_floatZero;  // 0x4e134c
 
-// FUNCTION: RALLYTROPHY 0x4bb260
 // Returns how much of the segment from -> to the scene covers (0 free, 1.0 blocked). Goes through every node of type 1
 // with a bounding sphere (depth-first over firstChild/next); TraceNodeSweep adds the coverage of each triangle hit to
 // g_traceCoverage.
+// FUNCTION: RALLYTROPHY 0x4bb260
 float TraceRay(DrawContext* world, const Vec3* from, const Vec3* to)
 {
     g_segment.start = *from;
@@ -101,10 +101,10 @@ float TraceRay(DrawContext* world, const Vec3* from, const Vec3* to)
 }
 
 extern const float g_floatZero;  // 0x4e134c
-// FUNCTION: RALLYTROPHY 0x4bb3a0
 // Tests g_segment against the triangles of one model. g_traceMode 0 returns the nearest hit as a fraction of the
 // segment; 1 does the same without the transparent texels; 2 (the only one used) adds the coverage of every hit to
 // g_traceCoverage. Returns 0 once that reaches 1, and 1.0 without a hit.
+// FUNCTION: RALLYTROPHY 0x4bb3a0
 // History: analysis/history/trace_ray.md
 float __cdecl TraceNodeSweep(ModelObject* n)
 {
@@ -203,9 +203,9 @@ float __cdecl TraceNodeSweep(ModelObject* n)
     return 1.0f;
 }
 
-// FUNCTION: RALLYTROPHY 0x4bba10
 // Nearest-texel lookup in the 1-bit alpha image of the texture (Texture::alphaImage) under the point (barycentric
 // weights of the triangle).
+// FUNCTION: RALLYTROPHY 0x4bba10
 int SampleAlphaBit(Sprite* t, const unsigned short* tri, SceneVertex* verts, const Vec3* point)
 {
     VidImage* m;
@@ -226,9 +226,9 @@ int SampleAlphaBit(Sprite* t, const unsigned short* tri, SceneVertex* verts, con
     return (m->data[v * m->pitch + (u >> 3)] & (1 << (u & 7))) != 0;
 }
 
-// FUNCTION: RALLYTROPHY 0x4bbb30
 // Filters the 1-bit alpha image bilinearly: the four corner texels weigh (1-fx)(1-fy), fx(1-fy), (1-fx)fy and fx*fy.
 // Returns 1.0 without such an image.
+// FUNCTION: RALLYTROPHY 0x4bbb30
 // History: analysis/history/unk_4bb260.md
 float SampleAlphaBilinear(Sprite* t, const unsigned short* tri, SceneVertex* verts, const Vec3* point)
 {

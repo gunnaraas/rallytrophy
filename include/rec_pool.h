@@ -1,4 +1,4 @@
-// Replay recorder pool (0x401270-0x4018d0). Record = 0x60 bytes, next-free link at +0x5c.
+// Replay recorder pool. A record is 0x60 bytes, with the next-free link at +0x5c.
 #ifndef REC_POOL_H
 #define REC_POOL_H
 #include <vector>

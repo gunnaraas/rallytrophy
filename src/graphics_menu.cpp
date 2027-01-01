@@ -121,9 +121,9 @@ static const float kTitleX = 54.0f;   // 0x004e15a8
 static const float kTitleY = 142.0f;   // 0x004e15ac
 static const float kBackY = 610.0f;       // 0x4e15b0
 
-// FUNCTION: RALLYTROPHY 0x4298c0
 // Loads the texts of the screen, places the nine lines and reads the hit rectangles; does nothing if the screen is set
 // up already. The log statement and the single `SetX` call in the label loop must stay for the match.
+// FUNCTION: RALLYTROPHY 0x4298c0
 void GraphicsMenu::Setup(Game* game)
 {
     if (m_state) {
@@ -179,10 +179,10 @@ void GraphicsMenu::Setup(Game* game)
     LoadLayout();
 }
 
-// FUNCTION: RALLYTROPHY 0x42a210
 // Applies the graphics options to the renderer and to the global drawing settings; `arg` is not used. The view distance
 // of 0..100 becomes 100..500 m. A reflection level that the card cannot draw becomes 0, not the next lower one.
 // The caps test must stay `if` / `else` and the view distance a division for the match.
+// FUNCTION: RALLYTROPHY 0x42a210
 // History: analysis/history/graphics_menu.md
 void GraphicsMenu::ApplyDetailSettings(int arg)
 {
@@ -204,8 +204,8 @@ void GraphicsMenu::ApplyDetailSettings(int arg)
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x42a2c0
 // Runs the screen until Back and applies the settings. In a network game (net_) the network is served meanwhile. Always returns -1.
+// FUNCTION: RALLYTROPHY 0x42a2c0
 int GraphicsMenu::Run(Game* game, NetRace* net_)
 {
     net = net_;
@@ -227,10 +227,10 @@ int GraphicsMenu::Run(Game* game, NetRace* net_)
 
 struct LoopCol0 { int v; LoopCol0() {} ~LoopCol0() {} };
 
-// FUNCTION: RALLYTROPHY 0x42a330
 // Runs the frame loop of the screen. Lines 0-7 are sliders and selectors, line 8 is Back, and m_items[9..24] are the
 // arrows. Returns the line chosen with Enter, or -1 for Back or quit. Draw cases 7 and 6 must stay separate for the
 // match.
+// FUNCTION: RALLYTROPHY 0x42a330
 // History: analysis/history/graphics_menu.md
 int GraphicsMenu::Frame()
 {

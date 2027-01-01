@@ -63,10 +63,10 @@ KeyboardInput::~KeyboardInput()
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x4b6f90
 // WH_KEYBOARD hook: wParam = virtual key, lParam bit 31 = key released, bit 30 = was already down. Keeps the key-state
 // and "pressed since last read" tables; with text input on, queues a character: letters, digits, some control keys and
 // the Scandinavian OEM keys. `int ch = vk` must stay before `upper` for the match.
+// FUNCTION: RALLYTROPHY 0x4b6f90
 // History: analysis/history/input.md
 LRESULT CALLBACK KeyboardHookProc(int code, WPARAM key, LPARAM flags)
 {

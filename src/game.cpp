@@ -539,7 +539,7 @@ int g_opponentCarModels[3][5] = {   // 0x4f7bc8
     { 3, 9, 15, 17, 13 },
     { 21, 19, 17, 11, 13 },
 };
-// Tyre dynamics per rally and leg.
+// Tire dynamics per rally and leg.
 // The struct matters for the match.
 struct ArcadeRallyTyres { int leg[2]; };
 ArcadeRallyTyres g_arcadeTyreDynamics[5] = {   // 0x4f7c08
@@ -790,8 +790,8 @@ void Game::CreateUiResources()
 }
 
 
-// FUNCTION: RALLYTROPHY 0x4327d0
 // Frees the menu sprites and hit rectangles, stops and releases the four menu sounds, then unloads the screens.
+// FUNCTION: RALLYTROPHY 0x4327d0
 void Game::ReleaseMenus()
 {
     if (menuItems) delete menuItems->texture;

@@ -1,6 +1,5 @@
-/* GameModeMenu (0x4266c0-0x4275ff): the 0x20-byte menu screen embedded at Game+0x2dd4 (vtable 0x4e1548). It adds no
- * members to MenuScreen (ctor, dtor and unwind table show only the base). Map: analysis/range-4266c0.md. Include
- * after race.h, rallytrophy.h and menu_screen.h. */
+// GameModeMenu: the 0x20-byte menu screen at Game+0x2dd4 (vtable 0x4e1548). It adds no members to MenuScreen.
+// Include after race.h, rallytrophy.h and menu_screen.h.
 #ifndef GAME_MODE_MENU_H
 #define GAME_MODE_MENU_H
 

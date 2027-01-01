@@ -1,19 +1,18 @@
-// ARGB colour classes.
+// ARGB color classes.
 #ifndef COLOR_H
 #define COLOR_H
 
-// An ARGB colour with an (empty) destructor; its unwind entry calls the
-// folded empty function at 0x402c90.
+// An ARGB color. The empty destructor must stay for the match.
 class Color {
 public:
     Color() {}
     Color(DWORD argb) { value = argb; }
     ~Color() {}
-    // Inline: Game::ConfirmExit needs these call sites (its string calls follow from them).
+    // Must stay inline for the match (Game::ConfirmExit).
     Color& operator=(DWORD argb) { value = argb; return *this; }
-    // User-written copy assignment: RaceSession::RaceLoop copies the fog colour through a reference (schedule).
+    // The user-written copy assignment must stay for the match (RaceSession::RaceLoop).
     Color& operator=(const Color& other) { value = other.value; return *this; }
-    // The font's own quads read the colour through it (`color.value` in PrintWide 0x4a97f0 gives other bytes).
+    // The quads of the font read the color through this; it must stay for the match (PrintWide 0x4a97f0).
     operator unsigned() const { return value; }
     union {
         DWORD value;
@@ -23,8 +22,7 @@ public:
     };
 };
 
-// An ARGB colour passed by value without a destructor (no EH state at the
-// call, unlike Color).
+// An ARGB color passed by value without a destructor, unlike Color.
 class ColorArg {
 public:
     ColorArg(DWORD argb) { value = argb; }

@@ -54,8 +54,8 @@ Sky::~Sky()
 {
 }
 
-// FUNCTION: RALLYTROPHY 0x475a70
 // Loads the picture of the sun and sets its size.
+// FUNCTION: RALLYTROPHY 0x475a70
 void Sky::SetGlow(const char* path, TextureCacheState* loader, float scale_)
 {
     glowSize = scale_;
@@ -81,8 +81,8 @@ void Sky::SetGlow(const char* path, TextureCacheState* loader, float scale_)
     hasGlow = 1;
 }
 
-// FUNCTION: RALLYTROPHY 0x475b20
 // Adds a ring to the lens flare. The numbers are RingNNSizeSharpness and RingNNScaleLocRot from the flare file; see FlareRing.
+// FUNCTION: RALLYTROPHY 0x475b20
 // History: analysis/history/sky.md
 void Sky::AddRing(const char* path, TextureCacheState* loader, float size, float sharpness, float scale, float location, float rotation)
 {
@@ -120,8 +120,8 @@ void Sky::AddRing(const char* path, TextureCacheState* loader, float size, float
 extern const float kEight; // 0x4e2048 (8.0f)
 
 #define kHalfPi 1.5707964f  // 0x4e1b28
-// FUNCTION: RALLYTROPHY 0x475c00
 // Draws the picture of the sun. Update draws the lens flare.
+// FUNCTION: RALLYTROPHY 0x475c00
 void Sky::Render(RenderDevice* device, Camera* camera)
 {
     if (!hasGlow) {
@@ -170,9 +170,9 @@ void Sky::Render(RenderDevice* device, Camera* camera)
     device->DrawRect(quad, color, 1.0f, 1.0f);
 }
 
-// FUNCTION: RALLYTROPHY 0x475eb0
 // Tests whether the camera sees the sun, and draws the lens flare if it does. The flare appears at once, but fades out at
 // a rate of 8 per second.
+// FUNCTION: RALLYTROPHY 0x475eb0
 // History: analysis/history/sky.md
 void Sky::Update(RenderDevice* device, Camera* camera, DrawContext* world, float dt)
 {

@@ -1,5 +1,5 @@
-// Reset times from game.ini (defaults in src/winmain_preinit.cpp): after how many seconds a car that cannot go on is put back on the track.
-// Read by Car (src/car_checkpoints.cpp) and by the computer drivers, set by Game.
+// Reset times from game.ini (defaults in src/winmain_preinit.cpp): after how many seconds a car that cannot go on is
+// put back on the track. Read by Car and by the computer drivers, set by Game.
 #ifndef CAR_CHECKPOINTS_H
 #define CAR_CHECKPOINTS_H
 extern float g_resetTimeAir;             // 5.0: state 1, neither a wheel nor the body touches the ground [0x501518]

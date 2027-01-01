@@ -1,11 +1,11 @@
-// Float formatter (0x401000), its own TU: the ctype<wchar_t>::id initialiser pair 0x4010e0 ends it.
+// FormatOneDecimal, a float formatter.
 #include <string>
 #include "race.h"
 #include "format_decimal.h"
 #include "float_to_int.h"
 
 
-// Formats value as a one-decimal fixed-point string ("123.4"), leading zeros of the first two digits suppressed.
+// Formats value as a string with one decimal ("123.4"), leading zeros of the first two digits suppressed.
 // FUNCTION: RALLYTROPHY 0x401000
 void __cdecl FormatOneDecimal(char* out, float value)
 {

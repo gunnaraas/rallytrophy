@@ -43,7 +43,7 @@ struct SplitGate {
     ~SplitGate() {}
     Vec3 start;                        // 0x00: a point of the gate plane
     Vec3 end;                          // 0x0c
-    Vec3 pos;                          // 0x18: centre of the gate
+    Vec3 pos;                          // 0x18: center of the gate
     Vec3 side;                         // 0x24: normal of the gate plane
     Vec3 dir;                          // 0x30: unit vector along the gate
     float length;                      // 0x3c: length of the gate
@@ -163,7 +163,7 @@ public:
     Texture* lakeFrames[0x20];              // 0x884: water_loop frames
     Texture* lakeTex;                       // 0x904: the first frame, the lake material's texture
     Sprite skidSprites[1];                  // 0x908
-    Sprite* particleSprites[2];            // 0x9dc: one texture, two blendings: [0] additive (sparks), [1] alpha (dust, spray, tyre smoke, exhaust, window rain)
+    Sprite* particleSprites[2];            // 0x9dc: one texture, two blendings: [0] additive (sparks), [1] alpha (dust, spray, tire smoke, exhaust, window rain)
     Texture* carEnvTex;                     // 0x9e4: CarBodyEnv<stage>.tga (InitEnvironment)
     // The track recorder: while 0x9e8 is set, CollectVisible (0x411170) calls AddPoint (0x4149d0), which reads the body
     // of the object at 0x9ec and appends to the TrackPoint vector at 0x9f0.
@@ -183,7 +183,7 @@ public:
     int animalRecord;                       // 0x136c: index of the path record (animalPaths) the animal walks, -1 = none
     int animalTime;                         // 0x1370: ms since the walk started
     int animalActive;                       // 0x1374: drawn (CollectVisible) and walking
-    Vec3 animalPosition;              // 0x1378: the roaming animal's centre (Stage::LoadAnimal / ResetAnimal / AnimalWithin)
+    Vec3 animalPosition;              // 0x1378: the roaming animal's center (Stage::LoadAnimal / ResetAnimal / AnimalWithin)
     Vec3    animalSide;                     // 0x1384: up x animalDir (the model's first row)
     Vec3    animalDir;                      // 0x1390: unit direction of the walked record
     float animalDistance;                   // 0x139c: distance walked along the record

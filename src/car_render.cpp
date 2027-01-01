@@ -27,10 +27,10 @@ static const float kInv32767 = 1.0f / 32767.0f;
 // 0x4fdf2c, nothing in the image reads it.
 static float g_unreadHalf = 0.5f;
 
-// FUNCTION: RALLYTROPHY 0x469630
 // Prepares what a car needs before the scene is drawn: the shadow with its casters, and the cube map of the
 // surroundings when the car can be seen, also in the mirror of `viewer`. `view` is the Camera and `context` the
 // DrawContext. The light matrix is the world matrix of the context's first light (DrawContext::lights at 0x160).
+// FUNCTION: RALLYTROPHY 0x469630
 void Car::DrawCar(Camera* view, DrawContext* context, int dt, Car* viewer)
 {
     CarBody* body = this->body;
@@ -78,10 +78,10 @@ void Car::DrawCar(Camera* view, DrawContext* context, int dt, Car* viewer)
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x4697c0
 // Refreshes the dented meshes, sets the brightness of the materials from the ground under the car (SunFactor, mapped
 // from shadowRange to shadowScale of the stage) and poses the arms and the gear lever. Only for a car that is drawn in
 // this frame.
+// FUNCTION: RALLYTROPHY 0x4697c0
 void Car::UpdateLighting(Camera* view, DrawContext* context)
 {
     CarBody* body = this->body;
@@ -145,8 +145,8 @@ void Car::UpdateLighting(Camera* view, DrawContext* context)
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x4699d0
 // With reflection detail 1: works out the texture coordinates of the reflection for the camera (ReflectionUpdater).
+// FUNCTION: RALLYTROPHY 0x4699d0
 void Car::UpdateReflection(Camera* view, DrawContext* context)
 {
     if (reflectionDetail == 1) {
@@ -155,8 +155,8 @@ void Car::UpdateReflection(Camera* view, DrawContext* context)
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x469a00
 // The view goes to the shadow's render slot (SceneNode::Render's Camera).
+// FUNCTION: RALLYTROPHY 0x469a00
 void Car::RenderShadow(Camera* view, DrawContext* context)
 {
     if (((ParallelShadow*)parallelShadow)) {
@@ -164,11 +164,11 @@ void Car::RenderShadow(Camera* view, DrawContext* context)
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x469a20
 // Particle emission of a car in one physics step: exhaust smoke, sparks where the body scrapes, and dust, smoke and
 // spray of each wheel on an effect surface. cost = the step in seconds (taken from the budget of the sparks), backTime
 // = the time by which the particles are set back on their way, age = their age at the start. The two cursors for wheel
 // and surface and the declaration order of the vectors must stay for the match.
+// FUNCTION: RALLYTROPHY 0x469a20
 // History: analysis/history/car_render.md
 void Car::EmitEffects(float cost, float backTime, float age)
 {
@@ -222,8 +222,8 @@ void Car::EmitEffects(float cost, float backTime, float age)
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x469e20
 // Makes the car clean.
+// FUNCTION: RALLYTROPHY 0x469e20
 void Car::ClearDirt()
 {
     for (int j = 0; j < 4; j++) {
@@ -235,9 +235,9 @@ void Car::ClearDirt()
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x469ea0
 // Adds dirt from the surfaces under the wheels, k = the time step. A car has four kinds of dirt (Stage::splash gives
 // the kind of a surface, splashRate its rate); what one gains the others lose, and together they are at most 1.
+// FUNCTION: RALLYTROPHY 0x469ea0
 void Car::UpdateDirt(float k)
 {
     for (int i = 0; i < 4; i++) {
@@ -280,10 +280,10 @@ void Car::UpdateDirt(float k)
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x46a000
 // Each arm must leave the `pos` scope with its own `continue`, and the track id must be read into a local before the
 // last call, for the match.
 // Stamps a tire mark for each wheel on a marked surface whose slip exceeds 2.5, or ends its mark.
+// FUNCTION: RALLYTROPHY 0x46a000
 // History: analysis/history/car_render.md
 void Car::UpdateTyreTracks()
 {
@@ -310,10 +310,10 @@ void Car::UpdateTyreTracks()
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x46a200
 // `color` must be default-constructed and then assigned, for the match.
 // Draws the instrument panel: the meter picture, the gear, and with gauges on the needles for speed and engine speed.
 // Positions are in 1024 x 768 units.
+// FUNCTION: RALLYTROPHY 0x46a200
 // History: analysis/history/car_render.md
 void Car::DrawGauges()
 {
@@ -412,9 +412,9 @@ void Car::DrawGauges()
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x46a790
 // Corners of a needle quad rotated about its pivot: half width a, lengths b (forward) and c (back). `fraction` 0..1
 // turns it from base + 180 degrees to -base (base in radians).
+// FUNCTION: RALLYTROPHY 0x46a790
 void RotateQuad(float* out, float base, float fraction, float a, float b, float c)
 {
     float angle = (base + 3.1415927f) - (base + base + 3.1415927f) * fraction;
@@ -430,8 +430,8 @@ void RotateQuad(float* out, float base, float fraction, float a, float b, float 
     out[7] = cs * a - sn * c;
 }
 
-// FUNCTION: RALLYTROPHY 0x46a850
 // Draws the queue of pace-note pictures.
+// FUNCTION: RALLYTROPHY 0x46a850
 void Car::FlushMessageQueue()
 {
     queue.Draw(raceTime);

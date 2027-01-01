@@ -1,6 +1,5 @@
-/* Ballistic car particle emitter CarSparks (0x47b4c0-0x47c3cf), embedded in a
- * Car at +0x2488 (vtable 0x4e2260, 0x160 bytes). Map: analysis/range-478870.md.
- * Include after rallytrophy.h, race.h and car_particles.h. */
+// CarSparks, the ballistic particle emitter in a Car at +0x2488 (vtable 0x4e2260, 0x160 bytes). Include after
+// rallytrophy.h, race.h and car_particles.h.
 #ifndef CAR_DEBRIS_H
 #define CAR_DEBRIS_H
 

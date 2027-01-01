@@ -2,7 +2,7 @@
 #define CREDITS_H
 #include <vector>
 
-// One parsed credits line (8 bytes, allocated with new in 0x4263f0).
+// One parsed credits line (8 bytes, allocated in 0x4263f0).
 struct CreditLine {
     unsigned char color; // 0: index into the color table at 0x508930
     unsigned char pad;

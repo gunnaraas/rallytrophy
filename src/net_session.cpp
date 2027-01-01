@@ -192,8 +192,8 @@ RallyEntry g_rallyTable[54] = {   // 0x4fe7c0
     { "Switzerland Arcade 2", { 5, 2, 1, 2 } },
 };
 
-// FUNCTION: RALLYTROPHY 0x4843e0
 // The store to the volatile m_joined must stay before the first string copy for the match.
+// FUNCTION: RALLYTROPHY 0x4843e0
 // History: analysis/history/net_session.md
 NetSession::NetSession()
 {
@@ -232,8 +232,8 @@ NetSession::~NetSession()
     g_callbackSession = 0;
 }
 
-// FUNCTION: RALLYTROPHY 0x4844b0
 // Creates the peer and lobby objects and selects the TCP/IP provider.
+// FUNCTION: RALLYTROPHY 0x4844b0
 HRESULT NetSession::Initialize()
 {
     m_lobbyConnection = 0;
@@ -293,9 +293,9 @@ HRESULT NetSession::Initialize()
     return 0;
 }
 
-// FUNCTION: RALLYTROPHY 0x484680
 // Reads the network options from the command line. "+connect" or "+host"
 // marks the game as launched for a network session.
+// FUNCTION: RALLYTROPHY 0x484680
 void NetSession::ParseCommandLine()
 {
     int connect = 0;
@@ -414,8 +414,8 @@ void NetSession::ParseCommandLine()
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x484a90
 // Index of a command name in the table (case-insensitive), 8 if unknown.
+// FUNCTION: RALLYTROPHY 0x484a90
 int NetSession::FindCommand(const char* name)
 {
     int i;
@@ -430,8 +430,8 @@ int NetSession::FindCommand(const char* name)
     return i;
 }
 
-// FUNCTION: RALLYTROPHY 0x484ac0
 // Leaves the current session (ending it when hosting) and releases DirectPlay.
+// FUNCTION: RALLYTROPHY 0x484ac0
 void NetSession::Close()
 {
     IDirectPlay8Peer* peer = m_peer;
@@ -486,8 +486,8 @@ HRESULT __stdcall NetSession::LobbyCallback(void* context, DWORD type, void* mes
     return 0;
 }
 
-// FUNCTION: RALLYTROPHY 0x484bc0
 // The store to the volatile m_joined must stay for the match.
+// FUNCTION: RALLYTROPHY 0x484bc0
 // History: analysis/history/net_session.md
 HRESULT NetSession::OnPeerMessage(DWORD type, void* message)
 {
@@ -578,8 +578,8 @@ HRESULT NetSession::OnPeerMessage(DWORD type, void* message)
     return 0;
 }
 
-// FUNCTION: RALLYTROPHY 0x484e70
 // Each branch must keep its own `size` and `valueType` locals for the match.
+// FUNCTION: RALLYTROPHY 0x484e70
 // History: analysis/history/net_session.md
 HRESULT NetSession::OnLobbyMessage(DWORD type, void* message)
 {

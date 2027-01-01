@@ -1,4 +1,4 @@
-// Command-line parser (0x4bc210-0x4bc35f).
+// Command-line parser.
 #include "rallytrophy.h"
 #include "debug_log.h"
 
@@ -16,8 +16,8 @@ CommandLine::~CommandLine()
     delete m_buffer;
 }
 
-// FUNCTION: RALLYTROPHY 0x4bc250
 // Splits the command line on whitespace; "quoted arguments" may contain spaces.
+// FUNCTION: RALLYTROPHY 0x4bc250
 void CommandLine::Parse(const char* commandLine)
 {
     if (!commandLine) {

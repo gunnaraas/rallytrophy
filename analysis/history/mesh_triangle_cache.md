@@ -21,3 +21,13 @@ Moved from the source on 2026-12-25 (iteration 361); plainer spellings with the 
             record->normal.y *= inverse_length;
             record->normal.z *= inverse_length;
 ```
+
+## Notes moved from the source (2027-01-01)
+
+### MeshTriangleCache::MeshTriangleCache (0x4bc390)
+
+One record per triangle of every chunk: circumcircle, unit normal and plane offset (normal . p0).
+FUNCTION: RALLYTROPHY 0x4bc390
+The record pointer is recomputed per triangle, the loop is a for with triangle++ at the bottom, and the plane offset keeps its
+explicit (z + y) + x grouping.
+History: analysis/history/mesh_triangle_cache.md

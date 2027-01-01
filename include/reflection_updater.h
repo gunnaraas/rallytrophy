@@ -1,4 +1,4 @@
-// ReflectionUpdater::Update (0x4b9d30): the reflection texture coordinates of a body's meshes (Car::UpdateReflection).
+// ReflectionUpdater: the reflection texture coordinates of the meshes of a car body (Car::UpdateReflection).
 #ifndef REFLECTION_UPDATER_H
 #define REFLECTION_UPDATER_H
 #include <vector>

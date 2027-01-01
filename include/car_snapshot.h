@@ -1,7 +1,5 @@
-/* CarSnapshot (0x46bb90-0x46c28f): the 0x8c-byte car state saved/restored by Car::SaveSnapshot /
- * Car::RestoreSnapshot (3 slots at Car+0x1c75c). Map: analysis/range-46a8a0.md section 3.
- * Include after rallytrophy.h and race.h.
- */
+// CarSnapshot: the 0x8c-byte car state that Car::SaveSnapshot stores and Car::RestoreSnapshot restores (3 slots at
+// Car+0x1c75c). Include after rallytrophy.h and race.h.
 #ifndef CAR_SNAPSHOT_H
 #define CAR_SNAPSHOT_H
 #include "mesh_list.h"

@@ -46,3 +46,15 @@ differing, 20 lines). With mat->m instead of &mat it is 148/149, 52 differing, b
 2026-12-14 (iteration 156, rung 3b): written as the original's inline assembly under the asm-kept rule; exact.
 
 2026-12-14 merge review (all four): adopted under the asm-kept rule. Checked PtRot::Rot's `lea edx, mat`: the only caller (0x41bab0, exact) pushes a pointer (`push ebp`, ebp = esi+0x20), so the original really multiplies by the stack words at the parameter's address: a bug in the shipped game, kept as written.
+
+## Notes moved from the source (2027-01-01)
+
+### constants of the unit
+
+Constants verified in the executable: 0x4e1348 = 1, 0x4e134c = 0,
+0x4e138c = 0.5; g_nextAxis is the cyclic index table {1, 2, 0}.
+
+### unit border after Quat::ToMatrix (0x4b5240)
+
+The matrix helpers from 0x4b5360 on are in scene_transform.cpp: the original has a ctype<wchar_t>::id initialiser pair
+at 0x4b5320/0x4b5340 between 0x4b5240 and 0x4b5360, so they are two TUs (one pair per TU).

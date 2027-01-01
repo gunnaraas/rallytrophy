@@ -31,9 +31,9 @@ CarSparks::~CarSparks()
 {
 }
 
-// FUNCTION: RALLYTROPHY 0x47b560
 // Ages, moves and recycles the particles under a gravity of 6.81 m/s2; keeps their bounding box. dt in seconds.
 // The alpha falls evenly to 0 over the lifetime.
+// FUNCTION: RALLYTROPHY 0x47b560
 void CarSparks::Update(float dt)
 {
     float g = dt * -6.81f;
@@ -91,10 +91,10 @@ struct PreviousCameraMatrix : SceneTransform {
 };
 
 
-// FUNCTION: RALLYTROPHY 0x47b730
 // Draws the sparks: each live particle is a quad stretched along its way relative to the camera in 0.03 s. With the
 // camera's previous matrix that way is measured over the last frame, without it from the speed of the particle alone.
 // `lens` must stay constructor-built for the match.
+// FUNCTION: RALLYTROPHY 0x47b730
 // History: analysis/history/car_debris.md
 void CarSparks::Render(RenderDevice* device, Camera* camera)
 {
@@ -205,10 +205,10 @@ void CarSparks::Render(RenderDevice* device, Camera* camera)
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x47bf80
 // Starts sparks at `pos` in the direction `d`: sets up two axes perpendicular to d and emits the first two particles. `backTime` is the
 // time in seconds by which a particle is set back on its way, `age` its age at the start.
 // The components of d are cut to whole numbers before they are compared, so for a unit vector the helper axis is z, or y when d.z is +-1.
+// FUNCTION: RALLYTROPHY 0x47bf80
 void CarSparks::Emit(const Vec3* pos, const Vec3* d, float backTime, float age)
 {
     int ax = (int)fabs(d->x);
@@ -263,10 +263,10 @@ static inline void AddToViaLocals(Vec3& a, const Vec3& b)
     a.z = z;
 }
 
-// FUNCTION: RALLYTROPHY 0x47c1a0
 // Emits one particle in a random direction around dir, plus 1 m/s upwards. `cost` is taken from the budget, which Emit
 // sets to 0.1; nothing is emitted when it is used up.
 // The first sideways term must go through AddToViaLocals for the match.
+// FUNCTION: RALLYTROPHY 0x47c1a0
 // History: analysis/history/car_debris.md
 void CarSparks::SpawnOne(float cost, float backTime, float age)
 {

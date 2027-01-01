@@ -1,8 +1,8 @@
-// The FloatToInt helper shared by all users.
+// The shared FloatToInt helper.
 #ifndef FLOAT_TO_INT_H
 #define FLOAT_TO_INT_H
 
-// Float to int with the x87 default rounding (inline assembler, as in the original).
+// Converts a float to int with the x87 default rounding (inline assembler, as in the original).
 inline int FloatToInt(float f)
 {
     int i;

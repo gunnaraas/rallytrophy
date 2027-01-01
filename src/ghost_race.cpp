@@ -41,8 +41,8 @@ GhostRace::~GhostRace()
     DeleteGhost();
 }
 
-// FUNCTION: RALLYTROPHY 0x48f760
 // One simulation step of dt ms: the local player's car, then the ghost's.
+// FUNCTION: RALLYTROPHY 0x48f760
 void GhostRace::Update(int dt)
 {
     if (++tickCount >= 10 && startReady) {
@@ -98,9 +98,9 @@ void GhostRace::Update(int dt)
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x48f8d0
 // Puts the player and the ghost on the start line, 3 s before the start, and deletes the old ghost. replay 0 is a new
 // race: the times are cleared and, in a time trial with the ghost car enabled, the ghost is loaded.
+// FUNCTION: RALLYTROPHY 0x48f8d0
 void GhostRace::PlaceAtStart(int replay)  // 0x10
 {
     m_splitsShown = 0;
@@ -135,8 +135,8 @@ void GhostRace::PlaceAtStart(int replay)  // 0x10
     frozen = 1;
     m_localRank = -1;
 }
-// FUNCTION: RALLYTROPHY 0x48f9e0
 // Sets the clock to 3 s before the start and starts recording (replay 0) or playing back (else) from the beginning.
+// FUNCTION: RALLYTROPHY 0x48f9e0
 void GhostRace::Reset(int replay)
 {
     int state = (replay != 0) + 1;
@@ -156,8 +156,8 @@ void GhostRace::Reset(int replay)
     m_localRank = -1;
 }
 
-// FUNCTION: RALLYTROPHY 0x48fa60
 // Works out the times of the computer players that do not drive on the stage.
+// FUNCTION: RALLYTROPHY 0x48fa60
 void GhostRace::SimulateStageTimes()  // 0x20
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
@@ -167,8 +167,8 @@ void GhostRace::SimulateStageTimes()  // 0x20
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x48faa0
 // Draws the HUD, the standings and the split difference to the reference.
+// FUNCTION: RALLYTROPHY 0x48faa0
 void GhostRace::Draw()
 {
     DrawBars();
@@ -191,11 +191,11 @@ void GhostRace::Draw()
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x48fb10
 // Rebuilds the standings when the local player passes a split: the leader and the players around the local one, with
 // their time differences. splitTime is the time to compare with: the leader's, or the second's if the local player
 // leads. In a time trial it is the record's, and there are no standings.
 // The rank search must be driven by `rank` for the match.
+// FUNCTION: RALLYTROPHY 0x48fb10
 // History: analysis/history/ghost_race.md
 void GhostRace::UpdateStandings()
 {
@@ -258,8 +258,8 @@ void GhostRace::UpdateStandings()
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x48fcf0
 // qsort comparator: by the time at split g_ghostCompareSplitColumn + 1.
+// FUNCTION: RALLYTROPHY 0x48fcf0
 int CompareSplits(const void* a, const void* b)
 {
     Player* left = *(Player**)a;
@@ -273,8 +273,8 @@ int CompareSplits(const void* a, const void* b)
     return result;
 }
 
-// FUNCTION: RALLYTROPHY 0x48fd30
 // Stores the cars of the human and other driving players in snapshot slot a; b = also those of inactive players.
+// FUNCTION: RALLYTROPHY 0x48fd30
 void GhostRace::SaveSnapshots(int a, int b)  // 0x28
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
@@ -287,8 +287,8 @@ void GhostRace::SaveSnapshots(int a, int b)  // 0x28
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x48fd90
 // Takes the cars back to snapshot slot a, for the same players.
+// FUNCTION: RALLYTROPHY 0x48fd90
 void GhostRace::RestoreSnapshots(int a, int b)  // 0x2c
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {

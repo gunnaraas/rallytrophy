@@ -1,6 +1,6 @@
 #ifndef STAGE_SOUNDS_H
 #define STAGE_SOUNDS_H
-// Stage helpers 0x414fe0-0x416220 (checkpoint-name placement, ambient sound holders and loop).
+// Types for the stage helpers that place checkpoint names and play ambient sounds.
 #include <string>
 #include "rallytrophy.h"
 
