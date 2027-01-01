@@ -325,3 +325,36 @@ differ: instruction 549 (`lea eax,[ecx+edi]`, the append of `dir += "/"`) and 34
 - The 1.00 constructor (0x4583b0) read against this one: nothing in it supplies the missing symbols. Up to the first append it has the same member constructors, no value that
   is computed there and unused here, and no setter out of line. It does show an order, since stores do not cross the log calls: `hoodCrash` and `trunkCrash` are cleared
   after the log "hood/trunk settings", `glow`, `lightTex` and `glowMaterial` after "reset collisionlist". Same 4 bytes; in the lead patch now, with the `int` helper.
+
+## Car::Car 0x45e480, 2027-01-01: the plain body
+
+Since 2027-01-01 the constructor has its plain body with the 29 log statements of the 1.00 build, on top of the header rule
+(small members of the math classes `__forceinline`). What closed the last 4 bytes:
+
+- `light`, `part` and `go` are one variable each for all branches and loops, and the row of the spring table is read as
+  `frontRest[setup[2]]`, without the local `level`. The three bytes of `path += "dirt.tga"` depend only on the number of
+  named-local symbols modulo 32: 189 was wrong, 175 is right (so were 201 and 205, with test locals).
+- `dir += "/"` still needs the local for the length (1 byte). The plain form would be exact with 224 or 256 more
+  temporaries in the constructor. The 1.00 code (0x4583b0) has the same operand order, and the plain form misses it there too.
+- Numbering: the constructor's own body is numbered first, then the inlined bodies. Temporaries and named symbols draw
+  blocks of 32 numbers from one counter.
+- The setters: of 256 combinations of setter calls and plain stores for eight groups (mirror, texture, bias, exponent, driven,
+  inertia, effect, travel), only the one with all setters is exact.
+
+The comment that stood above the constructor before:
+
+// Sets up a car: default values, the car and part models with their names, springs, lamp and window materials, lights, shadow, textures and the driver.
+// - number: the slots of a frame above 0x80 bytes go through an unstable quicksort (c2 0x10761bf0) on references * 1000 / size. number has 7 references (3 uses, 4 from
+//   the two inline-asm blocks of FloatToInt), the slot that tyreLod shares with the three CarPath temporaries has 15 / 16: number comes first only with a size of 5, 6 or 7.
+//   The same sort places the five locals of the material loop (the window* locals).
+// - Exact with std::string, std::vector::push_back, List::Next / Data and ModelObject::FirstMesh.
+// - Every inline decision follows from the share budget / sites left (tools/c2trace/plan.py): first `+=` at most 110 and the second at least 111, "drive light" at
+//   most 369, "rearlights left" 416 to 493, the last push_back 1320 to 1431, the path copy 1348 is enough, total before the path append 34110 to 34355.
+//   Here: 110, 111, 328, 417, 1327, 1348, 34323. Braces count (2 nodes each), so a brace around a single statement can move a share. No DEBUG_LOG lines: with the
+//   29 of 1.00 the total is 35545, past the limit of 35000, and the first `+=` gets 116.
+// - The operands of the window flags: the load goes first when the number of the temporary that holds &m->flags is 2 or 3 modulo 4 (key: number << 14).
+// - MatrixRow has a constructor and destructor, so each of the three SceneTransform members costs 80 nodes (total before the path append 34354). A one-use
+//   local for the model cache flips two operand orders of the path append (3 bytes).
+// - LEAD (2026-12-28): with the 29 logs, plain `dir += "/"` and a member setter for every helper (CarLight::SetTexture, SetBias, SetExponent too) every share is the
+//   original's; only the total is about 1500 nodes too high. Empty __forceinline constructors and destructors of Vec3, Vec2 and MatrixRow would save 957 of them.
+// Several other combinations of the same neutral spellings are exact too, so the helpers above are one consistent choice, not a proof.

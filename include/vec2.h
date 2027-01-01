@@ -7,22 +7,20 @@
 
 class Vec2 {
 public:
-    Vec2() {}
-    ~Vec2() {}
-    // Free in the inliner's budget: as a plain inline function (45 nodes, charged from 41) the menu loaders and the BuildRects functions
-    // have fewer nodes than the original's inline choices need (23 functions in 17 files). `{ *this = o; }` stores y first.
+    __forceinline Vec2() {}
+    __forceinline ~Vec2() {}
     __forceinline Vec2(const Vec2& o) { x = o.x; y = o.y; }
-    Vec2(float px, float py) { x = px; y = py; }
-    Vec2 operator+(const Vec2& o) const // 0x476490
+    __forceinline Vec2(float px, float py) { x = px; y = py; }
+    __forceinline Vec2 operator+(const Vec2& o) const // 0x476490
     {
         Vec2 r;
         r.x = o.x + x;
         r.y = o.y + y;
         return r;
     }
-    Vec2 operator-(const Vec2& o) const { return Vec2(x - o.x, y - o.y); } // 0x46fdf0
-    Vec2 operator*(float s) const { return Vec2(s * x, s * y); } // 0x46fe20
-    Vec2 operator/(float s) const { float t = 1.0f / s; return Vec2(t * x, t * y); } // 0x46fe50
+    __forceinline Vec2 operator-(const Vec2& o) const { return Vec2(x - o.x, y - o.y); } // 0x46fdf0
+    __forceinline Vec2 operator*(float s) const { return Vec2(s * x, s * y); } // 0x46fe20
+    __forceinline Vec2 operator/(float s) const { float t = 1.0f / s; return Vec2(t * x, t * y); } // 0x46fe50
     Vec2& operator*=(float k) { x *= k; y *= k; return *this; }
     float x;
     float y;

@@ -7,19 +7,22 @@
 // an empty destructor (an EH state per local), 12 bytes x / y / z.
 struct SceneTransform;
 
+// fakematch: 2026-12-28: the small members of Vec3, Vec2, MatrixRow and SceneTransform are __forceinline, but not the
+// assignment operators and Normalize. As plain inline functions, Car::Car, Stage::Stage, Stage::InitEnvironment and
+// ModelFile::ReadMesh differ by 597 to 2649 bytes.
 class Vec3 {
 public:
-    Vec3() {}
-    Vec3(float x_, float y_, float z_) { x = x_; y = y_; z = z_; }
-    Vec3(const Vec3& o) { x = o.x; y = o.y; z = o.z; }
-    ~Vec3() {}
-    float Length() const { return (float)sqrt(x * x + y * y + z * z); }
-    float SquaredLength() const { return x * x + y * y + z * z; }
-    float Dot(const Vec3& o) const { return (float)(x * o.x + y * o.y + z * o.z); }
-    void Clear() { x = y = z = 0.0f; }
-    float X() const { return x; }
-    float Y() const { return y; }
-    float Z() const { return z; }
+    __forceinline Vec3() {}
+    __forceinline Vec3(float x_, float y_, float z_) { x = x_; y = y_; z = z_; }
+    __forceinline Vec3(const Vec3& o) { x = o.x; y = o.y; z = o.z; }
+    __forceinline ~Vec3() {}
+    __forceinline float Length() const { return (float)sqrt(x * x + y * y + z * z); }
+    __forceinline float SquaredLength() const { return x * x + y * y + z * z; }
+    __forceinline float Dot(const Vec3& o) const { return (float)(x * o.x + y * o.y + z * o.z); }
+    __forceinline void Clear() { x = y = z = 0.0f; }
+    __forceinline float X() const { return x; }
+    __forceinline float Y() const { return y; }
+    __forceinline float Z() const { return z; }
     Vec3 operator+(const Vec3& o) const; // 0x419f00 (out of line, hidden return pointer)
     // 0x4b5850: v * m = v times m's 3x3 rotation plus its translation row; the matrix class is SceneTransform.
     Vec3 operator*(const SceneTransform& m) const; // 0x4b5850 (out of line, hand-written x87 block, hidden return pointer)
@@ -57,16 +60,13 @@ public:
         z *= k;
         return *this;
     }
-    void Set(float x_, float y_, float z_) { x = x_; y = y_; z = z_; }
-    // fakematch: 2026-12-28: the square root is written out: through Length() UpdateVisuals is 12 bytes longer and 2 bytes of RainEffect::Update differ.
+    __forceinline void Set(float x_, float y_, float z_) { x = x_; y = y_; z = z_; }
     void Normalize()
     {
-        float inv = 1.0f / (float)sqrt(x * x + y * y + z * z);
-        x *= inv;
-        y *= inv;
-        z *= inv;
+        float k = 1.0f / (float)sqrt(SquaredLength());
+        *this *= k;
     }
-    float& operator[](int axis) { return (&x)[axis]; } // BoundsNode's min/max are indexed by axis
+    __forceinline float& operator[](int axis) { return (&x)[axis]; } // BoundsNode's min/max are indexed by axis
     float x, y, z;
 };
 

@@ -1,6 +1,4 @@
 #define STAGE_FULL_LAYOUT   // stage.h defines it too; the TU needs it before race.h
-#include "race.h"
-#include "net_session.h"
 #include "rallytrophy.h"
 #include "stage_cell.h"
 #include "load_progress.h"
@@ -39,7 +37,6 @@
 #include "sky.h"
 #include <memory>
 #include "rain_effect.h"
-#include "car.h"
 #include "menu_screen.h"
 #include "slot_menu.h"
 #include "save_game.h"
@@ -66,22 +63,6 @@
 
 
 #include "config_type.h"
-
-// Length of a vector. __forceinline: its two uses then take nothing from the inliner's budget in Stage::Stage.
-// fakematch: 2026-12-25 (iteration 363, untagged until now): the helper is ours; as plain inline 606 bytes of Stage::Stage differ, with Vec3::Length() 622. Not needed once small Vec3 members are __forceinline (history file, 0x40c9b0).
-static __forceinline float Length3(const Vec3& v)
-{
-    float c = v.z, b = v.y, a = v.x;
-    return (float)sqrt(a * a + b * b + c * c);
-}
-
-// fakematch: 2026-12-25 (iteration 363, untagged until now): the helper is ours; `starts[0] = Vec3(..)` and so on give 8690 bytes in Stage::Stage instead of 8656. Not needed once small Vec3 members are __forceinline (history file, 0x40c9b0).
-static inline void SetStart(Vec3& s, float x, float y, float z)
-{
-    s.x = x;
-    s.y = y;
-    s.z = z;
-}
 
 // Place of the loading bar at the fraction t (0..1) of a phase.
 static inline float SpanAt(const LoadSpan& phase, float t) { return t * phase.span + phase.start; }
@@ -153,9 +134,6 @@ ConfigKey FlareKeys[51] = {
     { "Ring15ScaleLocRot", CONFIG_VECTOR3 },
 };
 
-// fakematch: 2026-12-25 (iteration 363, untagged until now): integer copies of three floats; `sunPosition = p->position` gives 6251 differing bytes in Stage::Stage, plain inline 412. Not needed once small Vec3 members are __forceinline (history file, 0x40c9b0).
-static __forceinline int& Bits(float& f) { return *(int*)&f; }   // the int bit pattern of a float member (the original copies them with integer moves)
-
 // FUNCTION: RALLYTROPHY 0x40c790
 // SYMBOL: _$E18
 
@@ -210,13 +188,6 @@ char g_stageNumberText[32];  // 0x508440: _itoa scratch buffer
 // FUNCTION: RALLYTROPHY 0x40c9b0
 // Loads a stage: the track, object and collision models, the grid, start positions, signs and checkpoints, sprites, environment and AI path.
 // a: rally (track number), b: stage number, c: the LoadScreen* as an int, d != 0: loads the path of the AI drivers too.
-// Exact (8656 bytes). What makes it match, each computed from a trace:
-// - texCache.enableAlpha = 1 through a reference (SetEnableAlpha): the scheduler then ranks the member stores before it above `push a` of _itoa(a, ...);
-// - sunPosition through SetStart, as the seven start positions;
-// - the light's rows: m[8], m[10], then m[4..6], by element (five Row() sites less);
-// - Length3 forced inline: 128 nodes less from the budget. The total before `ai += "data/stage"` is then 28471 (it has to be in
-//   (28463, 28499] with the three appends expanding max_size), root's share 67 (below 69), and the total before the last c_str 34972 (in (34964, 35000]).
-// The `node` local in the loop over blockObjs is part of it.
 // History: analysis/history/stage.md
 Stage::Stage(int a, int b, int c, int d)
 {
@@ -253,16 +224,16 @@ Stage::Stage(int a, int b, int c, int d)
 
     viewRadius = g_renderOptions.drawDistance * 1.42f; // the pooled literal at 0x4e13cc
     // start grid positions (7 starts)
-    SetStart(starts[0], 0.0f, 5.0f, 3.0f);
-    SetStart(starts[1], 1.5f, 5.0f, 3.0f);
-    SetStart(starts[2], -1.5f, 5.0f, 1.0f);
-    SetStart(starts[3], 1.5f, 5.0f, -1.0f);
-    SetStart(starts[4], -1.5f, 5.0f, -3.0f);
-    SetStart(starts[5], 1.5f, 5.0f, -5.0f);
-    SetStart(starts[6], -1.5f, 5.0f, -7.0f);
+    starts[0] = Vec3(0.0f, 5.0f, 3.0f);
+    starts[1] = Vec3(1.5f, 5.0f, 3.0f);
+    starts[2] = Vec3(-1.5f, 5.0f, 1.0f);
+    starts[3] = Vec3(1.5f, 5.0f, -1.0f);
+    starts[4] = Vec3(-1.5f, 5.0f, -3.0f);
+    starts[5] = Vec3(1.5f, 5.0f, -5.0f);
+    starts[6] = Vec3(-1.5f, 5.0f, -7.0f);
     trackRecording = 0; resetPointCount = 0; resetPoints = 0; splitsPerLap = 0;
     sky = 0; weatherEffect = 0; particleSprites[0] = 0; particleSprites[1] = 0;
-    skyObject = 0; carEnvTex = 0; SetStart(sunPosition, 0.0f, 1000.0f, 0.0f); gridCells = 0;
+    skyObject = 0; carEnvTex = 0; sunPosition = Vec3(0.0f, 1000.0f, 0.0f); gridCells = 0;
 
     // loading screen caption: "<name> - <text> <n>\n<text137>"
     std::string line;                                     // function-scope strings: destroyed at the end
@@ -298,6 +269,7 @@ Stage::Stage(int a, int b, int c, int d)
     stageModel += ".bmf";
     std::string texDir(root);
     texDir += "textures/";
+    DEBUG_LOG("- Loading track: %s", stageModel.c_str());
 
     ModelFile mf1(stageModel.c_str(), texDir.c_str(), &texCache, &stageMaterials, 0);
 
@@ -315,9 +287,7 @@ Stage::Stage(int a, int b, int c, int d)
             (p)->lightMask = 0;
         } else {
             if (stricmp(p->name.c_str(), "sun") == 0) {
-                Bits(sunPosition.x) = Bits(p->position.x);
-                Bits(sunPosition.y) = Bits(p->position.y);
-                Bits(sunPosition.z) = Bits(p->position.z);
+                sunPosition = p->position;
             }
             if (p)
                 delete p;
@@ -330,10 +300,12 @@ Stage::Stage(int a, int b, int c, int d)
         m->unk14 = 0;
     }
 
+    DEBUG_LOG("Store Objects");
     // stage objects (model 1, list at +0x48)
     for (i = 0; i < (int)mf1.objects.size(); i++) {
         SceneNode* node = mf1.objects[i];
         SceneNode* p = node;                       // the copy that the lists take by reference (lives in memory)
+        DEBUG_LOG("imp obj: %s", p->name.c_str());
         if (node->type == 2) {
             if (((Light*)node)->kind == 1) {
                 node->lightMask = 126;
@@ -348,25 +320,21 @@ Stage::Stage(int a, int b, int c, int d)
                     if (len > 1e-5f) {
                         float dx = nx / len;
                         float dz = nz / len;
-                        // The row's y in a local and the row read by element: each saves an inline call site (the constructor's inline total
-                        // was 35002 of 35000 before the last c_str()).
-                        float k = 1.0f - light->local.m[9] * light->local.m[9];
+                        float k = 1.0f - light->local.Row(2).y * light->local.Row(2).y;
                         if (k <= 0.0f)
                             k = 0.0f;
                         float s = (float)sqrt(k);
-                        // Single elements through m[], the direction before the up row, as in the exact suspension function 0x45ad40.
                         light->local.m[8] = s * dx;
                         light->local.m[10] = s * dz;
                         light->local.m[4] = 0.0f;
                         light->local.m[5] = 1.0f;
                         light->local.m[6] = 0.0f;
                         X87Cross(&light->local.Row(0).x, &light->local.Row(1).x, &light->local.Row(2).x);
-                        // The row named once, for the inline budget.
                         Vec3& right = light->local.Row(0);
-                        right *= 1.0f / Length3(right);
+                        right *= 1.0f / right.Length();
                         X87Cross(&light->local.Row(1).x, &light->local.Row(2).x, &light->local.Row(0).x);
                         Vec3& up = light->local.Row(1);
-                        up *= 1.0f / Length3(up);
+                        up *= 1.0f / up.Length();
                     }
                 }
             } else if (((Light*)node)->kind == 2 && node->parent != 0) {
@@ -394,6 +362,7 @@ Stage::Stage(int a, int b, int c, int d)
         loadingLabel->Draw(SpanAt(g_loadSpanObjects, (float)(i + 1) / (float)(int)mf1.objects.size()));
     }
 
+    DEBUG_LOG("Track blocks");
     // model 1 list at +0x38
     for (i = 0; i < (int)mf1.blocks.size(); i++) {
         ModelObject* t = mf1.blocks[i];
@@ -405,6 +374,7 @@ Stage::Stage(int a, int b, int c, int d)
         loadingLabel->Draw(SpanAt(g_loadSpanBlocks, (float)(i + 1) / (float)(int)mf1.blocks.size()));
     }
 
+    DEBUG_LOG("Name check");
     // model 1 parts (+0x28): splits, starts, signs, checkpoints, plain objects
     int lodMask = (g_detail.track > 2) ? 0 : 0x40;
     for (i = 0; i < (int)mf1.parts.size(); ) {
@@ -495,6 +465,7 @@ Stage::Stage(int a, int b, int c, int d)
             z += cellSize.z;
         }
     }
+    DEBUG_LOG("Create track blocks");
     for (n = 0; n < blockObjs.size(); n++) {
         StageDerived* e = new StageDerived(blockObjs[n]);
         gridEntries.push_back(e);
@@ -503,6 +474,7 @@ Stage::Stage(int a, int b, int c, int d)
         cell->nodes.push_back(e);
     }
 
+    DEBUG_LOG("Import collision data");
     // collision model (c.bmf)
     std::string colModel(root);
     colModel += "models/stage";
@@ -514,6 +486,7 @@ Stage::Stage(int a, int b, int c, int d)
         SceneNode* node = mf3.objects[i];
         colObjects.push_back(node);
     }
+    DEBUG_LOG("Create collision blocks");
     for (i = 0; i < (int)mf3.blocks.size(); i++) {
         ModelObject* block = mf3.blocks[i];
         colBlocks.push_back(block);
@@ -532,6 +505,7 @@ Stage::Stage(int a, int b, int c, int d)
             delete o;
         loadingLabel->Draw(SpanAt(g_loadSpanColModels, (float)((int)(n + 1)) / (float)colBlocks.size()));
     }
+    DEBUG_LOG("Create collision objects");
     for (i = 0; i < (int)mf3.parts.size(); i++) {
         ModelObject* p = mf3.parts[i];
         if (p->type == 1) {
@@ -560,17 +534,22 @@ Stage::Stage(int a, int b, int c, int d)
         loadingLabel->Draw(SpanAt(g_loadSpanColParts, (float)(i + 1) / (float)(int)mf3.parts.size()));
     }
 
+    DEBUG_LOG("Load resetpoints");
     LoadReset();
     LoadSoundFiles();
+    DEBUG_LOG("Build objects");
     Build();
+    DEBUG_LOG("Build pvs");
     FillCells();
     ScanEffects();
     LoadSounds();
+    DEBUG_LOG("Add objects to buffer");
     modelCache.Preload(*(std::vector<ModelObject*>*)&preloadObjs);
     for (n = 0; n < blockObjs.size(); n++)
         modelCache.AddObject(blockObjs[n]);
     modelCache.AddObject((ModelObject*)skyObject);
     SetFpuControlWord(fpcw);
+    DEBUG_LOG("init environment");
     InitEnvironment(texDir);
     aiPath = new AiPath;
     if (d != 0) {
@@ -578,7 +557,9 @@ Stage::Stage(int a, int b, int c, int d)
         ai += "data/stage";
         ai += _itoa(stageNumber, g_stageNumberText, 10);
         ai += ".ai";
+    DEBUG_LOG("load aidata: %s", ai.c_str());
         aiPath->Load(ai.c_str());
+    DEBUG_LOG("aidata ok");
     }
     LoadAnimal();
     ResetAnimal();

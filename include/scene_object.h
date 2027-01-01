@@ -11,8 +11,8 @@
 // instructions, but VC6 numbers their temporaries, and ReflectionUpdater::Update 0x4b9d30 needs those numbers for the order of its sums.
 struct MatrixRow {
 #ifndef __clang__ // standard C++ has no such class inside an anonymous struct; VC6 allows it (tools/ci.py checks the sources with clang)
-    MatrixRow() {}
-    ~MatrixRow() {}
+    __forceinline MatrixRow() {}
+    __forceinline ~MatrixRow() {}
 #endif
     MatrixRow& operator=(const Vec3& v)
     {
@@ -21,9 +21,9 @@ struct MatrixRow {
         z = v.z;
         return *this;
     }
-    void Clear() { x = y = z = 0.0f; }
-    void Scale(float k) { x *= k; y *= k; z *= k; }
-    void Normalize()
+    __forceinline void Clear() { x = y = z = 0.0f; }
+    __forceinline void Scale(float k) { x *= k; y *= k; z *= k; }
+    __forceinline void Normalize()
     {
         float len = (float)sqrt(x * x + y * y + z * z);
         float k = 1.0f / len;
@@ -38,7 +38,7 @@ struct SceneTransform {
     __forceinline ~SceneTransform() {}
     void Multiply(const SceneTransform* other); // 0x4b55e0: this = this * other
     void Mul(const SceneTransform& o); // 0x4b5490: this = this * o
-    void SetIdentity()
+    __forceinline void SetIdentity()
     {
         m[1] = m[2] = m[3] = 0.0f;
         m[4] = m[6] = m[7] = 0.0f;
@@ -51,7 +51,7 @@ struct SceneTransform {
     void Multiply(const SceneTransform* a, const SceneTransform* b); // 0x4b5540: this = a * b
     void SetInverseOf(const SceneTransform& src); // 0x472c90: transposes the 3x3 part, copies the rest
     void Transpose3x3(); // 0x49b570 (src/sound.cpp): transposes the rotation part in place
-    void Identity()
+    __forceinline void Identity()
     {
         m[0] = m[5] = m[10] = m[15] = 1;
         m[1] = m[2] = m[3] = 0;
@@ -59,11 +59,11 @@ struct SceneTransform {
         m[8] = m[9] = m[11] = 0;
         m[12] = m[13] = m[14] = 0;
     }
-    const Vec3& translation() const { return *(const Vec3*)&m[12]; } // row 3
+    __forceinline const Vec3& translation() const { return *(const Vec3*)&m[12]; } // row 3
     // Row i (0 right, 1 up, 2 forward, 3 translation) as a vector: the 4x4 matrix is four rows of
     // Vec3 + float.
-    Vec3& Row(int i) { return *(Vec3*)&m[i * 4]; }
-    const Vec3& Row(int i) const { return *(const Vec3*)&m[i * 4]; }
+    __forceinline Vec3& Row(int i) { return *(Vec3*)&m[i * 4]; }
+    __forceinline const Vec3& Row(int i) const { return *(const Vec3*)&m[i * 4]; }
     // 2026-12-23 (iteration 331): m[] and the rows by name. fakematch: only the spelling is a residue choice (NOTES iteration 199): `MatrixRow row[4]`
     // flips LoadConfig 0x411600, rows that include the fourth float flip Car::Car and SnowFall; this one keeps every function.
     union {
