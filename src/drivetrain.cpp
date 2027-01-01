@@ -340,7 +340,7 @@ void Drivetrain::SetThrottle(float v)
 }
 
 // Changes the target gear by `delta` and starts, continues or restarts the gear change. With a gearbox damage of 0.9 or
-// more the highest gear is lost.
+// more the highest gear is lost. While the clutch opens, `delta` counts from the present gear, not from the target.
 // FUNCTION: RALLYTROPHY 0x46b280
 void Drivetrain::ShiftBy(int delta)
 {
@@ -570,7 +570,7 @@ void Drivetrain::Update(int driveType, float dt)
 
 // The pull of the clutch is a share per step, independent of dt.
 // Moves the engine speed toward the speed the wheels impose through the clutch; returns the wheel speed the engine
-// speed corresponds to.
+// speed corresponds to (the given one when the clutch is closed or in neutral).
 // FUNCTION: RALLYTROPHY 0x46b940
 // History: analysis/history/drivetrain.md
 float Drivetrain::IntegrateEngineSpeed(float dt, float wheelSpeed)

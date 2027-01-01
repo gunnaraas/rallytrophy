@@ -105,7 +105,7 @@ void SampleBuffer::Reset()
     }
 }
 
-// Player created by the session: a remote one is not driven locally.
+// Player with the id `a`; `remote` not 0 makes a ghost (kind 2), which is not driven locally.
 // FUNCTION: RALLYTROPHY 0x4909b0
 // SYMBOL: ??0Player@@QAE@HH@Z
 Player::Player(int a, int remote)
@@ -538,8 +538,9 @@ void Player::QueueSample(const void* packet)
     Unlock();
 }
 
-// Takes the received samples over, then moves the car up to the newest sample not later than
-// `time`, stepping the physics and interpolating in between.
+// Takes over the received samples, car setup and wear. Sets the car to the newest new sample not later than `time`,
+// then steps the physics from there to `time` with interpolated input (at most 300 ms; a longer gap makes the player a
+// ghost).
 // FUNCTION: RALLYTROPHY 0x4916a0
 void Player::ApplyReceivedSamples(int time)
 {
@@ -643,7 +644,7 @@ void Player::ApplyReceivedSamples(int time)
     if (*(int*)&(v) < 0) (v) = 0.0f; \
     else if (*(int*)&(v) > 0x3f800000) (v) = 1.0f;
 
-// Sets the car's steering/throttle inputs for the time `t` by interpolating (or extrapolating)
+// Sets the car's driving inputs for the time `t` by interpolating (or extrapolating)
 // the two received samples around it.
 // FUNCTION: RALLYTROPHY 0x491950
 void Player::InterpolateInput(int t)
@@ -726,7 +727,8 @@ void Player::InterpolateInput(int t)
     c->analog = 1;
 }
 
-// Turns the u8 fields of two samples into slopes per field (per ms) and offsets. cdecl.
+// Turns the u8 fields of two samples into slopes per field (per ms) and offsets (the values of `from` if `copyFrom` is
+// not 0, else of `to`). cdecl.
 // The biased field must be converted in two steps, with a float `dt`, for the match.
 // FUNCTION: RALLYTROPHY 0x491c10
 // History: analysis/history/player.md
@@ -782,9 +784,9 @@ AiPath* Player::GetAiPath()
 }
 
 // Computes the stage times of a simulated opponent from its skill table. Each of the ten splits is the reference time
-// plus the spread scaled by (1 - skill) and by a random error, with a chance of `fatal` percent up to 4095 ms more,
-// rounded down to 10 ms; the times are summed up. Writing `target[i]` out twice and dividing by 100.0f must stay for
-// the match.
+// plus the spread times (1 - skill + a random share of the error rate), with a chance of `fatal` percent up to 4095 ms
+// more, rounded down to 10 ms; the times are summed up. Writing `target[i]` out twice and dividing by 100.0f must stay
+// for the match.
 // FUNCTION: RALLYTROPHY 0x491e20
 // History: analysis/history/player.md
 void Player::SimulateStageTimes(Stage* stage)

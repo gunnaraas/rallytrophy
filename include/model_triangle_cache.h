@@ -22,7 +22,7 @@ struct MeshNode : public MeshModel {
 
 // MeshList is in include/mesh_list.h.
 
-// Plane and circumcircle record of a triangle of a mesh. ParallelShadow::ProjectMeshes reads the records.
+// Plane and circumcircle record of a triangle of a mesh. ParallelShadow::ProjectMeshes and TraceNodeSweep read them.
 struct TriangleRecord {
     Vec3 normal;                       // 0x00: unit face normal
     float offset;                      // 0x0c: plane offset

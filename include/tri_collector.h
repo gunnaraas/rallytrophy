@@ -14,7 +14,7 @@ struct Tri {                     // collision triangle, 0x40 bytes
     Vec3 n;                      // 0x18 plane normal
     float d;                     // 0x24 plane distance
     TVert* v[3];                 // 0x28
-    int* e[3];                   // 0x34 shared edge cells (generation marks)
+    int* e[3];                   // 0x34 marks shared by neighbours: Cast sweeps each edge once
     // The triangle's lowest / highest coordinate on an axis (0 x, 1 y, 2 z), through the vertex numbers packed in sel.
     float Low(int axis) const { return v[(sel >> (axis * 4)) & 3]->position[axis]; }
     float High(int axis) const { return v[(sel >> (axis * 4 + 2)) & 3]->position[axis]; }
@@ -49,9 +49,9 @@ struct TriCollector {
     std::vector<Tri*> hits;      // 0x00 (pad,first,last,end); reserve(0x400) by the Car and ViewManager ctors
     Tri* head;                   // 0x10
     Vec3 mn, mx;                 // 0x14, 0x20
-    SceneSphere* sphere;         // 0x2c: the swept sphere (Stage::CollectNearSphere / CollectInSphere fill the triangle list)
+    SceneSphere* sphere;         // 0x2c: the query sphere (Stage::CollectNearSphere / CollectInSphere fill the triangle list)
     int limit;                   // 0x30: only triangles with a surface number below this are collected
-    // The setters of a query; every function that fills one uses them.
+    // The setters of a query. Some callers write the members directly.
     // Makes room for n triangles.
     void Reserve(unsigned int n) { hits.reserve(n); }
     void SetSphere(SceneSphere* s) { sphere = s; }

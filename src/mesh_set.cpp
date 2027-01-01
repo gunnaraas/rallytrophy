@@ -42,7 +42,7 @@ MeshSet::~MeshSet()
 }
 static inline ModelObject* Part(const ModelFile* f, int i) { return f->parts[i]; }
 // Takes the parts of the model file as frames. Part 0 gives the mesh that is drawn; every part named "frameNN" gives
-// key NN for all its vertices.
+// key NN for all its vertices. Throws when NN is not below the number of parts.
 // One `node` must serve the first part and every frame part, and the subs loop must keep its own counter j, for the
 // match.
 // FUNCTION: RALLYTROPHY 0x401cf0

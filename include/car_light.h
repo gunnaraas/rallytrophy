@@ -1,5 +1,6 @@
-// CarLight, the glow sprite of a head, tail, brake or reverse light of a car (12 per car, Car+0x1bd40 + 0x1c*i; 0x13c
-// bytes, vtable 0x4e1f64). Include after rallytrophy.h, race.h and car_particles.h.
+// CarLight, the glow sprite of a head, tail, brake or reverse light of a car (12 per car, one
+// for each LightRec from Car+0x1bd40; 0x13c bytes, vtable 0x4e1f64). Include after rallytrophy.h, race.h and
+// car_particles.h.
 #ifndef CAR_LIGHT_H
 #define CAR_LIGHT_H
 
@@ -24,9 +25,9 @@ public:
     void SetTexture(void* value) { texture = value; }
     void SetBias(float value) { bias = value; }
     void SetExponent(float value) { exponent = value; }
-    void* texture;                     // 0x124: glow texture of the light kind
+    void* texture;                     // 0x124: glow material (a Sprite) of the light kind
     float exponent;                    // 0x128: falloff exponent of the facing term
-    float size;                        // 0x12c: billboard half size
+    float size;                        // 0x12c: half size of the glow quad
     float scale;                       // 0x130: intensity scale
     float bias;                        // 0x134: intensity bias
     int mirror;                        // 0x138: 1 for the right-hand lights

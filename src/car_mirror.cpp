@@ -79,8 +79,9 @@ int Car::CanSee(CarBody* body)
     return visible;
 }
 
-// Renders the rear-view mirror: same camera as SetupMirrorCamera, then a second scene pass (stage, shadows, lights)
-// into the mirror rectangle of the viewport, restoring the viewport and render states afterwards.
+// Renders the rear-view mirror: same camera as SetupMirrorCamera, then a second scene pass (stage, sky, weather and the
+// other cars with their lights, shadows and name tags) into the mirror rectangle of the viewport, restoring the
+// viewport and render states afterwards.
 // FUNCTION: RALLYTROPHY 0x464ef0
 // History: analysis/history/car_mirror.md
 void Car::DrawMirror(float dt)

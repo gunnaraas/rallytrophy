@@ -57,8 +57,8 @@ ModelObject::ModelObject(const ModelObject* source)
     name = source->name;
 }
 
-// Makes a glow object: a copy of the source's first mesh in which the chunk drawn with `material` is pushed out along
-// its normals.
+// Makes a glow object: a copy of the chunk of the source's first mesh that is drawn with `material`, pushed out by
+// `size` along its normals.
 // The loop counter must stay a signed int for the match.
 // FUNCTION: RALLYTROPHY 0x4a6ac0
 // SYMBOL: ??0ModelObject@@QAE@PAV0@PBVSprite@@M@Z
@@ -267,7 +267,7 @@ void ModelObject::CopyModel(const ModelObject* source)
         RebuildTriangleCache();
 }
 
-// Bakes the object's local transform into its meshes (or clears the baked flag).
+// Bakes the object's local transform into its meshes and resets position, local and world (or clears the baked flag).
 // FUNCTION: RALLYTROPHY 0x4a75a0
 // History: analysis/history/model_triangle_cache.md
 void ModelObject::SetBaked(int baked)

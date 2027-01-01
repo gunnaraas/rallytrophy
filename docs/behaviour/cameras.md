@@ -150,7 +150,8 @@ The 42 shipped stages (`stage<N>.bmf`) have 1101 cameras, 966 of them turning; `
 | field of view, near, far | pi / 2, 1, 100 |
 | place on the screen | x 352, y 8, 320 x 80, times the screen scale (1 at 1024 x 768 (inferred)) |
 
-The depth buffer is cleared inside the rectangle, `RS_MIRRORED` is 1 and the culling is turned round. Drawn: stage, sky, other cars, rain and snow; not the own car. All constants are in the code.
+The depth buffer is cleared inside the rectangle, `RS_MIRRORED` is 1 and the culling is turned round.
+Drawn: stage, sky, rain and snow, the other cars with their lights and shadows, name tags; not the own car. All constants are in the code.
 
 ## Other things the camera does
 

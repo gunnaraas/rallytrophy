@@ -7,12 +7,10 @@
 #include "mesh_model.h"
 #include "stage_cell.h"
 #include <math.h>
-// BMF model chunk readers (0x4b13c0-0x4b1af0).
 #include "light.h"
 #include "view_object.h"
 #include "car_particles.h"
 #include "race.h"
-// BMF model chunk readers: batch (0x2c / 0x24 byte vertices), vertex array and polylist.
 #include <string>
 #include <stdexcept>
 
@@ -471,8 +469,8 @@ void ModelFile::ReadLight(File* file)
     o->name = rec->name;
     o->position = rec->position;
     memcpy(&o->local, &rec->transform, sizeof(SceneTransform));
-    // 1.01 clears the translation row before the copy, so the copied translation survives (1.00 cleared it after the
-    // copy). The clear must go through a reference for the match.
+    // The compiled code of 1.01 does this clear before the copy above, so the copied translation survives: through the
+    // reference, the compiler doesn't see that the two overlap. 1.00 clears after the copy.
     Vec3& translation = o->local.Row(3);
     translation.x = translation.y = translation.z = 0;
     o->ownBounds.center = rec->position;
