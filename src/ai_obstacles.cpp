@@ -1,5 +1,4 @@
-// AI driver, part 2 (0x49fee0-0x4a14af): opponent scan and obstacle geometry.
-// Obstacles are the slower cars in front of this driver; see analysis/range-49b630.md section 4.
+// The AI driver's scan for opponents and its obstacle geometry. Obstacles are the slower cars in front of this driver.
 #include "car.h"
 #include "race.h"
 #include "rallytrophy.h"
@@ -7,11 +6,11 @@
 #include <math.h>
 #include "x87_xform.h"
 
-float g_aiAvoidSteerLimit = 0.28f; // 0x500e98: limit of avoidSteer in AvoidObstacles, plus 0.15 / 0.03 for novice / intermediate
+float g_aiAvoidSteerLimit = 0.28f; // 0x500e98: avoidSteer limit; + 0.15 novice, + 0.03 intermediate
 
+// Clears the avoidance steering of the last tick and computes it again if the car moves and there are obstacles.
+// The named locals and the order of the statements matter for the match.
 // FUNCTION: RALLYTROPHY 0x49fee0
-// Clears the avoidance steering of the last tick and works it out again if the car moves and there are obstacles.
-// Keep `Car* car` / `CarBody* body` as two named locals and `avoidSteer = 0` before the copy of the velocity.
 // History: analysis/history/ai_obstacles.md
 void AIDriver::CheckObstacles()
 {
@@ -30,15 +29,12 @@ void AIDriver::CheckObstacles()
     }
 }
 
-// Scales v to unit length (an inline helper in the original: the inverse is formed once, then x, y, z).
+// Scales v to unit length.
 
 
-// The speed of a car along a forward axis, 0 while the car is at rest (both speed tests of ScanObstacles).
-// Reads the body through the car (`car->body->vel`), not through ScanObstacles' ownBody / ocb locals: with the locals, VC6
-// shares the address &ownBody->vel between r3's operator+ argument and the dot product (`lea ecx,[ebp+0x1cc]` ... `fmul [ecx]`,
-// 2 bytes) and rotates the call-argument registers after the `diff` call. The
-// original has neither (518 -> 197 differing).
-// Takes the CarBody; the callers pass `ownCar->body` / `oc->body` for the same reason.
+// Returns the speed of a car along a forward axis, 0 while the car is at rest.
+// Reading the body through `body` matters for the match.
+// History: analysis/history/ai_obstacles.md
 static inline float ForwardSpeed(const Vec3& fwd, const CarBody* body)
 {
     float s = 0;
@@ -50,13 +46,11 @@ static inline float ForwardSpeed(const Vec3& fwd, const CarBody* body)
     return s;
 }
 
+// Marks as obstacles the cars that are ahead, closer than 30 m and slower than this one (while unk164 is 1: closer than
+// 40 m, at any speed), with their position, direction, velocity and corners. obstacles[i] belongs to opponents[i]. r3
+// and v4 (relative places one second on) are computed and never used.
+// Which path reads the body and the order of the stores matter for the match.
 // FUNCTION: RALLYTROPHY 0x49ffa0
-// Marks as obstacles the cars that are ahead, closer than 30 m and slower than this one (while unk164 is 1: closer than 40 m, at any speed), with
-// their position, direction, velocity and corners. obstacles[i] belongs to opponents[i]. r3 and v4 (relative places one second on) are worked
-// out and never used.
-// The match rests on which reads share `&body->vel`: r3 through oc->body, v4's velocity through ocb, a `body` local in the success
-// arm; also otherFwd stored x, z, y and the success arm through obstacles[i] with whole-vector assignments of position and velocity
-// (the assignment keeps the dead copy of position.y, 7 bytes, and the cursor at +8).
 // History: analysis/history/ai_obstacles.md
 void AIDriver::ScanObstacles()
 {
@@ -85,14 +79,14 @@ void AIDriver::ScanObstacles()
         r3 = (oc->body->position + oc->body->vel) - (ownBody->position + ownBody->vel);
         r3.y = 0;
         CarBody* ocb = oc->body;
-        // 2026-12-23 (iteration 333): fakematch: the position through oc->body, the velocity through ocb (the same body): with one path for both,
-        // `this` and ocb exchange registers or the argument registers turn.
+        // fakematch: 2026-12-23: the position is read through oc->body, the velocity through ocb (the same body).
+        // History: analysis/history/ai_obstacles.md
         v4 = (oc->body->position + ocb->vel) - ownBody->position;
         v4.y = 0;
-        // One expression: the original stores r3's / v4's zero y before the last faddp.
+        // one expression for the match
         float along = diff.x * forward.x + diff.y * forward.y + diff.z * forward.z;
         Vec3 otherFwd;
-        // Stored x, z, y, as ownFwd above.
+        // stored x, z, y for the match
         otherFwd.x = ocb->local.m[8];
         otherFwd.z = ocb->local.m[10];
         otherFwd.y = ocb->local.m[9];
@@ -101,8 +95,7 @@ void AIDriver::ScanObstacles()
         float otherSpeed = ForwardSpeed(otherFwd, oc->body);
         if (along > 0.0f && (rel.Length() < 30.0f || (rel.Length() < 40.0f && unk164 == 1))) {
             if (ownSpeed > otherSpeed || unk164 == 1) {
-                // Every store through obstacles[i], the vectors as whole assignments.
-                // fakematch: the local `body` beside ocb (a register web of its own in this block).
+                // fakematch: the local `body` beside ocb.
                 CarBody* body = oc->body;
                 obstacleAhead = 1;
                 obstacles[i].valid = 1;
@@ -126,25 +119,24 @@ void AIDriver::ScanObstacles()
     }
 }
 
-// v *= k on all three components, including a zeroed y (the original's normalise-all-components form, NOTES-log.md: VC6 then keeps the y
-// terms of later dot products).
+// Multiplies all three components of v by k, also a zeroed y.
+// History: analysis/history/ai_obstacles.md
 static inline void ScaleVec(Vec3& v, float k)
 {
-    // fakematch: 2026-12-24 (iteration 338, replaces an older steered form; the parentheses mean nothing to a reader): the y and z locals are gone; the parentheses keep each component's own x87 copy.
-    // 2026-12-28: lead: `vel *= 1.0f / vel.Length()`, the same for pathDir, and in both loops `n = dir; n *= 1.0f / n.Length()` with n.Dot(vel), n.Dot(pathDir) has the right size;
-    // 24 lines are left: the order of x and z in vel's length, of y and z in dir's length, and of dotV2 + dotA2 (see the history file).
+    // fakematch: 2026-12-24: the parentheses keep a separate x87 copy of each component.
+    // History: analysis/history/ai_obstacles.md
     v.x = (v.x) * k;
     v.y = (v.y) * k;
     v.z = (v.z) * k;
 }
 
-// FUNCTION: RALLYTROPHY 0x4a0420
-// Works out avoidSteer: turns the direction to the path point to one side, then to the other, until no obstacle is in the way, and
-// takes the side whose direction is closer to the velocity and the path direction. side: 1 in the way, 2 left, 3 right.
-// Bugs of the original: `toPathPoint * rot` uses the address of the matrix, not its contents (scene_transform.cpp), so the turned direction
+// Computes avoidSteer: turns the direction to the path point to one side, then to the other, until no obstacle is in
+// the way, and takes the side whose direction is closer to the velocity and the path direction. side: 1 in the way, 2
+// left, 3 right.
+// Bugs of the original: `toPathPoint * rot` uses the address of the matrix, not its contents, so the turned direction
 // is meaningless; dotV1, dotA1, dotV2 and dotA2 can stay unset.
-// `float f` is declared inside each do-loop body (variable scope, not reference counts, decides the slot swap).
-// Function-scope RawMatrix (empty dtor, EH state 0) re-initialised by the out-of-line FromAxisAngle 0x4b5760; `up` is block-local.
+// The scopes of the locals matter for the match.
+// FUNCTION: RALLYTROPHY 0x4a0420
 // History: analysis/history/ai_obstacles.md
 void AIDriver::AvoidObstacles()
 {
@@ -166,7 +158,7 @@ void AIDriver::AvoidObstacles()
     vel.y = 0.0f;
     vel.z = car->body->vel.z;
     float len = (float)sqrt(vel.z * vel.z + vel.x * vel.x);
-    ScaleVec(vel, 1.0f / len); // y is 0 but scaled with the rest: VC6 keeps the y terms of the dot products
+    ScaleVec(vel, 1.0f / len); // y is 0 but scaled with the rest
     Vec3 pathDir(toPathPoint);
     float q = pathDir.x * pathDir.x;
     q = pathDir.z * pathDir.z + q;
@@ -241,7 +233,7 @@ void AIDriver::AvoidObstacles()
             if (f >= 0.0f) {
                 again = 1;
             } else {
-                // Sums as statements: inside one expression VC6 reorders the terms.
+                // Separate statements for the sums matter for the match.
                 float sq = dir.x * dir.x;
                 sq += dir.z * dir.z;
                 sq += dir.y * dir.y;
@@ -306,7 +298,7 @@ void AIDriver::AvoidObstacles()
             if (f >= 0.0f) {
                 again = 1;
             } else {
-                // Sums as statements: inside one expression VC6 reorders the terms.
+                // Separate statements for the sums matter for the match.
                 float sq = dir.x * dir.x;
                 sq += dir.z * dir.z;
                 sq += dir.y * dir.y;
@@ -344,7 +336,7 @@ void AIDriver::AvoidObstacles()
 
     unk564 = dotA2;
     unk56c = dotA1;
-    // fakematch: 2026-12-25 (iteration 361, untagged until now): a double summed in two statements; `dotV2 + dotA2` gives 2 differing bytes.
+    // fakematch: 2026-12-25: a double summed in two statements; `dotV2 + dotA2` gives 2 differing bytes.
     double right = dotV2;
     right += dotA2;
     if (right < dotA1 + dotV1) {
@@ -383,11 +375,10 @@ void AIDriver::AvoidObstacles()
 }
 
 
+// Returns the distance (m) to an obstacle that is in the way of the car's velocity, -1 if all its corners pass more
+// than 1.2 m to one side. `unused` is not read.
+// Scaling all three components of `lat` matters for the match.
 // FUNCTION: RALLYTROPHY 0x4a0e60
-// Distance (m) to an obstacle that is in the way of the car's velocity, -1 if all its corners pass more than 1.2 m to one side.
-// The second parameter is unused (a Vec3* the caller passes). lat is normalised on all three components
-// (`lat.x *= inv; lat.y *= inv; lat.z *= inv;`), including the zeroed y: VC6 only folds lat.y * inv to 0 later, so the
-// y terms of the dot products below stay (NOTES-log.md, zero-fold). A plain full-vector scale, no steering.
 // History: analysis/history/ai_obstacles.md
 float AIDriver::ObstacleDistance(Obstacle* ob, Vec3* unused)
 {
@@ -425,11 +416,11 @@ float AIDriver::ObstacleDistance(Obstacle* ob, Vec3* unused)
     return d.Length();
 }
 
+// Returns 1 - cos of the angle between `dir` and the line from a front corner of this car to the outermost corner of
+// the obstacle on one side. side: 1 = own corner at max x and the obstacle's corner least far along perp, 0 = min x and
+// the farthest one.
+// The uninitialized `idx` and the way the car is read matter for the match.
 // FUNCTION: RALLYTROPHY 0x4a1050
-// 1 - cos of the angle between `dir` and the line from a front corner of this car to the obstacle's outermost corner on one side.
-// side: 1 = own corner at max x and the obstacle's corner least far along perp, 0 = min x and the farthest one.
-// `int idx;` is UNINITIALISED here: VC6 gives it the `side` argument's slot, so no volatile read is needed.
-// The car is read through Player::GetCar, again for the position after the inline assembler.
 // History: analysis/history/ai_obstacles.md
 float AIDriver::ObstacleSideDeviation(Obstacle* ob, Vec3* dir, int side)
 {
@@ -453,7 +444,7 @@ float AIDriver::ObstacleSideDeviation(Obstacle* ob, Vec3* dir, int side)
         c += player->GetCar()->body->position;
     }
     float best = side ? 1000.0f : -1000.0f;
-    int idx; // original bug: never initialised; read if no corner beats `best` (VC6 loads it from the `side` argument slot)
+    int idx; // bug of the original: read uninitialized if no corner beats `best`
     Vec3 perp;
     perp.x = forward.z;
     perp.y = 0;
@@ -480,7 +471,7 @@ float AIDriver::ObstacleSideDeviation(Obstacle* ob, Vec3* dir, int side)
     f.x = dir->x;
     f.y = dir->y;
     f.z = dir->z;
-    // The length is a float: then 1.0f is the shared literal 0x4e1348.
+    // a float for the match
     float ls = f.Length();
     float inv2 = (float)(1.0f / ls);
     float x = f.x, y = f.y, z = f.z;
@@ -491,14 +482,13 @@ float AIDriver::ObstacleSideDeviation(Obstacle* ob, Vec3* dir, int side)
     return (float)(1.0f - (ez * f.z + ey * f.y + e.x * f.x));
 }
 
+// Computes the eight corners of the obstacle's car in world space.
+// The form of the two loops matters for the match.
 // FUNCTION: RALLYTROPHY 0x4a1390
-// The corner loop is float if/else stores through the indexed `ob->corners[n].x` (no corner pointer: VC6 builds the original's
-// .y-based induction pointer itself); the transform loop is a plain `for (i = 0; i < 8; i++)` with `Vec3* pos` read after the
-// transform (ebx = 8 down-counter, fld p / fadd pos operand order).
 // History: analysis/history/ai_obstacles.md
 void AIDriver::BuildObstacleCorners(Obstacle* ob, CarBody* src)
 {
-    // The eight corners of the body's local bounding box, min/max picked per axis.
+    // The corners of the body's local bounding box.
     int n = 0;
     for (int ix = 0; ix < 2; ix++)
         for (int iy = 0; iy < 2; iy++)
@@ -508,11 +498,12 @@ void AIDriver::BuildObstacleCorners(Obstacle* ob, CarBody* src)
                 if (!iz) ob->corners[n].z = src->ownBounds.min.z; else ob->corners[n].z = src->ownBounds.max.z;
                 n++;
             }
-    // Into world space: rotate by the body matrix (translation = row 3), then add the position.
+    // Into world space: rotate by the body matrix, then add the position.
     for (int i = 0; i < 8; i++) {
         Vec3* p = &ob->corners[i];
         X87XformInPlace(&p->x, src->local.m);
-        // fakematch: 2026-12-25 (iteration 363, untagged until now): the pointer is read once; `*p += src->position` gives 4 differing bytes (exact with 4 to 7 more symbols at the head of the function).
+        // fakematch: 2026-12-25: the pointer is read once; `*p += src->position` gives 4 differing bytes.
+        // History: analysis/history/ai_obstacles.md
         Vec3* pos = &src->position;
         *p += *pos;
     }

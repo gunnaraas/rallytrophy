@@ -1,7 +1,4 @@
-// Race-mode base class RaceMode (0x4856e0-0x48f12f, vtable 0x4e2520): the
-// abstract race mode the single-player and network modes derive from. See
-// analysis/racemode-base.md for the function map. Types are in
-// include/race.h (shared with the network race module).
+// RaceMode, the abstract base of the race modes: players, HUD, in-race menus, result screens, records and replays.
 #include <string>
 #include "car.h"
 #include "stage.h"
@@ -53,7 +50,7 @@ int g_tyreDynamicsIds[5][10] = {   // 0x4ff094
     {4, 4, 4, 4, 4, 4, 4, 4, 4, 4},
     {2, 1, 1, 1, 1, 1, 1, 1, 1, 1},
 };
-// Per rally and stage: 0 where the cars have no drive light (RaceMode, 0x48e820).
+// Per rally and stage: 0 where the cars have no drive light (RaceMode::HasDriveLights).
 int g_stageDriveLights[5][10] = {   // 0x4ff15c
     {0, 0, 0, 1, 0, 0, 1, 1, 0, 0},
     {0, 0, 1, 1, 0, 0, 0, 0, 0, 0},
@@ -62,11 +59,8 @@ int g_stageDriveLights[5][10] = {   // 0x4ff15c
     {1, 0, 0, 1, 0, 0, 0, 0, 0, 0},
 };
 
-// File-scope screen positions (original: 11 init/atexit pairs at
-// 0x4856e0-0x485a2b). A pair is a wrapper (_$E), the initialiser, the atexit
-// registration and an empty destructor thunk.
-// The definitions without initialiser are in the original's order: with a precompiled header the compiler
-// lays them out from the last to the first.
+// File-scope screen positions.
+// The order of the definitions without initializer matters for the match.
 Player* g_sortedPlayers[21];  // 0x565494: sorted by stage time
 int g_sortedPlayerCount;  // 0x565490
 Vec2 g_stageTimePos(710.0f, 10.0f);  // 0x565488
@@ -79,7 +73,7 @@ Vec2 g_splitDeltaPos(512.0f, 179.0f);  // 0x565458
 Vec2 g_fullScreenPos(0.0f, 0.0f);  // 0x565450
 Vec2 g_fullScreenSize(1024.0f, 768.0f);  // 0x565448
 
-// Menu entry colours (0x565444, 0x56543c): static data members, hence the guarded destructors.
+// Menu entry colors (0x565444, 0x56543c).
 struct MenuColors {
     static Color selected;
     static Color normal;
@@ -101,8 +95,8 @@ char g_timeText[32];  // 0x5653fc: formatted time text
 // FUNCTION: RALLYTROPHY 0x485a20
 // SYMBOL: _$E84
 
+// qsort comparator: orders players by the time of the stage.
 // FUNCTION: RALLYTROPHY 0x485a50
-// qsort comparator: the players by the time of the stage.
 int CompareByStageTime(const void* a, const void* b)
 {
     Player* left = *(Player**)a;
@@ -116,8 +110,8 @@ int CompareByStageTime(const void* a, const void* b)
     return strcmp(left->name, right->name);
 }
 
+// qsort comparator: orders players by their total time.
 // FUNCTION: RALLYTROPHY 0x485ad0
-// qsort comparator: the players by their total time.
 int CompareByTotal(const void* a, const void* b)
 {
     Player* left = *(Player**)a;
@@ -137,8 +131,8 @@ int CompareByTotal(const void* a, const void* b)
     return strcmp(left->name, right->name);
 }
 
+// qsort comparator: orders players by championship points, most points first.
 // FUNCTION: RALLYTROPHY 0x485b50
-// qsort comparator: the players by championship points, most points first.
 int ComparePlayersByPoints(const void* a, const void* b)
 {
     Player* left = *(Player**)a;
@@ -216,8 +210,8 @@ RaceMode::~RaceMode()
     m_ui.resize(0);
 }
 
+// Adds a player to the race. A local player also goes into the local list.
 // FUNCTION: RALLYTROPHY 0x485f60
-// Adds a player to the race; a local player is also entered in the local list.
 void RaceMode::AddPlayer(Player* player)
 {
     m_players.push_back(player);
@@ -257,9 +251,10 @@ void RaceMode::StopRecorders()
 }
 UIRect::~UIRect() {}
 
-// FUNCTION: RALLYTROPHY 0x486240
 // Loads the cursor, the on-screen bar sprites, the replay buttons and the in-game image.
-// The colours go through the inline Sprite::SetColor; that is what hoists the next `push` of the allocation size.
+// Setting the colors with Sprite::SetColor matters for the match.
+// FUNCTION: RALLYTROPHY 0x486240
+// History: analysis/history/race_mode.md
 void RaceMode::LoadOverlays()
 {
     m_cursor = new Sprite("MouseCursor");
@@ -350,11 +345,11 @@ void RaceMode::ReloadModels(int a)
     }
 }
 
+// Enters the finished stage in the record tables (g_game->records and, with /s, g_race.sessionScores) and saves both
+// tables (data/highscores/sessionscores.hs for the second). `finished` = 1 means the local player, whose times are also
+// compared with the record for RecordComparison; 0 means the other players of a network game who have finished. A new
+// stage record saves the ghost replay.
 // FUNCTION: RALLYTROPHY 0x4866b0
-// Enters the finished stage in the record tables (g_game->records and, with /s, g_race.sessionScores).
-// `finished` = 1: the local player, whose times are also set against the record for RecordComparison; 0: in a network
-// game the other players who have finished. A new stage record saves the ghost replay.
-// Ends by saving both tables (data/highscores/sessionscores.hs for the second).
 // History: analysis/history/race_mode.md
 void RaceMode::SubmitRecords(BYTE finished)
 {
@@ -459,9 +454,8 @@ void RaceMode::SubmitRecords(BYTE finished)
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x486be0
 // Writes a signed time difference as +MM:SS:hh, without leading zeros.
-// Splits the time into digits: `minutes` is cut down to its last digit, `tens` holds the digit in front of it.
+// FUNCTION: RALLYTROPHY 0x486be0
 // History: analysis/history/race_mode.md
 void FormatSignedTimeDelta(int time, char* text)
 {
@@ -499,9 +493,9 @@ void FormatSignedTimeDelta(int time, char* text)
 }
 #define STAGES (&g_game->trackSelect)
 
+// After the last stage of a championship or single rally (not arcade), enters the total times of the players who have
+// all results in the record tables and saves them like SubmitRecords. Network games use the list of difficulty 2.
 // FUNCTION: RALLYTROPHY 0x486d20
-// After the last stage of a championship or single rally (not arcade) enters the total times of the players who have all
-// results in the record tables, then saves them like SubmitRecords. Network games use the list of difficulty 2.
 // History: analysis/history/race_mode.md
 void RaceMode::SubmitRally()
 {
@@ -563,8 +557,8 @@ void RaceMode::SubmitRally()
     }
 }
 
+// Draws message string 0x118 centered, pulsing with the race time (the alpha wraps every 1024 ms).
 // FUNCTION: RALLYTROPHY 0x486f80
-// Draws a message string (id 0x118) centred, pulsing with the race time (alpha wraps: period 1024 ms).
 void RaceMode::DrawWrongWay()
 {
     WrappedGlyphFont* text = g_game->text;
@@ -581,9 +575,8 @@ void RaceMode::DrawWrongWay()
     text->Print(g_renderDevice, x, y, GetText(0x118), 0, 1.0f, 1.0f);
 }
 
+// Draws the car's pending message centered for 5 seconds, with the same pulse as DrawWrongWay.
 // FUNCTION: RALLYTROPHY 0x487080
-// Draws the car's pending message (a string id selected from its state)
-// centred, for 5 seconds, with the same pulse.
 void RaceMode::DrawCarMessage()
 {
     Car* car = m_localPlayer->car;
@@ -632,8 +625,8 @@ void RaceMode::DrawCarMessage()
     }
 }
 
+// Draws the on-screen bar (m_bars).
 // FUNCTION: RALLYTROPHY 0x487200
-// Draws the m_bars image; the quad corners are stored in order, not via SetQuad.
 void RaceMode::DrawBars()
 {
     float sx = g_renderDevice->GetWidth() * 0.0009765625f;
@@ -651,8 +644,8 @@ void RaceMode::DrawBars()
     g_renderDevice->DrawTexturedQuad(position, uv, color, 1.0f, 1.0f);
 }
 
+// Draws the left on-screen bar (m_barsLeft).
 // FUNCTION: RALLYTROPHY 0x4873b0
-// The same as DrawBars with g_barsLeftPos, g_barsLeftSize and m_barsLeft.
 void RaceMode::DrawBarsLeft()
 {
     float sx = g_renderDevice->GetWidth() * 0.0009765625f;
@@ -670,8 +663,8 @@ void RaceMode::DrawBarsLeft()
     g_renderDevice->DrawTexturedQuad(position, uv, color, 1.0f, 1.0f);
 }
 
-// FUNCTION: RALLYTROPHY 0x487560
 // Draws the standings table: rank, player name and time per line.
+// FUNCTION: RALLYTROPHY 0x487560
 void RaceMode::DrawStandings()
 {
     WrappedGlyphFont* text = g_game->text;
@@ -719,8 +712,8 @@ void RaceMode::DrawStandings()
     text->SetScale(g_screenScale.x, g_screenScale.y);
 }
 
-// FUNCTION: RALLYTROPHY 0x4877a0
 // Draws the race time "MM:SS:hh" with the large font.
+// FUNCTION: RALLYTROPHY 0x4877a0
 void RaceMode::DrawRaceTime()
 {
     WrappedGlyphFont* text = g_game->GetBigText();
@@ -744,8 +737,8 @@ void RaceMode::DrawRaceTime()
     text->SetScale(g_screenScale.x, g_screenScale.y);
 }
 
+// Draws the distance left to the finish (Car::distanceToFinish, such as "12.3", with a unit label) with the large font.
 // FUNCTION: RALLYTROPHY 0x487920
-// Draws the distance left to the finish (Car::distanceToFinish; "12.3" with a unit label) with the large font.
 void RaceMode::DrawDistance()
 {
     WrappedGlyphFont* text = g_game->GetBigText();
@@ -754,7 +747,7 @@ void RaceMode::DrawDistance()
     float value = m_localPlayer->car->distanceToFinish;
     int distance = FloatToInt(value);
     const char* label;
-    if (g_options.imperialUnits) {                // profile option: miles instead of kilometres
+    if (g_options.imperialUnits) {                // profile option: miles instead of kilometers
         distance = (int)(distance * 0.6213712f);
         label = GetText(0xf);
     } else {
@@ -787,9 +780,9 @@ int FormatHudText(const char* format, ...)
     return vsprintf(g_hudText, format, args);
 }
 
-// FUNCTION: RALLYTROPHY 0x487b50
-// char buffer[4] (the original overflows it for 4+ digit numbers); sx/sy are copies of scale multiplied in place.
 // Draws the lap counter "N/M" with the large font, with a unit label under it.
+// Bug of the original: the 4-byte buffer overflows for numbers of 4 or more digits.
+// FUNCTION: RALLYTROPHY 0x487b50
 void RaceMode::DrawLapCounter()
 {
     std::string lapText;
@@ -834,11 +827,12 @@ void RaceMode::DrawLapCounter()
 static const char kNameCharacters[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ\xc5\xc4\xd6"
                                       "abcdefghijklmnopqrstuvwxyz\xe5\xe4\xf6\xdc\xfc"
                                       "0123456789!%&/()=-+* ";
-static const float kRecordLeft = 16.0f;   // record list text x (read from .rdata, not a literal)
+static const float kRecordLeft = 16.0f;   // x of the record list text; a named constant for the match
 
+// Draws the lap record and the current lap, and after the first finished lap also the last and the best lap of this
+// race.
+// kRecordLeft must stay a named constant for the match.
 // FUNCTION: RALLYTROPHY 0x487e00
-// kRecordLeft is a named `static const float` (VC6 loads a named constant before a literal). Draws the lap record and the current lap,
-// after the first finished lap also the last and the best lap of this race.
 // History: analysis/history/race_mode.md
 void RaceMode::DrawLapTimes()
 {
@@ -886,9 +880,10 @@ void RaceMode::DrawLapTimes()
     text->SetScale(g_screenScale.x, g_screenScale.y);
 }
 
-// FUNCTION: RALLYTROPHY 0x4880f0
-// The second distance copies the vector field by field and subtracts z through a local (stored back to delta).
 // Draws the local player's standing "N/6" with its label.
+// The odd way of computing the second distance matters for the match.
+// FUNCTION: RALLYTROPHY 0x4880f0
+// History: analysis/history/race_mode.md
 void RaceMode::DrawPosition()
 {
     WrappedGlyphFont* text = g_game->text;
@@ -964,8 +959,8 @@ void RaceMode::DrawPosition()
     text->SetScale(g_screenScale.x, g_screenScale.y);
 }
 
-// Split tracker: shows the split difference for 3 seconds; once the local player has passed a split the others have
-// passed too (within a minute), the difference to the fastest of them is taken and shown.
+// Shows the split difference for 3 seconds. Once the other players have passed a split that the local player passed
+// (within a minute), takes the difference to the fastest of them.
 // FUNCTION: RALLYTROPHY 0x488420
 void RaceMode::UpdateSplit()
 {
@@ -992,8 +987,8 @@ void RaceMode::UpdateSplit()
     DrawSplitDelta(m_splitDelta);
 }
 
+// Draws a split difference ("+MM:SS:hh"), colored by its sign.
 // FUNCTION: RALLYTROPHY 0x4884e0
-// Draws a split difference ("+MM:SS:hh"), coloured by its sign.
 // History: analysis/history/race_mode.md
 void RaceMode::DrawSplitDelta(int delta)
 {
@@ -1016,9 +1011,10 @@ draw:
     text->color.value = 0xffffffff;
 }
 
+// Formats a split difference as "+MM:SS:hh".
+// The running index matters for the match.
 // FUNCTION: RALLYTROPHY 0x4885a0
-// Formats a split difference as "+MM:SS:hh". Written with a running index: with constant offsets the compiler hoists
-// the ':' and terminator stores to the top (the original stores them in place between the divisions).
+// History: analysis/history/race_mode.md
 void FormatSplitTime(int time, char* text)
 {
     int i = 1;
@@ -1037,10 +1033,10 @@ void FormatSplitTime(int time, char* text)
     text[i++] = 0;
 }
 
-// FUNCTION: RALLYTROPHY 0x488690
 // Builds the table of active players (m_entries) and draws "name: status" lines.
-// The collect loop indexes the table with the running count (m_entries[count].player = p; count++), not a walking
-// entry pointer: that keeps the element in eax and its active flag in ebp.
+// Indexing the table with the running count matters for the match.
+// FUNCTION: RALLYTROPHY 0x488690
+// History: analysis/history/race_mode.md
 void RaceMode::DrawPlayerStatus()
 {
     WrappedGlyphFont* text = g_game->text;
@@ -1088,9 +1084,9 @@ void RaceMode::DrawPlayerStatus()
     text->SetScale(g_screenScale.x, g_screenScale.y);
 }
 
-// FUNCTION: RALLYTROPHY 0x488880
-// The transform is the inline-asm Xform block, as in the original; the local declaration order sets the frame layout.
 // Draws name tags over the other players' cars.
+// The order of the local declarations matters for the match.
+// FUNCTION: RALLYTROPHY 0x488880
 void RaceMode::DrawNameTags(Camera* camera)
 {
     if (g_options.nameTagsEnabled) {
@@ -1123,9 +1119,9 @@ void RaceMode::DrawNameTags(Camera* camera)
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x488aa0
 // Prepares every car for drawing (Car::BuildVisibleParts). The ghost car is shown between 10 m and 1.5 times the draw
 // distance, with alpha (distance - 10) * 0.02; other ghosted cars get alpha 0.25.
+// FUNCTION: RALLYTROPHY 0x488aa0
 // History: analysis/history/race_mode.md
 void RaceMode::DrawSetup(DrawContext* context, Camera* view)
 {
@@ -1154,8 +1150,8 @@ void RaceMode::DrawSetup(DrawContext* context, Camera* view)
             float range = g_renderOptions.drawDistance * 1.5;
             float S = d.SquaredLength();
             if (S < range * range && S > 100.0f) {
-                // fakematch: 2026-12-24 (iteration 341): the reference gives the alpha a memory home, as in the original; a plain float is pushed straight
-                // from the x87 stack (5 bytes shorter, 11 instructions differ; 13 forms tried).
+                // fakematch: 2026-12-24: the reference gives the alpha a memory home; a plain float makes the function
+                // 5 bytes shorter.
                 const float& r = ((float)(int)d.Length() - 10.0f) * 0.02f;
                 car->SetBodyAlpha(r);
                 m_ghostVisible = 1;
@@ -1165,8 +1161,8 @@ void RaceMode::DrawSetup(DrawContext* context, Camera* view)
     }
 }
 
+// Like DrawSetup, but skips one car.
 // FUNCTION: RALLYTROPHY 0x488c70
-// DrawSetup, skipping one car. Same form as that function.
 void RaceMode::DrawSetupExcept(DrawContext* context, Camera* view, Car* skip)
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
@@ -1194,7 +1190,7 @@ void RaceMode::DrawSetupExcept(DrawContext* context, Camera* view, Car* skip)
             float range = g_renderOptions.drawDistance * 1.5;
             float S = d.SquaredLength();
             if (S < range * range && S > 100.0f) {
-                // fakematch: 2026-12-24 (iteration 341): a reference for the memory home, as in 0x488aa0.
+                // fakematch: 2026-12-24: a reference for the memory home, as in DrawSetup.
                 const float& r = ((float)(int)d.Length() - 10.0f) * 0.02f;
                 car->SetBodyAlpha(r);
                 m_ghostVisible = 1;
@@ -1286,14 +1282,14 @@ void RaceMode::UpdateCarLightingExcept(DrawContext* context, Camera* view, Car* 
     }
 }
 
+// Empty default of slot 12; slots 28 and 29 are folded into it.
 // FUNCTION: RALLYTROPHY 0x4890b0
-// Empty default for slot 12; slots 28 and 29 fold into it.
 void RaceMode::AssignStartSlots(int newRace)
 {
 }
 
+// Default of slot 25; slot 26 is folded into it.
 // FUNCTION: RALLYTROPHY 0x4890c0
-// Default for slot 25; slot 26 folds into it.
 int RaceMode::IsJoined()
 {
     return 1;
@@ -1305,10 +1301,9 @@ void RaceMode::SendStartTimes()
     startReady = 1;
 }
 
+// Draws the waiting screen before the race: a status line in the middle (waiting for players or start) and the player
+// list. Returns 1 when the race can start.
 // FUNCTION: RALLYTROPHY 0x4890e0
-// The read of the volatile running keeps the cdecl stack pop ahead of the load.
-// Draws the pre-race waiting screen: a status line in the middle (waiting for
-// players / start) and the player list. Returns whether the start can proceed.
 int RaceMode::WaitingScreen(int unused)
 {
     WrappedGlyphFont* text = g_game->text;
@@ -1355,12 +1350,8 @@ int RaceMode::WaitingScreen(int unused)
 }
 
 
+// The pause menu: resume, options, restart, quit. Returns 1 for resume, -1 for restart, -2 for quit and 0 while open.
 // FUNCTION: RALLYTROPHY 0x489300
-// The pause menu: resume, options, restart, quit; sub-states in m_confirming/m_optionsOpen. Returns 1 resume, -1 restart, -2
-// quit, else 0.
-// Entry colour is a default-constructed Color assigned from the ternary; y is a plain float local; `int activate =
-// 0;` after the showRestart test.
-// Title colour via the inline SetColorObj(Color(...)) between the two scale stores.
 // History: analysis/history/race_mode.md
 int RaceMode::InGameMenu(int reset)
 {
@@ -1522,10 +1513,9 @@ done:
     return result;
 }
 
+// Compares the local player's run with the record: times at the splits, differences and total. Returns 1 when a key was
+// pressed (and clears the keys).
 // FUNCTION: RALLYTROPHY 0x4899a0
-// The local static `position` (340, 555; guard 0x5653f8) is never read; its atexit thunk is 0x48a060.
-// Compares the local player's run with the record: times at the splits, differences and total.
-// Returns 1 when a key was pressed (the keys are cleared).
 int RaceMode::RecordComparison(int unused)
 {
     WrappedGlyphFont* text = g_game->text;
@@ -1623,18 +1613,16 @@ int RaceMode::RecordComparison(int unused)
     return result;
 }
 
-// Localised name of a player's car type (strings 0x138 onward; index = Player::carModel).
+// Localized name of a player's car type (strings 0x138 onward; type is Player::carModel).
 static inline const char* CarTypeName(int type)
 {
     return GetText(type + 0x138);
 }
 
+// Draws the stage results: collects the players who have a result for this stage, sorts them by stage time, sets
+// stagePlace and place, and draws title, rows (rank, flag, name, car, time) and the prompt. Returns 1 when the continue
+// key was pressed and the results are final.
 // FUNCTION: RALLYTROPHY 0x48a070
-// Stage results table: collects the players whose resultCount is the number of the stage, sorts them by
-// Player::GetStageTime, writes stagePlace and place, and draws title, rows (rank, flag, name, car, time) and the prompt.
-// Returns 1 when the continue key was pressed and the results are final.
-// The player count is the global itself (`g_sortedPlayers[g_sortedPlayerCount++] = player`), which VC6 keeps in a register
-// across the loop; the place numbers are two separate stores through a Player* local.
 // History: analysis/history/race_mode.md
 int RaceMode::DrawStageResults(int recompute)
 {
@@ -1739,7 +1727,7 @@ draw:
                 FormatSignedTimeDelta(g_sortedPlayers[i]->GetStageTime() - refTime, timeText);
                 g_sortedPlayers[i]->SetSplitTime(100, g_sortedPlayers[i]->GetStageTime() - refTime);
             }
-            char rank[32]; // sized to the original frame
+            char rank[32]; // The size matters for the match.
             _itoa(i + 1, rank, 10);
             text->Print(g_renderDevice, x184 - text->GetWidth(rank, 0), y, rank, 0, 1.0f, 1.0f);
             text->Print(g_renderDevice, x510, y, CarTypeName(g_sortedPlayers[i]->GetCarModel()), 0, 1.0f, 1.0f);
@@ -1787,12 +1775,10 @@ draw:
     return result;
 }
 
+// Draws the totals table: sorts the players that DrawStageResults collected by their summed stage times, sets
+// Player::place, and draws title, rows (rank, flag, name, car, total time and, from the second row on, the time behind
+// the leader) and the prompt. Returns 1 when a key was pressed (and clears the keys).
 // FUNCTION: RALLYTROPHY 0x48a920
-// Same idioms as DrawStageResults: the place loop counts against the global itself through a Player* local,
-// and the Color is default-constructed (EH state) before its value store.
-// Totals table: sorts the players collected by DrawStageResults by their summed stage times, writes
-// Player::place and draws title, rows (rank, flag, name, car, total time; from the second row on the time behind the leader) and the prompt.
-// Returns 1 when a key was pressed (the keys are cleared).
 // History: analysis/history/race_mode.md
 int RaceMode::DrawTotalResults(int sort)
 {
@@ -1862,7 +1848,7 @@ int RaceMode::DrawTotalResults(int sort)
             } else {
                 FormatSignedTimeDelta(total - best, timeText);
             }
-            char rank[32]; // sized to the original frame
+            char rank[32]; // The size matters for the match.
             _itoa(i + 1, rank, 10);
             text->Print(g_renderDevice, x184 - text->GetWidth(rank, 0), y, rank, 0, 1.0f, 1.0f);
             text->Print(g_renderDevice, x510, y, CarTypeName(g_sortedPlayers[i]->GetCarModel()), 0, 1.0f, 1.0f);
@@ -1897,15 +1883,11 @@ int RaceMode::DrawTotalResults(int sort)
     return result;
 }
 
-// ---- big draw functions ----
 
+// Draws the championship points table after a race. With `award` set, scores the first six players of g_sortedPlayers
+// (g_championshipPoints) and ranks them first. Returns 1 when a key press ends the screen.
+// The order and size of the locals matter for the match.
 // FUNCTION: RALLYTROPHY 0x48b080
-// Exact through register colouring and stack slots: `row` is declared before the `if`, `points` is below 4 bytes (it takes the
-// dead `award` slot), there are no iw / ih locals and `done` is declared before sx. CarTypeName (above) gives the row loop's
-// scratch registers.
-// Draws the championship points table after a race. With `award` set, the first six players of
-// g_sortedPlayers are scored (g_championshipPoints = 10, 6, 4, 3, 2, 1) and ranked first. Returns 1 when a key
-// press ends the screen.
 // History: analysis/history/race_mode.md
 int RaceMode::PointsScreen(int award)
 {
@@ -1932,7 +1914,7 @@ int RaceMode::PointsScreen(int award)
     color.value = 0xffffffff;
     text->color.value = color.value;
     text->SetScale(sx, sy);
-    static Vec2 title;                    // original: function-local static with an empty ctor/dtor
+    static Vec2 title;                    // function-local static in the original
     title.y = 27.0f;
     title.x = g_renderDevice->GetWidth() * 0.5f - text->GetWidth(GetText(0x10c), 0) * 0.5f;
     text->Print(g_renderDevice, title.x, title.y * sy, GetText(0x10c), 0, 1.0f, 1.0f);
@@ -1953,7 +1935,7 @@ int RaceMode::PointsScreen(int award)
         float room = xCar - xName - 10.0f;
         Player** pp = g_sortedPlayers;
         do {
-            // 3 bytes (two digits). Below 4 it takes the dead `award` slot first, as in the original; the slot itself is 4 bytes.
+            // The size matters for the match.
             char points[3];
             char rank[32];
             color.value = *pp == local ? TextColors::localPlayer.value : 0xffffffff;
@@ -1994,11 +1976,9 @@ int RaceMode::PointsScreen(int award)
     return result;
 }
 
+// Draws the replay control bar: seven buttons and the driver's name, time and position. Sets m_replayCommand (0-4).
+// Returns -1 to save the replay (button 5) and 1 to go on.
 // FUNCTION: RALLYTROPHY 0x48b620
-// Replay control bar: seven buttons, driver name/time/position; sets m_replayCommand (0-4). Returns -1 to save the
-// replay (button 5) and 1 to go on.
-// Both scale resets use inline SetScale; class name goes through a one-argument inline helper (temp rotation).
-// The car icon index is a named local (takes over edi from `player`).
 // History: analysis/history/race_mode.md
 int RaceMode::ReplayBar(int reset)
 {
@@ -2128,11 +2108,9 @@ int RaceMode::ReplayBar(int reset)
     DrawCursor(*cursor);
     return result;
 }
+// The screen for saving the replay: two buttons and eight name slots, chosen with mouse or keys. A filled slot asks
+// before it is overwritten. Returns 1 on Back.
 // FUNCTION: RALLYTROPHY 0x48bd10
-// Screen for saving the replay: two buttons and eight name slots, chosen by mouse or keys; a filled slot asks before it is
-// overwritten. Returns 1 on Back.
-// mouse is a Vec2 copy-constructed from the global; slot name is an if/else of two Print calls, empty arm first.
-// Enter branch clears m_editing/textInput BEFORE fetching the replay list (ReplayFiles).
 // History: analysis/history/race_mode.md
 int RaceMode::SaveReplayMenu(int reset)
 {
@@ -2381,16 +2359,14 @@ int RaceMode::SaveReplayMenu(int reset)
     return result;
 }
 
-// Centred text line used by RaceMode::AwardsScreen.
+// Centered text line used by RaceMode::AwardsScreen.
 #define CENTER_TEXT(index, y) \
     text->Print(g_renderDevice, g_renderDevice->GetWidth() * 0.5f - text->GetWidth(GetText(index), 0) * 0.5f, y, \
                 GetText(index), 0, 1.0f, 1.0f)
 
+// Draws the awards screen: a title, lines chosen by `flags` (1/2/4/8 = one of four texts, 0x10, 0x20, 0x40 = more
+// lines) and the "press a key" footer. Returns 1 when a key or the mouse button was pressed.
 // FUNCTION: RALLYTROPHY 0x48c7e0
-// Awards screen: a title, then lines chosen by `flags` (1/2/4/8 = one of four texts,
-// 0x10 = extra line, 0x20, 0x40 = more lines) and the "press a key" footer. Returns 1 when a key or the mouse
-// button was pressed.
-// Own variable for the title's y (yt) with `float y = y0;` after it; colour via inline SetColorObj(Color(...)).
 // History: analysis/history/race_mode.md
 int RaceMode::AwardsScreen(int unused, BYTE flags)
 {
@@ -2459,10 +2435,9 @@ skip:
     }
     return result;
 }
+// Draws the game over screen over the in-game image. A nonzero `variant` adds a line: string 0x162 if bit 0 is set,
+// else 0x161. Returns 1 once Return or the mouse button was pressed.
 // FUNCTION: RALLYTROPHY 0x48cca0
-// The game over screen over the in-game image. `variant` != 0 adds a line of text: 0x162 when bit 0 is set, else 0x161.
-// Returns 1 once Return or the mouse button was pressed.
-// First Print's y is its own variable (y0), `float y = y2;` after.
 // History: analysis/history/race_mode.md
 int RaceMode::DrawGameOver(int unused, int variant)
 {
@@ -2495,11 +2470,9 @@ int RaceMode::DrawGameOver(int unused, int variant)
     return result;
 }
 
+// The menu after a stage, chosen with the arrow keys or the mouse: go on with the next stage, rally or player; restart;
+// quit. Returns 1 for the first entry, -1 for the second and -2 when the quit dialog was confirmed.
 // FUNCTION: RALLYTROPHY 0x48cf80
-// The menu after a stage, with three entries (go on with the next stage, rally or player; restart; quit), chosen with the
-// arrow keys or the mouse. Returns 1 for the first entry, -1 for the second, -2 when the quit dialog was confirmed.
-// `enter` and `y` are real locals that VC6 packs into the dead `reset` parameter slot (no pun on `reset`); the
-// delta chain tests 1 before -1.
 // History: analysis/history/race_mode.md
 int RaceMode::StageEndMenu(int reset, int lastPlayer)
 {
@@ -2713,11 +2686,9 @@ done:
     return result;
 }
 
+// The race options menu: four volume sliders with +/- arrows and "back", driven by keyboard and mouse. `init` selects
+// the entry under the mouse again. Returns -1 when the menu closes, otherwise 1.
 // FUNCTION: RALLYTROPHY 0x48d7f0
-// The race options menu: five entries (four volume sliders with +/- arrows, and "back"), driven by the keyboard
-// and the mouse. `init` re-selects the entry under the mouse. Returns -1 when the menu is closed, otherwise 1.
-// Title colour via inline SetColorObj(Color(...)); item (1, 1) scale assigned in both arms; cursor is a Vec2
-// temporary.
 // History: analysis/history/race_mode.md
 int RaceMode::OptionsMenu(bool init)
 {
@@ -2860,8 +2831,7 @@ void RaceMode::DeleteGhost()
     delete m_ghost;
     m_ghost = 0;
 }
-// Record tables and replay files of the race-mode base (0x4866b0-0x486d20, 0x48de10-0x48e1f0).
-// The replay header (0x1c bytes) is written from g_replayHeaderOut and read into g_replayHeaderIn.
+// The header of a replay file (0x1c bytes), written from g_replayHeaderOut and read into g_replayHeaderIn.
 struct ReplayHeader {
     int magic;                         // 0x20010730
     int carModel;                      // Player::carModel
@@ -2871,10 +2841,9 @@ struct ReplayHeader {
 };
 ReplayHeader g_replayHeaderIn;  // 0x565390
 
+// Loads the ghost of the current rally and stage from the replay files, if both exist: the .ini holds the header (magic
+// 0x20010730, Player::carModel, five car setup values), the .rep the recorded car data.
 // FUNCTION: RALLYTROPHY 0x48de10
-// Loads the ghost for the current rally and stage from the replay files, if both exist: the .ini
-// holds the 0x1c-byte header (magic 0x20010730, Player::carModel, five car setup values), the .rep the
-// recorded car data.
 void RaceMode::LoadReplay()
 {
     DeleteGhost();
@@ -2922,10 +2891,10 @@ void RaceMode::LoadReplay()
 }
 ReplayHeader g_replayHeaderOut;  // 0x565370
 
+// Saves the ghost of a player: data/replay/replay<rally>_<stage>.ini holds the header (with the car's five setup
+// values), .rep the recorded car data (Car::SaveReplay).
+// The setters of the header values matter for the match.
 // FUNCTION: RALLYTROPHY 0x48e1f0
-// Each header value goes through a parameter of its setter; that keeps the loads from being hoisted over stores.
-// Saves the ghost of a player: data/replay/replay<rally>_<stage>.ini holds the header (the car's
-// five setup values), .rep the recorded car data (Car::SaveReplay).
 void RaceMode::SaveReplay(Player* player)
 {
     std::string path;
@@ -2956,9 +2925,8 @@ void RaceMode::SaveReplay(Player* player)
     car->SaveReplay(rep.c_str());
 }
 
+// Draws the 32x32 mouse cursor (m_cursor).
 // FUNCTION: RALLYTROPHY 0x48e4c0
-// Draws the 32x32 quad (uv inset 0.01) of the cursor (m_cursor).
-// Order: SetQuad first, then the point-view position block, colour last (as 0x48eb20).
 // History: analysis/history/race_mode.md
 void RaceMode::DrawCursor(Vec2 mouse)
 {
@@ -2976,7 +2944,7 @@ void RaceMode::DrawCursor(Vec2 mouse)
 }
 
 // FUNCTION: RALLYTROPHY 0x48e630
-int RaceMode::RespawnPlayer(Player* player)  // 0x34
+int RaceMode::RespawnPlayer(Player* player)
 {
     int result = 0;
     Car* car = player->car;
@@ -2987,28 +2955,28 @@ int RaceMode::RespawnPlayer(Player* player)  // 0x34
     return result;
 }
 
+// Returns whether a player takes part in the race.
 // FUNCTION: RALLYTROPHY 0x48e650
-// Whether a player takes part in the race (active).
-int RaceMode::IsPlayerActive(Player* player)  // 0x38
+int RaceMode::IsPlayerActive(Player* player)
 {
     return player->active;
 }
 
+// Empty default. The linker folds the identical empty slots 3, 6, 8, 9, 15, 16 and 17 and other empty functions into
+// it.
 // FUNCTION: RALLYTROPHY 0x48e660
-// Empty default; the linker folds the identical empty slots 3, 6, 8, 9, 15,
-// 16 and 17 (and other empty functions) into this body.
 void RaceMode::Lock()
 {
 }
 
 // FUNCTION: RALLYTROPHY 0x48e670
-bool RaceMode::HasAllResults()  // 0x1c
+bool RaceMode::HasAllResults()
 {
     return true;
 }
 
 // FUNCTION: RALLYTROPHY 0x48e680
-void RaceMode::SaveSnapshots(int a, int b)  // 0x28
+void RaceMode::SaveSnapshots(int a, int b)
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Player* player = m_players[i];
@@ -3021,7 +2989,7 @@ void RaceMode::SaveSnapshots(int a, int b)  // 0x28
 }
 
 // FUNCTION: RALLYTROPHY 0x48e6d0
-void RaceMode::RestoreSnapshots(int a, int b)  // 0x2c
+void RaceMode::RestoreSnapshots(int a, int b)
 {
     for (unsigned int i = 0; i < m_players.size(); i++) {
         Player* player = m_players[i];
@@ -3081,9 +3049,9 @@ int RaceMode::HasDriveLights()
     return g_stageDriveLights[m_rally - 1][m_stageNumber - 1];
 }
 
+// Draws the left arrow of a slider, a 1/8-wide cell of the HUD texture. `flag` highlights it (the cell 1/4 further
+// right).
 // FUNCTION: RALLYTROPHY 0x48e840
-// Draws the left arrow of a slider, a 1/8-wide cell of the HUD texture (flag = highlighted, takes the cell 1/4 further right).
-// The x, y arguments are read as one Vec2 (struct copy into position[0]).
 // History: analysis/history/race_mode.md
 void RaceMode::DrawSliderLeft(float x, float y, float w, float h, Color color, int flag)
 {
@@ -3094,7 +3062,7 @@ void RaceMode::DrawSliderLeft(float x, float y, float w, float h, Color color, i
     uv[1].x = uv[2].x = v + 0.125f;
     uv[0].y = uv[1].y = 0.5f;
     uv[2].y = uv[3].y = 0.75f;
-    Vec2* p = (Vec2*)&x; // the x, y arguments read as one point
+    Vec2* p = (Vec2*)&x; // the x, y arguments as one point
     position[0] = *p;
     position[1].y = p->y;
     position[2].x = position[1].x = p->x + w;
@@ -3104,8 +3072,8 @@ void RaceMode::DrawSliderLeft(float x, float y, float w, float h, Color color, i
     g_renderDevice->DrawTexturedQuad(position, uv, color, 1.0f, 1.0f);
 }
 
+// Draws the right arrow of a slider, like DrawSliderLeft.
 // FUNCTION: RALLYTROPHY 0x48e9b0
-// Draws the right arrow of a slider: the cell uv + 0.125 (double) .. + 0.25. Same point-view form as DrawSliderLeft.
 void RaceMode::DrawSliderRight(float x, float y, float w, float h, Color color, int flag)
 {
     Vec2 uv[4];
@@ -3115,7 +3083,7 @@ void RaceMode::DrawSliderRight(float x, float y, float w, float h, Color color, 
     uv[1].x = uv[2].x = v + 0.25f;
     uv[0].y = uv[1].y = 0.5f;
     uv[2].y = uv[3].y = 0.75f;
-    Vec2* p = (Vec2*)&x; // the x, y arguments read as one point
+    Vec2* p = (Vec2*)&x; // the x, y arguments as one point
     position[0] = *p;
     position[1].y = p->y;
     position[2].x = position[1].x = p->x + w;
@@ -3125,9 +3093,9 @@ void RaceMode::DrawSliderRight(float x, float y, float w, float h, Color color, 
     g_renderDevice->DrawTexturedQuad(position, uv, color, 1.0f, 1.0f);
 }
 
-// FUNCTION: RALLYTROPHY 0x48eb20
 // Draws the bar of a slider: the full strip, then the part for n percent (0..100).
-// SetQuad first, then the point-view position block (struct copy of x, y), colour last.
+// The order of the quad setup matters for the match.
+// FUNCTION: RALLYTROPHY 0x48eb20
 // History: analysis/history/race_mode.md
 void RaceMode::DrawSliderBar(float x, float y, float w, float h, int n)
 {
@@ -3176,8 +3144,8 @@ void RaceMode::AdjustVolume(int* value, int delta)
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x48ee60
 // Builds the hit rectangles: the four slider rows, Back, then the columns of the left and of the right arrows.
+// FUNCTION: RALLYTROPHY 0x48ee60
 void RaceMode::BuildOptionRects()
 {
     Vec2 topLeft;
@@ -3211,9 +3179,7 @@ void RaceMode::BuildOptionRects()
     m_ui.push_back(rect);
 }
 
-// File-scope Vec2 statics (original: 0x4856e0-0x485a2b): per object a wrapper
-// (_$E, the CRT initializer), the initialiser, the atexit registration and the empty
-// destructor thunk. The _$E numbers follow the order of the definitions and the headers.
+// Initializers, atexit registrations and destructors of the file-scope Vec2 objects.
 
 // FUNCTION: RALLYTROPHY 0x4856e0
 // SYMBOL: _$E32
@@ -3323,40 +3289,38 @@ void RaceMode::BuildOptionRects()
 // FUNCTION: RALLYTROPHY 0x4859a0
 // SYMBOL: _$E70
 
+// RaceMode scalar deleting destructor
 // FUNCTION: RALLYTROPHY 0x485d80
 // SYMBOL: ??_GRaceMode@@UAEPAXI@Z
-// RaceMode scalar deleting destructor
 
 #pragma warning(disable: 4800)
-// Destructor thunks of the function-local statics (the atexit callbacks): the empty ~Vec2,
-// one per static in declaration order; the linker lays them out in reverse order after each function.
+// Destructors of the function-local Vec2 statics.
 
+// Destructor of the static in RaceMode::RecordComparison
 // FUNCTION: RALLYTROPHY 0x48a060
 // SYMBOL: _$E90
-// Static destructor of RaceMode::RecordComparison
 
+// Destructor of the static in DrawStageResults
 // FUNCTION: RALLYTROPHY 0x48a910
 // SYMBOL: _$E92
-// Static destructor of DrawStageResults
 
+// Destructor of the first static in DrawTotalResults
 // FUNCTION: RALLYTROPHY 0x48b070
 // SYMBOL: _$E94
-// Static destructor of DrawTotalResults (first static)
 
+// Destructor of the second static in DrawTotalResults
 // FUNCTION: RALLYTROPHY 0x48b060
 // SYMBOL: _$E95
-// Static destructor of DrawTotalResults (second static)
 
+// Destructor of the third static in DrawTotalResults
 // FUNCTION: RALLYTROPHY 0x48b050
 // SYMBOL: _$E96
-// Static destructor of DrawTotalResults (third static)
 
+// Destructor of the static `title` in RaceMode::PointsScreen.
 // FUNCTION: RALLYTROPHY 0x48b610
 // SYMBOL: _$E98
-// Empty destructor thunk the function-local static `title` of RaceMode::PointsScreen registers with atexit.
 
-// Module-end STL static initialiser pair: guard bit 0 of 0x5826d5, then atexit(0x402c90), the empty destructor of
-// std::ctype<unsigned short>::id.
+// Static initializer of std::ctype<unsigned short>::id.
 
 // FUNCTION: RALLYTROPHY 0x48f100
 // SYMBOL: _$E104
@@ -3364,10 +3328,10 @@ void RaceMode::BuildOptionRects()
 // FUNCTION: RALLYTROPHY 0x48f120
 // SYMBOL: _$E103
 
-// Empty or one-line members the linker folded with an identical function of another class.
+// Empty or one-line members that the linker folded with an identical function of another class.
 void RaceMode::Unlock() {}
-void RaceMode::FinishRace() {}  // 0x18
-void RaceMode::SimulateStageTimes() {}  // 0x20
+void RaceMode::FinishRace() {}
+void RaceMode::SimulateStageTimes() {}
 void RaceMode::Slot9() {}
 void RaceMode::Draw() {}
 void RaceMode::Slot16() {}
@@ -3376,6 +3340,6 @@ int RaceMode::AllLoaded() { return 1; }
 void RaceMode::SetRemovalAllowed(int) {}
 void RaceMode::SendState(int) {}
 
+// An inline member of WrappedGlyphFont.
 // FUNCTION: RALLYTROPHY 0x4243b0
 // SYMBOL: ?SetColor@WrappedGlyphFont@@QAEXVColorArg@@@Z
-// WrappedGlyphFont::SetColor(ColorArg), an inline member of include/glyph_font.h.

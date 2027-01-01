@@ -193,3 +193,58 @@ Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the 
 when the body stays small enough (`v *= 0.0393701f`, no `!= 0`, no braces round single statements, `path = dir`).
 
 `Frame` 0x421fa0: one counter `i` declared at the top serves all loops.
+
+## Notes moved from the source (2027-01-01)
+
+CarBody::SpinVelocityAt 0x4204f0
+
+CarBody::SpinVelocityAt, the rotational part of the velocity of a world point: (point - centre) x angVel, as X87Cross(r, rel, angVel)
+computes it. The callers add the velocity of the body themselves.
+Callers: the contact code of CarBody (CarBody::Respond 0x41ef60), the wheels (0x46c2c0), the particles (0x47c460).
+
+CarSelectMenu::Release 0x421d00
+
+A plain `delete` of the sprites (Sprite destructor 0x4a86d0 out of line): a null photo skips the whole entry.
+book is freed inside the `if (e->photo)` block; each member is read through e->, not cached.
+
+CarSelectMenu::Run 0x421e30
+
+Shift loop is a counted `for (k = 0; k < car; k++)` so sel stays in edx; the head reads the globals directly.
+Head is an else-if chain with mode != 3 first.
+Lists the cars the player may choose, then runs the screen. Cars that are not unlocked are listed as unavailable when their index is even
+and left out when it is odd. Returns Frame()'s result (the original's tail is `call 0x421fa0; pop esi; pop ebp; ret 0xc`).
+
+CarSelectMenu::Frame 0x421fa0
+
+The loop of the screen: input, drawing, until a car is chosen (1) or the player goes back or quits (-1).
+Matches because: the `one` stores sit in both arms of the colour select (cross-jumped back into one tail, so VC6
+cannot hoist them out of the row loop), the colour stores come before the ia/ib float reads, and all loops
+share the counter i (its references lead those of delta, so y/sx/sa take the original's frame slots).
+
+CarSelectMenu::LoadLayout 0x422fc0
+
+Loads the 8 hit-test rectangles from data/menu/carmenu.ini.
+Same shape as its twin TrackSelectMenu::BuildRects 0x4451c0: seven out-of-line push_back calls, the eighth expanded; three
+rect locals.
+
+CarSelectMenu::DrawPhoto 0x423670
+
+Draws the car photo: the placeholder (carNo) when flag is 0, else the entry's photo, where the wire drawing
+fades to the full picture over 800 ms, starting 500 ms after the car was selected (photoFadeStart).
+Each branch has its own FColor and quad; the time call must be the real timeGetTime import (nothrow, no EH state).
+Widths/heights are pooled float literals shared with game; a literal is loaded second (`left + 417.0f`).
+Every corner has its own products, as in TrackSelectMenu::DrawTrackBook and DrawRally: the compiler shares them itself
+(named copies made it need the word stores).
+
+CarSelectMenu::DrawBook 0x4239c0
+
+Draws the page of the car book: of this car, or the one for a car that is not available when flag is 0.
+The widths/heights are float literals (pooled constants shared with game); a literal loads second, so
+`left + 417.0f`.
+Every corner has its own products, as in TrackSelectMenu::DrawTrackBook and DrawRally: the compiler shares them itself
+(named copies made it need the word stores).
+
+CarSelectMenu::IsOddCar 0x4242a0
+
+1 for a car with an odd index (menu text 0x71 is then shown), else 0.
+The switch index/jump tables after the function are emitted by the compiler (the original has them too).

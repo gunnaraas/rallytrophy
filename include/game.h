@@ -1,15 +1,14 @@
-/* Game (0x4303e0-0x437e9f): the 0x139894-byte front-end/game singleton g_game (0x56b0c8) that embeds every menu
- * screen. Map: analysis/range-4303e0.md. Nonpolymorphic. Members are declared in construction order: the ctor's
- * unwind states (0x4e7840) number them 0x00..0x18 (HudPoint scale and the rects vector have no ctor call but an
- * unwind entry).
- * Include after race.h, net_session.h, rallytrophy.h, menu_screen.h, service_menu.h, race_options_menu.h, network_options_menu.h,
- * menu_manager.h, lobby_screen.h, player_name_menu.h, slot_menu.h, replay_menu.h, track_select_menu.h and car.h. */
+// Game, the front end of the game (singleton g_game), which embeds every menu screen. Members are declared in
+// construction order.
+// Include after race.h, net_session.h, rallytrophy.h, menu_screen.h, service_menu.h, race_options_menu.h,
+// network_options_menu.h, menu_manager.h, lobby_screen.h, player_name_menu.h, slot_menu.h, replay_menu.h,
+// track_select_menu.h and car.h.
 #ifndef GAME_H
 #define GAME_H
 #include "replay_files.h"
 #include "save_game.h"
 
-// The embedded screens with their own modules (load_game_menu.h needs slot_menu.h first).
+// load_game_menu.h needs slot_menu.h first.
 #include "game_settings_menu.h"
 #include "high_score_menu.h"
 #include "load_game_menu.h"
@@ -17,8 +16,7 @@
 
 #include "car_select_menu.h"
 
-// One of the 32 sound-effect records at Game+0x139490, loaded from data/soundfx/3dsounds.ini (0x20 bytes). Its
-// ctor/dtor are the std::string ones (0x430700 / 0x430720 after folding).
+// One of the 32 sound effect records, loaded from data/soundfx/3dsounds.ini (0x20 bytes).
 class SfxRecord {
 public:
     SfxRecord() {}
@@ -50,7 +48,7 @@ public:
     void DrawQuitLine(float x, float y); // 0x435710
     void DrawSelectLine(float x, float y); // 0x435880
     void DrawLongLine(float x, float y); // 0x4359f0
-    void DrawMenuFrame(int a, int b, int c, int d, int e, float f); // 0x435b60: strips: a first row, b rows, c main, d cap, e quit with its y in f (-1 = 604)
+    void DrawMenuFrame(int a, int b, int c, int d, int e, float f); // 0x435b60: see the definition; f = -1 means 604
     void DrawMenuFrameLong(int a, int b, int c, int d, int e, float f); // 0x435ca0
     void DrawBarStep(float x, float y, float size); // 0x437cc0
     void DrawConfirmBackground();               // 0x436ed0: sureBox behind the confirmation dialogs
@@ -59,14 +57,15 @@ public:
 
     void DrawLineBox(float x, float y);
     void DrawLineLoadSave(float x, float y);
-    void DrawFlag(float x, float y, float w, float h, int flag); // 0x4360c0: draws one cell of the flags sheet (4 columns, 16 rows); w and h in 1024 x 768 units
+    // 0x4360c0: a cell of the flags sheet; w, h in 1024 x 768 units
+    void DrawFlag(float x, float y, float w, float h, int flag);
     void DrawMainMenu(int noPresent);
     int RunMainMenu();                // 0x432e10: the front-end menu loop; returns the chosen entry (0..6)
     int ConfirmExit(MenuScreen* screen); // 0x4368a0: Yes/No confirmation dialog (1 = confirmed)
-    int RunConfirmDialog(MenuScreen* screen); // 0x436250: question / Yes / No dialog (1 = Yes; used by SlotMenu before it overwrites a slot)
+    int RunConfirmDialog(MenuScreen* screen); // 0x436250: 1 = Yes; SlotMenu asks it before overwriting
     void DrawBarSteps(float x, float y, float size, float step, int count); // 0x437e20: DrawBarStep cells down a column
-    int StartRace();                   // 0x433220: rally mode: the menus for mode, settings, names, cars and track, then the stages
-    int RunArcade();                   // 0x433bc0: arcade mode: mode / settings / name / car / track screens, then the stages against five AI cars
+    int StartRace();                   // 0x433220: rally mode: the menus, then the stages
+    int RunArcade();                   // 0x433bc0: arcade mode: the menus, then stages against five AI cars
     int RunReplays();                  // 0x434a50: replay (attract) race from the front end
     int RunDemo();                     // 0x434ba0: demo ghost race
     int RunOptionsMenu();              // 0x434dd0
@@ -76,21 +75,18 @@ public:
     void StartMusic();                 // 0x432aa0: starts music set 0
     void SwitchMusic(int mode, int value); // 0x432b30
     void Update();                     // 0x432c00: per-frame update (music fade, effect volumes)
-    // Unlock the player's car when the place is good enough for the difficulty: 1 / 2 / 3 (arcade), 1 / 3 / 6 (rally).
-    int UnlockArcadeCars(int rank, Player* player); // 0x452380 (arcade): bit 0 = the car is newly unlocked, bit 1 = arcade expert is
-    int UnlockChampionshipCars(int rank, Player* player); // 0x452470 (rally): bit 0 = the car is newly unlocked, bit 1 = expert is
+    // Unlock the player's car if the place is good enough for the difficulty: 1 / 2 / 3 (arcade), 1 / 3 / 6 (rally).
+    // Return flags: bit 0 = the car is newly unlocked, bit 1 = expert is newly unlocked.
+    int UnlockArcadeCars(int rank, Player* player); // 0x452380
+    int UnlockChampionshipCars(int rank, Player* player); // 0x452470
     void ShowCountryVideo(int n);      // 0x4526e0: plays data/video/country<n>.bik with captions
     Vec2* GetScale();              // 0x4329e0: sets and returns scale (1, 1)
     void UpdateVideo();                // 0x432a10: advance the background video
     void RenderVideo();                // 0x432a40: draw the background video frame (if one is loaded)
     void DrawBackground(int flag);     // 0x432a60: draw the background image (flag 1: other blend)
-    // Plays menu sound index: 0 soundMove, 1 soundSelect, 2 soundBack, 3 soundLimit (consecutive members, 0x70 apart).
-    // Not an array: Game::Game's unwind map (ehmap.py 0x4303e0) gives the four sounds their own states
-    // 16..19 (SoundSource::~SoundSource at 0x139224/0x139294/0x139304/0x139374), while the real member arrays labels[7] and sfx[32] are
-    // one state each through the eh vector destructor iterator, so `SoundSource sounds[4]` would change the constructor. The callers'
-    // bytes do show indexed address arithmetic: Play(0) sites are `mov eax,game; lea ecx,[eax+0x139224]`, Play(1..3) sites
-    // `mov ecx,game; add ecx,0x139294` (GameModeMenu::Frame 0x4267a0); direct `soundMove.Play()` calls give `add` at the 0 sites and a
-    // switch over the four members gives `lea` at the 1..3 sites (both DIFF), so the original helper indexed from the first member.
+    // Plays menu sound `index`: 0 soundMove, 1 soundSelect, 2 soundBack, 3 soundLimit.
+    // The four sounds must stay separate members, indexed from the first, for the match.
+    // History: analysis/history/game.md
     void Play(int index) { (&soundMove)[index].Play(); }
 
     int unk0;                          // 0x00
@@ -103,7 +99,7 @@ public:
     LoadGameMenu loadGame;           // 0x24fc (0x06)
     ReplayMenu replays;                // 0x29e4 (0x07)
     SaveGame* save;                    // 0x2dcc: new'd in the ctor (0x614 bytes)
-    SaveGame* GetSave() { return save; } // SlotMenu::Frame reads it through this call (before the argument)
+    SaveGame* GetSave() { return save; } // SlotMenu::Frame needs this call for the match.
     ReplayFiles* replayStore;          // 0x2dd0: new'd in the ctor (0x70 bytes)
     GameModeMenu gameModes;          // 0x2dd4 (0x08)
     MenuManager menu;                  // 0x2df4 (0x09)
@@ -120,7 +116,7 @@ public:
     WrappedGlyphFont* text20;          // 0x1390c0
     WrappedGlyphFont* smallText;       // 0x1390c4
     WrappedGlyphFont* text;            // 0x1390c8
-    Vec2 scale;                    // 0x1390cc (0x0e: no ctor code, inline empty dtor)
+    Vec2 scale;                    // 0x1390cc (0x0e)
     Sprite* menuItems;                 // 0x1390d4: data/menu/MenuItems.tga
     Sprite* mouseCursor;               // 0x1390d8: "MouseCursor"
     Sprite* lineMain;                  // 0x1390dc
@@ -156,12 +152,12 @@ public:
     float cursorWidth;                 // 0x139478: 24.0, the mouse cursor quad (DrawCursor)
     float cursorHeight;                // 0x13947c: 24.0
     int unk139480;                     // 0x139480: never read or written
-    int dialogChoice;                  // 0x139484: highlighted answer of the confirmation dialogs (0 yes, 1 no; starts at 1)
+    int dialogChoice;                  // 0x139484: highlighted dialog answer (0 yes, 1 no; starts at 1)
     Sprite* paceNotes;                 // 0x139488: data/global/overlay/pacenotes.tga
     float torqueMultiplier;           // 0x13948c: game.ini TorqueMultiplier
     SfxRecord* GetSfx(int i) { return &sfx[i]; }
     SfxRecord sfx[32];                 // 0x139490 (0x18)
-    int videoFinished;                 // 0x139890: 1 = the background video has ended (BinkVideo::Update returned -1); BuildFrontEnd clears it
+    int videoFinished;                 // 0x139890: 1 = the background video has ended
 };
 
 #endif

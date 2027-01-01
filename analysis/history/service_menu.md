@@ -142,3 +142,42 @@ The window is 1425 to 1447 caller nodes; the source has 1446, the fully braced f
 BuildRects: `m_items.push_back(rect)` for the reference with insert (tag gone; Vec2's free copy, analysis/history/headers.md).
 Init 0x4470a0 (tag kept): fully braced it has 1456 nodes, 1447 is the most. `rally = --rallyNo` 1450 (8 lines differ), one GetText with the condition inside 1423 (141),
 the digits without locals 1446 (216), whole and tenth without locals 1446 (14).
+
+## Notes moved from the source (2027-01-01)
+
+ServiceMenu::ServiceMenu 0x445e80
+
+Colour quads are written through float pointers (SMA_C/SMA_D); the sprite order damageIcons ... load is required.
+
+ServiceMenu::Init 0x4470a0
+
+Reads the names, lengths, times and surfaces of `count` stages from the info.ini of the rally.
+Two oddities of the original: the last digit of the seconds is `t & 1`, so it is only ever 0 or 1, and the length
+of stage 6 of rally 1 is fixed at 4.8 km.
+What makes it match: the 0-based stage index `k` and the text id `rallyNo * 10 + k + 0xbf`, as in
+TrackSelectMenu::Setup (0x4418d0), the number being k + 1 everywhere, and no named fraction.
+
+ServiceMenu::Init 0x4470a0 (stageSurfaces)
+
+fakematch: 2026-12-24 (iteration 343): _Eos stays a call in this assignment (share 45, it needs 46): the three unbraced statements and
+`!rallyNo` above keep the function 10 nodes smaller than the braced form with `rallyNo == 0`.
+2026-12-24 (iteration 344): with IsArcadeMode and UseImperialUnits (include/game_state.h) again exact; any one pair of braces is still too much.
+
+ServiceMenu::Frame 0x447e50
+
+The mouse warps build an inline-constructed temporary (Vec2). The first arcade-tab test reads g_race.networkGame directly
+while the later ones use the hoisted local copy (a local there lets the compiler thread the hidden-tab jump, the
+original does not).
+
+ServiceMenu::DrawTune 0x449860
+
+Page 1, the Tune tab. All colour stores use `lil->SetColorObj(Color(...))`: the Color temporary takes a scratch
+register, which moves the row spill and the later eax/ecx/edx rotation. buf[32]; scaleX/scaleY are direct member
+stores.
+
+ServiceMenu::Draw 0x44b510
+
+Inline SetColorObj(Color(...)) for both title colours, `rally + 0xb5` written twice, inline SetScale for the 0.75
+block. ONE x variable for the rally title and the item list (its lifetime decides which stack slot the title
+temporaries share). The jump table 0x44b8e8 is its switch.
+MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1).

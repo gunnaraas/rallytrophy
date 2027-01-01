@@ -103,3 +103,34 @@ RaceLoop 0x493650, the accessors:
 1.00 calls its log at these places (tools/v100log.py; place and arguments read from its code); 1.01 emits nothing for them:
 
 - 0x493650: "Call mpTrack->audiostart", "clear events", "enter gameloop", "Exit gameloop"
+
+## Notes moved from the source (2027-01-01)
+
+RaceSession::Run 0x4921d0
+
+demo != 0: replays data/replay/demomode<N>.rep; else one pass per local player. Returns the last loop result.
+Exact with tagged steering: the frame follows VC6's slot weight (references / declared size, heaviest nearest esp),
+so pad, number, tasks and digits are declared at the sizes that give the original's slot order; a named local in the
+last-player branch shifts the scratch-register rotation so the Slot10 vtable load lands in eax.
+
+RaceSession::RunAttract 0x492e40
+
+Variant of Run for the alternative Game entry (0x434300): loads the stage, plays the first local player.
+The renderer's Clear takes its colour as four floats (ColorF); the zero stores are float immediates.
+Named locals stageNumber/font pick registers.
+
+RaceSession::RaceLoop 0x493650
+
+The frame loop of a race: runs until a menu ends it or the program quits. Returns 1 go on, -1 restart, -2 leave.
+demo = 1 plays the recorded replay instead of driving. RaceMode::Update runs in steps of 4 ms (a replay: 16 ms at a
+quarter of the speed, or four times the speed).
+States: 0 driving, 1 in-game menu, 2 replay bar, 3 comparison with the record, 4 stage results, 5 totals, 6 points,
+7 waiting for the other players, 8 awards, 9 menu after the stage, 10 game over, 11 saving the replay.
+What makes it exact:
+- Scratch rotor: the time test, the `frozen` argument, SetGhosted's arguments, the car and the store of 1 are read through
+  accessors, which makes them register webs. GetLocalPlayer() at SetGhosted is also the original's `mov ecx,eax`.
+- The value stored before phase / accum / timer is read through an accessor: demo is loaded and the zero is in eax.
+- Light and fog block: the registers follow the rotor in source order, so the order is x, y, z, colour, near, far, density;
+  the store order needs the alias edges of three class assignments.
+- The `this` reload in the latch (original: once, before the loop test): back edge and exit edge must both start with it,
+  and reloads on an edge go in ascending web number. The accessor read gives that order.

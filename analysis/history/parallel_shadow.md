@@ -369,3 +369,52 @@ static __forceinline float PlaneDistance(const FrustumPlane& plane, const Vec3& 
 - 0x470940: "numpolys: %i"
 
 Prepare 0x470940 with its log: without `right` 23 bytes differ, without `centre` 9, with `Vec3 d = g_shadowCentre - ...` 208; the tags stay.
+
+## Notes moved from the source (2027-01-01)
+
+ParallelShadow::ParallelShadow 0x4703c0
+
+The arrays are assigned and read through this->mesh (not the local from new Mesh): VC6 then reloads
+mesh->vertices after the second operator new instead of forwarding the stored pointer. The loop keeps one vertex
+pointer v that is reassigned from mesh->vertices inside the body, with offset-first address sums.
+
+SceneTransform::SetInverseOf 0x472c90
+
+SetInverseOf is inline: the original expands it in the tail of Prepare and calls it at the other two places, and its copy at 0x472c90 stands after this
+file's initialiser pair (0x472c60 / 0x472c80), where the linker puts the inline functions of a file.
+The inline definition is in include/parallel_shadow.h: it stands behind the guard, so a header of the precompiled part held it.
+
+ParallelShadow::Prepare 0x470940
+
+Sets up the shadow volume of a caster for this frame: the three box sides that face the light, the light-space matrices and extents, and the side planes.
+What makes it match: with the rows read directly, the two arguments of a light test are the last number of one symbol block and the first of the next,
+which is the original's order of tests 1 and 2 with nothing declared. Test 3 needs the light row numbered after the caster's row: only `right` is named.
+Plane 0, x before z, needs number(c.z) + 2 * number(g_shadowPlanes[0].normal.z) >= 2048; the numbers come in blocks of 32 in the order the pools run out.
+fakematch: 2026-12-23 (iteration 332): what repairs (3) was found by a grid of 256 readable forms: the caster loop reads
+casters[i] without a local. The six names are a computed set, not evidence of the authors' declarations.
+
+ParallelShadow::Prepare 0x470940 (centre)
+
+fakematch: 2026-12-25 (iteration 363, untagged until now): a second name for g_shadowCentre; without it 8 bytes differ (1 if the caster loop also has a local for casters[i]: the x product of plane 1; 2026-12-28, iteration 364), with `d -= o->ownBounds.center` 3371 bytes instead of 3336.
+
+ParallelShadow::ProjectMeshes 0x471ab0
+
+The light row is named once per face: the original takes its address one time (`lea ecx,[this+0x230]` after the first product),
+reads dn and d through ecx and passes it to the operator*.
+
+ParallelShadow::RasteriseObject 0x4721b0
+
+Projects the triangles of a caster's meshes that face the light into the shadow plane (16.16 fixed point) and
+fills them into the locked shadow surface.
+The translation of g_shadowLightToObject is minus the translation row dotted with each rotation row through the inline DotZYX, and the scale / shift
+block names the matrix entries directly (g_shadowObjectToLight.m[k]). By the operand-order rule (NOTES) the entries reached only through the inline
+helper rank above the directly named ones, which gives the original's loads of that translation (translation first, m[6] / m[10]
+before m[14]); written out with `float* m` the sums load the row element first (with the helper too: other orders). The
+same IL also moves the At() call's `push 0` / `lea ecx` to the original's place after the m[12] store: VC6 schedules
+in fixed-size windows counted from the function start (probes: 82-84 instructions before the push in every variant,
+the original 89), and the inline dots take fewer window units than the written-out sums.
+
+ParallelShadow::RasteriseObject 0x4721b0 (edges)
+
+The two edges have equal reference counts, and VC6 breaks that frame-slot tie by the names (as Sky::Update's sun / wide / high):
+edge1 / edge2 (and edgeA / edgeB) give the original's e1 -0x58 / e2 -0x64.

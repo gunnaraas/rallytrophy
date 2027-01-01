@@ -350,3 +350,98 @@ from the x87 stack (21 lines), `sqrtf(S)` is further off.
 
 2026-12-29: the tags on `drawDistance * 1.5` (0x488aa0 and its sibling) are gone, the code is unchanged. The original multiplies by a double there (`fmul qword`), which `1.5f` cannot give, so the
 double literal is what the source had and no trick.
+
+## Notes moved from the source (2027-01-01)
+
+RaceMode::LoadOverlays 0x486240
+
+Loads the cursor, the on-screen bar sprites, the replay buttons and the in-game image.
+The colours go through the inline Sprite::SetColor; that is what hoists the next `push` of the allocation size.
+
+RaceMode::DrawLapTimes 0x487e00
+
+kRecordLeft is a named `static const float` (VC6 loads a named constant before a literal). Draws the lap record and the current lap,
+after the first finished lap also the last and the best lap of this race.
+
+RaceMode::DrawPosition 0x4880f0
+
+The second distance copies the vector field by field and subtracts z through a local (stored back to delta).
+Draws the local player's standing "N/6" with its label.
+
+FormatSplitTime 0x4885a0
+
+Formats a split difference as "+MM:SS:hh". Written with a running index: with constant offsets the compiler hoists
+the ':' and terminator stores to the top (the original stores them in place between the divisions).
+
+RaceMode::DrawPlayerStatus 0x488690
+
+Builds the table of active players (m_entries) and draws "name: status" lines.
+The collect loop indexes the table with the running count (m_entries[count].player = p; count++), not a walking
+entry pointer: that keeps the element in eax and its active flag in ebp.
+
+RaceMode::InGameMenu 0x489300
+
+The pause menu: resume, options, restart, quit; sub-states in m_confirming/m_optionsOpen. Returns 1 resume, -1 restart, -2
+quit, else 0.
+Entry colour is a default-constructed Color assigned from the ternary; y is a plain float local; `int activate =
+0;` after the showRestart test.
+Title colour via the inline SetColorObj(Color(...)) between the two scale stores.
+
+RaceMode::DrawStageResults 0x48a070
+
+Stage results table: collects the players whose resultCount is the number of the stage, sorts them by
+Player::GetStageTime, writes stagePlace and place, and draws title, rows (rank, flag, name, car, time) and the prompt.
+Returns 1 when the continue key was pressed and the results are final.
+The player count is the global itself (`g_sortedPlayers[g_sortedPlayerCount++] = player`), which VC6 keeps in a register
+across the loop; the place numbers are two separate stores through a Player* local.
+
+RaceMode::DrawTotalResults 0x48a920
+
+Same idioms as DrawStageResults: the place loop counts against the global itself through a Player* local,
+and the Color is default-constructed (EH state) before its value store.
+Totals table: sorts the players collected by DrawStageResults by their summed stage times, writes
+Player::place and draws title, rows (rank, flag, name, car, total time; from the second row on the time behind the leader) and the prompt.
+Returns 1 when a key was pressed (the keys are cleared).
+
+RaceMode::PointsScreen 0x48b080
+
+Exact through register colouring and stack slots: `row` is declared before the `if`, `points` is below 4 bytes (it takes the
+dead `award` slot), there are no iw / ih locals and `done` is declared before sx. CarTypeName (above) gives the row loop's
+scratch registers.
+Draws the championship points table after a race. With `award` set, the first six players of
+g_sortedPlayers are scored (g_championshipPoints = 10, 6, 4, 3, 2, 1) and ranked first. Returns 1 when a key
+press ends the screen.
+
+RaceMode::ReplayBar 0x48b620
+
+Replay control bar: seven buttons, driver name/time/position; sets m_replayCommand (0-4). Returns -1 to save the
+replay (button 5) and 1 to go on.
+Both scale resets use inline SetScale; class name goes through a one-argument inline helper (temp rotation).
+The car icon index is a named local (takes over edi from `player`).
+
+RaceMode::SaveReplayMenu 0x48bd10
+
+Screen for saving the replay: two buttons and eight name slots, chosen by mouse or keys; a filled slot asks before it is
+overwritten. Returns 1 on Back.
+mouse is a Vec2 copy-constructed from the global; slot name is an if/else of two Print calls, empty arm first.
+Enter branch clears m_editing/textInput BEFORE fetching the replay list (ReplayFiles).
+
+RaceMode::DrawGameOver 0x48cca0
+
+The game over screen over the in-game image. `variant` != 0 adds a line of text: 0x162 when bit 0 is set, else 0x161.
+Returns 1 once Return or the mouse button was pressed.
+First Print's y is its own variable (y0), `float y = y2;` after.
+
+RaceMode::StageEndMenu 0x48cf80
+
+The menu after a stage, with three entries (go on with the next stage, rally or player; restart; quit), chosen with the
+arrow keys or the mouse. Returns 1 for the first entry, -1 for the second, -2 when the quit dialog was confirmed.
+`enter` and `y` are real locals that VC6 packs into the dead `reset` parameter slot (no pun on `reset`); the
+delta chain tests 1 before -1.
+
+RaceMode::OptionsMenu 0x48d7f0
+
+The race options menu: five entries (four volume sliders with +/- arrows, and "back"), driven by the keyboard
+and the mouse. `init` re-selects the entry under the mouse. Returns -1 when the menu is closed, otherwise 1.
+Title colour via inline SetColorObj(Color(...)); item (1, 1) scale assigned in both arms; cursor is a Vec2
+temporary.

@@ -1,4 +1,4 @@
-// Network race mode (0x481390-0x4843df): race-mode class for network games.
+// NetRace, the race mode of network games.
 #include "car.h"
 #include "stage.h"
 #include "race.h"
@@ -21,27 +21,26 @@
 #include "dplay8.h"
 #include <stdlib.h>
 #include <string.h>
-// ComparePlayersTotal (0x482850) sits between 0x4825d0 and 0x4828d0 of this file in the original.
 #include "debug_log.h"
 
 extern char g_randomName[];            // RandomName buffer [0x564718]
 extern int g_compareSplitColumn;               // column compared by ComparePlayersBySplit [0x564754]
 extern Player* g_gridPlayers[];         // grid order buffer [0x56473c]
 extern const int g_kickoutLimits[7];       // lag limit (ms) per GameOptions::kickoutTime 0..6 [0x4e2424]
-void ServiceCallback(int, int status, const char*, void* instance); // 0x483980 (gcd_authenticate_user callback; instance is the Player)
+// 0x483980: gcd_authenticate_user callback; instance is the Player
+void ServiceCallback(int, int status, const char*, void* instance);
 
 // Nothing reads it.
 int g_unusedNetworkRace = 1;  // 0x4fe6a0
 
-// Inline: the original keeps this body beside the identical out-of-line one at 0x485ad0, which the linker would fold otherwise.
+// Must stay inline for the match.
 inline int ComparePlayersTotal(const void* a, const void* b);
 int ComparePlayersBySplit(const void* a, const void* b);   // these two are only used here as well
 int ComparePlayersStanding(const void* a, const void* b);
 
-const char* DXErrorString(HRESULT hr);  // 0x49e390 in the 1.00 build
+const char* DXErrorString(HRESULT hr);  // DirectX error string
 
-// This file uses the real push_back / erase / resize; the accessors of Player and NetRace::IsHost are the inline call sites
-// that make the compiler call insert, size and erase here.
+// The accessors of Player and NetRace::IsHost and the real vector calls are needed for the match.
 // FUNCTION: RALLYTROPHY 0x484380
 // SYMBOL: ?erase@?$vector@PAVPlayer@@V?$allocator@PAVPlayer@@@std@@@std@@QAEPAPAVPlayer@@PAPAV3@0@Z
 
@@ -82,9 +81,8 @@ NetRace::NetRace()
     m_pingSprite->alphaOp = 2;
 }
 
+// Deletes the race; emptying the player list with resize(0) matters for the match.
 // FUNCTION: RALLYTROPHY 0x4815a0
-// The player list is emptied with resize(0): its default argument is the zeroed stack slot before the
-// out-of-line erase (0x484380).
 NetRace::~NetRace()
 {
     Lock();
@@ -102,8 +100,9 @@ NetRace::~NetRace()
     m_pingSprite = 0;
 }
 
-// Puts all cars on their start places and the clock to -3000 ms. mode 0: a race, with the start slots the host assigned and cleared
-// times, and the clock stands until the start; otherwise a replay: slots and times stay and the clock runs at once.
+// Puts all cars on their start places and sets the clock to -3000 ms. replay = 0: a race, with the start slots that the
+// host assigned and cleared times, and the clock stands until the start. Otherwise a replay: slots and times stay and
+// the clock runs at once.
 // FUNCTION: RALLYTROPHY 0x481700
 void NetRace::PlaceAtStart(int replay)  // 0x10
 {
@@ -150,8 +149,9 @@ void NetRace::PlaceAtStart(int replay)  // 0x10
     }
 }
 
+// Resets the race.
+// The volatile `running` store matters for the match.
 // FUNCTION: RALLYTROPHY 0x481860
-// The volatile `running` store stops the scheduler hoisting the replay load above the zero stores.
 // History: analysis/history/net_race.md
 void NetRace::Reset(int replay)
 {
@@ -186,10 +186,9 @@ void NetRace::Reset(int replay)
     ClearMessages();
 }
 
-// FUNCTION: RALLYTROPHY 0x481940
-// One simulation step of dt ms: clock correction, lag/ping classification of remote players, then physics in steps
+// One simulation step of dt ms: clock correction, lag and ping classification of remote players, then physics in steps
 // of at most 4 ms.
-// Two Car::BeginFrame call sites (each branch calls and continues).
+// FUNCTION: RALLYTROPHY 0x481940
 // History: analysis/history/net_race.md
 void NetRace::Update(int dt)
 {
@@ -198,8 +197,8 @@ void NetRace::Update(int dt)
     frameDeltaCount++;
     int started = running;
     ServiceNetwork();
-    // Pays off the host's clock correction, at most dt per step. As in the original a negative rest smaller than dt has the wrong sign in
-    // `step`: it doubles and this step gets longer instead of shorter; the following steps make up for it.
+    // Works off the host's clock correction, at most dt per step. Bug of the original: a negative rest smaller than dt
+    // has the wrong sign in `step`, so it doubles and this step gets longer; the following steps make up for it.
     if (syncAdjust) {
         int step = dt;
         if (abs(syncAdjust) < dt) {
@@ -344,10 +343,10 @@ void NetRace::Update(int dt)
         m_time = time;
     }
 }
-// FUNCTION: RALLYTROPHY 0x481e20
 // Keeps remote players ghosts all the time in ghost mode. Any other ghost becomes solid again after 5000 ms, once its
 // car no longer overlaps the box of a car that is not a ghost.
-// A while loop with i++ at the label (a for loop enregisters the outer index in edi).
+// The while loop matters for the match.
+// FUNCTION: RALLYTROPHY 0x481e20
 // History: analysis/history/net_race.md
 void NetRace::UpdateGhostedPlayers()
 {
@@ -419,9 +418,9 @@ void NetRace::Draw()
     }
 }
 
+// Rebuilds the standings for the local player's split: the players who reached it, sorted by their time there, then the
+// rest by progress.
 // FUNCTION: RALLYTROPHY 0x482010
-// Rebuilds the standings for the local player's split: players who reached
-// it sorted by their time there, then the rest by progress.
 void NetRace::BuildStandings()
 {
     int stage = m_localPlayer->splitsPassed;
@@ -486,7 +485,6 @@ void FormatTime(int time, char* text)
 
 // Writes a time difference in ms as "+M:SS:hh" without leading zeros.
 // FUNCTION: RALLYTROPHY 0x4822b0
-// Same shape as FormatSignedTimeDelta 0x486be0; `started = 1` comes first in the first two digit blocks, the third has none.
 // History: analysis/history/net_race.md
 void FormatTimeDelta(int time, char* text)
 {
@@ -520,8 +518,8 @@ void FormatTimeDelta(int time, char* text)
     text[i] = 0;
 }
 
-// FUNCTION: RALLYTROPHY 0x4823f0
 // qsort comparators over Player* arrays.
+// FUNCTION: RALLYTROPHY 0x4823f0
 int ComparePlayersBySplit(const void* a, const void* b)
 {
     Player* left = *(Player**)a;
@@ -608,8 +606,8 @@ void NetRace::CloseLobbyAndSendGrid()
     }
 }
 
+// Returns true when every active player has a result for each stage up to the current one.
 // FUNCTION: RALLYTROPHY 0x482530
-// True when every active player has a result for each stage up to the current one.
 bool NetRace::HasAllResults()  // 0x1c
 {
     bool result = true;
@@ -624,8 +622,8 @@ bool NetRace::HasAllResults()  // 0x1c
     return result;
 }
 
+// Returns the round-trip latency to a remote player in ms (0 for local players).
 // FUNCTION: RALLYTROPHY 0x482580
-// Round-trip latency to a remote player in ms (0 for local players).
 int NetRace::GetLatency(Player* player)
 {
     int latency = 0;
@@ -642,9 +640,10 @@ int NetRace::GetLatency(Player* player)
     return latency;
 }
 
+// Host: assigns start positions. For a new race, drops the players that are not ready (state 2, player check answered)
+// and shuffles the rest; otherwise orders the grid by total time, the shortest time gets the highest slot. In ghost
+// mode every slot is 0.
 // FUNCTION: RALLYTROPHY 0x4825d0
-// Host: assigns start positions. For a new race, players that are not ready (state 2, player check answered) are dropped and the
-// rest shuffled; otherwise the grid is ordered by total time, the shortest one with the highest slot. In ghost mode every slot is 0.
 void NetRace::AssignStartSlots(int newRace)
 {
     if (!m_host) {
@@ -762,7 +761,7 @@ void NetRace::SetRemovalAllowed(int value)
     removalAllowed = value;
 }
 
-// Adds a joined player. When the host has closed the session for new players the player is removed again.
+// Adds a joined player. If the host has closed the session for new players, removes the player again.
 // FUNCTION: RALLYTROPHY 0x4828e0
 Player* NetRace::AddPlayer(const WCHAR* name, DWORD id, int host, int local)
 {
@@ -784,8 +783,8 @@ Player* NetRace::AddPlayer(const WCHAR* name, DWORD id, int host, int local)
     Unlock();
     return player;
 }
+// Queues the player in m_removed.
 // FUNCTION: RALLYTROPHY 0x4829e0
-// Queues the player in m_removed (the insert stays the shared out-of-line fill-insert instance).
 void NetRace::RemovePlayer(Player* player)
 {
     Lock();
@@ -804,7 +803,8 @@ void NetRace::QueueRemoval(int value)
     removeQueue.push_back(value);
 }
 
-// The bits of authFlags: 1 challenge sent, 2 answer received, 4 check started, 8 failed. ServiceNetwork disconnects a player with bit 8.
+// Bits of authFlags: 1 challenge sent, 2 answer received, 4 check started, 8 failed. ServiceNetwork disconnects a
+// player with bit 8.
 // FUNCTION: RALLYTROPHY 0x482bf0
 void NetRace::FlagAuthFailure(Player* player)
 {
@@ -833,9 +833,8 @@ void NetRace::SetHost(Player* player)
     Unlock();
 }
 
+// Splits a received buffer into messages: type 0 for the race, type 1 for the sending player.
 // FUNCTION: RALLYTROPHY 0x482c90
-// Splits a received buffer into messages: type 0 for the race, type 1 for
-// the sending player.
 void NetRace::OnReceive(Player* sender, const BYTE* data, DWORD size)
 {
     if (size > 1) {
@@ -855,10 +854,9 @@ void NetRace::OnReceive(Player* sender, const BYTE* data, DWORD size)
     }
 }
 
+// Handles one race message and returns its size.
+// The place of the `length` assignments matters for the match.
 // FUNCTION: RALLYTROPHY 0x482ce0
-// Handles one race message; returns its size.
-// `length` is set at the top of cases 5 and 6 (the original's mov ebp,K positions); case 2 reads data[2] in the
-// loop condition.
 // History: analysis/history/net_race.md
 int NetRace::OnMessage(const BYTE* data, int size)
 {
@@ -969,8 +967,8 @@ int NetRace::OnMessage(const BYTE* data, int size)
     return length;
 }
 
-// FUNCTION: RALLYTROPHY 0x482fe0
 // Tells the host this player's state.
+// FUNCTION: RALLYTROPHY 0x482fe0
 void NetRace::SendState(int state)
 {
     MsgState message;
@@ -999,8 +997,8 @@ void NetRace::SendLoadProgress(BYTE value)
     g_netSession->m_peer->SendTo(0, &buffer, 1, 150, 0, &handle, 0x32);
 }
 
-// FUNCTION: RALLYTROPHY 0x483090
 // Tells the host the local player's name, car, gearbox and nationality.
+// FUNCTION: RALLYTROPHY 0x483090
 void NetRace::SendPlayerInfo()
 {
     MsgPlayerInfo message;
@@ -1019,8 +1017,8 @@ void NetRace::SendPlayerInfo()
     g_netSession->m_peer->SendTo(m_hostPlayer->id, &buffer, 1, 0, 0, &handle, 8);
 }
 
-// FUNCTION: RALLYTROPHY 0x483130
 // Sends the local car's setup to everyone.
+// FUNCTION: RALLYTROPHY 0x483130
 void NetRace::SendSetup(BYTE repairBody)
 {
     MsgSetup message;
@@ -1046,10 +1044,9 @@ int NetRace::GetHostState()
     return hostState;
 }
 
+// Network service of one frame: removes dropped players, sends the answer of the player check, and as host sends the
+// player list, state, clock corrections and player check challenges.
 // FUNCTION: RALLYTROPHY 0x4831c0
-// Per-frame network service: removes dropped players, sends the answer of the player check,
-// the host's player list, state, clock corrections and player check challenges.
-// The removal test is one condition (`removalAllowed && m_removed.size() > 0`), so the player check is a plain `if`.
 // History: analysis/history/net_race.md
 void NetRace::ServiceNetwork()
 {
@@ -1095,7 +1092,8 @@ void NetRace::ServiceNetwork()
         gcd_compute_response(GetProductKey(), (const char*)local->GetChallenge(), message.response);
         buffer.size = sizeof(message);
         buffer.data = &message;
-        IDirectPlay8Peer* peer = g_netSession->GetPeer(); // fakematch: one-use local, m_peer load after the buffer setup as in the original
+        // fakematch: one-use local, m_peer load after the buffer setup
+        IDirectPlay8Peer* peer = g_netSession->GetPeer();
         message.id = local->GetId();
         peer->SendTo(m_hostPlayer->GetId(), &buffer, 1, 0, 0, &handle, 8);
         challengeReceived = 0;
@@ -1235,7 +1233,7 @@ void NetRace::ServiceNetwork()
                             delta = -delta;
                         }
                         if (delta * other < 0) {
-                            DWORD id = player->GetId(); // fakematch: one-use local, loads id after the delta*other test as the original
+                            DWORD id = player->GetId(); // fakematch: one-use local, loads id after delta*other test
                             int half = (delta - other) >> 1;
                             if (abs(half) > 20) {
                                 if (half > 300) {
@@ -1255,8 +1253,8 @@ void NetRace::ServiceNetwork()
     }
 }
 
+// Returns a random lowercase name of up to 32 letters (static buffer).
 // FUNCTION: RALLYTROPHY 0x483930
-// A random lower-case name of up to 32 letters (static buffer).
 char* NetRace::RandomName(int length)
 {
     if (length > 32) {
@@ -1269,8 +1267,8 @@ char* NetRace::RandomName(int length)
     return g_randomName;
 }
 
-// FUNCTION: RALLYTROPHY 0x483980
 // Completion callback of gcd_authenticate_user: flags the player when the check fails.
+// FUNCTION: RALLYTROPHY 0x483980
 void ServiceCallback(int, int status, const char*, void* instance)
 {
     Player* player = (Player*)instance;
@@ -1279,9 +1277,9 @@ void ServiceCallback(int, int status, const char*, void* instance)
     }
 }
 
+// Sends of one frame: the split time when the local player passes a split gate, and the car state every 100 ms (once a
+// second with the extension).
 // FUNCTION: RALLYTROPHY 0x4839a0
-// Per-frame sends: the split time when the local player passes a split gate, and the car state every 100 ms (once a second with
-// the extension).
 void NetRace::SendUpdate()
 {
     Player* local = m_localPlayer;
@@ -1350,9 +1348,8 @@ void NetRace::SendUpdate()
     }
 }
 
+// Returns true when every active player has loaded the stage and waits at the start (state 5).
 // FUNCTION: RALLYTROPHY 0x483bb0
-// True when every active player has loaded the stage and waits at the start (state 5, which Update sends after
-// ten frames).
 int NetRace::AllLoaded()
 {
     int result = 1;
@@ -1368,9 +1365,9 @@ int NetRace::AllLoaded()
     return result;
 }
 
+// Host: tells every player how long to wait before starting, so that all starts line up despite latency (half the round
+// trip, at most 300 ms).
 // FUNCTION: RALLYTROPHY 0x483c10
-// Host: tells every player how long to wait before starting so that all
-// starts line up despite latency (half the round trip, at most 300 ms).
 void NetRace::SendStartTimes()
 {
     IDirectPlay8Peer* peer = g_netSession->m_peer;
@@ -1537,9 +1534,10 @@ void NetRace::DrawPingIcons()
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x484190
-// Right/bottom edges are stored in place (not via SetQuad) so x+w is computed before y+h; w is declared first.
 // Draws one 16x16 icon from the 2x2 sheet of m_pingSprite (kind 0..2, 2 = the best connection).
+// The order of the stores matters for the match.
+// FUNCTION: RALLYTROPHY 0x484190
+// History: analysis/history/net_race.md
 void NetRace::DrawPingIcon(float x, float y, int kind)
 {
     Vec2 uv[4];
@@ -1564,14 +1562,12 @@ void NetRace::DrawPingIcon(float x, float y, int kind)
     g_renderDevice->DrawTexturedQuad(position, uv, color, 1.0f, 1.0f);
 }
 
-// Compiler-generated functions VC6 emits for this module. Each marker names the exact COFF symbol.
+// Compiler-generated functions.
 
+// NetRace scalar deleting destructor
 // FUNCTION: RALLYTROPHY 0x481580
 // SYMBOL: ??_GNetRace@@UAEPAXI@Z
-// NetRace scalar deleting destructor
 
-// Module end: the guard-bit initialiser of the STL header statics and its
-// atexit registration, which VC6 emits for every file including <string>/<vector>.
 
 // FUNCTION: RALLYTROPHY 0x4843b0
 // SYMBOL: _$E24
@@ -1579,7 +1575,7 @@ void NetRace::DrawPingIcon(float x, float y, int kind)
 // FUNCTION: RALLYTROPHY 0x4843d0
 // SYMBOL: _$E23
 
-// Seven entries: 60000 at 0x4e2424 belongs to kickoutTime 0, and the index is kickoutTime itself.
+// Seven entries, indexed by kickoutTime; entry 0 is 60000.
 extern const int g_kickoutLimits[7] = {60000, 500, 1000, 1500, 2000, 2500, 3000};  // 0x4e2424
 char g_randomName[36];  // 0x564718
 Player* g_gridPlayers[6];  // 0x56473c: grid order buffer

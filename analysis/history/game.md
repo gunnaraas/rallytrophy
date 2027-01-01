@@ -244,3 +244,98 @@ RunArcade 0x433bc0 with its log: without the local `tyres` still 12 bytes differ
 - RunArcade 0x433bc0 `tyres` (tag kept): nine forms with and without first, leg and tyres: 12 to 313 lines.
 - BuildFrontEnd (tag kept): Sprite::SetColor for all 14 needs a caller of 2574 to 2607 nodes, it has 2237; a plain inline
   `FillColor(float* c, float v) { c[3] = c[2] = c[1] = c[0] = v; }` (37 nodes, exact in CreateUiResources) needs 2231 to 2264 and has 2153.
+
+## Notes moved from the source (2027-01-01)
+
+Game::Play (inline, include/game.h)
+
+Plays menu sound index: 0 soundMove, 1 soundSelect, 2 soundBack, 3 soundLimit (consecutive members, 0x70 apart).
+Not an array: Game::Game's unwind map (ehmap.py 0x4303e0) gives the four sounds their own states
+16..19 (SoundSource::~SoundSource at 0x139224/0x139294/0x139304/0x139374), while the real member arrays labels[7] and sfx[32] are
+one state each through the eh vector destructor iterator, so `SoundSource sounds[4]` would change the constructor. The callers'
+bytes do show indexed address arithmetic: Play(0) sites are `mov eax,game; lea ecx,[eax+0x139224]`, Play(1..3) sites
+`mov ecx,game; add ecx,0x139294` (GameModeMenu::Frame 0x4267a0); direct `soundMove.Play()` calls give `add` at the 0 sites and a
+switch over the four members gives `lea` at the 1..3 sites (both DIFF), so the original helper indexed from the first member.
+
+Game::Run 0x4309d0
+
+The game from start to exit: reads game.ini, builds the front end, then runs the choice of the main menu again and again.
+The three Clear() calls are written out in each of cases 0, 1 and 4, and the exits are gotos.
+
+Game::CreateTextRenderers 0x430cf0
+
+The original's unwind table has maxState 11 (states 0-4 are the five `new` expressions, 5-10 have no cleanup and no state store in the code) against 5
+here, so its EH table is not reproduced (the code is exact). In the whole binary only this function and Config::Validate 0x4079c0 have no-cleanup unwind
+entries outside try blocks. VC6 makes such entries from EH constructs in code it removes as dead: in a scratch compile `if (0) { G = new T(1); }` (T with an
+out-of-line constructor) or a `new` after a `return` gives one entry, and an `if (0)` block with six `new WrappedGlyphFont(...)` after the `if (!bigText)`
+block gives the original's maxState 11 and parents, all bytes exact. It is not in the source: what the six dead statements were is unknown (no extra font
+name in the exe, but a literal used only in dead code is not written to the object file). The 1.00 build (0x42ee90) has maxState 5, exactly this source:
+the dead states came with 1.01. Value classes with empty constructors and destructors as arguments or temporaries and inline helpers do not make such
+states; an empty `try` does (two each) but changes the code, and three dead `try` blocks move the frame slot in all five cleanups. In the linked program
+these 48 bytes (0x4e7a98) are what .rdata is short of.
+
+SetFrontEndColor (used by Game::BuildFrontEnd 0x430f60)
+
+fakematch: 2026-12-28: Sprite::SetColor under another name, __forceinline, ours and used by BuildFrontEnd only: its 14 calls must take nothing from the
+inline budget. With Sprite::SetColor itself (49 nodes a call) the caller would need 2574 nodes and has 2237; a __forceinline Sprite::SetColor breaks
+CreateUiResources, Car::LoadTextures and ModelFile::ReadMaterial.
+
+Game::BuildFrontEnd 0x430f60
+
+Builds the front-end once: background image, line sprites, cursor, the seven main-menu labels, the embedded screens' Setup, and a random background
+video data/video/menu<1..11>.bik.
+What makes it match: exactly two inline calls without cost (IsNetworkGame) between the label loop and `name`, and the log statement of the 1.00 build at
+the end: without its nodes the string calls expand differently.
+
+Game::StartRace 0x433220
+
+Matches with: case 0 sets state, then limit from `r != 0` in its own if/else; the selection read through the screens' accessors; saved
+stages/first stored after the player loops; the car local before service.Run and the split SaveRelay test.
+Front-end race start: runs the mode / career / name / car / track screens as a state machine, creates the
+players and runs every stage of the selected rallies (service area before each pair of stages).
+
+Game::RunArcade 0x433bc0
+
+What makes it match:
+- Case 3 sets `state = 4` first and reads the choice through SelectedCar() / SelectedAutomaticGears(), as StartRace does: state is then live while the screen's
+  address is held, so the address takes ebx, the zero is reloaded on the back edge and the state loop has the original's shape.
+- `this` has to outrank r2 (a tie goes to r2): the accessor SelectedRally() adds one web in a block with `this`.
+- The four exits are `return -1;` as in StartRace, not `goto done`: with the gotos every definition of rally was stored to memory at once, now the state
+  loop keeps rally in ebp.
+- The opponents go through Player's setters; first, leg and tyres are values of their own.
+The two-dimensional opponent and tyre tables are for reading only (no byte depends on them).
+The arcade mode (entry 1 of the main menu; Game::Run sets g_race.arcadeMode and clears g_race.damageEnabled before it). The player races five computer
+cars (data/AI/ai1.ini; names, nationalities and cars by difficulty from g_opponents and g_opponentCarModels) over the arcade stages of each rally
+(TrackSelectMenu::rally[].firstArcade, numArcade). A resumed save unlocks the arcade stages and rallies it has reached. StartRace 0x433220 is
+entry 0, the rally mode.
+
+Vec2::Vec2 0x490ad0
+
+The shared empty constructor (every class with an empty ctor folds into it): returns this.
+Vec2's own inline constructor. The out-of-line empty constructors (ReplayFiles, SaveGame) are the other copy, 0x403c90: the linker does not fold the
+two kinds.
+
+Game::RunConfirmDialog 0x436250
+
+Modal "question / Yes / No" dialog: Left/Right or the mouse pick the answer, Enter or a click confirms, Esc
+cancels.
+Returns 1 for Yes. Real std::string (ctor, += twice, c_str) and the house inline TextRenderer::SetColorObj for
+the five
+text colours; the last colour assignment is a Color temporary (sets the back-edge 1-before-0 reload order).
+
+Game::RunConfirmDialog 0x436250 (colour copy)
+
+fakematch: the last colour is copied through a Color temporary: with `color = TextColors::item` in all five places one `xor ebx, ebx` stands elsewhere
+(6 bytes). The function lacks one symbol there: the temporary in any one of the last four assignments gives it.
+
+Game::ConfirmDialog 0x437220
+
+One frame of a Yes / No dialog drawn into the running scene (question: text 0x21). Returns -1 while it is open, else 0 for Yes, 1 for No.
+Twin of 0x437770 (tools/twins.py): same body on the same class; originals differ only in title id and EH table.
+
+Game::DrawBarStep 0x437cc0
+
+---- Group G17 (draft GH, continued) ----
+Draws a size x 32 slice (u 0.2-0.3 of the full height) of lineMain at (x, y): one step of a bar.
+VC6 emits `fld x; fadd size` for `size + x` in any operand order; computing the right edge as
+`right = size; right += x` gives the original `fld size; fadd x`.
