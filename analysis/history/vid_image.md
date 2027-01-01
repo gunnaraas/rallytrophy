@@ -204,3 +204,70 @@ Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the 
 ## 0x4acd60 `BitmapOps::Downsample` (2026-12-28, nothing replaced)
 
 `width >> xShift` with a power-of-two helper, the shift as a second statement, another order: 34 lines or more.
+
+## Notes moved from the source (2027-01-01)
+
+### file 0x4aaca0
+
+```text
+The image module (0x4aaca0..0x4ade40) is one translation unit. Evidence: 0x50216c is a pointer variable (-> "Out of memory"
+at 0x502190) referenced only from this range, so one file-static serves all; the .data block is contiguous: the pointer
+0x50216c, "Bugbear Entertainment Ltd. " 0x502170, "Out of memory" 0x502190, "Bitmap not loaded" 0x5021a0 and "Trying to
+downsample..." 0x5021b4. Weak point: the literals are COMDATs, and 0x4ad1d0 (an OBB overlap test called from game code) has
+no data reference, so its membership rests on contiguity only.
+```
+
+### VidImage::VidImage 0x4aad10
+
+```text
+The "Out of memory" message pointer must be a file-static `static const char*` defined here (extern: 2 bytes off).
+The throw is a runtime_error, not logic_error.
+History: analysis/history/vid_image.md
+```
+
+### VidImage::Convert 0x4ab010
+
+```text
+The old buffers and the 32-bit copy are freed with delete[]; format 10 sets the format before rowBytes, has no `h` local, and
+walks data through `row`; format 0 reads each pixel into `v` with `*sp++`.
+The inline choice for the strings (assign(s, n) a call in the first six throws, expanded in the last) needs a function
+of 1940 nodes or more: counted loops, pointer steps as statements of their own, sizes through bpp and an indexed palette give that.
+History: analysis/history/vid_image.md
+```
+
+### VidImage::DecodeArgb32 0x4ab910
+
+```text
+Exact: the x loops read img->width (no `w` local) and case 0 reads img->palette in place (no `pal`). Two locals fewer put
+case 6's names in the next symbol block (from 256), so the sort keys of a and g wrap at 16 bits and the OR order is r, a, g.
+History: analysis/history/vid_image.md
+```
+
+### VidImage::DecodeArgb32 0x4ab910
+
+```text
+The alpha nibble as (v >> 12) << 28 and the nibble copies as (x >> 4) & byte mask; VC6 folds them into the
+asm's `and 0xfffff000; shl 16` and into one shr of the masked sum (rotl(0xff000000, 4) = 0xf000000f is the
+alpha mask there).
+```
+
+### VidImage::LoadTga 0x4abf30
+
+```text
+Reads a TGA file: true colour or palette, plain or run-length coded. Returns 0 for any other type.
+The inline budget is 2 x the caller's node count (c2 0x107180fd). The original's calls at the third throw need a count of
+1727..1790 (tools/c2trace/inlsim.py). Braced bodies,
+counted-up loops and explicit != 0 / == 0 tests give 1729, with `unsigned char top`, total = width * height, a `last` row
+index and the step before row.
+History: analysis/history/vid_image.md
+```
+
+### BitmapOps::Resize 0x4ac920
+
+```text
+Resizes with bilinear filtering; outputFormat 0xffffffff keeps the old pixel format.
+The original keeps the four fistp results at 2 references, below the PxQ copies; that needs a named float constant in the
+function (without one each asm operand counts 3 references). With 1/65536 and 0.5 named the slots, the y-loop head and the
+size agree; 1.0f stays a literal (naming it too: 1088 or more).
+History: analysis/history/vid_image.md
+```

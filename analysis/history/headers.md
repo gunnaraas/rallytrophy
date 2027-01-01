@@ -168,3 +168,117 @@ Measured weights: a setter with one float parameter 4, with two parameters 5, a 
 The free SetBrakeDamage / SetSteerDamage of car_damage.cpp repeated the members of Wheel and are gone too (no effect on the count).
 Also exact with the member itself, and kept: Player's four one-use accessors of net_race.cpp (GetAverageClockOffset, GetReportedClockOffset, GetAuthFlags, GetKeyResponse).
 Wheel::SetDriven and Wheel::SetInertia as members are exact each alone, not together (Car::Car 13702 of 13705 bytes).
+
+## Notes moved from the source (2027-01-01)
+
+### SetProjection [rallytrophy.h]
+
+```text
+Programs the projection (field of view, aspect 1, near, far) through SetPerspective. The original stores the three float
+parameters to homes and pushes them from registers, which a direct SetPerspective call does not do (RainEffect::Update 0x473470,
+the mirror 0x464ab0..).
+```
+
+### MouseInput [rallytrophy.h]
+
+```text
+GetPosition 0x4243c0 / SetPosition 0x4b6d00 are called with `mov ecx, [0x56b0c0]`; the mouse hook writes the static
+cursor (0x57ba00).
+```
+
+### DebugLogStub [rallytrophy.h]
+
+```text
+Exceptions the game throws (RTTI exists only for these).
+Empty in release; identical bodies fold to 0x402c90. Inline with a body: every object gets its own copy at the
+end, so only header inline functions emitted after it (file_error's constructor) see it as non-throwing.
+```
+
+### RenderOptions [rallytrophy.h]
+
+```text
+Option blocks (initialised data in .data; the original has them as objects: values of 0 lie between the others, where
+VC6 puts a plain int without a value into .bss, and each block starts at a multiple of 8). The names are ours.
+```
+
+### ConfigVector4 [rallytrophy.h]
+
+```text
+Vector2/3/4 storage: Config::ParseVector2 0x405f50, ParseVector3 0x406390, ParseVector4 0x4067e0.
+The empty constructor: Stage::Stage 0x40c9b0 builds Stage::splashColor with the array constructor helper.
+```
+
+### ConfigStringEntry [rallytrophy.h]
+
+```text
+Ordinary classes, not a template ConfigValue<T, Type>: the original has their destructors (0x4096e0, 0x409720) behind the guard of config.cpp, where
+the members of classes of the precompiled header stand; template members stand in front of it.
+```
+
+### Voice [sound.h]
+
+```text
+0x4, 0x8: written on the Miles thread too (OnSampleEnd clears active; PlayNextSpeech(1) from it sets active to 1 and unk4 to 0).
+volatile: each store stays in source order (PlayNextSpeech's active/unk4 before the start push, Play3D's active before the
+handle load, AllocateVoices' template init) and Stop/Stop3D test a fresh load.
+unk4 is only cleared, never read.
+```
+
+### SoundSource::GetSample [sound.h]
+
+```text
+fakematch: 2026-12-25 (iteration 361): GetSample is an accessor of ours with one user, ~Stage (0x40ebc0): the member itself is 4 bytes off there, because the
+original loads the sample before g_soundSystem. Game::Release and CarSounds are exact with and without it.
+```
+
+### SoundSource::flags [sound.h]
+
+```text
+0x5c: SOUND_CHANGED_* bits. volatile: every access in the original is its own load/op/store, even the
+back-to-back group clears in Play3D/Update3D (one merged `and` otherwise) and every setter's |= (a memory-
+operand `or` otherwise). One |= of two bits (SetVolume's 0x24) and a full-word copy and clear (Update3D, Reset)
+rule out a bitfield struct.
+```
+
+### SoundSource::playing [sound.h]
+
+```text
+0x60: cleared by the Miles end-of-sample callbacks (OnSampleEnd/On3DSampleEnd, Miles thread). volatile: the
+original keeps every store in place (Play's and Update3D's playing = 1 are not moved past later loads).
+```
+
+### SoundSystem::m_speechPriority [sound.h]
+
+```text
+0x258: guarded by m_lock, which PlayNextSpeech takes on the Miles thread. volatile: StopSpeech's clear stays
+after the queue flush, before the unlock's push (a plain store is scheduled below it).
+```
+
+### SoundSystem::m_speechQueue [sound.h]
+
+```text
+A std::queue: 0x4985b0 stands directly behind the constructor, the place of the implicit ~queue (a ~deque is a template
+member and comes behind the last function), and pop_front 0x49b000 and _Buyback 0x49b380 stand where queue::pop asks for them.
+```
+
+### Stage [stage.h]
+
+```text
+Full layout of Stage (0x2534 bytes; ctor 0x40c9b0, dtor 0x40ebc0). The destructible members and their order come
+from the unwind maps of both functions (states 0-41 = members in declaration order); the member types are chosen so
+that VC6 generates the same destruction code as the original: see ~Stage. Include this header first in
+the Stage TUs; it hides the partial declaration in race.h.
+```
+
+### TrackList [stage.h]
+
+```text
+The game's intrusive list (0x14 bytes). A node with a user destructor is deleted through its scalar deleting
+destructor (0x49ada0, list at 0x98); plain nodes go to operator delete (lists at 0xac, 0xc0).
+```
+
+### Stage::Roughness [stage.h]
+
+```text
+Name ours: Car::SetState, Car::PlaceAt and Car::UpdateWheelContact all copy the value through the FPU, as an accessor's value is.
+```

@@ -232,3 +232,39 @@ inline member. AnimalPath with its own operator=, constructor or destructor: no 
 
 With `Vec3::operator=` `__forceinline` in vec3.h, `Vec3 a, b;` in AnimalPath is exact and PathPoint is not needed. Not adopted: a forced `operator=` breaks functions in car.cpp, model_file.cpp, model_cache.cpp and
 stage.cpp. The other forced Vec3 members (stage.md, 0x40c9b0, set S2) do not help here: 766 bytes instead of 818.
+
+## Notes moved from the source (2027-01-01)
+
+### Stage::UpdateAnimal 0x417540
+
+```text
+The up axis is a Vec3 temporary: with a named local the scheduler gets three more possible-alias edges, and local30 would not be loaded first. The zero
+of animalDir.y stands after animalPhase (see the line).
+The running animal: takes the free path whose start is nearest among those between (activate - scare) and activate distance of the car
+(or the path of the replay's log), with the chance animalPropability, and moves the animal along it, faster when the car is near.
+History: analysis/history/stage_animals.md
+```
+
+### Stage::UpdateAnimal 0x417540
+
+```text
+The binary does NOT flatten the direction: y is overwritten by the two lines below and ends as r->b.y - r->a.y. (The same store placed after
+animalPhase = 0 would give the original's store order, because /Oa lets the `-=` overtake it, but then reads as y = 0.)
+```
+
+### Stage::UpdateAnimal 0x417540
+
+```text
+Reads as "flatten the direction", probably the author's line, but the binary does NOT do it: /Oa lets the y of `animalDir -= r->a`
+above be stored after this zero (fsub at 0x417775, zero at 0x41777e, fstp at 0x417787), so y ends as r->b.y - r->a.y.
+```
+
+### std::vector<AnimalPath>::insert 0x417ee0
+
+```text
+AnimalPath's points are PathPoint (Vec3 + a __forceinline operator=), so the inlined
+AnimalPath::operator= copies a/b singly instead of calling Vec3::operator= twice per site; the dtor call
+resolves to the folded empty function 0x402c90.
+fakematch: the __forceinline PathPoint::operator= (plain ScenePoint::operator= is not inlined at that depth).
+History: analysis/history/stage_animals.md
+```

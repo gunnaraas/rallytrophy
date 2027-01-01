@@ -1,4 +1,4 @@
-// Collision model ColModel (0x419f00-0x41b7ef): the constructors, Transform, ComputeSel and the edge table.
+// ColModel, a collision model: the constructors, Transform, ComputeSel and the edge table.
 #include <string>
 #include "col_model.h"
 #include <math.h>
@@ -9,19 +9,17 @@
 #include "x87_xform.h"
 #include "dot_product.h"
 
-// Definitions without initialiser, in the original's order (with a precompiled header the compiler lays them out from
-// the last to the first).
+// The order of these definitions without initializer must stay for the match.
 int g_colModelIntCount;  // 0x50850c
 int g_colModelTriangleCount;  // 0x508508
 int g_colModelVertexCount;  // 0x508504
 
-// While the constructor 0x419f30 builds the model, a triangle's vertex and edge slots hold numbers (vertex index,
-// 1-based edge id); it turns them into pointers at the end.
+// While the constructor at 0x419f30 builds the model, the vertex and edge slots of a triangle hold numbers (vertex
+// index, 1-based edge id). It turns them into pointers at the end.
 struct EdgeEnt { int lo, hi, id; };
 
-// Edge-table lookup/insert for one triangle edge (lo < hi), returns the edge id (1-based). `id` is set only on the
-// match path (0 otherwise) and the insert tests `id`: VC6 then threads the search loop's empty-slot exit straight into
-// the insert (the original's `je` past the found-path test) and reloads `next` on both paths.
+// Looks up or inserts one triangle edge (lo < hi) in the edge table and returns its 1-based id.
+// `id` must be set only on the match path and tested by the insert for the match.
 static inline int EdgeId(EdgeEnt* e, int lo, int hi, int& next)
 {
     int id = 0;
@@ -34,23 +32,20 @@ static inline int EdgeId(EdgeEnt* e, int lo, int hi, int& next)
     return id;
 }
 
+// ScenePoint is a typedef of Vec3; the symbol is now
 // FUNCTION: RALLYTROPHY 0x419f00
 // SYMBOL: ??HScenePoint@@QBE?AU0@ABU0@@Z
-// ScenePoint is a typedef of Vec3; the symbol is now
 // SYMBOL: ??HVec3@@QBE?AV0@ABV0@@Z
 Vec3 Vec3::operator+(const Vec3& other) const
 {
     return Vec3(x + other.x, y + other.y, z + other.z);
 }
+// Builds the model from a mesh: keeps the triangles with a surface number below 17 and three sides longer than 0, and
+// the vertices they use, then makes planes, bounding circles and the table of shared edges. A triangle without a circle
+// gets surface 0x13 and makes `valid` 0. Throws std::runtime_error for an empty mesh. The second argument is not used.
+// The temporaries and the `tris[i].` reads must stay as they are for the match.
 // FUNCTION: RALLYTROPHY 0x419f30
 // SYMBOL: ??0ColModel@@QAE@PAUMeshModel@@H@Z
-// Builds the model from a mesh: keeps the triangles with a surface number below 17 and three sides longer than 0, and the vertices they use, then makes
-// planes, bounding circles and the table of shared edges. A triangle without a circle gets surface 0x13 and makes `valid` 0.
-// Throws std::runtime_error for an empty mesh. The second argument is not used.
-// Exact. The two address adds (the vertex of DotZYX, the centre) are ordered by the numbers of their temps, which count the
-// distinct expressions before them. What matters: the squared length's float conversion, V and W read back from the
-// members after the allocations, and `tris[i].` reads in the edge and edge-pointer loops. The centre is copied whole,
-// as in the sibling 0x41a890.
 // History: analysis/history/col_model.md
 
 ColModel::ColModel(MeshModel* mesh, int)
@@ -75,8 +70,7 @@ ColModel::ColModel(MeshModel* mesh, int)
         if (tp->obj->surfaceId < 0x11) {
             int ic = tp->c, ia = tp->a, ib = tp->b;
             Vec3* vb = mesh->vertices;
-            // The edge vectors are one Vec3 d (copy, -=, SquaredLength): d shares the first Sub temporary's 12-byte slot
-            // (ebp-0x48), VC6 forwards d.x from p2 and copies y/z with integer moves.
+            // The edge vectors must be one Vec3 d (copy, -=, SquaredLength) for the match.
             Vec3* p2 = &vb[ib];
             Vec3 d = *p2;
             Vec3* p1 = &vb[ia];
@@ -109,7 +103,7 @@ ColModel::ColModel(MeshModel* mesh, int)
         }
     }
     }
-    // V and W are read back from the members.
+    // V and W must be read back from the members for the match.
     verts = new TVert[nVerts];
     TVert* V = verts;
     wverts = new TVert[nVerts];
@@ -162,7 +156,7 @@ ColModel::ColModel(MeshModel* mesh, int)
         total += n;
     }
     }
-    // the prefix sums stay in `remap` (original keeps the base pointer in a separate local)
+    // The prefix sums stay in `remap`.
     EdgeEnt* table = new EdgeEnt[total];
     memset(table, 0, total * sizeof(EdgeEnt));
     next = 1;
@@ -177,7 +171,6 @@ ColModel::ColModel(MeshModel* mesh, int)
         Vec3* pc = &verts[c].position;
         Vec3* pa = &verts[a].position;
         tr->circle.SetTriple(pa, pb, pc);
-        // Radius, id and the normal pointer through tris[i], as in 0x41a890.
         if (tris[i].circle.radius == 0.0f) {
             tris[i].surfaceId = 0x13;
             valid = 0;
@@ -186,15 +179,13 @@ ColModel::ColModel(MeshModel* mesh, int)
             tr->n.z = 0;
         } else {
             CrossInto(*pb - *pa, *pc - *pa, tris[i].n);
-            // The normal is scaled by element: one inline site less than operator*=, which the real std::string of the
-            // throw above needs.
+            // The normal must be scaled by element for the match.
             float k = 1.0f / (float)sqrt(tris[i].n.z * tris[i].n.z + tris[i].n.y * tris[i].n.y + tris[i].n.x * tris[i].n.x);
             tris[i].n.x = k * tris[i].n.x;
             tris[i].n.y = k * tris[i].n.y;
             tris[i].n.z = k * tris[i].n.z;
         }
-        // The plane distance through DotZYX, as the sibling 0x41a890 writes it (the original flds the vertex before the
-        // normal).
+        // The plane distance must go through DotZYX for the match.
         tris[i].d = DotZYX(verts[a].position, tris[i].n);
         centers[i] = tris[i].circle.center;
         int e0lo, e0hi;
@@ -228,13 +219,11 @@ ColModel::ColModel(MeshModel* mesh, int)
 }
 
 
-// `CrossInto(p1 - p0, p2 - p0, tris[i].n)`: the right argument runs first and lives across the second operator call
-// (state 8 at the e2 slot), the left one has no state.
+// Builds the model from the box of a mesh: with b = 0 a box (8 vertices, 12 triangles), else a roof shape whose two
+// upper vertices are in the middle of the length (6 vertices, 8 triangles). `a` is not used.
+// The tris[i] accesses and the order of the declarations p1, p0 and e2 must stay for the match.
 // FUNCTION: RALLYTROPHY 0x41a890
 // SYMBOL: ??0ColModel@@QAE@PAUMeshModel@@HH@Z
-// Builds the model from the box of a mesh: with b = 0 a box (8 vertices, 12 triangles), else a roof shape whose two upper vertices are in the
-// middle of the length (6 vertices, 8 triangles). `a` is not used.
-// Why it matches: after the SetTriple call every access goes through tris[i] (not t), so t dies and VC6 reuses esi for the address of n; the SetTriple args read tris[i].v[k]; p1 is declared before p0 (load order); e2 is declared before p1 and the Sub temporaries sit in a {} block (e1 destructor state ends before the normalisation); this puts e2/e1 in the original frame slots.
 // History: analysis/history/unk_41a890.md
 ColModel::ColModel(MeshModel* mesh, int a, int b)
 {
@@ -432,8 +421,8 @@ ColModel::~ColModel()
     delete root;
 }
 
-// FUNCTION: RALLYTROPHY 0x41b250
 // Sets the marks of all edges to 0.
+// FUNCTION: RALLYTROPHY 0x41b250
 void ColModel::ClearInts()
 {
     int* p = ints;
@@ -443,8 +432,8 @@ void ColModel::ClearInts()
     }
 }
 
+// Moves the model into the world with the rotation of m and the position t, and computes the planes again.
 // FUNCTION: RALLYTROPHY 0x41b270
-// Moves the model into the world with the rotation of m and the position t, and works out the planes again.
 // History: analysis/history/col_model.md
 void ColModel::Transform(const SceneTransform& m, const Vec3& t)
 {
@@ -474,8 +463,8 @@ void ColModel::Transform(const SceneTransform& m, const Vec3& t)
     }
 }
 
+// Frees the local vertices and centers; Transform can't be used after that.
 // FUNCTION: RALLYTROPHY 0x41b530
-// Frees the local vertices and centres; Transform cannot be used after that.
 void ColModel::FreeVerts()
 {
     if (verts) delete[] verts;
@@ -484,7 +473,7 @@ void ColModel::FreeVerts()
     centers = 0;
 }
 
-// One axis of the selector: index (0-2) of the vertex with the smallest and the largest coordinate c.
+// One axis of the selector: the index (0-2) of the vertex with the smallest and the largest coordinate c.
 #define AXIS(c, mini, maxi) \
     { \
         mini = 0; \
@@ -504,10 +493,9 @@ void ColModel::FreeVerts()
         } \
     }
 
+// Notes for each triangle which of its vertices have the smallest and the largest x, y and z (four bits per axis,
+// `sel`). The shape of the loop and of the AXIS macro must stay for the match.
 // FUNCTION: RALLYTROPHY 0x41b590
-// Notes for each triangle which of its vertices have the smallest and the largest x, y and z (four bits per axis, `sel`).
-// Counted `for (int i = nTris; i != 0; i--)` with `t++`; read vertices as t->v[k] at each use; `maxy << 2`, not `maxy
-// * 4`. In AXIS clear mini/maxi before the loads (spills minz to the stack like the original).
 // History: analysis/history/col_model.md
 void ColModel::ComputeSel()
 {
@@ -526,8 +514,8 @@ void ColModel::ComputeSel()
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x41b730
 // Builds the bounds tree if the model has at least minTris triangles.
+// FUNCTION: RALLYTROPHY 0x41b730
 void ColModel::BuildTree(int minTris)
 {
     if (nTris >= minTris) {

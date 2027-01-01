@@ -147,3 +147,57 @@ static inline void SetZero(Vec3& v) { v.x = v.y = v.z = 0; }
     SetZero(tireForce);
     SetZero(dragForce);
 ```
+
+## Notes moved from the source (2027-01-01)
+
+### LengthSq 0x46c790
+
+```text
+Squared length through the accessors, the spelling of Car::UpdateSplits.
+Each accessor result is a value of its own: the original holds y and z on the x87 stack until after the compare. Read directly
+(v.x * v.x ...) the products are shared with the square root's sum and the held values are gone.
+fakematch: 2026-12-25 (iteration 361, untagged until now): the accessors are used for the bytes only; with Vec3::SquaredLength() UpdateForces is 3567 bytes long and 2127 differ.
+```
+
+### NormalizeTo 0x46c790
+
+```text
+Scales v to unit length unless it is shorter than 1e-5; returns the length it had.
+v is copied to out after its length is taken (the original reads slip, not dir, for the length; Vec3::Length() rounds it before the compare).
+```
+
+### Abs 0x46c790
+
+```text
+|x| as a float. The products with |lonVel| use it, the two quotients take the double fabs: the
+original evaluates fabs(lonVel) again at both divisions.
+```
+
+### Combine 0x46c790
+
+```text
+result = a * s + b * t. The components are read before the first store, so result may be a or b.
+fakematch: 2026-12-23 (iteration 319): used once. The original loads lat / lon before the forces in all three sums, so their operands are
+not the numbered fields of lat / lon but copies; the plain expression per component gives 28 differing lines instead of 0.
+```
+
+### Wheel::UpdateForces 0x46c790
+
+```text
+Tyre forces of one wheel: contact patch velocity, relaxed slip ratio/angle, Pacejka lateral and longitudinal
+force with a friction-circle limit, low-speed stiction, and the reaction applied to the car body.
+The lon test goes through LengthSq() (accessors), lon's length is summed into a local before the reciprocal, as lat's is; one Dot() in x, y, z order; F
+through Combine(); invRadius through a getter. Own symbols are numbered in order of first mention, declarations included: the length local puts lon's
+fields first, and z before y in its sum gives y the larger number.
+History: analysis/history/wheel.md
+```
+
+### Wheel::IntegrateSpin 0x46d5d0
+
+```text
+Turns the wheel for dt seconds: drive torque and tyre force first, then rolling resistance and brakes, which can stop it but not reverse it.
+car->drivetrain is used directly at both calls (no Drivetrain local); `I = 1.0f / I` reuses the inertia
+local.
+The in-branch drivetrain term adds to the inertia I, not to wheelTorque.
+History: analysis/history/wheel.md
+```

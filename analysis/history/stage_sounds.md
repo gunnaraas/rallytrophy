@@ -71,3 +71,57 @@ append needs 111). Without GetSfx, without one Snd, with `path(name)`: 78 lines;
 ## 0x416260 LoadSoundFiles, 2026-12-28: Snd() and GetSfx stay
 
 Forced Vec3 members (stage.md, 0x40c9b0, sets S1 and S2) change nothing: without Snd() 1973 bytes, with `&g_game->sfx[idx]` 1899, without both 1980, instead of 1822.
+
+## Notes moved from the source (2027-01-01)
+
+### Stage::AddPoint 0x4149d0
+
+```text
+Vec3's operator- (0x414330) is called out of line; its live result gives the original its EH frame.
+Appends a track point at the body's current position once it is more than 10 units from the last one.
+History: analysis/history/unk_414750.md
+```
+
+### DefaultResetPoint 0x414dc0
+
+```text
+The reset point handed out when a cell has none. It has the layout of ResetPoint (include/race.h), but not its type: a member with a
+constructor of its own leaves a constructor call in NearestResetPoint, which the original does not have. The original does register a
+destructor for it at exit (0x414fa0), so its matrix has a destructor and no constructor.
+```
+
+### Stage::NearestResetPoint 0x414dc0
+
+```text
+Nearest reset point to position among those of its cell, then moved back by flag steps (clamped to the stage).
+The count is one local used by the guard and by the clamp: a global register web that is split around the loop (first
+part edi, the clamp reads it from memory again). `best` belongs inside the guard: declared before it, its colouring
+priority is -18 against the count's -16 and the count takes ebp.
+History: analysis/history/unk_414870.md
+```
+
+### Snd 0x416260
+
+```text
+fakematch: 2026-12-28 (untagged until now): ours, and used by LoadSoundFiles only: the appends to `path` need four more inline calls behind them (these three and
+Game::GetSfx); with fewer the third append is expanded, which the original calls. Any four would do, so which ones the original had is open.
+```
+
+### Stage::LoadSoundFiles 0x416260
+
+```text
+Both phases sit inside one `do { ... } while (0)`, with `break` for the missing .spf: f and f2 keep separate slots and the
+early exit jumps into the one path-destructor tail. One function-scope `char num[4]` serves both _itoa calls, with separate
+magic/ver ints (the original's frame); as in the original, the buffer overflows for stage numbers >= 1000 (stages are
+single digits). The source array is allocated by the member count (with the local count2 the loop bound is hoisted and
+i counts down). The three log calls stand at the places of the 1.00 build.
+History: analysis/history/unk_416240.md
+```
+
+### std::vector<TrackPoint>::insert 0x416a40
+
+```text
+std::vector<TrackPoint>::insert(iterator, size_type, const TrackPoint&): the VC6 template instance. The element is a
+16-float block with an element-wise copy constructor, then a float and an int, with an out-of-line destructor. The float
+matters: VC6 hoists the int out of the fill loop but re-reads the float each iteration, as the original does.
+```

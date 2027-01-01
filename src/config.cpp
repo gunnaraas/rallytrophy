@@ -1,10 +1,6 @@
-// Key/value configuration files (.ini style), e.g. data/language/language.ini.
-// Config TU, 0x4053e0..0x409590 and the ConfigEntry constructor COMDAT 0x409670 (after its pair 0x409640); language.cpp
-// (0x404c80..0x4053a0) is the TU before it. The reader state 0x507e7c/80 is only referenced from here (file-statics).
-// <string> ahead of rallytrophy.h (so ahead of <windows.h>): the std::string members whose bodies are compiled last then end
-// with string::_Copy (try / catch, ebp frame) right before operator+ 0x408fd0, which makes operator+ exact (see there).
-// <math.h> in front of the standard library: only with its inline functions there does the compiler emit this file's inline and template
-// functions in the original's order (analysis/linking.md, "What decides the order behind the last function").
+// The key/value configuration files (.ini style), e.g. data/language/language.ini.
+// The reader state is used only in this file.
+// <math.h> and <string> must stay before rallytrophy.h and the other standard headers for the match.
 #include <windows.h>
 #include <math.h>
 #include <string>
@@ -13,18 +9,17 @@
 
 extern unsigned short g_crcTable[256];  // 0x4f2c10, defined below
 
-// The state of the reader; used in this file only.
-// The definitions without initialiser in the original's order: with a precompiled header the compiler lays them out
-// from the last to the first.
+// The state of the reader, used in this file only.
+// The order of these definitions without initializer must stay for the match.
 char* g_parseBuffer;  // 0x50828c
 int g_parseBufferSize;  // 0x508288
 int g_parsePos;  // 0x508284
 char g_statement[1024];  // 0x507e84
-static int g_statementLength;          /* length of the current statement */  // 0x507e80
-static int g_statementPos;          /* read position within the current statement */  // 0x507e7c
+static int g_statementLength;          // 0x507e80: length of the current statement
+static int g_statementPos;          // 0x507e7c: read position within the current statement
 
+// Returns 1 if `c` separates words in the text format.
 // FUNCTION: RALLYTROPHY 0x4053e0
-// Word separators of the text format.
 int IsSeparator(char c)
 {
     if (c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == ',' || c == '{' || c == '}') {
@@ -33,8 +28,8 @@ int IsSeparator(char c)
     return 0;
 }
 
+// Skips the rest of the line (a comment).
 // FUNCTION: RALLYTROPHY 0x405410
-// Skips the rest of the line (comments).
 void SkipComment(void)
 {
     char c = 0;
@@ -46,8 +41,8 @@ void SkipComment(void)
     }
 }
 
+// Reads the next statement, up to ';' or, once it has begun, '#', into g_statement. Returns its length.
 // FUNCTION: RALLYTROPHY 0x405440
-// Reads the next statement, up to ';' or, once it has begun, '#', into g_statement; returns its length.
 int ReadStatement(void)
 {
     g_statementPos = 0;
@@ -81,9 +76,9 @@ done:
     return length;
 }
 
+// Copies the next word of the current statement into `word` and returns its length.
+// `i` must be read from the global before the test for the match.
 // FUNCTION: RALLYTROPHY 0x4054f0
-// Keep `i` read from the global before the test (edi pushed before the jl); assigning i = pos first merges i and pos.
-// Copies the next word of the current statement into `word`; returns its length.
 // History: analysis/history/language.md
 int __cdecl ReadWord(char* word)
 {
@@ -124,8 +119,8 @@ Config::~Config()
     Close();
 }
 
-// FUNCTION: RALLYTROPHY 0x405600
 // Deletes all entries.
+// FUNCTION: RALLYTROPHY 0x405600
 void Config::Close()
 {
     unsigned int i = 0;
@@ -136,10 +131,8 @@ void Config::Close()
     m_entries.resize(0);
 }
 
+// Reads the text between the first two '"' characters of the statement. Throws file_error when a quote is missing.
 // FUNCTION: RALLYTROPHY 0x405670
-// Parses one quoted string: the text between the first two '"' characters of the statement. Throws file_error when a quote is missing.
-// Both throws expand file_error inline like the original (1109 vs 1069 bytes); the original runs out of inline
-// budget just before the second throw's filename string and calls assign() there.
 // History: analysis/history/config.md
 void Config::ParseString(ConfigStringEntry* entry)
 {
@@ -167,8 +160,8 @@ void Config::ParseString(ConfigStringEntry* entry)
 // FUNCTION: RALLYTROPHY 0x405aa0
 // SYMBOL: ??0file_error@@QAE@ABV0@@Z
 
-// FUNCTION: RALLYTROPHY 0x405b70
 // Parses one integer token.
+// FUNCTION: RALLYTROPHY 0x405b70
 void Config::ParseInt(ConfigIntEntry* entry)
 {
     char word[256];
@@ -178,8 +171,8 @@ void Config::ParseInt(ConfigIntEntry* entry)
     entry->m_value = atoi(word);
 }
 
-// FUNCTION: RALLYTROPHY 0x405d60
 // Parses one float token.
+// FUNCTION: RALLYTROPHY 0x405d60
 void Config::ParseFloat(ConfigFloatEntry* entry)
 {
     char word[256];
@@ -243,10 +236,10 @@ void Config::ParseVector4(ConfigVector4Entry* entry)
     entry->m_value.values[3] = (float)atof(word);
 }
 
+// Reads `name = value;` statements into existing definitions and returns nonzero on success. With requireAll every
+// definition must get a value, else file_error. verifyChecksum compares the CRC-16 of the file (start value 0xdead)
+// with expectedChecksum: a difference throws in a network game and otherwise sets g_race.dataCorrupted.
 // FUNCTION: RALLYTROPHY 0x406ce0
-// Reads semicolon-terminated name = value statements into existing definitions. With requireAll every definition must get a value, else file_error.
-// verifyChecksum compares the CRC-16 of the file (start value 0xdead) with expectedChecksum: a difference throws in a network game and
-// otherwise sets g_race.dataCorrupted.
 int Config::Load(const char* filename, bool requireAll, bool verifyChecksum,
                  unsigned int expectedChecksum)
 {
@@ -298,8 +291,7 @@ int Config::Load(const char* filename, bool requireAll, bool verifyChecksum,
         }
         entry->m_assigned = 1;
     }
-    // Preserve the original lifetime: the shared pointer is left dangling,
-    // and parse/checksum exceptions do not free this raw buffer.
+    // Bug of the original: the shared pointer is left dangling, and parse and checksum exceptions leak the buffer.
     delete g_parseBuffer;
     if (requireAll) {
         return Validate();
@@ -307,9 +299,9 @@ int Config::Load(const char* filename, bool requireAll, bool verifyChecksum,
     return 1;
 }
 
+// Replaces the key definitions with `count` entries of the requested storage types.
+// The inline SetType helper must stay for the match.
 // FUNCTION: RALLYTROPHY 0x4076c0
-// Replaces the key definitions with count entries of the requested storage types.
-// The inline SetType helper preserves the original constructor inlining budget.
 void Config::Define(const ConfigKey* keys, int count)
 {
     Close();
@@ -330,10 +322,8 @@ void Config::Define(const ConfigKey* keys, int count)
     }
 }
 
+// Throws file_error, with the file name, for the first entry that was never assigned. Returns 1.
 // FUNCTION: RALLYTROPHY 0x4079c0
-// Throws a filename-bearing missing-variable error for the first entry that was never assigned.
-// The filename is the implicit const char* -> string temporary. The dead `new` below keeps _Tidy out of line and gives the
-// original's state 11 and spends the same inline budget.
 // History: analysis/history/config.md
 int Config::Validate()
 {
@@ -344,8 +334,8 @@ int Config::Validate()
             message += m_entries[i]->m_name;
             message += "'\n";
             throw file_error(m_filename, message);
-            // fakematch: 2026-12-23 (iteration 332): dead block found by trying; what the original had here is unknown.
-            // That the original had dead code with a `new` or a string temporary here is proved by its unwind table (NOTES, iteration 231).
+            // fakematch: 2026-12-23: a dead block with a `new`, found by trying; the unwind table shows that the
+            // original had dead code here.
             if (0) {
                 new std::string(message);
             }
@@ -367,9 +357,9 @@ ConfigEntry* Config::Find(const char* key)
     return 0;
 }
 
+// Returns an integer value. Throws if no entry has both this name and type.
+// The direct vector indexing must stay for the match.
 // FUNCTION: RALLYTROPHY 0x407d50
-// Direct vector indexing preserves VC6's original string-comparison inlining.
-// Returns an integer value; throws if no entry has both this name and type.
 int Config::GetInt(const char* key)
 {
     unsigned int i = 0;
@@ -417,8 +407,7 @@ const char* Config::GetString(const char* key)
 // FUNCTION: RALLYTROPHY 0x408390
 const Vec2& Config::GetVector2(const char* key)
 {
-    // Retain the original local static's destructor registration, even though
-    // the missing-key path throws rather than returning this default.
+    // This local static must stay (the original registers its destructor), although a missing key throws.
     static Vec2 empty;
     unsigned int i = 0;
     for (; i < m_entries.size(); i++) {
@@ -435,8 +424,7 @@ const Vec2& Config::GetVector2(const char* key)
 // FUNCTION: RALLYTROPHY 0x4085e0
 const Vec3& Config::GetVector3(const char* key)
 {
-    // Retain the original local static's destructor registration, even though
-    // the missing-key path throws rather than returning this default.
+    // This local static must stay, as in GetVector2.
     static Vec3 empty;
     unsigned int i = 0;
     for (; i < m_entries.size(); i++) {
@@ -453,8 +441,7 @@ const Vec3& Config::GetVector3(const char* key)
 // FUNCTION: RALLYTROPHY 0x408820
 const ConfigVector4& Config::GetVector4(const char* key)
 {
-    // Retain the original local static's destructor registration, even though
-    // the missing-key path throws rather than returning this default.
+    // This local static must stay, as in GetVector2.
     static ConfigVector4 empty;
     unsigned int i = 0;
     for (; i < m_entries.size(); i++) {
@@ -492,14 +479,11 @@ const ConfigVector4& Config::GetVector4(const char* key)
 // SYMBOL: ?append@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@ABV12@II@Z
 // string::append(const string&, pos, n)
 
+// This function matches only with <string> as the first include of the file. The include is not proven to be the
+// original's.
 // FUNCTION: RALLYTROPHY 0x408fd0
-// Exact only with <string> as the first include of this file. c2 copies the end of a function into a jump to it when the copied
-// instructions are at most 20 bytes (c2 0x1073663c); it measures them before it knows this function's own frame kind, with the flag the
-// previous function left (0x107ac388: esp-relative operands count one byte more). After string::_Copy (ebp frame) the epilogue still fits.
-// The include is not proven to be the original's.
-// History: analysis/history/config.md
 // SYMBOL: ??Hstd@@YA?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@0@PBDABV10@@Z
-// operator+(const char*, const string&)
+// History: analysis/history/config.md
 
 // FUNCTION: RALLYTROPHY 0x409130
 // SYMBOL: ??Hstd@@YA?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@0@ABV10@PBD@Z
@@ -509,15 +493,10 @@ const ConfigVector4& Config::GetVector4(const char* key)
 // SYMBOL: ??Hstd@@YA?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@0@ABV10@0@Z
 // operator+(const string&, const string&)
 
+// An out-of-line copy of the header-inline constructor.
+// It needs /YX and the compiled bodies of DebugLogStub and string::_Tidy before it to match.
 // FUNCTION: RALLYTROPHY 0x409390
-// Header-inline constructor, out-of-line copy. It matches only when two callees already have compiled bodies
-// in this object by the time it is compiled, because VC6 then treats them as non-throwing and drops the EH
-// state stores in front of the calls: the empty logger (an inline function in rallytrophy.h, emitted just
-// before this constructor) and std::string::_Tidy. The
-// inlined copies in Parse*/Load are compiled earlier and keep the stores, as in the original. Needs /YX,
-// which moves this copy to the end of the object. Measurements: analysis/NOTES-log.md, "Emission order".
 // SYMBOL: ??0file_error@@QAE@ABV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@0@Z
-// file_error::file_error(filename, message)
 
 // FUNCTION: RALLYTROPHY 0x409500
 // SYMBOL: ?compare@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QBEHIIPBDI@Z
@@ -535,7 +514,8 @@ const ConfigVector4& Config::GetVector4(const char* key)
 // SYMBOL: ??0ConfigEntry@@QAE@XZ
 // Inline in include/rallytrophy.h.
 
-// The destructors of the entries that Define creates (vtables 0x4e136c..0x4e1384). The five types without a string share ConfigEntry's.
+// The destructors of the entries that Define creates (vtables 0x4e136c..0x4e1384). The five types without a string
+// share ConfigEntry's.
 // FUNCTION: RALLYTROPHY 0x409690
 // SYMBOL: ??1ConfigEntry@@UAE@XZ
 
@@ -548,7 +528,7 @@ const ConfigVector4& Config::GetVector4(const char* key)
 // FUNCTION: RALLYTROPHY 0x409720
 // SYMBOL: ??1ConfigStringEntry@@UAE@XZ
 
-// The table of the CRC-16 of the config files' checksum line (polynomial 0x1021, most significant bit first).
+// The table of the CRC-16 of the checksum line of the config files (polynomial 0x1021, most significant bit first).
 unsigned short g_crcTable[256] = {   // 0x4f2c10
     0x0000, 0x1021, 0x2042, 0x3063, 0x4084, 0x50a5, 0x60c6, 0x70e7,
     0x8108, 0x9129, 0xa14a, 0xb16b, 0xc18c, 0xd1ad, 0xe1ce, 0xf1ef,

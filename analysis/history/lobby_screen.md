@@ -96,3 +96,46 @@ include/lobby_screen.h, MenuScreen::HitTest (in `#if 0` since):
 ```
 // fakematch: 2026-12-15 (iteration 227): phantom (MenuScreen::HitTest 0x438f90) kept (to be replaced by a real residue): removing it flips FUN_004a2440 (declaration-count effect, winmain.cpp includes this header); SlotMenu\'s is gone.
 ```
+
+## Notes moved from the source (2027-01-01)
+
+### g_menuTitleColor 0x508bfc
+
+```text
+These three are TextColors::title / item / selected (include/text_colors.h). LobbyScreen::Draw stands on the limit of
+VC6's inline budget: read as `.value` of the class members its caller size is 2629 instead of 2623 nodes and one _Eos
+is expanded too many.
+```
+
+### LobbyScreen::Frame 0x43a6e0
+
+```text
+The lobby loop. Rows: 0 options, 1 start (host) / ready (client), 2 leave. Returns -1 when the player left or the session is
+gone, 1 when the race starts, 2 when the session does not allow the player's current car.
+readySent = 1 stands in each arm of the click-on-Start branch (no shared `goto skip`): the extra `this` use keeps this
+in esi, zero in edi.
+History: analysis/history/lobby_screen.md
+```
+
+### LobbyScreen::Draw 0x43b1d0
+
+```text
+The members LobbyScreen::Draw reads through accessors. A member read through an inlined accessor is a register web of
+its own and takes no turn of the eax / ecx / edx rotor; the original's scratch registers behind each of these reads
+show it. They also count as call sites for the inliner, which decides where std::string's _Eos is expanded (see the
+comment of Draw).
+The start button's text id: 0x12f once the start / ready message was sent.
+```
+
+### LobbyScreen::Draw 0x43b1d0
+
+```text
+What makes it match: the accessors above, std::string itself, the status switch reading GetStatus() into a local
+before `status = 0`, ReadyText(), SetColorObj with `selected ? :` for the title and button colours, and m_game read
+each time. The inliner's budget is 2 x the caller's nodes: this many call sites need 2610 to 2623 nodes and the
+function has 2623 (one more and the cars row's `": "` expands _Eos).
+Draws the joined players (a snapshot of NetRace::m_players taken under the lock: name, flag, car once the player's state
+is 2, ping), the session settings of g_netSession, the connection status (GetStatus -1 / 0 / 1; for 1: host, client or not
+joined) and the three buttons. Game::ConfirmExit calls it with 1 to draw the lobby under its question box; only then is Present left out.
+History: analysis/history/lobby_screen.md
+```

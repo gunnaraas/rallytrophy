@@ -1,11 +1,11 @@
-// Car animation and model loaders (0x452b20-0x4563df, module end stub 0x4563b0). Map: analysis/range-450ee0.md
-// section 4. The prefixes of the file-local helpers: G UpdatePointAccelerations 0x452eb0, H UpdateVisuals 0x453940.
+// The animation of a car's moving parts (wipers, loose panels, steering wheel, driver) and the loaders of its models.
+// The prefixes of the file-local helpers: G UpdatePointAccelerations (0x452eb0), H UpdateVisuals (0x453940).
 #include <string>
 #include "race.h"
 #include "rallytrophy.h"
 #include "car.h"
 #include "stage.h"
-#include "model_file.h"             // ModelFile
+#include "model_file.h"             //
 #include "window_rain.h"
 #include "car_rain.h"
 #include "car_render.h"             // RawVec4
@@ -16,9 +16,9 @@
 #include <stddef.h>
 #include "x87_xform.h"
 
+// Before the physics step: stores the rotational velocity of four points (front, rear, driver, co-driver) in the
+// acceleration members. UpdatePointAccelerations makes accelerations of them after the step.
 /* FUNCTION: RALLYTROPHY 0x452b20 */
-// Before the physics step: stores the rotational velocity of four points (front, rear, driver, co-driver) in the acceleration members.
-// UpdatePointAccelerations makes accelerations of them after the step.
 void Car::UpdatePointVelocities()
 {
     Vec3 p;
@@ -43,13 +43,12 @@ void Car::UpdatePointVelocities()
     coDriverAcceleration = body->SpinVelocityAt(w);
 }
 
-// ---- G: Car springs (0x452eb0) ----
 
+// After the physics step: computes the accelerations, in world axes, of the front, the rear, the driver and the
+// co-driver (change of the rotational velocity / dt + stepAcceleration), their smoothed values, and the springs of a
+// loose bonnet and boot lid. Below 0.5 m/s the accelerations of the two people fade out.
 // FUNCTION: RALLYTROPHY 0x452eb0
 // History: analysis/history/car_animation.md
-// After the physics step: the accelerations, in world axes, of the front, the rear, the driver and the co-driver (change of the rotational
-// velocity / dt + stepAcceleration), their smoothed values, and the springs of a loose bonnet and boot lid. Below 0.5 m/s the
-// accelerations of the two people fade out.
 void Car::UpdatePointAccelerations(float dt)
 {
     Vec3 p;
@@ -61,8 +60,7 @@ void Car::UpdatePointAccelerations(float dt)
         if (sp2 > 0.25f) {
             factor = 1.0f;
         } else {
-            // A division (from 0.1 up to the 0.5 of the test above). Its reciprocal is not exactly 2.5, so it has
-            // a constant of its own among the literals (0x4e1ae4) beside the 2.5f of the other files (0x4e1eb8).
+            // This must stay a division for the match (constant 0x4e1ae4; the other files' 2.5f is at 0x4e1eb8).
             factor = ((float)sqrt(sp2) - 0.1f) / 0.4f;
         }
     }
@@ -109,7 +107,8 @@ void Car::UpdatePointAccelerations(float dt)
         Vec3 b;
         X87Xform(&a.x, &hoodNormal.x, body->local.m);
         X87Xform(&b.x, &hoodDirection.x, body->local.m);
-        // fakematch: 2026-12-29: s is used again; with the two locals of the boot lid's block below 13 bytes differ (one local in both blocks: 7).
+        // fakematch: 2026-12-29: s is used again; with the two locals of the boot lid's block below 13 bytes differ
+        // (one local in both blocks: 7).
         float s = body->vel.Dot(b);
         s *= (float)fabs(s) * 0.001f;
         hoodSpring.Update(dt, a.Dot(smoothFrontAcceleration), a.y - s);
@@ -126,16 +125,10 @@ void Car::UpdatePointAccelerations(float dt)
     }
 }
 
-// ---- H: Car::UpdateVisuals 0x453940 (wipers, bonnet and boot lid, steering wheel, gauges, driver, dirt) ----
 
-// The Vec3 that UpdateVisuals copies from Car::smoothDriverAcceleration, moved as dwords.
-// fakematch: 2026-12-24 (iteration 341): the copy moves dwords; `Vec3 d(ctrl10);` or a plain float copy leaves
-// UpdateVisuals at 5024 of 5036 bytes (1597 differ).
-// 2026-12-28 (iteration 364): in plain Vec3 form (`d *= 1.0f / d.Length(); d *= (len - 2.0f) * 0.083333336f;`, Clear(), `loc` declared after d, += for the
-// positions) the size is 5036 and 4 bytes differ: the y and z terms of d's squared length change places. Shifting the symbol numbers does not move them.
-// LEAD (2026-12-25, iteration 350): `d` lives in memory in the original (every read is an `fld [ebp-..]`), so something bound its address. Tried on a plain Vec3:
-// operator*=, operator[], Length(), scale / length / "compress" helpers by reference, pointer and value: 4880..5024 bytes; memcpy 5030; dword stores
-// through a free helper 5036 with 23 differing. Not found.
+// The Vec3 that UpdateVisuals copies from Car::smoothDriverAcceleration.
+// fakematch: 2026-12-24: the copy moves dwords; `Vec3 d(ctrl10);` or a float copy leaves UpdateVisuals at 5024 of 5036
+// bytes (1597 differ). In plain Vec3 form 4 bytes differ.
 struct H_Vec : Vec3 {
     H_Vec(const Vec3& o)
     {
@@ -145,7 +138,7 @@ struct H_Vec : Vec3 {
     }
 };
 
-// Adds the offset to a position (inline function with pointer arguments in the original).
+// Adds the offset to a position.
 inline void H_AddPos(Vec3* p, const RawVec3* o)
 {
     float a = o->x; p->x = a + p->x;
@@ -153,8 +146,8 @@ inline void H_AddPos(Vec3* p, const RawVec3* o)
     a = o->z; p->z = a + p->z;
 }
 
-// The names of the parts of the driver models: constant arrays of this unit, which lie in .rdata in the order below (a
-// string literal lies in .data). The names are ours.
+// The names of the parts of the driver models. The names of the constants are ours.
+// They must stay constant arrays (.rdata) for the match.
 static const char kDriverBodyName[] = "driver_body";  // 0x4e1aa0
 static const char kDriverHeadName[] = "driver_head";  // 0x4e1aac
 static const char kCoDriverBodyName[] = "co_driver_body";  // 0x4e1ab8
@@ -162,13 +155,11 @@ static const char kCoDriverHeadName[] = "co_driver_head";  // 0x4e1ac8
 static const float H_kSpeedLo = 5.0f;   // 0x4e1ad8
 static const float H_kSpeedHi = 20.0f;  // 0x4e1adc
 
+// Moves the visible parts once per frame, k = frame time in seconds: wipers and rain, loose bonnet and boot lid,
+// steering wheel with shake, rpm and speed needles, the driver's body, head and arms (sway against the acceleration)
+// and the color of the dirt. The declarations must stay as they are for the match: one added or merged local changes
+// x87 operand order.
 // FUNCTION: RALLYTROPHY 0x453940
-// Moves the visible parts once per frame, k = frame time in seconds: wipers and rain, loose bonnet and boot lid, steering wheel with shake,
-// rpm and speed needles, the driver's body, head and arms (sway against the acceleration) and the colour of the dirt.
-// The squared length is one sum, written the same way for all three square roots.
-// Matches: the basis rows go through MatrixRow::Normalize, and the arms build A and B by whole assignments after default
-// construction, so the A.x load is not held behind copy-constructor stores. This function reacts to its local-symbol count: one added or merged local flips the x87
-// operand order of `steer += noise` (and others), so keep the declarations as they are.
 // History: analysis/history/car_animation.md
 void Car::UpdateVisuals(float k)
 {
@@ -513,7 +504,7 @@ scaled:
     }
 }
 
-// Compiler-generated: the atexit callbacks of the function statics of 0x453940 (empty Vec3 destructors).
+// The registrations at exit of the function statics of 0x453940 (empty Vec3 destructors).
 
 // FUNCTION: RALLYTROPHY 0x454cf0
 // SYMBOL: _$E20
@@ -521,11 +512,10 @@ scaled:
 // FUNCTION: RALLYTROPHY 0x454d00
 // SYMBOL: _$E19
 
-// ---- F: co-driver (0x454d10) ----
 
+// Sways the co-driver's body and head against the acceleration, as UpdateVisuals does for the driver.
+// `static axis` must stay after the second normalize.
 // FUNCTION: RALLYTROPHY 0x454d10
-// Sway of the co-driver's body and head against the acceleration, as UpdateVisuals does it for the driver.
-// Whole vector operations; `static axis` is declared after the second normalise.
 // History: analysis/history/car_animation.md
 void Car::UpdateCoDriverTilt()
 {
@@ -577,23 +567,18 @@ void Car::UpdateCoDriverTilt()
     }
 }
 
-// Atexit callback of the function static `axis` of 0x454d10 (the empty ~Vec3).
+// The registration at exit of the function static `axis` of 0x454d10 (the empty ~Vec3).
 
 // FUNCTION: RALLYTROPHY 0x455060
 // SYMBOL: _$E22
 
-// ---- group I: LoadDriver (0x455070) ----
 
-// Sets a position to the origin.
-// The list that the model loader adds the materials to.
+// Returns the list that the model loader adds the materials to.
 static inline List<Sprite*>* CarMaterials(Car* car) { return &car->materials; }
 
+// Loads <dir>driver.bmf and co_driver.bmf (bodies, heads, pivots), then the optional arm and transmission models.
+// The accessor CarMaterials and the missing local for the new part or set must stay for the match.
 // FUNCTION: RALLYTROPHY 0x455070
-// Car::LoadDriver(dir): loads <dir>driver.bmf and co_driver.bmf (bodies, heads, pivots), then the optional arm and
-// transmission models.
-// Exact with std::string. The material list comes from an accessor (one inline site per optional set decides which string
-// operations are calls), and there is no local for the new part or set: the operand order of the last five appends follows
-// the numbers of the function's own symbols modulo 2048.
 // History: analysis/history/car_animation.md
 void Car::LoadDriver(const char* dir)
 {
@@ -609,7 +594,7 @@ void Car::LoadDriver(const char* dir)
     for (i = 0; i < (int)driver.parts.size(); i++) {
         ModelObject* part = driver.parts[i];
         const char* name = part->name.c_str();
-        // The four name tests are _stricmp (0x4ce290 folds case). The byte match cannot see a call target.
+        // _stricmp (0x4ce290, folds case); the byte match can't see a call target
         if (!stricmp(name, kDriverBodyName)) {
             driverBody = new ModelObject(part);
             driverBodyPosition.x = driverBody->position.x;
@@ -710,10 +695,9 @@ void Car::LoadDriver(const char* dir)
     }
 }
 
-// ---- J: wiper and rain loaders ----
 
-// FUNCTION: RALLYTROPHY 0x455ec0
 // Loads wipers.bmf of the car directory, unless the effect detail is 0.
+// FUNCTION: RALLYTROPHY 0x455ec0
 void Car::LoadWipers(const std::string& dir)
 {
     rainy = 0;
@@ -738,8 +722,9 @@ void Car::LoadWipers(const std::string& dir)
     node->flags |= 1;
 }
 
+// Loads rain_drop.bmf for the rain on the windscreen (WindowRain, which gets every wiper) and on the body. Only for a
+// car with wipers.
 // FUNCTION: RALLYTROPHY 0x4560a0
-// Loads rain_drop.bmf for the rain on the windscreen (WindowRain, which gets every wiper) and on the body. Only for a car with wipers.
 void Car::LoadRainDrops(const std::string& dir)
 {
     if (wiperAnim == 0) {
@@ -775,7 +760,7 @@ void Car::LoadRainDrops(const std::string& dir)
     }
 }
 
-// Module end: guard-bit initialiser of the STL header statics and its atexit registration (init-table entry).
+// Initializer of the STL header statics and its registration at exit.
 
 // FUNCTION: RALLYTROPHY 0x4563b0
 // SYMBOL: _$E28

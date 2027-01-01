@@ -1,13 +1,12 @@
-/* SoundSystem (0x4982c0-0x49b630): a wrapper around the Miles
- * Sound System (mss32.dll) for 2D samples, 3D samples, a music stream and a
- * queue of speech samples. Included by rallytrophy.h. */
+// The sound system: a wrapper around the Miles Sound System (mss32.dll) for 2D samples, 3D samples, a music stream and
+// a queue of speech samples. rallytrophy.h includes this file.
 #ifndef SOUND_H
 #define SOUND_H
 
 #include <queue>
 #include "scene_object.h"
 
-/* Handle types of the Miles Sound System (mss32.dll), opaque; its functions are in miles_sound.h. */
+// Opaque handle types of the Miles Sound System. miles_sound.h has its functions.
 typedef unsigned long HPROVIDER;
 typedef struct _DIG_DRIVER* HDIGDRIVER;
 typedef struct _SAMPLE* HSAMPLE;
@@ -37,9 +36,9 @@ struct Sample {
 
 struct SoundSource;
 
-// Changed-parameter bits of SoundSource::flags: the setters raise them, the sound system's Play/Update functions
-// push the changed parameters to the voice and clear the bits by group.
-// SoundSystem::Update3D (0x499a10) copies the word and tests 0x100/0x8/0x20/0x80.
+// Changed-parameter bits of SoundSource::flags: the setters raise them, and the Play and Update functions of the sound
+// system push the changed parameters to the voice and clear the bits by group. SoundSystem::Update3D (0x499a10) tests
+// 0x100, 0x8, 0x20 and 0x80 on a copy of the word.
 enum {
     SOUND_CHANGED_VOLUME = 0x4,
     SOUND_CHANGED_RATE = 0x8,
@@ -54,10 +53,8 @@ enum {
 // One Miles sample handle (0x14 bytes).
 struct Voice {
     HSAMPLE handle;      // 0x0 (H3DSAMPLE for 3D voices)
-    // 0x4, 0x8: written on the Miles thread too (OnSampleEnd clears active; PlayNextSpeech(1) from it sets active to 1 and unk4 to 0).
-    // volatile: each store stays in source order (PlayNextSpeech's active/unk4 before the start push, Play3D's active before the
-    // handle load, AllocateVoices' template init) and Stop/Stop3D test a fresh load.
-    // unk4 is only cleared, never read.
+    // 0x4, 0x8: also written on the Miles thread (OnSampleEnd clears `active`).
+    // `unk4` and `active` must stay volatile for the match. `unk4` is only cleared, never read.
     volatile int unk4;   // 0x4
     volatile int active; // 0x8
     SoundSource* owner;  // 0xc
@@ -77,8 +74,8 @@ struct SoundSource {
     void SetRange(float nearDist, float farDist); // 0x49b840
     void SetPosition(const Vec3* p);      // 0x49b880
     float GetPriority() const { return priority; }
-    // fakematch: 2026-12-25 (iteration 361): GetSample is an accessor of ours with one user, ~Stage (0x40ebc0): the member itself is 4 bytes off there, because the
-    // original loads the sample before g_soundSystem. Game::Release and CarSounds are exact with and without it.
+    // fakematch: 2026-12-25: an accessor with one user, ~Stage (0x40ebc0); with the member itself that function is 4
+    // bytes off.
     Sample* GetSample() const { return sample; }
     Sample* sample;   // 0x0
     int voice;        // 0x4: index into the voice list, or -1
@@ -101,13 +98,9 @@ struct SoundSource {
     Vec3 velocity;   // 0x48
     int fadeLevel;      // 0x54
     unsigned priorityClass; // 0x58: low 4 bits index the priority bias table
-    // 0x5c: SOUND_CHANGED_* bits. volatile: every access in the original is its own load/op/store, even the
-    // back-to-back group clears in Play3D/Update3D (one merged `and` otherwise) and every setter's |= (a memory-
-    // operand `or` otherwise). One |= of two bits (SetVolume's 0x24) and a full-word copy and clear (Update3D, Reset)
-    // rule out a bitfield struct.
+    // 0x5c: SOUND_CHANGED_* bits. Must stay a volatile word, not a bitfield, for the match.
     volatile unsigned flags;
-    // 0x60: cleared by the Miles end-of-sample callbacks (OnSampleEnd/On3DSampleEnd, Miles thread). volatile: the
-    // original keeps every store in place (Play's and Update3D's playing = 1 are not moved past later loads).
+    // 0x60: cleared by the Miles end-of-sample callbacks (Miles thread). Must stay volatile for the match.
     volatile int playing;
     int culled;       // 0x64: 1 = a looping source stopped for its distance or priority; it is played again when it fits
     int request;      // 0x68: 1 = start requested, 2 = stop requested, 0 = none; carried out by Update
@@ -183,11 +176,9 @@ public:
     HSTREAM m_stream;                    // 0x140
     int m_streamVolume;                  // 0x144
     Sample* m_speech[0x44];              // 0x148
-    // 0x258: guarded by m_lock, which PlayNextSpeech takes on the Miles thread. volatile: StopSpeech's clear stays
-    // after the queue flush, before the unlock's push (a plain store is scheduled below it).
+    // 0x258: guarded by m_lock, which PlayNextSpeech takes on the Miles thread. Must stay volatile for the match.
     volatile int m_speechPriority;
-    // A std::queue: 0x4985b0 stands directly behind the constructor, the place of the implicit ~queue (a ~deque is a template
-    // member and comes behind the last function), and pop_front 0x49b000 and _Buyback 0x49b380 stand where queue::pop asks for them.
+    // A std::queue, not a std::deque: the places of its members in the executable show it.
     std::queue<SpeechItem> m_speechQueue; // 0x25c
     int m_volume;                        // 0x28c: 0..127
     int m_volumeDirty;                   // 0x290: 1 = m_volume must still go to the driver; Update clears it

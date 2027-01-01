@@ -163,3 +163,76 @@ Moved from the source on 2026-12-25 (iteration 361); remaining replaced lines (h
 ```cpp
 static __forceinline void BoxWorldPoint(Vec3* o, const float* p, const float* m, const float* t)
 ```
+
+## Notes moved from the source (2027-01-01)
+
+### file 0x4a9520
+
+```text
+The WrappedGlyphFont/GlyphFont text module, one translation unit (0x4a9520..0x4aac20, ending at the ctype<wchar_t>::id pair).
+Evidence: 0x579bd8 (Printf text), 0x579fd8 (its wide copy) and 0x57a7d8 (Print/GetWidth/DrawNameTag wide copy) are
+referenced only from this range (0x4a974b..0x4a97d3, 0x4a9b09/0x4a9b29, 0x4aa439/0x4aa44d), so they are file-statics of
+one source file; the three buffers are contiguous in .bss.
+The sprite's colour is indexed through its array: indexing the member itself costs 34 bytes in DrawNameTagWide.
+```
+
+### g_printText 0x57a7d8
+
+```text
+The definitions without initialiser are in the original's order: with a precompiled header the compiler
+lays them out from the last to the first.
+```
+
+### WrappedGlyphFont::CreateTexture 0x4a9660
+
+```text
+Uploads the font image as the glyph atlas texture and sets up the atlas material.
+A local reads sprite.flags right after the texture store, because the original loads it before the zero stores.
+```
+
+### WrappedGlyphFont::PrintWide 0x4a97f0
+
+```text
+Draws a wide string glyph by glyph at (x, y), scaled by sx and sy; the pen position is kept unscaled. With flags bit 0 the text is centred on (x, y),
+otherwise it grows and shrinks about its own centre. A character that the font lacks is drawn as entry 5 of the map.
+pen is one variable (no `left`) and the scaled steps are written out at each use, as in the sibling Measure 0x4aa5a0. With a
+`bearing` local, `pen += bearing` and the later `pen += advance` are fused into one tree behind the vf68 call, and pen then
+leaves the x87 stack (768 bytes).
+History: analysis/history/glyph_font.md
+```
+
+### WrappedGlyphFont::DrawNameTagWide 0x4a9b40
+
+```text
+Compute depth first, then `Vec3 cursor = *(const Vec3*)position;`; Vec3 copies are component-wise `.x = .x`
+assignments. Keep all four colour stores before the normals, u2 stores before v2, and `if (count > 0) for (...)`
+around the loop. Draws a wide string as camera-facing glyph quads (a player's name tag), one DrawQuad per glyph.
+History: analysis/history/text_renderer_name_tag.md
+```
+
+### WrappedGlyphFont::GetWidthW 0x4aa460
+
+```text
+Re-read the glyph through `glyphs[map[idx]]` at every use (no FontGlyph* local) so the sum is emitted b, w, a.
+Guarded do-while: `if (i < len) { p = text; do {...} while (i < len); }`.
+History: analysis/history/glyph_font.md
+```
+
+### WrappedGlyphFont::PrintWrapped 0x4aa690
+
+```text
+Breaks the text into lines of at most wrapWidth pixels (in g_wrappedText) and prints them.
+The lw temp is assigned inside the else branch (not in the condition); keep decl order float line, word, int
+start, out, i.
+History: analysis/history/boxes_overlap.md
+```
+
+### FontPen::end 0x579bd0
+
+```text
+0x579bd0, where the last printed line ended (unscaled x, base y; read by GetDefaultPoint 0x439080). The original guards its
+destructor, which VC6 does for static data members; the class name is ours.
+The member is kept out of include/glyph_font.h: a static member there renumbers the _$E symbols of every includer.
+The _$E block is the initialiser of the static member (wrapper 0x4aabc0, ctor thunk 0x4aabd0, atexit registration 0x4aabf0,
+guarded empty destructor 0x4aac00).
+```

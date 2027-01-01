@@ -165,3 +165,53 @@ ColCross of Transform 0x41b270 was the same function with pointers; the one defi
 ## 2026-12-28 (audit of the replaced tags)
 
 Both constructors: `tris[i].n *= 1.0f / tris[i].n.Length()` without the reference; Transform 0x41b270: the same for `tr->n` in place of the written-out sqrt, and no block round the vertex step; exact.
+
+## Notes moved from the source (2027-01-01)
+
+### EdgeId 0x419f30
+
+```text
+Edge-table lookup/insert for one triangle edge (lo < hi), returns the edge id (1-based). `id` is set only on the
+match path (0 otherwise) and the insert tests `id`: VC6 then threads the search loop's empty-slot exit straight into
+the insert (the original's `je` past the found-path test) and reloads `next` on both paths.
+```
+
+### ColModel::ColModel 0x419f30
+
+```text
+Builds the model from a mesh: keeps the triangles with a surface number below 17 and three sides longer than 0, and the vertices they use, then makes
+planes, bounding circles and the table of shared edges. A triangle without a circle gets surface 0x13 and makes `valid` 0.
+Throws std::runtime_error for an empty mesh. The second argument is not used.
+Exact. The two address adds (the vertex of DotZYX, the centre) are ordered by the numbers of their temps, which count the
+distinct expressions before them. What matters: the squared length's float conversion, V and W read back from the
+members after the allocations, and `tris[i].` reads in the edge and edge-pointer loops. The centre is copied whole,
+as in the sibling 0x41a890.
+History: analysis/history/col_model.md
+```
+
+### ColModel::ColModel 0x419f30
+
+```text
+The edge vectors are one Vec3 d (copy, -=, SquaredLength): d shares the first Sub temporary's 12-byte slot
+(ebp-0x48), VC6 forwards d.x from p2 and copies y/z with integer moves.
+```
+
+### ColModel::ColModel 0x41a890
+
+```text
+`CrossInto(p1 - p0, p2 - p0, tris[i].n)`: the right argument runs first and lives across the second operator call
+(state 8 at the e2 slot), the left one has no state.
+Builds the model from the box of a mesh: with b = 0 a box (8 vertices, 12 triangles), else a roof shape whose two upper vertices are in the
+middle of the length (6 vertices, 8 triangles). `a` is not used.
+Why it matches: after the SetTriple call every access goes through tris[i] (not t), so t dies and VC6 reuses esi for the address of n; the SetTriple args read tris[i].v[k]; p1 is declared before p0 (load order); e2 is declared before p1 and the Sub temporaries sit in a {} block (e1 destructor state ends before the normalisation); this puts e2/e1 in the original frame slots.
+History: analysis/history/unk_41a890.md
+```
+
+### ColModel::ComputeSel 0x41b590
+
+```text
+Notes for each triangle which of its vertices have the smallest and the largest x, y and z (four bits per axis, `sel`).
+Counted `for (int i = nTris; i != 0; i--)` with `t++`; read vertices as t->v[k] at each use; `maxy << 2`, not `maxy
+* 4`. In AXIS clear mini/maxi before the loads (spills minz to the stack like the original).
+History: analysis/history/col_model.md
+```

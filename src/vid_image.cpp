@@ -1,9 +1,5 @@
-#define RT_FILE_CHUNK_HELPERS // File::Skip / File::Error for LoadTga (see rallytrophy.h)
-// The image module (0x4aaca0..0x4ade40) is one translation unit. Evidence: 0x50216c is a pointer variable (-> "Out of memory"
-// at 0x502190) referenced only from this range, so one file-static serves all; the .data block is contiguous: the pointer
-// 0x50216c, "Bugbear Entertainment Ltd. " 0x502170, "Out of memory" 0x502190, "Bitmap not loaded" 0x5021a0 and "Trying to
-// downsample..." 0x5021b4. Weak point: the literals are COMDATs, and 0x4ad1d0 (an OBB overlap test called from game code) has
-// no data reference, so its membership rests on contiguity only.
+#define RT_FILE_CHUNK_HELPERS // File::Skip and File::Error for LoadTga (see rallytrophy.h)
+// VidImage, an image in memory: pixel format conversion, TGA loading and saving, resizing and blitting.
 #include <string.h>
 #include <string>
 #include <stdexcept>
@@ -14,9 +10,9 @@
 #include "race.h"
 #include "float_to_int.h"
 
-// File-static in the original TU (0x50216c): an extern pointer gives the strlen copy the other register.
+// 0x50216c. Must stay a file-static `static const char*` for the match (also in the constructor at 0x4aad10).
 static const char* outOfMemory = "Out of memory";
-// The id text of a written TGA file: an array, it stands in front of the string literals.
+// The id text of a written TGA file. It must stay an array for the match.
 static char s_tgaId[] = "Bugbear Entertainment Ltd. \0";  // 0x502170
 
 // FUNCTION: RALLYTROPHY 0x4aac50
@@ -62,11 +58,10 @@ VidImage::VidImage(const char* fileName)
     LoadTga(fileName);
 }
 
+// Creates an image of w x h pixels in the format `fmt`.
 // FUNCTION: RALLYTROPHY 0x4aad10
-// The "Out of memory" message pointer must be a file-static `static const char*` defined here (extern: 2 bytes off).
-// The throw is a runtime_error, not logic_error.
-// History: analysis/history/vid_image.md
 // SYMBOL: ??0VidImage@@QAE@HHH@Z
+// History: analysis/history/vid_image.md
 VidImage::VidImage(int w, int h, int fmt)
 {
     Base();
@@ -148,14 +143,12 @@ void VidImage::Clear()
     }
 }
 
-// Pixel formats: 0 = 8 bits with palette (grey after Convert), 1 = X1R5G5B5, 2 = R5G6B5, 3 = R8G8B8, 4 = X8R8G8B8, 5 = A1R5G5B5,
-// 6 = A4R4G4B4, 7 = A8R8G8B8, 10 = 1 bit alpha. Convert goes through a 32-bit copy (DecodeArgb32).
+// Pixel formats: 0 = 8 bits with palette (gray after Convert), 1 = X1R5G5B5, 2 = R5G6B5, 3 = R8G8B8, 4 = X8R8G8B8,
+// 5 = A1R5G5B5, 6 = A4R4G4B4, 7 = A8R8G8B8, 10 = 1 bit alpha. Convert goes through a 32-bit copy (DecodeArgb32).
 
+// Converts the pixels to the format `fmt`.
+// The shape of the loops and of the pointer steps must stay as it is for the match.
 // FUNCTION: RALLYTROPHY 0x4ab010
-// The old buffers and the 32-bit copy are freed with delete[]; format 10 sets the format before rowBytes, has no `h` local, and
-// walks data through `row`; format 0 reads each pixel into `v` with `*sp++`.
-// The inline choice for the strings (assign(s, n) a call in the first six throws, expanded in the last) needs a function
-// of 1940 nodes or more: counted loops, pointer steps as statements of their own, sizes through bpp and an indexed palette give that.
 // History: analysis/history/vid_image.md
 void VidImage::Convert(int fmt)
 {
@@ -286,9 +279,9 @@ void VidImage::Convert(int fmt)
     pitch = (bits * width + 7) >> 3;
 }
 
+// Returns a new 32-bit (A8R8G8B8) copy of the pixels, which the caller owns.
+// The missing locals `w` and `pal` must stay missing for the match.
 // FUNCTION: RALLYTROPHY 0x4ab910
-// Exact: the x loops read img->width (no `w` local) and case 0 reads img->palette in place (no `pal`). Two locals fewer put
-// case 6's names in the next symbol block (from 256), so the sort keys of a and g wrap at 16 bits and the OR order is r, a, g.
 // History: analysis/history/vid_image.md
 unsigned int* VidImage::DecodeArgb32()
 {
@@ -367,9 +360,7 @@ unsigned int* VidImage::DecodeArgb32()
         for (; h>0; --h, row+=pitch) {
             unsigned short* s=(unsigned short*)row;
             for (int x=0; x<width; ++x) {
-                // The alpha nibble as (v >> 12) << 28 and the nibble copies as (x >> 4) & byte mask; VC6 folds them into the
-                // asm's `and 0xfffff000; shl 16` and into one shr of the masked sum (rotl(0xff000000, 4) = 0xf000000f is the
-                // alpha mask there).
+                // Expands each nibble to a byte (the alpha mask is 0xf000000f). The spelling must stay for the match.
                 unsigned int v=s[x], b=(v&15)<<4, g=(v&0xf0)<<8, r=(v&0xf00)<<12, a=(v>>12)<<28;
                 *d++=(((r>>4)&0xff0000)|((a>>4)&0xff000000)|((g>>4)&0xff00)|(b>>4))|a|r|g|b;
             }
@@ -386,19 +377,16 @@ unsigned int* VidImage::DecodeArgb32()
     }
     return result;
 }
+// Reads a TGA file: true color or palette, plain or run-length coded. Returns 0 for any other type.
+// The braced bodies, counted-up loops and explicit != 0 tests must stay for the match.
 // FUNCTION: RALLYTROPHY 0x4abf30
-// Reads a TGA file: true colour or palette, plain or run-length coded. Returns 0 for any other type.
-// The inline budget is 2 x the caller's node count (c2 0x107180fd). The original's calls at the third throw need a count of
-// 1727..1790 (tools/c2trace/inlsim.py). Braced bodies,
-// counted-up loops and explicit != 0 / == 0 tests give 1729, with `unsigned char top`, total = width * height, a `last` row
-// index and the step before row.
 // History: analysis/history/vid_image.md
 int VidImage::LoadTga(const char* name)
 {
     File file(name,0xa1);
     if (file.Error()) { throw std::runtime_error(std::string("Bitmap not loaded")); }
     unsigned char header[18];
-    unsigned char pixel[5];   // the original reserves this little; like it, an unvalidated bpp > 40 would overrun it
+    unsigned char pixel[5];   // bug of the original: bpp > 40 would overrun it
     file.Read(header,18);
     file.Skip(header[0]);
     int count=header[5]|header[6]<<8;
@@ -507,10 +495,10 @@ int VidImage::LoadTga(const char* name)
     return 1;
 }
 
+// Writes a TGA file of 24 or 32 bits and converts the image itself to that format. Always returns 1; File::Open throws
+// if the file can't be opened. RaceSession saves the F12 screenshot through it.
 // FUNCTION: RALLYTROPHY 0x4ac730
 // SYMBOL: ?Save@VidImage@@QAEHPBD@Z
-// Writes a TGA file of 24 or 32 bits and converts the image itself to that format. Always returns 1; File::Open throws if the file cannot be opened.
-// RaceSession saves the F12 screenshot through it.
 int VidImage::Save(const char* name)
 {
     unsigned char h[18];
@@ -546,13 +534,10 @@ int VidImage::Save(const char* name)
 }
 
 static const float fixed16ToFloat = 0.0000152587890625f; // 1 / 65536: fraction of a 16.16 source coordinate
-// The original reads the shared literal 0.5f (0x4e138c); with the literal here Resize is 1085 bytes long, so the name stays.
+// `roundingBias` must stay a named constant: with the literal 0.5f (0x4e138c) Resize is 1085 bytes.
 static const float roundingBias = 0.5f;                  // added to each blended channel
-// FUNCTION: RALLYTROPHY 0x4ac920
 // Resizes with bilinear filtering; outputFormat 0xffffffff keeps the old pixel format.
-// The original keeps the four fistp results at 2 references, below the PxQ copies; that needs a named float constant in the
-// function (without one each asm operand counts 3 references). With 1/65536 and 0.5 named the slots, the y-loop head and the
-// size agree; 1.0f stays a literal (naming it too: 1088 or more).
+// FUNCTION: RALLYTROPHY 0x4ac920
 // History: analysis/history/vid_image.md
 void BitmapOps::Resize(unsigned int newWidth, unsigned int newHeight, unsigned int outputFormat)
 {
@@ -599,14 +584,14 @@ void BitmapOps::Resize(unsigned int newWidth, unsigned int newHeight, unsigned i
 }
 
 struct TX { unsigned char b, g, r, a; };
+// Averages blocks of 2^xShift x 2^yShift pixels; outputFormat -1 keeps the old pixel format. Both sides must be powers
+// of two.
 // FUNCTION: RALLYTROPHY 0x4acd60
-// Averages blocks of 2^xShift x 2^yShift pixels; outputFormat -1 keeps the old pixel format. Both sides must be powers of two.
-// Texel bytes via a plain struct (no Color EH state); the output row cursor walks in the for-increment.
 void BitmapOps::Downsample(int xShift, int yShift, int outputFormat)
 {
     int shift = xShift + yShift;
     if (shift != 0) {
-        // fakematch: 2026-12-25 (iteration 363, untagged until now): the reference is read once; `width >> xShift` gives 28 differing bytes.
+        // fakematch: 2026-12-25: the reference is read once; `width >> xShift` gives 28 differing bytes.
         const int& columns = width;
         int w = columns >> xShift;
         int h = height >> yShift;
@@ -665,7 +650,7 @@ void BitmapOps::Downsample(int xShift, int yShift, int outputFormat)
     }
 }
 
-// Copies a w x h pixel rectangle from source into this image; does nothing when the formats differ.
+// Copies a w x h pixel rectangle from `source` into this image; does nothing when the formats differ.
 // FUNCTION: RALLYTROPHY 0x4ad110
 void BitmapOps::Blit(VidImage* source, int x, int y, int sourceX, int sourceY, int w, int h)
 {
@@ -683,5 +668,5 @@ void BitmapOps::Blit(VidImage* source, int x, int y, int sourceX, int sourceY, i
     }
 }
 
-// Empty or one-line members the linker folded with an identical function of another class.
+// Empty or one-line members that the linker folded with identical functions of other classes.
 void VidImage::Base() {}

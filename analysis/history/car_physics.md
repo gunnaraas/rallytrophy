@@ -335,3 +335,76 @@ Still tagged in UpdateWheelContact: the four references (each needed: 16, 558, 8
 ## 2026-12-28 (audit of the replaced tags)
 
 0x45cc30: the operand locals (trans, matrix, point, result) of two transforms are gone; exact. In 0x45c700 match.py is exact without them too, but ehcheck is not (the slot of the unused v): tagged. Those of 0x45c400 are needed (753 bytes instead of 756) and tagged, as are AddForceAt, dragForce, downForce and `s *= s` of 0x45bc20.
+
+## Notes moved from the source (2027-01-01)
+
+### g_inverseGravity 0x508f5c
+
+```text
+0x4e1c28 is a constant of this file (the literal 0.001f is at 0x4e1398).
+1 / g; nothing reads it (dead global). The compiler makes two functions of the dynamic initialiser: the init-table
+entry (a jmp, 0x45ad10) and its body (0x45ad20).
+```
+
+### Depth 0x45ad40
+
+```text
+The contact depth of the body. UpdateWheelContact and PlaceAt load it before the rest of the sum, as an accessor's value is.
+```
+
+### CarSpring::Length 0x45c400
+
+```text
+The anti-roll terms read the lengths through CarSpring::Length(), as CarInput::Update does: an accessor's value is
+a web of its own, so both lengths are loaded before the subtraction.
+```
+
+### Car::UpdateSteering 0x45ad40
+
+```text
+---- functions in address order ----
+Steering and wheel angles for a step of dt seconds. With digital input steerAnalog moves toward the pressed side at a rate between
+steeringSpeeds[0] and [1] (by steerPeak, the largest deflection since the last release) and decays when released. Then the
+rotation of each wheel is built from its steering angle and its camber, which follows the spring travel. A damaged front wheel
+(steerDamage) steers less and is turned by up to a quarter of the lock.
+Use math.h's inline float wrappers cosf/sinf/atanf, not (float)cos(...): they delay the int copy past the fsin. The
+front wheels share ONE set of function-scope scratch floats; the rear block reuses the front sp1/tb variables.
+History: analysis/history/car_physics.md
+```
+
+### AddForceAt 0x45bc20
+
+```text
+The force f applied at the world point p: added to the body force, and (f x (p - centre)) to the torque. Written per
+component: with `+=` and `-=` for the first two PhysicsStep exceeds its inline budget.
+fakematch: 2026-12-28: ours, and used by PhysicsStep only; with CarBody::AddForceAt, the same in the plain form, that is 1925 bytes long instead of 2002.
+```
+
+### W7_ScaleNegated 0x45cc30
+
+```text
+Turns an up axis into the downward probe ray of the given length (the three sphere casts of PlaceAt).
+One helper for the three casts; PlaceAt's comment has the trace. UpdateWheelContact's probe ray uses it too.
+```
+
+### Car::UpdateWheelContact 0x45c700
+
+```text
+Wheel contact of the four wheels: spring travel and force, the surface under each wheel, its friction and tyre parameters.
+Exact. (1) Base registers: the loop pass merges the field addresses of one object into the one with the most uses;
+an address reached through a reference or a sub-object is made one round later and visited first. `rate` as a
+reference makes spring.vel the base (+0x28), the copy constructor of `local` makes wheel.suspensionTop.z the base (+0x12c);
+suspensionTop.y must keep fewer uses than z collects, so t2 and spring.length read it directly. (2) Scheduler: accesses through
+references with equal offsets inside their object get alias edges. top / active hold the store of active below the
+load of suspensionTop.y; rate / height / active hold the stores of spring.length and vel above position.y and the load of active.
+(3) `add ecx,0x5a` has priority 27; the store of normal.y had 25 and needs two more edges: the 8-byte copy into
+`params` through a reference overlaps it twice.
+History: analysis/history/car_physics.md
+```
+
+### Car::UpdateWheelContact 0x45c700
+
+```text
+Failure first, `int tyre` before the normal copy and the range through a pointer: the shape of the exact
+sibling Car::SetState (0x4658a0).
+```

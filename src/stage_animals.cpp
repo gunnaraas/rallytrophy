@@ -1,5 +1,4 @@
-// The running animal of a stage: loading, save block, replay mode and update (0x416e70..0x4182d0).
-// Segment 0x416e61..0x4182d0.
+// The animal that runs across a stage: loading, save block, replay mode and update.
 #include "stage.h"
 #include <vector>
 #include "rallytrophy.h"
@@ -17,19 +16,19 @@
 #include "car.h"              // Car (the player's car; its body is CarBody)
 #include "float_to_int.h"
 
-// FUNCTION: RALLYTROPHY 0x416e70
 // Writes the save block: its size 0x204, the number of log entries and 0x200 bytes of entries (path, time).
+// FUNCTION: RALLYTROPHY 0x416e70
 void Stage::Save(File* f)
 {
-    // The size of the block that follows. ReplayRace::Load 0x48f600 reads it as such.
+    // The size of the block that follows. ReplayRace::Load (0x48f600) reads it as such.
     int size = 0x204;
     f->Write(&size, 4);
     f->Write(&animalLogCount, 4);
     f->Write(animalLog, 0x200);
 }
 
-// FUNCTION: RALLYTROPHY 0x416ec0
 // Loads the save block (animalLogCount + 0x80 words) written by Stage::Save.
+// FUNCTION: RALLYTROPHY 0x416ec0
 void Stage::LoadSaveBlock(void* data)
 {
     int* s = (int*)data;
@@ -37,8 +36,8 @@ void Stage::LoadSaveBlock(void* data)
     for (int i = 0; i < 0x80; i++) animalLog[i] = s[1 + i];
 }
 
-// FUNCTION: RALLYTROPHY 0x416ef0
 // Sets replayMode; mode 1 also clears animalLogCount, modes 1 and 2 clear animalLogCursor.
+// FUNCTION: RALLYTROPHY 0x416ef0
 void Stage::SetReplayMode(int mode)
 {
     switch (mode) {
@@ -54,18 +53,17 @@ void Stage::SetReplayMode(int mode)
 }
 
 
-// Stage::UpdateAnimal (0x417540) sits between Stage::ResetAnimal 0x417430 and AnimalWithin 0x417e60 in the original.
+// Stage::UpdateAnimal (0x417540) sits between ResetAnimal (0x417430) and AnimalWithin (0x417e60) in the original.
 
 char g_animalStageNumberText[12]; // 0x5084f4: _itoa scratch buffer
 
 static const float kBoundsHeight = 25.0f;   // 0x004e13f4
 static const float kGroundProbe = 10.0f;   // 0x004e13f8
 
-// The locals of the update have an empty destructor (cleanup states 0-8 in the original), the hit sphere too.
+// The locals of the update and the hit sphere have empty destructors.
 
+// Loads the animal paths of data/stage<N>.apf, then models/animal_run.bmf.
 /* FUNCTION: RALLYTROPHY 0x416f30 */
-// Loads the animal paths of data/stage<N>.apf, then models/animal_run.bmf. The log call of the 1.00 build is still in it.
-// animalPaths.push_back calls the out-of-line insert 0x417ee0.
 void Stage::LoadAnimal()
 {
     animalMesh = 0;
@@ -128,8 +126,8 @@ void Stage::LoadAnimal()
 }
 
 
+// Resets to the start of a run: no path chosen, the log read from its beginning, every path free again.
 // FUNCTION: RALLYTROPHY 0x417430
-// Back to the start of a run: no path chosen, the log read from its begin, every path free again.
 // History: analysis/history/stage_animals.md
 void Stage::ResetAnimal()
 {
@@ -138,18 +136,18 @@ void Stage::ResetAnimal()
     animalActive = 0;
     animalPosition.Clear();
     animalDistance = 0;
-    // Through the collector's Reserve: reserve() one inline level down leaves its size() a call, as in the original.
+    // Reserve() must be called through the collector for the match.
     groundTrace.Reserve(256);
     animalLogCursor = 0;
     for (unsigned i = 0; i < animalPaths.size(); i++)
         animalPaths[i].available = 1;
 }
 
+// Updates the running animal: takes the free path whose start is nearest among those between (activate - scare) and
+// activate distance of the car (or the path of the replay's log), with the chance animalPropability, and moves the
+// animal along it, faster when the car is near.
+// The up axis must stay a Vec3 temporary for the match.
 // FUNCTION: RALLYTROPHY 0x417540
-// The up axis is a Vec3 temporary: with a named local the scheduler gets three more possible-alias edges, and local30 would not be loaded first. The zero
-// of animalDir.y stands after animalPhase (see the line).
-// The running animal: takes the free path whose start is nearest among those between (activate - scare) and activate distance of the car
-// (or the path of the replay's log), with the chance animalPropability, and moves the animal along it, faster when the car is near.
 // History: analysis/history/stage_animals.md
 void Stage::UpdateAnimal(Player* player, int time, int dt)
 {
@@ -183,7 +181,7 @@ void Stage::UpdateAnimal(Player* player, int time, int dt)
             float dd = scene.animalActivateDistance - scene.animalScareDistance;
             float inner = dd * dd;
             for (; i < animalPaths.size(); i++) {
-                // The record reference is taken before the flag test (the original reads the flag, then forms &p).
+                // The record reference must be taken before the flag test for the match.
                 AnimalPath& p = animalPaths[i];
                 if (p.available != 0) {
                     Vec3 q;
@@ -206,19 +204,17 @@ void Stage::UpdateAnimal(Player* player, int time, int dt)
             }
             animalTime = local30;
             animalPosition = r->a;
-            // The binary does NOT flatten the direction: y is overwritten by the two lines below and ends as r->b.y - r->a.y. (The same store placed after
-            // animalPhase = 0 would give the original's store order, because /Oa lets the `-=` overtake it, but then reads as y = 0.)
+            // Bug of the original: the direction is not flattened. The binary stores y of `animalDir -= r->a` after the
+            // zero below, so y ends as r->b.y - r->a.y.
             animalDir = r->b;
             animalDir -= r->a;
             animalDistance = 0.0f;
             animalPhase = 0.0f;
-            // Reads as "flatten the direction", probably the author's line, but the binary does NOT do it: /Oa lets the y of `animalDir -= r->a`
-            // above be stored after this zero (fsub at 0x417775, zero at 0x41777e, fstp at 0x417787), so y ends as r->b.y - r->a.y.
             animalDir.y = 0.0f;
             animalRecord = idx;
             animalActive = 1;
             animalDir *= 1.0f / animalDir.Length();
-            // The up axis is a temporary: a named local can be reached through r for VC6, so its three stores hold back the load of r->a.x.
+            // The up axis must be a temporary for the match.
             X87Cross(&animalSide.x, &((const Vec3&)Vec3(0.0f, 1.0f, 0.0f)).x, &animalDir.x);
             if (GetReplayMode() == 1) {
                 int n = animalLogCount;
@@ -248,9 +244,9 @@ tail:
                 rate += f4 * scene.animalSpeed[0];
             }
         }
-        // The original divides (the constant has its own place in .rdata, 0x4e1400: VC6 names an unrounded reciprocal differently).
+        // This must stay a division for the match (constant 0x4e1400).
         f5 = (float)dt / 1000.0f;
-        // The record is taken before the time step (the original's ebx / edi use).
+        // The record must be taken before the time step for the match.
         r = &animalPaths[cur];
         animalTime = animalTime + dt;
         animalPhase += (f5 * scene.animalAnimationSpeed * rate) / scene.animalSpeed[0];
@@ -302,7 +298,7 @@ tail:
         b += animalDir * obj->ownBounds.min.z;
         Vec3 frontPoint;
         Vec3 backPoint;
-        Vec3 ray(0.0f, kGroundProbe * -2.0f, 0.0f); // -2.0f is the pooled literal at 0x4e13fc
+        Vec3 ray(0.0f, kGroundProbe * -2.0f, 0.0f); // -2.0f is the literal at 0x4e13fc
         float h1 = trace->Cast(0.1f, &a, &ray, &frontPoint, 0);
         float h2 = trace->Cast(0.1f, &b, &ray, &backPoint, 0);
         animalMesh->Interp(animalPhase);
@@ -327,8 +323,6 @@ tail:
 
 // Returns 1 when the animal runs and is within r of p.
 // FUNCTION: RALLYTROPHY 0x417e60
-// Vec3 declared then assigned, `d -= centre`; the named `float sq = d.SquaredLength();` keeps the dead dz
-// store.
 // History: analysis/history/stage_animals.md
 int Stage::AnimalWithin(const float* p, float r)
 {
@@ -344,11 +338,8 @@ int Stage::AnimalWithin(const float* p, float r)
     return hit;
 }
 
-// FUNCTION: RALLYTROPHY 0x417ee0
-// AnimalPath's points are PathPoint (Vec3 + a __forceinline operator=), so the inlined
-// AnimalPath::operator= copies a/b singly instead of calling Vec3::operator= twice per site; the dtor call
-// resolves to the folded empty function 0x402c90.
 // fakematch: the __forceinline PathPoint::operator= (plain ScenePoint::operator= is not inlined at that depth).
+// FUNCTION: RALLYTROPHY 0x417ee0
 // SYMBOL: ?insert@?$vector@UAnimalPath@@V?$allocator@UAnimalPath@@@std@@@std@@QAEXPAUAnimalPath@@IABU3@@Z
 // History: analysis/history/stage_animals.md
 
@@ -356,10 +347,10 @@ int Stage::AnimalWithin(const float* p, float r)
 
 // FUNCTION: RALLYTROPHY 0x418220
 // SYMBOL: ?_Construct@std@@YAXPAUAnimalPath@@ABU2@@Z
-// Placement copy through the implicit copy constructor (real template instance, or hand copy under `if (dst)`).
+// Placement copy through the implicit copy constructor.
 // History: analysis/history/stage_animals.md
 
 // FUNCTION: RALLYTROPHY 0x418270
 // SYMBOL: ??4AnimalPath@@QAEAAU0@ABU0@@Z
-// AnimalPath's implicit operator= (Vec3::operator= inlined, then the length/resetPoint/available tail).
+// The implicit operator= of AnimalPath.
 // History: analysis/history/stage_animals.md
