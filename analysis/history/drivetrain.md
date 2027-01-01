@@ -29,3 +29,24 @@ Moved from the source on 2026-12-25 (iteration 361); plainer spellings with the 
         sum = car->wheel[1].spin;
         sum += car->wheel[0].spin;
 ```
+
+## Notes moved from the source (2027-01-01)
+
+### File: Drivetrain 0x46a8a0..0x46bb5f
+
+```
+// Map: analysis/range-46a8a0.md section 2. File A of four (0x46bb90 CarSnapshot, 0x46c2c0 Wheel and
+// 0x46d720 SpringFollower follow in their own files).
+```
+
+### Drivetrain::TorqueAtRpm 0x46ae70
+
+```
+// u is built with the three-float constructor of Vec3Slot, and `float x = ...;` is declared before it.
+```
+
+### Drivetrain::SelectGear 0x46b020
+
+```
+// Copy construction and dot-product source order preserve VC6 copy/EH scheduling.
+```

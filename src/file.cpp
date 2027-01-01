@@ -9,7 +9,6 @@
 extern unsigned int g_archiveXorTable[256];     // XOR key table [0x501d10]
 extern "C" int inflateInit_(FileZStream* state, const char* version, int stateSize);
 
-
 char g_archiveSignature[] = "(c) 2001 by JoWooD Productions Software AG"; // 0x501ce4: first bytes of an archive
 // XOR key of the archive's directory and of the files in it.
 unsigned int g_archiveXorTable[256] = {   // 0x501d10
@@ -31,7 +30,6 @@ unsigned int g_archiveXorTable[256] = {   // 0x501d10
     147, 151, 35, 165, 223, 95, 6, 138, 195, 57, 42, 78, 41, 51, 240, 30,
 };
 // Buffered access to files on disk and in archives (<directory>.bzf), with a cache of the archives' directories.
-// One TU: File (0x4a4d40..), the archive cache (0x4a4b10, 0x4a5430..) and File::Reset 0x4a4e60 interleave in the original (0x4a4b10..0x4a63b0).
 
 extern "C" int inflate(FileZStream* state, int flush);
 extern "C" int inflateEnd(FileZStream* state);
@@ -50,9 +48,9 @@ FileArchiveCache::~FileArchiveCache()
     delete[] m_entries;
 }
 unsigned int g_archiveSignatureLength = strlen(g_archiveSignature) + 1; // 0x56bbb8: with the terminator
-// Compiler-generated initialiser, atexit registration and destructor thunk of the global.
+// The compiler generates the initializer, the registration at exit and the destructor of the global.
 static std::vector<FileArchiveCache*> g_archiveCaches;
-// Defined without initialiser in the original's order: with a precompiled header the compiler lays them out from the last to the first.
+// These statics must stay defined without initializers, in this order, for the match.
 static char g_openPath[0x104];   // 0x56baa4: scratch path of File::OpenArchiveEntry
 static char g_lookupPath[0x104]; // 0x56b9a0: scratch path of ArchiveHasEntry
 
@@ -72,7 +70,7 @@ void Generated_4a4c80();
 
 // FUNCTION: RALLYTROPHY 0x4a4c90
 // SYMBOL: _$E38
-// Generated vector destructor thunk; the vector must stay file-static (external linkage adds a dead stack slot).
+// Destructor of g_archiveCaches; the vector must stay file-static.
 // History: analysis/history/file_archive.md
 void Generated_4a4c90();
 
@@ -129,11 +127,9 @@ void File::Reset()
     m_windowSize = 0;
 }
 
-
-
 // FUNCTION: RALLYTROPHY 0x4a4f50
-// Opens a file from its archive when it is packed, otherwise from disk. mode: the ios bits (1 = read, 2 = write, 0x80 = binary) and 0x100 = text.
-// Throws file_error when it is missing or the archive entry lacks the signature.
+// Opens a file from its archive when it is packed, otherwise from disk. mode: the ios bits (1 = read, 2 = write, 0x80 =
+// binary) and 0x100 = text. Throws file_error when it is missing or the archive entry lacks the signature.
 bool File::Open(const char* name, int mode)
 {
     m_name = name;
@@ -166,10 +162,9 @@ bool File::Open(const char* name, int mode)
 }
 
 // FUNCTION: RALLYTROPHY 0x4a5430
-// Looks the file up in the dir.bzf archive beside it; on success the stream is positioned at the payload. The directory of the archive is read once and
-// kept. With `probe` it only answers whether the archive has the file.
-// Why it matches: single exit (`if (mode & 1) {..}`, `return result;` at the end) plus a second `return result;` closing the
-// probe branch (fakematch): an exit inside ebx's live region makes VC6 save ebx in the prologue with one shared epilogue.
+// Looks the file up in the dir.bzf archive beside it; on success the stream is positioned at the payload. The directory
+// of the archive is read once and kept. With `probe` it only answers whether the archive has the file. The two exits,
+// one at the end and one that closes the probe branch, must stay for the match.
 // History: analysis/history/file_archive.md
 int File::OpenArchiveEntry(const char* name, int mode, int probe)
 {
@@ -275,7 +270,6 @@ int File::OpenArchiveEntry(const char* name, int mode, int probe)
     return result;
 }
 
-
 // FUNCTION: RALLYTROPHY 0x4a5920
 // Does the archive next to this path (dir.bzf) hold an entry for the leaf name?
 int ArchiveHasEntry(const char* name)
@@ -349,7 +343,6 @@ int ArchiveHasEntry(const char* name)
 }
 
 // FUNCTION: RALLYTROPHY 0x4a5d00
-// m_name is the real std::string member; resize(0) expands to erase(0) with _Tidy/_Grow/_Eos out of line.
 // History: analysis/history/file.md
 void File::Close()
 {
@@ -366,7 +359,8 @@ void File::Close()
 }
 
 // FUNCTION: RALLYTROPHY 0x4a5e00
-// Copies size bytes out of the decoded window, refilling it when it runs dry, and returns size. Past the end of the file it never returns.
+// Copies size bytes out of the decoded window, refilling it when it runs dry, and returns size. Past the end of the
+// file it never returns.
 int File::Read(void* data, int size)
 {
     int remaining = size;
@@ -519,10 +513,8 @@ bool File::Exists(const char* name)
     return found;
 }
 
-
 // FUNCTION: RALLYTROPHY 0x4a6090
 // Refills the 8 KiB window, either straight from the stream or through zlib.
-// Index the window/packed buffers (buf[i], pk[i] with start + i); m_position += count goes last.
 // History: analysis/history/file.md
 void File::Refill()
 {

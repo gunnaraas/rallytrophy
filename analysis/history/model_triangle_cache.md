@@ -148,3 +148,33 @@ CheckTriangles 0x4a7920: the third argument p0.x is the original's own slip. Upd
 child->name.c_str(). With both 620 bytes instead of 642, 520 differ: `treeBounds = ownBounds` gets 1304 / 8 = 163 nodes and its third Vec3 needs 171, that is 684 nodes in the
 function instead of 652. Tried: no reference, `*=`, SetSphere, no block, a square root by hand (638 bytes, 119 differ), `+=` by component (618, 124),
 half by component (650, 142), braces and `!= 0` everywhere (676 nodes). A dummy call with 40 more arguments is exact, so only the size is missing.
+
+## Notes moved from the source (2027-01-01)
+
+### ModelObject::ModelObject (glow) 
+
+```
+// The append is an inline push_back; the loop counter is a signed int stepped `u++, vertex++` in the for header.
+```
+
+### ModelObject::UpdateBounds
+
+```
+// The inliner's budget (2 x the body's nodes, shared by the call sites left) decides the form: the third Vec3 copy of `treeBounds = ownBounds` stays
+// inline only without SetSphere, and the last scaling is written by component because a second `*=` would be one site too many.
+// The 1.00 build logs "%s: has no ha box" and "%s: not static sub mesh" (child->name.c_str()) in the else branches of the two flag tests. With both
+// 520 bytes differ: the c_str calls are two more sites, and the copy of the bounds then gets 163 nodes, where its third Vec3 needs 171.
+```
+
+### ModelObject::SetBaked 0x4a75a0
+
+```
+// X87XformT (inline asm, forced ebp frame) writes into ONE shared Vec3 temp.
+```
+
+### ModelObject::CheckTriangles
+
+```
+        // The plain mesh fetch is exact; the reload order is a symbol-count tie
+        // (`for (unsigned j = (mesh = meshes.At(i), 0); ...)` gives the other order).
+```

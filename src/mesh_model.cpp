@@ -1,6 +1,4 @@
-// MeshModel (0x4b8640..0x4b9af0): the meshes of a model, its collision triangles and the deformation of the car bodies.
-// Map: analysis/range-4b7a40.md. IntVec::Resize 0x4b83a0 in front is a vector<int>::resize instance (COMDAT) of the TU before
-// (0x4b79f1..0x4b85b0, pair 0x4b8590).
+// MeshModel: the meshes of a model, its collision triangles and the deformation of the car bodies.
 #include "int_vec.h"
 #include <string.h>
 #include <string>
@@ -33,8 +31,9 @@ MeshModel::MeshModel()
 
 // FUNCTION: RALLYTROPHY 0x4b8680
 // SYMBOL: ??4MeshModel@@QAEXABU0@@Z
-// Deep copy of the meshes and triangles. As in the original the deformation sets are copied but never stored in `deform`:
-// they leak, and the copy has no deformation. Without triangles and points `vertices` and `triangles` stay the freed pointers.
+// Deep copy of the meshes and triangles. As in the original the deformation sets are copied but never stored in
+// `deform`: they leak, and the copy has no deformation. Without triangles and points `vertices` and `triangles` stay
+// the freed pointers.
 // History: analysis/history/unk_4b83a0.md
 void MeshModel::operator=(const MeshModel& o)
 {
@@ -90,14 +89,10 @@ MeshModel::~MeshModel()
     delete triangles;
 }
 
-
-
-
-// LEAD (2026-12-25, iteration 350): Find and Push take a const Vec3&: every caller (src/car.cpp, src/car_damage.cpp) passes the x of a Vec3.
-
 // FUNCTION: RALLYTROPHY 0x4b8b10
 // Axis-aligned bounds (bounds.min, bounds.max) of all chunk vertices.
-// The Vec3 min/max locals with whole-point stores (min = minP, max = maxP) give the original's extra frame slot and fstp order.
+// The `minP` and `maxP` locals with whole-point stores must stay for the match.
+// History: analysis/history/mesh_model.md
 void MeshModel::ComputeBounds()
 {
     Vec3 minP(1000000.0f,1000000.0f,1000000.0f);
@@ -126,7 +121,7 @@ void MeshModel::ComputeBounds()
 
 // FUNCTION: RALLYTROPHY 0x4b8c30
 // Axis-aligned bounds, radius around the origin and the bounding sphere of all chunk vertices.
-// The control word is an unsigned short (16-bit return, local and parameter); any int in the chain breaks the match.
+// The control word must stay an unsigned short (return, local and parameter) for the match.
 // History: analysis/history/mesh_model.md
 void MeshModel::ComputeBoundsAndSphere()
 {
@@ -257,11 +252,10 @@ void MeshModel::LinkDeformVertices()
 }
 
 // FUNCTION: RALLYTROPHY 0x4b91c0
-// Makes `other` (the damaged model, with the same chunks and vertex counts) the target of the deformation: every vertex gets
-// a DeformVertex with both positions and normals and weight 0. In the flags of the deformation 1 means up to date and
-// 0 means "to be computed by Refresh".
-// The first throw's string copy stays out of line and the second expands (by the inline budget alone); d is read before sa/sb;
-// the loop counter is incremented last in the for-increment list.
+// Makes `other` (the damaged model, with the same chunks and vertex counts) the target of the deformation: every vertex
+// gets a DeformVertex with both positions and normals and weight 0. In the flags of the deformation 1 means up to date
+// and 0 means "to be computed by Refresh". `d` must be read before `sa` and `sb`, and the loop counter incremented
+// last, for the match.
 // History: analysis/history/mesh_model.md
 void MeshModel::SetDeformSource(MeshModel* other)
 {
@@ -294,23 +288,6 @@ void MeshModel::SetDeformSource(MeshModel* other)
     dirtyCount = 0;
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 // FUNCTION: RALLYTROPHY 0x4b9530
 // Restores every deform vertex to its undamaged position and normal and clears the weights.
 void MeshModel::Repair()
@@ -328,10 +305,9 @@ void MeshModel::Repair()
 }
 
 // FUNCTION: RALLYTROPHY 0x4b95b0
-// Moves the vertices whose weight changed: position and normal are mixed from the undamaged and the damaged ones by the weight, and
-// the normal gets length 1 again with the table of reciprocal square roots.
-// Independent deform[i] reads defer the slot LEA until after the upToDate test; the Vec3 operators with `normal *= inv` give the
-// original x87 load order.
+// Moves the vertices whose weight changed: position and normal are mixed from the undamaged and the damaged ones by the
+// weight, and the normal gets length 1 again with the table of reciprocal square roots. The Vec3 operators with `normal
+// *= inv` and the separate reads of deform[i] must stay for the match.
 // History: analysis/history/mesh_model.md
 void MeshModel::Refresh()
 {
@@ -346,7 +322,6 @@ void MeshModel::Refresh()
                     float w = d->weight;
                     float iw = 1.0f - w;
                     d->upToDate = 1;
-                    // Whole-vector operators, exact together with `normal *= inv`.
                     d->vertex->position = d->position * iw;
                     d->vertex->position += d->deformedPosition * w;
                     d->vertex->normal = d->normal * iw;
@@ -383,9 +358,10 @@ float* MeshModel::Find(const Vec3& p)
 }
 
 // FUNCTION: RALLYTROPHY 0x4b9830
-// Adds to the deform weights of all vertices within `outer` of p (up to 1): `strength` times a smoothstep that falls to 0 at
-// `outer`. Inside `inner` the full strength was meant, but the test compares the bit pattern of the squared distance with innerSq as
-// a number, so it is true for practically every distance above 0 and the smoothstep is used there too, with t above 1.
+// Adds to the deform weights of all vertices within `outer` of p (up to 1): `strength` times a smoothstep that falls to
+// 0 at `outer`. Inside `inner` the full strength was meant, but the test compares the bit pattern of the squared
+// distance with innerSq as a number, so it is true for practically every distance above 0 and the smoothstep is used
+// there too, with t above 1.
 void MeshModel::Push(const Vec3& p, float strength, float inner, float outer)
 {
     if (outer > 0.0001f) {

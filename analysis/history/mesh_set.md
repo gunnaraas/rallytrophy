@@ -123,3 +123,20 @@ Moved from the source on 2026-12-25 (iteration 361); remaining replaced lines (h
 ```cpp
 static __forceinline int RoundF(float v)
 ```
+
+## Notes moved from the source (2027-01-01)
+
+### MeshSet::Load 0x401cf0
+
+```
+// Why it matches: one MeshNode* `node` serves the first part and every frame part, and the subs loop has its own counter j. Both decide
+// the order in which the webs of idx, the node and the counter are made, so their stack slots and the reload order at the latch.
+        // The first part is copied straight into owner and its position into `position` with Vec3::operator=, the original's
+        // copy shape (x and y loaded ahead of the stores, as at 0x401d62).
+```
+
+### MeshSet::Interp 0x4021b0
+
+```
+// Why it matches: the original addresses only the idx normal key off a pointer variable (offset as base); the folded ternary is steering for that.
+```

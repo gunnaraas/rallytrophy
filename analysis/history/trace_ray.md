@@ -183,3 +183,38 @@ distance is now about the argument order only (4 bytes). With `const Vec3& norma
 ## 2026-12-28 (fourth pass, nothing replaced)
 
 TraceNodeSweep 0x4bb3a0: point first or normal first in all plane distances, with and without the accessor Length() in the two range tests and the references: at best 4 lines.
+
+## Notes moved from the source (2027-01-01)
+
+### SegmentInfo::Update 0x4bb170
+
+```
+// The constructor and destructor of the global at 0x581de8 are the linker's folded empty functions 0x490ad0 and 0x402c90.
+// `fld len; fdivr 1.0f` is the length read through an accessor (its value has a web of its own); `1.0f / len` gives `fld 1.0f; fdiv len`.
+// Compiler-generated $E initialiser and atexit registration of this global.
+// File-statics of the TU (only 0x4ba440-0x4bbdef reference 0x581de8..0x581e28).
+// Defined without initialiser in the original's order: with a precompiled header the compiler lays them out from the last to the first.
+```
+
+### TraceNodeSweep 0x4bb3a0
+
+```
+// What makes it match: count (own loop counter) takes ecx and the
+// list's data eax; material's web takes edx, which splits the index web early (edi). With twoSided computed before the record is read, the records' begin is left ebx only.
+// Then only s[k] * normal[k] ties were left: the inlined parameters' numbers mod 8 (start 0, record 1) and the record pointers' numbers 0 mod 4. The segment's named
+// members, the `start` and `center` references, t2 with the offset taken off at once and FloatBits give these numbers (two of 384 grid forms were exact).
+                    // The chunk list is indexed per use as the original loads it: each member is read through set->chunks[i].
+```
+
+### SampleAlphaBilinear
+
+```
+// Why it matches: the tests read m->data directly; with the p0/p1/b0/b1 locals VC6 held pitch in a register, spilled r0 and gave r1 eax.
+```
+
+### g_floatZero 0x4e134c
+
+```
+// Behind its use: visible before it, VC6 takes the value. In the original this is the 0.0f literal all files share, so `return 0.0f;`; with it the 15
+// bytes of one dot product stand in another order (a tie), so the named constant stays: 4 bytes too many in .rdata.
+```

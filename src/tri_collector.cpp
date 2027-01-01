@@ -1,5 +1,4 @@
-// Collision triangle tree and sphere-query collector (0x418570-0x419be0).
-// TriCollector 0x418760..0x419be0 (segment 0x418751..0x419ef0).
+// The collision triangle tree and TriCollector, which collects the triangles that a sphere query touches.
 #include "bounds_tree.h"
 #include "col_model.h"
 #include "triangle_math.h"
@@ -12,11 +11,9 @@ Tri* g_walkTriangles;  // 0x508500
      !((t)->v[((s) >> 6) & 3]->position.y < mn[1]) && (t)->v[((s) >> 4) & 3]->position.y <= mx[1] && \
      !((t)->v[((s) >> 10) & 3]->position.z < mn[2]) && (t)->v[((s) >> 8) & 3]->position.z <= mx[2])
 
-// std::vector<Tri*> as Walk uses it: push_back expands VC6's insert(end(), 1, x) inline, with _Construct,
-// _Ucopy, _Ufill, _Destroy and size() left as calls (0x403140, 0x424320, 0x424350, 0x403130, 0x414460).
-
 // FUNCTION: RALLYTROPHY 0x418760
 // Collects the triangles below node n that overlap the query box and whose surface number is below limit.
+// History: analysis/history/tri_collector.md
 void TriCollector::Walk(BoundsNode* n)
 {
     while (n->min.x <= mx[0]) {
@@ -49,6 +46,7 @@ void TriCollector::Walk(BoundsNode* n)
 
 // FUNCTION: RALLYTROPHY 0x418a70
 // Collects the triangles of m that overlap the query box, through the tree when the model has one.
+// History: analysis/history/tri_collector.md
 void TriCollector::Gather(ColModel* m)
 {
     BoundsNode* root = m->root;
@@ -62,8 +60,6 @@ void TriCollector::Gather(ColModel* m)
     int c = m->nTris;
     for (; c != 0; c--) {
         if (t->surfaceId < limit && Overlaps(t, 0) && Overlaps(t, 2) && Overlaps(t, 1)) {
-            // The box test is TriCollector::Overlaps per axis. Its inline cost leaves the fill insert (469 nodes) out of the budget, so 0x4bc680 is called
-            // as in the original.
             hits.push_back(t);
         }
         t++;
@@ -73,23 +69,19 @@ void TriCollector::Gather(ColModel* m)
 #include <string>
 #include <math.h>
 
-
 // FUNCTION: RALLYTROPHY 0x418b90
-// Sweeps a sphere of radius r from org along dir against the collected triangles. Returns the fraction of dir at the first hit (1.0: none),
-// in outPt the contact and in outN the normal. Without a hit outPt gets an uninitialised local, as in the original. dir = 0: Closest.
-// What makes it match (tested step by step from traces, reference weights of hook 10725b42):
-// - `continue` after the face hit instead of an else around the edge sweeps (922 -> 33, size 2054): the zero constant's web weighed 2 and had
-//   only edi left, so outPt avoided edi (cost 100 * 2) and edge took it. With the continue its weight no longer counts against edi.
-// - sph declared with e / dv, sm declared then assigned (33 -> 24, then the last 9 bytes): schedule of the sum.
+// Sweeps a sphere of radius r from org along dir against the collected triangles. Returns the fraction of dir at the
+// first hit (1.0: none), in outPt the contact and in outN the normal. Without a hit outPt gets an uninitialized local,
+// as in the original. dir = 0: Closest.
+// The `continue` after the face hit must stay, not an else around the edge sweeps, for the match.
 // History: analysis/history/tri_collector.md
 float TriCollector::Cast(float r, Vec3* org, Vec3* dir, Vec3* outPt, Vec3* outN)
 {
     float d2 = dir->x * dir->x + dir->y * dir->y + dir->z * dir->z;
     if (d2 == 0.0f)
         return Closest(r, org, outPt, outN);
-// e and dv are declared together as the sibling Closest 0x4193a0 declares lo / hi: the state-0 store comes first, as in the original.
     Vec3 e, dv;
-    SceneSphere sph; // declared with e / dv (its EH state marker is a scheduling barrier)
+    SceneSphere sph;
     e = *org;
     e += *dir;
     dv = *dir;
@@ -137,7 +129,7 @@ float TriCollector::Cast(float r, Vec3* org, Vec3* dir, Vec3* outPt, Vec3* outN)
     int edge = -1;
     Tri* bestTri = 0;
     Vec3 hitPtV;
-    Vec3 p; // unreferenced (EH state 7, ebp-0xc in the original), declared as Closest 0x4193a0 declares its state-4 local
+    Vec3 p; // unreferenced, declared as in Closest
     for (; first != 0; first = first->next) {
         Vec3& n = first->n;
         float den = n.z * dir->z;
@@ -170,7 +162,7 @@ float TriCollector::Cast(float r, Vec3* org, Vec3* dir, Vec3* outPt, Vec3* outN)
             bestTri = first;
             edge = 0;
             hitPtV.x = q.x; hitPtV.y = q.y; hitPtV.z = q.z;
-            continue; // an else around the edge sweeps gives other register choices (see above)
+            continue;
         }
         if (*first->e[0] == 0) {
             *first->e[0] = 1;
@@ -204,14 +196,9 @@ float TriCollector::Cast(float r, Vec3* org, Vec3* dir, Vec3* outPt, Vec3* outN)
     return bestT;
 }
 
-
-// The state-4 local is unreferenced, so VC6 gives it a slot by symbol-table order, which depends on its name (bytes unchanged for every name); `p` gives
-// the original's ebp-0xc.
 // FUNCTION: RALLYTROPHY 0x4193a0
-// Returns 0 when a collected triangle lies within r of pos, else 1.0. The first such triangle gives out (its closest point) and nrm, not the nearest.
-// Loops use `continue` exits and declare-then-assign copies (SceneSphere P; P.center = *pos; P.radius = r; Vec3 lo, hi).
-// Hit loop builds e1 by copy-ctor with pa/p1/p2 pointers up front; loop 2 walks headT itself; res copied last.
-// res is a Vec3 and an unused Vec3 supplies EH state 4.
+// Returns 0 when a collected triangle lies within r of pos, else 1.0. The first such triangle gives out (its closest
+// point) and nrm, not the nearest.
 // History: analysis/history/unk_418570.md
 float TriCollector::Closest(float r, Vec3* pos, Vec3* out, Vec3* nrm)
 {
@@ -259,8 +246,8 @@ float TriCollector::Closest(float r, Vec3* pos, Vec3* out, Vec3* nrm)
     int hit = -1;
     Tri* found = 0;
     Vec3 res;
-    Vec3 p; // unreferenced local (EH state 4; the original's unwind table shows this object): its frame slot follows the name, `p` gives ebp-0xc as the original
-    for (; headT != 0; headT = headT->next) { // walks the list variable itself, as the original (one register)
+    Vec3 p; // unreferenced; it must keep the name `p` for the match
+    for (; headT != 0; headT = headT->next) {
         Vec3* pa = &headT->v[0]->position;
         Vec3* p1 = &headT->v[1]->position;
         Vec3* p2 = &headT->v[2]->position;
@@ -301,10 +288,8 @@ float TriCollector::Closest(float r, Vec3* pos, Vec3* out, Vec3* nrm)
 }
 
 // FUNCTION: RALLYTROPHY 0x419770
-// Counts the collected triangles that face pos and lie within r of it. direction gets the unit sum of the vectors from their closest points to
-// pos; point, normal and surf describe the first one.
-// Use `if (...) continue;` exits, not nested ifs (each exit is an EH-state restore, which changes register weights).
-// Copy-construct dv/e1/e2 at first use; `SceneSphere P; P.center = *pos; P.radius = r;`; lo/hi stay declare-then-assign.
+// Counts the collected triangles that face pos and lie within r of it. direction gets the unit sum of the vectors from
+// their closest points to pos; point, normal and surf describe the first one.
 // History: analysis/history/unk_418570.md
 int TriCollector::Contact(float r, Vec3* pos, Vec3* direction, Vec3* point, Vec3* normal, int* surf)
 {
@@ -383,8 +368,8 @@ int TriCollector::Contact(float r, Vec3* pos, Vec3* direction, Vec3* point, Vec3
         n++;
     }
     if (n != 0) {
-        // fakematch: 2026-12-25 (iteration 361, untagged until now): the doubles, the float copy of the length and the second use of zv are for the bytes only.
-        // `s.Clear()` above with `s *= 1.0f / s.Length()` here, as in ContactList, differs in 9 bytes: x is squared before y, because about 57 numbers too few are taken in front (c2trace).
+        // fakematch: 2026-12-25: the doubles, the float copy of the length and the second use of zv; `s.Clear()` above
+        // with `s *= 1.0f / s.Length()` here, as in ContactList, differs in 9 bytes.
         double zv = s.z, yv = s.y;
         float len;
         double l = yv * yv;
@@ -401,11 +386,8 @@ int TriCollector::Contact(float r, Vec3* pos, Vec3* direction, Vec3* point, Vec3
     return n;
 }
 
-
 // FUNCTION: RALLYTROPHY 0x419be0
 // As Contact, but over the list `head` that the last Cast or Closest left.
-// A `for (; t; t = t->next)` loop with `continue` exits keeps EH state 1 in dl; e1/e2 use the copy-ctor form.
-// SceneSphere P is set up after the zero stores and before `t = head; n = 0;`.
 // History: analysis/history/unk_418570.md
 int TriCollector::ContactList(float r, Vec3* pos, Vec3* direction, Vec3* point, Vec3* normal, int* surf)
 {

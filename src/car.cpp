@@ -1,6 +1,5 @@
-// 0x4649f0..0x464aa0 (PaceNoteQueue dtor, Car::ResetMessage, LightRec ctor, SoundLayer ctor/dtor) are compiler-generated or inline members the Car constructor uses (COMDATs the linker placed after pair 0x4649c0).
-// Car constructor file (0x45e480-0x464aaf): Car::Car and Car::~Car, the car.ini, tires.ini and
-// texture loaders and the small helpers. Map: analysis/range-45e480.md. Layout: include/car.h.
+// The constructor and destructor of Car, its car.ini, tires.ini and texture loaders, and small helpers.
+// Layout: include/car.h.
 #define LIST_DESTRUCTOR_KEEPS_NEXT       // include/list.h: for ~Car
 #include "stage.h"
 #include "race.h"
@@ -24,17 +23,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-// ---- declarations for the constructor 0x45e480 ----
-//
-// Conventions of this file (details in the notes of the constructor):
-//  - VC6 spends a small inline budget per function: the later call sites get expanded, the earlier ones stay calls.
-//    The constructor is so large that its early std::string / std::vector calls (0x402700 _Tidy, 0x402980 _Grow,
-//    0x402960 _Eos, 0x403ba0 append, 0x4bcf30 reserve, 0x409130 operator+) are out of line while the late ones are
-//    expanded. The inline shares are given above the constructor.
-
 int g_carsCreated;  // 0x508f60: number of cars created so far (1 << n marks the parts of a car)
 static const float kGlowSize = 0.008f;   // 0x004e1c38
-// The names of the parts of the car model: constant arrays of this unit, which lie in .rdata in the order below (a string literal lies in .data). The names are ours.
+// The names of the parts of the car model.
 static const char kBodyName[] = "body";  // 0x4e1c3c
 static const char kBodyLodName[] = "body_lod";  // 0x4e1c44
 static const char kTrunkName[] = "trunk";  // 0x4e1c50
@@ -81,19 +72,18 @@ extern unsigned int g_tiresIniChecksums[];    // tires.ini checksum, model - 1 [
 
 // fakematch: 2026-12-25: appends with the length passed in; see its only use, in the constructor.
 static inline void AddText(std::string& s, const char* text, int length) { s.append(text, length); }
-// fakematch: 2026-12-25: a helper of ours; with stricmp at each place the constructor has another length.
+// fakematch: 2026-12-25: a helper for the constructor; with stricmp at each place the constructor has another length.
 static inline bool IsNamed(const char* name, const char* other) { return !stricmp(name, other); }
 
 // FUNCTION: RALLYTROPHY 0x45e480
 // Creates a car: reads its settings, loads its models and textures, and sets up the parts, springs, lights and sounds.
-// a: the shared texture cache, or null to give the car caches of its own. b: number of the car model. c: level of detail.
-// d: level of reflections. e: 0 for a ghost, else 1. f: level of effects.
-// g: flags; 1 = car of the local player (interior and gauges), 2 = no damage textures and no parallel shadow,
-// 4 = ghost (no sounds).
+// a: the shared texture cache, or null to give the car caches of its own. b: number of the car model. c: level of
+// detail. d: level of reflections. e: 0 for a ghost, else 1. f: level of effects. g: flags; 1 = car of the local player
+// (interior and gauges), 2 = no damage textures and no parallel shadow, 4 = ghost (no sounds).
 // History: analysis/history/car.md
 Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g)
 {
-    // ---- phase B/C: counters, the shared caches, default values ----
+    // Counters, the shared caches, default values.
     int i;
     g_carsCreated++;
     ownsCaches = 0;
@@ -209,9 +199,9 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
     placementQuery.Reserve(0x400);
     nearbyQuery.Reserve(0x400);
 
-    // ---- phase D: file names, the loaders, the model files ----
+    // File names, the loaders, the model files.
     std::string dir("data/cars/car_");
-    char number[7]; // the original has 5 to 7 bytes here
+    char number[7];
     _itoa(b, number, 10);
     dir += number;
     // fakematch: 2026-12-24: takes the length from a local; with `dir += "/"` one operand order differs (1 byte).
@@ -233,7 +223,7 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
     ModelFile modelFile(modelPath.c_str(), dir.c_str(), textureCache, &materials, loadFlag);
     ModelFile collisionFile(collisionPath.c_str(), dir.c_str(), textureCache, &materials, 0);
 
-    // ---- phase E: sort the parts of the model by name ----
+    // Sort the parts of the model by name.
     ModelObject* tyre[4];
     ModelObject* tyreLod[4];
     ModelObject* bodyPart = 0;
@@ -248,8 +238,8 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
         tyreLod[i] = 0;
     for (i = 0; i < 4; i++)
         tyre[i] = 0;
-    // fakematch: 2027-01-01: `light`, `part`, and `go` below are shared by all branches and loops; declared in each of them,
-    // 8 to 16 instructions differ.
+    // fakematch: 2027-01-01: `light`, `part`, and `go` below are shared by all branches and loops; declared in each of
+    // them, 8 to 16 instructions differ.
     CarLight* light;
     ModelObject* part;
     for (i = 0; i < (int)modelFile.parts.size(); i++) {
@@ -378,7 +368,7 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
             hoodCrashPart = part;
     }
 
-    // ---- phase F: assemble the car from the parts ----
+    // Assemble the car from the parts.
     CarDetailLevel* row = &g_carDetailLevels[detailLevel];
     if (bodyLod && row->useBodyLod)
         bodyPart = bodyLod;
@@ -404,7 +394,7 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
         spring[i].anchor = t->position;
         wheel[i].position = t->position;
         wheel[i].suspensionTop = t->position;
-        wheel[i].LoadModel(mesh); // the tyre mesh
+        wheel[i].LoadModel(mesh); // the tire mesh
     }
     for (i = 0; i < (int)collisionFile.parts.size(); i++) {
         part = collisionFile.parts[i];
@@ -482,13 +472,13 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
     SetCockpitView(0);
     AttachLights();
 
-    // ---- phase G: free the owned objects of both model files ----
+    // Free the owned objects of both model files.
     for (i = 0; i < (int)modelFile.objects.size(); i++)
         delete modelFile.objects[i];
     for (i = 0; i < (int)collisionFile.objects.size(); i++)
         delete collisionFile.objects[i];
 
-    // ---- phase H: attach effects and shadow to the body, kind-dependent lamp setup ----
+    // Attach effects and shadow to the body; set up the lamps by kind.
     for (i = 0; i < 4; i++) {
         wheel[i].AttachTo(body);
         skid[i].AttachTo(body);
@@ -496,13 +486,12 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
     }
     SpotLight* so = new SpotLight;
     so->SetColor(driveLightColor.x, driveLightColor.y, driveLightColor.z);
-    // fakematch: 2026-12-28: the sprite helper writes the light's colour and colorAlpha; with Light::SetColor and a store to the alpha Car::Car is 13663 bytes long
-    // instead of 13705.
+    // fakematch: 2026-12-28: the sprite helper writes the light's color and colorAlpha; with Light::SetColor and a
+    // store to the alpha Car::Car is 13663 bytes long instead of 13705.
     Sprite::SetColor(&so->color.x, 1.0f, 1.0f, 0.85f, 0.0f);
     so->SetIntensity(1.0f);
     so->lightMask = ~(1 << g_carsCreated) & 0x7f;
     driveLight = so;
-    // The first colour is set by Light::SetColor (name ours).
     so->colorAlpha = 0;
     so->range = 150.0f;
     so->theta = 0.08726646751f;
@@ -546,7 +535,7 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
         skid[i].fullWidth = skidWidth;
         skid[i].width = skidWidth * 0.5f;
     }
-    // Float locals written to Sprite::diffuse[3] give the original's mov copies, and lampA keeps a stack slot of its own.
+    // `lampA` must stay a float local for the match.
     float lampA = reflectivity;
     float lampOpacity = opacityBias;
     float lampB = reflectivity;
@@ -613,7 +602,7 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
     if (windowFront.damaged)
         windowFront.damaged->alphaBoost = v14;
 
-    // ---- phase I: the materials of the model ----
+    // The materials of the model.
     ModelObject* go;
     Texture* dirt = 0;
     List<Sprite*>::Node* it = materials.Head();
@@ -631,7 +620,8 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
             ((Color&)m->textureFactor).a = w;
             m->flags |= c1c;
             lightBrake[0].SetMaterial(it->Data());
-            go = new ModelObject(body, it->Data(), kGlowSize); // MeshMaterial is the Sprite (MaterialSprite) of the model's material list
+            // MeshMaterial is the Sprite (MaterialSprite) of the model's material list.
+            go = new ModelObject(body, it->Data(), kGlowSize);
             glow[0] = go;
             go->name = "rearlights left";
             go->FirstMesh()->chunks[0]->material = glowMaterial;
@@ -642,7 +632,7 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
             ((Color&)m->textureFactor).a = w;
             m->flags |= c1c;
             lightBrake[1].SetMaterial(it->Data());
-            go = new ModelObject(body, it->Data(), kGlowSize); // MeshMaterial is the Sprite (MaterialSprite) of the model's material list
+            go = new ModelObject(body, it->Data(), kGlowSize);
             glow[1] = go;
             go->FirstMesh()->chunks[0]->material = glowMaterial;
             go->AttachTo(body);
@@ -652,7 +642,7 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
             ((Color&)m->textureFactor).a = w;
             m->flags |= c1c;
             lightFrontLeft[0].SetMaterial(it->Data());
-            go = new ModelObject(body, it->Data(), kGlowSize); // MeshMaterial is the Sprite (MaterialSprite) of the model's material list
+            go = new ModelObject(body, it->Data(), kGlowSize);
             glow[2] = go;
             go->FirstMesh()->chunks[0]->material = glowMaterial;
             go->AttachTo(body);
@@ -662,7 +652,7 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
             ((Color&)m->textureFactor).a = w;
             m->flags |= c1c;
             lightFrontRight[0].SetMaterial(it->Data());
-            go = new ModelObject(body, it->Data(), kGlowSize); // MeshMaterial is the Sprite (MaterialSprite) of the model's material list
+            go = new ModelObject(body, it->Data(), kGlowSize);
             glow[5] = go;
             go->FirstMesh()->chunks[0]->material = glowMaterial;
             go->AttachTo(body);
@@ -755,7 +745,7 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
         it = it->Next();
     }
 
-    // ---- phase J: the mesh list, texture release, default setups ----
+    // The mesh list, texture release, default setups.
     meshes.AddFlagged(body->FirstMesh());
     if (trunkCrash)
         meshes.AddFlagged(trunkCrash->FirstMesh());
@@ -770,7 +760,7 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
             modelCache->AddObject(hoodCrash);
     }
     for (i = 0; i < 4; i++) {
-        modelCache->AddObject((ModelObject*)wheel[i].firstChild); // the original loads the pointer at Wheel+0x108
+        modelCache->AddObject((ModelObject*)wheel[i].firstChild); // the pointer at Wheel+0x108
         modelCache->AddObject(shadowTyre[i]);
     }
     if (driverBody)
@@ -817,15 +807,13 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
     DEBUG_LOG("car create ok");
 }
 
-
 // FUNCTION: RALLYTROPHY 0x461a10
 // SYMBOL: ?copy@?$char_traits@D@std@@SAPADPADPBDI@Z
-// std::char_traits<char>::copy, which the last append of the constructor calls (0x4616ce).
+// std::char_traits<char>::copy, which the constructor calls (0x4616ce).
 
 // FUNCTION: RALLYTROPHY 0x461a40
 // SYMBOL: ??1Car@@QAE@XZ
-// Matches with the null checks on the two glow deletes in the first light loop: the glow array then has more
-// accesses in the loop than the light arrays, which makes VC6 copy &lightFrontRight[0] (`lea eax; mov ebp,eax`).
+// The null checks on the two glow deletes in the first light loop must stay for the match.
 // History: analysis/history/car.md
 Car::~Car()
 {
@@ -889,12 +877,9 @@ Car::~Car()
 
 // FUNCTION: RALLYTROPHY 0x462330
 // SYMBOL: ??_GSprite@@QAEPAXI@Z
-// The deleting destructor of Sprite, which this file emits for its `delete`s.
+// The deleting destructor of Sprite.
 
-
-// ===== LoadCarIni (0x462350) =====
-
-// Keys of tires.ini (0x4fac70, 5 tyre sets x 9 keys).
+// Keys of tires.ini (0x4fac70, 5 tire sets x 9 keys).
 ConfigKey TireKeys[45] = {
     { "Tire0RollingResistance", CONFIG_FLOAT },
     { "Tire0InducedDragCoeff", CONFIG_FLOAT },
@@ -1078,7 +1063,7 @@ inline void Copy2(float* dst, const Vec2& c)
     dst[1] = c.y;
 }
 
-// A literal: 0x4e1e84 lies among the literals of this file.
+// The literal at 0x4e1e84.
 #define DEG_TO_RAD 0.017453292f
 
 // The normal of a closed lid (hood or trunk) and a direction along it, both tilted by `angle` (radians) about x.
@@ -1092,8 +1077,8 @@ static inline void HingeAxes(Vec3& a, Vec3& b, float angle)
     b.z = a.y;
 }
 
-// Spread the three values of car.ini over the five setup settings: they are settings 0, 2 and 4; 1 and 3 are the means of their neighbours.
-// In PROD5 only the middle value is absolute, the outer two are factors of it.
+// Spread the three values of car.ini over the five setup settings: they are settings 0, 2 and 4; 1 and 3 are the means
+// of their neighbors. In PROD5 only the middle value is absolute, the outer two are factors of it.
 #define MID5(d, c) \
     do { \
         (d)[0] = (c).x; \
@@ -1113,10 +1098,9 @@ static inline void HingeAxes(Vec3& a, Vec3& b, float angle)
     } while (0)
 
 // FUNCTION: RALLYTROPHY 0x462350
-// Reads car.ini into the members of the car. Angles are converted to radians (DriveLightAngle stays in degrees, the constructor converts it), the
-// values with five settings are spread by MID5 / PROD5.
+// Reads car.ini into the members of the car. Converts angles to radians (DriveLightAngle stays in degrees; the
+// constructor converts it) and spreads the values with five settings by MID5 / PROD5.
 // Throws std::runtime_error if a variable is missing; Config::Load compares the checksum.
-// HingeAxes uses math.h cosf/sinf.
 // History: analysis/history/car.md
 void Car::LoadCarIni(const char* path, unsigned int checksum)
 {
@@ -1184,7 +1168,7 @@ void Car::LoadCarIni(const char* path, unsigned int checksum)
     flare[3].radius = config.GetFloat("ReverseFlareRadius");
     flare[3].exponent = config.GetFloat("ReverseFlareSharpness");
     flare[3].bias = config.GetFloat("ReverseFlareAlphaMin");
-    Vec2 steer(config.GetVector2("SteeringSpeeds")); // copy-constructed: EH state 7 after the call
+    Vec2 steer(config.GetVector2("SteeringSpeeds"));
     steeringSpeeds[0] = steer.x;
     steeringSpeeds[1] = steer.y;
     steeringLimit = config.GetFloat("SteeringLimit");
@@ -1269,8 +1253,7 @@ void Car::LoadCarIni(const char* path, unsigned int checksum)
     wiper1Pivot = config.GetVector3("Wiper1Pivot");
     wiper2Pivot = config.GetVector3("Wiper2Pivot");
     float* w = wiper1Angle;
-    // The wiper angles read 0x4e1e80, neither kDegToRad's 0x4e1e84 nor the literal 0x4e1b54: a division gives a constant of its own (a guess).
-    // `* 3.1415927f / 180.0f` gives such a third constant too, but then 174 bytes differ here (not solved).
+    // The wiper angles must be divided by 57.29578f (constant 0x4e1e80) for the match.
     w[0] /= 57.29578f;
     w[1] /= 57.29578f;
     w = wiper2Angle;
@@ -1279,13 +1262,9 @@ void Car::LoadCarIni(const char* path, unsigned int checksum)
     config.Close();
 }
 
-// ===== LoadTiresIni (0x4634e0) =====
-
-
-// Reads tires.ini into the tyre records of the car. The message of the exception is a std::string.
+// Reads tires.ini into the tire records of the car (TyreSurface, copied as vectors). The message of the exception is a
+// std::string. Keys of the file: docs/formats/config-keys.md.
 // FUNCTION: RALLYTROPHY 0x4634e0
-// The surface records are TyreSurface, copied as vectors.
-// Keys of the file: docs/formats/config-keys.md.
 void Car::LoadTiresIni(const char* path, unsigned int checksum)
 {
     Config config;
@@ -1327,22 +1306,12 @@ void Car::LoadTiresIni(const char* path, unsigned int checksum)
     }
 }
 
-
-// ===== LoadTextures (0x463940) =====
-
-// With the real Sprite and Sprite::SetColor the scheduler gives the
-// original order for every store of LoadTextures.
-
 // FUNCTION: RALLYTROPHY 0x463940
 // Loads the car's flare, light, window and meter textures from its directory and sets up their sprites.
-// Exact with the real Sprite class, Sprite::SetColor for every colour group and each sprite written through its member. SetColor(emissive) stands before the
-// state words of the light sprite and the scheduler moves its stores down.
-// Inline budget: the first ten ~string calls must stay calls to _Tidy and the last five must be expanded. Writing through the members and the lamp / light
-// records, with one store statement per lamp and light, makes the body large enough (1 node above the lower limit, 340 below the upper one).
-// fakematch: 2026-12-24 (iteration 343): on the Car's own members the plain body is 20 nodes under that lower limit (2411, needs 2431); Sprite::SetTexture, the arrays
-// meters / lightTex, the local `braking` and the `!= 0` tests supply them.
-// fakematch: 2026-12-23 (iteration 334): the separate stores of `damaged` and `windows` (previously chained assignments) were chosen because they supply the
-// last 14 nodes of that budget; the trace shows that the nodes are missing, not that they come from these lines.
+// fakematch: 2026-12-24: Sprite::SetTexture, meters / lightTex, `braking` and the `!= 0` tests supply inline nodes;
+// without them the body has 2411 nodes and needs 2431.
+// fakematch: 2026-12-23: `damaged` and `windows` are stored separately, not chained, to supply the last 14 nodes of
+// that inline budget; the trace does not show that they come from these lines.
 // History: analysis/history/car.md
 void Car::LoadTextures(const std::string& dir)
 {
@@ -1483,8 +1452,6 @@ void Car::LoadTextures(const std::string& dir)
     }
 }
 
-// ===== wiring helpers (0x4644b0 - 0x464940) =====
-
 // FUNCTION: RALLYTROPHY 0x4644b0
 // Sets the brightness (CarLight::scale) of the glow sprites of all lamps.
 void Car::SetLightIntensity(float level)
@@ -1501,9 +1468,9 @@ void Car::SetLightIntensity(float level)
 }
 
 // FUNCTION: RALLYTROPHY 0x464530
-// Puts the car on a stage: takes its environment map, light intensities, particle textures and colours, and notes whether it rains there.
-// The second argument is not used.
-// The five emitter textures go through Effect::SetTexture; a store through the derived member is scheduled differently.
+// Puts the car on a stage: takes its environment map, light intensities, particle textures and colors, and notes
+// whether it rains there. The second argument is not used. The emitter textures must be set through Effect::SetTexture
+// for the match.
 // History: analysis/history/car.md
 void Car::AttachStage(Stage* stage, int)
 {
@@ -1567,8 +1534,9 @@ void Car::ResetControls()
 }
 
 // FUNCTION: RALLYTROPHY 0x4646c0
-// Fastens the glow sprites of all lamps to the body and makes the lamps intact. For each it looks up the damage value of the
-// body mesh next to the lamp, which Car::UpdateLights watches. RebuildLights 0x45a980 does the same and also attaches the glow parts.
+// Fastens the glow sprites of all lamps to the body and makes the lamps intact. For each it looks up the damage value
+// of the body mesh next to the lamp, which Car::UpdateLights watches. RebuildLights 0x45a980 does the same and also
+// attaches the glow parts.
 void Car::AttachLights()
 {
     MeshNode* owner = body->meshes.At(0);
@@ -1613,7 +1581,8 @@ void Car::AttachLights()
 }
 
 // FUNCTION: RALLYTROPHY 0x464800
-// Clears what a race adds up: dirt, tyre marks, time, splits, steering history, speech queue, hit counters and contacts.
+// Clears what a race adds up: dirt, tire marks, time, splits, steering history, speech queue, hit counters and
+// contacts.
 void Car::ResetState()
 {
     for (int n = 0; n < 4; n++) {
@@ -1664,10 +1633,9 @@ void Car::SetEnvironmentMap(Texture* texture)
     }
 }
 
-
 // FUNCTION: RALLYTROPHY 0x464980
 // SYMBOL: ?c_str@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QBEPBDXZ
-// std::string::c_str(), out of line: the constructor calls it for the late dirt.tga path (0x4616e4).
+// std::string::c_str(); the constructor calls it for the dirt.tga path (0x4616e4).
 
 // FUNCTION: RALLYTROPHY 0x464990
 // SYMBOL: ?Next@Node@?$List@PAVSprite@@@@QBEPAU12@XZ
@@ -1678,8 +1646,7 @@ void Car::SetEnvironmentMap(Texture* texture)
 // FUNCTION: RALLYTROPHY 0x4649b0
 // SYMBOL: ?FirstMesh@ModelObject@@QAEPAUMeshNode@@XZ
 
-// Module-end guard pair VC6 emits for files that include the STL headers:
-// guard bit 0 of 0x5826d5, then atexit(0x402c90).
+// The guard of the STL headers: bit 0 of 0x5826d5, then atexit(0x402c90).
 
 // FUNCTION: RALLYTROPHY 0x4649c0
 // SYMBOL: _$E23
@@ -1689,8 +1656,7 @@ void Car::SetEnvironmentMap(Texture* texture)
 
 // FUNCTION: RALLYTROPHY 0x4649f0
 // SYMBOL: ??1PaceNoteQueue@@QAE@XZ
-// Compiler-generated destructor of the 0xa8-byte queue at Car+0x1f160 (two element arrays with empty
-// destructors); the exception funclet for state 0x49 jumps here, the normal path inlines it.
+// Implicit destructor of PaceNoteQueue (Car+0x1f160, 0xa8 bytes).
 
 // FUNCTION: RALLYTROPHY 0x464a50
 // SYMBOL: ?ResetMessage@Car@@QAEXXZ
@@ -1701,13 +1667,13 @@ void Car::SetEnvironmentMap(Texture* texture)
 
 // FUNCTION: RALLYTROPHY 0x464a90
 // SYMBOL: ??0SoundLayer@@QAE@XZ
-// Compiler-generated: the SoundLayer constructor the EH vector constructor iterator calls (SoundSource ctor at +4).
+// Implicit constructor of SoundLayer, called for the arrays; the SoundSource is at +4.
 
 // FUNCTION: RALLYTROPHY 0x464aa0
 // SYMBOL: ??1SoundLayer@@QAE@XZ
-// Compiler-generated: the SoundLayer destructor the EH vector destructor iterator calls (jumps to ~SoundSource at +4).
+// Implicit destructor of SoundLayer; the SoundSource is at +4.
 
-// Car's empty method. The linker folds this body into 0x48e660 (RaceMode::Lock in race_mode.cpp holds the FUNCTION marker), so there is none here.
+// Empty. The linker folds it into 0x48e660, where RaceMode::Lock in race_mode.cpp holds the FUNCTION marker.
 void Car::EmptyStub()
 {
 }

@@ -1,17 +1,14 @@
-#define STAGE_FULL_LAYOUT   // stage.h defines it too; the TU needs it before race.h
+#define STAGE_FULL_LAYOUT   // stage.h defines it too; it is needed before race.h
 #include "rallytrophy.h"
 #include "stage_cell.h"
 #include "load_progress.h"
-// Stage scene mesh scans and the object grid (0x40eb80-0x4110c0).
+// Stage: loading, the grid of cells, water effects, signs, the stage ini and the surroundings of the track.
 #include <windows.h>
 #include "float_to_int.h"
-// The classes from here on are outside the precompiled part: StageScene::~StageScene 0x40eb80 stands behind the first
-// function that needs it, as in the original, not behind the ctype guard.
+// The includes behind `#pragma hdrstop` must stay outside the precompiled header for the match.
 #pragma hdrstop
 #include "stage_scene.h"
 #include "scene_object.h"
-// Stage::Stage (0x40c9b0): loads a stage - track/stage config, the stage model (objects, lights,
-// splits, checkpoints, signs), sky/sun, collision model, grid, AI path.
 #include <new>
 #include <vector>
 #include <stdexcept>
@@ -24,16 +21,12 @@
 #include "model_triangle_cache.h"
 #include "sprite_list.h"
 #include "x87_cross.h"
-// Stage::~Stage (0x40ebc0): releases all owned sub-objects. Layout: include/stage.h.
-// Stage grid cell population (0x40f390).
 #include "pace_note_queue.h"
 #include "x87_xform.h"
-// Stage::LoadEffect (0x410720): picks the river/waterfall/water effect for a mesh by the effect kind or the name of its material.
 #include "car_particles.h"
 #include "tex_scroller.h"
 #include "water_animator.h"
 #include "snow_fall.h"
-// Race scene setup (0x4137c0). Map: analysis/range-409690.md.
 #include "sky.h"
 #include <memory>
 #include "rain_effect.h"
@@ -56,12 +49,6 @@
 #include "game_options.h"
 #include "stage_base.h"
 #include "debug_log.h"
-// The Stage module (0x40c280..0x411110) is one translation unit: its pieces (0x40c830.., 0x40eb80, 0x410380..0x4110c0) surround
-// Stage::Stage, Stage::~Stage, Stage::FillCells and Stage::LoadEffect in address order, and the loading-bar LoadSpan globals
-// 0x508460..0x508494 (dynamically initialised by the _$E stubs 0x40c790..0x40c990, 7 objects) are read only from Stage::Stage and
-// Stage::Build: file statics. The Stage body 0x40c790..0x4110c0 has no ctype<wchar_t>::id initialiser pair.
-
-
 #include "config_type.h"
 
 // Place of the loading bar at the fraction t (0..1) of a phase.
@@ -69,13 +56,12 @@ static inline float SpanAt(const LoadSpan& phase, float t) { return t * phase.sp
 
 static const float kCellMargin = 15.0f;   // 0x004e13b4
 
-// Defined behind LoadConfig, in the order of the original's data.
 extern ConfigKey g_waterfallKeys[4];   // 0x4f3b50
 extern ConfigKey g_riverKeys[2];       // 0x4f3b70
 extern ConfigKey g_lakeKeys[4];        // 0x4f3b80
 extern char g_waterLoopPath[];         // 0x4f3ba0
 
-// Compiler-generated $E initialisers and atexit registrations of these globals.
+// The $E stubs below are the compiler's initializers of the loading-bar spans and their registrations at exit.
 static LoadSpan g_loadSpanObjects(0.0f, 0.05f);  // 0x508490
 static LoadSpan g_loadSpanBlocks(0.05f, 0.05f);  // 0x508488
 
@@ -146,8 +132,7 @@ ConfigKey FlareKeys[51] = {
 // FUNCTION: RALLYTROPHY 0x40c800
 // SYMBOL: _$E25
 
-
-// Compiler-generated $E initialisers and atexit registrations of the loading-bar spans.
+// More loading-bar spans.
 static LoadSpan g_loadSpanColBlocks(0.1f, 0.1f);  // 0x508480
 static LoadSpan g_loadSpanColModels(0.2f, 0.3f);  // 0x508478
 static LoadSpan g_loadSpanColParts(0.5f, 0.3f);  // 0x508470
@@ -186,8 +171,9 @@ char g_stageNumberText[32];  // 0x508440: _itoa scratch buffer
 // SYMBOL: _$E50
 
 // FUNCTION: RALLYTROPHY 0x40c9b0
-// Loads a stage: the track, object and collision models, the grid, start positions, signs and checkpoints, sprites, environment and AI path.
-// a: rally (track number), b: stage number, c: the LoadScreen* as an int, d != 0: loads the path of the AI drivers too.
+// Loads a stage: the track, object and collision models, the grid, start positions, signs and checkpoints, sprites,
+// environment and AI path. a = rally (track number), b = stage number, c = the LoadScreen* as an int; d != 0 also
+// loads the path of the AI drivers.
 // History: analysis/history/stage.md
 Stage::Stage(int a, int b, int c, int d)
 {
@@ -195,7 +181,7 @@ Stage::Stage(int a, int b, int c, int d)
     int i;
     unsigned int n;
 
-    // Members with constructors are built by the compiler (see stage.h); only the plain fields are set up here.
+    // The compiler constructs the members that have constructors (see stage.h); only the plain fields are set here.
     texCache.SetDetail(g_detail.track > 2 ? 2 : g_detail.track);
 
     loadingLabel = (LoadScreen*)c;
@@ -207,7 +193,7 @@ Stage::Stage(int a, int b, int c, int d)
     trackNumber = a;
     stageNumber = b;
 
-    // track directory: data/tracks/track<a>/ (the original pushes the first argument here)
+    // track directory: data/tracks/track<a>/
     _itoa(a, g_stageNumberText, 10);
     std::string& root = name;
     root = "data/tracks/track";
@@ -222,7 +208,7 @@ Stage::Stage(int a, int b, int c, int d)
     cfg += ".txt";
     LoadConfig(cfg.c_str());
 
-    viewRadius = g_renderOptions.drawDistance * 1.42f; // the pooled literal at 0x4e13cc
+    viewRadius = g_renderOptions.drawDistance * 1.42f;
     // start grid positions (7 starts)
     starts[0] = Vec3(0.0f, 5.0f, 3.0f);
     starts[1] = Vec3(1.5f, 5.0f, 3.0f);
@@ -236,7 +222,7 @@ Stage::Stage(int a, int b, int c, int d)
     skyObject = 0; carEnvTex = 0; sunPosition = Vec3(0.0f, 1000.0f, 0.0f); gridCells = 0;
 
     // loading screen caption: "<name> - <text> <n>\n<text137>"
-    std::string line;                                     // function-scope strings: destroyed at the end
+    std::string line;
     std::string text;
     NetRace* net = g_race.netRace;
     int race = net->m_rally;
@@ -304,7 +290,7 @@ Stage::Stage(int a, int b, int c, int d)
     // stage objects (model 1, list at +0x48)
     for (i = 0; i < (int)mf1.objects.size(); i++) {
         SceneNode* node = mf1.objects[i];
-        SceneNode* p = node;                       // the copy that the lists take by reference (lives in memory)
+        SceneNode* p = node;                       // the copy that the lists take by reference
         DEBUG_LOG("imp obj: %s", p->name.c_str());
         if (node->type == 2) {
             if (((Light*)node)->kind == 1) {
@@ -386,8 +372,7 @@ Stage::Stage(int a, int b, int c, int d)
             if (strnicmp(p->name.c_str(), "z", 1) == 0)
                 part->autoFov = 1;
         } else if (node->type == 2) {
-            // the == 1 block sits out of line after the loop (VC6: if (!x) A else B)
-            // (written == 1 first; its push is cross-jumped into the plain-object push below)
+            // The `kind == 1` test must stay first for the match.
             if (((Light*)node)->kind == 1) {
                 preloadObjs.push_back(p);
             } else if (((Light*)node)->kind == 2) {
@@ -469,7 +454,6 @@ Stage::Stage(int a, int b, int c, int d)
     for (n = 0; n < blockObjs.size(); n++) {
         StageDerived* e = new StageDerived(blockObjs[n]);
         gridEntries.push_back(e);
-        // Through the accessor (name ours): an inlined accessor leaves the value of its own that a one-use local would give.
         StageCell* cell = Cell(&e->GetNode()->ownBounds.center.x);
         cell->nodes.push_back(e);
     }
@@ -512,7 +496,6 @@ Stage::Stage(int a, int b, int c, int d)
             MeshNode* mesh = ((ModelObject*)p)->meshes.At(0);
             if (mesh->vertexCount == 0) {
                 DebugLogStub("FATAL ERROR: collision mesh %s has no vertices.", p->name.c_str());
-                // The ThrowInfo behind every throw here names .?AVruntime_error@std@@.
                 throw std::runtime_error(std::string("collision mesh %s has no vertices", p->name.c_str()));
             }
             if (mesh->triangleCount == 0) {
@@ -566,11 +549,9 @@ Stage::Stage(int a, int b, int c, int d)
 
 }
 
-
 // FUNCTION: RALLYTROPHY 0x40eb80
 // SYMBOL: ??1StageScene@@QAE@XZ
-// Out-of-line copy of the inline StageScene destructor (the unwind thunks of Stage's constructor and destructor call
-// it); the ten empty-destructor members reproduce the original unwind state 9 for the member at 0x7c.
+// Out-of-line copy of the inline StageScene destructor, which the unwinding code of Stage calls.
 
 // FUNCTION: RALLYTROPHY 0x4143e0
 // SYMBOL: ??1?$vector@UTrackPoint@@V?$allocator@UTrackPoint@@@std@@@std@@QAE@XZ
@@ -582,8 +563,7 @@ Stage::Stage(int a, int b, int c, int d)
 // SYMBOL: ?size@?$vector@PAUResetPoint@@V?$allocator@PAUResetPoint@@@std@@@std@@QBEIXZ
 
 // FUNCTION: RALLYTROPHY 0x40ebc0
-// The body deletes the owned objects in the original's order; the member destruction that follows is generated
-// from the layout in stage.h (states 41..0, StageScene's destructor inlined with states 42-51).
+// Deletes the owned objects. The compiler then destroys the members (layout in include/stage.h).
 Stage::~Stage()
 {
     delete[] gridCells;
@@ -618,7 +598,6 @@ Stage::~Stage()
     delete[] resetPoints;
     delete aiPath;
     if (ambientTrack) {
-        // Through the accessor GetSample (include/sound.h): with it no helper is needed for the events below either.
         g_soundSystem->ReleaseSample(ambientTrack->GetSample());
     }
     delete ambientTrack;
@@ -630,10 +609,9 @@ Stage::~Stage()
     delete[] positionalSounds;
 }
 
-
 // FUNCTION: RALLYTROPHY 0x40f390
-// Enters the things of each cell into the lists of all cells within their reach: objects draw radius + own radius, collision models 15 m +
-// radius, reset points 100 m, pace notes 25 m; lights go into every cell.
+// Lists the things of each cell in all cells within their reach: objects within draw radius + own radius, collision
+// models within 15 m + radius, reset points 100 m, pace notes 25 m; lights go into every cell.
 // History: analysis/history/stage.md
 void Stage::FillCells()
 {
@@ -778,21 +756,15 @@ void Stage::FillCells()
         }
     }
 }
-// Stage object-grid build (0x40fcc0).
-
 
 // FUNCTION: RALLYTROPHY 0x40fcc0
-// Puts the objects into their cells: an object that touches the first node of its cell is attached to that node, any other gets an entry of its
-// own. Then the reset points and the pace notes are put into their cells.
-// One counter for all four loops, SpanAt() as in Stage::Stage for the bar, and the two progress values that the 1.00 build still
-// uses (see the fakematch line). Traced: the `paceNotes` read of loop 4 needs a number 0 mod 4 and that of loop 3 must not be 0 mod 4;
-// the inline sites settle that together with the budget.
+// Puts the objects into their cells: an object that touches the first node of its cell is attached to that node, any
+// other gets an entry of its own. Then puts the reset points and the pace notes into their cells.
 // History: analysis/history/stage.md
 void Stage::Build()
 {
-    // fakematch: 2026-12-23 (iteration 324): `total` and `first` are unused here. The 1.00 build (0x40e4b0) computes both at these two places
-    // and draws one bar over both loops: (i + 1) / total, then (i + 1 + first) / total. 1.01 has a phase per loop; without the leftovers the
-    // inline budget is larger and one size() that the original calls is expanded in the last push_back.
+    // fakematch: 2026-12-23: `total` and `first` are unused, left from the 1.00 build's single bar (0x40e4b0); without
+    // them the inline budget is larger and one size() that the original calls is expanded in the last push_back.
     int total = preloadObjs.size() + gridEntries.size();
     int i;
     for (i = 0; i < preloadObjs.size(); i++) {
@@ -845,10 +817,9 @@ void Stage::Build()
     }
 }
 
-
 // FUNCTION: RALLYTROPHY 0x410380
 // Loads the effects of every mesh holder (blockObjs, then the type-1 holders of sceneObjs).
-// Holding sceneObjs[i] in a reference keeps the original's dead lea.
+// `sceneObjs[i]` must stay held in a reference for the match.
 // History: analysis/history/unk_40c830.md
 void Stage::ScanEffects()
 {
@@ -893,8 +864,6 @@ void Stage::ScanEffects()
 
 // FUNCTION: RALLYTROPHY 0x410700
 // SYMBOL: _$E106
-// These eleven own the eleven empty initialisers (0x5083e8..0x50843f holds exactly eleven objects). Order: with a precompiled header
-// the compiler lays .bss out from the last to the first.
 Vec2 g_waterfallScale1;  // 0x508438
 Vec2 g_waterfallScale2;  // 0x508430
 Vec2 g_waterfallSpeed1;  // 0x508428
@@ -954,12 +923,9 @@ float g_waterAnimationRate;  // 0x5083e0
 // SYMBOL: _$E104
 
 // FUNCTION: RALLYTROPHY 0x410720
-// Gives a mesh of moving water its animator and effect: kinds 2 and 3 are waterfalls, 4 and 5 rivers, 6 a lake or the sea.
-// The material names waterfall_1, waterfall_2 and water set the kind too.
-// The name tests read the material through the mesh (`mesh->material->name`) and the local `m` is taken after them. That load
-// stands in front of `kind == 2` while VC6 threads jumps (c2 0x10708fa7: only a target block whose first instruction is the compare is threaded) and is dropped later as
-// a repeated load; so the arms jump to the join. Each branch stores its own animator into mesh->animator (no shared STORE label), one order of the material fields in all four
-// branches (effect last, as for the lake), lakeLoaded set before the strlen.
+// Gives a mesh of moving water its animator and effect: kinds 2 and 3 are waterfalls, 4 and 5 rivers, 6 a lake or the
+// sea. The material names waterfall_1, waterfall_2 and water set the kind too.
+// The name tests must read `mesh->material->name` and the local `m` must be taken after them, for the match.
 // History: analysis/history/stage.md
 void Stage::LoadEffect(MeshChunk* mesh)
 {
@@ -1096,7 +1062,6 @@ void Stage::LoadEffect(MeshChunk* mesh)
     }
 }
 
-
 // FUNCTION: RALLYTROPHY 0x410f70
 // Adds the nodes of the cell's lists and the bodies of all signs to `out`.
 // History: analysis/history/unk_40c830.md
@@ -1111,7 +1076,7 @@ void Stage::CollectRoots(StageCell* cell, DrawContext* out)
 }
 
 // FUNCTION: RALLYTROPHY 0x411080
-// The grid cell under pos.
+// Returns the grid cell under `pos`.
 StageCell* Stage::Cell(float* pos)
 {
     int x, z;
@@ -1119,10 +1084,8 @@ StageCell* Stage::Cell(float* pos)
     return gridCells + z * gridCols + x;
 }
 
-
-
 // FUNCTION: RALLYTROPHY 0x4110c0
-// Column and row of the grid cell under pos, clamped to the grid.
+// Returns the column and row of the grid cell under `pos`, clamped to the grid.
 void Stage::CellCoords(float* pos, int* x, int* z)
 {
     int cx = FloatToInt((pos[0] - gridMin.x) / cellSize.x - 0.5f);
@@ -1139,26 +1102,21 @@ void Stage::CellCoords(float* pos, int* x, int* z)
     *z = cz;
 }
 
-
-// A sprite colour with alpha stored first. All other colours go through Sprite::SetColor (r, g, b, a).
-// fakematch: 2026-12-23 (iteration 330): one use (the skid colour). The order alpha, r, g, b is the original's there.
+// Stores a sprite color, alpha first. All other colors go through Sprite::SetColor (r, g, b, a).
+// fakematch: 2026-12-23: a helper with one use, for the skid color; it stores alpha first, as the original does there.
 static __forceinline void SetTint(float* c, float r, float g, float b, float a) { c[3] = a; c[0] = r; c[1] = g; c[2] = b; }
-
 
 // FUNCTION: RALLYTROPHY 0x414550
 // SYMBOL: ?replace@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@PAD0PBD1@Z
-// string::replace(iterator, iterator, const char*, const char*), the instance Stage::InitEnvironment (above) calls.
+// string::replace(iterator, iterator, const char*, const char*), which Stage::InitEnvironment calls.
 
 // Empty or one-line members the linker folded with an identical function of another class.
 
 // FUNCTION: RALLYTROPHY 0x4144e0
 // SYMBOL: ?DeleteNode@?$List@PAVSprite@@@@QAEXPAUNode@1@@Z
 
-// From here on also the same object of the original (no ctype guard between them).
-
-// Race scene small methods (0x411170-0x411520).
+// Small methods of the race scene.
 #pragma intrinsic(memcpy)
-
 
 // FUNCTION: RALLYTROPHY 0x411170
 void Stage::CollectVisible(Camera* view, DrawContext* context)
@@ -1188,7 +1146,7 @@ void Stage::SetRace(RaceMode* race)
 }
 
 // FUNCTION: RALLYTROPHY 0x4112e0
-// One step of `a` ms for every sign.
+// Steps every sign by `a` ms.
 // History: analysis/history/unk_411170.md
 void Stage::StepSigns(int a)
 {
@@ -1275,17 +1233,16 @@ void Stage::CollectInSphere(TriCollector* out, SceneSphere* sph)
     }
 }
 
-// Stage config parser (0x411600): reads the stage ini into the Stage object, then data/stagetimes<N>.ini.
-
 enum { STAGE_INI_KEY_COUNT = 0x11d, STAGE_TIMES_KEY_COUNT = 0x1a,   // entries of the two tables
-       SPLIT_KEY_DIGIT = 8, FTC_SPLIT_KEY_DIGIT = 11 };              // place of the digit in "CPUSplit0" and "CPUFTCSplit0"
+       // Place of the digit in "CPUSplit0" and "CPUFTCSplit0".
+       SPLIT_KEY_DIGIT = 8, FTC_SPLIT_KEY_DIGIT = 11 };
 extern ConfigKey g_stageIniKeys[];     // 0x11d keys [0x4f3198]
 extern ConfigKey g_stageTimesKeys[];     // 0x1a keys [0x4f3a80]
 extern char g_cpuSplitKey[];          // "CPUSplit0": the digit at [8] is patched in the loop [0x4f3bd8]
 extern char g_cpuFtcSplitKey[];          // "CPUFTCSplit0": digit at [11] [0x4f3bc8]
 
-// Stores four floats into a colour.
-// fakematch: 2026-12-25 (iteration 363, untagged until now): the helper is ours and used by LoadConfig only; four plain stores give 82 differing bytes, plain inline 1242.
+// Stores four floats into a color.
+// fakematch: 2026-12-25: a helper for LoadConfig only; four plain stores give 82 differing bytes, plain inline 1242.
 static __forceinline void Set4(float* d, float a, float b, float c, float e) { d[0] = a; d[1] = b; d[2] = c; d[3] = e; }
 
 // Road surfaces, by the letter and digit of their keys in the stage ini.
@@ -1296,19 +1253,12 @@ enum StageSurface {
     SURFACE_COUNT
 };
 // FUNCTION: RALLYTROPHY 0x411600
-// Reads the stage ini and data/stagetimes<N>.ini. Colours are scaled by 1/255 (not those of fog and splashes), split times from seconds to ms
-// (the comment times stay in seconds); time trial and network games take the
-// times of the intermediate level. The split times are indexed off this, buf is char[8], v is declared once per branch.
-// Symbol-count tie: c2 keeps the constant webs (here nearly all of them string literals) in 64 buckets keyed by symbol number
-// mod 64 (0x10727f41), and the bucket order decides which of t.n / t.p of each appended string gets its register first. The original
-// sits on a tie: p first in "data/stagetimes" and buf but n first in ".ini". Three equal expansions with different results mean the
-//    original sat on the same tie, so no spelling of the append can fix it: a form with a fixed order would treat all three alike.
-// So any change of the number of symbols in front can bring it back; this body is exact at first-literal residues 24, 35 and 40.
+// Reads the stage ini and data/stagetimes<N>.ini. Scales colors by 1/255 (not those of fog and splashes) and split
+// times from seconds to ms (the comment times stay in seconds). Time trial and network games take the times of the
+// intermediate level.
 // History: analysis/history/unk_411170.md
-// All six gap products are the plain `v.x * gap * 1000.0f`. Which operand is loaded first follows from the inline budget: the
-// function has 7437 nodes with the plain products and needs 7455 to 7582.
-// fakematch: 2026-12-25 (iteration 357): the braced case and if blocks and the loop variable per loop were chosen because they supply those nodes
-// (`time *= gap` did before); the trace shows that nodes are missing, not that they come from here.
+// fakematch: 2026-12-25: braced case and if blocks and a loop variable per loop supply inline nodes; the function
+// has 7437 with plain `v.x * gap * 1000.0f` products and needs 7455 to 7582.
 void Stage::LoadConfig(const char* path)
 {
     Vec3 fog;
@@ -1621,8 +1571,8 @@ void Stage::LoadConfig(const char* path)
         Vec3 v;
         for (int i = 0; i < 10; i++) {
             g_cpuFtcSplitKey[FTC_SPLIT_KEY_DIGIT] = (char)(i + '0');
-            // The patched name itself (0x4f3bc8, below 0x4f3bd8): a literal "CPUFTCSplit0" / "CPUSplit0" here would read split 0 ten
-            // times in the linked program; match.py and reloccheck.py cannot see it, the text is the same.
+            // Must stay the patched name (0x4f3bc8, below 0x4f3bd8): a literal "CPUFTCSplit0" or "CPUSplit0" here reads
+            // split 0 ten times in the linked program, and match.py and reloccheck.py don't see it.
             v = cfg.GetVector3(g_cpuFtcSplitKey);
             switch (level) {
             case DIFFICULTY_NOVICE: {
@@ -1674,14 +1624,12 @@ void Stage::LoadConfig(const char* path)
     cfg.Close();
 }
 
-// The digits of the ring keys. 0x4e13b8 lies in .rdata among this file's float constants, while the string literals (also the other files' "0123456789") lie in .data.
+// The digits of the ring keys (0x4e13b8).
 static const char kDigits[] = "0123456789";
 
 // FUNCTION: RALLYTROPHY 0x4137c0
-// Loads what surrounds the track: the sun with its lens flare, the weather effect, the skid mark, car environment and particle textures,
-// and sets up the two sprites of the city lights.
-// What makes it match: the local `cache` of the flare block. It changes the order in which registers are given out, down to those of 0xb and 1 in the last two sprites.
-// Inline budget: 1893 to 1925 nodes give the calls of 1.01. The 1.00 build passes two arguments fewer to Config::Load (4 nodes) and has two more calls, so it allows 1896 at most. The body has 1895.
+// Loads what surrounds the track: the sun with its lens flare, the weather effect, the skid mark, car environment and
+// particle textures, and sets up the two sprites of the city lights.
 // History: analysis/history/stage.md
 void Stage::InitEnvironment(const std::string& dir)
 {
@@ -1698,7 +1646,8 @@ void Stage::InitEnvironment(const std::string& dir)
         }
         this->sky = new Sky;
         this->sky->direction = sunPosition;
-        // fakematch: 2027-01-01: the local was found by its effect on the registers; the 1.00 build is exact with it too, but nothing else shows that it was there.
+        // fakematch: 2027-01-01: `cache` is there for its effect on register allocation; the 1.00 build is exact with
+        // it too, but nothing else shows that the original had it.
         TextureCacheState* cache = &texCache;
         int rings = config.GetInt("NumberOfRings");
         path = "data/global/flares/";
@@ -1748,7 +1697,7 @@ void Stage::InitEnvironment(const std::string& dir)
 
     std::string env;
     env = dir + "CarBodyEnv";
-    // num stands at function scope: the original's frame has a 4-byte slot of its own for it.
+    // `num` must stay at function scope for the match.
     char num[4];
     _itoa(stageNumber, num, 10);
     env += num;
@@ -1757,7 +1706,7 @@ void Stage::InitEnvironment(const std::string& dir)
     env = name;
     env += "textures/particles.tga";
     SceneColor rc = scene.particleColor;
-    // The two particle sprites of the cars, with one texture: 0 sparks (additive), 1 dust, spray, tyre smoke and exhaust.
+    // The two particle sprites of the cars, with one texture: 0 sparks (additive); 1 dust, spray, tire smoke, exhaust.
     particleSprites[0] = new Sprite;
     particleSprites[0]->texture = texCache.Load(env.c_str(), 0x40);
     particleSprites[0]->materialSources = 0xd;
@@ -2126,18 +2075,16 @@ ConfigKey g_lakeKeys[4] = {   // 0x4f3b80
     { "Fx1UVSpeed", CONFIG_VECTOR2 },
     { "Fx2UVSpeed", CONFIG_VECTOR2 },
 };
-char g_waterLoopPath[] = "data/global/effects/water_loop1000.tga";  // 0x4f3ba0: the last two digits are patched in place
-// The two key names whose digit LoadConfig patches follow the tables in the original.
+// The last two digits are patched in place.
+char g_waterLoopPath[] = "data/global/effects/water_loop1000.tga";  // 0x4f3ba0
+// LoadConfig patches a digit in each of the two key names below.
 char g_cpuFtcSplitKey[] = "CPUFTCSplit0";   // 0x4f3bc8
 char g_cpuSplitKey[] = "CPUSplit0";         // 0x4f3bd8
-
-// From here on also the same object of the original (no ctype guard between them).
 
 // FUNCTION: RALLYTROPHY 0x414330
 // SYMBOL: ??GScenePoint@@QBE?AU0@ABU0@@Z
 // SYMBOL: ??GVec3@@QBE?AV0@ABV0@@Z
-// Vec3::operator- (twin of operator+ at 0x419f00): the dead zero store is VC6's return-value flag for an
-// object with a dtor.
+// Returns this minus `other`.
 // History: analysis/history/unk_414330.md
 Vec3 Vec3::operator-(const Vec3& other) const
 {
@@ -2156,7 +2103,7 @@ Sprite* Stage::WeatherMaterial()
 }
 
 // FUNCTION: RALLYTROPHY 0x414370
-// 1 when a sphere of radius `extra` at p touches this sphere; the squares are compared as integer bit patterns.
+// Returns 1 if a sphere of radius `extra` at `p` touches this sphere. Compares the squares as integer bit patterns.
 int SceneSphere::Contains(const Vec3& p, float extra) const
 {
     float rr = extra + radius;
@@ -2167,19 +2114,16 @@ int SceneSphere::Contains(const Vec3& p, float extra) const
     return *(int*)&d2 <= *(int*)&rr2;
 }
 
-// 0x4143e0, 0x414420 and 0x414460 are vector members emitted by this file (their markers are above).
-
 // FUNCTION: RALLYTROPHY 0x414480
 // SYMBOL: ?_Nullstr@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@CAPBDXZ
-// std::string::_Nullstr(), emitted by this file; its static is the zero byte at 0x4e1344.
+// std::string::_Nullstr(); its static is the zero byte at 0x4e1344.
 
-// From here on also the same object of the original (no ctype guard between them).
-// Stage checkpoint / zone helpers 0x414750-0x414fb0.
+// Stage checkpoint and zone helpers (0x414750-0x414fb0).
 
 // FUNCTION: RALLYTROPHY 0x4147a0
 // SYMBOL: ??_GTrackPoint@@QAEPAXI@Z
-// TrackPoint's (and AnimalPath's) deleting destructor, which this file emits.
+// The deleting destructor of TrackPoint (and AnimalPath).
 
 // FUNCTION: RALLYTROPHY 0x414750
 // SYMBOL: ?_Freeze@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXXZ
-// std::string::_Freeze(), with _Grow(_Len) expanded inline; the Stage code calls it out of line from begin()/end().
+// std::string::_Freeze(), with _Grow expanded inline; the Stage code calls it out of line from begin() and end().

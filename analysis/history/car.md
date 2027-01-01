@@ -358,3 +358,59 @@ The comment that stood above the constructor before:
 // - LEAD (2026-12-28): with the 29 logs, plain `dir += "/"` and a member setter for every helper (CarLight::SetTexture, SetBias, SetExponent too) every share is the
 //   original's; only the total is about 1500 nodes too high. Empty __forceinline constructors and destructors of Vec3, Vec2 and MatrixRow would save 957 of them.
 // Several other combinations of the same neutral spellings are exact too, so the helpers above are one consistent choice, not a proof.
+
+## Notes moved from the source (2027-01-01)
+
+### File and conventions of Car::Car 0x45e480
+
+```
+// 0x4649f0..0x464aa0 (PaceNoteQueue dtor, Car::ResetMessage, LightRec ctor, SoundLayer ctor/dtor) are compiler-generated or inline members the Car constructor uses (COMDATs the linker placed after pair 0x4649c0).
+// ---- declarations for the constructor 0x45e480 ----
+//
+// Conventions of this file (details in the notes of the constructor):
+//  - VC6 spends a small inline budget per function: the later call sites get expanded, the earlier ones stay calls.
+//    The constructor is so large that its early std::string / std::vector calls (0x402700 _Tidy, 0x402980 _Grow,
+//    0x402960 _Eos, 0x403ba0 append, 0x4bcf30 reserve, 0x409130 operator+) are out of line while the late ones are
+//    expanded. The inline shares are given above the constructor.
+```
+
+### Car::~Car 0x461a40
+
+```
+// Matches with the null checks on the two glow deletes in the first light loop: the glow array then has more
+// accesses in the loop than the light arrays, which makes VC6 copy &lightFrontRight[0] (`lea eax; mov ebp,eax`).
+```
+
+### Car::LoadCarIni 0x462350
+
+```
+// HingeAxes uses math.h cosf/sinf.
+    // The wiper angles read 0x4e1e80, neither kDegToRad's 0x4e1e84 nor the literal 0x4e1b54: a division gives a constant of its own (a guess).
+    // `* 3.1415927f / 180.0f` gives such a third constant too, but then 174 bytes differ here (not solved).
+```
+
+### Car::LoadTextures 0x463940
+
+```
+// ===== LoadTextures (0x463940) =====
+
+// With the real Sprite and Sprite::SetColor the scheduler gives the
+// original order for every store of LoadTextures.
+
+// FUNCTION: RALLYTROPHY 0x463940
+// Loads the car's flare, light, window and meter textures from its directory and sets up their sprites.
+// Exact with the real Sprite class, Sprite::SetColor for every colour group and each sprite written through its member. SetColor(emissive) stands before the
+// state words of the light sprite and the scheduler moves its stores down.
+// Inline budget: the first ten ~string calls must stay calls to _Tidy and the last five must be expanded. Writing through the members and the lamp / light
+// records, with one store statement per lamp and light, makes the body large enough (1 node above the lower limit, 340 below the upper one).
+// fakematch: 2026-12-24 (iteration 343): on the Car's own members the plain body is 20 nodes under that lower limit (2411, needs 2431); Sprite::SetTexture, the arrays
+// meters / lightTex, the local `braking` and the `!= 0` tests supply them.
+// fakematch: 2026-12-23 (iteration 334): the separate stores of `damaged` and `windows` (previously chained assignments) were chosen because they supply the
+// last 14 nodes of that budget; the trace shows that the nodes are missing, not that they come from these lines.
+```
+
+### Car::AttachStage 0x464530
+
+```
+// The five emitter textures go through Effect::SetTexture; a store through the derived member is scheduled differently.
+```

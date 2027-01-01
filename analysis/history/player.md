@@ -73,3 +73,25 @@ Tried 2026-10-31 re-pass: ~20 variants (decl order, clamp forms, zeroing-store o
 - 0x491430: "restore championship: rank/points %i/%i"
 - 0x491450: "backup championship: rank/points %i/%i"
 - 0x491490: "-RTNET_PCMD_KEYFRAME: id/time [%i / %i]", "-RTNET_PCMD_DAMAGEFRAME: %i / %i", "-RTNET_PCMD_CHECKPOINT %i %i", "-RTNET_PCMD_SETUP %i", "-RTNET_PCMD_PROGRESS %i: %i"
+
+## Notes moved from the source (2027-01-01)
+
+### K255 and K127 0x4e2780
+
+```
+// Constants of this file, not shared literals (their own places in .rdata).
+```
+
+### BuildSampleSlopes 0x491c10
+
+```
+// Convert the biased field in two steps (`float a4 = value[4] - 128; a4 *= K127;`, both samples) plus a float `dt`.
+```
+
+### Player::SimulateStageTimes 0x491e20
+
+```
+// FUNCTION: RALLYTROPHY 0x491e20
+    // The original divides (the constant has its own place in .rdata, 0x4e15c8: VC6 names an unrounded reciprocal
+    // differently).
+```

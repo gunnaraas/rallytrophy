@@ -1,6 +1,5 @@
 #define RT_FILE_TYPED_LAYOUT // File::Tell/Skip/AtEnd/Error/GetName (see rallytrophy.h)
-// The model-file reader, 0x4af230..0x4b2360. Evidence: the non-COMDAT reader helpers 0x4af230..0x4af890 are called only from
-// inside this range, which is one pair segment.
+// The reader of the .bmf model files: ModelFile and the helpers that read the basic types.
 #include "model_file_records.h"
 #include "model_upload.h"
 #include <string.h>
@@ -21,7 +20,8 @@ int g_modelLoadFlags;  // 0x57b95c
 inline const std::string& Name(File* f) { return f->GetName(); }
 static inline void Zero3(Vec3& v) { v.x = v.y = v.z = 0; }
 
-// The readers of the basic types. The ones that return a pointer return a static object: it is valid until the next call.
+// The readers of the basic types. The ones that return a pointer return a static object: it is valid until the next
+// call.
 // FUNCTION: RALLYTROPHY 0x4af230
 int __cdecl ReadModelInt(File* file)
 {
@@ -65,7 +65,7 @@ Vec3* __cdecl ReadModelVector(File* file)
     return &result;
 }
 
-// The SceneTransform itself has its empty constructor inline here; the original calls one (0x490ad0) for this static.
+// ReadModelMatrix's static matrix has an out-of-line empty constructor (0x490ad0).
 struct ModelReadMatrix : SceneTransform { ModelReadMatrix(); }; // empty ctor 0x490ad0
 
 // FUNCTION: RALLYTROPHY 0x4af500
@@ -76,8 +76,7 @@ SceneTransform* __cdecl ReadModelMatrix(File* file)
     return &result;
 }
 
-// The linker folded this copy with the other empty constructors at 0x490ad0. Inline and defined behind its only use, so the
-// call stays.
+// Empty; the linker folded it into 0x490ad0. It must stay inline and defined after its only use for the match.
 inline ModelReadMatrix::ModelReadMatrix()
 {
 }
@@ -91,8 +90,8 @@ ModelNamedValue* __cdecl ReadModelNamedValue(File* file)
     return &result;
 }
 
-// Skips the rest of a chunk whose size and name were just read: the size counts from the start of the chunk, so the 4 bytes of the
-// size and the name with its 0 byte are taken off.
+// Skips the rest of a chunk whose size and name were just read: the size counts from the start of the chunk, so the 4
+// bytes of the size and the name with its 0 byte are taken off.
 // FUNCTION: RALLYTROPHY 0x4af710
 void __cdecl SkipModelChunkRest(File* file, ModelChunk* chunk)
 {
@@ -121,8 +120,8 @@ ModelPartRecord::ModelPartRecord()
 {
 }
 
-// Node flags given by a part's name: a leading '_' gives 0x20; three leading decimal digits are a number whose bits 0..3 give
-// 0x20, 0x10, 0x40 and 0x80 (0x10: UpdateSceneWorldTransforms turns the node to the camera).
+// Node flags given by a part's name: a leading '_' gives 0x20; three leading decimal digits are a number whose bits
+// 0..3 give 0x20, 0x10, 0x40 and 0x80 (0x10: UpdateSceneWorldTransforms turns the node to the camera).
 // FUNCTION: RALLYTROPHY 0x4af890
 unsigned int __cdecl ModelPartFlagsFromName(const std::string& name)
 {
@@ -146,7 +145,7 @@ unsigned int __cdecl ModelPartFlagsFromName(const std::string& name)
 }
 
 // FUNCTION: RALLYTROPHY 0x4af950
-// The three zeroed vectors go through a local copy of Vec3::Clear: with the member the function is 1256 bytes long instead of 1227, with Set(0, 0, 0) 6 bytes differ.
+// The three vectors must be zeroed with Zero3, a local copy of Vec3::Clear, for the match.
 // History: analysis/history/unk_4af960.md
 ModelFile::ModelFile(const char* filename, const char* dir, TextureCacheState* cache, List<Sprite*>* mats, int flags)
 {
@@ -321,7 +320,8 @@ void ModelFile::ReadBlock(File* file, unsigned int* size)
     object->meshes.Insert(entry, 0.0f);
     object->ownBounds = *(SceneBounds*)entry;
     delete entry;
-    // fakematch: 2026-12-25 (iteration 363, untagged until now): a second name for blocks; blocks.insert(blocks.end(), 1, object) gives 659 bytes instead of 658, push_back 660.
+    // fakematch: 2026-12-25: a second name for blocks; blocks.insert(blocks.end(), 1, object) gives 659 bytes instead
+    // of 658, push_back 660.
     std::vector<ModelObject*>& list = blocks;
     list.insert(list.end(), 1, object);
 }
@@ -347,7 +347,6 @@ void ModelFile::ReadHierarchy(File* file)
 }
 
 // FUNCTION: RALLYTROPHY 0x4b0e90
-// The second copy of the position is field-wise; the translation row is cleared through a Vec3& after a plain memcpy.
 // History: analysis/history/unk_4af960.md
 void ModelFile::ReadMesh(File* file)
 {
@@ -358,7 +357,7 @@ void ModelFile::ReadMesh(File* file)
     object->flags |= (unsigned char)ModelPartFlagsFromName(record->name);
     object->position = record->position;
     memcpy(&object->local, &record->transform, sizeof(object->local));
-    // As in ModelFile::ReadLight: the translation clear through a reference is issued ahead of the copy.
+    // The translation row must be cleared through a reference, ahead of the copy, for the match.
     object->local.Row(3).Clear();
     object->position.x = record->position.x;
     object->position.y = record->position.y;
@@ -395,8 +394,7 @@ void ModelFile::ReadMesh(File* file)
 
 // FUNCTION: RALLYTROPHY 0x4b13c0
 // Reads a MODEL chunk of `size` bytes: bounds, then VERTEXLIST, POLYLIST, BATCH and BATCH2 chunks.
-// min is copied field by field: with a third Vec3 operator= the inline budget no longer expands the name comparisons of the loop as in
-// the original.
+// `min` must be copied field by field for the match.
 // History: analysis/history/unk_4b13c0.md
 MeshModel* ModelFile::ReadMeshChunk(File* file, unsigned int size)
 {
@@ -435,8 +433,7 @@ MeshModel* ModelFile::ReadMeshChunk(File* file, unsigned int size)
 }
 
 // FUNCTION: RALLYTROPHY 0x4b1640
-// sizeof(Light) is 0x178 (its members with empty destructors sit at 0x128/0x138/0x148 as in the unwind table).
-// Plain memcpy into o->local; the translation clear goes through a Vec3&.
+// sizeof(Light) is 0x178.
 // History: analysis/history/unk_4b13c0.md
 void ModelFile::ReadLight(File* file)
 {
@@ -474,8 +471,8 @@ void ModelFile::ReadLight(File* file)
     o->name = rec->name;
     o->position = rec->position;
     memcpy(&o->local, &rec->transform, sizeof(SceneTransform));
-    // The translation row is cleared through a reference: under /Oa VC6 does not see it overlap the copy and
-    // issues the clear first, as the 1.01 code does, so the copied translation survives (1.00 cleared it after).
+    // 1.01 clears the translation row before the copy, so the copied translation survives (1.00 cleared it after the
+    // copy). The clear must go through a reference for the match.
     Vec3& translation = o->local.Row(3);
     translation.x = translation.y = translation.z = 0;
     o->ownBounds.center = rec->position;
@@ -490,8 +487,6 @@ void ModelFile::ReadLight(File* file)
 }
 
 // FUNCTION: RALLYTROPHY 0x4b18b0
-// As in ReadLight, the translation row is cleared through a Vec3& after a plain memcpy; the second copy of the position is
-// field-wise, the first an operator= copy.
 // History: analysis/history/unk_4b13c0.md
 void ModelFile::ReadCamera(File* file)
 {
@@ -504,8 +499,8 @@ void ModelFile::ReadCamera(File* file)
     view->name = rec->name;
     view->position = rec->position;
     memcpy(&view->local, &rec->transform, sizeof(view->local));
-    // As in ReadLight: the translation clear goes through a reference so VC6 issues it ahead of the copy.
-    view->local.Row(3).Clear(); // the site keeps the string assignment below its budget share
+    // The translation row must be cleared through a reference for the match.
+    view->local.Row(3).Clear();
     view->position.x = rec->position.x;
     view->position.y = rec->position.y;
     view->position.z = rec->position.z;
@@ -532,8 +527,8 @@ void ModelFile::ReadCamera2(File* file)
     Attach(view, rec->parent);
 }
 
-// BATCH: 0x2c-byte vertices and 8-byte triangles (three indices and an unused word). Both pairs of texture coordinates are
-// set from the first pair of the file.
+// BATCH: 0x2c-byte vertices and 8-byte triangles (three indices and an unused word). Both pairs of texture coordinates
+// are set from the first pair of the file.
 // FUNCTION: RALLYTROPHY 0x4b1af0
 // History: analysis/history/unk_4b1af0.md
 void ModelFile::ReadBatch(File* file, MeshModel* out)
@@ -551,7 +546,7 @@ void ModelFile::ReadBatch(File* file, MeshModel* out)
         file->Read(&rec, sizeof(rec));
         v[i].position = rec.position;
         v[i].normal = rec.normal;
-        v[i].color = Color(rec.color | 0xff000000); // a Color temporary
+        v[i].color = Color(rec.color | 0xff000000);
         v[i].u = rec.u;
         v[i].v = rec.v;
         v[i].u2 = rec.u;
@@ -592,7 +587,7 @@ void ModelFile::ReadBatchSmall(File* file, MeshModel* out)
         file->Read(&rec, sizeof(rec));
         v[i].position = rec.position;
         v[i].normal = rec.normal;
-        v[i].color = Color(rec.color | 0xff000000); // a Color temporary
+        v[i].color = Color(rec.color | 0xff000000);
         v[i].u = rec.u;
         v[i].v = rec.v;
         v[i].u2 = rec.u;
@@ -630,7 +625,8 @@ void ModelFile::ReadPolylist(File* file, MeshModel* out)
 {
     int n = ReadModelInt(file);
     out->triangleCount = n;
-    // The records are ColSrcTri (include/mesh_model.h). The file holds the number of the material where the record gets its pointer.
+    // The records are ColSrcTri (include/mesh_model.h). The file holds the number of the material where the record gets
+    // its pointer.
     ColSrcTri* p = new ColSrcTri[n];
     out->triangles = p;
     file->Read(p, n * sizeof(ColSrcTri));

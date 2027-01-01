@@ -3,13 +3,12 @@
 
 #include <math.h>
 
-// The one 3D vector class: the out-of-line operators 0x419f00 (+), 0x414330 (-), 0x40b0c0 (* float) serve all its users, it has
-// an empty destructor (an EH state per local), 12 bytes x / y / z.
+// The 3D vector class (x, y, z; 12 bytes). The out-of-line operators 0x419f00 (+), 0x414330 (-) and 0x40b0c0 (* float)
+// serve all its users. The empty destructor must stay for the match.
 struct SceneTransform;
 
-// fakematch: 2026-12-28: the small members of Vec3, Vec2, MatrixRow and SceneTransform are __forceinline, but not the
-// assignment operators and Normalize. As plain inline functions, Car::Car, Stage::Stage, Stage::InitEnvironment and
-// ModelFile::ReadMesh differ by 597 to 2649 bytes.
+// fakematch: 2026-12-28: small members of Vec3, Vec2, MatrixRow and SceneTransform are __forceinline (not operator=,
+// Normalize); as plain inline, Car::Car, Stage::Stage, InitEnvironment and ReadMesh differ by 597 to 2649 bytes.
 class Vec3 {
 public:
     __forceinline Vec3() {}
@@ -23,15 +22,14 @@ public:
     __forceinline float X() const { return x; }
     __forceinline float Y() const { return y; }
     __forceinline float Z() const { return z; }
-    Vec3 operator+(const Vec3& o) const; // 0x419f00 (out of line, hidden return pointer)
+    Vec3 operator+(const Vec3& o) const; // 0x419f00, out of line
     // 0x4b5850: v * m = v times m's 3x3 rotation plus its translation row; the matrix class is SceneTransform.
-    Vec3 operator*(const SceneTransform& m) const; // 0x4b5850 (out of line, hand-written x87 block, hidden return pointer)
-    Vec3 operator-(const Vec3& o) const; // 0x414330 (out of line, returns through a hidden pointer)
-    Vec3 operator*(float k) const;     // 0x40b0c0 (out of line)
-    Vec3 operator-() const;            // 0x4203b0 (out of line, negated copy through a hidden pointer)
-    // The user-written operator= is the original's: without it 41 exact functions in 19 TUs break. The original copies a Vec3
-    // member component by component at its own offsets (e.g. SceneNode::CopyFrom 0x4b2a10's position), where the implicit one
-    // copies through a base pointer.
+    Vec3 operator*(const SceneTransform& m) const; // 0x4b5850: out of line, hand-written x87 block
+    Vec3 operator-(const Vec3& o) const; // 0x414330, out of line
+    Vec3 operator*(float k) const;     // 0x40b0c0, out of line
+    Vec3 operator-() const;            // 0x4203b0: negated copy, out of line
+    // The user-written operator= must stay: without it 41 functions in 19 units change. SceneNode::CopyFrom (0x4b2a10)
+    // copies the position component by component.
     Vec3& operator=(const Vec3& other)
     {
         x = other.x;
@@ -70,8 +68,7 @@ public:
     float x, y, z;
 };
 
-// k * v, the out-of-line free operator of the class (src/car_body.cpp). CrossProduct (0x4203e0) keeps its one declaration in
-// include/cross_product.h.
-Vec3 operator*(float k, const Vec3& v); // 0x420430 (cdecl, hidden return pointer)
+// k * v (src/car_body.cpp). CrossProduct (0x4203e0) is declared in include/cross_product.h.
+Vec3 operator*(float k, const Vec3& v); // 0x420430, cdecl
 
 #endif

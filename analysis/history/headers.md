@@ -282,3 +282,158 @@ destructor (0x49ada0, list at 0x98); plain nodes go to operator delete (lists at
 ```text
 Name ours: Car::SetState, Car::PlaceAt and Car::UpdateWheelContact all copy the value through the FPU, as an accessor's value is.
 ```
+
+## Notes moved from the source (2027-01-01)
+
+### include/car.h, Car (0x45e480), file header
+
+```
+/* Car (0x45e480-0x464aaf): the complete layout of the object (0x1f30c bytes) as the
+ * constructor 0x45e480 / destructor 0x461a40 see it. Map: analysis/range-45e480.md.
+ *
+ * Car declares EVERY member that the constructor's EH unwind table (handler 0x4db2a0, 78 member
+ * states 0..0x4d) lists, as its real type, in construction order at its exact offset, so that
+ *   - the member construction sequence and the unwind state numbers of the constructor, and
+ *   - the member destruction sequence and the unwind table of the destructor (handler 0x4db7c1)
+ * come out of the compiler as in the original.
+ *
+ * Rules for writers of other functions of this unit (the constructor, the three loaders):
+ *   - Include order: "race.h" "net_session.h" "rallytrophy.h" "car.h" (this header includes
+ *     them itself, and the headers of every member type, so it is self-contained).
+ *   - Do not add data members with destructors: every embedded object below is one EH state, and
+ *     the state numbers are checked against the original table (see the list in the .cpp).
+ *   - Plain data between the EH members is `unkXXXX` BYTE padding or a named scalar; rename/split
+ *     padding freely (keep the offsets: the typedef checks at the end of this file enforce them).
+ *   - Types whose constructor/destructor is "empty" in the original (all of them fold to the shared
+ *     0x490ad0 / 0x402c90 in the exe) are declared with empty user ctor/dtor
+ *     (SceneTransform, Vec3, Quat): this produces the EH vector constructor iterator calls the original has.
+ *   - Classes whose ctor/dtor are out of line in the original (cache objects, recorder, mesh list,
+ *     the emitters, Wheel, SkidMarks, Drivetrain...) are only declared here, never defined inline.
+ * Verified against the original: construction order = member order, 78 states (0x4e members
+ * 0..0x4d), see the table above Car::~Car in src/car.cpp. */
+```
+
+### include/car.h, CarSpring::MinLength
+
+```
+    // The minimum length as an inline accessor: Car::PlaceAt's spring clamp reads it twice
+    // (the original reloads suspMin for the clamped value: `fld top; fld ly; fsub st,st(1)` twice, which a plain re-read CSEs).
+```
+
+### include/car.h, Car::slotSound0 (Car::Car, 0x45e480)
+
+```
+    // 2026-12-24 (iteration 343): SoundSlots (a SoundSource and a SampleHolder* each), read as SoundSlots through Slot(). fakematch: with
+    // SoundSlot members the implicit constructors are inline sites of Car::Car: 13621 bytes instead of 13705, and no choice of its other spellings meets the inline budget.
+```
+
+## Notes moved from the source (2027-01-01)
+
+### include/sprite.h, SpriteColor and SpriteFlag
+
+```
+// The original's Sprite has an EH-destroyed member at 0x84 (unwind state between ambient and factorColor),
+// not a base at 0 (ehcheck.py): the dword at 0x84 is this word-sized class with an (empty) destructor.
+```
+
+### include/vec2.h, CopyVector
+
+```
+// Member by member copy; the class has no operator= of its own (the implicit one copies both floats at once).
+// LEAD (2026-12-28): as `__forceinline Vec2& operator=(const Vec2& o)` it serves every caller of CopyVector and LobbyScreen::Draw stays exact; SlotMenu::Frame
+// then has 1 byte left (`[edi+eax]` of a string's end) and Stage::LoadConfig 6. As a plain inline member it is not expanded in Stage::LoadConfig.
+inline void CopyVector(Vec2& d, const Vec2& s) { d.x = s.x; d.y = s.y; }
+```
+
+### include/scene_object.h, MatrixRow
+
+```
+// The vector part of one row of the 4x4 matrix. Not a Vec3: VC6 accepts Vec3 rows beside m[], but Vec3's own
+// operator= then turns every matrix copy into a copy member by member, where the original copies 64 bytes as a block (measured: 21 functions
+// differ, among them SceneNode::CopyFrom 0x4b2a10 and CarBody::UpdateInertia 0x41bed0).
+// Empty constructor and destructor, as Vec3 has; the copy stays implicit, so a matrix copy is still one block copy. They leave no
+// instructions, but VC6 numbers their temporaries, and ReflectionUpdater::Update 0x4b9d30 needs those numbers for the order of its sums.
+```
+
+### include/scene_object.h, SceneBounds::SetOriginSphere (CarLight::CarLight 0x46e8e0)
+
+```
+    // CarLight's culling sphere (0x46e8e0): both radii r around the origin, bit 1 cleared. An inline member keeps the
+    // flags byte and z stores ahead of the vptr store; the ctor sets bit 0 with a plain `ownBounds.flags |= 1`
+    // (exact; an Enable() member is not needed).
+```
+
+### include/scene_object.h, SceneSphere::Contains 0x414370
+
+```
+    // 0x414370: every caller of Stage::CollectNearSphere / CollectInSphere passes the SceneSphere it also stores as the
+    // query's TriCollector::sphere (Car 0x4581f0, ViewManager 0x456b10, StageSign::Step 0x40a850), and 0x414370 reads it
+    // as centre (+0 / +4 / +8) and radius (+0xc).
+```
+
+## Unwind states of the members of Car (2027-01-01)
+
+The constructor's unwind table (handler 0x4db2a0) numbers the members in this order. It is the evidence for their order and types.
+States that are not in the table belong to members whose comment did not name one.
+
+| State | Offset | Member |
+| --- | --- | --- |
+| 0x00 | 0x28 | `Wheel wheel[4]` |
+| 0x01 | 0xce8 | `CarSpring spring[4]` |
+| 0x02 | 0xdb8 | `Drivetrain drivetrain` |
+| 0x03 | 0xfac | `List<Sprite*> materials` |
+| 0x04 | 0xfc0 | `List<Sprite*> materials2` |
+| 0x05 | 0xfd4 | `List<Sprite*> savedMaterials` |
+| 0x06 | 0xfe8 | `Vec3 steeringShake` |
+| 0x07..0x12 | 0x1384 | twelve separate `Vec3` members, from `frameAcceleration` on |
+| 0x13 | 0x1430 | `TriCollector placementQuery` |
+| 0x14 | 0x1464 | `TriCollector nearbyQuery` |
+| 0x15 | 0x1498 | `Quat savedOrientation` |
+| 0x16 | 0x14a8 | `RawMatrix savedMatrix` |
+| 0x17 | 0x14e8 | `Vec3 savedPosition` |
+| 0x18 | 0x1500 | `RawMatrix tireSets[6]` |
+| 0x19 | 0x1680 | `RawMatrix tyreSurface[30]` |
+| 0x1a | 0x1e04 | `Vec3 hitNormal[4]` |
+| 0x1b | 0x1e54 | `Vec3 contactNormal[4]` |
+| 0x1c | 0x1e84 | `Vec3 contactPoint[4]` |
+| 0x1d | 0x1ed0 | `Vec2 dashPos` |
+| 0x1e | 0x1f30 | `SpringFollower trunkSpring` |
+| 0x1f | 0x1f4c | `SpringFollower hoodSpring` |
+| 0x20 | 0x1f70 | `RawMatrix hoodMatrix` |
+| 0x21 | 0x1fb0 | `RawMatrix trunkMatrix` |
+| 0x22 | 0x2030 | `Vec3 coDriverBodyPosition` |
+| 0x23 | 0x203c | `Vec3 coDriverHeadPosition` |
+| 0x24 | 0x205c | `Vec3 speedIndicatorAxis` |
+| 0x25 | 0x2068 | `Vec3 rpmIndicatorAxis` |
+| 0x2b | 0x20f0 | `ChunkList meshes` |
+| 0x2c | 0x2100 | `WheelSpray spray` |
+| 0x2d | 0x222c | `TyreSmoke tyreSmoke` |
+| 0x2e | 0x2358 | `CarParticles dust` |
+| 0x2f | 0x2488 | `CarSparks sparks` |
+| 0x30 | 0x25e8 | `ExhaustSmoke exhaust` |
+| 0x31 | 0x2748 | `SkidMarks skid[4]` |
+| 0x32 | 0x1bcbc | `Vec2 unk1bcbc` |
+| 0x33 | 0x1bcc4 | `std::vector<Sprite*> dirtMaterials` |
+| 0x34 | 0x1bcd4 | `std::vector<Sprite*> reflectiveMaterials` |
+| 0x35 | 0x1bd40 | `LightRec lightFrontLeft[3]` |
+| 0x36 | 0x1bd94 | `LightRec lightFrontRight[3]` |
+| 0x37 | 0x1bde8 | `LightRec lightRear[2]` |
+| 0x38 | 0x1be20 | `LightRec lightBrake[2]` |
+| 0x39 | 0x1be58 | `LightRec lightReverse[2]` |
+| 0x3a | 0x1bed0 | `RecPool recorder` |
+| 0x43 | 0x1c2b4 | `SoundLayer engineLayer[4]` |
+| 0x44 | 0x1c4e4 | `SoundLayer exhaustLayer[4]` |
+| 0x45 | 0x1c718 | `Vec3 engineLoc` |
+| 0x46 | 0x1c724 | `Vec3 exhaustLoc` |
+| 0x47 | 0x1c75c | `CarSnapshot snapshot[3]` |
+| 0x48 | 0x1c914 | `DamageContact contacts[0x100]` |
+| 0x49 | 0x1f160 | `PaceNoteQueue queue` |
+
+## Header of include/game.h before 2027-01-01
+
+Game (0x4303e0-0x437e9f): the 0x139894-byte front-end/game singleton g_game (0x56b0c8) that embeds every menu
+screen. Map: analysis/range-4303e0.md. Nonpolymorphic. Members are declared in construction order: the ctor's
+unwind states (0x4e7840) number them 0x00..0x18 (HudPoint scale and the rects vector have no ctor call but an
+unwind entry).
+Include after race.h, net_session.h, rallytrophy.h, menu_screen.h, service_menu.h, race_options_menu.h, network_options_menu.h,
+menu_manager.h, lobby_screen.h, player_name_menu.h, slot_menu.h, replay_menu.h, track_select_menu.h and car.h. */

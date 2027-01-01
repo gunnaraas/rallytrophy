@@ -1,4 +1,4 @@
-// Car damage and contacts (0x459890-0x45ad0f). Map: analysis/range-459890.md section 1.
+// Car damage and contacts: dents, wear and repair.
 #include "car.h"
 #include "race.h"
 #include "rallytrophy.h"
@@ -13,7 +13,7 @@
 #include "x87_xform.h"
 static const float kHitScale = 1.0f / 30.0f;
 
-// Limits a factor to 0..1, comparing the bits as an integer (as ClampChannel in src/vid_image.cpp).
+// Limits a factor to 0..1, comparing the bits as an integer.
 inline void Clamp01(float& x)
 {
     if (*(int*)&x < 0) {
@@ -22,8 +22,7 @@ inline void Clamp01(float& x)
         x = 1.0f;
     }
 }
-// Inverts a rotation + translation matrix in place (inlined in the original). The sums are written out: with the functions of
-// dot_product.h at least 80 bytes of ProcessContacts differ.
+// Inverts a rotation + translation matrix in place. The sums must stay written out for the match.
 static inline void InvertRigid(float* m)
 {
     float x = m[0] * m[12];
@@ -52,9 +51,8 @@ inline float Brake(const Wheel& w) { return w.brakeDamage; }
 inline float SteerDamage(const Wheel& w) { return w.steerDamage; }
 
 // FUNCTION: RALLYTROPHY 0x459890
-// Notes a contact of this step for ProcessContacts, at most 256: a = the point and b = the normal, both in the axes of the body,
-// strength = the speed of the hit along the normal.
-// The record vectors are assigned through the inline component-wise operator= of Vec3.
+// Notes a contact of this step for ProcessContacts, at most 256: a = the point and b = the normal, both in the axes of
+// the body, strength = the speed of the hit along the normal.
 // History: analysis/history/car_damage.md
 void Car::AddContact(Vec3* a, Vec3* b, float strength)
 {
@@ -67,8 +65,8 @@ void Car::AddContact(Vec3* a, Vec3* b, float strength)
 
 // FUNCTION: RALLYTROPHY 0x459910
 // Turns the contacts collected in a step into dents of the body, trunk, hood and wheel meshes and into damage.
-// Exact. What makes it match: `local` as a reference of its own in the trunk and hood blocks (110 bytes without it),
-// `part->position` read directly (18 bytes differ through a reference) and one spelling for the four falloffs.
+// The `local` references of the trunk and hood blocks, the direct reads of `part->position` and one spelling for the
+// four falloffs must stay for the match.
 // History: analysis/history/car_damage.md
 void Car::ProcessContacts()
 {
@@ -89,7 +87,8 @@ void Car::ProcessContacts()
     Vec3 centre;
     X87XformT(&centre.x, &body->ownBounds.center.x, body->local.m, &body->position.x);
 
-    // Per contact: counters and sounds, then its share of damageSpeedMin..damageSpeedMax (0..1) and the radii of the dent.
+    // Per contact: counters and sounds, then its share of damageSpeedMin..damageSpeedMax (0..1) and the radii of the
+    // dent.
     for (i = 0; i < contactCount; i++) {
         DamageContact* r = &contacts[i];
         if (r->strength > 3.0f) {
@@ -141,8 +140,8 @@ void Car::ProcessContacts()
     MeshNode* mesh = this->body->FirstMesh();
     for (i = 0; i < contactCount; i++) {
         DamageContact* r = &contacts[i];
-        // fakematch: 2026-12-29 (untagged until now): fy and fz, and all three in the loops of the trunk and the hood, have one use; with the members as
-        // arguments the function is 3709 (here) and 3694 (there) bytes long instead of 3722.
+        // fakematch: 2026-12-29: fy and fz, and all three in the trunk and hood loops, have one use; with the members
+        // as arguments the function is 3709 (here) and 3694 (there) bytes long instead of 3722.
         float fx = r->amount;
         float fy = r->innerRadius;
         float fz = r->outerRadius;
@@ -160,7 +159,7 @@ void Car::ProcessContacts()
         ModelObject* part = trunkCrash;
         SceneTransform inv2;
         mesh = part->FirstMesh();
-        // fakematch: 2026-12-23 (iteration 328): `local` is read once; see the note above the function.
+        // fakematch: 2026-12-23: `local` is read once; without the references 110 bytes differ.
         const SceneTransform& local = part->local;
         inv2 = local;
         inv2.m[12] = part->position.x;
@@ -181,7 +180,7 @@ void Car::ProcessContacts()
         ModelObject* part = hoodCrash;
         SceneTransform inv2;
         mesh = part->FirstMesh();
-        // fakematch: 2026-12-23 (iteration 328): `local` is read once; see the note above the function.
+        // fakematch: 2026-12-23: `local` is read once; without the references 110 bytes differ.
         const SceneTransform& local = part->local;
         inv2 = local;
         inv2.m[12] = part->position.x;
@@ -199,9 +198,9 @@ void Car::ProcessContacts()
         }
     }
 
-    // Suspension (wheelDamage), brakes and steering of each wheel. A contact counts fully inside its inner radius and falls off smoothly
-    // to 0 at the outer radius, here and in the two parts below. Braking wears the brakes a little on every call with a contact.
-    // The steering is only damaged while the brake of the wheel is not fully broken.
+    // Suspension (wheelDamage), brakes and steering of each wheel. A contact counts fully inside its inner radius and
+    // falls off smoothly to 0 at the outer radius, here and in the two parts below. Braking wears the brakes a little
+    // on every call with a contact. The steering is only damaged while the brake of the wheel is not fully broken.
     float extra = 0.0f;
     if (brake > 0.5f) {
         extra = brake * 0.0002f;
@@ -213,7 +212,8 @@ void Car::ProcessContacts()
                 DamageContact* r = &contacts[i];
                 Vec3 d(wp);
                 d -= r->pos;
-                // fakematch: 2026-12-29 (untagged until now): the sum in steps from x over z to y, here and in the two loops below; d.SquaredLength() gives 24 differing bytes.
+                // fakematch: 2026-12-29: sums from x over z to y, also in the two loops below; d.SquaredLength() gives
+                // 24 differing bytes.
                 float d2 = d.x * d.x; d2 = d.z * d.z + d2; d2 = d.y * d.y + d2;
                 float rad = r->outerRadius;
                 float r2 = rad * rad;
@@ -301,7 +301,7 @@ void Car::ProcessContacts()
         float acc = damageDriveshaft;
         for (i = 0; i < contactCount; i++) {
             DamageContact* r = &contacts[i];
-            // fakematch: 2026-12-25 (iteration 363, untagged until now): the reference; r->pos.x and r->pos.y give 12 differing bytes.
+            // fakematch: 2026-12-25: the reference; r->pos.x and r->pos.y give 12 differing bytes.
             const Vec3& p = r->pos;
             float dx = p.x;
             float dy = p.y - body->ownBounds.min.y;
@@ -329,7 +329,8 @@ void Car::ProcessContacts()
     ApplyWheelDamage(2);
     ApplyWheelDamage(3);
 
-    // windows, and whether the hood and trunk come loose; dir points into the car, so a hit on the front has a negative z
+    // windows, and whether the hood and trunk come loose; dir points into the car, so a hit on the front has a negative
+    // z
     bool breakFront = false;
     bool breakBack = false;
     bool breakLeft = false;
@@ -505,7 +506,8 @@ void Car::RepairBody()
 }
 
 // FUNCTION: RALLYTROPHY 0x45a980
-// Fastens all lamps and glow parts to the body again and makes the lamps intact: the same code as Car::AttachLights 0x4646c0, and the glows.
+// Fastens all lamps and glow parts to the body again and makes the lamps intact: the same code as Car::AttachLights
+// 0x4646c0, and the glows.
 void Car::RebuildLights()
 {
     MeshNode* mesh = body->FirstMesh();
@@ -613,7 +615,8 @@ void Car::ResetSteeringDamage()
 }
 
 // FUNCTION: RALLYTROPHY 0x45abf0
-// The brake damage of the car, 0..1: half the sum of the four wheels, so two broken brakes give 1. The next two do the same.
+// The brake damage of the car, 0..1: half the sum of the four wheels, so two broken brakes give 1. The next two do the
+// same.
 float Car::GetBrakeDamage()
 {
     float sum = 0;
@@ -667,7 +670,7 @@ float Car::GetSteeringDamage()
     return sum;
 }
 
-// Module end: guard-bit initialiser of the STL header statics and its atexit registration.
+// The guard of the STL headers.
 
 // FUNCTION: RALLYTROPHY 0x45ace0
 // SYMBOL: _$E23

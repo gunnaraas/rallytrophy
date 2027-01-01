@@ -61,3 +61,36 @@ Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the 
 - 0x466fe0: "audiodeinit"
 - 0x4670c0: "audiostart", "set volumes", "add engine sounds", "play", "dummy samples", "add surface sounds", "start sounds", "audio start ok"
 - 0x467440: "pending: %i"
+
+## Notes moved from the source (2027-01-01)
+
+### SoundVelocity
+
+```
+// LEAD (2026-12-25, iteration 355): Vec3::Length() here is 6 of 4039 bytes off in Car::UpdateSounds (the order of the sum).
+```
+
+### InitSlot
+
+```
+// addressed by index: through a slot pointer VC6 sinks the flag stores below the SetRange pushes.
+// fakematch: 2026-12-24 (iteration 341): the sources go in as a view of the Car plus an index. With a SoundSource reference as the parameter the
+// is3D / loop stores sink below the SetRange pushes (InitSounds 2289 of 2361 bytes, 503 differ; pointer to the first element: 491 differ).
+```
+
+### Car::InitSounds 0x4666a0
+
+```
+// Exact, no steering: the slot/crash sources are set up through InitSlot/InitCrash with an int index, which makes
+// VC6 interleave the is3D/loop byte stores with the SetRange argument pushes as the original does (a constant
+// element address or a pointer local sinks them below the pushes).
+// History: analysis/history/car_sounds.md
+```
+
+### Car::UpdateSounds 0x467440
+
+```
+// Exact: viewOffset is a float read twice in the cockpit branch, the second speed uses SoundVelocity::LengthYZX
+// ((y*y + z*z) + x*x as a member, z read before the pointer add), the averages overwrite the sums, the world
+// positions are named engine/exhaust (VC6 breaks their slot tie by name).
+```

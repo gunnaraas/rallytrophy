@@ -1,6 +1,5 @@
-/* Wheel (0x46c2c0-0x46d6ef, vtable 0x4e1ee8, 0x330 bytes): one tyre of a Car, a SceneNode with a
- * "tire" model child. Map: analysis/range-46a8a0.md section 4. The Car's wheel array is at Car+0x28 (stride 0x330).
- * Include after rallytrophy.h, race.h and car_particles.h. */
+// Wheel, one tire of a Car: a SceneNode with a "tire" model child (0x330 bytes, vtable 0x4e1ee8). The wheel array of a
+// car is at Car+0x28 (stride 0x330). Include after rallytrophy.h, race.h and car_particles.h.
 #ifndef WHEEL_H
 #define WHEEL_H
 
@@ -11,7 +10,7 @@ class Wheel;
 #include "scene_object.h"
 typedef SceneTransform RawMatrix;
 
-// The tyre/surface parameter block a wheel points at (Wheel+0x2b0); floats only.
+// The tire and surface parameters that a wheel points at (Wheel+0x2b0); floats only.
 struct WheelTyreSurface {
     float rollingResistance;           // 0x00: load * value is a braking force on the spin
     float inducedDrag;                 // 0x04: scales abs(sin(alpha) * latForce), a torque against the spin
@@ -28,7 +27,7 @@ struct WheelTyreSurface {
     float latFriction, latFrictionPerLoad; // 0x38, 0x3c: lateral peak, linear in the load
 };
 
-// LoadModel takes the tyre mesh (the Car constructor passes tyre[i]->meshes.At(0)).
+// LoadModel takes the tire mesh (the Car constructor passes tire[i]->meshes.At(0)).
 class Wheel : public SceneNode {
 public:
     Wheel();                           // 0x46c2c0
@@ -39,12 +38,13 @@ public:
     void UpdateForces();               // 0x46c790
     void IntegrateSpin(float dt);      // 0x46d5d0
 
-    Vec3 suspensionTop;          // 0x124 (empty ctor/dtor: EH unwind entry 1): the wheel pivot on the body
+    Vec3 suspensionTop;          // 0x124: the wheel pivot on the body
     Car* car;                          // 0x130: owner
-    ModelObject tire;                  // 0x134 (size 0x12c): the tyre model ("tire mesh")
+    ModelObject tire;                  // 0x134 (size 0x12c): the tire model ("tire mesh")
     float groundClearance;             // 0x260: 0.3
     float tireRadius;                  // 0x264
-    float TireRadius() const { return tireRadius; } // the particle spawners read it through this accessor (`fld radius` first, kept across the subtraction)
+    // The particle spawners must read tireRadius through this accessor for the match.
+    float TireRadius() const { return tireRadius; }
     float rollRadius;                  // 0x268: radius-like factor, loaded from 0x264 by UpdateForces
     float invRadius;                   // 0x26c
     float inertia;                     // 0x270: wheel inertia (divisor in IntegrateSpin)
@@ -56,11 +56,11 @@ public:
     float spin;                        // 0x284: angular velocity
     float lonSlipVelocity;             // 0x288
     float latSlipVelocity;             // 0x28c
-    float LonSlipVelocity() const { return lonSlipVelocity; } // accessors of the particle spawners
+    float LonSlipVelocity() const { return lonSlipVelocity; } // accessors for the particle spawners
     float LatSlipVelocity() const { return latSlipVelocity; }
     float angle;                       // 0x290: spin angle
-    float combinedSlip;                /* combined slip (UpdateForces) */                        // 0x294
-    int active;                        // 0x298: 0 = no tyre forces (no ground contact)
+    float combinedSlip;                // 0x294: combined slip (UpdateForces)
+    int active;                        // 0x298: 0 = no tire forces (no ground contact)
     int driven;                        // 0x29c: 1 = driven by the drivetrain
     float brakeDamage;                 // 0x2a0
     float steerDamage;                 // 0x2a4: steering damage 0..1, which tilts the wheel by up to 5 degrees
@@ -73,10 +73,11 @@ public:
     void SetSteerDamage(float damage) { steerDamage = damage; }
     float load;                        // 0x2ac
     float InvRadius() const { return invRadius; }
-    float GetSlipAngle() const { return slipAngle; } // inferred: Car::UpdateSounds copies the three values as an accessor's result; names ours
+    float GetSlipAngle() const { return slipAngle; }
     float GetLonSlipSpeed() const { return lonSlipSpeed; }
     float GetLatSlipSpeed() const { return latSlipSpeed; }
-    float Load() const { return load; } // UpdateForces reads the load through this accessor (each read is loaded before the rest of its expression)
+    // UpdateForces must read the load through this accessor for the match.
+    float Load() const { return load; }
     struct WheelTyreSurface* surface;                       // 0x2b0
     Vec3 normal;                       // 0x2b4: (0, 1, 0)
     Vec3 params;                       // 0x2c0: x = 0.005, y = 2.0, z = 0
@@ -100,12 +101,13 @@ public:
     float invFfCenteringLoad;          // 0x31c: 0.0004
     float ffFrictionOffset;            // 0x320: 1.5
     float ffCenteringOffset;           // 0x324: 2.0
-    // fakematch: 2026-12-28: this setter and the next four are ours, for Car::Car; with plain stores its length differs.
+    // fakematch: 2026-12-28: this setter and the next four are for Car::Car; with plain stores its length differs.
     void SetFfFrictionLoad(float load) { invFfFrictionLoad = 1.0f / load; }
     void SetFfCenteringLoad(float load) { invFfCenteringLoad = 1.0f / load; }
     void SetDriven() { driven = 1; }
     void SetInertia(float value) { inertia = value; invInertia = 1.0f / value; }
-    // fakematch: 2026-12-28: an accessor with one user; with the member read directly Car::PhysicsStep is 14 bytes shorter.
+    // fakematch: 2026-12-28: an accessor with one user; with the member read directly Car::PhysicsStep is 14 bytes
+    // shorter.
     float GroundClearance() const { return groundClearance; }
     void SetRadius(float value)
     {

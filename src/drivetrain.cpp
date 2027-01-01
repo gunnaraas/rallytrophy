@@ -1,6 +1,4 @@
-// Drivetrain (0x46a8a0-0x46bb5f): engine, clutch, gearbox and differential of a Car.
-// Map: analysis/range-46a8a0.md section 2. File A of four (0x46bb90 CarSnapshot, 0x46c2c0 Wheel and
-// 0x46d720 SpringFollower follow in their own files).
+// Drivetrain: the engine, clutch, gearbox and differential of a Car.
 #include "race.h"
 #include "rallytrophy.h"
 #include "drivetrain.h"
@@ -21,7 +19,7 @@
 #include <string.h>
 #include <stddef.h>
 
-// Constants of this file (the literals 0.5f and 9.549296f have other places in .rdata).
+// Constants of this file with their own places in .rdata.
 static const float kClutchEngaged = 0.5f;        // 0x4e1ec0
 static const float kRadPerSecToRpm = 9.549296f;  // 0x4e1ec4
 
@@ -207,11 +205,10 @@ void Drivetrain::ResetState()
     shiftState = 0;
 }
 
-
 // FUNCTION: RALLYTROPHY 0x46ae70
-// The torque of the engine at full throttle: linear in the first and last interval of the curve, a spline between, times torqueMax; engine damage takes
-// up to 20 %.
-// u is built with the three-float constructor of Vec3Slot, and `float x = ...;` is declared before it.
+// The torque of the engine at full throttle: linear in the first and last interval of the curve, a spline between,
+// times torqueMax; engine damage takes up to 20 %. `x` must be declared before `u` is built with the three-float
+// constructor of Vec3Slot, for the match.
 // History: analysis/history/drivetrain.md
 float Drivetrain::TorqueAtRpm(float rpm)
 {
@@ -259,10 +256,11 @@ int Drivetrain::GetEngagedGear()
     return g;
 }
 
-// The gear of the automatic gearbox for the present speed: from the target gear down or up until the engine speed lies between shiftDown and shiftUp.
-// The part of the velocity along the car does not count when it drives backwards.
+// The gear of the automatic gearbox for the present speed: from the target gear down or up until the engine speed lies
+// between shiftDown and shiftUp. The part of the velocity along the car does not count when it drives backwards. The
+// copy construction and the source order of the dot product must stay for the match.
 // FUNCTION: RALLYTROPHY 0x46b020
-// Copy construction and dot-product source order preserve VC6 copy/EH scheduling.
+// History: analysis/history/drivetrain.md
 int Drivetrain::SelectGear()
 {
     CarBody* b = car->body;
@@ -341,7 +339,8 @@ void Drivetrain::SetThrottle(float v)
         effectiveThrottle = v;
 }
 
-// Changes the target gear by `delta` and starts, continues or restarts the gear change. With a gearbox damage of 0.9 or more the highest gear is lost.
+// Changes the target gear by `delta` and starts, continues or restarts the gear change. With a gearbox damage of 0.9 or
+// more the highest gear is lost.
 // FUNCTION: RALLYTROPHY 0x46b280
 void Drivetrain::ShiftBy(int delta)
 {
@@ -400,7 +399,8 @@ void Drivetrain::ShiftTo(int g)
     }
 }
 
-// Works out engineTorque (friction, proportional to the speed, up to the full torque, by the throttle) and the inertia of the engine and the gears at the wheels.
+// Works out engineTorque (friction, proportional to the speed, up to the full torque, by the throttle) and the inertia
+// of the engine and the gears at the wheels.
 // FUNCTION: RALLYTROPHY 0x46b3f0
 void Drivetrain::ComputeEngineTorque()
 {
@@ -418,8 +418,8 @@ void Drivetrain::ComputeEngineTorque()
 }
 
 // FUNCTION: RALLYTROPHY 0x46b4b0
-// Splits the drive between the wheels of the driven axles by their spin speeds: the faster wheel of an axle gets more. driveType: 3 = all wheels,
-// 2 = wheels 0 and 1, else wheels 2 and 3. The shares add up to 2.
+// Splits the drive between the wheels of the driven axles by their spin speeds: the faster wheel of an axle gets more.
+// driveType: 3 = all wheels, 2 = wheels 0 and 1, else wheels 2 and 3. The shares add up to 2.
 void Drivetrain::DistributeDifferential(int driveType)
 {
     if (driveType == 3) {
@@ -607,7 +607,8 @@ float Drivetrain::IntegrateEngineSpeed(float dt, float wheelSpeed)
     return result;
 }
 
-// The engine speed for the gauges and the sound: below 1.5 times the idle speed it is bent so that it does not fall below the idle speed.
+// The engine speed for the gauges and the sound: below 1.5 times the idle speed it is bent so that it does not fall
+// below the idle speed.
 // FUNCTION: RALLYTROPHY 0x46ba60
 float Drivetrain::GetSmoothedRpm()
 {
@@ -621,8 +622,8 @@ float Drivetrain::GetSmoothedRpm()
     return r;
 }
 
-// Chooses one of the five gearings: settings 0, 2 and 4 are the three ratios of the ini file (y is the middle one, x and z are factors of it), 1 and 3 the
-// means between them.
+// Chooses one of the five gearings: settings 0, 2 and 4 are the three ratios of the ini file (y is the middle one, x
+// and z are factors of it), 1 and 3 the means between them.
 // FUNCTION: RALLYTROPHY 0x46baa0
 void Drivetrain::SetGearing(int s)
 {
@@ -653,7 +654,7 @@ void Drivetrain::SetGearing(int s)
         ratio[i] = (a * rawRatio[i].x + b * rawRatio[i].z + c) * rawRatio[i].y;
 }
 
-// Module end: static initialiser pieces of the STL header statics and the guard stub.
+// The static initializers of the STL headers and the guard stub.
 
 // FUNCTION: RALLYTROPHY 0x46bb60
 // SYMBOL: _$E23
