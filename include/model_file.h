@@ -1,7 +1,6 @@
 #ifndef MODEL_FILE_H
 #define MODEL_FILE_H
-// ModelFile (.bmf loader, 0x4af950 constructor .. 0x4b2360): the one definition of the loader class.
-// See analysis/range-4a9b60.md
+// ModelFile, the loader of .bmf model files.
 #include "model_file_includes.h"
 #include "list.h"                // List, the material list
 

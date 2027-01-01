@@ -17,7 +17,7 @@ struct ColModel {
     TVert* wverts;               // 0x14 world
     Tri* tris;                   // 0x18
     // `centers` must stay an array of Vec3 for the match.
-    Vec3* centers;               // 0x1c local tri centres
+    Vec3* centers;               // 0x1c local tri centers
     BoundsTree* root;            // 0x20
     int valid;
     ColModel(MeshModel* mesh, int x);                    // 0x419f30
@@ -40,6 +40,6 @@ struct ColHolder {      // 0x34 bytes
     ColHolder(ModelObject* o, int);                          // 0x41b7f0
     ColHolder(ModelObject* o, int a, int b);                 // 0x41b8c0
     // Called by the Stage constructor on its collision holders.
-    void Update();                                           // 0x41b9e0: frees the model's local vertex / centre arrays
+    void Update();                                           // 0x41b9e0: frees the model's local vertex / center arrays
 };
 #endif

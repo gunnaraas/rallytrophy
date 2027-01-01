@@ -101,8 +101,8 @@ void Anchor2(int);
 void Anchor3(int);
 
 
-// FUNCTION: RALLYTROPHY 0x404d50
 // Reads data/language/language.ini: the language count and, per language, its name, initials and id.
+// FUNCTION: RALLYTROPHY 0x404d50
 // History: analysis/history/language.md
 void LoadLanguageList()
 {
@@ -129,9 +129,9 @@ void LoadLanguageList()
     }
     config.Close();
 }
-// FUNCTION: RALLYTROPHY 0x405090
 // Loads the texts of a language from data/language/language_<name>.txt, one per line. An empty line leaves its g_texts
 // entry as it was (null, or the freed pointer of the language loaded before: FreeLanguageTexts doesn't clear them).
+// FUNCTION: RALLYTROPHY 0x405090
 void LoadLanguageTexts(int language)
 {
     g_currentLanguage = language;
@@ -152,8 +152,8 @@ void LoadLanguageTexts(int language)
     g_textsLoaded = 1;
 }
 
-// FUNCTION: RALLYTROPHY 0x4052f0
 // Frees the texts of the current language.
+// FUNCTION: RALLYTROPHY 0x4052f0
 void FreeLanguageTexts(void)
 {
     if (g_textsLoaded) {

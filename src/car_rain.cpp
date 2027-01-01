@@ -15,9 +15,9 @@
 
 static const float kDropPeriod = 0.25f;       // 0x4e1f38: seconds a drop takes to run its course
 
-// FUNCTION: RALLYTROPHY 0x46d830
 // Allocates `count` drops and the mesh of their quads.
 // The two saved matrices must be reset before the two positions for the match.
+// FUNCTION: RALLYTROPHY 0x46d830
 // History: analysis/history/car_rain.md
 CarRain::CarRain(int count)
 {
@@ -106,10 +106,10 @@ inline void CarRain::Respawn(CarDrop* drop)
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x46dd80
 // Takes the vertices of the meshes rain_body, rain_hood and rain_trunk as the places where drops can sit, and spreads
 // the drops evenly over the phases of their course.
 // `totalCount` must be summed in the member in two statements for the match.
+// FUNCTION: RALLYTROPHY 0x46dd80
 void CarRain::Init(RainModelFile* scene)
 {
     int z = 0;
@@ -174,9 +174,9 @@ void CarRain::Init(RainModelFile* scene)
 }
 
 
-// FUNCTION: RALLYTROPHY 0x46e1a0
 // Sets the three parts that carry drops, and the bounds: those of the body, 10 % larger.
 // The bounds must be copied before the radius is scaled, for the match.
+// FUNCTION: RALLYTROPHY 0x46e1a0
 // History: analysis/history/car_rain.md
 void CarRain::SetBounds(SceneNode* body, SceneNode* trunk, SceneNode* hood)
 {
@@ -190,9 +190,9 @@ void CarRain::SetBounds(SceneNode* body, SceneNode* trunk, SceneNode* hood)
 }
 
 
-// FUNCTION: RALLYTROPHY 0x46e2d0
 // Moves every drop on in its course (dt in seconds); at the end it starts again at another place.
 // The drop loop must stay a counted `for`, not `do` / `while`, for the match.
+// FUNCTION: RALLYTROPHY 0x46e2d0
 // History: analysis/history/car_rain.md
 void CarRain::Update(float dt)
 {
@@ -211,8 +211,8 @@ void CarRain::Update(float dt)
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x46e430
 // Draws the drops as upright quads facing the camera; in its course a drop grows from 20 % to full size and fades out.
+// FUNCTION: RALLYTROPHY 0x46e430
 void CarRain::Render(RenderDevice* device, Camera* camera)
 {
     if (texture == 0) {

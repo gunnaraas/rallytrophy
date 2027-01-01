@@ -1,12 +1,11 @@
-/* TexScroller (0x4764c0-0x4766cf): scrolls the texture coordinates of a Stage
- * mesh (effect kinds 2 to 5 of the Stage loader). Map: analysis/range-4741a0.md
- * section 2.4. Include after rallytrophy.h, race.h and car_particles.h. */
+// TexScroller: scrolls the texture coordinates of a Stage mesh (effect kinds 2 to 5 of the Stage loader). Include after
+// rallytrophy.h, race.h and car_particles.h.
 #ifndef TEX_SCROLLER_H
 #define TEX_SCROLLER_H
 
 #include "mesh_chunk.h"
 
-// Base of the Stage animators (ctor 0x4bb130, vtable 0x4e1fb4: slot 0 dtor 0x46fe90, slot 1 pure virtual).
+// Base of the Stage animators (constructor 0x4bb130, vtable 0x4e1fb4: slot 0 destructor 0x46fe90, slot 1 pure virtual).
 #include "stage_animator.h"
 
 class TexScroller : public StageAnimator {

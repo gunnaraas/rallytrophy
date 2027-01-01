@@ -1,6 +1,6 @@
-/* The mouse cursor in window pixels, 0x57ba00: written by the mouse hook and by MouseInput::SetPosition (src/input_mouse.cpp), read by the menus.
- * In the original it is a static member of MouseInput (rallytrophy.h). It has a holder and a header of its own because every declaration of a static member
- * advances VC6's `_$E` / `_$S` counter: only the files that use the cursor include this. */
+// The mouse cursor in window pixels, written by the mouse hook and MouseInput::SetPosition, read by the menus. In the
+// original it is a static member of MouseInput. Only the files that use it must include this, for the match.
+// History: analysis/history/headers.md
 #ifndef MOUSE_CURSOR_H
 #define MOUSE_CURSOR_H
 

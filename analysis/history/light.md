@@ -28,3 +28,17 @@ y/z locals; ours forwards them and uses fst/fxch). Scale3/Norm3 pointer helpers,
 AFTER len (dir[0] = x; dir[1] = y; dir[2] = z) and the scaling goes through a pointer helper (Scale3), so dir is
 re-read from memory; dist through Dot3(a, dir) gives the a*dir operand order; len is read through a pointer.
 
+## Notes moved from the source (2027-01-01)
+
+### unit borders
+
+Shadow caster hierarchy, translation unit 0x4ba440..0x4ba5a0 (ctype pair 0x4ba5c0): the light constructors.
+
+### Light::Light (0x4ba440)
+
+FUNCTION: RALLYTROPHY 0x4ba440
+Three empty-destructor members (header) reproduce the original EH state 3 after the base constructor.
+
+### Light::~Light (0x4ba5f0)
+
+The inline destructor, behind the guard pair; those of DirectionalLight and SpotLight are the same bytes and merged with it.

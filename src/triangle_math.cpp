@@ -9,9 +9,9 @@ static inline float AbsF(float f) { return (float)fabs(f); }
 // Sets x, y, z to (px, py, pz) + q and stores each sum to out as well.
 static inline void AddOut(float& x, float& y, float& z, float px, float py, float pz, float* out, const Vec3& q) { x = px + q.x; out[0] = x; y = py + q.y; out[1] = y; z = pz + q.z; out[2] = z; }
 
-// FUNCTION: RALLYTROPHY 0x4b3470
 // Computes the barycentric weights (out->x, y, z for a, b, c) of the point p inside triangle (a, b, c).
 // SampleAlphaBit and SampleAlphaBilinear (src/trace_ray.cpp) interpolate texture coordinates with them.
+// FUNCTION: RALLYTROPHY 0x4b3470
 // History: analysis/history/triangle_math.md
 void BarycentricWeights(const Vec3* a, const Vec3* b, const Vec3* c, const Vec3* p, Vec3* out)
 {
@@ -45,10 +45,10 @@ void BarycentricWeights(const Vec3* a, const Vec3* b, const Vec3* c, const Vec3*
     out->y = (1.0f - ratio) * (1.0f - r);
     out->z = r;
 }
-// FUNCTION: RALLYTROPHY 0x4b3800
-// SYMBOL: ?ClosestPointOnTriangle@@YAMPAM0000@Z
 // Returns the squared distance from point to the triangle (origin, origin + e1, origin + e2); out, unless null, gets
 // the closest point. The algorithm is Eberly's distance from a point to a triangle.
+// FUNCTION: RALLYTROPHY 0x4b3800
+// SYMBOL: ?ClosestPointOnTriangle@@YAMPAM0000@Z
 // History: analysis/history/unk_4b3050.md
 float __cdecl ClosestPointOnTriangle(float* point, float* origin, float* e1, float* e2, float* out)
 {
@@ -140,9 +140,9 @@ float __cdecl ClosestPointOnTriangle(float* point, float* origin, float* e1, flo
     return (float)fabs(r);
 }
 
-// FUNCTION: RALLYTROPHY 0x4b3dd0
 // Finds the closest point to `point` on the segment from `start` to `start + dir`.
 // `t` must be summed y, x, z, and `D` read into locals z, y, x, for the match.
+// FUNCTION: RALLYTROPHY 0x4b3dd0
 // History: analysis/history/unk_4b3050.md
 void __cdecl ClosestPointOnSegment(const Vec3* point, const Vec3* start, const Vec3* dir, Vec3* out)
 {
@@ -169,9 +169,9 @@ void __cdecl ClosestPointOnSegment(const Vec3* point, const Vec3* start, const V
 
 int g_projectionAxes[3][2] = {{2, 1}, {0, 2}, {1, 0}}; // the two axes kept when projecting along axis i [0x502418]
 
-// FUNCTION: RALLYTROPHY 0x4b3ee0
 // Tests whether a point lies in a triangle: drops the axis of the largest normal component and solves
 // p - a = s (b - a) + t (c - a) in 2D. The three magnitudes must use `fabsf`, not `fabs`, for the match.
+// FUNCTION: RALLYTROPHY 0x4b3ee0
 // History: analysis/history/unk_4b3050.md
 bool PointInTriangle(const Vec3* point, const Vec3* normal, const Vec3* va, const Vec3* vb, const Vec3* vc)
 {
@@ -237,12 +237,12 @@ static inline bool SmallestRoot(float a, float b, float c, float& u)
         u = u2;
     return true;
 }
-// FUNCTION: RALLYTROPHY 0x4b4090
 // Sweeps a sphere of radius r from org along dir against the segment a-b (the cylinder side, then the end sphere at a).
 // On a hit closer than *tBest, writes the point of the segment that is touched to hit and returns true.
 // Bug of the original: a hit of the end sphere stores the cylinder's t in *tBest (0 for a sweep parallel to the
 // segment), not its own u.
 // `b2` must hold the linear coefficient of both quadratics for the match.
+// FUNCTION: RALLYTROPHY 0x4b4090
 // History: analysis/history/unk_4b3050.md
 bool SweepSphereEdge(const Vec3* org, const Vec3* dir, float r, const Vec3* a, const Vec3* b, float* tBest, Vec3* hit)
 {

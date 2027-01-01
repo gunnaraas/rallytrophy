@@ -1,11 +1,11 @@
-// CStr (0x4bc8b0..0x4bc930): own TU, segment 0x4bc8a1..0x4bc960 (pair 0x4bc940).
+// CStr: a heap string held by one char*.
 #include <string.h>
 #include <stdlib.h>
 #include "draw_queue_includes.h"
 
 
-// FUNCTION: RALLYTROPHY 0x4bc8b0
 // Frees the held string.
+// FUNCTION: RALLYTROPHY 0x4bc8b0
 CStr::~CStr()
 {
     operator delete(p);
@@ -30,5 +30,4 @@ const char* CStr::Get()
     return p ? p : "NULL";
 }
 
-// Empty or one-line members the linker folded with an identical function of another class.
 CStr::CStr() : p(0) {}

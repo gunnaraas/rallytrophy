@@ -1,5 +1,5 @@
 // One vertex of a drop's or flake's quad: white, without a normal, the second texture's coordinates zero.
-// The normal is set through Vec3::Set, which gives the loops over the vertices one induction pointer per field.
+// The normal must be set through Vec3::Set for the match.
 #ifndef QUAD_VERTEX_H
 #define QUAD_VERTEX_H
 #include "scene_object.h"

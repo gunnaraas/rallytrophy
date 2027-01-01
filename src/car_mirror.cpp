@@ -22,10 +22,10 @@ void EmptyFunction();          // the folded empty function 0x48e660
 #include "float_to_int.h"
 #include "x87_xform.h"
 
-// FUNCTION: RALLYTROPHY 0x464c10
 // Builds the mirror camera (eye on the car body, axes copied with the forward rows negated, so it looks backwards) into
 // s_view, programs the device with it, initializes the visibility frustum, then restores the caller's `view` matrix
 // and projection.
+// FUNCTION: RALLYTROPHY 0x464c10
 void Car::SetupMirrorCamera(ViewManager* view)
 {
     s_view.fov = 1.5707964f;
@@ -65,9 +65,9 @@ void Car::SetupMirrorCamera(ViewManager* view)
 }
 
 // A Car member (Car::DrawCar calls it on the viewer car with the other car's CarBody).
-// FUNCTION: RALLYTROPHY 0x464ea0
 // True when the mirror is enabled, g_race.replaySpeed is not 0 and the scene object (flags & 3 clear) has its bounding
 // sphere inside the mirror frustum.
+// FUNCTION: RALLYTROPHY 0x464ea0
 int Car::CanSee(CarBody* body)
 {
     int visible = 0;
@@ -79,9 +79,9 @@ int Car::CanSee(CarBody* body)
     return visible;
 }
 
-// FUNCTION: RALLYTROPHY 0x464ef0
 // Renders the rear-view mirror: same camera as SetupMirrorCamera, then a second scene pass (stage, shadows, lights)
 // into the mirror rectangle of the viewport, restoring the viewport and render states afterwards.
+// FUNCTION: RALLYTROPHY 0x464ef0
 // History: analysis/history/car_mirror.md
 void Car::DrawMirror(float dt)
 {

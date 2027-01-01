@@ -6,10 +6,10 @@
 #include "race.h"
 #include "x87_xform.h"
 
+// Returns 1 if two turned boxes overlap (separating axes), after a test of their spheres. A box is 10 floats: min, max,
+// center and radius of its sphere.
+// `worldA` and `worldB` must be declared together for the match.
 // FUNCTION: RALLYTROPHY 0x4ad1d0
-// 1 if two turned boxes overlap (separating axes), after a test of their spheres. A box is 10 floats: min, max, centre and radius of its sphere.
-// Exact, natural code: centerA and centerB are declared together so that both EH state markers (scheduling barriers) come
-// first; the x sum then outranks the y load and the B stores mix with the A.z add.
 // History: analysis/history/boxes_overlap.md
 int BoxesOverlap(float* boxA, float* boxB, float* matrixA, float* matrixB,
                  float* positionA, float* positionB)

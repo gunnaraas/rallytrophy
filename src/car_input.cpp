@@ -101,8 +101,8 @@ void CarInput::Reset()
     timerB = -50;
 }
 
-// FUNCTION: RALLYTROPHY 0x4588d0
 // Sets all force-feedback effects to 0 and starts their timers anew.
+// FUNCTION: RALLYTROPHY 0x4588d0
 void CarInput::StopEffects()
 {
     if (frictionEffect) {
@@ -122,8 +122,8 @@ void CarInput::StopEffects()
     timerB = -50;
 }
 
-// FUNCTION: RALLYTROPHY 0x458940
 // Drops the requests for pause, camera and reset.
+// FUNCTION: RALLYTROPHY 0x458940
 void CarInput::ClearOneShots()
 {
     pauseButton = 0;
@@ -131,8 +131,8 @@ void CarInput::ClearOneShots()
     resetButton = 0;
 }
 
-// FUNCTION: RALLYTROPHY 0x458950
 // -1 = full left, 1 = full right. The analog setters and the digital ones below switch the control between the two kinds of input.
+// FUNCTION: RALLYTROPHY 0x458950
 void CarInput::SetSteering(float value)
 {
     steerAnalog = 1;
@@ -235,9 +235,9 @@ void CarInput::RequestGearStep(int delta)
     step += delta;
 }
 
-// FUNCTION: RALLYTROPHY 0x458ad0
 // For a replay: drops the pending gear requests, polls the controller and restarts the effects if a device was
 // reacquired.
+// FUNCTION: RALLYTROPHY 0x458ad0
 void CarInput::UpdateDemo()
 {
     step = 0;
@@ -265,11 +265,11 @@ void CarInput::UpdateDemo()
 // 1393.
 static inline float MaxStrength(const Car* car) { return car->maxStrength; }
 
-// FUNCTION: RALLYTROPHY 0x458b30
 // Runs one step of dtMs milliseconds: the force feedback, then the pedals and the steering go to the car, and with flag
 // 0 the gears. The spring and rumble effects are set every 100 ms, friction and the slow rumble too, 50 ms later.
 // Digital pedals move with the rates above.
 // The conversions must go through `FloatToInt`, not inline asm, for the match.
+// FUNCTION: RALLYTROPHY 0x458b30
 // History: analysis/history/car_input.md
 void CarInput::Update(Car* car, int dtMs, int flag)
 {
@@ -459,16 +459,16 @@ void CarInput::Update(Car* car, int dtMs, int flag)
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x4590b0
 // Shifts to the gear that the automatic gearbox would choose.
+// FUNCTION: RALLYTROPHY 0x4590b0
 void Car::ShiftToSelectedGear()
 {
     drivetrain.ShiftTo(drivetrain.SelectGear());
 }
 
-// FUNCTION: RALLYTROPHY 0x4590d0
 // Automatic gearbox: shifts to the gear the drivetrain selects. After a shift the opposite direction is blocked for 1.4 s.
 // The reverse button works below 10 m/s only.
+// FUNCTION: RALLYTROPHY 0x4590d0
 void CarInput::ShiftGears(Car* carPtr, float dt)
 {
     shiftTimerUp = shiftTimerUp - dt;
@@ -505,8 +505,8 @@ void CarInput::ShiftGears(Car* carPtr, float dt)
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x4591c0
 // Manual gearbox: carries out the requested step or gear (-10 = none).
+// FUNCTION: RALLYTROPHY 0x4591c0
 void CarInput::ApplyGearRequests(Car* carPtr, float dt)
 {
     if (step != 0) {

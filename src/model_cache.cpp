@@ -21,8 +21,8 @@ ModelCacheState::~ModelCacheState()
     Clear();
 }
 
-// FUNCTION: RALLYTROPHY 0x4adf50
 // Releases all vertex/index buffers on the device and empties the cache.
+// FUNCTION: RALLYTROPHY 0x4adf50
 void ModelCacheState::Clear()
 {
     unsigned i;
@@ -35,8 +35,8 @@ void ModelCacheState::Clear()
     entries.RemoveAll();
 }
 
-// FUNCTION: RALLYTROPHY 0x4ae070
 // Adds the meshes of every ModelObject (type 1) of the list.
+// FUNCTION: RALLYTROPHY 0x4ae070
 void ModelCacheState::Preload(std::vector<ModelObject*> objects)
 {
     for (unsigned i = 0; i < objects.size(); ++i) {
@@ -45,8 +45,8 @@ void ModelCacheState::Preload(std::vector<ModelObject*> objects)
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x4ae0e0
 // Adds every chunk of every mesh of the object to the cache.
+// FUNCTION: RALLYTROPHY 0x4ae0e0
 void ModelCacheState::AddObject(ModelObject* object)
 {
     // fakematch: 2026-12-25: the pointer; with object->meshes at the two places 124 bytes instead of 120.
@@ -57,9 +57,9 @@ void ModelCacheState::AddObject(ModelObject* object)
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x4ae160
 // Computes the chunk's buffer group (bit 0 = material flags 0x80 / 0x100, bit 1 = second texture) and inserts it after
 // the first entry with the same group (`grouped`) or else with the same material; without one it goes to the tail.
+// FUNCTION: RALLYTROPHY 0x4ae160
 void ModelCacheState::Add(MeshChunk* mesh)
 {
     Sprite* material = mesh->material;
@@ -81,9 +81,9 @@ void ModelCacheState::Add(MeshChunk* mesh)
     else entries.AddTail(mesh);
 }
 
-// FUNCTION: RALLYTROPHY 0x4ae1f0
 // Uploads all entries to the device and empties the list: consecutive chunks of one buffer group share a vertex buffer,
 // consecutive chunks an index buffer, each below 65000 elements. (A chunk of 65000 or more would never leave the list.)
+// FUNCTION: RALLYTROPHY 0x4ae1f0
 // History: analysis/history/unk_4ade80.md
 void ModelCacheState::Upload(RenderDevice* renderer)
 {

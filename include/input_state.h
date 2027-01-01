@@ -1,8 +1,6 @@
-/* The mouse, keyboard and quit state as the screen loops read and clear it. Include after rallytrophy.h and menu_screen.h.
- * Inferred. Each accessor is an inline call site in VC6's inline budget: with them SlotMenu::Frame (0x44ed90)
- * is exact with plain std::string, without them the budget reaches further into the string operations than in the original. The state
- * is static data of the input classes (MouseInput's cursor has the guarded destructor of a static member, src/input_mouse.cpp), so the
- * accessors were probably theirs; they are free functions here because rallytrophy.h carries symbol-count ties. The names are ours. */
+// The mouse, keyboard and quit state as the screen loops read and clear it. Include after rallytrophy.h and
+// menu_screen.h. The accessors are inferred and their names are ours; they must stay inline calls for the match.
+// History: analysis/history/headers.md
 #ifndef INPUT_STATE_H
 #define INPUT_STATE_H
 

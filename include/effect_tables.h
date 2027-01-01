@@ -1,11 +1,6 @@
-/* Shared sprite tables of the particle effects (0x478be0-0x478e7f). Only
- * src/effect.cpp and the emitters that read the tables include this: the
- * six static data members consume _$E/_$S numbers in the including
- * translation unit, so car_particles.h must not declare them. Include after
- * race.h and car_particles.h. They are static members (not plain globals)
- * because their destructor thunks carry guard bits, which only static data
- * members of a class produce. The owning class is unknown; Effect::InitTables
- * (0x478f50) fills them. */
+// Shared sprite tables of the particle effects, filled by Effect::InitTables (0x478f50); the owning class is unknown.
+// Include after race.h and car_particles.h. Only the files that read the tables must include this, for the match.
+// History: analysis/history/headers.md
 #ifndef EFFECT_TABLES_H
 #define EFFECT_TABLES_H
 

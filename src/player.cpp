@@ -85,8 +85,8 @@ ConfigKey g_cpuKeys[58] = {   // 0x4ff3e8
 char g_cpuIniPath[] = "data/settings/cpu01.ini";  // 0x4ff5b8: the digits are patched in place
 char g_trackRateKey[] = "Track1Rate1";  // 0x4ff5d0: the digits are patched in place
 
-// FUNCTION: RALLYTROPHY 0x490950
 // Empties both sample rings and sets every time to one before the start of the race.
+// FUNCTION: RALLYTROPHY 0x490950
 // History: analysis/history/player.md
 void SampleBuffer::Reset()
 {
@@ -105,9 +105,9 @@ void SampleBuffer::Reset()
     }
 }
 
+// Player created by the session: a remote one is not driven locally.
 // FUNCTION: RALLYTROPHY 0x4909b0
 // SYMBOL: ??0Player@@QAE@HH@Z
-// Player created by the session: a remote one is not driven locally.
 Player::Player(int a, int remote)
 {
     Init();
@@ -122,9 +122,9 @@ Player::Player(int a, int remote)
     DEBUG_LOG("pl type: %i", kind);
 }
 
+// Player of a network session member.
 // FUNCTION: RALLYTROPHY 0x490ae0
 // SYMBOL: ??0Player@@QAE@PBGKHH@Z
-// Player of a network session member.
 Player::Player(const WCHAR* playerName, DWORD playerId, int host, int isLocal)
 {
     Init();
@@ -145,10 +145,10 @@ Player::Player(int unused)
     local = 0;
 }
 
-// FUNCTION: RALLYTROPHY 0x490c30
-// SYMBOL: ??0Player@@QAE@W4PlayerKind@@H@Z
 // AI opponent: name, nationality, car model and skill tables come from
 // data/settings/cpuNN.ini (NN = index, 1-based).
+// FUNCTION: RALLYTROPHY 0x490c30
+// SYMBOL: ??0Player@@QAE@W4PlayerKind@@H@Z
 Player::Player(PlayerKind tag, int index)
 {
     Init();
@@ -213,14 +213,14 @@ Player::~Player()
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x490fb0
 // Sets the player's name.
+// FUNCTION: RALLYTROPHY 0x490fb0
 void Player::SetName(const char* newName)
 {
     strcpy(name, newName);
 }
-// FUNCTION: RALLYTROPHY 0x490fe0
 // Does the common part of the constructors: lock, defaults, the name "Player 1" and the result tables.
+// FUNCTION: RALLYTROPHY 0x490fe0
 void Player::Init()
 {
     InitializeCriticalSection(&section);
@@ -275,8 +275,8 @@ void Player::Init()
     } while (t < 0x535020);
 }
 
-// FUNCTION: RALLYTROPHY 0x491110
 // Sets or clears the ghost state (transparent, no car collisions) with the given time; the player goes on racing.
+// FUNCTION: RALLYTROPHY 0x491110
 void Player::SetGhosted(int ghost, int time)
 {
     ghosted = ghost;
@@ -290,10 +290,10 @@ void Player::SetGhosted(int ghost, int time)
 int g_opponentReflectionLimit[5] = {0, 0, 1, 1, 2};  // 0x4ff5dc
 int g_opponentEffectLimit[5] = {0, 1, 1, 1, 1};  // 0x4ff5f0
 
-// FUNCTION: RALLYTROPHY 0x491130
 // Creates the player's car (not for a player of kind 3) with the detail that the player's kind allows: the
 // g_opponent*Limit tables limit the cars of other players, and a ghost (kind 2) gets no effects. An arcade race outside
 // a network game adds an AIDriver.
+// FUNCTION: RALLYTROPHY 0x491130
 // History: analysis/history/player.md
 void Player::CreateCar()
 {
@@ -439,9 +439,9 @@ void Player::Unlock()
     LeaveCriticalSection(&section);
 }
 
-// FUNCTION: RALLYTROPHY 0x491490
 // Handles one network message about this player and returns its length. Types: 0 car state (queued), 1 car damage and
 // clock offset, 2 split time (also lap and finish), 3 car setup, 4 load progress.
+// FUNCTION: RALLYTROPHY 0x491490
 // History: analysis/history/player.md
 int Player::HandleMessage(const void* data, int size)
 {
@@ -512,9 +512,9 @@ int Player::HandleMessage(const void* data, int size)
 static const float K255 = 1.0f / 255; // 0x4e2780
 static const float K127 = 1.0f / 127; // 0x4e2784
 
-// FUNCTION: RALLYTROPHY 0x491620
 // Queues the sample of a type 0 message: into a free slot of the pending ring, else over the
 // oldest slot that is older than the new sample.
+// FUNCTION: RALLYTROPHY 0x491620
 void Player::QueueSample(const void* packet)
 {
     PlayerSample* sample = (PlayerSample*)&((const MsgCarState*)packet)->state;
@@ -538,9 +538,9 @@ void Player::QueueSample(const void* packet)
     Unlock();
 }
 
-// FUNCTION: RALLYTROPHY 0x4916a0
 // Takes the received samples over, then moves the car up to the newest sample not later than
 // `time`, stepping the physics and interpolating in between.
+// FUNCTION: RALLYTROPHY 0x4916a0
 void Player::ApplyReceivedSamples(int time)
 {
     Lock();
@@ -643,9 +643,9 @@ void Player::ApplyReceivedSamples(int time)
     if (*(int*)&(v) < 0) (v) = 0.0f; \
     else if (*(int*)&(v) > 0x3f800000) (v) = 1.0f;
 
-// FUNCTION: RALLYTROPHY 0x491950
 // Sets the car's steering/throttle inputs for the time `t` by interpolating (or extrapolating)
 // the two received samples around it.
+// FUNCTION: RALLYTROPHY 0x491950
 void Player::InterpolateInput(int t)
 {
     int nextTime = t + 1500;
@@ -726,9 +726,9 @@ void Player::InterpolateInput(int t)
     c->analog = 1;
 }
 
-// FUNCTION: RALLYTROPHY 0x491c10
 // Turns the u8 fields of two samples into slopes per field (per ms) and offsets. cdecl.
 // The biased field must be converted in two steps, with a float `dt`, for the match.
+// FUNCTION: RALLYTROPHY 0x491c10
 // History: analysis/history/player.md
 void BuildSampleSlopes(SampleBuffer* buffer, PlayerSample* from, PlayerSample* to, int copyFrom)
 {

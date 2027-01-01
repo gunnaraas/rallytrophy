@@ -130,7 +130,7 @@ void PaceNoteQueue::Push(int corner, int t)
     head = (head + 1) & 3;
 }
 
-// Draws the queued pictures in a row, centred horizontally on g_paceNoteOrigin. A picture fades in for 500 ms, fades
+// Draws the queued pictures in a row, centered horizontally on g_paceNoteOrigin. A picture fades in for 500 ms, fades
 // out from 4500 ms and is dropped after 5000 ms. `now` is in ms.
 // FUNCTION: RALLYTROPHY 0x40b600
 // History: analysis/history/pace_note_queue.md

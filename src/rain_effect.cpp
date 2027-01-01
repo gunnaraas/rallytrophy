@@ -177,10 +177,10 @@ void RainEffect::InitDrops()
 
 #include "x87_cross.h"
 
-// FUNCTION: RALLYTROPHY 0x473470
 // Draws the falling rain streaks around the camera and the splashes on the track triangles near it; dt is in seconds.
 // b is the Stage, passed as an int.
 // `A *= size` must stay a member operator and `delay / 255.0f` a division for the match.
+// FUNCTION: RALLYTROPHY 0x473470
 // History: analysis/history/rain_effect.md
 void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, float dt)
 {

@@ -1,4 +1,4 @@
-// Tyre marks (SkidMarks, vtable 0x4e2014): one object per wheel, embedded in the Car at +0x2748.
+// Tire marks (SkidMarks, vtable 0x4e2014): one object per wheel, embedded in the Car at +0x2748.
 #include "race.h"
 #include "rallytrophy.h"
 #include "car_particles.h"
@@ -61,8 +61,8 @@ SkidMarks::~SkidMarks()
 {
 }
 
-// FUNCTION: RALLYTROPHY 0x474590
 // Sets the number of marks from the effect detail: 32, 64 or 128 for q = 0, 1, 2.
+// FUNCTION: RALLYTROPHY 0x474590
 void SkidMarks::SetQuality(int q)
 {
     quality = q;
@@ -91,9 +91,9 @@ void SkidMarks::Reset()
     markKind = 0;
 }
 
-// FUNCTION: RALLYTROPHY 0x474600
 // Drops the current segment from the ring when the mark is no longer than 0.05, then closes the mark.
 // `count`, `head`, `cur` and `prev` must be decremented in this order for the match.
+// FUNCTION: RALLYTROPHY 0x474600
 // History: analysis/history/skid_marks.md
 void SkidMarks::Expire()
 {
@@ -133,10 +133,10 @@ inline void SkLink(SkidSegment* s, SkidSegment* p)
     *(int*)&s->start.y = y;
 }
 
-// FUNCTION: RALLYTROPHY 0x4746b0
-// Continues the tyre mark to pos: stretches the current quad, or appends one when that quad is longer than 0.5 m, the
+// Continues the tire mark to pos: stretches the current quad, or appends one when that quad is longer than 0.5 m, the
 // kind changed or no mark is open. pos == 0 closes the current mark. axis is the surface normal, fallback the side
 // direction for a mark shorter than 0.001, alpha runs from 0 to 1, newKind is the 1-based quarter of the texture.
+// FUNCTION: RALLYTROPHY 0x4746b0
 // History: analysis/history/skid_marks.md
 void SkidMarks::AddSegment(Vec3* pos, Vec3* axis, Vec3* fallback, float alpha, int newKind)
 {
@@ -235,9 +235,9 @@ void SkidMarks::AddSegment(Vec3* pos, Vec3* axis, Vec3* fallback, float alpha, i
 // FUNCTION: RALLYTROPHY 0x474c40
 // SYMBOL: _$E22
 
-// FUNCTION: RALLYTROPHY 0x474a80
 // Culls each segment and draws its quad. Draws nothing at effect detail 0.
 // `sphere.flags |= 1` must not become `= 1` for the match.
+// FUNCTION: RALLYTROPHY 0x474a80
 // History: analysis/history/skid_marks.md
 void SkidMarks::Render(RenderDevice* device, Camera* camera)
 {

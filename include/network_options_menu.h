@@ -1,4 +1,4 @@
-/* NetworkOptionsMenu: the MenuManager embedded menu at +0xa48 (0x2ac bytes). */
+// NetworkOptionsMenu: the menu in MenuManager at +0xa48 (0x2ac bytes).
 #ifndef NETWORK_OPTIONS_MENU_H
 #define NETWORK_OPTIONS_MENU_H
 

@@ -1,11 +1,10 @@
-// Shadow caster hierarchy, translation unit 0x4ba440..0x4ba5a0 (ctype pair 0x4ba5c0): the light constructors.
+// Constructors of the lights, and Light::Reset.
 #include <string>
 #include "light.h"
 #include <math.h>
 #include <string.h>
 
 // FUNCTION: RALLYTROPHY 0x4ba440
-// Three empty-destructor members (header) reproduce the original EH state 3 after the base constructor.
 Light::Light()
 {
     type = 2;
@@ -51,9 +50,9 @@ SpotLight::SpotLight()
     kind = 2;
 }
 
+// Inline destructor. Those of DirectionalLight and SpotLight have the same bytes and are merged with it.
 // FUNCTION: RALLYTROPHY 0x4ba5f0
 // SYMBOL: ??1Light@@UAE@XZ
-// The inline destructor, behind the guard pair; those of DirectionalLight and SpotLight are the same bytes and merged with it.
 
 // FUNCTION: RALLYTROPHY 0x4ba600
 // SYMBOL: ??_GLight@@UAEPAXI@Z

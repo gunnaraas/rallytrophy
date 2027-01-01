@@ -1,14 +1,13 @@
-/* Car render transforms, lighting, shadow hook, surface mix and gauges (0x469630-0x46a89f).
- * Map: analysis/range-4666a0.md section 5. Include after race.h, rallytrophy.h and drivetrain.h.
- */
+// Car render transforms, lighting, shadow, surface mix and gauges. Include after race.h, rallytrophy.h and
+// drivetrain.h.
 #ifndef CAR_RENDER_H
 #define CAR_RENDER_H
 
-// The ParallelShadow object at Car+0x20ec (vtable slot 5 renders it).
+// The ParallelShadow object at Car+0x20ec.
 #include "parallel_shadow.h"
 
-// The ReflectionUpdater of the reflection coordinates works on the chunk list Car::meshes at Car+0x20f0 (both are a vector of pointers).
-// The camera is the view that RaceMode::UpdateCarLighting and UpdateCarLightingExcept pass down through Car::UpdateLighting.
+// The ReflectionUpdater works on the chunk list Car::meshes at Car+0x20f0. Its camera is the view that
+// RaceMode::UpdateCarLighting and UpdateCarLightingExcept pass down through Car::UpdateLighting.
 #include "reflection_updater.h"
 
 #include "raw_vec3.h"
@@ -30,7 +29,7 @@ class Car;
 
 void RotateQuad(float* out, float base, float fraction, float a, float b, float c); // 0x46a790
 
-// ---- particle emission / tyre tracks (0x469a20, 0x46a000) ----
+// Particle emission and tire tracks (0x469a20, 0x46a000).
 // Include after rallytrophy.h, race.h, car_particles.h and the emitter headers wheel_spray.h, exhaust_smoke.h,
 // car_tyre_smoke.h, car_debris.h, skid_marks.h, drivetrain.h.
 

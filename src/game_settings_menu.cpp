@@ -122,9 +122,9 @@ void GameSettingsMenu::Release()
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x427b40
 // Limits the settings to what is unlocked, runs the screen and sets the number of laps. Returns -1 for back, 3 for
 // load game, 4 for continue.
+// FUNCTION: RALLYTROPHY 0x427b40
 int GameSettingsMenu::Run(Game* game)
 {
     Setup(game);
@@ -156,9 +156,9 @@ int GameSettingsMenu::Run(Game* game)
     return result;
 }
 
-// FUNCTION: RALLYTROPHY 0x427c10
 // The loop of the screen. Lines that the mode does not have are skipped and not drawn.
 // The mouse test must stay two `if`s, each with its own `clicked = 1`, for the match.
+// FUNCTION: RALLYTROPHY 0x427c10
 // History: analysis/history/game_settings_menu.md
 int GameSettingsMenu::Frame()
 {
@@ -409,9 +409,9 @@ int GameSettingsMenu::Frame()
     return r;
 }
 
-// FUNCTION: RALLYTROPHY 0x4286d0
 // Builds the 12 hit rectangles of gamesettingsmenu.ini (six lines, then two arrows for each of the first three), then
 // disables the lines that g_race.arcadeMode and g_race.gameMode do not have and moves up those below them.
+// FUNCTION: RALLYTROPHY 0x4286d0
 void GameSettingsMenu::LoadLayout()
 {
     Config config;

@@ -1,4 +1,4 @@
-// A translation unit of its own (0x403190..0x4031e0, ctype pair 0x4031f0): the zeroed table at 0x56aeb0.
+// DebugOverlay: its table at 0x56aeb0, which the constructor zeroes, and its empty text pass.
 #include <string>
 #include "hash_map.h"
 
@@ -15,8 +15,8 @@ DebugOverlay::DebugOverlay()
         c[j] = 0;
 }
 
+// Draws the debug text. Empty in the release build.
 // FUNCTION: RALLYTROPHY 0x4031e0
-// The overlay's text pass, empty in the release; a thiscall member (RaceLoop calls it with ecx = 0x56aeb0).
 void DebugOverlay::DrawDebugText(WrappedGlyphFont* text, int a, int b)
 {
 }

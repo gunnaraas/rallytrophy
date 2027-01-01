@@ -1,4 +1,4 @@
-// Cipher (0x4010f0, 0x401180): the Block TEA cipher over `count` 32-bit words with a key of four words, 6 + 52 / count rounds.
+// Cipher: the Block TEA cipher over `count` 32-bit words with a key of four words, 6 + 52 / count rounds.
 // Decrypt starts from the last sum of Encrypt (0xb54cda56 is 6 * 0x9e3779b9) and counts down to 0.
 #include <string>
 #include "race.h"

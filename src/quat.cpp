@@ -1,13 +1,13 @@
 #include "quat_includes.h"
 #include <math.h>
 
-// Constants verified in the executable: 0x4e1348 = 1, 0x4e134c = 0,
-// 0x4e138c = 0.5; g_nextAxis is the cyclic index table {1, 2, 0}.
+// Conversion between quaternions and rotation matrices.
 int g_nextAxis[3] = {1, 2, 0};  // 0x502430
 
 
+// Makes the quaternion of the rotation part of a matrix (Shoemake's method: from the trace, or from the largest
+// diagonal element).
 // FUNCTION: RALLYTROPHY 0x4b5140
-// Makes the quaternion of the rotation part of a matrix (Shoemake's method: from the trace, or from the largest diagonal element).
 void Quat::Init(const SceneTransform* rot)
 {
     const float* m = rot->m;
@@ -35,8 +35,8 @@ void Quat::Init(const SceneTransform* rot)
     q[k] = (m[i+k*4] - m[k+i*4]) * s;
 }
 
+// Writes the rotation of the quaternion (x, y, z, w) into the 3 x 3 part of the matrix and leaves the rest.
 // FUNCTION: RALLYTROPHY 0x4b5240
-// Rotation matrix (row-major, translation part untouched) of the quaternion (x, y, z, w).
 void Quat::ToMatrix(float* m)
 {
     float x2 = x + x;
@@ -61,6 +61,3 @@ void Quat::ToMatrix(float* m)
     m[6] = yz - xw;
     m[10] = 1.0f - xx - yy;
 }
-
-// The matrix helpers from 0x4b5360 on are in scene_transform.cpp: the original has a ctype<wchar_t>::id initialiser pair
-// at 0x4b5320/0x4b5340 between 0x4b5240 and 0x4b5360, so they are two TUs (one pair per TU).

@@ -209,7 +209,7 @@ void Wheel::UpdateForces()
             camber = -camber;
         }
 
-        // Load dependent tyre coefficients from the surface block.
+        // Load dependent tire coefficients from the surface block.
         WheelTyreSurface* S = surface;
         float L = Load() * kLoadScale;
         float L2 = L * L;

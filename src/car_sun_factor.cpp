@@ -1,4 +1,4 @@
-// Car::SunFactor (0x45dac0-0x45de8f, stub 0x45de60). Map: analysis/range-459890.md section 3.
+// Car::SunFactor: the brightness of the ground under a car.
 #include "car.h"
 #include "race.h"
 #include "draw_context.h"
@@ -8,7 +8,7 @@
 #include "triangle_math.h"
 #include "x87_xform.h"
 
-// False when p is more than r below the centre c, or outside the vertical cylinder of radius r around it.
+// Returns false if p is more than r below the center c, or outside the vertical cylinder of radius r around it.
 static inline bool SphereHit(const Vec3& c, float r, const Vec3& p)
 {
     if (c.y - p.y > r) {
@@ -18,12 +18,11 @@ static inline bool SphereHit(const Vec3& c, float r, const Vec3& p)
     float tz = p.z - c.z;
     return !(tx * tx + tz * tz > r * r);
 }
+// Returns how bright the ground under the car is, 0 to 1: the interpolated green part of the vertex colors of the
+// nearest triangle below the middle of the body, or 1 if there is none.
+// `cand` must stay a copy of `p` that is then lowered, and one pointer must walk the triangle records, for the match.
 // FUNCTION: RALLYTROPHY 0x45dac0
-// How bright the ground under the car is, 0..1: the green part of the vertex colours of the nearest triangle below the middle of the body,
-// 1 if there is none.
-// The sphere test reads the centre through one reference in inline SphereHit; `Vec3 cand(p); cand.y -= t;`.
 // History: analysis/history/car_sun_factor.md
-// The triangle records are walked by one pointer and read through it everywhere.
 float Car::SunFactor(DrawContext* context)
 {
     Vec3 p;
@@ -102,8 +101,6 @@ float Car::SunFactor(DrawContext* context)
     }
     return 1.0f;
 }
-
-// Module end: guard-bit initialiser of the STL header statics and its atexit registration.
 
 // FUNCTION: RALLYTROPHY 0x45de60
 // SYMBOL: _$E23

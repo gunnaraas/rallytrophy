@@ -15,8 +15,8 @@ struct ArchiveEntry {
 };
 #pragma pack(pop)
 
-// Patch 1.01 archive cache; see analysis/archive-lookup.md.
-// Header bytes +0x10..+0x1b are read directly from the archive.
+// Patch 1.01 archive cache; see analysis/archive-lookup.md. Header bytes +0x10..+0x1b are read directly from the
+// archive.
 class FileArchiveCache {
 public:
     FileArchiveCache();               // 0x4a4b10

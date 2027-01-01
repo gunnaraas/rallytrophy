@@ -1,9 +1,8 @@
-// StageBase (0x416df0..0x416e30); own segment 0x416de1..0x416e60 (ctype<wchar_t>::id initialiser pair 0x416e60).
+// StageBase: constructor and destructor.
 #include <vector>
 #include "stage_base.h"
 
 // FUNCTION: RALLYTROPHY 0x416df0
-// Stores the argument in the first word of the base.
 StageBase::StageBase(SceneNode* node)
 {
     this->node = node;

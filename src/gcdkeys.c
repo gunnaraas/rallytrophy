@@ -53,7 +53,7 @@ typedef struct GCDRequest {
 #define MAX_RETRIES 3
 
 char keyServerName[64] = "key.gamespy.com";  // 0x4fe550
-// static: C puts external variables without an initialiser behind all other data (common symbols); these lie inside.
+// static: C puts external variables without an initializer behind all other data (common symbols); these lie inside.
 static SOCKET sock = INVALID_SOCKET;   // 0x4fe590
 static int gameId;                     // 0x5643ec
 static unsigned short localPort;       // 0x5643f4

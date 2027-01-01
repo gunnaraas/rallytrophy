@@ -84,7 +84,7 @@ Version 1.00 has no `relay.sav`.
 
 ## The cipher
 
-Class `Cipher`: `Encrypt` 0x4010f0, `Decrypt` 0x401180; our version is `cipher.py`. It is XXTEA with one change: a word is mixed with its left neighbour
+Class `Cipher`: `Encrypt` 0x4010f0, `Decrypt` 0x401180; our version is `cipher.py`. It is Block TEA, the predecessor of XXTEA: a word is mixed with its left neighbor
 only. It works in place on `n` = size / 4 u32 words `v[0..n-1]`; one to three bytes behind them stay as they are. With n = 0 nothing happens; with n = 1 it cannot be undone, but no file is that short. All sums are modulo 2^32.
 
     rounds = 0x34 / n + 6                       (integer division)

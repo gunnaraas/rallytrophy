@@ -68,14 +68,14 @@ void Generated_4a4c60();
 // SYMBOL: _$E39
 void Generated_4a4c80();
 
+// Destructor of g_archiveCaches; the vector must stay file-static.
 // FUNCTION: RALLYTROPHY 0x4a4c90
 // SYMBOL: _$E38
-// Destructor of g_archiveCaches; the vector must stay file-static.
 // History: analysis/history/file_archive.md
 void Generated_4a4c90();
 
-// FUNCTION: RALLYTROPHY 0x4a4cb0
 // Drops all cached archive directories.
+// FUNCTION: RALLYTROPHY 0x4a4cb0
 void FreeArchiveCaches(void)
 {
     for (unsigned int i = 0; i < g_archiveCaches.size(); i++) {
@@ -127,9 +127,9 @@ void File::Reset()
     m_windowSize = 0;
 }
 
-// FUNCTION: RALLYTROPHY 0x4a4f50
 // Opens a file from its archive when it is packed, otherwise from disk. mode: the ios bits (1 = read, 2 = write, 0x80 =
 // binary) and 0x100 = text. Throws file_error when it is missing or the archive entry lacks the signature.
+// FUNCTION: RALLYTROPHY 0x4a4f50
 bool File::Open(const char* name, int mode)
 {
     m_name = name;
@@ -161,10 +161,10 @@ bool File::Open(const char* name, int mode)
     return true;
 }
 
-// FUNCTION: RALLYTROPHY 0x4a5430
 // Looks the file up in the dir.bzf archive beside it; on success the stream is positioned at the payload. The directory
 // of the archive is read once and kept. With `probe` it only answers whether the archive has the file. The two exits,
 // one at the end and one that closes the probe branch, must stay for the match.
+// FUNCTION: RALLYTROPHY 0x4a5430
 // History: analysis/history/file_archive.md
 int File::OpenArchiveEntry(const char* name, int mode, int probe)
 {
@@ -270,8 +270,8 @@ int File::OpenArchiveEntry(const char* name, int mode, int probe)
     return result;
 }
 
-// FUNCTION: RALLYTROPHY 0x4a5920
 // Does the archive next to this path (dir.bzf) hold an entry for the leaf name?
+// FUNCTION: RALLYTROPHY 0x4a5920
 int ArchiveHasEntry(const char* name)
 {
     int found = 0;
@@ -358,9 +358,9 @@ void File::Close()
     m_size = -1;
 }
 
-// FUNCTION: RALLYTROPHY 0x4a5e00
 // Copies size bytes out of the decoded window, refilling it when it runs dry, and returns size. Past the end of the
 // file it never returns.
+// FUNCTION: RALLYTROPHY 0x4a5e00
 int File::Read(void* data, int size)
 {
     int remaining = size;
@@ -384,8 +384,8 @@ int File::Read(void* data, int size)
     return size;
 }
 
-// FUNCTION: RALLYTROPHY 0x4a5e90
 // Writes size bytes to the stream; throws file_error on failure.
+// FUNCTION: RALLYTROPHY 0x4a5e90
 int File::Write(const void* data, int size)
 {
     m_stream->write((const char*)data, size);
@@ -401,8 +401,8 @@ char File::ReadByte()
     return value;
 }
 
-// FUNCTION: RALLYTROPHY 0x4a5ee0
 // Reads one line, skipping leading CR/LF bytes; no terminator is written when size runs out first. Always returns 1.
+// FUNCTION: RALLYTROPHY 0x4a5ee0
 int File::ReadLine(char* buffer, int size)
 {
     char* out = buffer;
@@ -428,8 +428,8 @@ int File::ReadLine(char* buffer, int size)
     return 1;
 }
 
-// FUNCTION: RALLYTROPHY 0x4a5f40
 // Skips count bytes by reading them; false only for a negative count.
+// FUNCTION: RALLYTROPHY 0x4a5f40
 bool File::Skip(int count)
 {
     if (count < 0) {
@@ -441,8 +441,8 @@ bool File::Skip(int count)
     return true;
 }
 
-// FUNCTION: RALLYTROPHY 0x4a5f70
 // True once the logical position (minus the archive signature when encrypted) reaches the size.
+// FUNCTION: RALLYTROPHY 0x4a5f70
 int File::AtEnd()
 {
     if (m_stream == 0) {
@@ -455,8 +455,8 @@ int File::AtEnd()
     return (unsigned int)pos >= (unsigned int)m_size;
 }
 
-// FUNCTION: RALLYTROPHY 0x4a5fa0
 // Stream failure bits (fail|bad); 0 when no stream is open.
+// FUNCTION: RALLYTROPHY 0x4a5fa0
 int File::Error()
 {
     if (m_stream == 0) {
@@ -465,8 +465,8 @@ int File::Error()
     return m_stream->fail();
 }
 
-// FUNCTION: RALLYTROPHY 0x4a5fc0
 // Absolute logical position (-1 for a closed file); encrypted files subtract the signature length.
+// FUNCTION: RALLYTROPHY 0x4a5fc0
 int File::Tell()
 {
     if (m_stream == 0) {
@@ -479,8 +479,8 @@ int File::Tell()
     return pos;
 }
 
-// FUNCTION: RALLYTROPHY 0x4a5ff0
 // Return the cached size, populating it from the stored filename on first use.
+// FUNCTION: RALLYTROPHY 0x4a5ff0
 int File::GetSize()
 {
     if (m_stream == 0) {
@@ -499,8 +499,8 @@ int File::GetSize()
     return size;
 }
 
-// FUNCTION: RALLYTROPHY 0x4a6050
 // Check the filesystem first, then the game's archive-backed file index.
+// FUNCTION: RALLYTROPHY 0x4a6050
 bool File::Exists(const char* name)
 {
     bool found = false;
@@ -513,8 +513,8 @@ bool File::Exists(const char* name)
     return found;
 }
 
-// FUNCTION: RALLYTROPHY 0x4a6090
 // Refills the 8 KiB window, either straight from the stream or through zlib.
+// FUNCTION: RALLYTROPHY 0x4a6090
 // History: analysis/history/file.md
 void File::Refill()
 {

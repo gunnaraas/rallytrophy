@@ -40,9 +40,9 @@ int g_continueBackTextIds[3] = {148, 23, 24};  // 0x4f8f18: ?, Continue, Back
 // The player profile g_options (0x501300) holds the default names (playerNames), the flags (playerNationalities) and the
 // number of rows (playerCount). Run writes names and flags back.
 
-// FUNCTION: RALLYTROPHY 0x43d770
 // Copies the six default names and icon indices from the profile and lays out the "Player n:" captions and name
 // positions, one row every 42 pixels.
+// FUNCTION: RALLYTROPHY 0x43d770
 PlayerNameMenu::PlayerNameMenu()
 {
     m_selected = 0;
@@ -81,9 +81,9 @@ PlayerNameMenu::~PlayerNameMenu()
     Release();
 }
 
-// FUNCTION: RALLYTROPHY 0x43dc70
 // Builds the 64 flag cells (4 x 16) and the name plate sprite; does nothing if the screen is set up already.
 // `col + 1` and `row + 1` must stay inside the expressions for the match.
+// FUNCTION: RALLYTROPHY 0x43dc70
 void PlayerNameMenu::Setup(Game* game)
 {
     if (m_state) {
@@ -126,8 +126,8 @@ void PlayerNameMenu::Setup(Game* game)
     plate->alphaOp = 2;
 }
 
-// FUNCTION: RALLYTROPHY 0x43de10
 // Frees the name plate sprite and its texture; does nothing if the screen was never set up.
+// FUNCTION: RALLYTROPHY 0x43de10
 void PlayerNameMenu::Release()
 {
     if (m_state) {
@@ -139,9 +139,9 @@ void PlayerNameMenu::Release()
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x43de50
 // Entry point: loads the default names into the edit buffers, shows one row in arcade mode, builds the captions and
 // runs the screen; returns the selected item, or -1 when cancelled.
+// FUNCTION: RALLYTROPHY 0x43de50
 int PlayerNameMenu::Open(Game* game, NetRace* net_)
 {
     net = net_;
@@ -159,9 +159,9 @@ int PlayerNameMenu::Open(Game* game, NetRace* net_)
     return Run();
 }
 
-// FUNCTION: RALLYTROPHY 0x43df70
 // Runs the screen and writes the names and flags back to the profile. Returns the selected item, or -1 when cancelled.
 // `rows` must be a named local for the match.
+// FUNCTION: RALLYTROPHY 0x43df70
 // History: analysis/history/player_name_menu.md
 int PlayerNameMenu::Run()
 {
@@ -441,9 +441,9 @@ int PlayerNameMenu::Run()
     return r;
 }
 
-// FUNCTION: RALLYTROPHY 0x43ee70
 // Pushes the hit rectangles: a row per name, Continue, Back, then a left and a right arrow per used row.
 // `i` must serve both loops for the match.
+// FUNCTION: RALLYTROPHY 0x43ee70
 void PlayerNameMenu::BuildRects()
 {
     float top;
@@ -494,8 +494,8 @@ void PlayerNameMenu::BuildRects()
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x43f400
 // Draws the text cursor, a 12 x 24 quad in 1024x768 units, at (x, y) from the cursor cell of the font material.
+// FUNCTION: RALLYTROPHY 0x43f400
 void PlayerNameMenu::DrawTextCursor(RenderDevice* device, float x, float y, Color color)
 {
     void* material = m_game->GetMenuItems();
@@ -515,8 +515,8 @@ void PlayerNameMenu::DrawTextCursor(RenderDevice* device, float x, float y, Colo
     device->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
 }
 
-// FUNCTION: RALLYTROPHY 0x43f570
 // Takes the row count from the profile and places the Continue and Back captions below the name rows.
+// FUNCTION: RALLYTROPHY 0x43f570
 // History: analysis/history/player_name_menu.md
 void PlayerNameMenu::SetupLabels()
 {
@@ -530,9 +530,9 @@ void PlayerNameMenu::SetupLabels()
     blinkTick = timeGetTime();
 }
 
-// FUNCTION: RALLYTROPHY 0x43f740
 // Draws the 512x256 "linename" plate behind the name rows with its top left corner at (x, y) in 1024x768 units.
 // `color` must be declared after the arrays and assigned later for the match.
+// FUNCTION: RALLYTROPHY 0x43f740
 void PlayerNameMenu::DrawPlate(float x, float y)
 {
     Vec2 uv[4];
@@ -551,8 +551,8 @@ void PlayerNameMenu::DrawPlate(float x, float y)
     g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
 }
 
-// FUNCTION: RALLYTROPHY 0x43f8b0
 // Cheat names: "KALJAKOPPA" unlocks everything (returns 1), "QUALIFY" switches g_assists.qualifyRequired.
+// FUNCTION: RALLYTROPHY 0x43f8b0
 int PlayerNameMenu::CheckCheatName(const char* name)
 {
     if (strcmp(name, "KALJAKOPPA") == 0) {

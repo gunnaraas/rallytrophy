@@ -1,4 +1,5 @@
-// Texture cache (0x20 bytes): ctor 0x4aee00, dtor 0x4aee20, SetDetail 0x4aeec0, Find 0x4aeef0, Load 0x4aef30, LoadSpecial 0x4af030 (src/texture_cache.cpp).
+// Texture cache (0x20 bytes): constructor 0x4aee00, destructor 0x4aee20, SetDetail 0x4aeec0, Find 0x4aeef0, Load
+// 0x4aef30, LoadSpecial 0x4af030.
 #ifndef TEXTURE_CACHE_H
 #define TEXTURE_CACHE_H
 #include "rallytrophy.h"

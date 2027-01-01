@@ -17,7 +17,7 @@ int g_nationalityRemap[32] = {   // 0x4ff354: nationality remap for the older fi
 };
 DWORD g_recordCipherKey[4] = {0x87fa658f, 0xae89b2c4, 0x7ab568e1, 0x1871a5a};           // cipher key [0x4ff3d4]
 
-// The file cipher (XXTEA over dwords), an empty class: `this` is unused.
+// The file cipher (Block TEA over 32-bit words), an empty class: `this` is unused.
 #include "file_cipher.h"
 
 // FUNCTION: RALLYTROPHY 0x48fe20
@@ -27,8 +27,8 @@ RecordTable::RecordTable()
     SetDefaults();
 }
 
-// FUNCTION: RALLYTROPHY 0x48fe40
 // Fills the tables with 36 s per split, 6 minutes per stage and lap, and one hour in the three rally lists.
+// FUNCTION: RALLYTROPHY 0x48fe40
 // History: analysis/history/record_table.md
 void RecordTable::SetDefaults()
 {
@@ -72,8 +72,8 @@ void RecordTable::SetDefaults()
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x48ffd0
 // The record of a stage; all four are counted from 0, car 0 = all cars. Skips the three lists of rally totals.
+// FUNCTION: RALLYTROPHY 0x48ffd0
 RecordEntry* RecordTable::GetStageRecord(int rally, int stage, int rank, int car)
 {
     int group = rally;
@@ -83,8 +83,8 @@ RecordEntry* RecordTable::GetStageRecord(int rally, int stage, int rank, int car
     return (RecordEntry*)(records + (((group + stage + 3) * 23 + car) * 10 + rank) * 0x60);
 }
 
-// FUNCTION: RALLYTROPHY 0x490010
 // The record at rank c for car d; a and b give the list without skipping the lists of rally totals.
+// FUNCTION: RALLYTROPHY 0x490010
 RecordEntry* RecordTable::GetRecord(int a, int b, int c, int d)
 {
     int group = a;
@@ -97,9 +97,9 @@ RecordEntry* RecordTable::GetRecord(int a, int b, int c, int d)
 // The record at (list, car, rank), as the accessor 0x490010 computes it.
 #define RT_REC(list, car, i) ((ScoreRecord*)records + (((list) * 23 + (car)) * 10 + (i)))
 
-// FUNCTION: RALLYTROPHY 0x490050
 // Inserts by finish time (splits[9]) into the list of all cars and the list of the car. Returns 1 for a new best of all
 // cars. Every record access must be the plain `RT_REC` expression for the match.
+// FUNCTION: RALLYTROPHY 0x490050
 // History: analysis/history/record_table.md
 int RecordTable::InsertStageRecord(ScoreRecord* record, int a, int b)
 {
@@ -127,9 +127,9 @@ int RecordTable::InsertStageRecord(ScoreRecord* record, int a, int b)
     return result;
 }
 
-// FUNCTION: RALLYTROPHY 0x4901b0
 // Inserts by lap time (`time`), like InsertStageRecord.
 // Every record access must be the plain `RT_REC` expression for the match.
+// FUNCTION: RALLYTROPHY 0x4901b0
 // History: analysis/history/record_table.md
 int RecordTable::InsertLapRecord(ScoreRecord* record, int a, int b)
 {
@@ -157,9 +157,9 @@ int RecordTable::InsertLapRecord(ScoreRecord* record, int a, int b)
     return result;
 }
 
-// FUNCTION: RALLYTROPHY 0x490310
 // Inserts a rally total by `time`; b is the difficulty (0..2). The lists stand in front of those of the stages.
 // Every record access must be the plain `RT_REC` expression for the match.
+// FUNCTION: RALLYTROPHY 0x490310
 // History: analysis/history/record_table.md
 int RecordTable::InsertRallyRecord(ScoreRecord* record, int a, int b)
 {
@@ -199,10 +199,10 @@ struct OldScoreRecord {
     int unk64;
 };
 
-// FUNCTION: RALLYTROPHY 0x490470
 // Loads the highscore file: the current format is the whole table, enciphered; the older formats are converted.
 // A file of version 20020111 is not read: the defaults stay.
 // `counts[c]` must be read into `n` before the record is written, for the match.
+// FUNCTION: RALLYTROPHY 0x490470
 // History: analysis/history/record_table.md
 void RecordTable::LoadRecords(const char* file)
 {
@@ -270,8 +270,8 @@ void RecordTable::LoadRecords(const char* file)
     stream.Close();
 }
 
-// FUNCTION: RALLYTROPHY 0x490820
 // Saves the table (when dirty) as the current file version, enciphered.
+// FUNCTION: RALLYTROPHY 0x490820
 void RecordTable::Save(const char* file)
 {
     if (dirty) {

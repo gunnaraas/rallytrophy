@@ -13,8 +13,8 @@
 // FUNCTION: RALLYTROPHY 0x4b9b20
 ChunkList::~ChunkList() {}
 
-// FUNCTION: RALLYTROPHY 0x4b9b50
 // Adds the chunks of `model` whose material has flag 0x100: the reflecting parts (Car adds body, trunk and hood meshes).
+// FUNCTION: RALLYTROPHY 0x4b9b50
 void ChunkList::AddFlagged(MeshModel* model)
 {
     for (unsigned i = 0; i < model->chunks.size(); i++) {
@@ -50,10 +50,10 @@ static inline void ScaleUV(float* row, float k)
     row[1] = row[1] * k;
 }
 
-// FUNCTION: RALLYTROPHY 0x4b9d30
 // Computes the texture coordinates of the environment reflection (not of a shadow) on a body's meshes. The frame looks
 // from the camera to `centre`; u and v come from vertex position and normal in that frame, and u also carries the
 // camera's heading.
+// FUNCTION: RALLYTROPHY 0x4b9d30
 // fakematch: 2026-12-24: q's rows are scaled in place and clip's through ScaleUV, no local holds *it, view is a
 // reference. Through ScaleUV for both it isn't exact; 23 of about 6,100 scanned texts of this form are.
 // History: analysis/history/shadow_updater.md

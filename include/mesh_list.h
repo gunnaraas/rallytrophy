@@ -1,5 +1,4 @@
-/* Singly linked list of mesh nodes; its own header because CarBody (car_body.h, reached through race.h)
- * embeds one at +0x124 before MeshNode/MeshModel are defined (model_triangle_cache.h). */
+// MeshList in its own header, because CarBody embeds one at +0x124 before MeshNode and MeshModel are defined.
 #ifndef MESH_LIST_H
 #define MESH_LIST_H
 struct MeshModel;
@@ -8,7 +7,7 @@ struct MeshNode;
 // Singly linked list of MeshNodes, sorted by ascending radius.
 class MeshList {
 public:
-    MeshList();                                      // 0x40c6f0 (shared with other pointer-only ctors)
+    MeshList();                                      // 0x40c6f0 (shared with other one-pointer constructors)
     ~MeshList();                                     // 0x4a66b0
     MeshList* Copy(const MeshList* source);          // 0x4a65c0
     void Insert(const MeshModel* mesh, float radius); // 0x4a66e0

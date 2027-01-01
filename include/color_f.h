@@ -1,4 +1,4 @@
-// A colour of four floats passed by value (RenderDevice::SetClearColor). The empty destructor makes the caller register it for unwinding.
+// A color of four floats passed by value (RenderDevice::SetClearColor). The empty destructor must stay for the match.
 #ifndef COLOR_F_H
 #define COLOR_F_H
 class ColorF {

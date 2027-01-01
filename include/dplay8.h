@@ -1,6 +1,5 @@
-/* Minimal DirectPlay 8 interface declarations by vtable slot (no SDK
- * headers). Only the slots the game calls are named; parameter types are
- * loose. Only the networking module includes this. */
+// Minimal DirectPlay 8 interface declarations by vtable slot, without SDK headers. Only the slots that the game calls
+// are named; parameter types are loose. Only the networking module includes this.
 #ifndef DPLAY8_H
 #define DPLAY8_H
 

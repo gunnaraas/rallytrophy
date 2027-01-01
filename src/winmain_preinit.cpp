@@ -99,8 +99,8 @@ float g_resetTimeOutOfTrack = 2.0f;  // 0x501520
 float g_resetTimeIllegal1 = 2.0f;  // 0x501524
 float g_resetTimeIllegal2 = 0.1f;  // 0x501528
 LARGE_INTEGER g_performanceFrequency = {1000};  // 0x501530
-// FUNCTION: RALLYTROPHY 0x4a1820
 // Decodes the stored product key into "XXXX-XXXX-XXXX-XXXX".
+// FUNCTION: RALLYTROPHY 0x4a1820
 const char* GetProductKey(void)
 {
     g_productKey[4] = '-';
@@ -116,9 +116,9 @@ const char* GetProductKey(void)
     return g_productKey;
 }
 
-// FUNCTION: RALLYTROPHY 0x4a18d0
 // Frame limiter: owes `microseconds` of waiting, sleeps it off in whole milliseconds once more than 1 ms is owed and
 // carries the overshoot forward.
+// FUNCTION: RALLYTROPHY 0x4a18d0
 void LimitFrameRate(int microseconds)
 {
     if (!g_frameLimiterReady) {

@@ -62,12 +62,12 @@ public:
     void DrawRightArrow(float x, float y, float w, float h, Color color, int flag); // 0x4383b0: right arrow cell
     void DrawBar(float x, float y, float w, float h, int value); // 0x438520: slider bar
     void DrawSpinner(WrappedGlyphFont* text, std::string* label, float x, float y, float w, int enabled, Color color,
-                     int value, int lo, int hi); // 0x438810: arrows around a centred label
+                     int value, int lo, int hi); // 0x438810: arrows around a centered label
     void DrawIconCell(WrappedGlyphFont* text, SpriteCell* cell, float x, float y, int selected, int icon, int a, int b); // 0x438990
     void AdjustValue(int* value, int delta, int lo, int hi); // 0x438c40
     void DeleteItemRects();               // 0x438d00: clear and delete the item rectangles
     void DrawSelector(WrappedGlyphFont* text, std::string* value, float x, float y, float w, int selected, int current,
-                      int lo, int hi); // 0x438dc0: value centred between the two arrows
+                      int lo, int hi); // 0x438dc0: value centered between the two arrows
     int HitTest(Vec2 position, int first, int last); // 0x438f90
     void Begin(Game* game) { m_state = 1; m_game = game; }
     int m_state;                       // 0x04: 1 once Setup has run

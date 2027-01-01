@@ -1,6 +1,6 @@
 #ifndef RACE_SCENE_H
 #define RACE_SCENE_H
-// The Stage methods at 0x411170-0x411520 (src/stage.cpp) are declared in include/stage.h; this header includes their types.
+// Includes of the types that the Stage methods at 0x411170 to 0x411520 use.
 #include <vector>
 #include "stage_sign.h"
 #include "pace_note_queue.h"

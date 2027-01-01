@@ -57,11 +57,11 @@ ModelObject::ModelObject(const ModelObject* source)
     name = source->name;
 }
 
-// FUNCTION: RALLYTROPHY 0x4a6ac0
-// SYMBOL: ??0ModelObject@@QAE@PAV0@PBVSprite@@M@Z
 // Makes a glow object: a copy of the source's first mesh in which the chunk drawn with `material` is pushed out along
 // its normals.
 // The loop counter must stay a signed int for the match.
+// FUNCTION: RALLYTROPHY 0x4a6ac0
+// SYMBOL: ??0ModelObject@@QAE@PAV0@PBVSprite@@M@Z
 // History: analysis/history/model_triangle_cache.md
 ModelObject::ModelObject(ModelObject* source, const Sprite* material, float size)
 {
@@ -117,11 +117,11 @@ void ModelObject::UpdateBoundsFromMesh()
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x4a6e50
 // Slot 3 (SceneNode::UpdateBounds 0x4b2d50 is the plain node's): computes the bounds of the object and its children.
 // treeBounds starts as the own bounds and grows by the box of every child that is baked into world space (flag 4) and
 // has a valid box; the sphere around it has the box's center and half diagonal.
 // The copy of treeBounds without SetSphere and the componentwise last scaling must stay for the match.
+// FUNCTION: RALLYTROPHY 0x4a6e50
 // History: analysis/history/model_triangle_cache.md
 void ModelObject::UpdateBounds()  // 0xc
 {
@@ -157,9 +157,9 @@ void ModelObject::UpdateBounds()  // 0xc
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x4a70e0
 // Slot 4: hands the vertices of the own first mesh to the sphere's point list, and those of the children that have
 // children themselves (a child without children is left out, as in the original).
+// FUNCTION: RALLYTROPHY 0x4a70e0
 void ModelObject::AppendToSphere(SceneSphere* sphere)  // 0x10
 {
     for (SceneNode* child = firstChild; child; child = child->next) {
@@ -172,10 +172,10 @@ void ModelObject::AppendToSphere(SceneSphere* sphere)  // 0x10
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x4a7170
 // Slot 6: queues the chunks of the mesh whose radius band contains the camera distance, each with its depth along the
 // camera axis (DrawContext::DrawViews 0x4b8160 calls it with the global queue; Render 0x4a73d0 is the direct
 // counterpart).
+// FUNCTION: RALLYTROPHY 0x4a7170
 // fakematch: 2026-12-24: the second loop copies *it for the queue after the light store.
 void ModelObject::Draw(RenderDevice* device, Camera* camera, DrawQueue* queue)
 {
@@ -215,9 +215,9 @@ void ModelObject::Draw(RenderDevice* device, Camera* camera, DrawQueue* queue)
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x4a73d0
 // Draws the mesh whose radius band contains the camera distance (squared), through the device.
 // begin() must stay before end() and the lightState store before the transformOwner store for the match.
+// FUNCTION: RALLYTROPHY 0x4a73d0
 // History: analysis/history/model_triangle_cache.md
 void ModelObject::Render(RenderDevice* device, Camera* camera)
 {
@@ -267,8 +267,8 @@ void ModelObject::CopyModel(const ModelObject* source)
         RebuildTriangleCache();
 }
 
-// FUNCTION: RALLYTROPHY 0x4a75a0
 // Bakes the object's local transform into its meshes (or clears the baked flag).
+// FUNCTION: RALLYTROPHY 0x4a75a0
 // History: analysis/history/model_triangle_cache.md
 void ModelObject::SetBaked(int baked)
 {
@@ -318,8 +318,8 @@ void ModelObject::SetBaked(int baked)
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x4a7920
 // Returns 0 when any triangle repeats a vertex index or has a zero-length edge.
+// FUNCTION: RALLYTROPHY 0x4a7920
 // History: analysis/history/model_triangle_cache.md
 int ModelObject::CheckTriangles()
 {
@@ -356,9 +356,9 @@ int ModelObject::CheckTriangles()
     return ok;
 }
 
-// FUNCTION: RALLYTROPHY 0x4a7b80
 // Scales the vertex color of every chunk whose material does not glow (emissive red up to 0.5) by (r, g, b).
 // The channels must be read and stored in the order red, green, blue for the match.
+// FUNCTION: RALLYTROPHY 0x4a7b80
 // History: analysis/history/model_triangle_cache.md
 void ModelObject::TintVertices(const float* rgb)
 {

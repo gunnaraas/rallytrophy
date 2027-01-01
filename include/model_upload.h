@@ -3,7 +3,7 @@
 #include "rallytrophy.h"
 #include "model_cache.h"
 #include "reflection_updater.h"
-// Plugin buffer interface shared by vertex and index buffers.
+// Interface shared by vertex and index buffers.
 class ModelUploadBuffer {
 public:
     virtual void Slot0();

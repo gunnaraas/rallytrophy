@@ -1,4 +1,4 @@
-// Mesh container / deformation model (0x4b8b10-0x4b9b50). See analysis/range-4b7a40.md.
+// Mesh containers and the deformation of meshes.
 #ifndef MESH_MODEL_H
 #define MESH_MODEL_H
 #include <vector>

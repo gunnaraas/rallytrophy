@@ -1,4 +1,4 @@
-// Types for 0x41d7d0 (body-vs-body triangle collision). See analysis/range-409690.md.
+// Types for the triangle collision between car bodies (0x41d7d0).
 #ifndef TRIANGLE_PROJECTION_H
 #define TRIANGLE_PROJECTION_H
 #include "shared_tri_collector.h"

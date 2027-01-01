@@ -34,7 +34,7 @@ public:
     int tuneRow;                       // 0x28: selected tune row (0..4, indexes tune[])
     int repairRow;                     // 0x2c: selected repair row (0..6, indexes repair[])
     int player;                        // 0x30: player index (Run argument 2)
-    int tune[5];                       // 0x34: tyres, gearbox, suspension, brake balance, steering
+    int tune[5];                       // 0x34: tires, gearbox, suspension, brake balance, steering
     int tuneOrig[5];                   // 0x48
     int tuneTime[5];                   // 0x5c: repairtimes.ini TuneTime_*
     Sprite tuneSprite;                 // 0x70: tune.tga
@@ -50,7 +50,7 @@ public:
     Sprite repairSprite;               // 0x420
     Sprite startRace;                  // 0x4f4
     Sprite loadSprite;                 // 0x5c8
-    Sprite partSprites[8];             // 0x69c: tyres, body, gearbox, engine, driveshaft, brakes, suspension, steering
+    Sprite partSprites[8];             // 0x69c: tires, body, gearbox, engine, driveshaft, brakes, suspension, steering
     int rally;                         // 0xd3c
     int stage;                         // 0xd40
     int stageCount;                    // 0xd44

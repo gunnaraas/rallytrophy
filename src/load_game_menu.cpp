@@ -357,9 +357,9 @@ void LoadGameMenu::DrawSlotDetails(int k)
     text->Print(g_renderDevice, x, y, right.c_str(), 0, 1.0f, 1.0f);
 }
 
-// FUNCTION: RALLYTROPHY 0x4301b0
 // MenuScreen slot 3: the background video, the title and the list, then the selected slot's record. Like SlotMenu::Draw
 // without the name entry. Presents unless skipPresent is 1.
+// FUNCTION: RALLYTROPHY 0x4301b0
 void LoadGameMenu::Draw(int skipPresent)
 {
     Game* game = m_game;

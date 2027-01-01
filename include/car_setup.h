@@ -1,5 +1,4 @@
-/* Car setup (0x465e90-0x46669f, stub 0x466670). Map: analysis/range-4649f0.md section 3.
- * Include after race.h, rallytrophy.h and drivetrain.h (Drivetrain). */
+// Car setup. Include after race.h, rallytrophy.h and drivetrain.h.
 #ifndef CAR_SETUP_H
 #define CAR_SETUP_H
 
@@ -39,8 +38,8 @@ struct TyreF3 {
     float v[3];
 };
 
-// Tyre force constants of one surface (0x40 bytes). The 30 records at Car+0x1680 are the
-// Dyn<NN>... values of tire<set>dynamics.ini, each multiplied by the tyre set's scale record at
+// Tire force constants of one surface (0x40 bytes). The 30 records at Car+0x1680 are the
+// Dyn<NN>... values of tire<set>dynamics.ini, each multiplied by the tire set's scale record at
 // Car+0x1500+set*0x40 (same layout).
 struct TyreSurface {
     float rollingResistance;           // 0x00

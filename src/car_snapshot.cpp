@@ -1,5 +1,4 @@
-// CarSnapshot (0x46bb90-0x46c28f, stub 0x46c290): the setup, damage and dents of a car, to put them back later.
-// Map: analysis/range-46a8a0.md section 3.
+// CarSnapshot: the setup, damage and dents of a car, to put them back later.
 #include "car.h"
 #include "race.h"
 #include "car_snapshot.h"
@@ -66,8 +65,8 @@ void CarSnapshot::Clear()
     buffer[2] = 0;
 }
 
-// FUNCTION: RALLYTROPHY 0x46bc90
 // Stores the state of the car in snapshot `slot` and returns it. The rear lights (lightRear) are not stored.
+// FUNCTION: RALLYTROPHY 0x46bc90
 CarSnapshot* Car::SaveSnapshot(int slot)
 {
     CarSnapshot* s = &snapshot[slot];
@@ -128,8 +127,8 @@ CarSnapshot* Car::SaveSnapshot(int slot)
     return s;
 }
 
-// FUNCTION: RALLYTROPHY 0x46be50
 // Gives the car the setup, damage, broken lamps and windows and dents of snapshot `slot`.
+// FUNCTION: RALLYTROPHY 0x46be50
 void Car::RestoreSnapshot(int slot)
 {
     int i;
@@ -283,8 +282,6 @@ void Car::RestoreSnapshot(int slot)
     ApplyWheelDamage(2);
     ApplyWheelDamage(3);
 }
-
-// Module end: guard-bit initialiser of the STL header statics and its atexit registration.
 
 // FUNCTION: RALLYTROPHY 0x46c290
 // SYMBOL: _$E23

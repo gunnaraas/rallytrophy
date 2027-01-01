@@ -26,11 +26,10 @@ Camera::~Camera()
 // FUNCTION: RALLYTROPHY 0x4b78c0
 // SYMBOL: ??_GCamera@@UAEPAXI@Z
 
-// LEAD (2026-12-25, iteration 350): basis.Row(1) / Row(2) as Vec3 instead of this view: UpdateBasis is 12 of 223 bytes off.
-
+// Builds the basis for sprites that turn to the camera about the vertical: forward is minus the z row of world with y =
+// 0 (minus the y row when the camera looks straight up or down), up is (0, 1, 0), right = up x forward, not normalized.
 // FUNCTION: RALLYTROPHY 0x4b78f0
-// The basis for sprites that turn to the camera about the vertical: forward is minus the z row of world with y = 0 (minus the y row when the
-// camera looks straight up or down), up is (0, 1, 0), right = up x forward, not normalised.
+// History: analysis/history/view_object.md
 void Camera::UpdateBasis()
 {
     MatrixRow& forward = basis.forward;

@@ -1,5 +1,5 @@
-"""The cipher of relay.sav and the high-score file: XXTEA variant, class Cipher (Encrypt 0x4010f0, Decrypt 0x401180).
-Unlike the published XXTEA, a word is mixed with its left neighbour only."""
+"""The cipher of relay.sav and the high-score file: Block TEA, class Cipher (Encrypt 0x4010f0, Decrypt 0x401180).
+Unlike in XXTEA, its successor, a word is mixed with its left neighbor only."""
 import array
 
 DELTA, MASK = 0x9E3779B9, 0xFFFFFFFF

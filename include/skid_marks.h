@@ -1,12 +1,12 @@
-// SkidMarks: the tyre marks of one wheel (0x6558 bytes, vtable 0x4e2014). Each Car embeds four at +0x2748. The marks
+// SkidMarks: the tire marks of one wheel (0x6558 bytes, vtable 0x4e2014). Each Car embeds four at +0x2748. The marks
 // are a ring of 128 quads (64 at quality 1, 32 at 0). Include after rallytrophy.h, race.h and car_particles.h.
 #ifndef SKID_MARKS_H
 #define SKID_MARKS_H
 
-// One tyre-mark quad (0xc8 bytes). Its implicit constructor and destructor are at 0x474480 and 0x4744d0.
+// One tire-mark quad (0xc8 bytes). Its implicit constructor and destructor are at 0x474480 and 0x4744d0.
 struct SkidSegment {
-    Vec3 start;                        // 0x00: near edge centre
-    Vec3 end;                          // 0x0c: far edge centre (the wheel position)
+    Vec3 start;                        // 0x00: near edge center
+    Vec3 end;                          // 0x0c: far edge center (the wheel position)
     SceneVertex v[4];                 // 0x18: a+side, a-side, b-side, b+side
 };
 

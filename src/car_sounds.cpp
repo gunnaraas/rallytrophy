@@ -84,9 +84,9 @@ static inline void InitCrash(Car* car, int k, unsigned priority)
     car->CrashSound(k).priorityClass = priority;
 }
 
-// FUNCTION: RALLYTROPHY 0x4666a0
 // Reads Sounds.ini in the directory of the car and loads the engine, exhaust and crash samples.
 // The slot and crash sources must be set up through InitSlot and InitCrash with an int index for the match.
+// FUNCTION: RALLYTROPHY 0x4666a0
 // History: analysis/history/car_sounds.md
 void Car::InitSounds(const std::string& dir)
 {
@@ -190,9 +190,9 @@ void Car::ReleaseSounds()
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x4670c0
 // Adds the sound sources of the car to the sound system and starts the loops silent; surfaces and crashes only for a
 // local player.
+// FUNCTION: RALLYTROPHY 0x4670c0
 void Car::StartSounds()
 {
     int i;
@@ -332,9 +332,9 @@ void Car::StopSounds()
         } \
     }
 
-// FUNCTION: RALLYTROPHY 0x467440
 // Updates per frame (dt in ms) the speech and crash one-shots, the engine and exhaust layers and the surface loops.
 // The second read of viewOffset, SoundVelocity::LengthYZX and the names `engine` and `exhaust` must stay for the match.
+// FUNCTION: RALLYTROPHY 0x467440
 // History: analysis/history/car_sounds.md
 void Car::UpdateSounds(int dt)
 {
@@ -551,9 +551,9 @@ void Car::UpdateSounds(int dt)
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x468410
 // The volume factor 0..1 of an engine layer at engine speed x: 1 inside its range, falling to 0 over `fade` outside, on
 // the sides asked for.
+// FUNCTION: RALLYTROPHY 0x468410
 float SoundRangeFade(float x, const SoundRange* r, float fade, int lowSide, int highSide)
 {
     float result = 1.0f;
@@ -576,8 +576,8 @@ float SoundRangeFade(float x, const SoundRange* r, float fade, int lowSide, int 
     return result;
 }
 
-// FUNCTION: RALLYTROPHY 0x4684b0
 // Maps x from volRange to volMinMax, limited at both ends.
+// FUNCTION: RALLYTROPHY 0x4684b0
 float SoundVolumeCurve(float x, const SampleHolder* c)
 {
     if (x > c->volRange.x) {
@@ -590,9 +590,9 @@ float SoundVolumeCurve(float x, const SampleHolder* c)
     return c->volMinMax.x;
 }
 
-// FUNCTION: RALLYTROPHY 0x468500
 // Maps x from pitchRange to pitchMinMax, limited at both ends. The original subtracts volRange.x instead of
 // pitchRange.x in between.
+// FUNCTION: RALLYTROPHY 0x468500
 float SoundPitchCurve(float x, const SampleHolder* c)
 {
     if (x > c->pitchRange.x) {
@@ -605,10 +605,10 @@ float SoundPitchCurve(float x, const SampleHolder* c)
     return c->pitchMinMax.x;
 }
 
-// FUNCTION: RALLYTROPHY 0x468550
 // Pace notes: when the car passes a new one (within 10 m of it, and at most 0.5 m before or behind it along its
 // direction), queues its up to four speech samples. The picture of each goes to the queue on the screen when the sound
 // system reports the sample through `started`; samples 14 and 15 have no picture.
+// FUNCTION: RALLYTROPHY 0x468550
 void Car::UpdatePaceNotes()
 {
     int i;

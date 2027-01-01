@@ -1,13 +1,12 @@
 #pragma once
 // Tables of the pace-note editor that nothing in the program reads. Every unit that includes this header has its own copy
 // in the original: 0x4f52c8 (src/stage_sounds.cpp) and 0x500ea0 (src/unk_4a1700.cpp).
-// (static variables with an initialiser stay in the object file, used or not). The names are ours.
+// The names are ours.
 struct PaceNoteSample {
     const char* sample;    // the first word of the note
     const char* text;
     int sign;              // ? equal for the two directions; -1 without one
 };
-// LEAD (2026-12-25, iteration 355): the layout is that of the Vec2, but the table is constant data: a class with constructors cannot be initialised with braces.
 struct PaceNoteIcon {
     float x, y;            // pixels
 };

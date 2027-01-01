@@ -131,7 +131,7 @@ public:
     int splineParam;                   // 0xc4: UpdatePathTarget's t cut to an int: 0 except at the end of a piece
     Vec3 toRacingLine;                 // 0xc8
     Vec3 toPathPoint;                  // 0xd4
-    Vec3 forward;                      // 0xe0: normalised heading of the car (y = 0)
+    Vec3 forward;                      // 0xe0: normalized heading of the car (y = 0)
     float curve;                       // 0xec: AiSegment::curve of the current / predicted segment
     // Never written, not even by the constructor. UpdatePedals reads it: above 1 it adds unk98 to the brake, at 1 it
     // divides the throttle by unk98. unk98 is 0, so neither has an effect.
@@ -412,7 +412,7 @@ public:
             int unk17e4;               // 0x17e4
         };
         // The last MsgSetup with its two header bytes.
-        BYTE setupMessage[8];          // 0x17e0: [2..6] = tyres, gearing, suspension, balance, steering; [7] = repair
+        BYTE setupMessage[8];          // 0x17e0: [2..6] = tires, gearing, suspension, balance, steering; [7] = repair
     };
     BYTE setupReceived;                // 0x17e8
     BYTE unk17e9[3];

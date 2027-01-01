@@ -17,3 +17,9 @@ Moved from the source on 2026-12-25 (iteration 361); remaining replaced lines (h
 ```cpp
 static __forceinline int RoundF(float v)
 ```
+
+## Notes moved from the source (2027-01-01)
+
+### unit borders
+
+Float formatter (0x401000), its own TU: the ctype<wchar_t>::id initialiser pair 0x4010e0 ends it.

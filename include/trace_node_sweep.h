@@ -1,4 +1,4 @@
-// Swept-sphere trace of a scene node against its model triangles (0x4bb3a0).
+// Swept-sphere trace of a scene node against its model triangles.
 #pragma once
 #include <string>
 #include <vector>

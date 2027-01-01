@@ -1,4 +1,4 @@
-// CStr: a heap string held by one char* (0x4bc8b0..0x4bc930, src/cstr.cpp).
+// CStr: a heap string held by one char*.
 #ifndef CSTR_H
 #define CSTR_H
 class CStr {

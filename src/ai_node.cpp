@@ -1,4 +1,4 @@
-// AiNode constructor (module 0x4a14e0-0x4a152f): a 0x30-byte node of the AI racing line.
+// Constructor of AiNode, a 0x30-byte node of the AI racing line.
 #include "race.h"
 
 // FUNCTION: RALLYTROPHY 0x4a14e0

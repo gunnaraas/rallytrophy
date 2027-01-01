@@ -1,5 +1,5 @@
-// The colours of the menu and standings texts (src/menu_screen.cpp). Static members of one class: their guard bits share
-// two bytes (0x508be4), and every unit that includes this header counts ten more generated `_$E` / `_$S` names.
+// The colors of the menu and standings texts: static members of one class, defined in src/menu_screen.cpp.
+// History: analysis/history/headers.md
 #ifndef TEXT_COLORS_H
 #define TEXT_COLORS_H
 

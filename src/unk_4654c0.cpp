@@ -1,6 +1,4 @@
-// Module 0x4654c0-0x4654ef: a source file whose only code is the compiler-generated static
-// initialiser pair of the STL headers it includes (it sits between the ViewFrustum implicit members of
-// the mirror module and the replay glue module).
+// A unit whose only code is the static initializer of the STL headers that it includes.
 #include "rallytrophy.h"
 
 // FUNCTION: RALLYTROPHY 0x4654c0

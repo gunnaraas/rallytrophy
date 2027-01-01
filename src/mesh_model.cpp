@@ -29,11 +29,11 @@ MeshModel::MeshModel()
     triangles = 0;
 }
 
-// FUNCTION: RALLYTROPHY 0x4b8680
-// SYMBOL: ??4MeshModel@@QAEXABU0@@Z
 // Deep copy of the meshes and triangles. As in the original the deformation sets are copied but never stored in
 // `deform`: they leak, and the copy has no deformation. Without triangles and points `vertices` and `triangles` stay
 // the freed pointers.
+// FUNCTION: RALLYTROPHY 0x4b8680
+// SYMBOL: ??4MeshModel@@QAEXABU0@@Z
 // History: analysis/history/unk_4b83a0.md
 void MeshModel::operator=(const MeshModel& o)
 {
@@ -89,9 +89,9 @@ MeshModel::~MeshModel()
     delete triangles;
 }
 
-// FUNCTION: RALLYTROPHY 0x4b8b10
 // Axis-aligned bounds (bounds.min, bounds.max) of all chunk vertices.
 // The `minP` and `maxP` locals with whole-point stores must stay for the match.
+// FUNCTION: RALLYTROPHY 0x4b8b10
 // History: analysis/history/mesh_model.md
 void MeshModel::ComputeBounds()
 {
@@ -119,9 +119,9 @@ void MeshModel::ComputeBounds()
     bounds.max = maxP;
 }
 
-// FUNCTION: RALLYTROPHY 0x4b8c30
 // Axis-aligned bounds, radius around the origin and the bounding sphere of all chunk vertices.
 // The control word must stay an unsigned short (return, local and parameter) for the match.
+// FUNCTION: RALLYTROPHY 0x4b8c30
 // History: analysis/history/mesh_model.md
 void MeshModel::ComputeBoundsAndSphere()
 {
@@ -221,8 +221,8 @@ void MeshModel::Transform(const SceneTransform& m)
     for (int k = 0; k < vertexCount; k++, p++) X87XformInPlace(&p->x, m.m);
 }
 
-// FUNCTION: RALLYTROPHY 0x4b90b0
 // As Transform for the normals, the translation row included: the caller passes a matrix without one.
+// FUNCTION: RALLYTROPHY 0x4b90b0
 void MeshModel::TransformNormals(const SceneTransform& m)
 {
     for (unsigned i = 0; i < chunks.size(); i++) {
@@ -239,8 +239,8 @@ void MeshModel::TransformNormals(const SceneTransform& m)
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x4b9170
 // Points every deform vertex at its vertex in the chunk of the same index.
+// FUNCTION: RALLYTROPHY 0x4b9170
 void MeshModel::LinkDeformVertices()
 {
     for (unsigned i = 0; i < deform.size(); i++) {
@@ -251,11 +251,11 @@ void MeshModel::LinkDeformVertices()
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x4b91c0
 // Makes `other` (the damaged model, with the same chunks and vertex counts) the target of the deformation: every vertex
 // gets a DeformVertex with both positions and normals and weight 0. In the flags of the deformation 1 means up to date
 // and 0 means "to be computed by Refresh". `d` must be read before `sa` and `sb`, and the loop counter incremented
 // last, for the match.
+// FUNCTION: RALLYTROPHY 0x4b91c0
 // History: analysis/history/mesh_model.md
 void MeshModel::SetDeformSource(MeshModel* other)
 {
@@ -288,8 +288,8 @@ void MeshModel::SetDeformSource(MeshModel* other)
     dirtyCount = 0;
 }
 
-// FUNCTION: RALLYTROPHY 0x4b9530
 // Restores every deform vertex to its undamaged position and normal and clears the weights.
+// FUNCTION: RALLYTROPHY 0x4b9530
 void MeshModel::Repair()
 {
     for (unsigned i = 0; i < deform.size(); i++) {
@@ -304,10 +304,10 @@ void MeshModel::Repair()
     dirtyCount = 0;
 }
 
-// FUNCTION: RALLYTROPHY 0x4b95b0
 // Moves the vertices whose weight changed: position and normal are mixed from the undamaged and the damaged ones by the
 // weight, and the normal gets length 1 again with the table of reciprocal square roots. The Vec3 operators with `normal
 // *= inv` and the separate reads of deform[i] must stay for the match.
+// FUNCTION: RALLYTROPHY 0x4b95b0
 // History: analysis/history/mesh_model.md
 void MeshModel::Refresh()
 {
@@ -339,8 +339,8 @@ void MeshModel::Refresh()
     dirtyCount = 0;
 }
 
-// FUNCTION: RALLYTROPHY 0x4b9790
 // The weight of the deform vertex nearest to p (undamaged position), or 0 if none lies within 1000.
+// FUNCTION: RALLYTROPHY 0x4b9790
 float* MeshModel::Find(const Vec3& p)
 {
     float* best = 0;
@@ -357,11 +357,11 @@ float* MeshModel::Find(const Vec3& p)
     return best;
 }
 
-// FUNCTION: RALLYTROPHY 0x4b9830
 // Adds to the deform weights of all vertices within `outer` of p (up to 1): `strength` times a smoothstep that falls to
 // 0 at `outer`. Inside `inner` the full strength was meant, but the test compares the bit pattern of the squared
 // distance with innerSq as a number, so it is true for practically every distance above 0 and the smoothstep is used
 // there too, with t above 1.
+// FUNCTION: RALLYTROPHY 0x4b9830
 void MeshModel::Push(const Vec3& p, float strength, float inner, float outer)
 {
     if (outer > 0.0001f) {
@@ -400,8 +400,8 @@ void MeshModel::Push(const Vec3& p, float strength, float inner, float outer)
         }
     }
 }
-// FUNCTION: RALLYTROPHY 0x4b99c0
 // Copies the weight of every deform vertex into a new array (see Load).
+// FUNCTION: RALLYTROPHY 0x4b99c0
 void MeshModel::Save(float** out, int* count)
 {
     int total = 0;
@@ -421,8 +421,8 @@ void MeshModel::Save(float** out, int* count)
     *count = total;
 }
 
-// FUNCTION: RALLYTROPHY 0x4b9a60
 // Sets the weights that Save stored, if their number fits, and deforms the model.
+// FUNCTION: RALLYTROPHY 0x4b9a60
 void MeshModel::Load(const float* src, int count)
 {
     int total = 0;

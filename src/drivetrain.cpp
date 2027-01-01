@@ -191,8 +191,8 @@ void Drivetrain::Reset()
     shiftState = 0;
 }
 
-// FUNCTION: RALLYTROPHY 0x46ae30
 // Engine at idle speed, neutral, no gear change under way.
+// FUNCTION: RALLYTROPHY 0x46ae30
 void Drivetrain::ResetState()
 {
     engineSpeed = idleRpm;
@@ -205,10 +205,10 @@ void Drivetrain::ResetState()
     shiftState = 0;
 }
 
-// FUNCTION: RALLYTROPHY 0x46ae70
 // The torque of the engine at full throttle: linear in the first and last interval of the curve, a spline between,
 // times torqueMax; engine damage takes up to 20 %. `x` must be declared before `u` is built with the three-float
 // constructor of Vec3Slot, for the match.
+// FUNCTION: RALLYTROPHY 0x46ae70
 // History: analysis/history/drivetrain.md
 float Drivetrain::TorqueAtRpm(float rpm)
 {
@@ -417,9 +417,9 @@ void Drivetrain::ComputeEngineTorque()
     inertiaAtWheels = a + b;
 }
 
-// FUNCTION: RALLYTROPHY 0x46b4b0
 // Splits the drive between the wheels of the driven axles by their spin speeds: the faster wheel of an axle gets more.
 // driveType: 3 = all wheels, 2 = wheels 0 and 1, else wheels 2 and 3. The shares add up to 2.
+// FUNCTION: RALLYTROPHY 0x46b4b0
 void Drivetrain::DistributeDifferential(int driveType)
 {
     if (driveType == 3) {
@@ -452,9 +452,9 @@ void Drivetrain::DistributeDifferential(int driveType)
     q->driveShare = inv * b * 2;
 }
 
-// FUNCTION: RALLYTROPHY 0x46b5b0
 // Advances the shift state machine, integrates the engine against the driven wheels and limits
 // their spin to what the differential allows.
+// FUNCTION: RALLYTROPHY 0x46b5b0
 void Drivetrain::Update(int driveType, float dt)
 {
     if (shiftState != 0) {
@@ -568,10 +568,10 @@ void Drivetrain::Update(int driveType, float dt)
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x46b940
 // The pull of the clutch is a share per step, independent of dt.
 // Moves the engine speed toward the speed the wheels impose through the clutch; returns the wheel speed the engine
 // speed corresponds to.
+// FUNCTION: RALLYTROPHY 0x46b940
 // History: analysis/history/drivetrain.md
 float Drivetrain::IntegrateEngineSpeed(float dt, float wheelSpeed)
 {

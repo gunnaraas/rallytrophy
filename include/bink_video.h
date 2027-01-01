@@ -30,7 +30,7 @@ public:
     ~BinkVideo();                                                 // 0x40a060
     void Render(RenderDevice* device);                            // 0x40a0f0
     int Update();                                                 // 0x40a4a0: -1 done, 1 new frame
-    void EmptyStub();                                             // 0x48e660 (empty, folded): called after creation and per frame
+    void EmptyStub();                                             // 0x48e660 (empty): after creation, 320-wide frames
     void FillVideoTextures();                                     // 0x40a560: copies the decoded 512x384 frame into the four textures
 
 private:

@@ -166,9 +166,9 @@ inline void HighScoreMenu::LimitRallyStage()
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x42c8e0
 // Runs the menu loop. Rows: 0 mode, 1 rally, 2 stage, 3 car filter, 4 "Back". It ends with Escape, "Back" or a quit
 // request and then returns -1.
+// FUNCTION: RALLYTROPHY 0x42c8e0
 // History: analysis/history/high_score_menu.md
 int HighScoreMenu::Frame()
 {

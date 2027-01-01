@@ -61,8 +61,8 @@ void StageSign::Reset()
     time = 0;
 }
 
-// FUNCTION: RALLYTROPHY 0x40a830
 // Stage::SetRace 0x4112a0 passes its race and itself.
+// FUNCTION: RALLYTROPHY 0x40a830
 void StageSign::SetRace(RaceMode* race, Stage* stage)
 {
     this->race = race;
@@ -71,10 +71,10 @@ void StageSign::SetRace(RaceMode* race, Stage* stage)
 
 inline Player* PlayerAt(RaceMode* mode, int i) { return mode->m_players[i]; }
 
-// FUNCTION: RALLYTROPHY 0x40a850
 // Runs one physics step of a sign; dt is in milliseconds. A contact with a car wakes it. An awake sign moves under
 // gravity and air drag against the track triangles, and goes to sleep when it is slow or after 30 seconds.
 // The spellings of `s`, `distSq`, `b` and the final tests, and the `CountHit` call, must stay for the match.
+// FUNCTION: RALLYTROPHY 0x40a850
 // History: analysis/history/stage_sign.md
 void StageSign::Step(int dt)
 {

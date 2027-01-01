@@ -249,7 +249,7 @@ unsigned int SceneNode::LightMask()
             Light* s = (Light*)*it;
             if (!(s->lightMask & lightMask))
                 continue;
-            Vec3 d;          // fakematch: declared above so `goto hit` skips no initialiser
+            Vec3 d;          // fakematch: declared above so `goto hit` skips no initializer
             float distSq, reach;
             int k = s->kind - 1;   // fakematch: kind 1 -> hit, kind 2 -> case 1 below (gives dec/je/dec/jne)
             if (k == 0) goto hit;

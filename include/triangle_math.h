@@ -1,4 +1,4 @@
-// Point, segment and triangle helpers (0x4b3470..0x4b44a0, src/triangle_math.cpp).
+// Point, segment and triangle helpers (src/triangle_math.cpp).
 #ifndef TRIANGLE_MATH_H
 #define TRIANGLE_MATH_H
 #include "vec3.h"

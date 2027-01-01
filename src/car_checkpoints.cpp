@@ -149,7 +149,7 @@ void Car::UpdateSplits(int ms)
     }
 }
 
-// Turns off the effects, tyre marks and contacts of the car and ends its tyre marks.
+// Turns off the effects, tire marks and contacts of the car and ends its tire marks.
 // FUNCTION: RALLYTROPHY 0x468bd0
 void Car::SuspendEffects()
 {

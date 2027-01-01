@@ -1,6 +1,4 @@
-// Particle pool ParticlePool (0x478870-0x478bdf): the global free list
-// (g_particlePool) of 4096-particle blocks the effect emitters draw from.
-// Map: analysis/range-478870.md.
+// ParticlePool: the global free list (g_particlePool) of 4096-particle blocks that the effect emitters draw from.
 #include "race.h"
 #include "car_particles.h"
 

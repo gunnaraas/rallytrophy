@@ -1,10 +1,10 @@
-// The texture cache, TextureCacheState (0x4aee00 on); one original TU.
+// The texture cache, TextureCacheState.
 #include "texture_cache_includes.h"
 #include <string.h>
 
 typedef List<Texture*> TextureList;
 
-// 0x4aed60 is marked in src/model_cache.cpp, whose object emits the instance (include/list.h).
+// The list code at 0x4aed60 is marked in src/model_cache.cpp.
 
 // FUNCTION: RALLYTROPHY 0x4aee00
 TextureCacheState::TextureCacheState()
@@ -56,8 +56,9 @@ Texture* TextureCacheState::Load(const char* name, int loadFlags)
     return texture;
 }
 
+// Like Load, but sets mipMode 2, ignores the detail level and alpha settings, and adds no reference to a cached
+// texture.
 // FUNCTION: RALLYTROPHY 0x4af030
-// As Load, but with mipMode 2, without the flags of the detail level, and a texture found in the cache gets no further reference.
 Texture* TextureCacheState::LoadSpecial(const char* name, int loadFlags)
 {
     TextureList::Node* node = Find(name);
@@ -101,8 +102,8 @@ int TextureCacheState::Count()
     return textures.m_count;
 }
 
+// Uploads the next texture that is not on the device yet. Returns how many textures it looked at (for the loading bar).
 // FUNCTION: RALLYTROPHY 0x4af1c0
-// Uploads the next texture that is not on the device yet; returns how many textures it looked at (for the loading bar).
 int TextureCacheState::Step(RenderDevice* device)
 {
     TextureList::Node* node = textures.m_head;

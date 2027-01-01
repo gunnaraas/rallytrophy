@@ -86,7 +86,7 @@ struct SoundSource {
     int loopEnd;      // 0x10
     int volume;       // 0x14: 0..127
     int rate;         // 0x18: 0 = the sample's rate
-    int pan;          // 0x1c: 0..127, 64 = centre
+    int pan;          // 0x1c: 0..127, 64 = center
     float volumeScale; // 0x20: volume / 127; below full volume the min distance inside nearDistance is the listener distance * volumeScale
     float minDistance; // 0x24: current Miles min distance
     float maxDistance; // 0x28: current Miles max distance

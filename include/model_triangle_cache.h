@@ -1,5 +1,4 @@
-// Model-part object (vtable 0x4e2930, 0x12c bytes) and the mesh list it owns at +0x124.
-// Behaviour notes: analysis/mesh-triangle-cache.md.
+// The mesh list of a model-part object (vtable 0x4e2930, 0x12c bytes, mesh list at +0x124) and the triangle cache.
 #ifndef MODEL_TRIANGLE_CACHE_H
 #define MODEL_TRIANGLE_CACHE_H
 
@@ -10,7 +9,7 @@
 #include "scene_object.h"
 #include "mesh_model.h"
 
-// Float to int with the x87 default rounding (inline assembler, as in the original).
+// Converts to int with the x87 default rounding (inline assembler, as in the original).
 #include "float_to_int.h"
 
 // A mesh in a MeshList: the 0x64-byte mesh container plus the list link (0x70 bytes).
@@ -21,14 +20,13 @@ struct MeshNode : public MeshModel {
     MeshNode* next;                    // 0x6c
 };
 
-// MeshList (sorted list of MeshNodes): include/mesh_list.h.
+// MeshList is in include/mesh_list.h.
 
-// Per-triangle plane/circumcircle records built from a mesh (see src/mesh_triangle_cache.cpp).
-// ParallelShadow::ProjectMeshes (src/parallel_shadow.cpp) reads the records.
+// Plane and circumcircle record of a triangle of a mesh. ParallelShadow::ProjectMeshes reads the records.
 struct TriangleRecord {
     Vec3 normal;                       // 0x00: unit face normal
     float offset;                      // 0x0c: plane offset
-    SceneSphere circle;                // 0x10: centre and radius of the circumcircle (SceneSphere::SetTriple)
+    SceneSphere circle;                // 0x10: center and radius of the circumcircle (SceneSphere::SetTriple)
     TriangleRecord() {}
     ~TriangleRecord() {}
 };
