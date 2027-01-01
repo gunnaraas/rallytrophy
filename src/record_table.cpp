@@ -1,5 +1,5 @@
-// Highscore tables (0x48fe20-0x49094f): class RecordTable, embedded in the game object at +0x5c30.
-// Records are ScoreRecord (0x60 bytes); a list holds the ten best of one car (0 all cars, 1..22 the car model).
+// The highscore tables (RecordTable, embedded in the Game object at +0x5c30). A record is a ScoreRecord of 0x60 bytes;
+// a list holds the ten best of one car (0 all cars, 1..22 the car model).
 #include "race.h"
 #include "rallytrophy.h"
 #include <string.h>
@@ -17,7 +17,7 @@ int g_nationalityRemap[32] = {   // 0x4ff354: nationality remap for the older fi
 };
 DWORD g_recordCipherKey[4] = {0x87fa658f, 0xae89b2c4, 0x7ab568e1, 0x1871a5a};           // cipher key [0x4ff3d4]
 
-// The file cipher (XXTEA over dwords); an empty class in the original (this is unused).
+// The file cipher (XXTEA over dwords), an empty class: `this` is unused.
 #include "file_cipher.h"
 
 // FUNCTION: RALLYTROPHY 0x48fe20
@@ -94,12 +94,12 @@ RecordEntry* RecordTable::GetRecord(int a, int b, int c, int d)
     return (RecordEntry*)(records + (((group + b) * 23 + d) * 10 + c) * 0x60);
 }
 
-// The record at (list, car, rank), written out at every use as the inlined accessor 0x490010 leaves it.
+// The record at (list, car, rank), as the accessor 0x490010 computes it.
 #define RT_REC(list, car, i) ((ScoreRecord*)records + (((list) * 23 + (car)) * 10 + (i)))
 
 // FUNCTION: RALLYTROPHY 0x490050
-// Inserts by finish time (splits[9]) into the list of all cars and the list of the car. Returns 1 for a new best of all cars.
-// Every record access is the plain indexed expression RT_REC (no first/p/key locals); VC6 does its own CSE.
+// Inserts by finish time (splits[9]) into the list of all cars and the list of the car. Returns 1 for a new best of all
+// cars. Every record access must be the plain `RT_REC` expression for the match.
 // History: analysis/history/record_table.md
 int RecordTable::InsertStageRecord(ScoreRecord* record, int a, int b)
 {
@@ -128,8 +128,8 @@ int RecordTable::InsertStageRecord(ScoreRecord* record, int a, int b)
 }
 
 // FUNCTION: RALLYTROPHY 0x4901b0
-// Inserts by lap time (`time`).
-// Every record access is the plain indexed expression RT_REC (no first/p/key locals); VC6 does its own CSE.
+// Inserts by lap time (`time`), like InsertStageRecord.
+// Every record access must be the plain `RT_REC` expression for the match.
 // History: analysis/history/record_table.md
 int RecordTable::InsertLapRecord(ScoreRecord* record, int a, int b)
 {
@@ -159,7 +159,7 @@ int RecordTable::InsertLapRecord(ScoreRecord* record, int a, int b)
 
 // FUNCTION: RALLYTROPHY 0x490310
 // Inserts a rally total by `time`; b is the difficulty (0..2). The lists stand in front of those of the stages.
-// Every record access is the plain indexed expression RT_REC (no first/p/key locals); VC6 does its own CSE.
+// Every record access must be the plain `RT_REC` expression for the match.
 // History: analysis/history/record_table.md
 int RecordTable::InsertRallyRecord(ScoreRecord* record, int a, int b)
 {
@@ -188,10 +188,9 @@ int RecordTable::InsertRallyRecord(ScoreRecord* record, int a, int b)
 
 
 // The record of the oldest file version (0x68 bytes).
-// 0x20 is the nationality in the old numbering (g_nationalityRemap).
 struct OldScoreRecord {
     char name[0x1e];                   // 0x00
-    int nationality;                   // 0x20: index into g_nationalityRemap
+    int nationality;                   // 0x20: nationality in the old numbering, an index into g_nationalityRemap
     char carModel;                     // 0x24: car model
     char pad25[3];
     SYSTEMTIME date;                   // 0x28
@@ -203,8 +202,7 @@ struct OldScoreRecord {
 // FUNCTION: RALLYTROPHY 0x490470
 // Loads the highscore file: the current format is the whole table, enciphered; the older formats are converted.
 // A file of version 20020111 is not read: the defaults stay.
-// RT_REC(base + h, k, e) is written out at each use (no cached locals); the rank is read into an int first:
-// `int n = counts[c]; *RT_REC(.., c + 1, n) = record; counts[c]++;` (picks esi for the slot reload).
+// `counts[c]` must be read into `n` before the record is written, for the match.
 // History: analysis/history/record_table.md
 void RecordTable::LoadRecords(const char* file)
 {
@@ -290,9 +288,6 @@ void RecordTable::Save(const char* file)
         dirty = 0;
     }
 }
-
-// Module end: the guard-bit initialiser of the STL header statics and its
-// atexit registration, which VC6 emits for every file including <string>/<vector>.
 
 // FUNCTION: RALLYTROPHY 0x490920
 // SYMBOL: _$E23

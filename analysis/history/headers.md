@@ -437,3 +437,66 @@ unwind states (0x4e7840) number them 0x00..0x18 (HudPoint scale and the rects ve
 unwind entry).
 Include after race.h, net_session.h, rallytrophy.h, menu_screen.h, service_menu.h, race_options_menu.h, network_options_menu.h,
 menu_manager.h, lobby_screen.h, player_name_menu.h, slot_menu.h, replay_menu.h, track_select_menu.h and car.h. */
+
+### BoundsNode
+
+BoundsNode has no tag base: the original's unwind state 0 destroys the object at this+0 and state 1 the one at this+0xc,
+i.e. the box corners min / max (empty destructor).
+
+### TriCollector::hits
+
+hits is a plain std::vector<Tri*>: the original's calls to the shared erase 0x484380 and fill insert come out of clear() in Reset()
+and push_back() in Gather by the inline budget.
+
+### TriCollector, the corners mn and mx
+
+Vec3: PlaceAt and CollectNearbyGeometry are exact with it.
+
+### TriCollector, the setters
+
+The setters of a query, used by every function that fills one (UpdatePose, PlaceAt,
+CollectNearbyGeometry, UpdateAnimal, StageSign::Step): the stores go through `this`, which gives the alias edges that place the `limit = 0x11` store as in the original.
+Room for n triangles (the Car constructor); one inline level down, reserve stays a call (0x4bcf30) as in the original.
+
+### TriCollector::Reserve, 0x4bcf30
+
+Room for n triangles (the Car constructor); one inline level down, reserve stays a call (0x4bcf30) as in the original.
+
+### TriCollector::Reset
+
+Empties the query for the usual surface limit. The setter is a second inline site, which leaves clear() half of the
+caller's share: too little for erase, which the original calls (0x484380) in Car::PlaceAt and ViewManager::UpdatePose.
+
+### TriCollector::SetBox
+
+Number by number (whole vectors make RainEffect::Update 3330 of 3324 bytes).
+
+### UIRect, the corners
+
+Two corners and inline getters: the inline budget they take in the menus' Frame functions is the original's.
+
+### MenuLabel::SetText
+
+Name ours; inferred from HighScoreMenu::Setup, whose five label rows need one inline call each.
+
+### NetSession accessors
+
+Inferred from LobbyScreen::Draw, which reads the settings through accessors (names ours).
+
+### StageScene
+
+StageScene is the object at Stage + 0x1a0 (0x19c bytes). Its inlined destructor ends Stage::~Stage (states 42-52):
+the unwind map destroys empty-destructor members at 0x08, 0x0c, 0x18, 0x24, 0x30, 0x3c, 0x48, 0x50, 0x58, 0x68
+and the std::string at 0x7c.
+
+### Particle
+
+Particle() {}                      // empty ctor/dtor: arrays go through the EH vector iterators (0x490ad0/0x402c90)
+
+### Effect::SetTexture
+
+fakematch: 2026-12-25 (iteration 363): the setter is ours and serves Car::AttachStage only; with `dust.texture = ...` and so on 26 bytes of it differ.
+
+### CarParticles::color
+
+Color color;                       // 0x12c: particle ARGB (empty dtor: gives the ctor a second EH state)

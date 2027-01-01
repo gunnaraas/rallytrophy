@@ -1,14 +1,12 @@
-// Effect base class and the shared sprite tables (0x478be0-0x47916f).
-// Map: analysis/range-478870.md.
+// The Effect base class of the particle effects and the sprite tables they share.
 #include "race.h"
 #include "rallytrophy.h"
 #include "car_particles.h"
 #include "effect_tables.h"
 #include <math.h>
 
-// Shared lookup tables, filled by Effect::InitTables on first use. The
-// elements have an empty ctor/dtor, so each array gets a static initialiser.
-// Defined without initialiser in the original's order: with a precompiled header the compiler lays them out from the last to the first.
+// Lookup tables that Effect::InitTables fills on first use.
+// The definitions without initializer must stay in this order for the match.
 static int s_tablesReady; // 0x563ec0
 Vec2 EffectTables::sinCos[1024];
 Vec2 EffectTables::uv8x8[64];
@@ -46,7 +44,7 @@ void Effect::InitTables()
     int k, i, j;
     for (k = 0; k < 1024; k++) {
         Vec2* e = &EffectTables::sinCos[k];
-        // The angle in two steps reads the shared literals 0x4e1358 and 0x4e1ec8.
+        // The angle must be computed in two steps for the match.
         float turn = k * 6.2831855f;
         float a = turn / 1024.0f;
         e->x = (float)cos(a);
@@ -96,8 +94,7 @@ void Effect::Clear()
     }
 }
 
-// Static initialisers of the six tables: wrapper, EH vector constructor
-// iterator, atexit registration and the guarded destructor.
+// Static initializers of the six tables: wrapper, EH vector constructor iterator, registration at exit, destructor.
 
 // FUNCTION: RALLYTROPHY 0x478be0
 // SYMBOL: _$E28
@@ -170,8 +167,6 @@ void Effect::Clear()
 
 // FUNCTION: RALLYTROPHY 0x478e50
 // SYMBOL: _$E51
-
-// Module end: the STL header statics guard and its atexit registration.
 
 // FUNCTION: RALLYTROPHY 0x479140
 // SYMBOL: _$E60

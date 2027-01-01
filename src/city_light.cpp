@@ -1,5 +1,4 @@
-// CityLight (0x46eec0-0x46fa7f): street-lamp glow and lens flare sprites of the city stages.
-// Map: analysis/range-46d830.md section 6.
+// The glow and lens flare sprites of the street lamps on city stages (CityLight).
 #include "race.h"
 #include "rallytrophy.h"
 #include "car_particles.h"
@@ -12,8 +11,8 @@
 #include "float_to_int.h"
 #include "texture_cache.h"
 
-// fakematch: the volatile stores keep the three translation stores the original overwrites (16 sequential
-// load/store pairs, then position x/y on top); a plain copy lets VC6 drop them.
+// fakematch: the volatile stores keep the three translation stores that the original overwrites; a plain copy drops
+// them.
 struct ParentMatrix : public SceneTransform {
     ParentMatrix(SceneNode* c) {
         m[0] = c->local.m[0];
@@ -37,12 +36,8 @@ struct ParentMatrix : public SceneTransform {
     }
 };
 
-// 2026-12-19 (iteration 276): fakematch: the CityLight's store groups as inline helpers (the inline-helper lever), as the
-// exact constructor had them through the Point3 / CullSphere members of the old view. Measured
-// on SceneNode: plain stores, Vec3::operator=, SceneBounds::SetOriginSphere (an out-of-line Vec3 assignment here) or a helper
-// on the SceneBounds alone move the y store of the position copy or the first flags store (2-38 B); the culling helper needs
-// the centre as its own reference (the old CullSphere sub-object began at the centre, 0xb8). The world position is read through
-// Row(3) and cleared through the row's own Clear().
+// fakematch: 2026-12-19: CityLight's store groups are inline helpers; with plain stores or Vec3::operator= instead,
+// 2 to 38 bytes differ.
 inline void SetCullSphere(SceneBounds& b, Vec3& centre, float r)
 {
     b.flags &= ~2;
@@ -54,10 +49,9 @@ inline void SetCullSphere(SceneBounds& b, Vec3& centre, float r)
 }
 inline void EnableCull(SceneBounds& b) { b.flags |= 1; }
 
+// Makes a lamp at the place of the node `source` and loads the flare textures into the sprites that have none.
 // FUNCTION: RALLYTROPHY 0x46eec0
 // History: analysis/history/city_light.md
-// Every store group is an inline helper above (SetCullSphere(bounds, centre), EnableCull: tagged there); the
-// name copy is a plain std::string assignment. Exact, EH unchanged.
 CityLight::CityLight(SceneNode* source, TextureCacheState* loader, Sprite* glowSprite, Sprite* flareSprite)
 {
     lightMask = 0;
@@ -110,9 +104,8 @@ CityLight::~CityLight()
 {
 }
 
-// Rotated texture coordinates of the flare quad: the unit square turned by (c, s) about its centre.
-// ms by const reference: both calls pass the same caller variable, so `0.5f - ms` is one expression (one CSE temp, one
-// slot: the original's [ebp-0x38] in both calls).
+// Sets the texture coordinates of the flare quad: the unit square turned by (c, s) about its center; ms is -s.
+// Both calls must pass `ms` as one variable by reference, for the match.
 inline void FlareUV(SceneVertex* v, float c, const float& s, const float& ms)
 {
     v[0].u = 0.5f - c - s;
@@ -125,13 +118,11 @@ inline void FlareUV(SceneVertex* v, float c, const float& s, const float& ms)
     v[3].v = 0.5f - ms + c;
 }
 
+// Draws the glow, which always faces the camera, and from the front side two flares turned against each other by an
+// angle that depends on the direction to the lamp; their brightness is cos ^ exponent * scale + bias.
+// `R` and `U` must be scaled with `*=` for the match.
 // FUNCTION: RALLYTROPHY 0x46f360
-// Exact: R and U are scaled with Vec3::operator*= (`x *= (k = size)` leaves an x87 copy in the scheduling window), and the
-// operand ties follow whole-vector and uniform spellings: `quad[i].position = c` in the init loop as in the corner loop,
-// FlareUV's last corner written `0.5f - c + s` as the others, `Forward().Dot(-d)` as CarLight::Render.
 // History: analysis/history/city_light.md
-// Draws the glow, always facing the camera, and from the front side two flares turned against each other by an angle that depends on the
-// direction to the lamp; their brightness is cos ^ exponent * scale + bias.
 void CityLight::Render(RenderDevice* device, Camera* camera)
 {
     Vec3 d;
@@ -207,7 +198,6 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
     float rightAngle = d.Dot(camera->Right()) * 0.7f;
     float upAngle = d.Dot(camera->Up()) * 0.7f;
     float ang = (rightAngle + upAngle) * 3.1415927f;
-    // cos in the spelling of sin below.
     float cs = (float)cos(ang) * 0.5f;
     float sn = (float)sin(ang) * 0.5f;
     float nsn = -sn;
@@ -219,7 +209,6 @@ void CityLight::Render(RenderDevice* device, Camera* camera)
     device->DrawQuad(quad, flare, depth);
 }
 
-// Module end: the STL header statics guard and its atexit registration (the stub of this file).
 
 // FUNCTION: RALLYTROPHY 0x46fa50
 // SYMBOL: _$E23

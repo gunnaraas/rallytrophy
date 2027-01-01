@@ -1,22 +1,18 @@
-/* Game controller input ControllerInput (0x495640-0x4982bf): DirectInput 8 action
- * mapping for joysticks/wheels, per-player device lists and force-feedback
- * effects. Settings come from data/settings/input.ini. Only
- * src/controller_input.cpp includes this, before rallytrophy.h; other files use the
- * opaque declaration in rallytrophy.h. */
+// ControllerInput, the game controller input: DirectInput 8 action mapping for joysticks and wheels, device lists per
+// player and force-feedback effects. Settings come from data/settings/input.ini. Include before rallytrophy.h, which
+// holds only an opaque declaration.
 #ifndef CONTROLLER_INPUT_H
 #define CONTROLLER_INPUT_H
 
 #include <windows.h>
 #include <vector>
 
-/* DirectInput 8 interfaces are declared in dinput8.h, which only the input
- * module includes: declaring them here (virtual methods) changes the setup
- * dialog's code generation in winmain.cpp. */
+// These interfaces must stay forward declarations: including dinput8.h here changes the code of winmain.cpp.
 struct IDirectInputEffect;
 struct IDirectInputDevice8A;
 struct IDirectInput8A;
 
-/* Statically linked import stub at 0x4a4b06. */
+// Statically linked import stub at 0x4a4b06.
 extern "C" HRESULT __stdcall DirectInput8Create(HINSTANCE instance, DWORD version, const IID& iid, void** out,
                                                 void* outer);
 
@@ -55,7 +51,7 @@ struct AxisRange {
     float scale; // 0x4
 };
 
-// Static axis calibration table entry (the globals have an empty constructor and destructor).
+// Static axis calibration table entry.
 struct AxisCalibration : AxisRange {
     AxisCalibration() {}
     ~AxisCalibration() {}

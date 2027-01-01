@@ -1,7 +1,6 @@
-/* CarInput (0x458700-0x4591f4): the control state of the followed car (0x7c bytes), fed by the game
- * controllers (ControllerInput::Poll, include/controller_input.h calls it `Controls`) and read by the race session.
- * Map: analysis/range-4563e0.md section 3. Included by race.h and controller_input.h; the force-feedback
- * effects are only declared (ForceEffect is defined in controller_input.h). */
+// CarInput (0x7c bytes), the control state of the followed car: the game controllers set it (ControllerInput::Poll,
+// which calls it `Controls`) and the race session reads it. race.h and controller_input.h include this. ForceEffect is
+// defined in controller_input.h.
 #ifndef CAR_INPUT_H
 #define CAR_INPUT_H
 
@@ -20,7 +19,7 @@ extern InputExponents g_inputExponents;  // 0x501488
 
 class CarInput {
 public:
-    CarInput(HWND window, void* unused); // 0x458700 (ret 8)
+    CarInput(HWND window, void* unused); // 0x458700
     ~CarInput();                       // 0x458820
     void Reset();                      // 0x458880
     void StopEffects();               // 0x4588d0: sets the four force effects to 0

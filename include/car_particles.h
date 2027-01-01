@@ -1,15 +1,15 @@
-/* Car particles (0x47c460-0x47ef4f): the particle pool, the base class Effect, and CarParticles, the dust and gravel of the wheels
- * (embedded at Car+0x2358). Map: analysis/range-47c460.md. Include after rallytrophy.h and race.h. */
+// The particles (pool and Effect base class) and CarParticles, the dust and gravel of the wheels, embedded in a Car at
+// +0x2358. Include after rallytrophy.h and race.h.
 #ifndef CAR_PARTICLES_H
 #define CAR_PARTICLES_H
 
 class Camera;
-class Wheel;                           // the Spawn functions' wheel
+class Wheel;
 
 // One live particle (0x44 bytes), threaded through `next` either in an
 // emitter's live list or in the ParticlePool free list.
 struct Particle {
-    Particle() {}                      // empty ctor/dtor: arrays go through the EH vector iterators (0x490ad0/0x402c90)
+    Particle() {}
     ~Particle() {}
     // Cleared when a particle is made, never read.
     int unk0;                          // 0x00
@@ -21,7 +21,7 @@ struct Particle {
     float rotation;                    // 0x28: index 0..1023 into the sin/cos table
     float spin;                        // 0x2c: rotation change per second
     float size;                        // 0x30
-    float gravity;                     // 0x34: added to velocity.y per second; for TyreSmoke, ExhaustSmoke and WheelSpray the growth of size per second
+    float gravity;                     // 0x34: added to velocity.y per second (smoke and spray: growth of size)
     DWORD color;                       // 0x38: ARGB copied from the emitter
     float alphaScale;                  // 0x3c: factor on the fade alpha (TyreSmoke, ExhaustSmoke, WheelSpray, CarSparks)
     Particle* next;                    // 0x40
@@ -48,7 +48,8 @@ public:
     virtual ~Effect();                 // 0x478f00 (scalar deleting dtor 0x478ee0)
     virtual void Clear();              // 0x4790e0 (slot 9): return the live particles to the pool
     void InitTables();                 // 0x478f50: fill the shared sin/cos and sprite uv tables once
-    // fakematch: 2026-12-25 (iteration 363): the setter is ours and serves Car::AttachStage only; with `dust.texture = ...` and so on 26 bytes of it differ.
+    // fakematch: 2026-12-25: our setter, for Car::AttachStage only; with `dust.texture = ...` and so on 26 bytes of it
+    // differ.
     void SetTexture(void* value) { texture = value; }
     void* texture;                     // 0x124
     Particle* particles;               // 0x128: live list
@@ -81,7 +82,7 @@ public:
     void Kind10(float backTime, float age); // 0x47e820
     void Kind11(float backTime, float age); // 0x47ee80
 
-    Color color;                       // 0x12c: particle ARGB (empty dtor: gives the ctor a second EH state)
+    Color color;                       // 0x12c: particle ARGB
 };
 
 #endif

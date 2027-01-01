@@ -22,3 +22,18 @@ any form that assigns i before the test merges i with pos in edi (120 bytes, no 
 jl) and the test/base re-reading DAT_00507e7c; `char c` declared at function scope.
 original: FUN_004054f0
 Copies the next word of the current statement into `word`; returns its length.
+
+## Notes moved from the source (2027-01-01)
+
+### language.cpp, the unit
+
+One original TU (0x404c80..0x4053a0), ended by the ctype<wchar_t>::id initialiser pair 0x4053b0; the string arrays
+and their _$E initialisers 0x404c80..0x404d20 belong to it. The statement reader (0x4053e0 on) is in src/config.cpp.
+
+### g_texts and g_textLine
+
+In front of the functions, as their initialisers 0x404c80..0x404d40 show.
+
+### LoadLanguageList, 0x404d50
+
+With the two arrays defined in front of it, as in the original, the plain text with `number` is exact.

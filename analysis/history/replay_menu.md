@@ -45,3 +45,16 @@ include/replay_menu.h, MenuScreen::HitTest (in `#if 0` since):
 ```
 // fakematch: 2026-12-15 (iteration 227): phantom (MenuScreen::HitTest 0x438f90) kept (to be replaced by a real residue): removing it flips FUN_004a2440 (declaration-count effect, winmain.cpp includes this header); SlotMenu\'s is gone.
 ```
+
+## Notes moved from the source (2027-01-01)
+
+### ReplayMenu::DrawReplayDetails, 0x44c580
+
+The two rec->GetRally() reads must stay CSE partners; append the arcade label in each arm (not `s = flag ? .. : ..`) so
+rally takes edx. 908 is the static const kRecordRight (const loaded first).
+
+### ReplayMenu::Draw, 0x44cfb0
+
+Two Print calls (if/else on the record name, not a ternary argument), y loaded before x. `int sel = (i ==
+m_selected)` is computed before `Color col` is constructed; constants scaled const * scale.
+History: analysis/history/replay_menu.md

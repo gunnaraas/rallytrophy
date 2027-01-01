@@ -199,3 +199,26 @@ void CarRain::SetBounds(CarBodyObject* body, CarBodyObject* trunk, CarBodyObject
 1.00 calls its log at these places (tools/v100log.py; place and arguments read from its code); 1.01 emits nothing for them:
 
 - 0x46dd80: "obj name: %s"
+
+## Notes moved from the source (2027-01-01)
+
+### CarRain::CarRain, 0x46d830
+
+Both saved matrices are reset before both positions: the stores at equal offsets keep their order (savedTrunk, savedHood, trunkPos,
+hoodPos), which gives the original's schedule.
+
+### CarRain::Init, 0x46dd80
+
+totalCount is accumulated in the member itself (three += statements); a single sum expression
+loads and adds the counts in a different order.
+
+### CarRain::SetBounds, 0x46e1a0
+
+Bounds struct copied by an inline member-wise operator= (SceneBounds style), then scaled by the inline
+Vec3::operator*=(float).
+Copy first, then scale the radius: VC6 treats the stores as unaliased and schedules the radius scale ahead of
+the copy.
+
+### CarRain::Update, 0x46e2d0
+
+Use the counted `for (int left = n; left; left--, d++)` loop, not do/while: it fixes the count spill order.

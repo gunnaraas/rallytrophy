@@ -1,5 +1,5 @@
-// GameSettingsMenu (0x427600-0x4295bf): the menu with players, difficulty, laps, load game and continue. Map:
-// analysis/range-4266c0.md module 2; class in include/game_settings_menu.h.
+// The game settings screen (GameSettingsMenu): players, difficulty, laps, load game and continue. The class is in
+// include/game_settings_menu.h.
 #include <string>
 #include "race.h"
 #include "rallytrophy.h"
@@ -25,14 +25,10 @@
 #include <vector>
 #include "mouse_cursor.h"
 
-// ---- Group H2a ----
-
-// ---- from group draft H2b ----
 int g_arcadeLapCounts[3] = {3, 6, 9};  // 0x4f6af8
 int g_gameSettingsTextIds[6] = {150, 151, 152, 153, 23, 24};            // text ids of the six items [0x4f6b04]
-// Screen-layout constants the original reads from .rdata (not literals), scaled by the screen size.
-// The constants of this file in the order the original has them in .rdata (0x4e155c..0x4e157c).
-static const float kFirstRowY = 262.0f;      // 0x4e155c (.rdata in the original: read as constants)
+// Layout constants, in 1024x768 screen units.
+static const float kFirstRowY = 262.0f;      // 0x4e155c
 static const float kRowStep = 42.0f;         // 0x4e1560
 static const float kBackY = 610.0f;       // 0x4e1564
 static const float kTitleX = 54.0f;   // 0x004e1568
@@ -127,7 +123,8 @@ void GameSettingsMenu::Release()
 }
 
 // FUNCTION: RALLYTROPHY 0x427b40
-// Limits the settings to what is unlocked, runs the screen and sets the number of laps. Returns -1 for back, 3 for load game, 4 for continue.
+// Limits the settings to what is unlocked, runs the screen and sets the number of laps. Returns -1 for back, 3 for
+// load game, 4 for continue.
 int GameSettingsMenu::Run(Game* game)
 {
     Setup(game);
@@ -161,8 +158,7 @@ int GameSettingsMenu::Run(Game* game)
 
 // FUNCTION: RALLYTROPHY 0x427c10
 // The loop of the screen. Lines that the mode does not have are skipped and not drawn.
-// Title colour goes through the inline SetColorObj(Color(...)) setter.
-// The mouse test is two ifs, each with its own `clicked = 1` (VC6 merges them); that orders the clicked/sy slots.
+// The mouse test must stay two `if`s, each with its own `clicked = 1`, for the match.
 // History: analysis/history/game_settings_menu.md
 int GameSettingsMenu::Frame()
 {
@@ -414,8 +410,8 @@ int GameSettingsMenu::Frame()
 }
 
 // FUNCTION: RALLYTROPHY 0x4286d0
-// Builds the 12 hit rectangles of gamesettingsmenu.ini (six lines, then two arrows for each of the first three), then disables the lines that
-// g_race.arcadeMode and g_race.gameMode do not have and moves up those below them.
+// Builds the 12 hit rectangles of gamesettingsmenu.ini (six lines, then two arrows for each of the first three), then
+// disables the lines that g_race.arcadeMode and g_race.gameMode do not have and moves up those below them.
 void GameSettingsMenu::LoadLayout()
 {
     Config config;
@@ -486,9 +482,7 @@ void GameSettingsMenu::LoadLayout()
 
 // FUNCTION: RALLYTROPHY 0x4293c0
 // SYMBOL: ?insert@?$vector@PAVUIRect@@V?$allocator@PAVUIRect@@@std@@@std@@QAEPAPAVUIRect@@PAPAV3@ABQAV3@@Z
-// std::vector<UIRect*>::insert(it, x), instantiated by the rect pushes of 0x4286d0.
-
-// ---- module end (H2a): the STL header statics' guard initialiser and atexit registration ----
+// std::vector<UIRect*>::insert, from the push_back calls of LoadLayout.
 
 // FUNCTION: RALLYTROPHY 0x429590
 // SYMBOL: _$E37
@@ -496,4 +490,3 @@ void GameSettingsMenu::LoadLayout()
 // FUNCTION: RALLYTROPHY 0x4295b0
 // SYMBOL: _$E36
 
-// Empty or one-line members the linker folded with an identical function of another class.

@@ -1,4 +1,4 @@
-// Collision triangle tree and sphere-query collector (0x418570-0x419be0).
+// The collision triangles, the tree of their boxes and the collector for sphere queries.
 #ifndef TRI_COLLECTOR_H
 #define TRI_COLLECTOR_H
 #include <vector>
@@ -20,8 +20,7 @@ struct Tri {                     // collision triangle, 0x40 bytes
     float High(int axis) const { return v[(sel >> (axis * 4 + 2)) & 3]->position[axis]; }
 };
 struct ColModel;                 // the collision model (include/col_model.h): vertices, triangles and the tree
-// BoundsNode has no tag base: the original's unwind state 0 destroys the object at this+0 and state 1 the one at this+0xc,
-// i.e. the box corners min / max (empty destructor).
+// A node of the box tree.
 class BoundsNode {                         // 0x28 bytes: min/max box, two children, triangle index list
 public:
     BoundsNode();                          // 0x4182e0 (zeroes 0x18..0x27)
@@ -44,27 +43,23 @@ public:
     ~BoundsTree();                         // 0x4186c0
     bool Build(const ColModel* mesh);       // 0x4186e0: false when the mesh has too few triangles to split
 };
-// hits is a plain std::vector<Tri*>: the original's calls to the shared erase 0x484380 and fill insert come out of clear() in Reset()
-// and push_back() in Gather by the inline budget.
+// The collision triangles that a query has collected.
 struct TriCollector {
     TriCollector() { limit = 0x11; }
-    std::vector<Tri*> hits;      // 0x00 (pad,first,last,end); reserve(0x400) by the Car and ViewManager constructors
+    std::vector<Tri*> hits;      // 0x00 (pad,first,last,end); reserve(0x400) by the Car and ViewManager ctors
     Tri* head;                   // 0x10
-    // Vec3: PlaceAt and CollectNearbyGeometry are exact with it.
     Vec3 mn, mx;                 // 0x14, 0x20
     SceneSphere* sphere;         // 0x2c: the swept sphere (Stage::CollectNearSphere / CollectInSphere fill the triangle list)
-    int limit;                   // 0x30
-    // The setters of a query, used by every function that fills one (UpdatePose, PlaceAt,
-    // CollectNearbyGeometry, UpdateAnimal, StageSign::Step): the stores go through `this`, which gives the alias edges that place the `limit = 0x11` store as in the original.
-    // Room for n triangles (the Car constructor); one inline level down, reserve stays a call (0x4bcf30) as in the original.
+    int limit;                   // 0x30: only triangles with a surface number below this are collected
+    // The setters of a query; every function that fills one uses them.
+    // Makes room for n triangles.
     void Reserve(unsigned int n) { hits.reserve(n); }
     void SetSphere(SceneSphere* s) { sphere = s; }
-    // Empties the query for the usual surface limit. The setter is a second inline site, which leaves clear() half of the
-    // caller's share: too little for erase, which the original calls (0x484380) in Car::PlaceAt and ViewManager::UpdatePose.
     void SetLimit(int n) { limit = n; }
+    // Empties the query for the usual surface limit.
     void Reset() { hits.clear(); SetLimit(0x11); }
     void Reset(int n) { hits.clear(); SetLimit(n); }   // RainEffect asks for 0xf
-    // Number by number (whole vectors make RainEffect::Update 3330 of 3324 bytes).
+    // Must copy number by number for the match.
     void SetBox(const Vec3& lo, const Vec3& hi)
     {
         mn.x = lo.x;
@@ -74,15 +69,18 @@ struct TriCollector {
         mx.y = hi.y;
         mx.z = hi.z;
     }
-    // Contact / ContactList: direction = the sum of (pos - closest point) over the triangles,
-    // normalised; point and normal = closest point and plane normal of the first one; surf its surface.
+    // Casts a sphere of radius r from org along dir against the triangles; returns the fraction of dir at the first hit
+    // (1.0: none), the contact in outPt and the normal in outN.
     float Cast(float r, Vec3* org, Vec3* dir, Vec3* outPt, Vec3* outN); // 0x418b90
     // One axis of the box test of Gather.
     bool Overlaps(const Tri* t, int axis) { return !(t->High(axis) < mn[axis]) && t->Low(axis) <= mx[axis]; }
     void Walk(BoundsNode* n);      // 0x418760
     void Gather(ColModel* m);     // 0x418a70
     float Closest(float r, Vec3* pos, Vec3* out, Vec3* nrm);                              // 0x4193a0
+    // Counts the triangles that face pos within r; direction gets the unit sum toward pos; point, normal and surf
+    // describe the first one.
     int Contact(float r, Vec3* pos, Vec3* direction, Vec3* point, Vec3* normal, int* surf);     // 0x419770
+    // As Contact, over the list that the last Cast or Closest left.
     int ContactList(float r, Vec3* pos, Vec3* direction, Vec3* point, Vec3* normal, int* surf); // 0x419be0
 };
 #endif

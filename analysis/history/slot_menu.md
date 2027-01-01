@@ -77,3 +77,11 @@ original: FUN_00450be0 (vtable slot 3, Draw)
 ## 2026-12-28 (iteration 369): Vec2's free copy (analysis/history/headers.md)
 
 Frame 0x44ed90: exact at 2956 to 2972 caller nodes; `int ok = playerCount > 0 ? RunConfirmDialog(this) : 1` (twice) gives 2964, the if / else with `ok = 0` before it 3002 (396 lines).
+
+## Notes moved from the source (2027-01-01)
+
+### SlotMenu::Draw, 0x450be0
+
+The caret's skip is `goto next` (label at body end), not `continue`: keeps i in ebp; caret uses the `ly` local.
+Title position goes through named constants (the title x has its own, kTitleX at 0x4e19dc): the original loads the
+constant before the scale.

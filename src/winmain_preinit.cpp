@@ -1,10 +1,5 @@
-// Winmain module, first translation unit: static initialisers (0x4a1760..0x4a1810) and two helpers.
-// One of the three translation units of the WinMain code, cut at the ctype<wchar_t>::id initialiser pairs: this one
-// 0x4a1760..0x4a19b0 (pair 0x4a19b0), winmain.cpp 0x4a19f0..0x4a49b0 and winmain_init.c 0x4a4ae0. The globals initialised here
-// (the debug overlay, the screen scale, the particle pool) belong to this one.
-// Compiler-generated static initialisers of the WinMain module (0x4a1760-0x4a1ac0): each global with a constructor
-// and destructor gives a wrapper (ctor call + atexit registration), the constructor thunk, the atexit registration
-// and the destructor thunk. The functions are bound to the generated symbols below.
+// The globals of the game with their static initializers, the product key decoder and the frame limiter. One of the
+// three files of the WinMain code, with winmain.cpp and winmain_init.c.
 #include "rallytrophy.h"
 
 #include "hash_map.h"
@@ -12,8 +7,7 @@
 #include "car_particles.h"
 #include "car_input.h"           // InputExponents
 
-// The definitions without initialiser are in the original's order: with a precompiled header the compiler
-// lays them out from the last to the first.
+// The definitions without initializer must stay in this order for the match.
 int g_frameLimiterReady;  // 0x56b0f4
 int g_frameLimitOvershoot;  // 0x56b0f0
 int g_frameLimitDebt;  // 0x56b0ec
@@ -30,9 +24,7 @@ SoundSystem* g_soundSystem;  // 0x56b0b0
 RenderDevice* g_renderDevice;  // 0x56b0ac
 HKEY g_registryKey;  // 0x56b0a8
 DebugOverlay g_debugOverlay;  // 0x56aeb0
-// The screen scale is one Vec2: in .bss it lies between the pool and the overlay, whose initialisers stand on both sides of
-// this one.
-Vec2 g_screenScale;  // 0x56aea8: owns the empty initialiser between the overlay's and the pool's
+Vec2 g_screenScale;  // 0x56aea8
 ParticlePool g_particlePool;  // 0x56ae90
 char g_productKey[20];  // 0x56ae78
 
@@ -52,7 +44,7 @@ char g_productKey[20];  // 0x56ae78
 // SYMBOL: _$E26
 // FUNCTION: RALLYTROPHY 0x4a17b0
 // SYMBOL: _$E23
-// The compiler's initialiser of g_screenScale: a single ret (0x4a17a0 calls it, then 0x4a17c0).
+// The initializer of g_screenScale, a single return: 0x4a17a0 calls it, then 0x4a17c0.
 
 // FUNCTION: RALLYTROPHY 0x4a17c0
 // SYMBOL: _$E25
@@ -75,8 +67,7 @@ char g_productKey[20];  // 0x56ae78
 // Empty or one-line members the linker folded with an identical function of another class.
 DebugOverlay::~DebugOverlay() {}
 
-// The game's globals. That they belong to this unit: the last item, g_performanceFrequency, is used only here, and the texts of the pointers
-// at 0x5014f0 (below) follow it; in .bss the block 0x56ae78..0x56b0f7 begins and ends with variables only this unit uses.
+// The globals of the game.
 #include "game_options.h"
 GUID g_applicationGuid = {0x8ac78490, 0x7261, 0x6c6c, {'y', 't', 'r', 'o', 'p', 'h', 'y', 0}};  // 0x5012d0: ends in "rallytrophy"
 RenderOptions g_renderOptions = {0, 1, 0, 0, 0, 0, 300.0f};  // 0x5012e0
@@ -94,7 +85,7 @@ UnlockState g_unlocks = {   // 0x501498
     1, 1, {4}, {2}, 0, 0, 0x155555, 0x155555,
     {0xff, 0x3f3ff, 0x3fffff}, {0x55, 0x15155, 0x155555, 0x3fffff},
 };
-// Nothing reads the next seven.
+// Nothing reads the next four.
 const char* g_unusedPictures[4] = {"data/menu/credits.tga", "data/menu/creditsger.tga", "data/menu/loading0.tga", "data/menu/loading0ger.tga"};  // 0x5014f0
 float g_unusedFactorHigh = 1.2f;  // 0x501500
 float g_unusedFactorMiddle = 1.0f;  // 0x501504
@@ -126,8 +117,8 @@ const char* GetProductKey(void)
 }
 
 // FUNCTION: RALLYTROPHY 0x4a18d0
-// Frame limiter: owes `microseconds` of waiting, sleeps it off in whole
-// milliseconds once more than 1 ms is owed and carries the overshoot forward.
+// Frame limiter: owes `microseconds` of waiting, sleeps it off in whole milliseconds once more than 1 ms is owed and
+// carries the overshoot forward.
 void LimitFrameRate(int microseconds)
 {
     if (!g_frameLimiterReady) {

@@ -1,19 +1,18 @@
-// StageSign and the prop-vs-cars physics step (0x40a640..0x40a850, pair 0x40b090), with small helpers 0x40a7b0-0x40b4e0.
+// StageSign, a sign on the stage that cars can knock over, and its physics step.
 #include "stage.h"        // Stage (StageSign::Step calls Stage::CollectNearSphere 0x4114c0)
 #include <string>
 #include <vector>
 #include <windows.h>
 #include "race.h"
-#include "car.h"   // Car (StageSign::Step reads car->body / stageRef)
+#include "car.h"   // Car
 #include "stage_sign.h"
-#include "col_model.h"   // ColHolder (the body box is its SceneBounds)
+#include "col_model.h"   // ColHolder: the body box is its SceneBounds
 #include "scene_object.h"
-// Prop-vs-cars physics step (0x40a850).
 #include "shared_tri_collector.h"
 #include "x87_xform.h"
 
-// Moves one coordinate of the lower or upper corner by the edge component e, by e's sign bit (per field: the references give
-// the original's order of the edge scaling).
+// Moves one coordinate of the lower or upper corner by the edge component e, chosen by e's sign bit.
+// The parameters must be references for the match.
 static inline void ExtendAxis(const float& e, float& mn, float& mx)
 {
     if (*(const unsigned int*)&e & 0x80000000) mn += e; else mx += e;
@@ -25,15 +24,14 @@ static inline void ExtendAxis(const float& e, float& mn, float& mx)
 // FUNCTION: RALLYTROPHY 0x40a650
 // SYMBOL: _$E22
 
-// Shared free list (vector at +0), reserved to 0x200 entries on first use; ctor 0x40b0f0.
-// Compiler-generated $E initialiser, atexit registration and guarded destructor.
+// The triangle collector that the physics steps share. Its hit list (at +0) is reserved to 0x200 entries by
+// StageSign::StageSign; constructor 0x40b0f0.
 TriCollector SharedTriCollector::Shared;
 
 // FUNCTION: RALLYTROPHY 0x40b0f0
 // SYMBOL: ??0TriCollector@@QAE@XZ
-// TriCollector's inline constructor, emitted out of line for $E19 above.
+// The inline constructor of TriCollector, out of line for _$E19 above.
 
-// Inline free helpers pin their stores at source position (a flat store sinks below the EH-state store).
 
 // FUNCTION: RALLYTROPHY 0x40a680
 StageSign::StageSign()
@@ -52,7 +50,6 @@ StageSign::~StageSign()
 }
 
 // FUNCTION: RALLYTROPHY 0x40a7f0
-// Position copy is an inline Vec3 operator= (x, y, z stores) and the matrix copy is an element loop over m[16].
 // History: analysis/history/unk_40a7b0.md
 void StageSign::Reset()
 {
@@ -72,18 +69,12 @@ void StageSign::SetRace(RaceMode* race, Stage* stage)
     this->stage = stage;
 }
 
-// The race's player by index (StageSign::Step).
 inline Player* PlayerAt(RaceMode* mode, int i) { return mode->m_players[i]; }
 
 // FUNCTION: RALLYTROPHY 0x40a850
-// One physics step of a knocked-over sign: contacts with the cars, then with the track triangles, gravity and air drag; it goes to sleep when it is
-// slow or after 30 seconds.
-// Two ties decide the bytes:
-// (1) dir's y / z squares: `dir *= 1.0f / dir.Length()` is the member Vec3::operator*=, not a free scale function.
-// (2) `fstp [g.y]` before the load of force.x: g is built with its y, so its EH mark stands between that store and the load; the
-// mass is read through Mass() (read directly, g.y stays on the x87 stack). The 81-entry scheduling window has to end right
-// after the load of force.x, see the fakematch line at `rad`. The spellings of s, distSq, b and the final tests count
-// together: single ones of them changed back are not exact.
+// Runs one physics step of a sign; dt is in milliseconds. A contact with a car wakes it. An awake sign moves under
+// gravity and air drag against the track triangles, and goes to sleep when it is slow or after 30 seconds.
+// The spellings of `s`, `distSq`, `b` and the final tests, and the `CountHit` call, must stay for the match.
 // History: analysis/history/stage_sign.md
 void StageSign::Step(int dt)
 {
@@ -100,15 +91,13 @@ void StageSign::Step(int dt)
         Vec3 d = a->GetPosition(); d -= b->GetPosition();
         float distSq = d.y * d.y + (d.z * d.z + d.x * d.x);
         if (distSq > 1000.0f) continue;
-        // The original keeps boxA in a stack slot of its own (frame 0xc4; 0xc0 with the two addresses written in the call).
-        // fakematch: 2026-12-25 (iteration 363, untagged until now): boxA and boxB are read once each; without them 2080 bytes instead of 2098.
+        // fakematch: 2026-12-25: boxA and boxB are read once each; without them 2080 bytes instead of 2098.
         float* boxA = &a->GetAttach()->box.min.x;
         float* boxB = &b->GetAttach()->box.min.x;
         if (!BoxesOverlap(boxA, boxB, a->local.m, b->local.m, &a->GetPosition().x, &b->GetPosition().x)) continue;
         car->hitCarOrSign = 1;
         if (it->ghosted != 0 || !a->CollideWith(b, 1)) continue;
         hits++;
-        // CountHit: with the member written here the force sums below have the other operand order (6 bytes).
         car->CountHit();
     }
     if (hits) {
@@ -153,14 +142,13 @@ void StageSign::Step(int dt)
         s.y = mx.y - mn.y;
         s.z = mx.z - mn.z;
         s *= 0.5f;
-        // fakematch: 2026-12-24 (iteration 338, replaces an older steered form; the parentheses mean nothing to a reader): one expression; the parentheses around x's square leave the entry.
+        // fakematch: 2026-12-24: the parentheses around x's square only are chosen for the bytes.
         float rad = (float)sqrt((s.x * s.x) + s.z * s.z + s.y * s.y);
         s += mn;
         SceneSphere sp; sp.center = s; sp.radius = rad;
         SharedTriCollector::Shared.Reset();
         Stage* st = stage;
         SharedTriCollector::Shared.SetSphere(&sp);
-        // Assigned here as in Car::CollectNearbyGeometry (through SetBox the second copy is an out-of-line call).
         SharedTriCollector::Shared.mn = mn;
         SharedTriCollector::Shared.mx = mx;
         st->CollectNearSphere(&SharedTriCollector::Shared, &sp);
@@ -173,7 +161,7 @@ void StageSign::Step(int dt)
         float speedSq = dir.SquaredLength();
         if (speedSq > 0.1f) {
             dir *= 1.0f / dir.Length();
-            c->force += dir * -(speedSq * drag); // ScenePoint operator* (0x40b0c0); Vec3 and ScenePoint are the original's one vector class
+            c->force += dir * -(speedSq * drag); // calls ScenePoint operator* at 0x40b0c0
         }
         c->Integrate();
         c->ResolveContacts(0, st);

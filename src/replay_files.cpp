@@ -1,4 +1,4 @@
-// The replay file code (0x403c90..0x404ba0, pair 0x404c40).
+// Writes and reads the replay files (ReplayFiles).
 #include "stage.h"               // Stage (Save 0x416e70), RaceMode / Player
 #include <windows.h>
 #include <stdlib.h>
@@ -12,11 +12,9 @@
 void* __cdecl operator new(unsigned int bytes);
 #include "loading_replay.h"
 // FUNCTION: RALLYTROPHY 0x403c90
-// The empty constructor stands in front of the class's first function.
 ReplayFiles::ReplayFiles() {}
 ReplayFiles::~ReplayFiles() {}
 
-// The two helpers are free functions (File gains no member for them: header-count effect).
 static inline void ReadInt(File* f, int& v) { f->Read(&v, 4); }
 static inline void ReadArray(File* f, float*& dst, int n)  // allocate n floats and read them
 {
@@ -24,8 +22,8 @@ static inline void ReadArray(File* f, float*& dst, int n)  // allocate n floats 
     f->Read(dst, n * 4);
 }
 
-// One car's record in the replay file (0x1d4 bytes).
-// The members have the names of the Player members they go to.
+// One car's record in the replay file: an int with the size, then this, 0x1d4 bytes in all. The members have the
+// names of the Player members they go to.
 struct CarRecord {
     char name[0x20];                                  // 0x00: Player::SetName
     int nationality, automaticGears, carModel;
@@ -36,15 +34,17 @@ struct CarRecord {
 };
 
 static inline void CloseReplay(File* f) { f->Close(); delete f; }
+
+// Loads savegame/replay<index>.dat: checks the magic numbers, sets the rally, stage and option globals, then creates
+// each recorded car and reads its setup, snapshot and recorder data. Returns false when the file is missing or not a
+// replay.
 // FUNCTION: RALLYTROPHY 0x403ca0
-// Loads savegame/replay<index>.dat: checks the magic numbers, sets the rally, stage and option globals, then creates each recorded car and reads its
-// setup, snapshot and recorder data. Returns false when the file is missing or not a replay.
 // SYMBOL: ?Load@ReplayFiles@@QAE_NH@Z
 // History: analysis/history/replay_files.md
 bool ReplayFiles::Load(int index)
 {
     std::string name("savegame/replay");
-    char num[2];                                      // the target reserves only two bytes for _itoa
+    char num[2];                                      // one digit and the terminator
     itoa(index, num, 10);
     name += num;
     name += ".dat";
@@ -71,7 +71,7 @@ bool ReplayFiles::Load(int index)
             RaceMode* race = g_race.netRace;
             int cars = otherPlayers + 1;
             for (int i = 0; i < cars; i++) {
-                // Player(int) 0x490b90 ignores its argument; the original passes the string "dummy" (SaveGame passes an ini path, src/save_game.cpp).
+                // Player(int) 0x490b90 ignores its argument; the original passes the string "dummy".
                 Player* car = i == 0 ? new Player(1, 0) : new Player((int)"dummy");
                 struct { int hdr; CarRecord r; } rec;
                 int j;
@@ -118,10 +118,9 @@ bool ReplayFiles::Load(int index)
     }
 }
 
+// Saves the replay as savegame/replay<index>.dat with `label`; returns false without a local player.
+// This function must stay in this file, behind the ones above, for the match.
 // FUNCTION: RALLYTROPHY 0x404100
-// Exact only because this file also holds the TU's earlier functions: VC6 clones the epilogue at the dec-refcount
-// arm of the
-// inlined string dtor in the first function emitted of a TU, so do not split this into a file of its own.
 // History: analysis/history/unk_403270.md
 bool ReplayFiles::SaveReplay(int index, const char* label)
 {
@@ -136,9 +135,8 @@ bool ReplayFiles::SaveReplay(int index, const char* label)
     return Write(s.c_str(), label);
 }
 
-// FUNCTION: RALLYTROPHY 0x4042c0
 // Saves the replay as savegame/champ<rally>_<stage>.dat with the label "autosave".
-// The rally and stage are read through accessors (two more inline call sites in the budget).
+// FUNCTION: RALLYTROPHY 0x4042c0
 bool ReplayFiles::SaveChamp(void)
 {
     NetRace* race = g_race.netRace;
@@ -156,8 +154,8 @@ bool ReplayFiles::SaveChamp(void)
     return Write(s.c_str(), "autosave");
 }
 
-// FUNCTION: RALLYTROPHY 0x404590
 // Writes the header, the local player, the other players (only in network and arcade races) and the state of the stage.
+// FUNCTION: RALLYTROPHY 0x404590
 // History: analysis/history/unk_403270.md
 bool ReplayFiles::Write(const char* filename, const char* label)
 {
@@ -204,11 +202,11 @@ bool ReplayFiles::Write(const char* filename, const char* label)
     return true;
 }
 
+// Writes the block of one player, then snapshot 0 of the player's car and the recorded drive.
 // FUNCTION: RALLYTROPHY 0x4047c0
-// Writes the block of one player, then snapshot 0 of his car and the recorded drive.
 void ReplayFiles::WriteState(Player* p, File* f)
 {
-    // The 0x1d4-byte per-player block, in the order the original fills it.
+    // The per-player block, in the layout of CarRecord with its size in front.
     struct {
         int size;
         char name[0x20];
@@ -225,7 +223,6 @@ void ReplayFiles::WriteState(Player* p, File* f)
     memcpy(rec.tail, p->results, 0x28);
     rec.e = p->resultCount;
     memcpy(rec.block, &p->splitTimes[1], 0x168);
-    // Player's accessor: its result is copied as a float, as in SaveGame::SaveStats.
     rec.d = p->GetMaxSpeed();
     rec.g = p->stagePlace;
     rec.h = p->timeDifference;
@@ -246,8 +243,8 @@ void ReplayFiles::WriteState(Player* p, File* f)
     car->recorder.WriteTo(f);
 }
 
-// FUNCTION: RALLYTROPHY 0x404930
 // Reads only the header of a replay file; returns record->empty.
+// FUNCTION: RALLYTROPHY 0x404930
 // SYMBOL: ?Load@ReplayFiles@@QAEDHPAUReplayRecord@@@Z
 char ReplayFiles::Load(int index, ReplayRecord* record)
 {

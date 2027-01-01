@@ -23,3 +23,9 @@ std::string stand-ins (all retired since):
 ## 2026-12-28 (iteration 369)
 
 LoadLayout 0x4286d0: `m_items[n]->Disable()` for MenuScreen::DisableItem(n), and kRowStep for 42.0f in RAISE_ITEM (Vec2's free copy, analysis/history/headers.md).
+
+## Notes moved from the source (2027-01-01)
+
+### GameSettingsMenu::Frame, 0x427c10
+
+The mouse test is two ifs, each with its own `clicked = 1` (VC6 merges them); that orders the clicked/sy slots.

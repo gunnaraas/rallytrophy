@@ -1,5 +1,4 @@
-// CarInput (0x458700-0x4591f4, stub 0x459200): the control state of the followed car and the force-feedback
-// update. Map: analysis/range-4563e0.md section 3. Class: include/car_input.h.
+// CarInput: the control state of the followed car and its force feedback. The class is in include/car_input.h.
 #include <string>
 // controller_input.h (the full ControllerInput) must come before rallytrophy.h, which holds an opaque view of it.
 #include "controller_input.h"
@@ -17,7 +16,6 @@ static const float kBrakeRise = 5.0f;   // 0x004e1bb4
 static const float kBrakeFall = 5.0f;   // 0x004e1bb8
 static const float kHandbrakeRise = 2.0f;   // 0x004e1bbc
 static const float kHandbrakeFall = 5.0f;   // 0x004e1bc0
-// A constant of this file (the literal 0.001f is at 0x4e1398).
 static const float kMsToSeconds = 0.001f;   // 0x4e1bc4
 
 // FUNCTION: RALLYTROPHY 0x458700
@@ -238,7 +236,8 @@ void CarInput::RequestGearStep(int delta)
 }
 
 // FUNCTION: RALLYTROPHY 0x458ad0
-// Replay: drop the pending requests and restart the effects when a device was reacquired.
+// For a replay: drops the pending gear requests, polls the controller and restarts the effects if a device was
+// reacquired.
 void CarInput::UpdateDemo()
 {
     step = 0;
@@ -261,16 +260,16 @@ void CarInput::UpdateDemo()
 
 #include "float_to_int.h"
 
-// The strongest contact of the step.
-// fakematch: 2026-12-28 (iteration 364): the accessor is ours and has one user; with the member read directly Update is 1389 bytes long instead of 1393 (each of the two
-// reads is a value of its own, as an accessor's is).
+// Returns the strongest contact of the step.
+// fakematch: 2026-12-28: our accessor with one user; with the member read directly, Update is 1389 bytes long, not
+// 1393.
 static inline float MaxStrength(const Car* car) { return car->maxStrength; }
 
 // FUNCTION: RALLYTROPHY 0x458b30
-// One step of dtMs: the force feedback, then the pedals and the steering go to the car, and with flag 0 the gears.
-// The spring and rumble effects are set every 100 ms, friction and the slow rumble too, 50 ms later. Digital pedals move with the rates above.
-// The FloatToInt() helper must be used (not raw __asm fld/fistp blocks): inline asm in the body changes VC6's register
-// choice (car leaves ebx); use plain `timerA -= dtMs; timerB -= dtMs;` with the bools in-block.
+// Runs one step of dtMs milliseconds: the force feedback, then the pedals and the steering go to the car, and with flag
+// 0 the gears. The spring and rumble effects are set every 100 ms, friction and the slow rumble too, 50 ms later.
+// Digital pedals move with the rates above.
+// The conversions must go through `FloatToInt`, not inline asm, for the match.
 // History: analysis/history/car_input.md
 void CarInput::Update(Car* car, int dtMs, int flag)
 {
@@ -517,8 +516,6 @@ void CarInput::ApplyGearRequests(Car* carPtr, float dt)
         carPtr->drivetrain.ShiftTo(gearRequest);
     }
 }
-
-// Module end: guard-bit initialiser of the STL header statics and its atexit registration.
 
 // FUNCTION: RALLYTROPHY 0x459200
 // SYMBOL: _$E23

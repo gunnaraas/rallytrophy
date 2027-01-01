@@ -1,4 +1,4 @@
-// ChunkList (0x4b9b20/0x4b9b50) and ReflectionUpdater::Update: segment 0x4b9b11..0x4ba430 (pair 0x4ba410).
+// ChunkList, the reflecting chunks of a car's meshes, and ReflectionUpdater::Update (segment 0x4b9b11 to 0x4ba430).
 #include <string>
 #include <string.h>
 #include <math.h>
@@ -14,7 +14,6 @@
 ChunkList::~ChunkList() {}
 
 // FUNCTION: RALLYTROPHY 0x4b9b50
-// push_back is really an inlined vector::insert(end(), 1, x) with x a reference to the chunk element
 // Adds the chunks of `model` whose material has flag 0x100: the reflecting parts (Car adds body, trunk and hood meshes).
 void ChunkList::AddFlagged(MeshModel* model)
 {
@@ -23,9 +22,9 @@ void ChunkList::AddFlagged(MeshModel* model)
     }
 }
 
-// ReflectionUpdater::Update (0x4b9d30): texture coordinates of the environment reflection for a list of meshes.
 
-// fakematch: 2026-12-25 (iteration 363, untagged until now): __forceinline of Dot and SetInverseTranslation: as plain inline Update is 1670 and 1494 bytes long instead of 1750.
+// fakematch: 2026-12-25: __forceinline of Dot and SetInverseTranslation: as plain inline Update is 1670 and 1494
+// bytes long instead of 1750.
 static __forceinline float Dot(const MatrixRow& a, const MatrixRow& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
 
 // The translation of the inverse of a rigid transform: minus the position in the frame of m's rows.
@@ -37,7 +36,7 @@ static __forceinline void SetInverseTranslation(MatrixRow& out, const SceneTrans
 }
 
 // The inverse of a rigid transform.
-// Its own form of the inverse: with the open sums of trace_ray.cpp at least 70 bytes of Update differ.
+// It must stay a separate form from the open sums of trace_ray.cpp for the match.
 static inline void SetInverse(SceneTransform& out, const SceneTransform& m)
 {
     out.SetInverseOf(m);
@@ -52,13 +51,13 @@ static inline void ScaleUV(float* row, float k)
 }
 
 // FUNCTION: RALLYTROPHY 0x4b9d30
-// Computes the texture coordinates of the environment reflection (not of a shadow) on a body's meshes. The frame looks from the camera to
-// `centre`; u and v come from vertex position and normal in that frame, and u also carries the camera's heading.
-// The rows of SceneTransform have an empty constructor and destructor (include/scene_object.h): that changes VC6's symbol
-// numbers, which order the terms of the sums. One SetInverse for the four matrices, one MatrixRow::Normalize for the three rows.
-// fakematch: 2026-12-24 (iteration 348): spellings chosen by the bytes among equal ones: q's rows scaled in place and clip's through ScaleUV (both through
-// ScaleUV: not exact), no local for *it, view as a reference. 23 of about 6,100 scanned texts of this form are exact.
+// Computes the texture coordinates of the environment reflection (not of a shadow) on a body's meshes. The frame looks
+// from the camera to `centre`; u and v come from vertex position and normal in that frame, and u also carries the
+// camera's heading.
+// fakematch: 2026-12-24: q's rows are scaled in place and clip's through ScaleUV, no local holds *it, view is a
+// reference. Through ScaleUV for both it isn't exact; 23 of about 6,100 scanned texts of this form are.
 // History: analysis/history/shadow_updater.md
+// History: analysis/history/reflection_updater.md
 void ReflectionUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre, float radius)
 {
     SceneTransform invBody, invCam, prod, invProd;
@@ -83,9 +82,9 @@ void ReflectionUpdater::Update(SceneNode* body, SceneNode* cam, const float* cen
     float uOffset = (float)((atan2(z, x) + 3.1415927f) * (1.0 / 3.1415927f));
 
     X87XformT(&w.x, centre, &body->local.right.x, &body->position.x);
-    // axes: the frame of the camera looking at the centre: rows right, up, view direction and eye position (inverted like the matrices above)
+    // The frame of the camera looking at the center: rows right, up, view direction and eye position.
     SceneTransform axes, invAxes, clip, q;
-    // fakematch: 2026-12-25 (iteration 363, untagged until now): the reference `eye`, as `view` above; with cam->position at the two reads 14 bytes differ.
+    // fakematch: 2026-12-25: the reference `eye`, as `view` above; with cam->position at the two reads 14 bytes differ.
     const Vec3& eye = cam->position;
     axes.forward = w - eye;
     axes.forward.Normalize();

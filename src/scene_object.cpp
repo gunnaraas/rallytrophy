@@ -1,3 +1,4 @@
+// SceneNode, a node of the scene tree: linking, world matrices, bounds and the lights that reach it.
 #include "rallytrophy.h"
 #include "scene_object.h"
 #include "fpu_control.h"
@@ -12,15 +13,14 @@ typedef char SceneNodeSizeCheck[sizeof(SceneNode) == 0x124 ? 1 : -1];
 #endif
 
 
-// Works on the sub-object through its address, as the constructor's stores show.
-static inline void ClearValid(SceneBounds& bounds) // bits 0 and 1: sphere and box are known
+// Clears bits 0 and 1 of the flags: the sphere and the box are known.
+static inline void ClearValid(SceneBounds& bounds)
 {
     bounds.flags &= ~3;
 }
 
 // FUNCTION: RALLYTROPHY 0x4b2830
-// Evidence: ev_10517f3127cb2180a7660aaf933f4be1b46ec86260f54c5ed748a4e00f32acbc
-// Member layout follows the five EH unwind states.
+// History: analysis/history/scene_object.md
 SceneNode::SceneNode()
 {
     type = 0;
@@ -116,8 +116,8 @@ void SceneNode::UpdateWorldTransforms(Camera* view)  // 0x4
     UpdateSceneWorldTransforms(this, view);
 }
 
-// Walks the tree below root and computes the world matrices: a baked node (flag 4) keeps its own, a node with flag 0x10 takes the
-// camera's rotation, every other one is local * parent's world.
+// Computes the world matrices of the tree below root: a baked node (flag 4) keeps its own, a node with flag 0x10 takes
+// the camera's rotation, every other one is local * parent's world.
 // FUNCTION: RALLYTROPHY 0x4b2c30
 void __cdecl UpdateSceneWorldTransforms(SceneNode* root, Camera* view)
 {
@@ -149,8 +149,7 @@ void __cdecl UpdateSceneWorldTransforms(SceneNode* root, Camera* view)
                 current = current->next;
                 if (current) continue;
                 if (depth <= 0) return;
-                // Original only pops one ancestor here. Preserve that exit
-                // behavior when the ancestor has no following sibling.
+                // Bug of the original: only one ancestor is popped, so the walk ends if that one has no next sibling.
                 --depth;
                 --top;
                 current = (*top)->next;
@@ -159,8 +158,9 @@ void __cdecl UpdateSceneWorldTransforms(SceneNode* root, Camera* view)
     }
 }
 
-// The bounds of the node and its children: the box grows by every child with a valid box, the sphere is built from the vertices that
-// AppendToSphere collects. Only children that have children themselves are updated and give vertices.
+// Updates the bounds of the node and its children: the box grows by every child with a valid box, the sphere is built
+// from the vertices that AppendToSphere collects. Only children that have children themselves are updated and give
+// vertices.
 // FUNCTION: RALLYTROPHY 0x4b2d50
 void SceneNode::UpdateBounds()  // 0xc
 {
@@ -204,8 +204,8 @@ void SceneNode::Render(RenderDevice* device, Camera* camera)
 {
 }
 
-// Out of line, because the linker folded it with the out-of-line DebugOverlay::DrawDebugText (0x4031e0, which holds the
-// marker): LINK 6 never merges an inline body with an out-of-line one. The vtables name 0x4031e0 in slot 6.
+// The linker folded this with DebugOverlay::DrawDebugText (0x4031e0, which holds the marker; vtable slot 6). It must
+// stay out of line.
 void SceneNode::Draw(RenderDevice* device, Camera* camera, DrawQueue* queue)
 {
 }
@@ -227,22 +227,14 @@ int SceneNode::IsCurrent()
 void SceneNode::UpdateBoundsFromMesh() {}
 int SceneNode::CheckTriangles() { return 1; }
 
-// From here on also the same object of the original (no ctype guard between them).
 
 static inline float Row(const Vec3& d, const float* m) { return d.x * m[0] + d.y * m[1] + d.z * m[2]; }
-// One bit per light of the draw context that reaches the node (0 outside of a draw). A light counts when the light masks meet; a
-// directional light (kind 1) always reaches it, any other within its range and inside a fixed cone of 30 degrees around its axis (the factor
-// 1/3 is the squared tangent), unless the light is inside the node's sphere. A baked node (flag 4) is tested with its bounding sphere,
-// any other with its origin and originRadius.
+// Returns one bit per light of the draw context that reaches the node, and 0 outside of a draw. A light counts when the
+// light masks meet. A directional light (kind 1) always reaches the node. Another light must be in range and have the
+// node in a cone of 30 degrees half angle around its axis (1/3 is the squared tangent), unless the light is inside the
+// node's sphere. A baked node (flag 4) is tested with its bounding sphere and only for kinds 1 and 2; any other node
+// with its origin and originRadius.
 // FUNCTION: RALLYTROPHY 0x4b3050
-// Why it matches: VC6 ranks register candidates by their reference counts before it merges
-// identical tails. The original's mask is the one that loses (stack slot, `or [esp+0x10],edi`), `end` takes ebx and node->id is hoisted
-// into ebp; with six `mask |= bit` statements (the flag-4 loop's case 1 is merged into the inner-sphere one only later) mask wins
-// ebx. Five statements flip the choice. Three fakematch pieces get there with the original's code layout: (1) `end` is not a local, the loop
-// condition reads ctx->specials.m_end (a CSE'd temp that outranks mask); (2) in the flag-4 loop kind 1 jumps into the inner-sphere
-// `mask |= bit` (goto hit; d/distSq/reach declared above so the jump skips no initialiser); (3) the dispatch is `k = kind - 1; if (k == 0)
-// goto hit; switch (k) { case 1: }`, which gives the original's dec/je/dec/jne (a switch on kind with `case 1: goto hit` instead makes VC6 merge the
-// inner-sphere and cone `or` blocks, one `or` short).
 // History: analysis/history/unk_4b3050.md
 unsigned int SceneNode::LightMask()
 {

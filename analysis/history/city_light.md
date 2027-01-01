@@ -257,3 +257,25 @@ Constructor 0x46eec0: ParentMatrix without the volatile stores 6 lines, SceneTra
 
 0x46f360: `d *= 1.0f / d.Length()` as in CarLight::Render, in place of sqrtf(SquaredLength()), together with that function's named local for the distance along the view direction
 (`forwardDistance`); exact. Without the local 4 bytes differ (the operand order of one sum in the last corner loop), so the evidence for it is the bytes and the sibling.
+
+## Notes moved from the source (2027-01-01)
+
+### SetCullSphere and EnableCull, used by CityLight::CityLight 0x46eec0
+
+2026-12-19 (iteration 276): fakematch: the CityLight's store groups as inline helpers (the inline-helper lever), as the
+exact constructor had them through the Point3 / CullSphere members of the old view. Measured
+on SceneNode: plain stores, Vec3::operator=, SceneBounds::SetOriginSphere (an out-of-line Vec3 assignment here) or a helper
+on the SceneBounds alone move the y store of the position copy or the first flags store (2-38 B); the culling helper needs
+the centre as its own reference (the old CullSphere sub-object began at the centre, 0xb8). The world position is read through
+Row(3) and cleared through the row's own Clear().
+
+### FlareUV, used by CityLight::Render 0x46f360
+
+ms by const reference: both calls pass the same caller variable, so `0.5f - ms` is one expression (one CSE temp, one
+slot: the original's [ebp-0x38] in both calls).
+
+### CityLight::Render, 0x46f360
+
+Exact: R and U are scaled with Vec3::operator*= (`x *= (k = size)` leaves an x87 copy in the scheduling window), and the
+operand ties follow whole-vector and uniform spellings: `quad[i].position = c` in the init loop as in the corner loop,
+FlareUV's last corner written `0.5f - c + s` as the others, `Forward().Dot(-d)` as CarLight::Render.

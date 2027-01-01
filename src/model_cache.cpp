@@ -14,7 +14,6 @@ ModelCacheState::ModelCacheState()
 }
 
 
-// No ctype initialiser guard here: the original has all of this file in one object.
 
 // FUNCTION: RALLYTROPHY 0x4ade80
 ModelCacheState::~ModelCacheState()
@@ -50,7 +49,7 @@ void ModelCacheState::Preload(std::vector<ModelObject*> objects)
 // Adds every chunk of every mesh of the object to the cache.
 void ModelCacheState::AddObject(ModelObject* object)
 {
-    // fakematch: 2026-12-25 (iteration 363, untagged until now): the pointer; with object->meshes at the two places 124 bytes instead of 120.
+    // fakematch: 2026-12-25: the pointer; with object->meshes at the two places 124 bytes instead of 120.
     MeshList* meshes = &object->meshes;
     for (int i = 0; i < meshes->Count(); ++i) {
         MeshNode* mesh = meshes->At(i);
@@ -59,8 +58,8 @@ void ModelCacheState::AddObject(ModelObject* object)
 }
 
 // FUNCTION: RALLYTROPHY 0x4ae160
-// Computes the chunk's buffer group (bit 0 = material flags 0x80 / 0x100, bit 1 = second texture) and inserts it after the
-// first entry with the same group (`grouped`) or else with the same material; without one it goes to the tail.
+// Computes the chunk's buffer group (bit 0 = material flags 0x80 / 0x100, bit 1 = second texture) and inserts it after
+// the first entry with the same group (`grouped`) or else with the same material; without one it goes to the tail.
 void ModelCacheState::Add(MeshChunk* mesh)
 {
     Sprite* material = mesh->material;
@@ -83,8 +82,8 @@ void ModelCacheState::Add(MeshChunk* mesh)
 }
 
 // FUNCTION: RALLYTROPHY 0x4ae1f0
-// Uploads all entries to the device and empties the list: consecutive chunks of one buffer group share a vertex buffer, consecutive chunks
-// an index buffer, each below 65000 elements. (A single chunk of 65000 or more would never leave the list.)
+// Uploads all entries to the device and empties the list: consecutive chunks of one buffer group share a vertex buffer,
+// consecutive chunks an index buffer, each below 65000 elements. (A chunk of 65000 or more would never leave the list.)
 // History: analysis/history/unk_4ade80.md
 void ModelCacheState::Upload(RenderDevice* renderer)
 {
@@ -141,10 +140,10 @@ void ModelCacheState::Upload(RenderDevice* renderer)
 
 
 static inline int Bal(int a) { return a + 1; }
-// One vertex buffer for all chunks of the list; flags bit 1 selects the format with a second pair of texture coordinates (45, else 13).
+// Makes one vertex buffer for all chunks of the list. Flags bit 1 selects the format with a second pair of texture
+// coordinates (45, else 13).
+// The five Bal calls must stay for the match.
 // FUNCTION: RALLYTROPHY 0x4ae4b0
-// `for (; n; n--)` in both vertex loops spends inline budget, so the first Bal group is 5 (not 6) to keep the
-// first logic_error copy inline.
 // History: analysis/history/model_cache.md
 void ModelCacheState::UploadVertices(int count, unsigned char flags, std::vector<MeshChunk*>* meshList)
 {
@@ -152,9 +151,8 @@ void ModelCacheState::UploadVertices(int count, unsigned char flags, std::vector
         int format = 13;
         if (flags & 2) format = 45;
         DebugLogStub("create vb: %i", count);
-        // The first message is a real std::string temporary; its constructor spends inline budget.
-        // fakematch: 2026-12-24 (iteration 343): five to seven inline sites in front of the first throws
-        // (0-2: 1077 bytes, 3-4: 1114 bytes, 131 differ); what they were is not known.
+        // fakematch: 2026-12-24: five to seven inline sites in front of the first throws (0-2: 1077 bytes, 3-4: 1114
+        // bytes, 131 differ); what they were is not known.
         Bal(1); Bal(1); Bal(1); Bal(1); Bal(1);
         ModelUploadBuffer* buffer = device->CreateVertexBuffer(format, count, 0, 2);
         if (!buffer) throw std::runtime_error(std::string("failed to create vertexbuffer"));

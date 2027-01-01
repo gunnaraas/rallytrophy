@@ -43,3 +43,15 @@ HighScoreMenu::Frame 0x42c8e0:
 - Frame 0x42c8e0: exact at 2676 to about 2790 caller nodes, 2876 with the limits written out: LimitRallyStage (tagged) gives 2788 (written out: 317 lines). With a second function for the
   arcade limit 2748, 211 lines; a free LimitTo(int&, int) 351; one member for the limit value 211 or more; the centre of the selected item as members 374.
 - Setup 0x42c400 (tag kept): without UploadTexture or GetFlagSprite 219 lines, without both 471.
+
+## Notes moved from the source (2027-01-01)
+
+### HighScoreMenu::Setup, 0x42c400, the two helpers
+
+`text = GetText(id)` has the original's calls (the first four _Eos out of line, the last three inline) with six inline calls after
+the last text: the two Sprite::SetColor, the two TrackSelectMenu accessors and these two (inferred, the names are ours).
+
+### HighScoreMenu::LimitRallyStage
+
+fakematch: 2026-12-28 (iteration 369): ours, two uses, both in Frame: written out there, the function has 88 nodes too many for the original's inline choices.
+Beside the bytes: the arcade mode uses this limit too, a slip that fits a shared function.

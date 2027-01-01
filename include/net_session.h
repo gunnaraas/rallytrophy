@@ -1,6 +1,5 @@
-/* Networking (0x4843e0-0x4856ef): DirectPlay 8 peer sessions and
- * lobby launches. rallytrophy.h only declares NetSession; this header may be
- * included before or after it. */
+// Networking: DirectPlay 8 peer sessions and lobby launches (NetSession). rallytrophy.h only declares NetSession; this
+// header may be included before or after it.
 #ifndef NET_SESSION_H
 #define NET_SESSION_H
 
@@ -11,7 +10,8 @@ struct IDirectPlay8LobbiedApplication;
 
 class NetRace; // the network race mode (include/race.h)
 
-// The DirectPlay 8 peer/lobby session (host or join, session description, settings message, +connect/+host command line).
+// The DirectPlay 8 peer/lobby session (host or join, session description, settings message, +connect/+host command
+// line).
 class NetSession { // 0x4a0 bytes
 public:
     NetSession();  // 0x4843e0
@@ -27,15 +27,14 @@ public:
     static int FindCommand(const char* name); // 0x484a90: index in the 8-entry command table, 8 if none
     void Close();                  // 0x484ac0
     HRESULT Release();             // 0x484b20
-    int IsNetworkStart();       // 0x4853d0: 1 = started from a lobby or with the connect / host option of the command line
-    int GetStatus();               // 0x4853e0: 1 ok, 0 0x15800e, -1 otherwise
+    int IsNetworkStart();       // 0x4853d0: 1 = started from a lobby or with +connect / +host
+    int GetStatus();               // 0x4853e0: 1 ok, 0 for result 0x15800e, -1 otherwise
     HRESULT Start();               // 0x485020: host or join the session given on the command line or by the lobby
     void HostSendSettings();           // 0x485400: host: publish the session description, send the settings
     void SetSessionDesc(DWORD maxPlayers); // 0x485540
     void ResendSettings();           // 0x485610: host: resend the settings when flagged
     void EmptyStub();           // 0x48e660 (another module)
     IDirectPlay8Peer* GetPeer() const { return m_peer; }
-    // Inferred from LobbyScreen::Draw, which reads the settings through accessors (names ours).
     int IsJoined() const { return m_joined; }
     int GetGhostMode() const { return m_ghostMode; }
     int GetDamage() const { return m_damage; }
@@ -64,18 +63,18 @@ public:
     int m_rally;                               // 0x47c: index into g_rallyTable (0x4fe7c0)
     int m_ghostMode;                           // 0x480: mirrors g_options.ghostMode (+ghostmode 1)
     int m_damage;                              // 0x484: mirrors g_options.damageEffects (+damage 0 turns it off)
-    int m_cars;                                // 0x488: mirrors g_options.availableCars (novice, intermediate, expert, all)
+    int m_cars;                                // 0x488: g_options.availableCars (novice, intermediate, expert, all)
     int m_kickoutTime;                         // 0x48c: mirrors g_options.kickoutTime
     DWORD m_rallyInfo[4];                      // 0x490: copied from the rally table entry
 };
 
-extern const GUID IID_IDirectPlay8LobbiedApplication; // IID_IDirectPlay8LobbiedApplication [0x4e27d0]
-extern const GUID CLSID_DirectPlay8LobbiedApplication; // CLSID_DirectPlay8LobbiedApplication [0x4e27e0]
-extern const GUID CLSID_DP8SP_TCPIP; // CLSID_DP8SP_TCPIP [0x4e27f0]
-extern const GUID IID_IDirectPlay8Address; // IID_IDirectPlay8Address [0x4e2820]
-extern const GUID CLSID_DirectPlay8Address; // CLSID_DirectPlay8Address [0x4e2830]
-extern const GUID IID_IDirectPlay8Peer; // IID_IDirectPlay8Peer [0x4e2800]
-extern const GUID CLSID_DirectPlay8Peer; // CLSID_DirectPlay8Peer [0x4e2810]
+extern const GUID IID_IDirectPlay8LobbiedApplication; // 0x4e27d0
+extern const GUID CLSID_DirectPlay8LobbiedApplication; // 0x4e27e0
+extern const GUID CLSID_DP8SP_TCPIP; // 0x4e27f0
+extern const GUID IID_IDirectPlay8Address; // 0x4e2820
+extern const GUID CLSID_DirectPlay8Address; // 0x4e2830
+extern const GUID IID_IDirectPlay8Peer; // 0x4e2800
+extern const GUID CLSID_DirectPlay8Peer; // 0x4e2810
 
 // DPN_BUFFER_DESC.
 struct BufferDesc {

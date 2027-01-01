@@ -43,3 +43,27 @@ Moved from the source on 2026-12-25 (iteration 361); remaining replaced lines (h
 static __forceinline void ReadInt(File* f, int& v) { f->Read(&v, 4); }
 static __forceinline void ReadArray(File* f, float*& dst, int n)  // allocate n floats and read them
 ```
+
+## Notes moved from the source (2027-01-01)
+
+### ReplayFiles::ReplayFiles, 0x403c90
+
+The empty constructor stands in front of the class's first function.
+
+### the helpers ReadInt and ReadArray
+
+The two helpers are free functions (File gains no member for them: header-count effect).
+
+### ReplayFiles::SaveReplay, 0x404100
+
+Exact only because this file also holds the TU's earlier functions: VC6 clones the epilogue at the dec-refcount
+arm of the
+inlined string dtor in the first function emitted of a TU, so do not split this into a file of its own.
+
+### ReplayFiles::SaveChamp, 0x4042c0
+
+The rally and stage are read through accessors (two more inline call sites in the budget).
+
+### ReplayFiles::WriteState, 0x4047c0
+
+Player's accessor: its result is copied as a float, as in SaveGame::SaveStats.

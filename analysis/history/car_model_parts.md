@@ -57,3 +57,28 @@ Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the 
 // ----
 // fakematch: 2026-12-25 (iteration 361, untagged until now): the helper is ours and used once; the same lines written out, as at the other parts, give 851 differing bytes.
 ```
+
+## Notes moved from the source (2027-01-01)
+
+### SetVisible
+
+Two functions need it: with the flags written out 851 bytes of the drive light's function and 268 of SetCockpitView differ.
+
+### Car::BuildVisibleParts, 0x468c70
+
+The visibility write goes through the inline SetVisible; the inverted `visible = 1` branch gives `jne X; jmp end`.
+Use direct list->data expressions so the old-buffer argument lands after the rep movs.
+
+### Car::SetCockpitView, 0x4691e0
+
+The five emitters are reached through SceneNode* locals (their flag bytes). Switches between the outside and the cockpit camera: takes the
+
+### Car::SetTransparent, 0x4693a0
+
+Test the alternate-blend flag as `orig->flags & 0x4000`: it settles the live/saved/1/2
+register order.
+Loop is `while(live){if(!saved)break;}` with the else branch loading saved then live.
+
+### Car::SetTransparent, the colors
+
+The four colours through Sprite::SetColor: its reference stores keep the flag words in place.

@@ -1,5 +1,4 @@
-// PlayerNameMenu (0x43d770-0x43f9df): the "Enter your name" screen. Map: analysis/range-43d770.md section 1; classes in
-// include/player_name_menu.h.
+// The "Enter your name" screen (PlayerNameMenu). The class is in include/player_name_menu.h.
 #include <string>
 #include "race.h"
 #include "net_session.h"
@@ -23,8 +22,7 @@
 #include <string.h>
 #include <vector>
 
-// Layout constants of the constructor (the original reads each from .rdata; sums are not folded).
-// The constants of this file in the order the original has them in .rdata (0x4e17d8..0x4e17fc).
+// Layout constants, in 1024x768 screen units.
 static const float kFirstRowY = 262.0f;          // 0x4e17d8: first row y
 static const float kRowStep = 42.0f;         // 0x4e17dc: row pitch
 static const float kTitleX = 54.0f;   // 0x4e17e0
@@ -33,14 +31,11 @@ static const float kBackY = 610.0f;        // 0x4e17e8: Back row y
 static const float kTextX = 54.0f;             // 0x4e17ec: name column x
 static const float A1_NameX = 381.0f;      // 0x4e17f0
 static const float kArrowX = 762.0f;       // 0x4e17f4: arrow column x
-static const float kFlagCount = 64.0f;   // icon cells (the grid is 4 x 16) (0x4e17f8)
+static const float kFlagCount = 64.0f;   // 0x4e17f8: number of icon cells (a 4 x 16 grid)
 #define A1_NameXAdd 58.0f    // 0x4e14c4
-// 8.0f is the pooled literal 0x4e1644 in the original: written as the literal.
-
 // Three texts; nothing reads the first one.
 int g_continueBackTextIds[3] = {148, 23, 24};  // 0x4f8f18: ?, Continue, Back
 
-// Constants the original reads from .rdata as separate objects.
 #define A4_ONE 1.0f
 // The player profile g_options (0x501300) holds the default names (playerNames), the flags (playerNationalities) and the
 // number of rows (playerCount). Run writes names and flags back.
@@ -54,7 +49,7 @@ PlayerNameMenu::PlayerNameMenu()
     m_state = 0;
     for (int i = 0; i < 6; i++) {
         name[i] = g_options.playerNames[i];
-        // Operands in the original's order.
+        // The operands of both position sums must stay in this order for the match.
         positions[i].x = (A1_NameXAdd + A1_NameX) * g_screenScale.x;
         positions[i].y = ((float)i * kRowStep + kFirstRowY - 8.0f) * g_screenScale.y;
         labels[i].text = GetText(0x94);
@@ -87,7 +82,8 @@ PlayerNameMenu::~PlayerNameMenu()
 }
 
 // FUNCTION: RALLYTROPHY 0x43dc70
-// Uses (col + 1) / (row + 1) expression temporaries so the int->float conversions share one stack slot.
+// Builds the 64 flag cells (4 x 16) and the name plate sprite; does nothing if the screen is set up already.
+// `col + 1` and `row + 1` must stay inside the expressions for the match.
 void PlayerNameMenu::Setup(Game* game)
 {
     if (m_state) {
@@ -163,11 +159,9 @@ int PlayerNameMenu::Open(Game* game, NetRace* net_)
     return Run();
 }
 
-// ---- module end: guard-bit initialiser of the STL header statics and its atexit registration ----
-
 // FUNCTION: RALLYTROPHY 0x43df70
-// `int rows = rowCount + 1;` as a named local before the Game::DrawMenuFrame call fixes the register choice and loop-
-// pointer setup order.
+// Runs the screen and writes the names and flags back to the profile. Returns the selected item, or -1 when cancelled.
+// `rows` must be a named local for the match.
 // History: analysis/history/player_name_menu.md
 int PlayerNameMenu::Run()
 {
@@ -447,11 +441,9 @@ int PlayerNameMenu::Run()
     return r;
 }
 
-// Module end: guard-bit initialiser of the STL header statics and its atexit registration.
-
 // FUNCTION: RALLYTROPHY 0x43ee70
-// Reuse the row counter for arrow rectangles to reproduce the original temporary slots.
 // Pushes the hit rectangles: a row per name, Continue, Back, then a left and a right arrow per used row.
+// `i` must serve both loops for the match.
 void PlayerNameMenu::BuildRects()
 {
     float top;
@@ -503,8 +495,7 @@ void PlayerNameMenu::BuildRects()
 }
 
 // FUNCTION: RALLYTROPHY 0x43f400
-// Draws the 12x24 pixel text cursor quad at (x, y) from the cursor cell of the font material.
-// The by-value Color parameter gives EH state 0.
+// Draws the text cursor, a 12 x 24 quad in 1024x768 units, at (x, y) from the cursor cell of the font material.
 void PlayerNameMenu::DrawTextCursor(RenderDevice* device, float x, float y, Color color)
 {
     void* material = m_game->GetMenuItems();
@@ -541,7 +532,7 @@ void PlayerNameMenu::SetupLabels()
 
 // FUNCTION: RALLYTROPHY 0x43f740
 // Draws the 512x256 "linename" plate behind the name rows with its top left corner at (x, y) in 1024x768 units.
-// Construct Color after the arrays; assign it later to preserve EH and store scheduling.
+// `color` must be declared after the arrays and assigned later for the match.
 void PlayerNameMenu::DrawPlate(float x, float y)
 {
     Vec2 uv[4];
@@ -590,5 +581,4 @@ int PlayerNameMenu::CheckCheatName(const char* name)
 // FUNCTION: RALLYTROPHY 0x43f9d0
 // SYMBOL: _$E33
 
-// Empty or one-line members the linker folded with an identical function of another class.
 // PlayerNameMenu::Draw is defined in the class (0x4414c0 is the inline copy).

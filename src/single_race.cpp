@@ -1,6 +1,5 @@
-// Single-player race mode SingleRace (0x4807d0-0x48138f, vtable 0x4e23ac): the
-// race-mode class for a normal race. It derives from RaceMode (base ctor
-// 0x485bb0, dtor 0x485da0) like the network race mode.
+// The race mode of a single-player race (SingleRace, vtable 0x4e23ac). It derives from RaceMode (constructor 0x485bb0,
+// destructor 0x485da0), like the network race mode.
 #include "car.h"
 #include "stage.h"
 #include "race.h"
@@ -25,8 +24,9 @@ SingleRace::~SingleRace()
 }
 
 // FUNCTION: RALLYTROPHY 0x480830
-// Starts a race: countdown time -3000 ms, intro on, race frozen; resets every car and AI, puts each car on its start slot,
-// gives every AI driver the other players as opponents, loads the tyre data and sets the AI skill for the rally.
+// Puts the race at its start: the clock at -3000 ms, intro on, frozen. Resets the cars and AI drivers, puts each car on
+// its start slot, gives every non-local player's AI the other players as opponents, loads the tyre data and sets the AI
+// skill from the stage's track number. replay 0 also clears the stage times.
 void SingleRace::PlaceAtStart(int replay)  // 0x10
 {
     unsigned int i, j, k;
@@ -68,8 +68,8 @@ void SingleRace::PlaceAtStart(int replay)  // 0x10
     }
 }
 
-// Sets the clock back to -3000 ms without moving the cars. mode != 0 puts the cars into replay mode 2 (playing), 0 into mode 1
-// (recording).
+// Sets the clock back to -3000 ms without moving the cars. replay != 0 puts the cars into replay mode 2 (playing), 0
+// into mode 1 (recording).
 // FUNCTION: RALLYTROPHY 0x4809d0
 void SingleRace::Reset(int replay)
 {
@@ -91,9 +91,9 @@ void SingleRace::Reset(int replay)
 }
 
 // FUNCTION: RALLYTROPHY 0x480a50
-// One race tick: advances the clock (the race starts once running is set, after 10 ticks), then runs the cars in
-// steps of at most 4 ms (player input, collisions between cars that are not ghosts, stage update) and finally lets finished
-// non-local players become ghosts.
+// Runs one race tick of dt ms: advances the clock (the race runs once it is ready and 10 ticks have passed), runs the
+// cars in steps of at most 4 ms (player input, collisions between cars that are not ghosts, stage update) and lets
+// finished players other than the local one become ghosts.
 void SingleRace::Update(int dt)
 {
     unsigned int i, j;
@@ -181,10 +181,9 @@ void SingleRace::Update(int dt)
 #include "float_to_int.h"
 
 // FUNCTION: RALLYTROPHY 0x480ce0
-// Ends the race: estimates the stage time of every player still driving from the distance along the stage, interpolated
-// between the nearest reset points.
-// Has an __asm block (ebp frame); `before += progress` at the end of each of the three branches; restored 1.00
-// debug-log calls are byte-neutral.
+// Ends the race: estimates the stage time of every computer driver on the track (kind 1) that has not finished, from
+// the distance along the stage, interpolated between the nearest reset points.
+// `before += progress` must stay at the end of each of the three branches for the match.
 // History: analysis/history/single_race.md
 void SingleRace::FinishRace()  // 0x18
 {
@@ -354,10 +353,7 @@ void SingleRace::AssignStartSlots(int newRace)
 
 // FUNCTION: RALLYTROPHY 0x480800
 // SYMBOL: ??_GSingleRace@@UAEPAXI@Z
-// SingleRace scalar deleting destructor
 
-// Module end: the guard-bit initialiser of the STL header statics and its
-// atexit registration, which VC6 emits for every file including <string>/<vector>.
 
 // FUNCTION: RALLYTROPHY 0x481360
 // SYMBOL: _$E24
