@@ -1,6 +1,5 @@
-// LoadScreen (0x403230..0x403ba0, ctype pair 0x403c60): the screen shown while a stage loads: two full-screen images
-// "LoadingT<n>.tga" / "LoadingT<n>C.tga" (the second one fades in), a text line and the progress bar.
-// std::string::append 0x403ba0 is the instance the replay file code (src/replay_files.cpp) calls too.
+// LoadScreen: the screen shown while a stage loads. It has two full-screen pictures, LoadingT<n>.tga and
+// LoadingT<n>C.tga (the second one fades in), a text line and the progress bar.
 #include <windows.h>
 #include <stdlib.h>
 #include <string.h>
@@ -9,13 +8,11 @@
 #include "vec2.h"
 #include "float_to_int.h"
 extern const char* GetText(int index);   // text by index
-// Defined without initialiser in the original's order: with a precompiled header the compiler lays them out from the last to the first.
-static Vec2 g_loadTextPosition(32.0f, 600.0f);     // loading screen: text position in the 1024x768 design space [0x5070d8]
+static Vec2 g_loadTextPosition(32.0f, 600.0f);     // text position in the 1024x768 design space [0x5070d8]
 
 class Game; // the one definition is include/game.h
 extern Game* g_game;  // 0x56b0c8
 
-// The _$E block is the initialiser of g_loadTextPosition (ctor thunk 0x403230, atexit registration 0x403250, empty destructor 0x403260, wrapper 0x403220).
 char g_loadLevelText[32];  // 0x5070b8: _itoa scratch buffer
 
 // FUNCTION: RALLYTROPHY 0x403220
@@ -65,6 +62,7 @@ LoadScreen::~LoadScreen()
     Cleanup();
 }
 
+// Loads the pictures of loading screen `level` and the sprite of the progress bar.
 // FUNCTION: RALLYTROPHY 0x4033f0
 void LoadScreen::Init(int level)
 {
@@ -117,9 +115,10 @@ void LoadScreen::SetText(const char* s)
     text = s;
 }
 
-// Draws the screen for the progress t (0..1) of the current half of the loading, at most every 40 ms (always at t >= 1).
-// Every 150 ms a network game also sends the total progress in percent: t * 50, plus 50 when mode is not 0 (the second half).
-// front's alpha (float 0xf, +0x3c) is t * alphaScale + alphaOffset. The bar covers y 687..719 of the 1024 x 768 screen.
+// Draws the screen for the progress `t` (0..1) of the current half of the loading, at most every 40 ms (always at
+// t >= 1). Every 150 ms, a network game also sends the total progress in percent: t * 50, plus 50 when mode is not 0
+// (the second half). The alpha of `front` (float 0xf, +0x3c) is t * alphaScale + alphaOffset. The bar covers y 687..719
+// of the 1024 x 768 screen.
 // FUNCTION: RALLYTROPHY 0x403890
 void LoadScreen::Draw(float t)
 {
@@ -185,4 +184,3 @@ void LoadScreen::Draw(float t)
 
 // FUNCTION: RALLYTROPHY 0x403ba0
 // SYMBOL: ?append@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@PBDI@Z
-// std::string::append(const char*, size_t)

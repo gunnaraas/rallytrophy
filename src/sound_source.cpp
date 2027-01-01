@@ -1,5 +1,4 @@
-// SoundSource member functions (0x49b630-0x49b8df). The class is declared in
-// sound.h; the sound system that drives it is in sound.cpp.
+// SoundSource member functions. The class is declared in sound.h; the sound system that drives it is in sound.cpp.
 #include "race.h"
 #include "rallytrophy.h"
 
@@ -92,7 +91,7 @@ void SoundSource::SetVolume(int v)
         }
         volume = v;
         if (is3D) {
-            // The original divides (the constant has its own place in .rdata, 0x4e27b0: VC6 names an unrounded reciprocal differently).
+            // `v / 127.0f` must stay a division for the match.
             volumeScale = v / 127.0f;
             baseMinDistance = nearDistance * volumeScale + 0.001f;
             baseMaxDistance = farDistance * volumeScale + 0.1f;
@@ -129,8 +128,7 @@ void SoundSource::SetPosition(const Vec3* p)
     flags |= SOUND_CHANGED_POSITION;
 }
 
-// Module-end guard pair VC6 emits for files that include the STL headers:
-// guard bit 0 of 0x5826d5, then atexit(0x402c90).
+
 
 // FUNCTION: RALLYTROPHY 0x49b8b0
 // SYMBOL: _$E23

@@ -88,3 +88,15 @@ inline float Dot(const Vec3& a, const Vec3& b) { return (a.y * b.y + a.z * b.z) 
                 depth = n;
             device->DrawQuad(s_quad, texture, depth);
 ```
+
+## Notes moved from the source (2027-01-01)
+
+### CarLight::CarLight (0x46e8e0)
+
+Also resets the shared glow quad (zero normals/second uv set, white colour).
+The culling sphere at 0xb8..0xcc is SceneNode::ownBounds: SetOriginSphere(1.0f), then a plain `ownBounds.flags |= 1`
+
+### CarLight::Render (0x46ea20)
+
+Every vector operation is a Vec3 member; ViewDepth takes the view matrix and row 3 of the world matrix directly (through a local for the
+matrix 16 bytes differ, through Position() 6). t is the facing of the light, then its depth.

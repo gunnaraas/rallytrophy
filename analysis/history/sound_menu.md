@@ -32,3 +32,10 @@ Setup, the row loop:
 Setup 0x451040: the four logs gave 999 bytes instead of 998, 220 differ, while the title was a MenuLabel. With the title as a string and single members, as in
 GraphicsMenu, MenuManager and RaceOptionsMenu, exact with and without logs. That adds members to menu_screen.h. SetupDlgProc (winmain.cpp) with all its file's logs
 then failed (1973 bytes); the two unused words of these titles are one array `unk30[2]` / `unk78[2]` in all four classes, as one class had it already.
+
+## Notes moved from the source (2027-01-01)
+
+### SoundMenu::Frame (0x451460)
+
+Title colour goes through the inline SetColorObj(Color(...)) setter; the (1, 1) scale object is set in both arms.
+400.0f is the plain float kToggleWidth; `selected` is declared before the colour and scale objects.

@@ -1,12 +1,10 @@
-/* SnowFall weather effect (0x474c50-0x4758af, vtable 0x4e2038, 0x202c bytes),
- * owned by the Stage at +0x6b0. Map: analysis/range-4741a0.md section 2.2.
- * Include after rallytrophy.h, race.h and car_particles.h. */
+// SnowFall: the snow of a stage, owned by the Stage at +0x6b0 (0x202c bytes, vtable 0x4e2038). Include after
+// rallytrophy.h, race.h and car_particles.h.
 #ifndef SNOW_FALL_H
 #define SNOW_FALL_H
 
 class TextureCacheState; // include/texture_cache.h
 
-// A renderable batch of quads (0x38 bytes; ctor 0x4baf40, dtor 0x4baf90).
 #include "mesh_chunk.h"
 
 // Abstract base of the Stage's weather effects (vtable 0x4e2000: slot 0 the scalar deleting
@@ -41,7 +39,7 @@ public:
     int count;                         // 0x0c
     MeshChunk* mesh;                        // 0x10
     float threshold;                   // 0x14: minimum view depth of a drawn flake (1.0)
-    Vec3 box;                          // 0x18: size of the weather box (its empty dtor gives the EH frame state 1)
+    Vec3 box;                          // 0x18: size of the weather box
     SnowFlake* flakes;                 // 0x24
     float size;                        // 0x28: edge length of a flake quad (0.05)
     int sway[2][1024];                 // 0x2c: x and z sway tables (65535 * 0.2 / box * cos/sin)

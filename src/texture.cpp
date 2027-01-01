@@ -1,5 +1,4 @@
-// Texture (0x4a7fd0..0x4a8500; the scalar deleting destructor 0x4a8560 is a COMDAT of this TU placed after the pair 0x4a8530).
-// One TU per ctype<wchar_t>::id pair segment of 0x4a65b1..0x4aac40; this one ends with the pair at 0x4a8530 (tools/tu/boundary_map.py). History: analysis/history/model_triangle_cache.md
+// Texture: a picture loaded from a file and uploaded to the device.
 #define LOADING_SCREEN_FULL_LAYOUT
 #define SPRITE_EH_LAYOUT
 #include <math.h>
@@ -108,12 +107,11 @@ void Texture::CreateAlpha()
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x4a8350
-// Loads the picture and makes the device texture. Flag 0x400 keeps the full size, 0x200 halves the sides, 0x100
+// Loads the picture and makes the device texture. Flag 0x400 keeps the full size, 0x200 halves the sides, and 0x100
 // quarters them (under 64 only halved; at most 256). Sides of 16 and less stay.
-// The x-shift loop halves a fresh copy `int w = width`, like `int h` below: the extra variable gives the original's
-// regalloc.
-// History: analysis/history/model_triangle_cache.md
+// The local `w` of the x-shift loop must stay for the match.
+// FUNCTION: RALLYTROPHY 0x4a8350
+// History: analysis/history/texture.md
 void Texture::Upload(RenderDevice* device)
 {
     if (uploaded & 1)
@@ -201,7 +199,6 @@ void Texture::Unlock()
     }
 }
 
-// The Texture scalar deleting destructor is a COMDAT: the linker placed it after the Sprite-side pair (0x4a8530), but it is
-// emitted for the Texture vtable of this TU.
+
 // FUNCTION: RALLYTROPHY 0x4a8560
 // SYMBOL: ??_GTexture@@UAEPAXI@Z

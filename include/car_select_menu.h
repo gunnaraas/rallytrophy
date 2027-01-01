@@ -1,4 +1,4 @@
-/* CarSelectMenu (0x420490-0x4243af): the car selection screen. Map: analysis/range-420490.md. */
+// The car selection screen and one of its listed cars.
 #ifndef CAR_SELECT_MENU_H
 #define CAR_SELECT_MENU_H
 #include <string>
@@ -7,8 +7,7 @@
 #include "hud_pair.h"
 
 #include "menu_point.h"
-// One listed car (0xa8 bytes; ctor 0x421a80, dtor 0x421b80): the texts and pictures from data/cars/car_<N>;
-// elements of CarSelectMenu::entries.
+// One listed car (0xa8 bytes): the texts and pictures from data/cars/car_<N>. The elements of CarSelectMenu::entries.
 class CarMenuEntry {
 public:
     CarMenuEntry();                      // 0x421a80
@@ -22,7 +21,7 @@ public:
     Sprite* book;                      // 0xa4: carbook.tga
 };
 
-// The car selection screen (data/menu/carmenu.ini; Game+0x59e4, 0x24c bytes, vtable 0x4e14ac = {dtor 0x420730, Setup, Release, Slot3}).
+// The car selection screen (data/menu/carmenu.ini; Game+0x59e4, 0x24c bytes, vtable 0x4e14ac).
 class CarSelectMenu : public MenuScreen {
 public:
     CarSelectMenu();                      // 0x4205e0
@@ -30,9 +29,10 @@ public:
     virtual void Setup(Game* game);
     virtual void Release();             // 0x421d00: release the car entries and the item rectangles
     virtual void Draw(int unused) {}
-    int Run(Game* game, int index, NetRace* race);   // 0x421e30: build the car list, then lay it out; -1 on back (Frame's result)
+    int Run(Game* game, int index, NetRace* race);   // 0x421e30: build the car list, then lay it out; -1 on back
+                                                     // (Frame's result)
     int Frame();                       // 0x421fa0: 1 once a car is chosen, -1 on back/quit
-    int IsOddCar(int car);              // 0x4242a0: 1 for the odd car numbers (reads only its stack argument)
+    int IsOddCar(int car);              // 0x4242a0: 1 for the odd car numbers
     void RefreshUnits();               // 0x423b90: rewrite the four car-info strings of every entry in the chosen units
     void LoadCars();                   // 0x420db0: read the per-car info.ini files and load the photo sprites
     void LoadLayout();                 // 0x422fc0: hit rectangles from data/menu/carmenu.ini
@@ -43,7 +43,7 @@ public:
     MenuPoint unk30;                   // 0x30
     MenuPoint titlePosition;           // 0x38: screen width / 1024 * 32, height / 768 * 16
     int unk40;                         // 0x40: -1 after Setup
-    std::string infoLabels[8];         // 0x44: eh vector ctor 0x4c11f4
+    std::string infoLabels[8];         // 0x44
     std::string continueText;            // 0xc4
     std::string carSelectionText;        // 0xd4
     std::string transmissionText;        // 0xe4
@@ -60,8 +60,9 @@ public:
     CarMenuEntry* entries;               // 0x240
     int photoFadeStart;  // 0x244
     NetRace* net;                      // 0x248: the network race (Run), serviced every frame by Frame
-    // The chosen car and its two-valued option, read by Game after Run. Inline accessors as in the original: with the members
-    // themselves Game::StartRace 0x433220 is 860 instruction lines off and 0x433bc0 281.
+    // The chosen car and its two-valued option, read by Game after Run. The accessors must stay for the match of
+    // Game::StartRace.
+
     int SelectedCar() { return cars[carSel[0]].car; }
     int SelectedAutomaticGears() { return automaticGears; }
 };

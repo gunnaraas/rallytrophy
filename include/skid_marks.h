@@ -1,12 +1,9 @@
-/* Tyre marks SkidMarks (0x4741a0-0x474c4f, vtable 0x4e2014, 0x6558 bytes): one
- * object per wheel, 4 embedded in a Car at +0x2748. A ring of 128 (64 at
- * quality 1, 32 at 0) quads. Map: analysis/range-4741a0.md section 2.1.
- * Include after rallytrophy.h, race.h and car_particles.h. */
+// SkidMarks: the tyre marks of one wheel (0x6558 bytes, vtable 0x4e2014). Each Car embeds four at +0x2748. The marks
+// are a ring of 128 quads (64 at quality 1, 32 at 0). Include after rallytrophy.h, race.h and car_particles.h.
 #ifndef SKID_MARKS_H
 #define SKID_MARKS_H
 
-// One tyre-mark quad (0xc8 bytes); the implicit ctor/dtor (0x474480/0x4744d0)
-// are the EH vector callbacks of the ring array.
+// One tyre-mark quad (0xc8 bytes). Its implicit constructor and destructor are at 0x474480 and 0x4744d0.
 struct SkidSegment {
     Vec3 start;                        // 0x00: near edge centre
     Vec3 end;                          // 0x0c: far edge centre (the wheel position)
@@ -22,7 +19,7 @@ public:
     void Expire();                     // 0x474600
     void AddSegment(Vec3* pos, Vec3* axis, Vec3* fallback, float alpha, int id); // 0x4746b0
     virtual void Render(RenderDevice* device, Camera* camera); // 0x474a80
-    virtual void Draw(RenderDevice* device, Camera* camera, class DrawQueue* queue) { Render(device, camera); } // slot 6 (0x477080, folded)
+    virtual void Draw(RenderDevice* device, Camera* camera, class DrawQueue* queue) { Render(device, camera); } // 0x477080
 
     int capacity;                      // 0x124: 0x80 >> (2 - quality)
     int quality;                       // 0x128

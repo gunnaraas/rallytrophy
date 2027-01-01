@@ -1,13 +1,11 @@
-/* Replay and network state glue of the Car (0x4654f0-0x465e5f, stub 0x465e60).
- * Map: analysis/range-4649f0.md section 2. Include after race.h and rallytrophy.h.
- * The Car members SetReplayMode 0x4654f0, LoadReplay 0x465530, SaveReplay 0x465550, GetState, SetState 0x4658a0, GetWear and
- * SetWear 0x465d80 are declared in car.h. */
+// CarStateData and CarWearData, the packets of replays and network races. The Car members that fill and apply them are
+// declared in car.h. Include after race.h and rallytrophy.h.
 #ifndef CAR_STATE_H
 #define CAR_STATE_H
 
 #pragma pack(push, 1)
-// One network/replay sample of a car (0x57 bytes, unaligned dwords inside). Layout from the stores of
-// Car::GetState; PlayerSample (race.h) is the same packet seen from the player side.
+// One network or replay sample of a car (0x57 bytes, with unaligned dwords inside). PlayerSample (race.h) is the same
+// packet seen from the player side.
 struct CarStateData {
     int time;                          // 0x00: written by the caller
     BYTE throttle;                     // 0x04: Car::throttle * 255
@@ -17,7 +15,8 @@ struct CarStateData {
     BYTE steer;                        // 0x08: Car::steerAnalog * 127 + 128
     BYTE gear;                         // 0x09: Car::drivetrain.gear
     unsigned short rpm;                // 0x0a: Car::drivetrain.engineSpeed
-    short steerRate;                   // 0x0c: (mean of the newest 4 entries of steerHist - mean of the oldest 4) * 16383
+    short steerRate;                   // 0x0c: (mean of the newest 4 entries of steerHist - mean of the oldest 4) *
+                                       // 16383
     Quat rotation;                     // 0x0e: CarBody::orientation
     Vec3 position;                     // 0x1e: CarBody::position
     Vec3 linMom;                       // 0x2a: CarBody::linMom
@@ -26,7 +25,8 @@ struct CarStateData {
     short spin[4];                     // 0x46: Wheel::spin * 255
     // The speed of the spring, not its load.
     short springVelocity[4];           // 0x4e: CarSpring::vel * 255
-    BYTE shiftProgress;                // 0x56: Car::armLevel * 255 while Car::shifting, else 0; SetState puts it into Car::shiftProgress
+    BYTE shiftProgress;                // 0x56: Car::armLevel * 255 while Car::shifting, else 0; SetState puts it into
+                                       // Car::shiftProgress
 };
 // The wear packet (0x14 bytes).
 struct CarWearData {

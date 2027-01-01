@@ -1,11 +1,9 @@
-// TU 0x40b0c0..0x40b600 (pair 0x40b8a0): Vec3's scale operator, the place and size of the pace-note pictures (Vec2 file-statics) and
-// PaceNoteQueue, the queue of the pace-note pictures on the screen.
+// The queue of pace-note pictures on the screen, and Vec3's scale operator.
 #include <string>
 #include <vector>
 #include <windows.h>
 #include "race.h"
 #include "rallytrophy.h"
-// The Game class and its remaining prerequisite headers.
 #include "menu_screen.h"
 #include "service_menu.h"
 #include "race_options_menu.h"
@@ -32,10 +30,8 @@ Vec3 Vec3::operator*(float scale) const
     return Vec3(scale * x, scale * y, scale * z);
 }
 
-// 0x40b0f0 is TriCollector's inline constructor emitted out of line for the dynamic initialiser of the shared query
-// SharedTriCollector::Shared; its marker is in src/stage_sign.cpp, where $E19 references it.
+// 0x40b0f0, TriCollector's inline constructor, has its marker in src/stage_sign.cpp.
 
-// Compiler-generated $E initialiser and atexit registration of this global.
 static Vec2 g_paceNoteOrigin(512.0f, 100.0f);  // 0x5083d8
 static Vec2 g_paceNoteSize(64.0f, 64.0f);  // 0x5083d0
 
@@ -110,8 +106,8 @@ PaceNoteQueue::PaceNoteQueue()
 }
 
 
+// Empties the queue.
 // FUNCTION: RALLYTROPHY 0x40b560
-// Empties the queue. head = 0 first, then a loop to 4, which VC6 unrolls to one dword store.
 void PaceNoteQueue::Clear()
 {
     head = 0;
@@ -119,8 +115,9 @@ void PaceNoteQueue::Clear()
         used[i] = 0;
 }
 
+// Queues picture `corner`, a cell of the 4 x 4 sheet (g_paceNoteCells), shown from time `t` (ms). The queue is a ring
+// of four.
 // FUNCTION: RALLYTROPHY 0x40b580
-// Queues picture `corner`, a cell of the 4 x 4 sheet (g_paceNoteCells), shown from time t (ms). The queue is a ring of four.
 void PaceNoteQueue::Push(int corner, int t)
 {
     int i = head;
@@ -133,14 +130,14 @@ void PaceNoteQueue::Push(int corner, int t)
     head = (head + 1) & 3;
 }
 
+// Draws the queued pictures in a row, centred horizontally on g_paceNoteOrigin. A picture fades in for 500 ms, fades
+// out from 4500 ms and is dropped after 5000 ms. `now` is in ms.
 // FUNCTION: RALLYTROPHY 0x40b600
-// Draws the pictures in a row centred on g_paceNoteOrigin. A picture fades in for 500 ms, fades out from 4500 ms and is dropped after 5000 ms.
-// The cutoff is a named local (cut = now - 5000) and the loop is k < 4: without the local, k < 4 materialises
-// the used[] cursor through eax and only k <= 3 keeps the original's register use (with cmp 3/jle).
+// History: analysis/history/pace_note_queue.md
 void PaceNoteQueue::Draw(int now)
 {
     int total = 0, alive = 0;
-    // fakematch: 2026-12-25 (iteration 361, untagged until now): the local is read once; `t < now - 5000` gives 444 differing bytes.
+    // fakematch: 2026-12-25: the local is read once; `t < now - 5000` gives 444 differing bytes.
     int cut = now - 5000;
     for (int k = 0; k < 4; k++) {
         if (used[k]) {
@@ -150,8 +147,8 @@ void PaceNoteQueue::Draw(int now)
             } else {
                 int age = now - t;
                 if (age < 500) {
-                    // The original divides (the constant has its own place in .rdata, 0x4e13b0: VC6 names an unrounded reciprocal differently).
-                    float scaled = (float)age / 500.0f; // original: (age * 0.002) * 255, VC6 regroups the one-liner
+                    // `(float)age / 500.0f` must stay a division for the match.
+                    float scaled = (float)age / 500.0f;
                     scaled = scaled * 255.0f;
                     int a = FloatToInt(scaled);
                     BYTE alpha = (BYTE)a;

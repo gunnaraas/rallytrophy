@@ -500,3 +500,172 @@ fakematch: 2026-12-25 (iteration 363): the setter is ours and serves Car::Attach
 ### CarParticles::color
 
 Color color;                       // 0x12c: particle ARGB (empty dtor: gives the ctor a second EH state)
+
+### Camera::NearPlane and Camera::FarPlane
+
+The projection getters (Stage::RenderSky passes them to the device: fld / fstp argument copies, where a plain member read is an
+integer move).
+
+### Camera::Fov
+
+The local keeps the returned value a float copy (the original's fld / fstp in ViewManager::UpdatePose, where it is assigned to a
+variable). In Stage::RenderSky's arguments both forms give the same bytes, so the other two getters show nothing either way.
+
+### CarSelectMenu::SelectedCar and SelectedAutomaticGears
+
+The chosen car and its two-valued option, read by Game after Run. Inline accessors as in the original: with the members
+themselves Game::StartRace 0x433220 is 860 instruction lines off and 0x433bc0 281.
+
+### HighScoreMenu (include/high_score_menu.h)
+
+HighScoreMenu (0x42c2b0-0x42e92f): a MenuScreen subclass embedded in the Game object at +0x1e9c (0x16c bytes,
+vtable 0x4e1630 {0x42c360, Setup 0x42c400, Release 0x42c860, Slot3 0x4414c0}). It shows the high-score box
+(data/menu/highscorebox.tga) and country flags. Map: analysis/range-4266c0.md module 4. Include after
+race.h, rallytrophy.h and menu_screen.h (MenuScreen, MenuLabel, Game, Sprite). Members recovered from the
+ctor (unwind 0x4e7420: base, items), the dtor (0x4e7450: base, items, toggle) and Setup.
+
+### SpriteCell (include/player_name_menu.h)
+
+One 64x32 pixel cell of the flag sheet (0x1c bytes): texture and UV corners. Implicit constructor 0x43db40 (vector
+constructor of the two Vec2, empty ctor 0x490ad0 / dtor 0x402c90) and destructor 0x43db60.
+
+### WrappedGlyphFont::SetColor (0x4243b0)
+
+The plain-dword overload, folded with the one above (identical code): TrackSelectMenu::DrawDetails / DrawDescription push the
+colour word to 0x4243b0 while the other callers build the ColorArg in the argument slot. It takes a Color and is an inline
+member too: the linker folds inline functions only with each other, and the original has one copy.
+
+### WrappedGlyphFont::color (include/glyph_font.h)
+
+    Color color;                // 0x120 (empty dtor: an EH unwind state of the ctor 0x4a9520)
+
+### ColModel element types (include/col_model.h)
+
+The element types are TVert and Tri (include/tri_collector.h): their implicit constructor and destructor are the ones the array
+new / delete of the original call (0x490ad0, 0x402c90).
+
+### ColModel::centers
+
+The centres are Vec3: both constructors allocate them with the eh vector constructor iterator (element size 0xc, ctor 0x490ad0 /
+dtor 0x402c90, the folded empty Vec3() / ~Vec3()), ~ColModel 0x41b190 / FreeVerts 0x41b530 free them the same way, the box
+constructor 0x41a890 copies a centre with Vec3's user operator= (x and y loaded ahead) and Transform 0x41b270 reads each as a
+3-float point.
+
+### ColHolder
+
+Owns a collision model. 0x04 is a member with an empty destructor (EH state 0 of the constructors and of the destructor 0x41b990):
+the constructors copy the collision mesh's bounds (MeshModel::bounds, the first 0x30 bytes of the mesh node) into it.
+StageSign::Step 0x40a850 and Car::CollectNearbyGeometry / CollideWithCar read its corners min / max as the body's local box.
+
+### X87Xform and the other asm blocks (include/x87_xform.h)
+
+asm-kept: the original's hand-written x87 block: nine products, then fxch st(2); faddp st(5); faddp st(3); faddp st(1), the same instructions at 224 places
+of the binary. VC6 compiles the plain C++ sums one at a time (faddp st(1) only; control compile 2026-12-24, iteration 344).
+
+### The hit test of SlotMenu (include/slot_menu.h)
+
+The hit test takes its point by value; the copy (0x424300) is out of line and the class has no destructor.
+
+### StageSign::pos and StageSign::mat
+
+The owner's pos/mat are Vec3 / SceneTransform: the original's unwind states 0/1 destroy the members at this+0 and
+this+0xc with empty destructors (folded to 0x402c90).
+
+### RainSpot (include/window_rain.h)
+
+A vertex of the window mesh as Init records it (0x2c bytes, new[] with the empty ctor/dtor
+folded to 0x490ad0/0x402c90).
+
+### GraphicsMenu (include/graphics_menu.h)
+
+GraphicsMenu (0x4295c0-0x42c2af): the graphics/detail options screen embedded in the menu manager at +0x2a8,
+size 0x4a8, vtable 0x4e15b4 {0x429740, Setup 0x4298c0, Release 0x43ff80, Slot3 0x4414c0}. Map:
+analysis/range-4266c0.md module 3. Include after race.h, rallytrophy.h and menu_screen.h (MenuScreen,
+MenuLabel, Game). Member layout from the constructor/destructor and their unwind tables (FuncInfo 0x4e7090,
+0x4e70f8: state 1 = title, states 2-9 = the eight label arrays).
+
+### CarDrop (include/car_rain.h)
+
+One drop (0x18 bytes, new[] with the empty ctor/dtor folded to 0x490ad0/0x402c90).
+
+### CarRain, the nine matrix and vector members
+
+Nine members with empty ctors/dtors: the nine unwind states of the ctor and dtor (separate
+members, not arrays, which would use the vector iterators).
+
+### List::~List
+
+fakematch: 2026-12-24 (iteration 343): the same loop with Remove written out and the next node in a local; ~Car 0x461a40 is exact only with it
+(else 2285 of 2276 bytes, 373 differ), the other destructors with a list only without: they read m_head again after each node, ~Car does not.
+
+### FrustumPlane
+
+One clip plane (normal and distance, 0x10 bytes). The ViewFrustum constructor / destructor (0x4653f0 / 0x465460,
+src/car_mirror.cpp) run the EH vector iterators over the two 6-plane arrays with the shared empty constructor /
+destructor 0x490ad0 / 0x402c90, so the plane is a class with an empty constructor and destructor.
+
+### ViewFrustum constructor and destructor
+
+Both written out: they stand behind the ctype guard of src/car_mirror.cpp, where VC6 puts explicit inline members.
+
+### SoundLayer constructor and destructor
+
+Written out: both stand behind the ctype guard of src/car.cpp, where VC6 puts explicit inline members.
+
+### StageCell
+
+The centre is a base: as a member `Vec3 origin` Stage::Stage has too large an inline budget (8683 of 8656 bytes).
+
+### SampleHolder
+
+Holder of one sound sample, released through g_soundSystem (0x40c6f0 ctor, 0x40c700 dtor).
+8 bytes each (the original destroys members at +4, +0xc, +0x14, +0x1c, +0x24).
+
+### RainSplash
+
+One rain splash on the ground (0x34 bytes; ctor 0x490ad0 is empty).
+struct RainSplash {
+    RainSplash() {}                    // empty ctor/dtor: the array goes through the EH vector iterators
+
+### CameraPreset
+
+One of the nine camera presets (0x20 bytes) filled from data/settings/camera.txt by 0x457b10. The empty
+constructor and destructor give the array its EH vector constructor/destructor iterators (folded 0x490ad0/0x402c90).
+
+### CameraTable
+
+The preset table (0x508ca8, 9 x 0x20 bytes). A static data member: its guarded destructor registration (guard bit 0
+of the byte at 0x508ca4) differs from a file-scope array's.
+
+### g_hoodCameraLookAt (0x508c98)
+
+The Vec3 {0, -0.1, 10} the ViewManager constructor stores into three globals on every construction; the loader
+0x457b10 overwrites them with the Camera7 vector.
+Its empty constructor and destructor are the static initialiser 0x456450 behind the preset table's.
+
+### DebugOverlay
+
+Zeroed 0x1f8-byte table (global at 0x56aeb0, ctor 0x403190, empty out-of-line dtor 0x48e660).
+The debug overlay of RaceSession::RaceLoop 0x493650: the race loop calls 0x48e660, 0x4031e0 (with the race's text renderer)
+and 0x48e660 again with `mov ecx, 0x56aeb0`, so both are thiscall members of this object, empty in this build; 0x4031e0
+follows the constructor in its TU (src/debug_overlay.cpp).
+
+### GameSettingsMenu (include/game_settings_menu.h)
+
+Map: analysis/range-4266c0.md module 2. Members from the ctor 0x427630 and its unwind table: three MenuLabel arrays
+(eh vector ctor 0x4c11f4 with MenuLabel ctor/dtor 0x430700/0x430720). Include after race.h, net_session.h,
+
+### LoadGameMenu (include/load_game_menu.h)
+
+Members from the ctor (labels: the only unwind state of FuncInfo 0x4e7670) and the record reads of 0x42ec70 /
+0x42f5c0 (kind at +0x1a8, remaining at +0x1cc). Include after race.h, rallytrophy.h, menu_screen.h (MenuScreen,
+
+### SpriteQuad constructor and destructor
+
+Written out: 0x4a94c0 stands behind the ctype guard of src/loading_screen.cpp, where VC6 puts explicit inline members.
+
+### MeshSet
+
+Interpolated mesh set (0x20 bytes): ctor 0x401c10, dtor 0x401c30, loader 0x401cf0, Interp 0x4021b0.
+Its key points are Vec3 (12 bytes, empty destructor 0x402c90): MeshSet::Load allocates them with `new Vec3[frames]` and copies
+vertex positions / normals with Vec3::operator=.

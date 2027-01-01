@@ -1,4 +1,4 @@
-// Replay recorder pool and record list (0x401270..0x401bb0).
+// The replay recorder: a pool of samples and the list of the recorded ones.
 #include <string>
 #include "car.h"
 #include "race.h"
@@ -6,7 +6,6 @@
 #include "rec_pool.h"
 #include "car_state.h"
 
-// 0x4e1334 is read by this function group only, so it is a named constant, not the shared literal.
 static const float kByteUnit = 1.0f / 255.0f;    // 0x004e1334
 static const float kSteerUnit = 1.0f / 127.0f;   // 0x004e1338
 
@@ -53,12 +52,12 @@ struct RecSample {
     int ghostTime;                     // 0x58: Player::ghostTime
 };
 
+// One step of the recorder. Mode 1 records a sample every 40 ms. Mode 2 plays back: it applies the whole state at the
+// time of a sample, and in between only interpolated controls. As in the original, the hand brake is interpolated from
+// the BRAKE bytes, although CarStateData has a hand brake byte of its own (0x06).
+// `t = clock - a; t /= b - a;` and the inline setters of Car and Drivetrain must stay for the match.
 // FUNCTION: RALLYTROPHY 0x4013c0
-// One step of the recorder. Mode 1 records a sample every 40 ms. Mode 2 plays back: the whole state at the time of a
-// sample, in between only interpolated controls. As in the original the hand brake is interpolated from the BRAKE bytes,
-// although CarStateData has a hand brake byte of its own (0x06).
-// `t = clock - a; t /= b - a;` and the throttle, handbrake and clutch stores through the inline setters of Car and Drivetrain are
-// load-bearing.
+// History: analysis/history/rec_pool.md
 // History: analysis/history/format_decimal.md
 void RecPool::Push(Car* car, int clock)
 {
@@ -75,7 +74,7 @@ void RecPool::Push(Car* car, int clock)
             RecSample* rs = (RecSample*)s;
             rs->ghostTime = player->ghostTime;
             rs->state.time = clock;
-            int seen = player->remoteMask;          // read whole: the original loads the dword, stores the low byte
+            int seen = player->remoteMask;
             rs->remoteMask = (BYTE)seen;
             Insert(s);
             lastTime = clock;
@@ -164,7 +163,7 @@ RecSlot* RecPool::Alloc()
 #pragma pack(push, 1)
 #pragma pack(pop)
 
-// Replay record list (0x4018f0-0x401b00) and the std::vector destructor 0x401bb0.
+// The record list.
 #include <math.h>
 #include <vector>
 #include <string>
@@ -252,5 +251,5 @@ BOOL RecPool::ReadFrom(File* f)
 
 // FUNCTION: RALLYTROPHY 0x401bb0
 // SYMBOL: ??1?$vector@PAURecSlot@@V?$allocator@PAURecSlot@@@std@@@std@@QAE@XZ
-// std::vector<T*>::~vector(), out of line; must be the real template instance.
+// The destructor of `blocks`. It must be the real template instance.
 // History: analysis/history/unk_4018f0.md

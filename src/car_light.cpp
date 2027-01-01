@@ -1,16 +1,13 @@
-// CarLight (0x46e880-0x46eebf): glow sprites of the car lights and their static quad.
-// Map: analysis/range-46d830.md section 5.
+// CarLight: the glow sprites of a car's lights.
 #include "race.h"
 #include "rallytrophy.h"
 #include "car_particles.h"
 #include "car_light.h"
 #include <math.h>
 
-// The quad every light draws (original: 0x509420, 0x2c bytes per vertex).
-static SceneVertex s_quad[4];
+// The quad that every light draws.
+static SceneVertex s_quad[4];  // 0x509420, 0x2c bytes per vertex
 
-// Static initialiser of s_quad: wrapper (CRT table entry), vector constructor, atexit registration
-// and vector destructor thunk.
 
 // FUNCTION: RALLYTROPHY 0x46e880
 // SYMBOL: _$E21
@@ -24,9 +21,8 @@ static SceneVertex s_quad[4];
 // FUNCTION: RALLYTROPHY 0x46e8c0
 // SYMBOL: _$E19
 
+// Also resets the shared glow quad (zero normals and second uv set, white color).
 // FUNCTION: RALLYTROPHY 0x46e8e0
-// Also resets the shared glow quad (zero normals/second uv set, white colour).
-// The culling sphere at 0xb8..0xcc is SceneNode::ownBounds: SetOriginSphere(1.0f), then a plain `ownBounds.flags |= 1`
 // History: analysis/history/car_light.md
 CarLight::CarLight()
 {
@@ -82,11 +78,9 @@ void CarLight::SetSize(float s)
 #include "float_to_int.h"
 #include "view_depth.h"
 
+// Draws the glow quad when the light is in front of the camera and faces it. Its brightness is
+// cos(angle to the camera) ^ exponent * scale + bias, limited to 1. Nothing is drawn below 0.001.
 // FUNCTION: RALLYTROPHY 0x46ea20
-// Draws the glow quad when the light is in front of the camera and faces it. Its brightness is cos(angle to the camera) ^ exponent
-// * scale + bias, limited to 1; nothing is drawn below 0.001.
-// Every vector operation is a Vec3 member; ViewDepth takes the view matrix and row 3 of the world matrix directly (through a local for the
-// matrix 16 bytes differ, through Position() 6). t is the facing of the light, then its depth.
 // History: analysis/history/car_light.md
 void CarLight::Render(RenderDevice* device, Camera* camera)
 {
@@ -125,7 +119,7 @@ void CarLight::Render(RenderDevice* device, Camera* camera)
             if (*(int*)&t <= *(int*)&n) {
                 t = n;
             }
-            // Whole vectors, and the four corners start as one chained copy of the centre: exact only together.
+            // `r`, `u` and the chained copy of the center must stay whole vectors for the match.
             Vec3 r = Right();
             Vec3 u = Up();
             r *= size;
@@ -172,7 +166,6 @@ void CarLight::Render(RenderDevice* device, Camera* camera)
     }
 }
 
-// Module end: static initialiser pieces of s_quad and the STL guard stub.
 
 // FUNCTION: RALLYTROPHY 0x46ee90
 // SYMBOL: _$E28

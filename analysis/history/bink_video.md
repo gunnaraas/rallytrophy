@@ -19,3 +19,11 @@ the throws, no local for the handle, the size, slot 0 or the surface, and pairs 
 RenderDevice::GetTextures() (beside GetWidth and GetHeight, and exact in the six files tried that read `textures`) works, but the declaration in rallytrophy.h
 breaks SaveGame::LoadSlot (1220 bytes) and SetupDlgProc (1973 bytes), wherever it stands in the class. Not taken. "%s: preloaded %i bytes" of 1.00
 belongs to a loader that 1.01 does not have.
+
+## Notes moved from the source (2027-01-01)
+
+### BinkVideo::BinkVideo (0x4097a0)
+
+The 1.00 build has one case per format in the last switch and logs its name there ("rgb 555", "rgb 565", "rgb 888", "xrgb 8888", "argb 1555",
+"argb 4444", "argb 8888" for 1 to 7). With these seven statements 1454 bytes differ: the inline budget grows and _Eos of the first exception text
+is expanded. One more inline call after it (any accessor) would make both true; none is known.

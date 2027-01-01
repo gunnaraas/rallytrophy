@@ -1,5 +1,4 @@
-// NearbyLists (an original TU, 0x40b8d0..0x40c4a0, initialiser pair 0x40c4c0) and the helpers of its std::vector<NearbyEntry>
-// (0x40c430 _Ucopy, 0x40c470 _Ufill, 0x40c4a0 _Construct).
+// NearbyLists: the lists of what lies near a cell of the stage grid.
 #include <windows.h>
 #include <string>
 #include <vector>
@@ -20,7 +19,7 @@ NearbyLists::~NearbyLists()
 {
 }
 
-// The entries are the cell's StageBase objects (Stage::FillCells); their nodes go to the draw context's roots.
+// Adds the nodes of the entries, which are StageBase objects (Stage::FillCells), to the roots of the draw context.
 static inline void AddHandles(std::vector<NearbyEntry>& v, DrawContext* out)
 {
     for (std::vector<NearbyEntry>::iterator it = v.begin(); it != v.end(); ++it) {
@@ -36,8 +35,8 @@ void NearbyLists::Collect(DrawContext* out)
     AddHandles(objects, out);
 }
 
-// FUNCTION: RALLYTROPHY 0x40bb40
 // Inserts by distance, the nearest first.
+// FUNCTION: RALLYTROPHY 0x40bb40
 void NearbyLists::InsertObject(int ptr, float key)
 {
     std::vector<NearbyEntry>::iterator it = objects.begin();

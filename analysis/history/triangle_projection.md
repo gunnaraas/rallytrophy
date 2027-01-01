@@ -31,3 +31,9 @@ Overlap 0x4b59b0: exact with one argument order (normal first) in all six plane 
 Swap of our own gives the same bytes). Computed from a trace: the vertex pointers a, b, c have the numbers 6, 5, 4 and normal 3 (mod 8), so the three references
 to n must be 2, 3, 4 and the three to v[i] 1, 2, 3.
 Edges and Point take the components through Axis(), which must return a reference (by value 2 and 172 bytes differ).
+
+## Notes moved from the source (2027-01-01)
+
+### Tri3::Overlap (0x4b59b0), the fabsf calls
+
+fabsf: its own float parameter holds the axis=0 init back.

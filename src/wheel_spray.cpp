@@ -1,5 +1,4 @@
-// Car wheel spray effect WheelSpray (0x477370-0x47801f, vtable 0x4e20bc),
-// embedded in a Car at +0x2100. Map: analysis/range-4741a0.md section 2.7.
+// WheelSpray: the spray that a car's wheels throw up. Each Car embeds one at +0x2100.
 #include "race.h"
 #include "rallytrophy.h"
 #include "car_particles.h"
@@ -24,7 +23,6 @@ static const float kFadeAt = 0.4f;       // 0x4e209c
 static float s_fadeIn = 1.0f / kFadeAt;           // 0x561b5c
 static float s_fadeOut = 1.0f / (1.0f - kFadeAt); // 0x561b58
 
-// Float to int with the x87 default rounding (inline assembler, as in the original).
 #include "float_to_int.h"
 
 // FUNCTION: RALLYTROPHY 0x477370
@@ -54,15 +52,15 @@ WheelSpray::~WheelSpray()
 {
 }
 
+// Ages, moves, damps and fades the particles, returns dead ones to the pool and keeps the bounding box of the others.
 // FUNCTION: RALLYTROPHY 0x477460
-// Ages, moves, damps and fades the particles; keeps their bounding box.
 void WheelSpray::Update(float dt)
 {
     float damp = (float)pow(kDampBase, dt);
     Particle* p = particles;
     particles = 0;
     if (p != 0) {
-        // fakematch: 2026-12-28 (untagged until now): copied by component; `ownBounds.min = p->position;` and the same for max give 4 differing bytes.
+        // fakematch: 2026-12-28: copied by component; assigning `p->position` to min and max gives 4 differing bytes.
         ownBounds.min.x = p->position.x;
         ownBounds.min.y = p->position.y;
         ownBounds.min.z = p->position.z;
@@ -100,8 +98,8 @@ void WheelSpray::Update(float dt)
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x477690
 // Draws every visible live particle as a rotated camera-facing quad.
+// FUNCTION: RALLYTROPHY 0x477690
 void WheelSpray::Render(RenderDevice* device, Camera* camera)
 {
     if (particles == 0 || texture == 0) {
@@ -160,9 +158,9 @@ void WheelSpray::Render(RenderDevice* device, Camera* camera)
     }
 }
 
+// Emits spray for the wheel. `backTime` (s) is how far the new particle moves back along its velocity, `age` its age at
+// birth. Only `type` 0 emits.
 // FUNCTION: RALLYTROPHY 0x477b60
-// backTime is the time (s) by which the new particle is moved back along its velocity, age its age at birth.
-// Emits spray for kind 0 only.
 void WheelSpray::Spawn(int type, float backTime, float age, Wheel* wheel, CarBody* body)
 {
     s_wheel = wheel;
@@ -172,15 +170,14 @@ void WheelSpray::Spawn(int type, float backTime, float age, Wheel* wheel, CarBod
     }
 }
 
-// Spawn core thresholds (the guarded function statics of SpawnCore are 1 / (hi - lo)):
-// longitudinal slip, body speed and lateral slip each ramp from lo to hi.
+// Thresholds of SpawnCore: longitudinal slip, body speed and lateral slip each ramp from lo to hi.
 static const float kMax = 1.0f;                        // 0x4e20a0
 static const float kLongLo = 10.0f, kLongHi = 40.0f;   // 0x4e20a4, 0x4e20a8
 static const float kSpeedLo = 12.0f, kSpeedHi = 40.0f; // 0x4e20ac, 0x4e20b0
 static const float kLatLo = 10.0f, kLatHi = 40.0f;     // 0x4e20b4, 0x4e20b8
 
-// FUNCTION: RALLYTROPHY 0x477b90
 // Emits one particle with a probability from the body speed and the two slips.
+// FUNCTION: RALLYTROPHY 0x477b90
 // History: analysis/history/wheel_spray.md
 void WheelSpray::SpawnCore(float backTime, float age)
 {
@@ -252,8 +249,6 @@ void WheelSpray::SpawnCore(float backTime, float age)
     }
 }
 
-// Module-end guard pair VC6 emits for files that include the STL headers:
-// guard bit 0 of 0x5826d5, then atexit(0x402c90).
 
 // FUNCTION: RALLYTROPHY 0x477ff0
 // SYMBOL: _$E36

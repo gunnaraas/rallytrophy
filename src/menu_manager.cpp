@@ -1,5 +1,4 @@
-// MenuManager (0x43c590-0x43d76f): the top-level menu screen. Map: analysis/range-43c590.md; class in
-// include/menu_manager.h.
+// MenuManager: the options menu screen and its submenus. See include/menu_manager.h.
 #include <string>
 #include "race.h"
 #include "net_session.h"
@@ -23,12 +22,10 @@
 #include "game.h"
 #include "config_type.h"
 
-// Layout constants of Setup (the original reads each from .rdata as a separate object: fld const; fmul scale).
-// The constants of this file in the order the original has them in .rdata (0x4e17b0..0x4e17c8).
 static const float kFirstRowY = 262.0f;         // 0x4e17b0
 static const float kRowStep = 42.0f;           // 0x4e17b4
 static const float kTextX = 54.0f;          // 0x4e17b8
-static const float kTitleX = 54.0f;    // 0x4e17bc (plain static: the original multiplies const * scale)
+static const float kTitleX = 54.0f;    // 0x4e17bc
 static const float kTitleY = 142.0f;   // 0x4e17c0
 static const float kBackY = 610.0f;          // 0x4e17c4
 
@@ -66,9 +63,9 @@ MenuManager::~MenuManager()
     Release();
 }
 
+// The calls of SetX must stay for the match.
 // FUNCTION: RALLYTROPHY 0x43c770
-// The label loop spends VC6's inline budget through SetX (an inline call), which leaves exactly the first four string
-// assigns' _Eos calls out of line; SetY or plain stores for both move the cut.
+// History: analysis/history/menu_manager.md
 void MenuManager::Setup(Game* game)
 {
     if (m_state) {
@@ -147,11 +144,10 @@ int MenuManager::Run(Game* game, NetRace* session)
     }
 }
 
+// Runs the options menu. Returns the chosen row 0..4 (race, graphics, sound, controls, multiplayer), or -1 for "Back",
+// Escape or a quit request.
+// `!= 0` in the second Contains loop must stay for the match.
 // FUNCTION: RALLYTROPHY 0x43cc50
-// The options menu loop: returns the chosen row 0..4 (race, graphics, sound, controls, multiplayer), or -1 for "Back", Escape
-// or a quit request.
-// Item scale is an empty-ctor object assigned (1, 1) in BOTH arms of the selected test (refcount slot rule, NOTES).
-// Title colour goes through the inline SetColorObj setter; keep `!= 0` in the second Contains loop.
 // History: analysis/history/menu_manager.md
 int MenuManager::Frame()
 {
@@ -264,8 +260,8 @@ int MenuManager::Frame()
     return r;
 }
 
+// Creates the six hit rectangles from data/menu/optionsmenu.ini.
 // FUNCTION: RALLYTROPHY 0x43d1b0
-// Config-driven creation of the six top-level menu hit rectangles.
 void MenuManager::BuildRects()
 {
     Config config;
@@ -287,5 +283,4 @@ void MenuManager::BuildRects()
 // FUNCTION: RALLYTROPHY 0x43d760
 // SYMBOL: _$E32
 
-// Empty or one-line members the linker folded with an identical function of another class.
-// MenuManager::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).
+// MenuManager::Draw is defined in the class; its out-of-line copy is at 0x4414c0.

@@ -1,8 +1,8 @@
 #ifndef X87_XFORM_H
 #define X87_XFORM_H
-// o = p * m (row vector, translation in m[12..14]). Inline assembler in the original, like X87Cross; the pointers live in stack locals.
-// asm-kept: the original's hand-written x87 block: nine products, then fxch st(2); faddp st(5); faddp st(3); faddp st(1), the same instructions at 224 places
-// of the binary. VC6 compiles the plain C++ sums one at a time (faddp st(1) only; control compile 2026-12-24, iteration 344).
+// o = p * m (row vector, translation in m[12..14]). Inline assembler in the original, like X87Cross.
+// asm-kept: the original's hand-written x87 block, the same at 224 places of the binary; VC6 compiles the plain C++
+// sums one at a time (faddp st(1) only, control compile).
 inline void X87Xform(float* o, const float* p, const float* m)
 {
     __asm {
@@ -49,8 +49,8 @@ inline void X87Xform(float* o, const float* p, const float* m)
 }
 
 // Same, with the translation read from t instead of m[12..14].
-// asm-kept: the original's hand-written x87 block: nine products, then fxch st(2); faddp st(5); faddp st(3); faddp st(1), the same instructions at 224 places
-// of the binary. VC6 compiles the plain C++ sums one at a time (faddp st(1) only; control compile 2026-12-24, iteration 344).
+// asm-kept: the original's hand-written x87 block, the same at 224 places of the binary; VC6 compiles the plain C++
+// sums one at a time (faddp st(1) only, control compile).
 inline void X87XformT(float* o, const float* p, const float* m, const float* t)
 {
     __asm {
@@ -98,8 +98,8 @@ inline void X87XformT(float* o, const float* p, const float* m, const float* t)
 }
 
 // p = p * m: the result is stored over the point.
-// asm-kept: the original's hand-written x87 block: nine products, then fxch st(2); faddp st(5); faddp st(3); faddp st(1), the same instructions at 224 places
-// of the binary. VC6 compiles the plain C++ sums one at a time (faddp st(1) only; control compile 2026-12-24, iteration 344).
+// asm-kept: the original's hand-written x87 block, the same at 224 places of the binary; VC6 compiles the plain C++
+// sums one at a time (faddp st(1) only, control compile).
 inline void X87XformInPlace(float* p, const float* m)
 {
     __asm {
@@ -145,8 +145,8 @@ inline void X87XformInPlace(float* p, const float* m)
 }
 
 // o = p * the 3x3 part of m (a vector: no translation).
-// asm-kept: the original's hand-written x87 block: nine products, then fxch st(2); faddp st(5); faddp st(3); faddp st(1), the same instructions at 224 places
-// of the binary. VC6 compiles the plain C++ sums one at a time (faddp st(1) only; control compile 2026-12-24, iteration 344).
+// asm-kept: the original's hand-written x87 block, the same at 224 places of the binary; VC6 compiles the plain C++
+// sums one at a time (faddp st(1) only, control compile).
 inline void X87Rotate(float* o, const float* p, const float* m)
 {
     __asm {

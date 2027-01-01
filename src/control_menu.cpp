@@ -1,4 +1,4 @@
-// ControlMenu (0x424410-0x425d43): the control options screen, and small accessors.
+// ControlMenu, the control options screen, and MouseInput::GetPosition.
 #include <string>
 #include "controller_input.h"
 #include "race.h"
@@ -24,10 +24,11 @@
 #include "mouse_cursor.h"
 #include "debug_log.h"
 
-// 0x4243b0, WrappedGlyphFont::SetColor(ColorArg), is an inline member of include/glyph_font.h; its marker is in race_mode.cpp, which emits it.
+// 0x4243b0, WrappedGlyphFont::SetColor(ColorArg), is an inline member of include/glyph_font.h; its marker is in
+// race_mode.cpp, which emits it.
 
+// Returns the cursor position in pixels (MouseState::cursor 0x57ba00, include/mouse_cursor.h).
 // FUNCTION: RALLYTROPHY 0x4243c0
-// The cursor position in pixels (MouseState::cursor 0x57ba00, include/mouse_cursor.h). Callers pass g_mouseInput.
 Vec2* MouseInput::GetPosition()
 {
     return &MouseState::cursor;
@@ -50,7 +51,6 @@ ControlMenu::~ControlMenu()
     Release();
 }
 
-// The constants of this file in the order the original has them in .rdata (0x4e14f4..0x4e1514).
 static const float kFirstRowY = 262.0f;         // 0x4e14f4
 static const float kRowStep = 42.0f;            // 0x4e14f8
 static const float kTextX = 54.0f;           // 0x4e14fc
@@ -84,7 +84,7 @@ void ControlMenu::Setup(Game* game)
     float y = kFirstRowY * ys;
     for (int i = 0; i < 6; i++) {
         items[i].unk20 = -1;
-        items[i].SetX(kTextX * xs);      // the accessor, as MenuManager::Setup
+        items[i].SetX(kTextX * xs);
         items[i].y = y;
         y += kRowStep * ys;
     }
@@ -142,10 +142,8 @@ ConfigKey g_controlMenuKeys[28] = {   // 0x4f64c8
 class MouseInput;
 
 struct LoopCol0 { int v; LoopCol0() {} ~LoopCol0() {} };
+// Runs the screen until a line is chosen. Returns -1 for back or quit, else the line (0: configure the devices).
 // FUNCTION: RALLYTROPHY 0x424960
-// The loop of the screen: input and drawing until a line is chosen. Returns -1 for back or quit, else the line (0 = configure the devices).
-// Title colour through the inline SetColorObj(Color(...)) setter; the (1, 1) scale object is assigned in both arms of
-// the selected test. Scale constants are named statics so the constant loads first (reloc order).
 // History: analysis/history/control_menu.md
 int ControlMenu::Frame()
 {
@@ -276,7 +274,6 @@ int ControlMenu::Frame()
             Vec2 scale = *game->GetScale();
             for (int i = 0; i < 6; i++) {
                 int selected = (i == m_selected);
-                // col before sc: the original's unwind map has the 4-byte object in the lower slot (state 16), then the 8-byte one.
                 LoopCol0 col;
                 Vec2 sc;
                 if (selected) { col.v = TextColors::selected.value; sc.x = 1.0f; sc.y = 1.0f; }
@@ -317,8 +314,8 @@ int ControlMenu::Frame()
     return r;
 }
 
-// FUNCTION: RALLYTROPHY 0x425220
 // Loads the 14 hit-test rectangles from data/menu/controlmenu.ini.
+// FUNCTION: RALLYTROPHY 0x425220
 // History: analysis/history/control_menu.md
 void ControlMenu::LoadLayout()
 {
@@ -351,7 +348,6 @@ void ControlMenu::LoadLayout()
 // FUNCTION: RALLYTROPHY 0x4243f0
 // SYMBOL: ?GetBottomRight@UIRect@@QAE?AVVec2@@XZ
 
-// Empty or one-line members the linker folded with an identical function of another class.
 
 // The linker folded this copy with RaceOptionsMenu::Release 0x43ff80.
 void ControlMenu::Release()

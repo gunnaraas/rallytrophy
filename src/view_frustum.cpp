@@ -1,4 +1,4 @@
-// The view frustum (0x4ba620..0x4bad30; ctype<wchar_t>::id initialiser pair 0x4baf10).
+// ViewFrustum: visibility tests of bounding volumes against the view frustum.
 #include <string>
 #include "view_frustum.h"
 #include "rallytrophy.h"
@@ -8,13 +8,14 @@
 #include "x87_xform.h"
 #include "float_bits.h"
 
-// LEAD (2026-12-25, iteration 355): as a Vec3 with its own Length() ViewFrustum::Init is 15 of 523 bytes off (the order of the sum).
 struct FrW { float x, y, z; FrW(float a, float b, float c) { x = a; y = b; z = c; }
     void operator*=(float s) { x *= s; y *= s; z *= s; }
     float Len() { float l = y * y + z * z; return l + x * x; } };
 
+// Moves the planes of the frustum into world space, notes the box corner to test against each and sets the near and far
+// distances and the bounding radius.
 // FUNCTION: RALLYTROPHY 0x4ba620
-// FrW (ctor z=1.0f, inline operator*=, Len() = y*y + z*z, then + x*x), then f = sqrt(w.Len()); radius = f.
+// History: analysis/history/view_frustum.md
 // History: analysis/history/light.md
 void ViewFrustum::Init(RenderDevice* device)
 {
@@ -42,11 +43,10 @@ void ViewFrustum::Init(RenderDevice* device)
     radius = f;
 }
 
-// TestSphereMargin: `Vec3 pt(b->center); ... Vec3 dv = pt - *(const Vec3*)(cam + 12);` (a three-float Vec3 constructor
-// for pt is 19 bytes off); the live copy of the operator- (0x414330) result gives the original its EH frame.
 
+// Returns 0 when the bounding sphere, moved by the matrix m, lies outside the frustum. Bounds without a sphere (flag 1
+// clear) count as visible.
 // FUNCTION: RALLYTROPHY 0x4ba830
-// 0 when the bounding sphere, moved by the matrix m, lies outside the frustum. Bounds without a sphere (flag 1) count as visible.
 int ViewFrustum::TestSphere(const SceneBounds* b, const float* m)
 {
     if (b->flags & 1) {
@@ -76,8 +76,8 @@ int ViewFrustum::TestSphere(const SceneBounds* b, const float* m)
     return 1;
 }
 
-// FUNCTION: RALLYTROPHY 0x4ba9d0
 // The same for bounds in world space: by the sphere (flag 1), else by the box (flag 2).
+// FUNCTION: RALLYTROPHY 0x4ba9d0
 int ViewFrustum::TestBounds(const SceneBounds* b)
 {
     const float* bf = (const float*)b;
@@ -130,8 +130,8 @@ int ViewFrustum::TestBounds(const SceneBounds* b)
     return 1;
 }
 
-// FUNCTION: RALLYTROPHY 0x4bab80
 // As TestBounds, but the box is preferred to the sphere.
+// FUNCTION: RALLYTROPHY 0x4bab80
 int ViewFrustum::TestTreeBounds(const SceneBounds* b)
 {
     const float* bf = (const float*)b;
@@ -180,9 +180,10 @@ int ViewFrustum::TestTreeBounds(const SceneBounds* b)
     return 1;
 }
 
+// TestSphere with a sphere that is larger by `margin`.
+// `pt` must stay a copy of the center from Vec3's constructor, and `dv` the result of Vec3's operator-, for the match.
 // FUNCTION: RALLYTROPHY 0x4bad30
-// TestSphere with a sphere larger by margin. cam is the device's camera-to-world matrix (RenderDevice::GetCameraToWorldMatrix, a const float*); its
-// fourth row, cam + 12, is the camera's position.
+// History: analysis/history/view_frustum.md
 int ViewFrustum::TestSphereMargin(const SceneBounds* b, const float* m, float margin)
 {
     if (b->flags & 1) {

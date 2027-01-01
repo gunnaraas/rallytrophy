@@ -1,5 +1,4 @@
-// x87 control-word helpers and FastMathTables (0x4a7d30..0x4a7dc0).
-// One TU per ctype<wchar_t>::id pair segment of 0x4a65b1..0x4aac40; this one ends with the pair at 0x4a7f00 (tools/tu/boundary_map.py). History: analysis/history/model_triangle_cache.md
+// x87 control-word helpers and the lookup tables of FastMathTables.
 #define LOADING_SCREEN_FULL_LAYOUT
 #define SPRITE_EH_LAYOUT
 #include <math.h>
@@ -9,9 +8,9 @@
 #include "bitmap_ops.h"
 #include "float_bits.h"
 
-// Mantissa lookup tables for fast reciprocal and reciprocal-square-root approximations. Index = top 12
-// mantissa bits (bit 11 selects the exponent parity for the square-root tables).
-// Defined without initialiser in the original's order: with a precompiled header the compiler lays them out from the last to the first.
+// Mantissa lookup tables for fast reciprocals and reciprocal square roots. The index is the top 12 mantissa bits; in
+// the square-root tables, bit 11 selects the exponent parity.
+// The definitions without an initializer must stay in this order for the match.
 static unsigned int g_fpuControlSaved;
 static unsigned short g_savedFpuControlWord; // x87 control word that the first SaveFpuControlWord() call found
 unsigned int g_reciprocalSqrtTable[4096]; // 1 / sqrt(x): exponent delta | mantissa [0x573bc0]
@@ -24,12 +23,12 @@ public:
 unsigned int g_sqrtTable[4096]; // sqrt(x): mantissa only [0x56fbc0]
 unsigned int g_reciprocalTable[4096]; // 1 / x: exponent delta | mantissa [0x56bbc0]
 
-// Why it matches: the original builds the forced control word in one hand-written asm block (mov ax,control; and/or/and; mov forced,ax;
-// fldcw forced) with C-style tests on the stack word, and returns it as a 16-bit value (mov ax,cx).
-// History: analysis/history/winmain.md
-// asm-kept: fstcw/fldcw have no VC6 C form (_controlfp is a CRT call); the original builds the new word in one hand-written block.
+// asm-kept: fstcw/fldcw have no VC6 C form (_controlfp is a CRT call); the original builds the new word in one
+// hand-written block.
 // FUNCTION: RALLYTROPHY 0x4a7d30
 // SYMBOL: ?SaveFpuControlWord@@YGGXZ
+// History: analysis/history/fpu_control.md
+// History: analysis/history/winmain.md
 unsigned short __stdcall SaveFpuControlWord(void)
 {
     unsigned short control;
@@ -55,16 +54,16 @@ unsigned short __stdcall SaveFpuControlWord(void)
 }
 
 // asm-kept: fldcw has no VC6 C/C++ form (_controlfp is a CRT call, not this instruction).
-// FUNCTION: RALLYTROPHY 0x4a7d90
 // Loads the x87 control word.
+// FUNCTION: RALLYTROPHY 0x4a7d90
 void SetFpuControlWord(unsigned short control)
 {
     __asm fldcw control
 }
 
 // asm-kept: fstcw/fldcw have no VC6 C/C++ form (_controlfp is a CRT call, not these instructions).
-// FUNCTION: RALLYTROPHY 0x4a7da0
 // Returns the x87 control word and, if SaveFpuControlWord() has run, loads the word it saved.
+// FUNCTION: RALLYTROPHY 0x4a7da0
 unsigned short GetFpuControlWord()
 {
     unsigned short control;

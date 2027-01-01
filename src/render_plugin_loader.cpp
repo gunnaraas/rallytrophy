@@ -1,4 +1,4 @@
-// Renderer plugin loader RenderPluginLoader (g_renderPluginLoader) (0x4bbdf0-0x4bc1db).
+// RenderPluginLoader (g_renderPluginLoader): loads the renderer plugin DLLs and keeps their devices.
 #include "rallytrophy.h"
 #include "fpu_control.h"
 
@@ -24,8 +24,8 @@ RenderPluginLoader::~RenderPluginLoader()
     m_devices.DeleteAll();
 }
 
-// FUNCTION: RALLYTROPHY 0x4bbf60
 // Loads a renderer plugin DLL and adds its devices to the device list.
+// FUNCTION: RALLYTROPHY 0x4bbf60
 int RenderPluginLoader::LoadPlugin(const char* dll)
 {
     HMODULE module = LoadLibraryA(dll);
@@ -49,9 +49,9 @@ int RenderPluginLoader::LoadPlugin(const char* dll)
     return m_devices.m_count;
 }
 
-// FUNCTION: RALLYTROPHY 0x4bbff0
-// Keeps only the plugin that provides `device` and drops all other devices.
+// Keeps only `device` and the plugin that provides it, and drops all other devices and plugins.
 // Returns 0 if no loaded plugin provides it.
+// FUNCTION: RALLYTROPHY 0x4bbff0
 int RenderPluginLoader::SelectDevice(RenderDevice* device)
 {
     List<Plugin*>::Node* plugin;
@@ -94,8 +94,8 @@ found:
     return 1;
 }
 
-// FUNCTION: RALLYTROPHY 0x4bc120
 // Forgets all devices and unloads every plugin DLL.
+// FUNCTION: RALLYTROPHY 0x4bc120
 void RenderPluginLoader::UnloadPlugins()
 {
     m_devices.RemoveAll();
@@ -111,5 +111,4 @@ void RenderPluginLoader::UnloadPlugins()
     }
 }
 
-// Empty or one-line members the linker folded with an identical function of another class.
 List<RenderDevice*>* RenderPluginLoader::GetDevices() { return &m_devices; }

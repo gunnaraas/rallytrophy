@@ -1,5 +1,4 @@
-// Car collision broadphase members (0x4581f0-0x4586cf, module end pair 0x4586d0/0x4586f0).
-// Map: analysis/range-4563e0.md section 2.
+// Collisions of a car: the stage geometry near it, and contacts with other cars.
 // The full Stage first: Car::stage calls Stage::CollectNearSphere.
 #include "stage.h"
 #include "car.h"
@@ -8,9 +7,8 @@
 #include "col_model.h"   // ColHolder (the body box is its SceneBounds)
 #include "x87_xform.h"
 
-// Adds the edge e to the lower or upper corner of the box, per component, by the sign bit of e.
-// Each arm is the plain sum `a + corner`: a copy (`t = a; t = t + corner`) would rank the edge first in every sum, also in
-// the ax step whose two arms VC6 merges into one hoisted sum; the original loads mn first there (NOTES-log.md, iteration 298).
+// Adds the edge `e` to the lower or upper corner of the box, per component, by the sign bit of `e`.
+// Each arm must stay the plain sum `a + corner` for the match.
 inline void Extend(const Vec3& e, Vec3& mn, Vec3& mx)
 {
     unsigned int sign = 0x80000000;
@@ -25,10 +23,9 @@ inline void Extend(const Vec3& e, Vec3& mn, Vec3& mx)
     if (sign & sz) mn.z = c + mn.z; else mx.z = c + mx.z;
 }
 
-// Registers the car's world box (the body's local box, enlarged, rotated into the world) with the stage.
+// Collects the stage geometry near the car into nearbyQuery: takes the body's local box, enlarged by 1 on each side and
+// by 1.5 below, rotates it into the world, and queries the stage with its bounding sphere and corners.
 // FUNCTION: RALLYTROPHY 0x4581f0
-// Exact (923 bytes), one fakematch; the first scheduling window needs two more entries without code before ay[1]: h's EH
-// marker (declared with mn and mx) and one x87 copy, from the parentheses in the lo.y line.
 // History: analysis/history/car_collision.md
 void Car::CollectNearbyGeometry()
 {
@@ -38,8 +35,8 @@ void Car::CollectNearbyGeometry()
     Vec3 lo(box->box.min);
     Vec3 hi(box->box.max);
     lo.x -= 1.0f;
-    // fakematch: 2026-12-22 (iteration 309): `lo.y -= 1.5f;` with redundant parentheses. They leave one x87 copy entry in the scheduling
-    // window, so that it ends at the fld before `ay[1] *=` as in the original (comment above).
+    // fakematch: 2026-12-22: redundant parentheses; they move the end of a scheduling window to where the original has
+    // it, before `ay[1] *=`.
     lo.y = (lo.y - 1.5f);
     lo.z -= 1.0f;
     hi.x += 1.0f;
@@ -48,7 +45,6 @@ void Car::CollectNearbyGeometry()
     Vec3 ax(matrix->Row(0));
     Vec3 ay(matrix->Row(1));
     Vec3 az(matrix->Row(2));
-    // mn, mx and h are declared together here, the operands of the transform just before it.
     Vec3 mn, mx, h;
     ax.x *= hi.x - lo.x;
     ax.y *= hi.x - lo.x;
@@ -74,20 +70,18 @@ void Car::CollectNearbyGeometry()
     sphere.center = h;
     sphere.radius = (float)r;
     TriCollector* q = &nearbyQuery;
-    // The limit after the erase, sphere and box through the query's setters.
     q->hits.erase(q->hits.begin(), q->hits.end());
     q->limit = 0x11;
     nearbyQuery.SetSphere(&sphere);
-    // The corners are Vec3 members, assigned here (through SetBox: 911 bytes).
     q->mn = mn;
     q->mx = mx;
     stage->CollectNearSphere(q, &sphere);
 }
 
-// Tests this car against another: when the bodies are less than 31.6 m apart (1000 = its square), their boxes overlap and
-// CarBody::CollideWith finds contacts, both count a hit. Always returns 0.
+// Tests this car against `other`: when the bodies are at most 31.6 m apart (1000 is the square), their boxes overlap
+// and CarBody::CollideWith finds contacts, both cars count a hit. Always returns 0.
+// `a` must be declared before `b` for the match.
 // FUNCTION: RALLYTROPHY 0x458590
-// `a` is declared before `b`.
 // History: analysis/history/car_collision.md
 int Car::CollideWithCar(Car* other)
 {
@@ -111,7 +105,7 @@ int Car::CollideWithCar(Car* other)
     return 0;
 }
 
-// Resolves the contacts that the hits counted since the last call left, and moves the body on.
+// Resolves the contacts of the hits counted since the last call, and moves the body on.
 // FUNCTION: RALLYTROPHY 0x458690
 void Car::ApplyCarCollisions()
 {

@@ -20,3 +20,13 @@ Moved from the source on 2026-12-25 (iteration 361); plainer spellings with the 
 1.00 calls its log at these places (tools/v100log.py; place and arguments read from its code); 1.01 emits nothing for them:
 
 - 0x4263f0: "[%i] %s"
+
+## Notes moved from the source (2027-01-01)
+
+### g_creditLines and the other credit globals (0x5089b0)
+
+0x5089b0: vector of credit lines (allocator byte, start, finish, end of storage)
+RunCredits is exact with g_creditLines.resize(0) when the input is cleared by an inline function (ClearInput, inferred):
+one inline site after the resize.
+The definitions without initialiser are in the original's order: with a precompiled header the compiler lays them out
+from the last to the first. g_creditText has 512 bytes: nothing else uses the second half.

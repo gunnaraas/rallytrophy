@@ -1,5 +1,4 @@
-// Pooled hash multimap (0x402ca0..0x403140) and its std::_Destroy / _Construct instances (0x403130 / 0x403140).
-// One original TU; the ctype<wchar_t>::id initialiser pair 0x403160 ends it.
+// HashMap: a pooled hash multimap.
 #include <string>
 #include <windows.h>
 #include "hash_map.h"
@@ -13,7 +12,6 @@ static inline unsigned int Hash(unsigned int k)
 }
 #define HASH(k) Hash(k)
 
-// 0x402c90 is no function of this unit but the last body of src/mesh_set.cpp.
 
 // FUNCTION: RALLYTROPHY 0x402ca0
 HashMap::HashMap()
@@ -29,7 +27,8 @@ HashMap::~HashMap()
         operator delete(pool[i]);
 }
 
-// Empties the map: clears the buckets and puts all nodes back on the free list. CarBody::Collide and CarBody::CollideWith call it before each test.
+// Empties the map: clears the buckets and puts all nodes back on the free list. CarBody::Collide and
+// CarBody::CollideWith call it before each test.
 // FUNCTION: RALLYTROPHY 0x402d70
 void HashMap::Init()
 {
@@ -125,9 +124,9 @@ void HashMap::Grow()
 
 // FUNCTION: RALLYTROPHY 0x403130
 // SYMBOL: ?_Destroy@?$vector@PAUHashNode@@V?$allocator@PAUHashNode@@@std@@@std@@IAEXPAPAUHashNode@@0@Z
-// This and the next are std::vector<HashNode*>'s own helpers, called by insert in Grow.
+// std::vector<HashNode*>'s own helper, used by Grow.
 
-// VC6 std::_Construct helper for pointer elements: copy one pointer when the destination is non-null.
+// std::_Construct for pointer elements.
 // FUNCTION: RALLYTROPHY 0x403140
 // SYMBOL: ?_Construct@std@@YAXPAPAUHashNode@@ABQAU2@@Z
 

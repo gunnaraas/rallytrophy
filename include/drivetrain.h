@@ -1,6 +1,5 @@
-/* Drivetrain (0x46a8a0-0x46bb5f): engine, clutch, gearbox and differential of a Car, embedded
- * at Car+0xdb8 (0x1e8 bytes, no vtable). Map: analysis/range-46a8a0.md section 2.
- * Include after race.h (Vec3) and rallytrophy.h (Config). */
+// Drivetrain: engine, clutch, gearbox and differential of a Car, embedded at Car+0xdb8 (0x1e8 bytes, no vtable).
+// Include after race.h (Vec3) and rallytrophy.h (Config).
 #ifndef DRIVETRAIN_H
 #define DRIVETRAIN_H
 
@@ -35,7 +34,8 @@ public:
     void Update(int driveType, float dt);          // 0x46b5b0
     float IntegrateEngineSpeed(float dt, float wheelSpeed); // 0x46b940
     float GetSmoothedRpm();                        // 0x46ba60
-    // fakematch: 2026-12-25 (iteration 361): SetGear and SetEngineSpeed are ours and serve Car::SetState only; with plain stores 114 bytes of it differ (order of the stores).
+    // fakematch: 2026-12-25: SetGear and SetEngineSpeed serve Car::SetState only; with plain stores 114 bytes of it
+    // differ (order of the stores).
     void SetGear(int value) { gear = value; }
     void SetEngineSpeed(float value) { engineSpeed = value; }
     void SetGearing(int setting);                  // 0x46baa0

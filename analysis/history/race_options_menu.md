@@ -48,3 +48,10 @@ RaceOptionsMenu::Setup 0x43fba0:
 1.00 calls its log at these places (tools/v100log.py; place and arguments read from its code); 1.01 emits nothing for them:
 
 - 0x43fba0: "Loading Racemenu resources"
+
+## Notes moved from the source (2027-01-01)
+
+### RaceOptionsMenu::Frame (0x43ffd0)
+
+Title colour through the inline SetColorObj(Color(...)) setter; the (1, 1) scale object is assigned in both arms of
+the test.

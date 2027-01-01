@@ -1,5 +1,4 @@
-// LoadingScreen (0x4a8ae0..0x4a92c0; the SpriteQuad destructor 0x4a94c0 is a COMDAT of this TU placed after the pair 0x4a9490).
-// One original TU, ended by the ctype<wchar_t>::id initialiser pair at 0x4a9490 (tools/tu/boundary_map.py).
+// LoadingScreen: a full-screen picture, split into a grid of textures.
 #define LOADING_SCREEN_FULL_LAYOUT
 #define SPRITE_EH_LAYOUT
 #include <math.h>
@@ -10,9 +9,9 @@
 #include "loading_screen.h"
 #include "bitmap_ops.h"
 
+// Sets up a picture that covers the screen, and loads `image` if it is not null.
 // FUNCTION: RALLYTROPHY 0x4a8ae0
-// Tint goes through the file's SetColor setter first, zero stores before the argument stores,
-// screen size read into float locals at the top, both corners written last.
+// History: analysis/history/loading_screen.md
 // History: analysis/history/model_triangle_cache.md
 LoadingScreen::LoadingScreen(RenderDevice* screen, const char* image, int alphaTextures, int shrinkToDevice)
 {
@@ -53,10 +52,10 @@ LoadingScreen::~LoadingScreen()
     delete[] tileUvEnd;
 }
 
+// Splits the image into a grid of textures of a size the device supports: one tile Sprite per texture, with its start,
+// end and uv fractions.
 // FUNCTION: RALLYTROPHY 0x4a8cc0
-// Splits the image into a grid of device-sized textures: one tile Sprite plus start/end/uv fractions per tile.
-// No imageWidth/imageHeight locals; cursors advance by the clamped sizes; sprite fields written as
-// tiles[index].field.
+// History: analysis/history/loading_screen.md
 // History: analysis/history/model_triangle_cache.md
 void LoadingScreen::Load(const char* imageName)
 {
@@ -167,4 +166,4 @@ void LoadingScreen::Draw(RenderDevice* screen, int unused)
 
 // FUNCTION: RALLYTROPHY 0x4a94c0
 // SYMBOL: ??1SpriteQuad@@QAE@XZ
-// Compiler-generated SpriteQuad destructor (vector destructors of both vertex arrays), called by Draw's EH unwind.
+// Implicit destructor of SpriteQuad.

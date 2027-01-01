@@ -1,5 +1,4 @@
-/* Stage loader containers (map: analysis/range-409690.md, M4). Elements are VC6 std::vector<> with the 4-byte
- * allocator head: {alloc, first, last, end}. Include after rallytrophy.h. */
+// The containers of the stage loader: the cells of the stage grid and the sample holder. Include after rallytrophy.h.
 #ifndef STAGE_CELL_H
 #define STAGE_CELL_H
 #include <memory>
@@ -9,12 +8,12 @@
 
 
 
-// One cell of the stage grid (Stage::gridCells, 0xb0 bytes, ctor 0x40c520, dtor 0x40c5e0): the centre, the five
-// lists (NearbyLists), the track-block entries at 0x60 and the collision models at 0x80. It loads nothing.
+// One cell of the stage grid (Stage::gridCells, 0xb0 bytes): the center, the five lists (NearbyLists), the track-block
+// entries at 0x60 and the collision models at 0x80. It loads nothing.
 class StageBase; class StageDerived; class SceneNode;   // include/stage_base.h
 struct ColHolder;                      // include/col_model.h
 struct ResetPoint; struct PaceNote;
-// The centre is a base: as a member `Vec3 origin` Stage::Stage has too large an inline budget (8683 of 8656 bytes).
+// The center must stay a base class for the match of Stage::Stage.
 class StageCell : public Vec3 {             // the cell centre
 public:
     NearbyLists lists;                      // 0x0c
@@ -28,8 +27,7 @@ public:
     ~StageCell();                        // 0x40c5e0
 };
 
-// Holder of one sound sample, released through g_soundSystem (0x40c6f0 ctor, 0x40c700 dtor).
-// 8 bytes each (the original destroys members at +4, +0xc, +0x14, +0x1c, +0x24).
+// Holds one sound sample, which is released through g_soundSystem.
 class SampleHolder {
 public:
     Sample* sample;                // 0x00

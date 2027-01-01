@@ -1,6 +1,6 @@
-/* LobbyScreen (0x43a390-0x43c58f): a menu screen embedded in the Game object at +0x1378 (at most 0x154 bytes), vtable
- * 0x4e1764. Map: analysis/range-439080.md section 3. Include after race.h, rallytrophy.h, menu_screen.h and
- * menu_manager.h (MenuScreen, Game). The network lobby screen (player list, session description, ready state). */
+// LobbyScreen: the network lobby (player list, session description, ready state), a menu screen embedded in the Game
+// object at +0x1378 (at most 0x154 bytes, vtable 0x4e1764). Include after race.h, rallytrophy.h, menu_screen.h and
+// menu_manager.h (MenuScreen, Game).
 #ifndef LOBBY_SCREEN_H
 #define LOBBY_SCREEN_H
 
@@ -22,7 +22,7 @@ public:
     virtual ~LobbyScreen();             // 0x43a440 (deleting form 0x43a420)
     virtual void Setup(Game* game); // 0x43a490
     virtual void Release();            // 0x43a640
-    virtual void Draw(int noPresent); // 0x43b1d0: Draw (Present unless the argument is 1)
+    virtual void Draw(int noPresent); // 0x43b1d0: presents unless noPresent is 1
     int Open(Game* game, NetRace* net); // 0x43a6b0
     int Frame();                       // 0x43a6e0
     void DrawBoxes();                  // 0x43ad80: draws the two boxes

@@ -1,4 +1,4 @@
-// Texture (0x68 bytes, vtable 0x4e2970, code 0x4a7fd0-0x4a8560) and the device object it talks to.
+// Texture, and the device object it talks to.
 #ifndef TEXTURE_H
 #define TEXTURE_H
 
@@ -15,9 +15,11 @@ public:
     virtual void s0();
     virtual void PickImageFormat();
     virtual int PickFormat(int a, int b);                                        // 0x08
-    virtual void FitSize(int* width, int* height, int powerOfTwo);               // 0x0c: round up to a size the device supports
+    virtual void FitSize(int* width, int* height, int powerOfTwo);               // 0x0c: round up to a size the device
+                                                                                 // supports
     virtual Texture* MakeTextureFromImage(Texture* t, VidImage* img, int fmt, int z); // 0x10
-    virtual int MakeCubeMap(Texture* t, int size, int usage);                    // 0x14 (LoadTextures: a render target of 6 faces)
+    virtual int MakeCubeMap(Texture* t, int size, int usage);                    // 0x14 (LoadTextures: a render target
+                                                                                 // of 6 faces)
     virtual int MakeRenderTarget(Texture* t, int w, int h, int usage);           // 0x18
     virtual Texture* MakeTexture(Texture* t, int fmt, int w, int h, int usage);  // 0x1c
     virtual Texture* MakeSurface(Texture* t, int fmt, int w, int h, int usage);     // 0x20
@@ -49,10 +51,13 @@ public:
     VidImage* Lock();                  // 0x4a84c0: surface of the uploaded texture, or 0
     void Unlock();                     // 0x4a8500
     CStr name;                         // 0x04
-    int flags;                         // 0x08: 1 = one level only, 2 = 32-bit, 2 or 4 = not compressed, 0x10 = all three (Upload), 0x100 = a quarter of the size, 0x200 = half, 0x400 = keep the size
+    // flags: 1 = one level only, 2 = 32-bit, 2 or 4 = not compressed, 0x10 = all three (Upload), 0x100 = a quarter
+    // of the size, 0x200 = half, 0x400 = keep the size.
+    int flags;                         // 0x08
     int uploaded;                      // 0x0c: bit 0 = uploaded to the device
     int mipMode;                       // 0x10: 1 = MakeTextureFromImage, other values MakeTextureFromImageDirect
-    unsigned id;                       // 0x14: the draw queue sorts by it (0x4bcd50); cleared by Init and set by nothing
+    unsigned id;                       // 0x14: the draw queue sorts by it (0x4bcd50); cleared by Init and set by
+                                       // nothing
     // Written by bbdx8.dll; ParallelShadow::RenderToTexture draws only when both are not 0.
     int width, height;                 // 0x18, 0x1c
     // The DLL's own record of the texture. Set to 0 by Init, not read by the program.

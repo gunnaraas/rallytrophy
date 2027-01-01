@@ -54,7 +54,8 @@ struct MsgCarState {                   // 1/0, 0x5e bytes (0x76 with the extensi
     CarWearPacket wear;                // 0x60: the wear packet (CarWearData)
     short clockOffset;                 // 0x74
 };
-struct MsgCarWear {                    // 1/1, 0x18 bytes: the tail of a MsgCarState sent alone (the wear packet and clockOffset)
+struct MsgCarWear {                    // 1/1, 0x18 bytes: the tail of a MsgCarState sent alone (the wear packet and
+                                       // clockOffset)
     BYTE type;
     BYTE sub;
     CarSetup wear;                     // value[0] = time, then the bytes of CarWearData
