@@ -11,20 +11,20 @@ conventions are in [`NOTES.md`](NOTES.md); the work queue and log are in
 ## Progress
 
 <!-- progress:begin -->
-_Updated 2026-12-29 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
+_Updated 2027-01-01 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
 
 | | Functions | Code bytes |
 |---|---|---|
-| Byte-exact | 2110 / 2111 (99.95%) | 744,063 / 746,977 (99.61%) |
-| &nbsp;&nbsp;of which C++ | 2101 / 2111 (99.53%) | 743,299 / 746,977 (99.51%) |
+| Byte-exact | 2111 / 2111 (100.00%) | 746,977 / 746,977 (100.00%) |
+| &nbsp;&nbsp;of which C++ | 2102 / 2111 (99.57%) | 746,213 / 746,977 (99.90%) |
 | &nbsp;&nbsp;of which C++ around the original's own inline assembly (kept) | 9 | 764 |
 | &nbsp;&nbsp;of which inline assembly (to convert) | 0 | 0 |
-| Written, not yet exact | 1 | 2,914 |
+| Written, not yet exact | 0 | 0 |
 | Written in total | 2111 / 2111 (100.00%) | 746,977 / 746,977 (100.00%) |
 
 ```
-C++     ██████████████████████████████ 99.51% of code bytes
-exact   ██████████████████████████████ 99.61% of code bytes
+C++     ██████████████████████████████ 99.90% of code bytes
+exact   ██████████████████████████████ 100.00% of code bytes
 written ██████████████████████████████ 100.00% of code bytes
 ```
 
@@ -37,7 +37,7 @@ Progress by module (ranges in `analysis/modules.csv`):
 | Startup helpers | `0x401000`–`0x404d50` | 68 / 68 / 68 | 100.0% | 100.0% | `████████████` |
 | Language / text table | `0x404d50`–`0x405580` | 13 / 13 / 13 | 100.0% | 100.0% | `████████████` |
 | Config files | `0x405580`–`0x409690` | 34 / 34 / 34 | 100.0% | 100.0% | `████████████` |
-| Stage scene and collision | `0x409690`–`0x420490` | 200 / 201 / 201 | 96.8% | 100.0% | `████████████` |
+| Stage scene and collision | `0x409690`–`0x420490` | 201 / 201 / 201 | 100.0% | 100.0% | `████████████` |
 | StageTable/control/credits screens | `0x420490`–`0x4266c0` | 43 / 43 / 43 | 100.0% | 100.0% | `████████████` |
 | Mode select screen | `0x4266c0`–`0x427600` | 9 / 9 / 9 | 100.0% | 100.0% | `████████████` |
 | Game settings screen | `0x427600`–`0x4295c0` | 13 / 13 / 13 | 100.0% | 100.0% | `████████████` |

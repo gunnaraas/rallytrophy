@@ -9,7 +9,7 @@ Contents:
 1. [The target](#1-the-target)
 2. [How Visual C++ 6 decides things](#2-how-visual-c-6-decides-things)
 3. [A function that does not match](#3-a-function-that-does-not-match)
-4. [The two open items](#4-the-two-open-items)
+4. [The open item](#4-the-open-item)
 5. [Quirks of the original](#5-quirks-of-the-original)
 6. [Finding things in the log](#6-finding-things-in-the-log)
 
@@ -598,59 +598,21 @@ Known gaps:
 - x87check can miss a different grouping of three terms (log 345).
 - `insdiff --norm` hides stack offsets, so equal output there does not mean equal bytes.
 
-## 4. The two open items
+## 4. The open item
 
-### 4.1 Stage::InitEnvironment 0x4137c0
+### 4.1 Closed: Stage::InitEnvironment 0x4137c0
 
-`src/stage.cpp`. 6 of 2,914 bytes differ. The full list of attempts is in the comment above the function; log 344,
-345, 348 and 355 have the analysis.
+Exact since 2027-01-01; it was the last function that was not. What it taught:
 
-**The difference.** Two "glow" sprites are filled near the end of the function. The constants 0xb (`materialSources`)
-and 1 (`fogColorMode`) are held in registers. The original has 0xb in `edx` and 1 in `ecx`; ours has them the other
-way round. Everything else is equal.
+- The order lead of iteration 348 was right (`surfaceId` behind `materialSources`), and it needed one more web in the block of `sky->direction = ...`. That web is a local that holds the *address* of a
+  member, `TextureCacheState* cache = &texCache;`, set in the flare block and used there and in the ring loop. So a named address adds a web with equal instructions, not only the result of a call
+  (log 364 said otherwise). The same local for all uses in the function does not work: its scope counts.
+- Equal code can hide another form. The ring digits and the test of the weather were such places; the 1.00 build (0x411f00) told the forms apart. See the next paragraph.
 
-**What is known:**
+**1.00 as a second test.** Give the source what differed in 1.00 (here the two-argument `Config::Load`, as a temporary overload) and compare with the 1.00 code. The inline budget then limits the size
+of the body from both sides.
 
-- As far as tested the structure is right, but equal code can hide another form: the ring digits were one (log, 2026-12-31). The function was written a second time from the machine code only, and came out with the
-  same 6 bytes (log 345).
-- The 1.00 build (0x411f00) has the same registers as 1.01. Our source with the 1.00 form of `Config::Load` gives the
-  1.00 code, except for these bytes.
-- The three constants -1, 0xb and 1 have the same priority (18). So their web numbers decide. These come from webs
-  freed by an earlier region split, and 1 always gets a lower number than 0xb.
-- It is **not** the symbol count and not the amount of code in front (log 344).
-- The inlining gives the original's calls only in a range of a few nodes. Compute it with inlsim.py for each new form
-  (log 342, 344).
-
-**The best lead** (log 348): set `surfaceId = -1` directly behind `materialSources`. As it stands this is 57 bytes
-off. But the result is *exactly* the original as soon as the web of the new `Sky` object (priority 66) is coloured
-before that of the constant 2 (priority 69). A patched compiler showed it. The source must therefore have one of
-these, with no change in the instructions:
-
-- one more web in the block of `sky->direction = ...`
-- two more webs in the block of the `SetBase` call
-- three more uses between the skid sprite and the first particle sprite
-
-The patch is
-[initenvironment_348_surfaceid_after_sources.patch](leads/initenvironment_348_surfaceid_after_sources.patch). The
-other leads are in [leads/](leads/README.md).
-
-**Why the lead is stuck** (log 364): names, setters and helpers that leave the instructions alone can add a web only for
-the result of a call. That brings the constant 2 from 69 down to 68, and 66 is needed. Empty blocks, constant
-conditions and one-trip loops are gone before the colouring and add nothing. `surfaceId` has to stand behind
-`materialSources`, but not necessarily directly behind it. So the source would need a difference in structure, or the
-lead is a coincidence.
-
-**Tried without success:** every order of the glow fields (3,360), one helper for both sprites, setters for the
-integers, colour members as classes with constructors, accessors on `Stage`, `Sky`, `Sprite` and `Vec3` (75 forms and
-440 pairs), all forms of the ring loop and its digits, locals and references for every pointer involved, real strings.
-
-**Reviewed again on 2026-12-31** with the aim of refuting the points above: nothing was refuted and no form was found. On the lead's order a tie
-of the constant 2 and `Sky` is enough (2 at most 66, or `Sky` at least 69). See the last section of the log.
-
-**A second test for new forms** (log, 2026-12-31): the same text with the two-argument `Config::Load` has to give the 1.00 code too. The present text does, except
-for the size of SnowFall and the same registers. That puts the body at 1893 to 1896 inline nodes.
-
-**Reopen it only with new evidence,** such as a relative of this code in another function, or a new rule about webs.
+The attempts are in [history/stage.md](history/stage.md), the analysis in log 342 to 364 and the sections of 2026-12-31 and 2027-01-01.
 
 ### 4.2 Unwind table of Game::CreateTextRenderers 0x430cf0
 
