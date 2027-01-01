@@ -611,7 +611,7 @@ way round. Everything else is equal.
 
 **What is known:**
 
-- The structure is right. The function was written a second time from the machine code only, and came out with the
+- As far as tested the structure is right, but equal code can hide another form: the ring digits were one (log, 2026-12-31). The function was written a second time from the machine code only, and came out with the
   same 6 bytes (log 345).
 - The 1.00 build (0x411f00) has the same registers as 1.01. Our source with the 1.00 form of `Config::Load` gives the
   1.00 code, except for these bytes.
@@ -646,6 +646,9 @@ integers, colour members as classes with constructors, accessors on `Stage`, `Sk
 
 **Reviewed again on 2026-12-31** with the aim of refuting the points above: nothing was refuted and no form was found. On the lead's order a tie
 of the constant 2 and `Sky` is enough (2 at most 66, or `Sky` at least 69). See the last section of the log.
+
+**A second test for new forms** (log, 2026-12-31): the same text with the two-argument `Config::Load` has to give the 1.00 code too. The present text does, except
+for the size of SnowFall and the same registers. That puts the body at 1893 to 1896 inline nodes.
 
 **Reopen it only with new evidence,** such as a relative of this code in another function, or a new rule about webs.
 
