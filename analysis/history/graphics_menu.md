@@ -58,3 +58,19 @@ Moved unchanged from the comment above the function.
 
 Setup 0x4298c0: with the log and the old plain stores with two step locals 2426 bytes instead of 2384. With SetX in the loop, as in the other menus, and
 without the locals exact. The plain stores had stood in for the log.
+
+## Notes moved from the source (2027-01-01)
+
+### GraphicsMenu::ApplyDetailSettings, 0x42a210
+
+EXACT with if / else. Traced (hooks 10728587, 107285f0, 10728ee5, 1072906a, 1072930f): any `>> 2 & 1` or `?:` form is one shift tree
+before the unused-bits pass 0x1072865c, which drops a mask whose upper 24 bits nobody reads. With if / else that pass sees only a branch: it loads
+the dword and narrows the test to its low byte; the branch becomes ((byte) >> 2) & 1 one pass later, and the byte's widening is the `and ecx,0xff`.
+
+### GraphicsMenu::ApplyDetailSettings, the view distance
+
+The original divides (the constant has its own place in .rdata, 0x4e15c8: VC6 names an unrounded reciprocal differently).
+
+### GraphicsMenu::Frame, 0x42a330
+
+col before sc (the original's unwind map has the 4-byte object in the lower slot, state 16, then the 8-byte one); same bytes.

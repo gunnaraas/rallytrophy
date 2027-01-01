@@ -77,9 +77,8 @@ public:
         arm -= centre;
         torque += CrossProduct(f, arm);
     }
-    // The body's right and forward axes (rows 0 and 2 of SceneNode::local). The accessors matter for the match.
+    // The body's right, up and forward axes (rows 0 to 2 of SceneNode::local). The accessors matter for the match.
     Vec3& Right() { return local.Row(0); }
-    // fakematch (2026-12-20): Up() is declared for a symbol-count tie of SaveGame::LoadSlot.
     Vec3& Up() { return local.Row(1); }
     Vec3& Forward() { return local.Row(2); }
     static unsigned int PlaneMask(const float* planes, const float* p); // 0x41ba60

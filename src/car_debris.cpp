@@ -1,9 +1,8 @@
-// The sparks of a car, class CarSparks (0x47b4c0-0x47c3cf, vtable 0x4e2260),
-// embedded in a Car at +0x2488. Map: analysis/range-478870.md.
+// The sparks of a car: CarSparks (vtable 0x4e2260), embedded in a Car at +0x2488.
 #include "race.h"
 #include "rallytrophy.h"
 #include "car_particles.h"
-#include "effect_tables.h"           // EffectTables
+#include "effect_tables.h"
 #include "car_debris.h"
 #include "scene_object.h"
 #include "x87_xform.h"
@@ -65,14 +64,13 @@ void CarSparks::Update(float dt)
     }
 }
 
-// In the original this is the constant of stage_sounds.cpp (0x4e13ec), not one of this file: rand() / (float)RAND_MAX (only a division is not folded with
-// the factor behind it). In that form SpawnOne has the original's 500 bytes, but 20 of them differ (the schedule of the first sideways add), so the named
-// constant stays: 4 bytes too many in .rdata.
+// 1 / RAND_MAX, at 0x4e13ec in the original. It must stay a named constant for the match.
 static const float kInv32767 = 1.0f / 32767.0f;
 
 
 
-// The camera's previous matrix as a SceneTransform: the constructor copies the rotation rows and w, Render sets the position
+// The camera's previous matrix as a SceneTransform: the constructor copies the rotation rows and w, Render sets the
+// position.
 struct PreviousCameraMatrix : SceneTransform {
     PreviousCameraMatrix(const Camera* camera)
     {
@@ -94,9 +92,9 @@ struct PreviousCameraMatrix : SceneTransform {
 
 
 // FUNCTION: RALLYTROPHY 0x47b730
-// Why it matches: the lens is constructor-built (EH state after the copy), and the loop reads the position through one reference.
-// Draws every live particle as a streak: a quad stretched along its way relative to the camera in 0.03 s. With the camera's previous
-// matrix that way is measured over the last frame, without it from the speed of the particle alone.
+// Draws the sparks: each live particle is a quad stretched along its way relative to the camera in 0.03 s. With the
+// camera's previous matrix that way is measured over the last frame, without it from the speed of the particle alone.
+// `lens` must stay constructor-built for the match.
 // History: analysis/history/car_debris.md
 void CarSparks::Render(RenderDevice* device, Camera* camera)
 {
@@ -127,8 +125,7 @@ void CarSparks::Render(RenderDevice* device, Camera* camera)
     const float* viewB = device->GetCameraToWorldMatrix();
     SceneTransform cam;
     float scale;
-    // fakematch: 2026-12-28 (iteration 364): the second copy of the frame time; with `0.03f / scale` Render is 2106 bytes long instead of 2113 (the original keeps the divisor on
-    // the x87 stack where the two arms join, and stores the scale in each arm).
+    // fakematch: 2026-12-28: a second copy of the frame time; with `0.03f / scale` Render is 2106 bytes long, not 2113.
     float frames;
     if (camera->hasPrevious) {
         PreviousCameraMatrix lens(camera);
@@ -146,7 +143,8 @@ void CarSparks::Render(RenderDevice* device, Camera* camera)
     int nearZ = *(int*)&camera->nearPlane;
     int farZ = *(int*)&camera->farPlane;
     for (; p; p = p->next) {
-        // fakematch: 2026-12-28: the reference (read directly 4 bytes differ) and the sum in steps from z to x (ViewDepth()'s expression gives 8).
+        // fakematch: 2026-12-28: the reference (read directly, 4 bytes differ) and the sum from z to x (ViewDepth():
+        // 8).
         const Vec3& pos = p->position;
         float depth = pos.z * view[10];
         depth += pos.y * view[6];
@@ -249,9 +247,8 @@ void CarSparks::Emit(const Vec3* pos, const Vec3* d, float backTime, float age)
     SpawnOne(0.0f, backTime, age);
 }
 
-// fakematch: the first sideways term is added through local copies of each component; the extra
-// scheduled-then-removed copies place the next call's argument push where the original has it.
-// Only that push is left: `a.x = a.x + b.x` per component gives the original's operand orders (`+=` does not), but 10 lines differ then.
+// fakematch: adds through local copies to place the next call's argument push as in the original; `a.x = a.x + b.x`
+// per component leaves 10 lines different.
 static inline void AddToViaLocals(Vec3& a, const Vec3& b)
 {
     float x = a.x;
@@ -267,10 +264,9 @@ static inline void AddToViaLocals(Vec3& a, const Vec3& b)
 }
 
 // FUNCTION: RALLYTROPHY 0x47c1a0
-// Emits one particle: a random direction around dir, plus 1 m/s upwards. `cost` is taken from the budget, which Emit
+// Emits one particle in a random direction around dir, plus 1 m/s upwards. `cost` is taken from the budget, which Emit
 // sets to 0.1; nothing is emitted when it is used up.
-// Lifetime store before p->position = origin; the first sideways add goes through AddToViaLocals, the second
-// is plain Vec3::operator+=.
+// The first sideways term must go through AddToViaLocals for the match.
 // History: analysis/history/car_debris.md
 void CarSparks::SpawnOne(float cost, float backTime, float age)
 {

@@ -1,6 +1,5 @@
-/* Minimal DirectInput 8 interface declarations by vtable slot (no SDK
- * headers). Only the slots the game calls matter; parameter types are loose.
- * Include after rallytrophy.h. */
+// Minimal DirectInput 8 declarations by vtable slot, in place of the SDK header. Only the slots the game calls matter;
+// parameter types are loose. Include after rallytrophy.h.
 #ifndef DINPUT8_H
 #define DINPUT8_H
 
@@ -100,12 +99,12 @@ struct ObjectInstance {
 };
 
 // Axis GUIDs in the game's .rdata.
-extern const GUID GUID_XAxis; // X axis [0x4e2910]
-extern const GUID GUID_YAxis; // Y axis [0x4e2900]
-extern const GUID GUID_ZAxis; // Z axis [0x4e28f0]
-extern const GUID GUID_RxAxis; // RX axis [0x4e28e0]
-extern const GUID GUID_RyAxis; // RY axis [0x4e28d0]
-extern const GUID GUID_RzAxis; // RZ axis [0x4e28c0]
+extern const GUID GUID_XAxis; // 0x4e2910
+extern const GUID GUID_YAxis; // 0x4e2900
+extern const GUID GUID_ZAxis; // 0x4e28f0
+extern const GUID GUID_RxAxis; // 0x4e28e0
+extern const GUID GUID_RyAxis; // 0x4e28d0
+extern const GUID GUID_RzAxis; // 0x4e28c0
 
 // DIPROPSTRING (0x218 bytes).
 struct PropertyString {
@@ -178,7 +177,7 @@ struct ConditionParams {
 };
 
 // Effect GUIDs in the game's .rdata.
-extern const GUID GUID_ConstantForce; // constant force (type 1) [0x4e28b0]
+extern const GUID GUID_ConstantForce; // type 1 [0x4e28b0]
 extern const GUID GUID_Triangle; // type 2 [0x4e2880]
 extern const GUID GUID_Friction; // condition, type 4 [0x4e2840]
 extern const GUID GUID_Spring; // condition, type 8 [0x4e2850]

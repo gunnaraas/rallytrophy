@@ -21,3 +21,25 @@ With an `end` local 62 lines; both cases with their own `mask |= bit` 191; the t
 28 more forms of the flag-4 loop without goto. Fall-through, `continue` instead of `break`, a `lit` flag set in a switch, or `break` out of the switch to one `mask |= bit` behind it: all 992 bytes, 31 lines. The flag with
 if / else if on kind: 996 bytes, 33 lines (`cmp eax,1` / `cmp eax,2` instead of the two `dec`). The flag as a bit mask (`mask |= hit`): 1005. An inline function that returns whether the light reaches the sphere: 1047.
 In every form with one shared `mask |= bit` it stands behind the cone test; the original has it in front.
+
+## Notes moved from the source (2027-01-01)
+
+### SceneNode::SceneNode, 0x4b2830
+
+Evidence: ev_10517f3127cb2180a7660aaf933f4be1b46ec86260f54c5ed748a4e00f32acbc
+Member layout follows the five EH unwind states.
+
+### SceneNode, the unit of the functions after CheckTriangles
+
+From here on also the same object of the original (no ctype guard between them).
+
+### SceneNode::LightMask, 0x4b3050
+
+Why it matches: VC6 ranks register candidates by their reference counts before it merges
+identical tails. The original's mask is the one that loses (stack slot, `or [esp+0x10],edi`), `end` takes ebx and node->id is hoisted
+into ebp; with six `mask |= bit` statements (the flag-4 loop's case 1 is merged into the inner-sphere one only later) mask wins
+ebx. Five statements flip the choice. Three fakematch pieces get there with the original's code layout: (1) `end` is not a local, the loop
+condition reads ctx->specials.m_end (a CSE'd temp that outranks mask); (2) in the flag-4 loop kind 1 jumps into the inner-sphere
+`mask |= bit` (goto hit; d/distSq/reach declared above so the jump skips no initialiser); (3) the dispatch is `k = kind - 1; if (k == 0)
+goto hit; switch (k) { case 1: }`, which gives the original's dec/je/dec/jne (a switch on kind with `case 1: goto hit` instead makes VC6 merge the
+inner-sphere and cone `or` blocks, one `or` short).

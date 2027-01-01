@@ -1,11 +1,9 @@
-// The Rain weather effect (0x472c90-0x47419f; SceneTransform::SetInverseOf 0x472c90 is in src/parallel_shadow.cpp). Map:
-// analysis/range-46fdf0.md section 3.
+// The rain weather effect: the falling streaks and their splashes.
 #include "stage.h"
 #include "race.h"
 #include "rallytrophy.h"
 #include "car_particles.h"
-// The classes from here on are outside the precompiled part: their inline and implicit members stand behind the first
-// function that needs them, as in the original (0x472c90, 0x4732a0), not behind the ctype guard.
+// The headers below must stay after `#pragma hdrstop` for the match.
 #pragma hdrstop
 #include "snow_fall.h"
 #include "rain_effect.h"
@@ -16,10 +14,9 @@
 #include <stdlib.h>
 
 // FUNCTION: RALLYTROPHY 0x472d00
-// Codegen notes: int w = (WORD)count and `i << 2` in the splash index loop. The mesh counts and both array pointers
-// are read back through dropMesh/splashMesh (the local from new Mesh is used only for the material and array
-// stores); that gives the original reload placement without volatile. The constructor of the TriCollector member stores
-// `limit` (0x11), between the vector init and the member's EH state.
+// History: analysis/history/rain_effect.md
+// Builds the material and the two meshes for dropCount_ streaks and splashCount_ splashes, and places the drops.
+// The counts and array pointers must be read back through `dropMesh` and `splashMesh` for the match.
 RainEffect::RainEffect(TextureCacheState* loader, int dropCount_, int splashCount_)
 {
     dropCount = dropCount_;
@@ -141,7 +138,7 @@ RainEffect::RainEffect(TextureCacheState* loader, int dropCount_, int splashCoun
     query.hits.reserve(0x200);
 }
 
-// The abstract base's out-of-line destructor (no callers; derived constructors keep it inline).
+// The out-of-line destructor of the abstract base; nothing calls it.
 
 // FUNCTION: RALLYTROPHY 0x4732a0
 // SYMBOL: ??1WeatherEffect@@UAE@XZ
@@ -180,22 +177,10 @@ void RainEffect::InitDrops()
 
 #include "x87_cross.h"
 
-// Scales v to unit length.
-// RainEffect::Update's tangent; through the reference the y and z products are the
-// original's `fld e.y; fmul st,st(1)` / `fxch st(1); fmul st,st(1)` (inline: `fld st(0); fmul e.y`).
-
-// The projection is set through the shared inline of include/rallytrophy.h: the
-// original stores the three float parameters to homes ([ebp-0x28], dead dt and camera parameter slots) and pushes them
-// from registers, which a direct SetPerspective call does not do.
-
 // FUNCTION: RALLYTROPHY 0x473470
-// Draws the falling rain streaks around the camera and the splashes on the track triangles near it.
+// Draws the falling rain streaks around the camera and the splashes on the track triangles near it; dt is in seconds.
 // b is the Stage, passed as an int.
-// The whole function uses the one vocabulary of Vec3 (=, +=, -=, *=, Dot), Clear for all zeroed vectors and the real SceneTransform,
-// and moves the box corners by Vec3(20, 20, 20). `A *= size` is a member (include/vec3.h) and not a free Scale(Vec3&, float):
-// a member's `this` is typed as the address of the first float (4 bytes), a Vec3& argument as that of the whole object (12);
-// c2 0x1070cff9 folds `address + 4` into a field symbol in its first round only below that size, so Scale numbers A.y .. B.z
-// too early.
+// `A *= size` must stay a member operator and `delay / 255.0f` a division for the match.
 // History: analysis/history/rain_effect.md
 void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, float dt)
 {
@@ -279,7 +264,6 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
     device->SetMaterial(material);
     device->DrawBufferedMesh(dropMesh);
 
-    // splashes
     RainSplash* s = splashes;
     SceneVertex* sv = splashMesh->vertices;
     SceneSphere sphere;
@@ -334,7 +318,6 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
         if (s->pos.Dot(camera->Forward()) >= eyeDot) {
             Vec3 A = s->axisA;
             Vec3 B = s->axisB;
-            // The original divides (the constant has its own place in .rdata, 0x4e200c: VC6 names an unrounded reciprocal differently).
             float t = (float)s->delay / 255.0f;
             float size = t * splashSizeOld + (1.0f - t) * splashSizeNew;
             A *= size;
@@ -355,7 +338,7 @@ void RainEffect::Update(RenderDevice* device, Camera* camera, int a, int b, floa
             sv += 4;
             shown++;
         }
-        // The original advances s here, so `continue` (no triangle found) keeps the same splash for the next count.
+        // s advances only here, so the `continue` above (no triangle found) keeps the same splash for the next j.
         s++;
     }
     splashMesh->triangleCount = shown * 2;

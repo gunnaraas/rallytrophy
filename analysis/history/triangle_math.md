@@ -143,3 +143,28 @@ Moved from the source on 2026-12-25 (iteration 361); remaining replaced lines (h
 ```cpp
 static __forceinline bool SmallestRoot(float a, float b, float c, float& u)
 ```
+
+## Notes moved from the source (2027-01-01)
+
+### BarycentricWeights, 0x4b3470
+
+A field named directly in the body (even a discarded read) ranks below every field reached only through inline helpers.
+u is normalised by the member operator, which leaves one such read.
+
+### ClosestPointOnTriangle, 0x4b3800
+
+Matches: the variables det / t / tmp0 / tmp1 and the leaf spelling of the published algorithm (Eberly, distance from a point
+to a triangle; t keeps fewer counted references, so s takes the 0x40 slot), a float inv, fresh locals for each out partial
+sum.
+
+### ClosestPointOnSegment, 0x4b3dd0
+
+t is summed y, x, z as a += chain, `t = t / lengthSq` is a plain statement, and the direction components are read into locals
+z, y, x before lengthSq.
+
+### SweepSphereEdge, 0x4b4090
+
+One variable b2 holds the linear coefficient of both quadratics: the original keeps both in the same slot (0x64, fstp after the
+cylinder's 2 * (ew * ed - ee * wd), fst after the end sphere's 2 * wd), and with one variable the dead-parameter slots of ee / side / b2 / t
+and the prologue schedule are the original's. e / w are default-constructed, copied and subtracted per field; t = 0 after dd; the end
+sphere goes through SmallestRoot.

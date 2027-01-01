@@ -117,3 +117,15 @@ Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the 
     v[3].normal.z = 0;
         // fakematch: 2026-12-25 (iteration 361, untagged until now): the pointer is read once; p->position.y gives 8 differing bytes.
 ```
+
+## Notes moved from the source (2027-01-01)
+
+### ExhaustSmoke::Render, 0x478220
+
+The depth's y term reads through pp and the z and x terms through p->position; that mix decides whether the x term
+is emitted as fld pos.x / fmul m[2] or the reverse.
+
+### ExhaustSmoke::Emit, 0x4786a0
+
+Matches with `2.0f * r3` in the spin (`fadd st,st`; `r3 + r3` leaves pop edi one slot late), velocity copied
+with the position stored after `lifetime`, drag kept on the x87 stack (`drag * v->x`), size as `r1 * 0.05f + 0.05f`.

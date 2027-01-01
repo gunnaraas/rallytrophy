@@ -1,5 +1,4 @@
-// GraphicsMenu (0x4295c0-0x42c2af): the graphics/detail options screen at MenuManager+0x2a8. Map:
-// analysis/range-4266c0.md module 3; class in include/graphics_menu.h.
+// The graphics options screen (GraphicsMenu, at MenuManager+0x2a8). The class is in include/graphics_menu.h.
 #include <string>
 #include "race.h"
 #include "net_session.h"
@@ -25,13 +24,6 @@
 #include "config_type.h"
 #include "debug_log.h"
 
-// ---- Group H3a ----
-// UIRect's corner setters below are called by GameSettingsMenu::LoadLayout 0x4286d0.
-
-
-// ---- from group draft H3b ----
-
-// ---- from group draft H3c ----
 
 ConfigKey g_graphicsMenuKeys[50] = {   // 0x4f6e18
     { "ViewDistanceText_UpperLeft", CONFIG_VECTOR2 },
@@ -91,6 +83,7 @@ ConfigKey g_graphicsMenuKeys[50] = {   // 0x4f6e18
 
 
 
+// GameSettingsMenu::LoadLayout (0x4286d0) calls the two corner setters of UIRect.
 // FUNCTION: RALLYTROPHY 0x4295c0
 void UIRect::SetTopLeft(Vec2 p)
 {
@@ -118,20 +111,19 @@ GraphicsMenu::~GraphicsMenu()
     Release();
 }
 
-// Layout constants the original reads from .rdata as separate objects (literal * scale: fld const; fmul var).
-// The constants of this file in the order the original has them in .rdata (0x4e1594..0x4e15b4).
+// Layout constants, in 1024x768 screen units.
 static const float kFirstRowY = 262.0f;      // 0x4e1594
 static const float kRowStep = 42.0f;         // 0x4e1598
 static const float kTextX = 54.0f;        // 0x4e159c
-static const float kListX = 520.0f;   // 0x004e15a0
-static const float kListWidth = 400.0f; // value column width (non-const so the original fld K; fmul sx order is kept) (0x4e15a4)
+static const float kListX = 520.0f;   // 0x004e15a0: x of the value column
+static const float kListWidth = 400.0f; // 0x4e15a4: width of the value column
 static const float kTitleX = 54.0f;   // 0x004e15a8
 static const float kTitleY = 142.0f;   // 0x004e15ac
 static const float kBackY = 610.0f;       // 0x4e15b0
 
 // FUNCTION: RALLYTROPHY 0x4298c0
-// The log statement and the one SetX in the label loop leave exactly the first eight string assigns out of line, as in the
-// original (inline budget).
+// Loads the texts of the screen, places the nine lines and reads the hit rectangles; does nothing if the screen is set
+// up already. The log statement and the single `SetX` call in the label loop must stay for the match.
 void GraphicsMenu::Setup(Game* game)
 {
     if (m_state) {
@@ -188,11 +180,9 @@ void GraphicsMenu::Setup(Game* game)
 }
 
 // FUNCTION: RALLYTROPHY 0x42a210
-// Applies the detail options of the graphics menu to the renderer and to the global drawing settings; `arg` is not used. The view distance of 0..100
-// becomes 100..500 m. A reflection level that the card cannot draw becomes 0, not the next lower one.
-// EXACT with if / else. Traced (hooks 10728587, 107285f0, 10728ee5, 1072906a, 1072930f): any `>> 2 & 1` or `?:` form is one shift tree
-// before the unused-bits pass 0x1072865c, which drops a mask whose upper 24 bits nobody reads. With if / else that pass sees only a branch: it loads
-// the dword and narrows the test to its low byte; the branch becomes ((byte) >> 2) & 1 one pass later, and the byte's widening is the `and ecx,0xff`.
+// Applies the graphics options to the renderer and to the global drawing settings; `arg` is not used. The view distance
+// of 0..100 becomes 100..500 m. A reflection level that the card cannot draw becomes 0, not the next lower one.
+// The caps test must stay `if` / `else` and the view distance a division for the match.
 // History: analysis/history/graphics_menu.md
 void GraphicsMenu::ApplyDetailSettings(int arg)
 {
@@ -204,7 +194,6 @@ void GraphicsMenu::ApplyDetailSettings(int arg)
     g_renderOptions.alphaBlendingOff = g_detail.alphaBlending == 0;
     g_renderDevice->SetRenderState(RS_NO_BLENDING, g_renderOptions.alphaBlendingOff);
     g_renderOptions.loadCarEnvMaps = 0;
-    // The original divides (the constant has its own place in .rdata, 0x4e15c8: VC6 names an unrounded reciprocal differently).
     float distance = g_detail.viewDistance / 100.0f;
     g_renderOptions.drawDistance = distance * 400.0f + 100.0f;
     if (!g_renderOptions.standardReflections && g_detail.reflections >= 1) {
@@ -236,14 +225,12 @@ int GraphicsMenu::Run(Game* game, NetRace* net_)
     return -1;
 }
 
-// Module end: guard-bit initialiser of the STL header statics and its atexit registration.
-
 struct LoopCol0 { int v; LoopCol0() {} ~LoopCol0() {} };
 
 // FUNCTION: RALLYTROPHY 0x42a330
-// Title colour through inline SetColorObj(Color(...)); the (1, 1) scale object is assigned in both arms of the
-// selected test. Frame of the 9-row options screen (rows 0-7 sliders/selectors, row 8 Back; 16 arrow rects at
-// m_items[9..24]). Draw cases 7 and 6 are separate in source (VC6 tail-merges them); 400.0 is a plain static float.
+// Runs the frame loop of the screen. Lines 0-7 are sliders and selectors, line 8 is Back, and m_items[9..24] are the
+// arrows. Returns the line chosen with Enter, or -1 for Back or quit. Draw cases 7 and 6 must stay separate for the
+// match.
 // History: analysis/history/graphics_menu.md
 int GraphicsMenu::Frame()
 {
@@ -422,7 +409,6 @@ int GraphicsMenu::Frame()
             Vec2 scale = *game->GetScale();
             for (int i = 0; i < 9; i++) {
                 int selected = (i == m_selected);
-                // col before sc (the original's unwind map has the 4-byte object in the lower slot, state 16, then the 8-byte one); same bytes.
                 LoopCol0 col;
                 Vec2 sc;
                 if (selected) { col.v = TextColors::selected.value; sc.x = 1.0f; sc.y = 1.0f; }
@@ -477,10 +463,9 @@ int GraphicsMenu::Frame()
 }
 
 /* FUNCTION: RALLYTROPHY 0x42aee0 */
-// Layout and frame loop: docs/behaviour/menus.md.
-// Fills m_items from data/menu/graphicsmenu.ini: the nine lines, then a left and a right arrow for each of the lines 0-7. "ShadowDetail" is line 6, the
-// detail of the player's car.
-// Real std::string, std::vector push_back and UIRect (include/hit_rects.h).
+// Fills m_items from data/menu/graphicsmenu.ini: the nine lines, then a left and a right arrow for each of the lines
+// 0-7.
+// "ShadowDetail" is line 6, the detail of the player's car. See docs/behaviour/menus.md.
 void GraphicsMenu::LoadLayout()
 {
     Config config;
@@ -521,8 +506,7 @@ void GraphicsMenu::LoadLayout()
 // FUNCTION: RALLYTROPHY 0x42c2a0
 // SYMBOL: _$E33
 
-// Empty or one-line members the linker folded with an identical function of another class.
-// GraphicsMenu::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).
+// GraphicsMenu::Draw is defined in the class (0x4414c0 is the inline copy).
 
 // The linker folded this copy with RaceOptionsMenu::Release 0x43ff80.
 void GraphicsMenu::Release()

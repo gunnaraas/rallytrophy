@@ -34,3 +34,18 @@ Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the 
         std::vector<ModelUploadBuffer*>& buffers = indices; // 2026-12-15 (iteration 239): ModelCacheState::indices (was &b2c)
         buffers.push_back
 ```
+
+## Notes moved from the source (2027-01-01)
+
+### ModelCacheState::~ModelCacheState
+
+No ctype initialiser guard here: the original has all of this file in one object.
+
+### ModelCacheState::UploadVertices, 0x4ae4b0
+
+`for (; n; n--)` in both vertex loops spends inline budget, so the first Bal group is 5 (not 6) to keep the
+first logic_error copy inline.
+
+### ModelCacheState::UploadVertices, 0x4ae4b0
+
+The first message is a real std::string temporary; its constructor spends inline budget.

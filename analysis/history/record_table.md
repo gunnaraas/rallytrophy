@@ -69,3 +69,10 @@ Loads the highscore file: the current format is the whole table, enciphered; the
 The pointer `char* p = &record->carModel;` with `p[-1] = 0; p[0] = car;` is gone. The plain member assignments are exact when
 `nationality` and `carModel` are set before `date = now`; in the other order (date first) 9 bytes differ, which is what the
 pointer had been compensating.
+
+## Notes moved from the source (2027-01-01)
+
+### RecordTable::LoadRecords, 0x490470
+
+RT_REC(base + h, k, e) is written out at each use (no cached locals); the rank is read into an int first:
+`int n = counts[c]; *RT_REC(.., c + 1, n) = record; counts[c]++;` (picks esi for the slot reload).

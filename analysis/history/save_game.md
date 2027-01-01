@@ -66,3 +66,30 @@ inline int PlayerListSize(const std::vector<Player*>& v) { return v.begin() == 0
 LoadSlot 0x44d6a0: the log in the old text gave 2105 bytes instead of 2053. The local `Car* car` was one inline site too few: `p->GetCar()` at both uses is exact
 with the log. The `goto fail` into the third header test is gone too: three plain `return 0` give the same bytes. The function still depends on the number of
 symbols in front of it (one more inline member in RenderDevice: 1220 bytes differ).
+
+## Notes moved from the source (2027-01-01)
+
+### SaveGame::LoadSlot, 0x44d6a0
+
+Inline budget: the path destructor stays a call at the failure exit and is expanded at the success exit, and the second path assignment is
+expanded. That needs the setters of Player and RaceMode, and Player::GetCar called at both places where the car is used.
+
+### SaveGame::LoadRelay, 0x44deb0
+
+The target deletes the file (dtor 0x4a4d90 + operator delete, no Close call) on bad headers; it Closes only on success.
+Scope decides the stack layout: the size/read/close/delete/decrypt steps and the cipher share one block, and the
+stats temp `tmp` is declared in the else block, so the stage==1 loop temp reuses the cipher's slot (NOTES-log.md).
+
+### SaveGame::SaveRelay, 0x44e3e0
+
+ONE function-scope `RelayResults tmp` filled by an element loop through a `Player* p` local, written with memcpy.
+The three size blocks read `snap->floatCount` uniformly (no n0 local); `out` is taken after the header memcpy.
+
+### SaveGame::SaveRelay, the snapshot offset
+
+fakematch: the snapshot offset in dwords as its own statement (the original computes slot * 35 before the
+stage store and adds the base after it; `&car->snapshot[slot]` gives other registers)
+
+### SaveGame::FillHeader, 0x44e960
+
+The rally and stage are read through one reference: that keeps the game pointer in esi.

@@ -120,3 +120,23 @@ inline void SkCopy(Vec3& d, const Vec3& r)
 
 2026-12-29, the whole function in plain form (AddSegment): 975 bytes instead of 972; SkLink's int copy decides the size. One group at a time: the else arm with whole-vector copies 7 bytes,
 `&delta` without the pointer 4, SkLink with `s->start = p->end` 12. Kept: `delta.x *= (float)inv` without the local ix. The sum in steps is tagged now.
+
+## Notes moved from the source (2027-01-01)
+
+### SkidMarks::SkidMarks, 0x4741a0
+
+This constructor has to be the first function emitted in the translation unit: the target clones the full epilogue
+at each `return` of the inlined string assign, and VC6 only does that for the first emitted function (with any
+function compiled before it the three returns merge into one shared epilogue, jmp 0x474406). SetQuality (0x474590)
+therefore sits after it in this file.
+
+### SkidMarks::AddSegment, 0x4746b0
+
+Matches through int copies of the a.y (and a.z) fields: VC6 loads them early and stores them late, as the
+original does; the scratch registers of later temps follow the count of such locals (x, y, z in the else arm).
+
+### SkidMarks::Render, 0x474a80
+
+The bit is set as `|= 1` over the constructor's 0 (the spelling of the exact CarLight::CarLight 0x46e8e0,
+src/car_light.cpp, `boundsA.flags |= 1` after the SceneBounds constructor): `= 1` re-associates
+the depth sum below to (z + y) + x (13 bytes).

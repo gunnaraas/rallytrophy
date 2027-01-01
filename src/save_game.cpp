@@ -1,4 +1,4 @@
-// Save-game file code (0x44d260-0x44ea5f). Map: analysis/range-44b930.md section 2; classes in include/save_game.h.
+// The save files: the slot files and the relay save (SaveGame). The classes are in include/save_game.h.
 #include <string>
 #include "car.h"
 #include "race.h"
@@ -14,7 +14,7 @@
 #include "debug_log.h"
 
 
-// One 0x74-byte player record of a slot file (written by SaveSlot, read by LoadSlot); the tail mirrors Player::resultCount and the members after it.
+// One 0x74-byte player record of a slot file; the tail mirrors Player::resultCount and the members after it.
 struct SlotPlayerRecord {
     int size;                          // 0x00: 0x74
     char name[0x20];                   // 0x04
@@ -49,7 +49,8 @@ SaveGame::SaveGame() {}
 SaveGame::~SaveGame() {}
 
 // FUNCTION: RALLYTROPHY 0x44d260
-// The itoa buffer is `char buf[2]` at function scope (original slot map); per-branch `RaceMode* race` locals.
+// Writes the running race to slot `slot` (0 to 9) of savegame/arcade or savegame/rally.
+// `buf` must stay at function scope and `race` local to each branch for the match.
 // History: analysis/history/save_game.md
 void SaveGame::SaveSlot(int slot)
 {
@@ -62,7 +63,7 @@ void SaveGame::SaveSlot(int slot)
     } else {
         path = "savegame/rally";
     }
-    char buf[2]; // one digit and the terminator: slots are 0..9
+    char buf[2]; // one digit and the terminator: slots are 0 to 9
     itoa(slot, buf, 10);
     path += buf;
     path += ".SAV";
@@ -132,8 +133,9 @@ void SaveGame::SaveSlot(int slot)
 }
 
 // FUNCTION: RALLYTROPHY 0x44d6a0
-// Inline budget: the path destructor stays a call at the failure exit and is expanded at the success exit, and the second path assignment is
-// expanded. That needs the setters of Player and RaceMode, and Player::GetCar called at both places where the car is used.
+// History: analysis/history/save_game.md
+// Loads slot `slot` and rebuilds the race from it. Returns 0 if the file is missing or a magic number is wrong, else 1.
+// The setter calls of Player and RaceMode and both `GetCar` calls must stay for the match.
 int SaveGame::LoadSlot(int slot)
 {
     int magic1, magic2;
@@ -144,7 +146,7 @@ int SaveGame::LoadSlot(int slot)
     } else {
         path = "savegame/rally";
     }
-    char number[2]; // as in SaveSlot (0x44d260)
+    char number[2]; // one digit and the terminator, as in SaveSlot (0x44d260)
     itoa(slot, number, 10);
     path += number;
     path += ".SAV";
@@ -282,8 +284,7 @@ int SaveGame::LoadSlot(int slot)
     return 1;
 }
 
-// The Game class and its remaining prerequisite headers are included after SaveGame::LoadSlot 0x44d6a0 (whose register tie
-// follows the symbol count before it; the first Game member read is below).
+// These headers must stay after SaveGame::LoadSlot (0x44d6a0) for the match.
 #include "service_menu.h"
 #include "race_options_menu.h"
 #include "network_options_menu.h"
@@ -295,10 +296,9 @@ int SaveGame::LoadSlot(int slot)
 #include "game.h"
 
 // FUNCTION: RALLYTROPHY 0x44deb0
-// Reads savegame/relay.sav and rebuilds the race of a relay from it. ftcRace is set only while the opponents are made.
-// The target deletes the file (dtor 0x4a4d90 + operator delete, no Close call) on bad headers; it Closes only on success.
-// Scope decides the stack layout: the size/read/close/delete/decrypt steps and the cipher share one block, and the
-// stats temp `tmp` is declared in the else block, so the stage==1 loop temp reuses the cipher's slot (NOTES-log.md).
+// Reads savegame/relay.sav and rebuilds the race of a relay from it; returns 0 if it can't. ftcRace is set only while
+// the opponents are made. A file with a wrong magic number is deleted without Close.
+// The block around `cipher`, `tmp` in the else branch and the `int t` copy must stay for the match.
 // History: analysis/history/save_game.md
 int SaveGame::LoadRelay()
 {
@@ -389,7 +389,7 @@ int SaveGame::LoadRelay()
         car->RestoreSnapshot(2);
         memcpy(&tmp, in, sizeof(RelayResults));
         in += sizeof(RelayResults);
-        for (int k = 0; k < 10; k++) { int t = tmp.times[k]; player->results[k] = t; } // the temp keeps VC6 from turning the loop into rep movs
+        for (int k = 0; k < 10; k++) { int t = tmp.times[k]; player->results[k] = t; }
         int used = body.stage - 1;
         player->resultCount = used;
         for (int i = 0; i < 0x13; i++) {
@@ -416,9 +416,9 @@ int SaveGame::LoadRelay()
 
 
 // FUNCTION: RALLYTROPHY 0x44e3e0
-// Writes savegame/relay.sav: `stage` is the stage to start with. `legRunning` is 1 before a leg is driven (LoadRelay refuses such a file) and 0 after it.
-// ONE function-scope `RelayResults tmp` filled by an element loop through a `Player* p` local, written with memcpy.
-// The three size blocks read `snap->floatCount` uniformly (no n0 local); `out` is taken after the header memcpy.
+// Writes savegame/relay.sav; `stage` is the stage to start with. `legRunning` is true before a leg is driven, which
+// makes LoadRelay refuse the file, and false after it.
+// `tmp` must stay one function-scope object, filled element by element through `p`, for the match.
 // History: analysis/history/save_game.md
 void SaveGame::SaveRelay(int stage, bool legRunning)
 {
@@ -431,8 +431,7 @@ void SaveGame::SaveRelay(int stage, bool legRunning)
     if (legRunning) {
         slot = 2;
     }
-    // fakematch: the snapshot offset in dwords as its own statement (the original computes slot * 35 before the
-    // stage store and adds the base after it; `&car->snapshot[slot]` gives other registers)
+    // fakematch: the snapshot offset in dwords is a statement of its own; `&car->snapshot[slot]` gives other registers.
     int words = slot * (sizeof(CarSnapshot) / sizeof(int));
     CarSnapshot* snap = (CarSnapshot*)((int*)car->snapshot + words);
     body.stage = stage;
@@ -527,7 +526,7 @@ void SaveGame::GetSlotInfo(int index, SlotRecord* record)
 
 // FUNCTION: RALLYTROPHY 0x44e960
 // Fills the header from the running race and the service menu.
-// The rally and stage are read through one reference: that keeps the game pointer in esi.
+// `service` must stay one reference for the match.
 // History: analysis/history/save_game.md
 void SaveGame::FillHeader()
 {

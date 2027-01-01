@@ -1,7 +1,5 @@
-/* TrackSelectMenu (0x441370-0x445e7f): the "Select Track" screen (country list, special stage list, Continue / Back),
- * a MenuScreen subclass embedded in the Game object at +0x3aec (0x1ef8 bytes, vtable 0x4e18b4). Map:
- * analysis/range-441370.md section 1. Include after race.h, rallytrophy.h and menu_screen.h (MenuScreen,
- * Game). */
+// TrackSelectMenu, the "Select Track" screen (country list, special stage list, Continue / Back): a MenuScreen embedded
+// in the Game object at +0x3aec (0x1ef8 bytes, vtable 0x4e18b4). Include after race.h, rallytrophy.h and menu_screen.h.
 #ifndef TRACK_SELECT_MENU_H
 #define TRACK_SELECT_MENU_H
 
@@ -61,7 +59,7 @@ public:
     void DrawDetails();                // 0x444c40
     void DrawDescription();            // 0x4450e0
     void BuildRects();                 // 0x4451c0
-    void DrawRally(RallyInfo info);    // 0x445870 (ret 0x5e8: the copy is destroyed by the callee)
+    void DrawRally(RallyInfo info);    // 0x445870
     void DrawTrackBook();              // 0x445c90
 
     std::string title;                 // 0x20: text 0x101 "Select Track"

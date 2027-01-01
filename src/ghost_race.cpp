@@ -1,5 +1,5 @@
-// Ghost race mode GhostRace (0x48f670-0x48fe1f, vtable 0x4e2708). Types are in
-// include/race.h; see analysis/racemode-base.md for the base class.
+// The ghost race mode (GhostRace, vtable 0x4e2708): the player against a recorded ghost. Types are in include/race.h;
+// see analysis/racemode-base.md for the base class.
 #include "car.h"
 #include "stage.h"
 #include "race.h"
@@ -25,12 +25,8 @@
 int CompareSplits(const void* a, const void* b); // 0x48fcf0
 extern int g_ghostCompareSplitColumn;  // 0x5654e8
 
-// File-scope screen position (original: 0x48f670-0x48f6bf, the same four-function
-// pair per object as the base's statics).
+// A screen position that nothing reads.
 Vec2 g_unusedScreenPos(768.0f, 96.0f);  // 0x5654f0
-
-// ---------------------------------------------------------------------------
-// GhostRace
 
 // FUNCTION: RALLYTROPHY 0x48f6c0
 GhostRace::GhostRace()
@@ -103,7 +99,8 @@ void GhostRace::Update(int dt)
 }
 
 // FUNCTION: RALLYTROPHY 0x48f8d0
-// Puts the player and the ghost on the start line, 3 s before the start. replay 0 is a new race: the ghost is loaded anew and the times are cleared.
+// Puts the player and the ghost on the start line, 3 s before the start, and deletes the old ghost. replay 0 is a new
+// race: the times are cleared and, in a time trial with the ghost car enabled, the ghost is loaded.
 void GhostRace::PlaceAtStart(int replay)  // 0x10
 {
     m_splitsShown = 0;
@@ -195,17 +192,17 @@ void GhostRace::Draw()
 }
 
 // FUNCTION: RALLYTROPHY 0x48fb10
-// The rank search is driven by rank itself (`rank - 1 < count`, `g_sortedPlayers[rank - 1]`): the zero-based index is then
-// a derived induction variable, set up after the count test and stepped after the pointer, as in the original.
-// Rebuilds the standings when the local player passes a split: the leader
-// and the players around the local one, with their time differences. splitTime is the time to compare with: of the leader, or of the second if the
-// local player leads. In a time trial it is that of the record, and there are no standings.
+// Rebuilds the standings when the local player passes a split: the leader and the players around the local one, with
+// their time differences. splitTime is the time to compare with: the leader's, or the second's if the local player
+// leads. In a time trial it is the record's, and there are no standings.
+// The rank search must be driven by `rank` for the match.
+// History: analysis/history/ghost_race.md
 void GhostRace::UpdateStandings()
 {
     int split = m_localPlayer->splitsPassed;
     standingsSplit = split;
     if (g_race.gameMode == MODE_TIME_TRIAL) {
-        // fakematch: 2026-12-25 (iteration 363, untagged until now): the pointer is read once; g_game->records.GetStageRecord(..) gives 472 bytes instead of 471.
+        // fakematch: 2026-12-25: the pointer is read once; g_game->records.GetStageRecord(..) gives 472 bytes, not 471.
         RecordTable* table = &g_game->records;
         RecordEntry* record = table->GetStageRecord(m_rally - 1, m_stageNumber - 1, 0, 0);
         splitTime = record->splits[split];
@@ -304,8 +301,7 @@ void GhostRace::RestoreSnapshots(int a, int b)  // 0x2c
     }
 }
 
-// File-scope static g_unusedScreenPos (original: 0x48f670-0x48f6b0): wrapper (_$E), initialiser,
-// atexit registration and the empty destructor thunk.
+// Static initializer of g_unusedScreenPos: wrapper, constructor, registration at exit, destructor.
 
 // FUNCTION: RALLYTROPHY 0x48f670
 // SYMBOL: _$E22
@@ -318,9 +314,6 @@ void GhostRace::RestoreSnapshots(int a, int b)  // 0x2c
 
 // FUNCTION: RALLYTROPHY 0x48f6b0
 // SYMBOL: _$E20
-
-// Module end: the guard-bit initialiser of the STL header statics and its
-// atexit registration, which VC6 emits for every file including <string>/<vector>.
 
 // FUNCTION: RALLYTROPHY 0x48fdf0
 // SYMBOL: _$E29

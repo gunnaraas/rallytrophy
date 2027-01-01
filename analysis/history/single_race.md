@@ -23,3 +23,10 @@ the stage is interpolated between the nearest checkpoints.
 1.00 calls its log at these places (tools/v100log.py; place and arguments read from its code); 1.01 emits nothing for them:
 
 - 0x4811c0: "set raceorder", "race order", "champ order", "random order"
+
+## Notes moved from the source (2027-01-01)
+
+### SingleRace::FinishRace, 0x480ce0
+
+Has an __asm block (ebp frame); `before += progress` at the end of each of the three branches; restored 1.00
+debug-log calls are byte-neutral.

@@ -1,4 +1,4 @@
-// Triangle/sphere sweep code (0x4b3470..0x4b4090), segment 0x4b3461..0x4b44c0 (pair 0x4b44a0).
+// Triangle and segment geometry: barycentric weights, closest points, point in triangle and a sphere sweep.
 #include "race.h"
 #include <math.h>
 #include "float_bits.h"
@@ -6,14 +6,12 @@
 
 static inline float AbsF(float f) { return (float)fabs(f); }
 
-// x = px + q.x (etc.), each sum also stored to out
+// Sets x, y, z to (px, py, pz) + q and stores each sum to out as well.
 static inline void AddOut(float& x, float& y, float& z, float px, float py, float pz, float* out, const Vec3& q) { x = px + q.x; out[0] = x; y = py + q.y; out[1] = y; z = pz + q.z; out[2] = z; }
 
 // FUNCTION: RALLYTROPHY 0x4b3470
-// Barycentric weights (out->x, y, z for a, b, c) of the point p inside triangle (a, b, c).
-// A field named directly in the body (even a discarded read) ranks below every field reached only through inline helpers.
-// u is normalised by the member operator, which leaves one such read.
-// SampleAlphaBit / SampleAlphaBilinear (src/trace_ray.cpp) interpolate the triangle's texture coordinates with the weights.
+// Computes the barycentric weights (out->x, y, z for a, b, c) of the point p inside triangle (a, b, c).
+// SampleAlphaBit and SampleAlphaBilinear (src/trace_ray.cpp) interpolate texture coordinates with them.
 // History: analysis/history/triangle_math.md
 void BarycentricWeights(const Vec3* a, const Vec3* b, const Vec3* c, const Vec3* p, Vec3* out)
 {
@@ -36,7 +34,7 @@ void BarycentricWeights(const Vec3* a, const Vec3* b, const Vec3* c, const Vec3*
     ac = vc;
     ac -= va;
     ac -= u * DotXYZ(ac, u);
-    // fakematch (2026-12-22, iteration 295): discarded read; it names ac.x behind the other leaves, so u.x ranks above ac.x in the dot above. No code is emitted for it.
+    // fakematch: 2026-12-22: a discarded read; without it 2 bytes differ (u.x and ac.x change places above).
     (void)ac.x;
     float r = f.Length() / ac.Length();
     Vec3 onBC = r * vc + (1.0f - r) * vb;
@@ -49,10 +47,8 @@ void BarycentricWeights(const Vec3* a, const Vec3* b, const Vec3* c, const Vec3*
 }
 // FUNCTION: RALLYTROPHY 0x4b3800
 // SYMBOL: ?ClosestPointOnTriangle@@YAMPAM0000@Z
-// Squared distance from point to the triangle origin, origin + e1, origin + e2; out gets the closest point.
-// Matches: the variables det / t / tmp0 / tmp1 and the leaf spelling of the published algorithm (Eberly, distance from a point
-// to a triangle; t keeps fewer counted references, so s takes the 0x40 slot), a float inv, fresh locals for each out partial
-// sum.
+// Returns the squared distance from point to the triangle (origin, origin + e1, origin + e2); out, unless null, gets
+// the closest point. The algorithm is Eberly's distance from a point to a triangle.
 // History: analysis/history/unk_4b3050.md
 float __cdecl ClosestPointOnTriangle(float* point, float* origin, float* e1, float* e2, float* out)
 {
@@ -136,7 +132,6 @@ float __cdecl ClosestPointOnTriangle(float* point, float* origin, float* e1, flo
         }
     }
     if (out) {
-        // out = origin, then origin + s*e1, then origin + s*e1 + t*e2 (each partial sum written through)
         float px, py, pz, x1, y1, z1, x2, y2, z2;
         px = origin[0]; out[0] = px; py = origin[1]; out[1] = py; pz = origin[2]; out[2] = pz;
         AddOut(x1, y1, z1, px, py, pz, out, *(Vec3*)e1 * s);
@@ -146,9 +141,8 @@ float __cdecl ClosestPointOnTriangle(float* point, float* origin, float* e1, flo
 }
 
 // FUNCTION: RALLYTROPHY 0x4b3dd0
-// t is summed y, x, z as a += chain, `t = t / lengthSq` is a plain statement, and the direction components are read into locals
-// z, y, x before lengthSq.
-// Closest point to `point` on the segment from `start` to `start + dir`.
+// Finds the closest point to `point` on the segment from `start` to `start + dir`.
+// `t` must be summed y, x, z, and `D` read into locals z, y, x, for the match.
 // History: analysis/history/unk_4b3050.md
 void __cdecl ClosestPointOnSegment(const Vec3* point, const Vec3* start, const Vec3* dir, Vec3* out)
 {
@@ -176,9 +170,8 @@ void __cdecl ClosestPointOnSegment(const Vec3* point, const Vec3* start, const V
 int g_projectionAxes[3][2] = {{2, 1}, {0, 2}, {1, 0}}; // the two axes kept when projecting along axis i [0x502418]
 
 // FUNCTION: RALLYTROPHY 0x4b3ee0
-// Point-in-triangle test: drops the axis of the largest normal component and solves p - a = s (b - a) + t (c - a)
-// in 2D.
-// Use <math.h>'s inline fabsf() for the three magnitudes, not (float)fabs(): it stops `mov ecx,2` being hoisted.
+// Tests whether a point lies in a triangle: drops the axis of the largest normal component and solves
+// p - a = s (b - a) + t (c - a) in 2D. The three magnitudes must use `fabsf`, not `fabs`, for the match.
 // History: analysis/history/unk_4b3050.md
 bool PointInTriangle(const Vec3* point, const Vec3* normal, const Vec3* va, const Vec3* vb, const Vec3* vc)
 {
@@ -230,7 +223,7 @@ bool PointInTriangle(const Vec3* point, const Vec3* normal, const Vec3* va, cons
     return inside;
 }
 
-// Smaller root of a*u^2 + b*u + c = 0 (the form the sweep solves for the end sphere); false when there is no real root.
+// Finds the smaller root of a*u^2 + b*u + c = 0; false if the discriminant isn't positive.
 static inline bool SmallestRoot(float a, float b, float c, float& u)
 {
     float disc = b * b - c * a * 4.0f;
@@ -245,13 +238,11 @@ static inline bool SmallestRoot(float a, float b, float c, float& u)
     return true;
 }
 // FUNCTION: RALLYTROPHY 0x4b4090
-// Sweep of a sphere of radius r from org along dir against the segment a-b (cylinder side, then the end sphere at a).
-// On a hit closer than *tBest the sphere centre's contact point is written to hit.
-// Behaviour: the end-sphere branch stores the cylinder t (0 when the sweep is parallel to the segment), as the original does.
-// One variable b2 holds the linear coefficient of both quadratics: the original keeps both in the same slot (0x64, fstp after the
-// cylinder's 2 * (ew * ed - ee * wd), fst after the end sphere's 2 * wd), and with one variable the dead-parameter slots of ee / side / b2 / t
-// and the prologue schedule are the original's. e / w are default-constructed, copied and subtracted per field; t = 0 after dd; the end
-// sphere goes through SmallestRoot.
+// Sweeps a sphere of radius r from org along dir against the segment a-b (the cylinder side, then the end sphere at a).
+// On a hit closer than *tBest, writes the point of the segment that is touched to hit and returns true.
+// Bug of the original: a hit of the end sphere stores the cylinder's t in *tBest (0 for a sweep parallel to the
+// segment), not its own u.
+// `b2` must hold the linear coefficient of both quadratics for the match.
 // History: analysis/history/unk_4b3050.md
 bool SweepSphereEdge(const Vec3* org, const Vec3* dir, float r, const Vec3* a, const Vec3* b, float* tBest, Vec3* hit)
 {

@@ -56,3 +56,10 @@ Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the 
 1.00 calls its log at these places (tools/v100log.py; place and arguments read from its code); 1.01 emits nothing for them:
 
 - 0x458820: "deinit inputdevice", "deinit ok"
+
+## Notes moved from the source (2027-01-01)
+
+### CarInput::Update, 0x458b30
+
+The FloatToInt() helper must be used (not raw __asm fld/fistp blocks): inline asm in the body changes VC6's register
+choice (car leaves ebx); use plain `timerA -= dtMs; timerB -= dtMs;` with the bools in-block.

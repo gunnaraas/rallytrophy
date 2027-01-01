@@ -178,3 +178,34 @@ s = mx - mn 146, `dv` and `dw` as vector differences about 600, d.SquaredLength(
 
 Step 0x40a850: holderA and holderB are gone (same bytes). boxA / boxB as `SceneBounds*` or `SceneBounds&` with `&boxA->min.x` in the call: 6 bytes; as `Vec3&` to box.min: exact, but
 still two names used once. `rad`: Length(), Dot, SquaredLength, sqrtf, a sum in two or three statements, `s = mx; s -= mn;`, Set and a constructor: 13 to 177 lines.
+
+## Notes moved from the source (2027-01-01)
+
+### StageSign::Reset, 0x40a7f0
+
+Position copy is an inline Vec3 operator= (x, y, z stores) and the matrix copy is an element loop over m[16].
+
+### StageSign::Step, 0x40a850
+
+Two ties decide the bytes:
+(1) dir's y / z squares: `dir *= 1.0f / dir.Length()` is the member Vec3::operator*=, not a free scale function.
+(2) `fstp [g.y]` before the load of force.x: g is built with its y, so its EH mark stands between that store and the load; the
+mass is read through Mass() (read directly, g.y stays on the x87 stack). The 81-entry scheduling window has to end right
+after the load of force.x, see the fakematch line at `rad`. The spellings of s, distSq, b and the final tests count
+together: single ones of them changed back are not exact.
+
+### StageSign::Step, boxA
+
+The original keeps boxA in a stack slot of its own (frame 0xc4; 0xc0 with the two addresses written in the call).
+
+### StageSign::Step, CountHit
+
+CountHit: with the member written here the force sums below have the other operand order (6 bytes).
+
+### StageSign::Step, rad
+
+fakematch: 2026-12-24 (iteration 338, replaces an older steered form; the parentheses mean nothing to a reader): one expression; the parentheses around x's square leave the entry.
+
+### StageSign::Step, the collector's corners
+
+Assigned here as in Car::CollectNearbyGeometry (through SetBox the second copy is an out-of-line call).

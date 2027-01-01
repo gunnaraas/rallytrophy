@@ -1,6 +1,5 @@
-/* SoundMenu (0x450ee0-0x45237f): the options screen "Engine / SoundEffects / Speech / Music / MenuMusic / Comments /
- * Back" and its MenuScreen base view. Map: analysis/range-450ee0.md section 1. Include after race.h and
- * rallytrophy.h. */
+// The menu base class MenuScreen with UIRect and MenuLabel, and the sound options screen SoundMenu (Engine,
+// SoundEffects, Speech, Music, MenuMusic, Comments, Back). Include after race.h and rallytrophy.h.
 #ifndef MENU_SCREEN_H
 #define MENU_SCREEN_H
 
@@ -14,8 +13,7 @@ public:
     int Contains(Vec2 point);                  // 0x4390d0: point in screen pixels
     void SetTopLeft(Vec2 point);               // 0x4295c0
     void SetBottomRight(Vec2 point);           // 0x4295d0
-    void Disable() { enabled = 0; } // name ours; only called with 0
-    // Two corners and inline getters: the inline budget they take in the menus' Frame functions is the original's.
+    void Disable() { enabled = 0; }
     Vec2 topLeft;
     Vec2 bottomRight;
     int enabled;
@@ -28,7 +26,6 @@ public:
     MenuLabel() {}
     ~MenuLabel() {}
     void SetX(float px) { x = px; }
-    // Name ours; inferred from HighScoreMenu::Setup, whose five label rows need one inline call each.
     void SetText(const char* label) { text = label; }
     std::string text;                  // 0x00
     float width;                       // 0x10: text width in pixels (set by the menu manager's Setup)
@@ -46,32 +43,31 @@ class SpriteCell;                      // include/player_name_menu.h
 
 #include "hud_pair.h"
 
-// Menu screen base class (0x20 bytes; ctor 0x4381c0, dtor 0x438210, vtable 0x4e16dc, 17 derived screens). Only the
-// members and helpers the SoundMenu reads are named.
+// Menu screen base class (0x20 bytes; ctor 0x4381c0, dtor 0x438210, vtable 0x4e16dc, 17 derived screens).
 class MenuScreen {
 public:
     MenuScreen();                      // 0x4381c0
     virtual ~MenuScreen();             // 0x438210 (deleting form 0x4381f0)
     virtual void Setup(Game* game) = 0;  // slot 1
     virtual void Release() = 0;        // slot 2
-    virtual void Draw(int unused) = 0; // slot 3 (ret 4)
+    virtual void Draw(int unused) = 0; // slot 3
     void AdjustVolume(int* value, int delta); // 0x438be0: add delta, clamp to 0..100, play a sound
     void Toggle(int* value, int delta); // 0x438ca0
     void DrawSlider(float x, float y, int value, int selected); // 0x438700
     void DrawToggle(WrappedGlyphFont* text, MenuLabel* labels, float x, float y, float w, int selected, int value,
-                    int a, int b);     // 0x438d80 (ret 0x24)
+                    int a, int b);     // 0x438d80
     void DrawCursor(Vec2 position); // 0x438f40
     // Drawing and input helpers (src/menu_screen.cpp)
-    void DrawLeftArrow(float x, float y, float w, float h, Color color, int flag); // 0x438240 (ret 0x18): left arrow cell
-    void DrawRightArrow(float x, float y, float w, float h, Color color, int flag); // 0x4383b0 (ret 0x18): right arrow cell
-    void DrawBar(float x, float y, float w, float h, int value); // 0x438520 (ret 0x14): slider bar
+    void DrawLeftArrow(float x, float y, float w, float h, Color color, int flag); // 0x438240: left arrow cell
+    void DrawRightArrow(float x, float y, float w, float h, Color color, int flag); // 0x4383b0: right arrow cell
+    void DrawBar(float x, float y, float w, float h, int value); // 0x438520: slider bar
     void DrawSpinner(WrappedGlyphFont* text, std::string* label, float x, float y, float w, int enabled, Color color,
                      int value, int lo, int hi); // 0x438810: arrows around a centred label
-    void DrawIconCell(WrappedGlyphFont* text, SpriteCell* cell, float x, float y, int selected, int icon, int a, int b); // 0x438990 (ret 0x20)
+    void DrawIconCell(WrappedGlyphFont* text, SpriteCell* cell, float x, float y, int selected, int icon, int a, int b); // 0x438990
     void AdjustValue(int* value, int delta, int lo, int hi); // 0x438c40
     void DeleteItemRects();               // 0x438d00: clear and delete the item rectangles
     void DrawSelector(WrappedGlyphFont* text, std::string* value, float x, float y, float w, int selected, int current,
-                      int lo, int hi); // 0x438dc0 (ret 0x24): value centred between the two arrows
+                      int lo, int hi); // 0x438dc0: value centred between the two arrows
     int HitTest(Vec2 position, int first, int last); // 0x438f90
     void Begin(Game* game) { m_state = 1; m_game = game; }
     int m_state;                       // 0x04: 1 once Setup has run

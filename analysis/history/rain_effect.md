@@ -99,3 +99,34 @@ static inline void SetZero(Vec3& v) { v.x = v.y = v.z = 0; }
     float eyeDot = Dot(camera->world.translation(), *fwd);
         if (Dot(s->pos, *fwd) >= eyeDot) {
 ```
+
+## Notes moved from the source (2027-01-01)
+
+### RainEffect::RainEffect, 0x472d00
+
+Codegen notes: int w = (WORD)count and `i << 2` in the splash index loop. The mesh counts and both array pointers
+are read back through dropMesh/splashMesh (the local from new Mesh is used only for the material and array
+stores); that gives the original reload placement without volatile. The constructor of the TriCollector member stores
+`limit` (0x11), between the vector init and the member's EH state.
+
+### RainEffect::Update, 0x473470
+
+Scales v to unit length.
+RainEffect::Update's tangent; through the reference the y and z products are the
+original's `fld e.y; fmul st,st(1)` / `fxch st(1); fmul st,st(1)` (inline: `fld st(0); fmul e.y`).
+
+The projection is set through the shared inline of include/rallytrophy.h: the
+original stores the three float parameters to homes ([ebp-0x28], dead dt and camera parameter slots) and pushes them
+from registers, which a direct SetPerspective call does not do.
+
+### RainEffect::Update, 0x473470, vector operations
+
+The whole function uses the one vocabulary of Vec3 (=, +=, -=, *=, Dot), Clear for all zeroed vectors and the real SceneTransform,
+and moves the box corners by Vec3(20, 20, 20). `A *= size` is a member (include/vec3.h) and not a free Scale(Vec3&, float):
+a member's `this` is typed as the address of the first float (4 bytes), a Vec3& argument as that of the whole object (12);
+c2 0x1070cff9 folds `address + 4` into a field symbol in its first round only below that size, so Scale numbers A.y .. B.z
+too early.
+
+### RainEffect::Update, 0x473470, the splash size
+
+The original divides (the constant has its own place in .rdata, 0x4e200c: VC6 names an unrounded reciprocal differently).

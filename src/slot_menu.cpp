@@ -1,5 +1,4 @@
-// SlotMenu (0x44ea60-0x450edf): the eight-slot list screen. Map: analysis/range-44ea60.md; classes in
-// include/slot_menu.h.
+// SlotMenu, the screen that saves the game to one of eight slots. The class is in include/slot_menu.h.
 #include <string>
 #include <stddef.h>
 #include "race.h"
@@ -24,20 +23,17 @@
 #include <vector>
 
 
-// Layout constants of the 1024x768 design space (kept as named constants: the original does not fold them).
-// In the order the original has them in .rdata (0x4e19d4..0x4e19f8).
+// Layout constants, in 1024x768 screen units. They must stay named constants: the original doesn't fold them.
 static const float kFirstRowY = 262.0f;       // first row (0x4e19d4)
 static const float kRowStep = 42.0f;      // row pitch (0x4e19d8)
-static const float kTitleX = 54.0f;     // header text x (its own constant at 0x4e19dc)
-static const float kTitleY = 142.0f;    // header text y (0x4e19e0)
-static const float kBackY = 610.0f;     // back text y (0x4e19e4)
-static const float kTextX = 54.0f;       // title and back text x (0x4e19e8)
+static const float kTitleX = 54.0f;     // title x (0x4e19dc)
+static const float kTitleY = 142.0f;    // title y (0x4e19e0)
+static const float kBackY = 610.0f;     // Back text y (0x4e19e4)
+static const float kTextX = 54.0f;       // title and Back text x (0x4e19e8)
 static const float kSlotX = 485.0f;      // slot column x (0x4e19ec)
-static const float kRecordX = 485.0f;    // the record text's column x, a constant of its own beside the slots' (0x4e19f0)
+static const float kRecordX = 485.0f;    // x of the record text (0x4e19f0)
 static const float kRecordRight = 908.0f;    // right-aligned record text x (0x4e19f4)
 static const float kSlotY = 260.0f;      // slot rows y
-// The pooled literals 20.0 (0x4e1654, margin), 420.0 (0x4e16a0, title width), 200.0 (0x4e1648, back width), 430.0 (0x4e169c, slot
-// width) and 10.0 (0x4e1330, back margin) are written as literals where used.
 
 // FUNCTION: RALLYTROPHY 0x44ea60
 SlotMenu::SlotMenu()
@@ -56,7 +52,8 @@ SlotMenu::~SlotMenu()
 }
 
 // FUNCTION: RALLYTROPHY 0x44eb60
-// Store the game pointer before float setup and reuse y for target stack slots.
+// Places the texts and builds the hit rectangles; does nothing if the screen is set up already.
+// The literal 260.0f and the reuse of `y` for the Back row must stay for the match.
 void SlotMenu::Setup(Game* game)
 {
     if (m_state) {
@@ -74,7 +71,7 @@ void SlotMenu::Setup(Game* game)
     labels[1].x = x;
     labels[1].y = y;
     float sx = kSlotX * g_screenScale.x;
-    float sy = g_screenScale.y * 260.0f; // literal preserves target global/constant operand order
+    float sy = g_screenScale.y * 260.0f;
     float step = kRowStep * g_screenScale.y;
     for (int i = 2; i < 10; i++) {
         labels[i].x = sx;
@@ -91,12 +88,13 @@ int SlotMenu::Run(Game* game)
     return Frame();
 }
 
-// Runs the menu. The mouse branch saves without SaveGame::SetName, which the Enter branch calls: a slip of the original.
 // Game::save (Game+0x2dcc) is the SaveGame that holds the eight slots.
 #ifdef RT_LAYOUT_CHECKS
 typedef char AssertMenuGameSave[offsetof(Game, save) == 0x2dcc ? 1 : -1];
 #endif
 
+// Runs the menu loop. Returns the selected row, or -1 for Back or quit.
+// Bug of the original: a save by mouse skips SaveGame::SetName, which a save by Enter calls.
 // FUNCTION: RALLYTROPHY 0x44ed90
 // History: analysis/history/slot_menu.md
 int SlotMenu::Frame()
@@ -265,7 +263,7 @@ int SlotMenu::Frame()
                     labels[m_selected].text.resize(n);
                 }
             }
-            // 0x4e19f8 is in .rdata: a constant array, as in RaceMode (src/race_mode.cpp).
+            // The characters that a name may hold, at 0x4e19f8.
             static const char allowed[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ\305\304\326abcdefghijklmnopqrstuvwxyz\345\344\366\334\374"
                                           "0123456789!%&/()=-+* ";
             for (unsigned i = 0; i < strlen(allowed); i++) {
@@ -295,7 +293,7 @@ int SlotMenu::Frame()
 }
 
 // Creates the ten hit rectangles: the title row, Back and the eight slots.
-// Right edges are width + left (the original's fld/fadd operand order); the back rect uses the pooled literal 200.0 (0x4e1648).
+// The sums `420.0f + kTextX` and `430.0f + kSlotX` must keep this order for the match.
 // FUNCTION: RALLYTROPHY 0x44fad0
 void SlotMenu::BuildRects()
 {
@@ -327,7 +325,8 @@ void SlotMenu::BuildRects()
 }
 
 // FUNCTION: RALLYTROPHY 0x44fd30
-// Draws the details of slot k: player or number of players, rally and stage, place, rank and date.
+// Draws the details of slot k: player or number of players, rally and stage, and date; for one player also place and
+// rank. Draws nothing for an empty slot.
 // History: analysis/history/slot_menu.md
 void SlotMenu::DrawSlotDetails(int k)
 {
@@ -435,7 +434,7 @@ void SlotMenu::RefreshSlots()
 }
 
 // FUNCTION: RALLYTROPHY 0x450a70
-// Draws the text cursor (12 x 24 in the 1024 x 768 design space) at (x, y). The by-value Color parameter gives EH state 0.
+// Draws the text cursor (12 x 24 in 1024x768 screen units) at (x, y).
 void SlotMenu::DrawCaret(RenderDevice* device, float x, float y, Color color)
 {
     void* material = g_game->GetMenuItems();
@@ -456,9 +455,7 @@ void SlotMenu::DrawCaret(RenderDevice* device, float x, float y, Color color)
 }
 
 // FUNCTION: RALLYTROPHY 0x450be0
-// The caret's skip is `goto next` (label at body end), not `continue`: keeps i in ebp; caret uses the `ly` local.
-// Title position goes through named constants (the title x has its own, kTitleX at 0x4e19dc): the original loads the
-// constant before the scale.
+// The skip over the caret must stay `goto next`, not `continue`, for the match.
 // History: analysis/history/slot_menu.md
 // MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit
 // draws the screen under its box with 1).
@@ -517,8 +514,6 @@ void SlotMenu::Draw(int skipPresent)
         }
     }
 }
-
-// Module end: guard-bit initialiser of the STL header statics and its atexit registration.
 
 // FUNCTION: RALLYTROPHY 0x450eb0
 // SYMBOL: _$E34

@@ -90,3 +90,26 @@ second local beside `scale` (2106 bytes without). Not exact: one helper with two
 0x47bf80: `union { float* pointer; int integer; } scratch`, the pointer `pa` and their casts replaced by `int ay` and `X87Cross(&u.x, &axis.x, &d->x)`, `X87Cross(&axis.x, &u.x, &d->x)`; exact. 0x47b730: depth tagged.
 
 2026-12-29, CarSparks::Render: without the second copy of the frame time 2106 bytes instead of 2113 in six earlier spellings too. Depth through `p->position` with `pos` declared after it: 4 bytes.
+
+## Notes moved from the source (2027-01-01)
+
+### kInv32767, used by CarSparks::SpawnOne 0x47c1a0
+
+In the original this is the constant of stage_sounds.cpp (0x4e13ec), not one of this file: rand() / (float)RAND_MAX (only a division is not folded with
+the factor behind it). In that form SpawnOne has the original's 500 bytes, but 20 of them differ (the schedule of the first sideways add), so the named
+constant stays: 4 bytes too many in .rdata.
+
+### CarSparks::Render, 0x47b730
+
+Why it matches: the lens is constructor-built (EH state after the copy), and the loop reads the position through one reference.
+
+### AddToViaLocals, used by CarSparks::SpawnOne 0x47c1a0
+
+fakematch: the first sideways term is added through local copies of each component; the extra
+scheduled-then-removed copies place the next call's argument push where the original has it.
+Only that push is left: `a.x = a.x + b.x` per component gives the original's operand orders (`+=` does not), but 10 lines differ then.
+
+### CarSparks::SpawnOne, 0x47c1a0
+
+Lifetime store before p->position = origin; the first sideways add goes through AddToViaLocals, the second
+is plain Vec3::operator+=.

@@ -1,13 +1,10 @@
-// The transparent-pass draw queue global (0x57bda0): compiler-generated static initialiser, atexit registration and
-// destructor thunk. The queue's constructor is DrawQueue::DrawQueue (src/draw_queue.cpp).
-// DrawContext (0x4b7a40-0x4b8340): per-frame scene draw lists.
+// The per-frame scene draw lists (DrawContext), with the global draw queue (0x57bda0) and the culling frustum.
 #include <string.h>
 #include <stdlib.h>
 #include "draw_globals.h"
 #include "view_frustum.h"           // the culling frustum
 
-// The definitions without initialiser are in the original's order: with a precompiled header the compiler lays them out
-// from the last to the first.
+// The definitions without initializer must stay in this order for the match.
 DrawContext* g_drawContext;  // 0x581de4
 DrawQueue g_drawQueue;  // 0x57bda0
 int g_drawStamp = 1;  // 0x502470: number of the current draw pass
@@ -44,8 +41,7 @@ DrawContext::~DrawContext()
 {
 }
 
-// The frustum at 0x57bc88 is a file-scope ViewFrustum: 0x4b7c40 (init-table entry), 0x4b7c50 (constructor call), 0x4b7c60
-// (atexit registration) and 0x4b7c70 (destructor thunk) are its compiler-generated pieces, as for the queue above.
+// The culling frustum, at 0x57bc88; 0x4b7c40 to 0x4b7c70 are its static initializer and destructor.
 static ViewFrustum s_cullFrustum;   // 0x57bc88
 
 // FUNCTION: RALLYTROPHY 0x4b7c50
@@ -55,10 +51,10 @@ static ViewFrustum s_cullFrustum;   // 0x57bc88
 // SYMBOL: _$E25
 
 // FUNCTION: RALLYTROPHY 0x4b7c80
-// Walks the trees below `roots` and sorts the visible nodes into bakedNodes (baked meshes, whose bounds are in world space), otherNodes (all others)
-// and lights (up to 25 m outside the frustum). A visible node gets the stamp of this pass.
-// The three lists are reset through the inline Array::Clear() (hand-written stores mis-schedule the Init push).
-// `SceneNode** sp = 0; if (node) sp = stack;` gives the loop-top lea/store order.
+// Walks the trees below `roots` and sorts the visible nodes into bakedNodes (baked meshes, whose bounds are in world
+// space), otherNodes (all others) and lights (up to 25 m outside the frustum). A visible node gets the stamp of this
+// pass.
+// The lists must be reset through `Clear()`, and `sp` set after its declaration, for the match.
 // History: analysis/history/draw_context.md
 void DrawContext::CullViews(RenderDevice* device, Camera*)
 {
@@ -140,8 +136,8 @@ void DrawContext::CullViews(RenderDevice* device, Camera*)
 }
 
 // FUNCTION: RALLYTROPHY 0x4b8160
-// Sets fog, ambient light and lamps, lets all nodes in the lists draw or queue their meshes, then draws the queue (its drawLast list waits
-// for FlushDrawLast).
+// Sets fog, ambient light and lamps, lets all nodes in the lists draw or queue their meshes, then draws the queue (its
+// drawLast list waits for FlushDrawLast).
 void DrawContext::DrawViews(RenderDevice* device, Camera* view)
 {
     g_drawQueue.Clear();

@@ -1,5 +1,4 @@
-// HighScoreMenu (0x42c2b0-0x42e92f): the screen embedded in the Game object at +0x1e9c. Map: analysis/range-4266c0.md
-// module 4; class in include/high_score_menu.h.
+// The high score screen (HighScoreMenu, at +0x1e9c of the Game object). The class is in include/high_score_menu.h.
 #include <string>
 #include "race.h"
 #include "rallytrophy.h"
@@ -24,13 +23,12 @@
 #include "input_state.h"
 #include "debug_log.h"
 
-// `text = GetText(id)` has the original's calls (the first four _Eos out of line, the last three inline) with six inline calls after
-// the last text: the two Sprite::SetColor, the two TrackSelectMenu accessors and these two (inferred, the names are ours).
-// fakematch: 2026-12-25 (iteration 361, untagged until now): both helpers are ours and used once, for the count of inline calls; without either 721 bytes of Setup differ.
+// fakematch: 2026-12-25: our helpers, used once each for the count of inline calls; without either, 721 bytes of
+// Setup differ.
 static inline void UploadTexture(Texture* texture) { texture->Upload(g_renderDevice); }
 static inline Sprite* GetFlagSprite(Game* game) { return game->flags; }
-// Layout constants (the original reads each as a separate .rdata object: fld const; fmul scale).
-// The constants of this file in the order the original has them in .rdata (0x4e15cc..0x4e1630).
+// Layout constants, in 1024x768 screen units. They must stay variables for the match: the original doesn't fold their
+// sums.
 static const float kRowStep = 42.0f;         // 0x4e15cc
 static const float kRankingRowStep = 32.0f;   // 0x004e15d0
 static const float kBackY = 684.0f;       // 0x4e15d4
@@ -57,17 +55,12 @@ static const float kStageTitleY = 293.0f;   // 0x004e1624
 static const float kValueWidth = 270.0f;      // 0x4e1628
 static const float kToggleWidth = 320.0f;     // 0x4e162c
 
-int g_rowValueTextIds[3] = {9, 10, 11};  // 0x4f7548: text ids of the value row's first three entries (index stage - 1)
+int g_rowValueTextIds[3] = {9, 10, 11};  // 0x4f7548: text ids of stages 1 to 3 in the stage row (index stage - 1)
 
 
 
-// Car index per value 1..22 of the menu's car filter (the same order as g_carOrder in src/car_select_menu.cpp).
+// Car index for each value 1 to 22 of the car filter (the order of g_carOrder in src/car_select_menu.cpp).
 int g_carByRankingFilter[22] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 13, 14, 15, 16, 17, 10, 11, 18, 19, 20, 21};  // 0x4f7554
-
-// The layout constants stay variables (the original does not fold sums like 212 + 1024).
-// Screen-layout constants the original reads from .rdata (not literals), scaled by the screen size.
-// Constants of this file (0x4e15e4, 0x4e1614); the size 1024 x 512 reads the program's shared literals.
-// 73.0f (0x4e165c) and 64.0f (0x4e1658) are pooled float literals in the original: written as the literals.
 
 // FUNCTION: RALLYTROPHY 0x42c2b0
 HighScoreMenu::HighScoreMenu()
@@ -164,8 +157,8 @@ void HighScoreMenu::Run(Game* game)
     Frame();
 }
 
-// fakematch: 2026-12-28 (iteration 369): ours, two uses, both in Frame: written out there, the function has 88 nodes too many for the original's inline choices.
-// Beside the bytes: the arcade mode uses this limit too, a slip that fits a shared function.
+// fakematch: 2026-12-28: our helper; written out at its two uses in Frame, that function has 88 nodes too many for the
+// original's inline choices.
 inline void HighScoreMenu::LimitRallyStage()
 {
     if (numExpert[rally - 1] + 3 < stage) {
@@ -174,8 +167,8 @@ inline void HighScoreMenu::LimitRallyStage()
 }
 
 // FUNCTION: RALLYTROPHY 0x42c8e0
-// The menu loop. Rows: 0 mode, 1 rally, 2 stage, 3 car filter, 4 "Back". It ends with Escape, "Back" or a quit request, so
-// it always returns -1. Title colour goes through the inline SetColorObj(Color(...)) setter.
+// Runs the menu loop. Rows: 0 mode, 1 rally, 2 stage, 3 car filter, 4 "Back". It ends with Escape, "Back" or a quit
+// request and then returns -1.
 // History: analysis/history/high_score_menu.md
 int HighScoreMenu::Frame()
 {
@@ -391,12 +384,10 @@ int HighScoreMenu::Frame()
 }
 
 #define H4c_w 720.0f       // 0x4e1650
-// 300.0f (0x4e1608) is kValueX: one static serves both functions.
 #define H4c_btn 42.0f      // 0x4e1640
-// 200.0f, 10.0f, 3.0f, 4.0f, 20.0f and 8.0f are pooled float literals in the original (0x4e1648, 0x4e1330, 0x4e13dc, 0x4e164c,
-// 0x4e1654, 0x4e1644): written as the literals.
 
-// Hit rectangles: 0..3 the value rows, 4 "Back", 5 the right arrows, 6 the left arrows of rows 1..3, 7 the left arrow of row 0.
+// Pushes the hit rectangles: 0..3 the value rows, 4 "Back", 5 the right arrows, 6 the left arrows of rows 1..3,
+// 7 the left arrow of row 0.
 // FUNCTION: RALLYTROPHY 0x42d710
 // History: analysis/history/high_score_menu.md
 void HighScoreMenu::BuildRects()
@@ -455,6 +446,7 @@ void HighScoreMenu::BuildRects()
 }
 
 // Draws the box, the headings and the ten best entries of the chosen rally, stage and car.
+// The operands of the `pos` sums must stay in this order for the match.
 // FUNCTION: RALLYTROPHY 0x42ddc0
 // History: analysis/history/high_score_menu.md
 void HighScoreMenu::DrawRanking()
@@ -472,7 +464,6 @@ void HighScoreMenu::DrawRanking()
     uv[1].x = uv[2].x = 1.0f;
     uv[2].y = uv[3].y = 1.0f;
     pos[0].y = pos[1].y = kBoxY * g_screenScale.y;
-    // Operands in the original's order (its first load is the constant named second).
     pos[1].x = pos[2].x = (kBoxX + 1024.0f) * g_screenScale.x;
     pos[2].y = pos[3].y = (kBoxY + 512.0f) * g_screenScale.y;
     color = 0xffffffff;
@@ -580,4 +571,3 @@ void HighScoreMenu::DrawFlag(float x, float y, int flag)
 // FUNCTION: RALLYTROPHY 0x42e920
 // SYMBOL: _$E33
 
-// Empty or one-line members the linker folded with an identical function of another class.

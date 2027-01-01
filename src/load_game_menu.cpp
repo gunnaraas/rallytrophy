@@ -1,5 +1,5 @@
-// LoadGameMenu (0x42e930-0x4303df): the load-game screen with its eight slots, embedded in the Game object at +0x24fc.
-// Map: analysis/range-4266c0.md module 5; class in include/load_game_menu.h.
+// The load-game screen with its eight slots (LoadGameMenu, at +0x24fc of the Game object). The class is in
+// include/load_game_menu.h.
 #include <string>
 #include <stddef.h>
 #include "race.h"
@@ -24,16 +24,15 @@
 #include "game.h"
 #include "mouse_cursor.h"
 
-// Layout constants of the 1024x768 design space (the first rows have the same values as SlotMenu's).
-// The constants of this file in the order the original has them in .rdata (0x4e1664..0x4e1688).
+// Layout constants, in 1024x768 screen units.
 static const float kFirstRowY = 262.0f;     // title y (0x4e1664)
 static const float kRowStep = 42.0f;    // row pitch (0x4e1668)
-static const float kTitleX = 54.0f;   // Draw's header text x (0x4e166c, a constant of its own beside kTextX 0x4e1678)
-static const float kTitleY = 142.0f;  // Draw's header text y (0x4e1670)
+static const float kTitleX = 54.0f;   // x of Draw's title (0x4e166c)
+static const float kTitleY = 142.0f;  // y of Draw's title (0x4e1670)
 static const float kBackY = 610.0f;   // back text y (0x4e1674)
 static const float kTextX = 54.0f;     // title and back text x (0x4e1678)
 static const float kSlotX = 485.0f;    // slot column x (0x4e167c)
-static const float kRecordX = 485.0f;    // the record text's column x, a constant of its own beside the slots' (0x4e1680)
+static const float kRecordX = 485.0f;    // x of the record text (0x4e1680)
 static const float kRecordRight = 908.0f;   // right-aligned record text x (0x4e1684)
 static const float kSlotY = 260.0f;    // slot rows y
 
@@ -59,8 +58,8 @@ LoadGameMenu::~LoadGameMenu()
 }
 
 // FUNCTION: RALLYTROPHY 0x42ea30
-// Evidence: ev_770eda4b60286cc6c214e118b921ed6fb5aefc20b39f35b4307f40cb67f601e4.
-// Store the game pointer before float setup and reuse y for target stack slots.
+// History: analysis/history/load_game_menu.md
+// The literal 260.0f and the reuse of `y` for the Back row must stay for the match.
 void LoadGameMenu::Setup(Game* game)
 {
     if (m_state) {
@@ -78,7 +77,7 @@ void LoadGameMenu::Setup(Game* game)
     labels[1].x = x;
     labels[1].y = y;
     float sx = kSlotX * g_screenScale.x;
-    float sy = g_screenScale.y * 260.0f; // literal preserves target global/constant operand order
+    float sy = g_screenScale.y * 260.0f;
     float step = kRowStep * g_screenScale.y;
     for (int i = 2; i < 10; i++) {
         labels[i].x = sx;
@@ -230,8 +229,7 @@ int LoadGameMenu::Frame()
     return r;
 }
 
-// Hit rectangles: 0 title, 1 "Back", 2..9 the slots. The title rect bottom is kRowStep + top, the back rect bottom
-// kRowStep + kBackY, and the slot column is 430 wide.
+// Builds the hit rectangles: 0 the title, 1 "Back", 2..9 the slots.
 // FUNCTION: RALLYTROPHY 0x42f360
 // History: analysis/history/load_game_menu.md
 void LoadGameMenu::BuildRects()
@@ -398,7 +396,6 @@ void LoadGameMenu::Draw(int skipPresent)
     }
 }
 
-// Module end: guard-bit initialiser of the STL header statics and its atexit registration.
 // FUNCTION: RALLYTROPHY 0x4303b0
 // SYMBOL: _$E34
 

@@ -1,46 +1,37 @@
-// Keyboard hook state and lifetime management.
+// The keyboard (KeyboardInput): a hook that keeps the key states and queues typed characters. The mouse code is in
+// src/input_mouse.cpp.
 #include "rallytrophy.h"
 #include <queue>
 
 extern int g_keyRepeatEnabled;  // 0x57bc58
-// VC6 STL instances used by the keyboard character queue.
-// This file is the translation unit 0x4b6dc0..0x4b7490 (pair 0x4b7460; the deque destructor 0x4b7490 is a COMDAT placed after
-// it). The mouse code is src/input_mouse.cpp.
 
-// The definitions without initialiser are in the original's order: with a precompiled header the compiler
-// lays them out from the last to the first.
+// The definitions without initializer must stay in this order for the match.
 int g_keysDownCount;  // 0x57bc68
 HHOOK g_keyboardHook;  // 0x57bc64
 int g_keyboardHookUsers;  // 0x57bc60
 int g_textInputEnabled;  // 0x57bc5c
 int g_keyRepeatEnabled;  // 0x57bc58
 
-// The original callback stores translated character input in a global deque.
+// The characters typed while text input is on.
 extern std::queue<unsigned char> g_keyboardCharacterQueue;
 
 LRESULT CALLBACK KeyboardHookProc(int code, WPARAM key, LPARAM flags);
 
-// A std::queue: 0x4b73c0 and 0x4b7490 are queue's own constructor and destructor with the deque's expanded in them.
+// 0x4b73c0 and 0x4b7490 are the constructor and destructor of this queue.
 std::queue<unsigned char> g_keyboardCharacterQueue;
 unsigned char g_keyStates[0x100];  // 0x57bb28: per virtual key: bit 7 = down, bit 0 toggles at every press
 unsigned char g_keyPressed[0x100];  // 0x57ba28: per virtual key: 1 = pressed since the last ClearKeys
 
 // FUNCTION: RALLYTROPHY 0x4b6dc0
 // SYMBOL: _$E21
-// Instruction evidence: ev_23848954be2b36fbe2cf5d0dbf09307ed5a61ce59be50689f8f3bad5a12b9b81
-// and ev_0fcd12520fbe22b9fb096df7eade2259493a4134a03eb09920f19decdd8aecd1
 // FUNCTION: RALLYTROPHY 0x4b6dd0
 // SYMBOL: _$E18
-// Evidence: ev_84a551c584a67e76f3b94a2967a1518713dceb1e203a79dd540b3f666184066e
 
 // FUNCTION: RALLYTROPHY 0x4b6df0
 // SYMBOL: _$E20
-// Evidence: ev_c847cd2aa3c94f51b560f9358ee1a9280b29c7154ad8c165f173e28ea1319dd2
 
 // FUNCTION: RALLYTROPHY 0x4b6e00
 // SYMBOL: _$E19
-// Instruction evidence: ev_4af00e43c8acfb090bcde32cb6a3ad5464d09f8452ecd35462e52450cb12335e
-// and ev_55cbb4f10a232fff7b11b6bec8ddb367676f4a417a317686a1488fefe73541c5
 
 // FUNCTION: RALLYTROPHY 0x4b6e10
 KeyboardInput::KeyboardInput()
@@ -53,7 +44,6 @@ KeyboardInput::KeyboardInput()
         g_keyboardHook = SetWindowsHookExA(
             WH_KEYBOARD, KeyboardHookProc, 0, threadId);
         if (!g_keyboardHook) {
-            // The ThrowInfo behind every throw here names .?AVruntime_error@std@@.
             throw std::runtime_error("Unable to hook keyboard");
         }
         g_keysDownCount = 0;
@@ -74,10 +64,9 @@ KeyboardInput::~KeyboardInput()
 }
 
 // FUNCTION: RALLYTROPHY 0x4b6f90
-// WH_KEYBOARD hook: wParam = virtual key, lParam bit 31 = key released, bit 30 = was already down.
-// Keeps the key-state and "pressed since last read" tables; with text input on, queues a character (Scandinavian
-// OEM keys).
-// `int ch = vk` before `upper`; int constants for 'A'/'a'; the OEM cases `goto push` into the `if (ch)` block.
+// WH_KEYBOARD hook: wParam = virtual key, lParam bit 31 = key released, bit 30 = was already down. Keeps the key-state
+// and "pressed since last read" tables; with text input on, queues a character: letters, digits, some control keys and
+// the Scandinavian OEM keys. `int ch = vk` must stay before `upper` for the match.
 // History: analysis/history/input.md
 LRESULT CALLBACK KeyboardHookProc(int code, WPARAM key, LPARAM flags)
 {

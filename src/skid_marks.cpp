@@ -1,5 +1,4 @@
-// Tyre marks SkidMarks (0x4741a0-0x474c4f, vtable 0x4e2014): one object per
-// wheel, embedded in the Car at +0x2748. Map: analysis/range-4741a0.md.
+// Tyre marks (SkidMarks, vtable 0x4e2014): one object per wheel, embedded in the Car at +0x2748.
 #include "race.h"
 #include "rallytrophy.h"
 #include "car_particles.h"
@@ -11,10 +10,8 @@
 
 
 // FUNCTION: RALLYTROPHY 0x4741a0
-// This constructor has to be the first function emitted in the translation unit: the target clones the full epilogue
-// at each `return` of the inlined string assign, and VC6 only does that for the first emitted function (with any
-// function compiled before it the three returns merge into one shared epilogue, jmp 0x474406). SetQuality (0x474590)
-// therefore sits after it in this file.
+// History: analysis/history/skid_marks.md
+// The constructor must stay the first function of this file for the match.
 SkidMarks::SkidMarks()
 {
     int q = g_detail.effects;
@@ -74,7 +71,6 @@ void SkidMarks::SetQuality(int q)
 
 // FUNCTION: RALLYTROPHY 0x474460
 // SYMBOL: ??_GSkidMarks@@UAEPAXI@Z
-// SkidMarks scalar deleting destructor
 
 // FUNCTION: RALLYTROPHY 0x474480
 // SYMBOL: ??0SkidSegment@@QAE@XZ
@@ -96,8 +92,8 @@ void SkidMarks::Reset()
 }
 
 // FUNCTION: RALLYTROPHY 0x474600
-// Keep the statement order `count--; head--; cur--; prev--;` (head-- first keeps head live in eax). Drops the current
-// segment from the ring when it is no longer than the minimum mark length, then clears the state.
+// Drops the current segment from the ring when the mark is no longer than 0.05, then closes the mark.
+// `count`, `head`, `cur` and `prev` must be decremented in this order for the match.
 // History: analysis/history/skid_marks.md
 void SkidMarks::Expire()
 {
@@ -116,18 +112,17 @@ void SkidMarks::Expire()
     linked = 0;
 }
 
-// Vertex k of a mark: sets the alpha byte only. The int index makes VC6 interleave the stores
-// the way the original does.
+// Sets the alpha byte of vertex k of a mark.
 inline void SkVertA(SkidSegment* s, int k, BYTE a)
 {
     ((BYTE*)&s->v[k].color)[3] = a;
 }
 
-// Start of a continued mark: copy the previous segment's far edge, alpha and v.
+// Starts a continued mark with the far edge, alpha and v of the previous segment.
 inline void SkLink(SkidSegment* s, SkidSegment* p)
 {
     s->start.x = p->end.x;
-    int y = *(int*)&p->end.y; // fakematch: int copy loaded early, stored last (original sinks the a.y store)
+    int y = *(int*)&p->end.y; // fakematch: int copy, loaded early and stored last (the original sinks the a.y store)
     s->start.z = p->end.z;
     BYTE pa = ((BYTE*)&p->v[3].color)[3];
     float v = p->v[3].v;
@@ -139,11 +134,9 @@ inline void SkLink(SkidSegment* s, SkidSegment* p)
 }
 
 // FUNCTION: RALLYTROPHY 0x4746b0
-// Matches through int copies of the a.y (and a.z) fields: VC6 loads them early and stores them late, as the
-// original does; the scratch registers of later temps follow the count of such locals (x, y, z in the else arm).
-// Continues the tyre mark to pos: stretches the current quad, or appends one when that is longer than 0.5 m, the kind changed or no mark is open.
-// pos == 0 closes the current mark. axis is the surface normal, fallback the side direction
-// for a mark shorter than 0.001, alpha runs from 0 to 1, newKind is the 1-based quarter of the texture.
+// Continues the tyre mark to pos: stretches the current quad, or appends one when that quad is longer than 0.5 m, the
+// kind changed or no mark is open. pos == 0 closes the current mark. axis is the surface normal, fallback the side
+// direction for a mark shorter than 0.001, alpha runs from 0 to 1, newKind is the 1-based quarter of the texture.
 // History: analysis/history/skid_marks.md
 void SkidMarks::AddSegment(Vec3* pos, Vec3* axis, Vec3* fallback, float alpha, int newKind)
 {
@@ -180,8 +173,8 @@ void SkidMarks::AddSegment(Vec3* pos, Vec3* axis, Vec3* fallback, float alpha, i
             linked = 1;
         } else {
             SkVertA(s, 0, a);
-            // fakematch: int copies load y/z before the alpha store and store them after v[0].v; the extra x
-            // local keeps the later scratch-register rotation (newKind - 1 in edx) in step with the original.
+            // fakematch: int copies load y/z before the alpha store and store them after v[0].v; the x local keeps
+            // newKind - 1 in edx, as in the original.
             int x = *(int*)&pos->x;
             *(int*)&s->start.x = x;
             int y = *(int*)&pos->y;
@@ -201,7 +194,8 @@ void SkidMarks::AddSegment(Vec3* pos, Vec3* axis, Vec3* fallback, float alpha, i
     Vec3 side;
     delta = s->end;
     delta -= s->start;
-    // fakematch: 2026-12-29 (untagged until now): the squared length in steps, y before x and z; with delta.Length() the function is 969 bytes long instead of 972.
+    // fakematch: 2026-12-29: the squared length in steps, y first; with delta.Length() the function is 969 bytes, not
+    // 972.
     float q = delta.y * delta.y;
     q = delta.x * delta.x + q;
     q = delta.z * delta.z + q;
@@ -210,12 +204,13 @@ void SkidMarks::AddSegment(Vec3* pos, Vec3* axis, Vec3* fallback, float alpha, i
     if (len < 0.001f) {
         side = *fallback;
     } else {
-        // fakematch: 2026-12-25 (iteration 361, untagged until now): inv as a double with a float cast for x only; `delta *= 1.0f / len` gives 332 differing bytes.
+        // fakematch: 2026-12-25: inv is a double, cast to float for x only; `delta *= 1.0f / len` gives 332 differing
+        // bytes.
         double inv = 1.0f / len;
         delta.x *= (float)inv;
         delta.y *= inv;
         delta.z *= inv;
-        // fakematch: 2026-12-25 (iteration 361, untagged until now): the pointer is read once; &delta as the argument gives 4 differing bytes.
+        // fakematch: 2026-12-25: the pointer is read once; &delta as the argument gives 4 differing bytes.
         Vec3* pd = &delta;
         CrossInto(*axis, *pd, side);
     }
@@ -241,7 +236,8 @@ void SkidMarks::AddSegment(Vec3* pos, Vec3* axis, Vec3* fallback, float alpha, i
 // SYMBOL: _$E22
 
 // FUNCTION: RALLYTROPHY 0x474a80
-// Culls each segment and draws its quad.
+// Culls each segment and draws its quad. Draws nothing at effect detail 0.
+// `sphere.flags |= 1` must not become `= 1` for the match.
 // History: analysis/history/skid_marks.md
 void SkidMarks::Render(RenderDevice* device, Camera* camera)
 {
@@ -253,9 +249,6 @@ void SkidMarks::Render(RenderDevice* device, Camera* camera)
     const float* view = device->GetViewMatrix();
     ViewFrustum frustum;
     SceneBounds sphere;
-    // The bit is set as `|= 1` over the constructor's 0 (the spelling of the exact CarLight::CarLight 0x46e8e0,
-    // src/car_light.cpp, `boundsA.flags |= 1` after the SceneBounds constructor): `= 1` re-associates
-    // the depth sum below to (z + y) + x (13 bytes).
     sphere.flags |= 1;
     sphere.radius = 0.75f;
     frustum.Init(device);

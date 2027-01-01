@@ -1,5 +1,4 @@
-// ReplayMenu (0x44b930-0x44d25f): the replay-list screen. Map: analysis/range-44b930.md; classes in
-// include/replay_menu.h.
+// ReplayMenu, the screen that loads one of eight replays. The class is in include/replay_menu.h.
 #include <string>
 #include <stddef.h>
 #include "race.h"
@@ -22,25 +21,22 @@
 #include "car.h"
 #include "game.h"
 
-// A 2D point whose copy constructor is out of line (0x424300).
+// A 2D point whose copy constructor is at 0x424300.
 #include "hud_pair.h"
 #include "mouse_cursor.h"
-// The HUD rectangle as BuildRects calls it: constructor 0x4390a0 out of line.
+// BuildRects calls the UIRect constructor at 0x4390a0.
 
-// Layout constants of the 1024x768 design space (kept as named constants: the original does not fold them).
-// The constants of this file in the order the original has them in .rdata (0x4e19a0..0x4e19c4).
+// Layout constants, in 1024x768 screen units. They must stay named constants: the original doesn't fold them.
 static const float kFirstRowY = 262.0f;     // first row (0x4e19a0)
 static const float kRowStep = 42.0f;    // row pitch (0x4e19a4)
-static const float kTitleX = 54.0f;    // title x (its own constant at 0x4e19a8)
+static const float kTitleX = 54.0f;    // title x (0x4e19a8)
 static const float kTitleY = 142.0f;   // title y (0x4e19ac)
 static const float kBackY = 610.0f;   // back text y (0x4e19b0)
 static const float kTextX = 54.0f;     // text x of the two rows on the left (0x4e19b4)
 static const float kReplayX = 485.0f;    // replay column x (0x4e19b8)
-static const float kRecordX = 485.0f;    // the record text's column x, a constant of its own beside the slots' (0x4e19bc)
-static const float kRecordRight = 908.0f;    // DrawReplayDetails: right-aligned value x (0x4e19c0)
+static const float kRecordX = 485.0f;    // x of the record text (0x4e19bc)
+static const float kRecordRight = 908.0f;    // right edge of the values of DrawReplayDetails (0x4e19c0)
 #define REPLAY_ROW_Y 260.0f    // replay rows y
-// The margin 20.0f (0x4e1654), title width 420.0f (0x4e16a0), back width 200.0f (0x4e1648), slot width 430.0f (0x4e169c) and back margin 10.0f (0x4e1330)
-// are pooled literals in the original: written as literals.
 
 #ifdef RT_LAYOUT_CHECKS
 typedef char AssertReplayMenuGameStore[offsetof(Game, replayStore) == 0x2dd0 ? 1 : -1];
@@ -66,7 +62,7 @@ ReplayMenu::~ReplayMenu()
 }
 
 // FUNCTION: RALLYTROPHY 0x44ba30
-// y is declared after m_state = 1 and reused for label 1: this orders the shared y temporary and the pointer slots.
+// `y` must be declared after `m_state = 1` and reused for label 1 for the match.
 // History: analysis/history/replay_menu.md
 void ReplayMenu::Setup(Game* game)
 {
@@ -96,8 +92,8 @@ int ReplayMenu::Run(Game* game)
 }
 
 // FUNCTION: RALLYTROPHY 0x44bc30
-// The mouse warp builds a temporary with an inline constructor and destructor (Vec2).
-// The unused local std::string is only there for the frame layout and its inline constructor.
+// Runs the menu loop. Returns the selected row, or -1 for Back or quit.
+// The unused local `std::string` must stay for the match.
 int ReplayMenu::Frame()
 {
     Vec2 mouse;
@@ -228,7 +224,8 @@ int ReplayMenu::Frame()
     return r;
 }
 
-// Right edges are width + left (the original's fld/fadd operand order); the back rect's is left + the pooled literal 200.0 (0x4e1648).
+// Creates the ten hit rectangles: the title row, Back and the eight replays.
+// The sums `420.0f + kTextX` and `430.0f + kReplayX` must keep this order for the match.
 // FUNCTION: RALLYTROPHY 0x44c320
 void ReplayMenu::BuildRects()
 {
@@ -260,8 +257,8 @@ void ReplayMenu::BuildRects()
 }
 
 // FUNCTION: RALLYTROPHY 0x44c580
-// The two rec->GetRally() reads must stay CSE partners; append the arcade label in each arm (not `s = flag ? .. : ..`) so
-// rally takes edx. 908 is the static const kRecordRight (const loaded first).
+// Draws the details of replay k: driver, car, rally and stage, network game or not, and date. Draws nothing for an
+// empty slot. The two `GetRally` reads and an arcade label appended in each `if` arm must stay for the match.
 // History: analysis/history/replay_menu.md
 void ReplayMenu::DrawReplayDetails(int k)
 {
@@ -348,12 +345,11 @@ void ReplayMenu::RefreshRecords()
     }
 }
 
-// The title x is its own 54.0 constant (0x4e19a8).
 // FUNCTION: RALLYTROPHY 0x44cfb0
-// Two Print calls (if/else on the record name, not a ternary argument), y loaded before x. `int sel = (i ==
-// m_selected)` is computed before `Color col` is constructed; constants scaled const * scale.
+// The two `Print` calls of a replay row must stay in an `if` / `else` for the match.
 // History: analysis/history/replay_menu.md
-// MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1).
+// MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1
+// (Game::ConfirmExit draws the screen under its box with 1).
 void ReplayMenu::Draw(int skipPresent)
 {
     Game* game = m_game;
@@ -399,8 +395,6 @@ void ReplayMenu::Draw(int skipPresent)
         }
     }
 }
-
-// Module end: guard-bit initialiser of the STL header statics and its atexit registration.
 
 // FUNCTION: RALLYTROPHY 0x44d230
 // SYMBOL: _$E34

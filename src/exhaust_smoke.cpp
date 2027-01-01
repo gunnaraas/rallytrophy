@@ -1,5 +1,4 @@
-// Exhaust smoke ExhaustSmoke (0x478020-0x47886f, vtable 0x4e20fc), an Effect
-// embedded in a Car at +0x25e8. Map: analysis/range-4741a0.md section 2.8.
+// The exhaust smoke of a car (ExhaustSmoke, an Effect, vtable 0x4e20fc), embedded in the Car at +0x25e8.
 #include "race.h"
 #include "rallytrophy.h"
 #include "car_particles.h"
@@ -19,7 +18,7 @@ static const float kFadeAt = 0.2f;                    // 0x4e20f4
 static float s_fadeIn = 1.0f / kFadeAt;               // 0x561b6c
 static float s_fadeOut = 1.0f / (1.0f - kFadeAt);     // 0x561b68
 
-// Static initialisers of the two fade factors: wrapper and body of each.
+// Static initializers of the two fade factors: wrapper and body of each.
 
 // FUNCTION: RALLYTROPHY 0x478020
 // SYMBOL: _$E25
@@ -37,7 +36,7 @@ static float s_fadeOut = 1.0f / (1.0f - kFadeAt);     // 0x561b68
 ExhaustSmoke::ExhaustSmoke()
 {
     ownBounds.flags |= 1;
-    // The centre is cleared as a whole Vec3 (three member stores put the vptr store after them: 6 bytes).
+    // The center must be cleared as a whole Vec3 for the match.
     ownBounds.center = Vec3(0.0f, 0.0f, 0.0f);
     ownBounds.radius = 20.0f;
 }
@@ -51,8 +50,8 @@ ExhaustSmoke::~ExhaustSmoke()
 }
 
 // FUNCTION: RALLYTROPHY 0x4780f0
-// Ages, moves, damps and fades the particles; dead ones go back to the pool. The age advances by 2 * dt, so a particle lives half its
-// `lifetime`. Particle::gravity is the growth of the size per second here.
+// Ages, moves, damps and fades the particles; dead ones go back to the pool. The age advances by 2 * dt, so a particle
+// lives half its `lifetime`. Particle::gravity is the growth of the size per second here.
 void ExhaustSmoke::Update(float dt)
 {
     float damp = (float)pow(kDamp, dt);
@@ -86,8 +85,7 @@ void ExhaustSmoke::Update(float dt)
 
 // FUNCTION: RALLYTROPHY 0x478220
 // Draws every visible live particle as a rotated camera-facing quad.
-// The depth's y term reads through pp and the z and x terms through p->position; that mix decides whether the x term
-// is emitted as fld pos.x / fmul m[2] or the reverse.
+// History: analysis/history/exhaust_smoke.md
 void ExhaustSmoke::Render(RenderDevice* device, Camera* camera)
 {
     if (texture == 0 || particles == 0) {
@@ -108,7 +106,8 @@ void ExhaustSmoke::Render(RenderDevice* device, Camera* camera)
     int nearZ = *(int*)&camera->nearPlane;
     int farZ = *(int*)&camera->farPlane;
     for (Particle* p = particles; p; p = p->next) {
-        // fakematch: 2026-12-25 (iteration 361, untagged until now): the pointer is read once; p->position.y gives 8 differing bytes, ViewDepth() or one reference to p->position for the whole loop 6 (2026-12-28, iteration 364).
+        // fakematch: 2026-12-25: read once; p->position.y gives 8 differing bytes, ViewDepth() or one reference to
+        // p->position for the whole loop 6.
         Vec3* pp = &p->position;
         float depth = pp->y * m[6] + p->position.z * m[10] + p->position.x * m[2] + m[14];
         if (*(int*)&depth > nearZ && *(int*)&depth < farZ) {
@@ -138,11 +137,10 @@ void ExhaustSmoke::Render(RenderDevice* device, Camera* camera)
 static const float kInv32767 = 1.0f / 32767.0f;
 
 
+// Emits one particle at `pos` with the velocity `vel`. `throttle` gives the opacity (0.1 to 0.25), `step` is the time
+// in seconds by which it is set back on its way, `age` its age at the start.
+// The spin must use `2.0f * r3`, not `r3 + r3`, for the match.
 // FUNCTION: RALLYTROPHY 0x4786a0
-// Matches with `2.0f * r3` in the spin (`fadd st,st`; `r3 + r3` leaves pop edi one slot late), velocity copied
-// with the position stored after `lifetime`, drag kept on the x87 stack (`drag * v->x`), size as `r1 * 0.05f + 0.05f`.
-// Emits one particle at `pos` with the velocity `vel`. `throttle` gives the opacity (0.1 to 0.25), `step` is the time in seconds by which it is
-// set back on its way, `age` its age at the start.
 // History: analysis/history/exhaust_smoke.md
 void ExhaustSmoke::Emit(const Vec3* pos, const Vec3* vel, float throttle, float step, float age)
 {
@@ -172,8 +170,6 @@ void ExhaustSmoke::Emit(const Vec3* pos, const Vec3* vel, float throttle, float 
     particles = p;
     p->size -= step * p->gravity;
 }
-
-// Module end: the STL header statics guard and its atexit registration.
 
 // FUNCTION: RALLYTROPHY 0x478840
 // SYMBOL: _$E35

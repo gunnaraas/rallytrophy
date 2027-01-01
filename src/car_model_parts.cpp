@@ -1,5 +1,4 @@
-// Car model parts (0x468c40-0x46962f, stub 0x469600): texture reload, part visibility, cockpit
-// view, transparent (ghost) look and body alpha. Map: analysis/range-4666a0.md section 4.
+// Car model parts: texture reload, part visibility, cockpit view, transparent (ghost) look and body alpha.
 #include "car.h"
 #include "race.h"
 #include "rallytrophy.h"
@@ -10,7 +9,8 @@
 #include "game_options.h"
 #include <string.h>
 
-// The table of the detail levels (0x4fb0f8, src/car.cpp); hasInterior says whether the interior and the drivers show from outside.
+// The table of the detail levels is at 0x4fb0f8 (src/car.cpp); hasInterior says whether the interior and the drivers
+// show from outside.
 
 
 // FUNCTION: RALLYTROPHY 0x468c40
@@ -23,17 +23,14 @@ void Car::ReloadTextures(int a)
     }
 }
 
-// Shows (clears flag bit 0) or hides a model part.
-// Two functions need it: with the flags written out 851 bytes of the drive light's function and 268 of SetCockpitView differ.
+// Shows (clears flag bit 0) or hides a model part. It must stay a helper for the match.
 static inline void SetVisible(SceneNode* part, int visible) { if (visible) part->flags &= 0xfe; else part->flags |= 1; }
 
 // FUNCTION: RALLYTROPHY 0x468c70
-// Shows or hides every part of the car for the state it is in (transparent, seen from the cockpit or from outside, rain) and adds
-// the body to the roots of the draw context.
-// The visibility write goes through the inline SetVisible; the inverted `visible = 1` branch gives `jne X; jmp end`.
-// Use direct list->data expressions so the old-buffer argument lands after the rep movs.
+// Shows or hides every part of the car for its state (transparent, seen from the cockpit or from outside, rain) and
+// adds the body to the roots of the draw context. `context` is the DrawContext (RaceMode::DrawSetup passes it) and the
+// list its roots (+0x124).
 // History: analysis/history/car_model_parts.md
-// `context` is the DrawContext (RaceMode::DrawSetup passes it) and the list its roots (+0x124).
 void Car::BuildVisibleParts(DrawContext* context)
 {
     if (transparent) {
@@ -160,9 +157,9 @@ void Car::BuildVisibleParts(DrawContext* context)
 }
 
 // FUNCTION: RALLYTROPHY 0x4691e0
-// The five emitters are reached through SceneNode* locals (their flag bytes). Switches between the outside and the cockpit camera: takes the
-// detailed or the simple model of the interior, the steering wheel, the arms and the gear lever, hides the particles in the cockpit and sets the
-// cockpit bit of the wheels.
+// Switches between the outside and the cockpit camera: takes the detailed or the simple model of the interior, the
+// steering wheel, the arms and the gear lever, hides the particles in the cockpit and sets the cockpit bit of the
+// wheels.
 // History: analysis/history/car_model_parts.md
 void Car::SetCockpitView(int cockpit)
 {
@@ -224,12 +221,10 @@ void Car::SetCockpitView(int cockpit)
 }
 
 // FUNCTION: RALLYTROPHY 0x4693a0
-// Switches the transparent (ghost) look of the car on and off (no damage is involved): on, every live material
-// (materials) gets a fixed flat-colour blend setup, otherwise the materials are restored from the saved copies
-// (savedMaterials, walked in step); the effect of the windows is set anew too.
-// Test the alternate-blend flag as `orig->flags & 0x4000`: it settles the live/saved/1/2
-// register order.
-// Loop is `while(live){if(!saved)break;}` with the else branch loading saved then live.
+// Switches the transparent (ghost) look of the car on or off. On, every live material (materials) gets a flat color
+// blend setup. Off, the materials are restored from savedMaterials, walked in step, and the window material's effect is
+// set anew.
+// The flag test on `orig` and the `break` in the loop must stay for the match.
 // History: analysis/history/car_model_parts.md
 void Car::SetTransparent(int mode)
 {
@@ -243,7 +238,6 @@ void Car::SetTransparent(int mode)
             if (!saved) break;
             Sprite* mat = live->data;
             Sprite::SetColor(mat->diffuse, 1.0f, 1.0f, 1.0f, 0.0f);
-            // The four colours through Sprite::SetColor: its reference stores keep the flag words in place.
             mat->flags = 2;
             mat->alphaOp = 2;
             Sprite* orig = saved->data;
@@ -300,7 +294,7 @@ void Car::SetTransparent(int mode)
 }
 
 // FUNCTION: RALLYTROPHY 0x4695c0
-// Body alpha: while transparent (the ghost look), sets the alpha of every live material to fade * 0.75.
+// While the car is transparent (the ghost look), sets the alpha of every live material to fade * 0.75.
 void Car::SetBodyAlpha(float fade)
 {
     if (transparent) {
@@ -309,8 +303,6 @@ void Car::SetBodyAlpha(float fade)
             n->data->diffuse[3] = fade;
     }
 }
-
-// Module end: guard-bit initialiser of the STL header statics and its atexit registration.
 
 // FUNCTION: RALLYTROPHY 0x469600
 // SYMBOL: _$E23
