@@ -1,16 +1,16 @@
-# Documentation index
+# Documentation
 
-What the game does and how it is built, read from the source in [`src/`](../src) and [`include/`](../include).
-Compiler notes, function maps and the state of the matching work are in [`analysis/`](../analysis/README.md).
+These pages describe what Rally Trophy 1.01 does and how it is built. They are based on the source in [`src/`](../src)
+and [`include/`](../include). For the compiler and the matching work, see [`analysis/`](../analysis/README.md).
 
-- [How the program is built up](architecture/overview.md): the entrance, with a way through the source.
-  - [Modules](architecture/modules.md): every source file by subsystem, and who calls whom.
-  - [Objects](architecture/objects.md): the big objects, their lifetimes and owners, class hierarchies, globals, caches.
-  - [Libraries](architecture/libraries.md): what is not game code, and how the program uses it.
-- [How the game behaves](behaviour/README.md): timing, floating point, physics, computer drivers, races, effects, stage, race display, menus, sound, network, renderer, bugs of the original.
-- [File formats](formats/README.md): every format the game reads or writes, proved by readers on all real files.
-
-## Single subjects
-
-- [Scene nodes](analysis/scene-object.md): tree, world matrices, bounds, lights of a node, culling.
-- [Bounding spheres](analysis/bounding-sphere.md): a small sphere around the points of a model.
+| Page | Question it answers |
+|---|---|
+| [Architecture overview](architecture/overview.md) | What are the parts of the program, and where do I start reading? |
+| [Modules](architecture/modules.md) | What is each source file for, and who calls whom? |
+| [Objects](architecture/objects.md) | What are the big objects, and who owns them? |
+| [Libraries](architecture/libraries.md) | Which code isn't the game's own? |
+| [How the game behaves](behaviour/README.md) | What does the game compute? Physics, drivers, races, menus, sound, network and its bugs |
+| [File formats](formats/README.md) | What is in the files that the game reads and writes? |
+| [Scene nodes](analysis/scene-object.md) | How does the scene tree work? |
+| [Bounding spheres](analysis/bounding-sphere.md) | How does the game find a small sphere around a model? |
+| [Style guide](style-guide.md) | How do I write documents and comments for this project? |

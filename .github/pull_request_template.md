@@ -1,14 +1,13 @@
 ## What changed
 
-<!-- Function(s) or range(s), with original addresses. -->
+<!-- What the change does and why. Name functions with their address. -->
 
 ## Evidence
 
-<!-- REA Evidence IDs, or mark claims as plain observation / inference. -->
+<!-- What you measured, and what is an inference. -->
 
-## Checklist
+## Checks
 
-- [ ] `python3 -I tools/match.py --quiet` passes
-- [ ] `python3 -I tools/progress.py` run
-- [ ] `python3 -I tools/ci.py` passes
-- [ ] No game files, executables, or extracted assets committed
+- [ ] The checks in CONTRIBUTING.md pass and no result got worse
+- [ ] The change follows docs/style-guide.md
+- [ ] No game files or analysis dumps
