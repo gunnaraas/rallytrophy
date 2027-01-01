@@ -199,8 +199,9 @@ void CarParticles::Spawn(int type, float a, float b, Wheel* wheel, CarBody* body
     }
 }
 
-// Draws every live particle as a camera-facing quad (4 vertices). The rotation is in 1/1024 turns; EffectTables::sinCos
-// holds the cosine in x and the sine in y. The picture is 1/32 of the texture wide, from row 9 on 1/16.
+// Draws the particles between the near and far planes as camera-facing quads. The rotation is in 1/1024 turns;
+// EffectTables::sinCos holds the cosine in x and the sine in y. The picture is 1/32 of the texture wide, from row 9 on
+// 1/16.
 // FUNCTION: RALLYTROPHY 0x47c8a0
 void CarParticles::Render(RenderDevice* device, Camera* camera)
 {

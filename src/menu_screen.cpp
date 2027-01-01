@@ -309,7 +309,7 @@ void MenuScreen::DrawIconCell(WrappedGlyphFont* text, SpriteCell* cell, float x,
     DrawRightArrow(x, g_screenScale.y * 5.0f + y, w, h, color, selected && icon < b);
 }
 
-// Adds delta to a volume and keeps it in 0..100: plays the limit sound (3) at either end, the move sound (0) otherwise.
+// Adds delta to a volume and keeps it in 0..100: plays the limit sound (3) if it had to clamp, else the move sound (0).
 // FUNCTION: RALLYTROPHY 0x438be0
 // SYMBOL: ?AdjustVolume@MenuScreen@@QAEXPAHH@Z
 void MenuScreen::AdjustVolume(int* value, int delta)
@@ -327,7 +327,7 @@ void MenuScreen::AdjustVolume(int* value, int delta)
     }
 }
 
-// Adds delta to a value and keeps it in lo..hi: plays the limit sound (3) at either end, the move sound (0) otherwise.
+// Adds delta to a value and keeps it in lo..hi: plays the limit sound (3) if it had to clamp, else the move sound (0).
 // FUNCTION: RALLYTROPHY 0x438c40
 void MenuScreen::AdjustValue(int* value, int delta, int lo, int hi)
 {

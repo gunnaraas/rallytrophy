@@ -41,7 +41,8 @@ void SkipComment(void)
     }
 }
 
-// Reads the next statement, up to ';' or, once it has begun, '#', into g_statement. Returns its length.
+// Reads the next statement, up to ';' or, once it has begun, '#', into g_statement. Returns its length, or 0
+// at the end of the file, where an unterminated statement is dropped.
 // FUNCTION: RALLYTROPHY 0x405440
 int ReadStatement(void)
 {
@@ -238,7 +239,8 @@ void Config::ParseVector4(ConfigVector4Entry* entry)
 
 // Reads `name = value;` statements into existing definitions and returns nonzero on success. With requireAll every
 // definition must get a value, else file_error. verifyChecksum compares the CRC-16 of the file (start value 0xdead)
-// with expectedChecksum: a difference throws in a network game and otherwise sets g_race.dataCorrupted.
+// with expectedChecksum: a difference throws in a network game and otherwise sets g_race.dataCorrupted. A missing file,
+// an unknown variable or a malformed statement throws too.
 // FUNCTION: RALLYTROPHY 0x406ce0
 int Config::Load(const char* filename, bool requireAll, bool verifyChecksum,
                  unsigned int expectedChecksum)
@@ -528,7 +530,7 @@ const ConfigVector4& Config::GetVector4(const char* key)
 // FUNCTION: RALLYTROPHY 0x409720
 // SYMBOL: ??1ConfigStringEntry@@UAE@XZ
 
-// The table of the CRC-16 of the checksum line of the config files (polynomial 0x1021, most significant bit first).
+// The table of the CRC-16 that Load computes over a config file (polynomial 0x1021, most significant bit first).
 unsigned short g_crcTable[256] = {   // 0x4f2c10
     0x0000, 0x1021, 0x2042, 0x3063, 0x4084, 0x50a5, 0x60c6, 0x70e7,
     0x8108, 0x9129, 0xa14a, 0xb16b, 0xc18c, 0xd1ad, 0xe1ce, 0xf1ef,

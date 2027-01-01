@@ -97,8 +97,9 @@ struct CarWindow {
 
 // One light of a car (0x1c bytes; 12 per car in five arrays at Car+0x1bd40): constructor 0x464a70, empty destructor
 // (0x402c90). `damage` is MeshModel::Find(light position) (0x4b9790); UpdateLights breaks the light when it is above
-// 0.3. `target` is the texture slot of the lamp's material: it holds `intact`, and `damaged` once the light is broken.
-// Only the first record of each front side and the two brake records have a damaged texture.
+// 0.3 (a rear lamp breaks only with its brake lamp). `target` is the texture slot of the lamp's material: it holds
+// `intact`, and `damaged` once the light is broken. Only the first record of each front side and the two brake records
+// have a damaged texture.
 struct LightRec {
     LightRec()                         // 0x464a70
     {
@@ -480,8 +481,7 @@ public:
     // The tire.ini tire dynamics presets (TyreSurface records, 5 used): factors on tyreSurface.
     RawMatrix tireSets[6];             // 0x1500
     RawMatrix tyreSurface[30];         // 0x1680: 30 surfaces
-    // Nothing in the program writes it, so only the speed shakes the wheel.
-    // Its size sets how much the steering wheel shakes (UpdateVisuals, between steeringShake.y and .z)
+    // Never written. Its size sets how much the steering wheel shakes (UpdateVisuals, between steeringShake.y and .z)
     float aligningTorque;              // 0x1e00
     Vec3 hitNormal[4];                 // 0x1e04
     float lastLoad[4];                 // 0x1e34: spring load of each wheel in the last step

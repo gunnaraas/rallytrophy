@@ -62,7 +62,8 @@ static const float kGroundProbe = 10.0f;   // 0x004e13f8
 
 // The locals of the update and the hit sphere have empty destructors.
 
-// Loads the animal paths of data/stage<N>.apf, then models/animal_run.bmf.
+// Loads the animal paths of data/stage<N>.apf, then models/animal_run.bmf. Only offline, outside arcade mode and with
+// wildlife enabled; does nothing more without the .apf.
 /* FUNCTION: RALLYTROPHY 0x416f30 */
 void Stage::LoadAnimal()
 {
@@ -145,7 +146,8 @@ void Stage::ResetAnimal()
 
 // Updates the running animal: takes the free path whose start is nearest among those between (activate - scare) and
 // activate distance of the car (or the path of the replay's log), with the chance animalPropability, and moves the
-// animal along it, faster when the car is near.
+// animal along it, faster when the car is near. A path that fails the chance stays taken; a replay playback has no
+// chance test.
 // The up axis must stay a Vec3 temporary for the match.
 // FUNCTION: RALLYTROPHY 0x417540
 // History: analysis/history/stage_animals.md

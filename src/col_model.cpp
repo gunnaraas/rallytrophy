@@ -32,7 +32,7 @@ static inline int EdgeId(EdgeEnt* e, int lo, int hi, int& next)
     return id;
 }
 
-// ScenePoint is a typedef of Vec3; the symbol is now
+// ScenePoint is a typedef of Vec3, so the symbol has both spellings.
 // FUNCTION: RALLYTROPHY 0x419f00
 // SYMBOL: ??HScenePoint@@QBE?AU0@ABU0@@Z
 // SYMBOL: ??HVec3@@QBE?AV0@ABV0@@Z

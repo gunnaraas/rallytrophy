@@ -1306,7 +1306,8 @@ void Car::LoadTiresIni(const char* path, unsigned int checksum)
     }
 }
 
-// Loads the car's flare, light, window and meter textures from its directory and sets up their sprites.
+// Loads the car's flare, light, window and meter textures from its directory and sets up their sprites; creates the
+// cube map for reflectionDetail 2.
 // FUNCTION: RALLYTROPHY 0x463940
 // fakematch: 2026-12-24: Sprite::SetTexture, meters / lightTex, `braking` and the `!= 0` tests supply inline nodes;
 // without them the body has 2411 nodes and needs 2431.

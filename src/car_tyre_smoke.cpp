@@ -235,7 +235,7 @@ static const float F5_hi2 = 4.0f;  // 0x4e2200
 
 // Spawn core 1: emits one particle with a probability of total / 512 and returns total / 255. `total` is the sum of
 // three ramps of 0..256 (slip along and across the wheel, speed of the car), at most 256; the ramps also give the
-// opacity. In the five cores the random number of the pool test and of `p->age = age` must stay a local for the match.
+// opacity. In the five cores the emission test's random number (`roll`) must stay a local for the match.
 // FUNCTION: RALLYTROPHY 0x4799f0
 // History: analysis/history/car_tyre_smoke.md
 float TyreSmoke::SpawnCore1(float backTime, float age)
@@ -352,7 +352,7 @@ static const float kInv32767 = 1.0f / 32767.0f;
 #define C3_mixA 0.00134765625f                      // 0x4e2250
 
 // The scale is the literal 256.0 (0x4e14e0).
-// Spawn core 2: like core 1, with slower growth and a small push upwards.
+// Spawn core 2: like core 1, with slower growth; the upward speed is not halved but raised by 0.1.
 // FUNCTION: RALLYTROPHY 0x479f60
 // History: analysis/history/car_tyre_smoke.md
 float TyreSmoke::SpawnCore2(float a, float b)
@@ -449,7 +449,8 @@ float TyreSmoke::SpawnCore2(float a, float b)
 }
 
 // The scale is the literal 256.0 (0x4e14e0).
-// Spawn core 3: like core 2 with larger particles that live shorter (size 0.5, lifetime 2) and no y jitter.
+// Spawn core 3: like core 2 with faster growing, larger particles that live shorter (size 0.5, lifetime 2), a tenth of
+// the upward speed and no y jitter.
 // FUNCTION: RALLYTROPHY 0x47a4c0
 float TyreSmoke::SpawnCore3(float a, float b)
 {

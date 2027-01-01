@@ -51,9 +51,6 @@ struct SplitGate {
 };
 #include "stage_base.h"
 
-// The game's intrusive list (0x14 bytes). A node with a user destructor is deleted through its scalar deleting
-// destructor (0x49ada0, list at 0x98); plain nodes go to operator delete (lists at 0xac, 0xc0).
-
 class Stage {
 public:
     ResetPoint* GetResetPoint(int index);
@@ -73,7 +70,7 @@ public:
     void StepSigns(int dt);
     void UpdateAmbient(int dt);         // 0x4160c0: counts the ambient sounds' timers down by dt ms and plays them
     void PlayAll();               // 0x416010: starts the ambient track and the positional sounds
-    void StopAll();               // 0x416050: stops them
+    void StopAll();               // 0x416050: stops them and the ambient events
     void CollectVisible(class Camera* view, class DrawContext* context); // 0x411170
     void RenderSky(class RenderDevice* device, class Camera* view); // 0x411350
     void UpdateWeather(class RenderDevice* device, class Camera* view, class DrawContext* context, float dt); // 0x411460
@@ -87,21 +84,21 @@ public:
     void CollectRoots(StageCell* cell, class DrawContext* out); // 0x410f70: the cell's lists of blocks and objects, then the handles of the signs
     StageCell* Cell(float* pos);              // 0x411080: the grid cell holding pos
     void CellCoords(float* pos, int* x, int* z); // 0x4110c0: grid column / row of pos, clamped
-    SampleHolder* GetAccelerationSound(int i); // 0x416240: surface sound slot i (0..15) or null
+    SampleHolder* GetAccelerationSound(int i); // 0x416240: accelerationSounds[i] (i in 0..15) or null
     PaceNote* FindPaceNote(float* p);       // 0x416980: the pace note nearest to p in its cell (XZ distance < 1000)
-    void Save(File* f);                    // 0x416e70: version, saveHead and saveBlock
+    void Save(File* f);                    // 0x416e70: the size 0x204, animalLogCount and animalLog
     void LoadAnimal();                     // 0x416f30: stage<N>.apf path records and the roaming animal
     void ResetAnimal();                    // 0x417430
     int AnimalWithin(const float* p, float r); // 0x417e60: 1 = the roaming animal is within r of p
     void CollectNearSphere(TriCollector* out, SceneSphere* sphere); // 0x4114c0: collision meshes of the sphere's cell whose own sphere touches it
     void CollectInSphere(TriCollector* out, SceneSphere* sph);   // 0x411520: collision meshes of the cell whose sphere touches sph (XZ)
     void AddPoint();                       // 0x4149d0: appends a track point when the recorded body moved > 10 units
-    Camera* FindCameraZone(const float* p); // 0x414870: the camera zone whose view cone holds p
+    Camera* FindCameraZone(const float* p); // 0x414870: the nearest camera zone that sees p
     void LoadConfig(const char* path);     // 0x411600: the stage ini, then the CPU split times
     void LoadReset();                      // 0x414b20: data/reset<N>.bin into the reset points
     void LoadSoundFiles();                 // 0x416260: stage<N>.npf speech records and stage<N>.spf positional sounds
     void LoadSounds();                     // 0x415370: ambient / event sounds and the surface sound sets
-    void InitEnvironment(const std::string& dir); // 0x4137c0: flares / sky, weather effect, skid sprite, car environment map
+    void InitEnvironment(const std::string& dir); // 0x4137c0: sky, weather, skid, particle, light sprites, env map
     void AddStart(PlaceObj* o);            // 0x414fe0: a "start" object's position into starts[digit]
     void AddSplit(PlaceObj* o);            // 0x4150b0: a "split" object's gate into splits[number]
     SampleHolder* GetRollSound(int i);     // 0x4161c0: rollSounds[i] (i in 0..15) or null
@@ -114,7 +111,8 @@ public:
     std::string name;                          // 0x008: track directory (std::string layout)
     SceneNode* skyObject;                   // 0x018
     Vec3 sunPosition;                       // 0x01c: position of the "sun" object of the sky model (stage<N>sky.bmf); Sky::direction gets a copy
-    std::vector<SceneNode*> sceneObjs;          // 0x028: scene objects (model parts of type 1, lights, ...); ScanEffects reads the type-1 ones as ModelObject
+    // The objects of the stage model (lights and model parts). ScanEffects reads those of type 1 as ModelObject.
+    std::vector<SceneNode*> sceneObjs;          // 0x028
     std::vector<ModelObject*> blockObjs;        // 0x038: the track block models (ModelFile::blocks of the stage model); Stage::Stage sets them baked and rebuilds their triangle caches
     std::vector<SceneNode*> colObjects;         // 0x048
     std::vector<ModelObject*> colBlocks;            // 0x058
@@ -138,7 +136,7 @@ public:
     int gridRows;                             // 0x198
     StageCell* gridCells;                    // 0x19c: grid cells (0xb0 bytes each)
     StageScene scene;                       // 0x1a0 (0x19c bytes; its destructor is inlined here)
-    int reset[20];                          // 0x33c: Reset per surface (a car on such a surface is stuck, > 1 = at once)
+    int reset[20];                          // 0x33c: Reset per surface: stuck on it; > 1: also g_resetTimeIllegal2
     Vec2 forceRange[20];                    // 0x38c: ForceRange per surface (LoadConfig; the x and y of Wheel::params)
     float bodyFriction[20];                 // 0x42c: BodyFriction per surface (R0-R4, T0-T9, S0-S4)
     float roughness[20];                    // 0x47c: Roughness per surface
@@ -163,11 +161,11 @@ public:
     Texture* lakeFrames[0x20];              // 0x884: water_loop frames
     Texture* lakeTex;                       // 0x904: the first frame, the lake material's texture
     Sprite skidSprites[1];                  // 0x908
-    Sprite* particleSprites[2];            // 0x9dc: one texture, two blendings: [0] additive (sparks), [1] alpha (dust, spray, tire smoke, exhaust, window rain)
+    Sprite* particleSprites[2];            // 0x9dc: one texture: [0] additive (sparks), [1] alpha (dust, smoke, spray)
     Texture* carEnvTex;                     // 0x9e4: CarBodyEnv<stage>.tga (InitEnvironment)
     // The track recorder: while 0x9e8 is set, CollectVisible (0x411170) calls AddPoint (0x4149d0), which reads the body
     // of the object at 0x9ec and appends to the TrackPoint vector at 0x9f0.
-    int trackRecording;                     // 0x9e8: CollectVisible adds a track point each frame while set
+    int trackRecording;                     // 0x9e8: CollectVisible adds a track point each frame while set; never set
     class Car* trackObj;                    // 0x9ec: the recorded car
     // The vector destroys the 0x48-byte records through their scalar deleting destructor (0x4147a0). The insert is the
     // out-of-line 0x416a40.
@@ -175,7 +173,7 @@ public:
     float trackLength;                      // 0xa00
     int resetPointCount;                             // 0xa04
     ResetPoint* resetPoints;                // 0xa08: data/reset<N>.bin
-    SplitGate splits[32];                   // 0xa0c: split gates, indexed by the number in the "splitNN" name
+    SplitGate splits[32];                   // 0xa0c: split gates by name[6..7] of "split..." objects
     int splitsPerLap;                            // 0x130c: number of split gates of a lap
     Vec3 starts[7];                         // 0x1310
     class LoadScreen* loadingLabel;         // 0x1364: loading label

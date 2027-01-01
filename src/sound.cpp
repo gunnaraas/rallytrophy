@@ -206,7 +206,7 @@ void SoundSystem::Shutdown()
 }
 
 // Opens the digital driver and the wanted 3D provider (falling back to the default one). Returns the provider used, or
-// 0 if there is no sound output.
+// 0 if there is no sound output. For "No Sound" it only disables the output and returns `wanted`.
 // FUNCTION: RALLYTROPHY 0x4989c0
 DeviceInfo* SoundSystem::OpenOutput(int rate, int bits, int channels, int voices, int voices3D, DeviceInfo* wanted, int speakers)
 {
@@ -320,6 +320,7 @@ void SoundSystem::ReleaseVoices()
 // fakematch: the macro's spelling is a guess (`1 ? (void)0 : DebugLog` and `if (0) DebugLog` give other _Eos choices).
 
 // Returns the loaded sample with this name (adding a reference), or loads it. Miles decompresses ADPCM and MP3.
+// Throws on a missing file or an unknown format.
 // `sample->name = name; sample->refs = 1;` must stay before `message` for the match.
 // FUNCTION: RALLYTROPHY 0x498ec0
 // History: analysis/history/sound_load_sample.md
@@ -697,7 +698,8 @@ void SoundSystem::Update3D(SoundSource* source)
     source->flags &= ~SOUND_CHANGED_3D;
 }
 
-// Registers a source for updates. Throws if a 3D source is added twice.
+// Registers a source for updates; does nothing if it is registered already. Throws if an unregistered 3D source is in
+// the list already.
 // FUNCTION: RALLYTROPHY 0x499ce0
 void SoundSystem::AddSource(SoundSource* source)
 {

@@ -479,7 +479,7 @@ Stage::Stage(int a, int b, int c, int d)
     }
     for (n = 0; n < colBlocks.size(); n++) {
         ModelObject* o = colBlocks[n];
-        ColHolder* m = new ColHolder(o, 0); // the cell/collision lists hold the model pointer itself
+        ColHolder* m = new ColHolder(o, 0); // the cell and colModels lists hold this holder; o is deleted below
         m->Update();
         m->model->BuildTree(16);
         colModels.push_back(m);
@@ -757,8 +757,9 @@ void Stage::FillCells()
     }
 }
 
-// Puts the objects into their cells: an object that touches the first node of its cell is attached to that node, any
-// other gets an entry of its own. Then puts the reset points and the pace notes into their cells.
+// Puts the objects into their cells: an object that touches the first node of its cell (lights and objects with flag
+// 0x20 excepted) is attached to that node, any other gets an entry of its own. Then puts the reset points and the pace
+// notes into their cells.
 // FUNCTION: RALLYTROPHY 0x40fcc0
 // History: analysis/history/stage.md
 void Stage::Build()
@@ -1115,7 +1116,7 @@ static __forceinline void SetTint(float* c, float r, float g, float b, float a) 
 // FUNCTION: RALLYTROPHY 0x4144e0
 // SYMBOL: ?DeleteNode@?$List@PAVSprite@@@@QAEXPAUNode@1@@Z
 
-// Small methods of the race scene.
+// Small methods of Stage.
 #pragma intrinsic(memcpy)
 
 // FUNCTION: RALLYTROPHY 0x411170
@@ -2117,8 +2118,6 @@ int SceneSphere::Contains(const Vec3& p, float extra) const
 // FUNCTION: RALLYTROPHY 0x414480
 // SYMBOL: ?_Nullstr@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@CAPBDXZ
 // std::string::_Nullstr(); its static is the zero byte at 0x4e1344.
-
-// Stage checkpoint and zone helpers (0x414750-0x414fb0).
 
 // FUNCTION: RALLYTROPHY 0x4147a0
 // SYMBOL: ??_GTrackPoint@@QAEPAXI@Z

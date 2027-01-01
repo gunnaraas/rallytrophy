@@ -1,5 +1,5 @@
 // The animation of a car's moving parts (wipers, loose panels, steering wheel, driver) and the loaders of its models.
-// The prefixes of the file-local helpers: G UpdatePointAccelerations (0x452eb0), H UpdateVisuals (0x453940).
+// The prefix H marks the file-local helpers of UpdateVisuals (0x453940).
 #include <string>
 #include "race.h"
 #include "rallytrophy.h"
@@ -156,9 +156,9 @@ static const float H_kSpeedLo = 5.0f;   // 0x4e1ad8
 static const float H_kSpeedHi = 20.0f;  // 0x4e1adc
 
 // Moves the visible parts once per frame, k = frame time in seconds: wipers and rain, loose bonnet and boot lid,
-// steering wheel with shake, rpm and speed needles, the driver's body, head and arms (sway against the acceleration)
-// and the color of the dirt. The declarations must stay as they are for the match: one added or merged local changes
-// x87 operand order.
+// steering wheel with shake, rpm and speed needles, the driver's body, head and arms and the co-driver (sway against
+// the acceleration) and the color of the dirt. The declarations must stay as they are for the match: one added or
+// merged local changes x87 operand order.
 // FUNCTION: RALLYTROPHY 0x453940
 // History: analysis/history/car_animation.md
 void Car::UpdateVisuals(float k)

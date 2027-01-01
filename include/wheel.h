@@ -64,8 +64,8 @@ public:
     int driven;                        // 0x29c: 1 = driven by the drivetrain
     float brakeDamage;                 // 0x2a0
     float steerDamage;                 // 0x2a4: steering damage 0..1, which tilts the wheel by up to 5 degrees
-    // The wheel's index on the car (Car::Car sets it; UpdateForces flips the lateral force for 2 / 3, the
-    // particle spawners test 1 / 2).
+    // The wheel's index on the car (Car::Car sets it; UpdateForces flips the sign of the pneumatic trail force for
+    // 2 / 3, the particle spawners test 1 / 2).
     int index;                         // 0x2a8
     float BrakeDamage() const { return brakeDamage; }
     float SteerDamage() const { return steerDamage; }

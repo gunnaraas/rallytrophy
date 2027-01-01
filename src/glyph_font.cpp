@@ -95,7 +95,8 @@ void WrappedGlyphFont::Print(RenderDevice* device, float x, float y, const char*
 
 // Draws a wide string glyph by glyph at (x, y), scaled by sx and sy; the pen position is kept unscaled. With flags bit
 // 0 the text is centered on (x, y), otherwise it grows and shrinks about its own center. A character that the font
-// lacks is drawn as entry 5 of the map. `pen` must stay one variable, without a `bearing` local, for the match.
+// lacks is drawn as entry 5 of the map. With `wrapping` set it calls PrintWrapped instead. `pen` must stay one
+// variable, without a `bearing` local, for the match.
 // FUNCTION: RALLYTROPHY 0x4a97f0
 // History: analysis/history/glyph_font.md
 void WrappedGlyphFont::PrintWide(RenderDevice* device, float x, float y, const unsigned short* text, int flags,
@@ -160,7 +161,7 @@ void WrappedGlyphFont::PrintWide(RenderDevice* device, float x, float y, const u
     FontPen::end.y = baseY;
 }
 
-// Draws a name above `position` in the scene, see DrawNameTagWide.
+// Draws a name centered on `position` in the scene, see DrawNameTagWide.
 // FUNCTION: RALLYTROPHY 0x4a9b00
 void WrappedGlyphFont::DrawNameTag(RenderDevice* device, Camera* camera, Vec3* position, const char* name, float scale)
 {
