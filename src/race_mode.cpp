@@ -1529,7 +1529,7 @@ int RaceMode::RecordComparison(int unused)
         g_keyboardInput->ClearKeys();
     }
     if (!result) {
-        static Vec2 position(340.0f, 555.0f);
+        static Vec2 position(340.0f, 555.0f);  // never read
         float sx = g_renderDevice->GetWidth() * 0.0009765625f;
         float sy = g_renderDevice->GetHeight() * 0.0013020834f;
         m_image->Draw(g_renderDevice, 0);

@@ -1,9 +1,8 @@
 #ifndef VEC2_H
 #define VEC2_H
 
-// A 2D point with empty out-of-line constructor/destructor (arrays of it
-// go through the EH vector constructor iterator; ctor folds to 0x490ad0,
-// dtor to 0x402c90).
+// A 2D point. Arrays of it are built with the vector constructor iterator (the constructor is folded to 0x490ad0, the
+// destructor to 0x402c90).
 
 class Vec2 {
 public:
@@ -26,9 +25,8 @@ public:
     float y;
 };
 
-// Member by member copy; the class has no operator= of its own (the implicit one copies both floats at once).
-// LEAD (2026-12-28): as `__forceinline Vec2& operator=(const Vec2& o)` it serves every caller of CopyVector and LobbyScreen::Draw stays exact; SlotMenu::Frame
-// then has 1 byte left (`[edi+eax]` of a string's end) and Stage::LoadConfig 6. As a plain inline member it is not expanded in Stage::LoadConfig.
+// Copies member by member; the implicit operator= of Vec2 copies both floats at once.
+// History: analysis/history/headers.md
 inline void CopyVector(Vec2& d, const Vec2& s) { d.x = s.x; d.y = s.y; }
 
 #endif

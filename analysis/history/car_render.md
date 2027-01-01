@@ -53,3 +53,33 @@ Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the 
         Vec3* vel = &body->vel;
         float speed = vel->Length()
 ```
+
+## Notes moved from the source (2027-01-01)
+
+### g_unreadHalf 0x4fdf2c
+
+```
+// 0x4fdf2c, nothing in the image reads it. It stands behind the data of car_sounds.cpp and outside the 8-byte alignment of
+// drivetrain.cpp's, so it belongs to one of the three units between them (car_checkpoints, car_model_parts, this one); which one is a guess.
+```
+
+### Car::EmitEffects 0x469a20
+
+```
+// Wheel and surface walked as two explicit cursors (`i++, sp++, w++`).
+                // Unwind map order: pos, vel2, vel (vel2 declared before vel, vel copy-constructed from body->vel).
+                // origin is constructed before dir in the original (unwind states 3 / 4).
+```
+
+### Car::UpdateTyreTracks 0x46a000
+
+```
+// Early-continue form: each arm leaves the pos scope on its own; read the track id into a local before the last call.
+```
+
+### Car::DrawGauges 0x46a200
+
+```
+// Color is default-constructed (EH state 2) and assigned afterwards; Color color(0xffffffff) stores the
+// value before the state byte.
+```

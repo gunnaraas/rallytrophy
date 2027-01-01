@@ -49,3 +49,38 @@ Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the 
 // ----
         refs.push_back(material)
 ```
+
+## Notes moved from the source (2027-01-01)
+
+### File: reader helpers (0x4af230..0x4b2360)
+
+```
+// The model-file reader, 0x4af230..0x4b2360. Evidence: the non-COMDAT reader helpers 0x4af230..0x4af890 are called only from
+// inside this range, which is one pair segment.
+```
+
+### ModelFile::ModelFile 0x4af950
+
+```
+// The three zeroed vectors go through a local copy of Vec3::Clear: with the member the function is 1256 bytes long instead of 1227, with Set(0, 0, 0) 6 bytes differ.
+```
+
+### ModelFile::ReadMesh
+
+```
+// The second copy of the position is field-wise; the translation row is cleared through a Vec3& after a plain memcpy.
+```
+
+### ModelFile::ReadMeshChunk 0x4b13c0
+
+```
+// min is copied field by field: with a third Vec3 operator= the inline budget no longer expands the name comparisons of the loop as in
+// the original.
+```
+
+### ModelFile::ReadLight
+
+```
+// sizeof(Light) is 0x178 (its members with empty destructors sit at 0x128/0x138/0x148 as in the unwind table).
+// Plain memcpy into o->local; the translation clear goes through a Vec3&.
+```

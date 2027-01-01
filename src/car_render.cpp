@@ -1,5 +1,4 @@
-// Car render transforms, lighting, shadow hook, surface mix and gauges (0x469630-0x46a89f, stub 0x46a870).
-// Map: analysis/range-4666a0.md section 5.
+// A car as drawn: preparation, lighting, reflection, shadow, particle effects, dirt, tire tracks and gauges.
 #include "car.h"
 #include "race.h"
 #include "rallytrophy.h"
@@ -25,15 +24,13 @@
 #include "x87_xform.h"
 
 static const float kInv32767 = 1.0f / 32767.0f;
-// 0x4fdf2c, nothing in the image reads it. It stands behind the data of car_sounds.cpp and outside the 8-byte alignment of
-// drivetrain.cpp's, so it belongs to one of the three units between them (car_checkpoints, car_model_parts, this one); which one is a guess.
+// 0x4fdf2c, nothing in the image reads it.
 static float g_unreadHalf = 0.5f;
 
 // FUNCTION: RALLYTROPHY 0x469630
-// `view` is the Camera and `context` the DrawContext (RaceMode::DrawCars passes them; ParallelShadow::Prepare takes the context third). The light matrix
-// is the world matrix of the context's first light (DrawContext::lights at 0x160).
-// Prepares what a car needs before the scene is drawn: the shadow with its casters, and the cube map of the surroundings when the car
-// can be seen, also in the mirror of `viewer`.
+// Prepares what a car needs before the scene is drawn: the shadow with its casters, and the cube map of the
+// surroundings when the car can be seen, also in the mirror of `viewer`. `view` is the Camera and `context` the
+// DrawContext. The light matrix is the world matrix of the context's first light (DrawContext::lights at 0x160).
 void Car::DrawCar(Camera* view, DrawContext* context, int dt, Car* viewer)
 {
     CarBody* body = this->body;
@@ -82,8 +79,9 @@ void Car::DrawCar(Camera* view, DrawContext* context, int dt, Car* viewer)
 }
 
 // FUNCTION: RALLYTROPHY 0x4697c0
-// Refreshes the dented meshes, sets the brightness of the materials from the ground under the car (SunFactor, mapped from shadowRange to
-// shadowScale of the stage) and poses the arms and the gear lever. Only for a car that is drawn in this frame.
+// Refreshes the dented meshes, sets the brightness of the materials from the ground under the car (SunFactor, mapped
+// from shadowRange to shadowScale of the stage) and poses the arms and the gear lever. Only for a car that is drawn in
+// this frame.
 void Car::UpdateLighting(Camera* view, DrawContext* context)
 {
     CarBody* body = this->body;
@@ -167,10 +165,10 @@ void Car::RenderShadow(Camera* view, DrawContext* context)
 }
 
 // FUNCTION: RALLYTROPHY 0x469a20
-// Particle emission of a car in one physics step: exhaust smoke, sparks where the body scrapes, and dust, smoke and spray of each wheel
-// on an effect surface. cost = the step in seconds (taken from the budget of the sparks), backTime = the time by which the particles are set
-// back on their way, age = their age at the start.
-// Wheel and surface walked as two explicit cursors (`i++, sp++, w++`).
+// Particle emission of a car in one physics step: exhaust smoke, sparks where the body scrapes, and dust, smoke and
+// spray of each wheel on an effect surface. cost = the step in seconds (taken from the budget of the sparks), backTime
+// = the time by which the particles are set back on their way, age = their age at the start. The two cursors for wheel
+// and surface and the declaration order of the vectors must stay for the match.
 // History: analysis/history/car_render.md
 void Car::EmitEffects(float cost, float backTime, float age)
 {
@@ -180,7 +178,6 @@ void Car::EmitEffects(float cost, float backTime, float age)
             float r = (float)rand() * kInv32767;
             float thr = 0.5f - level * 0.25f;
             if (!(r <= thr)) {
-                // Unwind map order: pos, vel2, vel (vel2 declared before vel, vel copy-constructed from body->vel).
                 Vec3 pos;
                 Vec3 vel2;
                 CarBody* bb = body;
@@ -200,7 +197,6 @@ void Car::EmitEffects(float cost, float backTime, float age)
         }
         if (effectDetail > 1) {
             if (body->bestWork > 0.0f) {
-                // origin is constructed before dir in the original (unwind states 3 / 4).
                 Vec3 origin;
                 Vec3 dir;
                 dir = body->workNormal;
@@ -226,7 +222,6 @@ void Car::EmitEffects(float cost, float backTime, float age)
     }
 }
 
-
 // FUNCTION: RALLYTROPHY 0x469e20
 // Makes the car clean.
 void Car::ClearDirt()
@@ -241,8 +236,8 @@ void Car::ClearDirt()
 }
 
 // FUNCTION: RALLYTROPHY 0x469ea0
-// Adds dirt from the surfaces under the wheels, k = the time step. A car has four kinds of dirt (Stage::splash gives the kind of a
-// surface, splashRate its rate); what one gains the others lose, and together they are at most 1.
+// Adds dirt from the surfaces under the wheels, k = the time step. A car has four kinds of dirt (Stage::splash gives
+// the kind of a surface, splashRate its rate); what one gains the others lose, and together they are at most 1.
 void Car::UpdateDirt(float k)
 {
     for (int i = 0; i < 4; i++) {
@@ -286,8 +281,9 @@ void Car::UpdateDirt(float k)
 }
 
 // FUNCTION: RALLYTROPHY 0x46a000
-// Early-continue form: each arm leaves the pos scope on its own; read the track id into a local before the last call.
-// Stamps a tyre mark for each wheel on a marked surface whose slip exceeds 2.5, or ends its mark.
+// Each arm must leave the `pos` scope with its own `continue`, and the track id must be read into a local before the
+// last call, for the match.
+// Stamps a tire mark for each wheel on a marked surface whose slip exceeds 2.5, or ends its mark.
 // History: analysis/history/car_render.md
 void Car::UpdateTyreTracks()
 {
@@ -315,14 +311,14 @@ void Car::UpdateTyreTracks()
 }
 
 // FUNCTION: RALLYTROPHY 0x46a200
-// Color is default-constructed (EH state 2) and assigned afterwards; Color color(0xffffffff) stores the
-// value before the state byte.
+// `color` must be default-constructed and then assigned, for the match.
 // Draws the instrument panel: the meter picture, the gear, and with gauges on the needles for speed and engine speed.
 // Positions are in 1024 x 768 units.
+// History: analysis/history/car_render.md
 void Car::DrawGauges()
 {
-    // The three textures are the Game's overlay Sprites (indicators 0x1390fc, gearFonts 0x139100, meters 0x139104) and the Car's
-    // metersKmh / metersMph Sprites; the options gaugesEnabled and imperialUnits select them.
+    // The three textures are the Game's overlay Sprites (indicators 0x1390fc, gearFonts 0x139100, meters 0x139104) and
+    // the Car's metersKmh / metersMph Sprites; the options gaugesEnabled and imperialUnits select them.
     Sprite* base;
     if (!g_options.gaugesEnabled) {
         base = g_game->meters;
@@ -343,7 +339,7 @@ void Car::DrawGauges()
     int ih = g_renderDevice->m_height;
     fh = (float)ih;
     sx = fw / 1024.0f;
-    sy = fh * (1.0f / 768.0f); // the shared literal 0x4e1354
+    sy = fh * (1.0f / 768.0f);
     pos[0].x = pos[3].x = sx * dashPos.x;
     pos[1].x = pos[2].x = (dashPos.x + 256.0f) * sx;
     pos[0].y = pos[1].y = sy * dashPos.y;
@@ -417,8 +413,8 @@ void Car::DrawGauges()
 }
 
 // FUNCTION: RALLYTROPHY 0x46a790
-// Corners of a needle quad rotated about its pivot: half width a, lengths b (forward) and c (back). `fraction` 0..1 turns it from
-// base + 180 degrees to -base (base in radians).
+// Corners of a needle quad rotated about its pivot: half width a, lengths b (forward) and c (back). `fraction` 0..1
+// turns it from base + 180 degrees to -base (base in radians).
 void RotateQuad(float* out, float base, float fraction, float a, float b, float c)
 {
     float angle = (base + 3.1415927f) - (base + base + 3.1415927f) * fraction;
@@ -441,7 +437,7 @@ void Car::FlushMessageQueue()
     queue.Draw(raceTime);
 }
 
-// Module end: guard-bit initialiser of the STL header statics and its atexit registration.
+// The guard of the STL headers.
 
 // FUNCTION: RALLYTROPHY 0x46a870
 // SYMBOL: _$E23

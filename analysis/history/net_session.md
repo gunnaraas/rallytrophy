@@ -33,3 +33,34 @@ Evidence: ev_5e1b51e2b6264b98a6ffab61f5ea16e1a79cc405cd1f8495a0388a700751e0c2
 
 The results of SetSPCaps and SetApplicationDesc are only logged. Start 0x485020: the error switch is 1.00's, twelve codes and the default with four calls.
 DXErrorString (0x49e390 in 1.00) is declared in the file, as in net_race.cpp.
+
+## Notes moved from the source (2027-01-01)
+
+### NetSession::NetSession 0x4843e0
+
+```
+// The store to the volatile m_joined pins the scheduling boundary before the first string copy.
+// Assembly: ev_e7edf0c1386c788396302f812d79cb68be449215a9f3002adddd2dfbabb39df6
+// Pseudocode: ev_1afaf7da59c895b3f9bed067f57010ad1a993c52ce4efac8acc63aa16cd3d8f5
+```
+
+### NetSession::OnPeerMessage 0x484bc0
+
+```
+// The volatile m_joined store keeps the target's TERMINATE_SESSION store order,
+// including the saved-EDI pop between the joined and result writes.
+```
+
+### NetSession::OnLobbyMessage
+
+```
+// Each branch has its own size/valueType locals (the host one inside its `if`); read settings->deviceAddresses[0] in
+// the test and the call. The rally info is indexed as plain g_rallyTable[rally].info[k], like OnPeerMessage's copy.
+```
+
+### NetSession::Start 0x485020
+
+```
+// Store order: hostAddress, deviceAddress; playerName before hostAddress; maxPlayers/sessionName before ss.rally.
+// deviceAddressCount = 1 before memset(&info); pending arm is `if (hr == PENDING) hr = 0; return hr;`; delete[].
+```

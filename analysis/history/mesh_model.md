@@ -85,3 +85,45 @@ struct DefStr : XStringRep {               // std::string(const char*) as the or
 - 0x4b9a60: "Model::SetDeformationData() failed because vertex counts differ"
 
 Load 0x4b9a60: 1.00 returns early when the counts differ, with the log.
+
+## Notes moved from the source (2027-01-01)
+
+### IntVec::Resize 0x4b83a0
+
+```
+// Map: analysis/range-4b7a40.md. IntVec::Resize 0x4b83a0 in front is a vector<int>::resize instance (COMDAT) of the TU before
+// (0x4b79f1..0x4b85b0, pair 0x4b8590).
+```
+
+### Find and Push
+
+```
+// LEAD (2026-12-25, iteration 350): Find and Push take a const Vec3&: every caller (src/car.cpp, src/car_damage.cpp) passes the x of a Vec3.
+```
+
+### MeshModel::ComputeBounds 0x4b8b10
+
+```
+// The Vec3 min/max locals with whole-point stores (min = minP, max = maxP) give the original's extra frame slot and fstp order.
+```
+
+### MeshModel::ComputeBoundsAndSphere
+
+```
+// The control word is an unsigned short (16-bit return, local and parameter); any int in the chain breaks the match.
+```
+
+### MeshModel::SetDeformSource
+
+```
+// The first throw's string copy stays out of line and the second expands (by the inline budget alone); d is read before sa/sb;
+// the loop counter is incremented last in the for-increment list.
+```
+
+### MeshModel::Refresh
+
+```
+// Independent deform[i] reads defer the slot LEA until after the upToDate test; the Vec3 operators with `normal *= inv` give the
+// original x87 load order.
+                    // Whole-vector operators, exact together with `normal *= inv`.
+```

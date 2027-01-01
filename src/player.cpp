@@ -1,5 +1,4 @@
-// Player (0x490950-0x491f7f, class Player, 0x1a88 bytes): one driver of a race with his car, times and results.
-// Map: analysis/range-48fe20.md.
+// Player: one driver of a race with the car, the times and the results.
 #include <string.h>
 #include "car.h"
 #include "stage.h"
@@ -20,7 +19,7 @@
 #include "config_type.h"
 #include "debug_log.h"
 
-// 0x491c10 (cdecl): derive the interpolation slopes between two samples.
+// Derives the interpolation slopes between two samples (0x491c10, cdecl).
 void BuildSampleSlopes(SampleBuffer* buffer, PlayerSample* from, PlayerSample* to, int copyFrom);
 
 ConfigKey g_cpuKeys[58] = {   // 0x4ff3e8
@@ -221,7 +220,7 @@ void Player::SetName(const char* newName)
     strcpy(name, newName);
 }
 // FUNCTION: RALLYTROPHY 0x490fe0
-// Common constructor body: lock, defaults, name "Player 1", result tables.
+// Does the common part of the constructors: lock, defaults, the name "Player 1" and the result tables.
 void Player::Init()
 {
     InitializeCriticalSection(&section);
@@ -292,8 +291,9 @@ int g_opponentReflectionLimit[5] = {0, 0, 1, 1, 2};  // 0x4ff5dc
 int g_opponentEffectLimit[5] = {0, 1, 1, 1, 1};  // 0x4ff5f0
 
 // FUNCTION: RALLYTROPHY 0x491130
-// Creates the player's car (not for a player of kind 3) with the detail his kind allows: the cars of other players are
-// limited by the g_opponent*Limit tables, a ghost (kind 2) gets no effects. An arcade race outside a network game adds an AIDriver.
+// Creates the player's car (not for a player of kind 3) with the detail that the player's kind allows: the
+// g_opponent*Limit tables limit the cars of other players, and a ghost (kind 2) gets no effects. An arcade race outside
+// a network game adds an AIDriver.
 // History: analysis/history/player.md
 void Player::CreateCar()
 {
@@ -440,8 +440,8 @@ void Player::Unlock()
 }
 
 // FUNCTION: RALLYTROPHY 0x491490
-// Handles one network message about this player and returns its length. Types: 0 car state (queued), 1 car damage and clock offset,
-// 2 split time (also lap and finish), 3 car setup, 4 load progress.
+// Handles one network message about this player and returns its length. Types: 0 car state (queued), 1 car damage and
+// clock offset, 2 split time (also lap and finish), 3 car setup, 4 load progress.
 // History: analysis/history/player.md
 int Player::HandleMessage(const void* data, int size)
 {
@@ -508,7 +508,7 @@ int Player::HandleMessage(const void* data, int size)
     return length;
 }
 
-// Constants of this file, not shared literals (their own places in .rdata).
+// Constants of this file with their own places in .rdata.
 static const float K255 = 1.0f / 255; // 0x4e2780
 static const float K127 = 1.0f / 127; // 0x4e2784
 
@@ -727,8 +727,8 @@ void Player::InterpolateInput(int t)
 }
 
 // FUNCTION: RALLYTROPHY 0x491c10
-// Convert the biased field in two steps (`float a4 = value[4] - 128; a4 *= K127;`, both samples) plus a float `dt`.
-// Turns the u8 fields of two samples into per-field slopes (per ms) and offsets. cdecl.
+// Turns the u8 fields of two samples into slopes per field (per ms) and offsets. cdecl.
+// The biased field must be converted in two steps, with a float `dt`, for the match.
 // History: analysis/history/player.md
 void BuildSampleSlopes(SampleBuffer* buffer, PlayerSample* from, PlayerSample* to, int copyFrom)
 {
@@ -781,10 +781,12 @@ AiPath* Player::GetAiPath()
     return car->stage->aiPath;
 }
 
-// Computes the stage times of a simulated opponent from its skill table. Each of the ten splits is the reference time plus
-// the spread scaled by (1 - skill) and by a random error, with a chance of `fatal` percent up to 4095 ms more, rounded
-// down to 10 ms; the times are summed up. target[i] is written out twice, which raises its use weight in VC6.
+// Computes the stage times of a simulated opponent from its skill table. Each of the ten splits is the reference time
+// plus the spread scaled by (1 - skill) and by a random error, with a chance of `fatal` percent up to 4095 ms more,
+// rounded down to 10 ms; the times are summed up. Writing `target[i]` out twice and dividing by 100.0f must stay for
+// the match.
 // FUNCTION: RALLYTROPHY 0x491e20
+// History: analysis/history/player.md
 void Player::SimulateStageTimes(Stage* stage)
 {
     int rally = stage->trackNumber;
@@ -796,8 +798,6 @@ void Player::SimulateStageTimes(Stage* stage)
     int* target = stage->aiTimeSpread;
     float* ai = aiTable;
     splitsPassed = 10;
-    // The original divides (the constant has its own place in .rdata, 0x4e15c8: VC6 names an unrounded reciprocal
-    // differently).
     float skill = ai[rally * 8 + index + 1] / 100.0f;
     float error = ai[rally - 1] / 100.0f;
     float fatal = ai[rally + 4] * 163.84f;
@@ -826,15 +826,11 @@ int Player::GetStageTime()
     return (&stageTimes)[resultCount];
 }
 
-
-// Compiler-generated functions.
-
 // FUNCTION: RALLYTROPHY 0x490a60
 // SYMBOL: ??1SampleBuffer@@QAE@XZ
-// Implicit destructor of SampleBuffer (destroys both sample rings); every caller inlines it.
+// Implicit destructor of SampleBuffer (destroys both sample rings).
 
-// Module end: the guard-bit initialiser of the STL header statics and its
-// atexit registration, which VC6 emits for every file including <string>/<vector>.
+// The guard of the STL headers.
 
 // FUNCTION: RALLYTROPHY 0x491f80
 // SYMBOL: _$E23

@@ -192,3 +192,19 @@ Car::RebuildLights: `mesh` (body->FirstMesh()) in place of `owner` (meshes.At(0)
 
 2026-12-29, ProcessContacts: `inv2 = part->local` without the reference 110 bytes in both blocks (92 as `SceneTransform(part->local)`), `d.SquaredLength()` 24 (18 with
 `g2 = r->innerRadius * r->innerRadius`). The sums in steps and the one-use locals before Push are tagged now.
+
+## Notes moved from the source (2027-01-01)
+
+### InvertRigid
+
+```
+// Inverts a rotation + translation matrix in place (inlined in the original). The sums are written out: with the functions of
+// dot_product.h at least 80 bytes of ProcessContacts differ.
+```
+
+### Car::ProcessContacts 0x459910
+
+```
+// Exact. What makes it match: `local` as a reference of its own in the trunk and hood blocks (110 bytes without it),
+// `part->position` read directly (18 bytes differ through a reference) and one spelling for the four falloffs.
+```

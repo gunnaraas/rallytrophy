@@ -1,4 +1,4 @@
-// NetSession (0x4843e0-0x4856ef): the DirectPlay 8 session of a network game.
+// NetSession: the DirectPlay 8 session of a network game.
 #include "race.h"
 #include "gamespy.h"
 #include "net_session.h"
@@ -114,13 +114,12 @@ extern char g_connectArgument[]; // "+connect" argument scratch buffer [0x564f68
 extern GUID g_serviceProvider;       // the chosen service provider [0x564758]
 extern RallyEntry g_rallyTable[54];  // 0x4fe7c0
 
-// The definitions without initialiser are in the original's order: with a precompiled header the compiler
-// lays them out from the last to the first.
+// These statics must stay defined without initializers, in this order, for the match.
 NetSession* g_callbackSession;  // 0x565368
 char g_connectArgument[1024];  // 0x564f68: "+connect" argument scratch buffer
 char g_unusedNetText[2048];  // 0x564768: nothing reads or writes it
 GUID g_serviceProvider;  // 0x564758
-// Nothing reads these four (the names are ours).
+// Nothing reads these four.
 wchar_t g_unusedGameTitle[] = L"Rally Trophy";  // 0x4fe6e0
 wchar_t g_unusedCopyright[] = L"Rally Trophy (c) 2001 Bugbear Entertainment Ltd.";  // 0x4fe6fc
 wchar_t g_unusedExecutable0[] = L"RallyTrophy.exe";  // 0x4fe760
@@ -194,9 +193,8 @@ RallyEntry g_rallyTable[54] = {   // 0x4fe7c0
 };
 
 // FUNCTION: RALLYTROPHY 0x4843e0
-// The store to the volatile m_joined pins the scheduling boundary before the first string copy.
-// Assembly: ev_e7edf0c1386c788396302f812d79cb68be449215a9f3002adddd2dfbabb39df6
-// Pseudocode: ev_1afaf7da59c895b3f9bed067f57010ad1a993c52ce4efac8acc63aa16cd3d8f5
+// The store to the volatile m_joined must stay before the first string copy for the match.
+// History: analysis/history/net_session.md
 NetSession::NetSession()
 {
     m_peer = 0;
@@ -489,8 +487,8 @@ HRESULT __stdcall NetSession::LobbyCallback(void* context, DWORD type, void* mes
 }
 
 // FUNCTION: RALLYTROPHY 0x484bc0
-// The volatile m_joined store keeps the target's TERMINATE_SESSION store order,
-// including the saved-EDI pop between the joined and result writes.
+// The store to the volatile m_joined must stay for the match.
+// History: analysis/history/net_session.md
 HRESULT NetSession::OnPeerMessage(DWORD type, void* message)
 {
     switch (type) {
@@ -581,8 +579,7 @@ HRESULT NetSession::OnPeerMessage(DWORD type, void* message)
 }
 
 // FUNCTION: RALLYTROPHY 0x484e70
-// Each branch has its own size/valueType locals (the host one inside its `if`); read settings->deviceAddresses[0] in
-// the test and the call. The rally info is indexed as plain g_rallyTable[rally].info[k], like OnPeerMessage's copy.
+// Each branch must keep its own `size` and `valueType` locals for the match.
 // History: analysis/history/net_session.md
 HRESULT NetSession::OnLobbyMessage(DWORD type, void* message)
 {
@@ -648,11 +645,10 @@ HRESULT NetSession::OnLobbyMessage(DWORD type, void* message)
     return 0;
 }
 
-// Hosts or joins the session that the command line or the lobby gave. Returns a failure code below 0. A join that is still under
-// way returns 0 through the last lines: 0x15800e (pending) is not negative, so the test for it in the hr < 0 branch never applies.
+// Hosts or joins the session that the command line or the lobby gave. Returns a failure code below 0. A join that is
+// still under way returns 0 through the last lines: 0x15800e (pending) is not negative, so the test for it in the hr <
+// 0 branch never applies.
 // FUNCTION: RALLYTROPHY 0x485020
-// Store order: hostAddress, deviceAddress; playerName before hostAddress; maxPlayers/sessionName before ss.rally.
-// deviceAddressCount = 1 before memset(&info); pending arm is `if (hr == PENDING) hr = 0; return hr;`; delete[].
 // History: analysis/history/net_session.md
 HRESULT NetSession::Start()
 {
@@ -920,8 +916,7 @@ void NetSession::ResendSettings()
     }
 }
 
-// Module end: the guard-bit initialiser of the STL header statics and its
-// atexit registration, which VC6 emits for every file including <string>/<vector>.
+// The guard of the STL headers.
 
 // FUNCTION: RALLYTROPHY 0x4856b0
 // SYMBOL: _$E23

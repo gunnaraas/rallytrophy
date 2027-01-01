@@ -612,3 +612,87 @@ The comment that stood above the constructor before:
 // - Length3 forced inline: 128 nodes less from the budget. The total before `ai += "data/stage"` is then 28471 (it has to be in
 //   (28463, 28499] with the three appends expanding max_size), root's share 67 (below 69), and the total before the last c_str 34972 (in (34964, 35000]).
 // The `node` local in the loop over blockObjs is part of it.
+
+## Notes moved from the source (2027-01-01)
+
+### File: translation unit (0x40c280..0x411110)
+
+```
+// The classes from here on are outside the precompiled part: StageScene::~StageScene 0x40eb80 stands behind the first
+// function that needs it, as in the original, not behind the ctype guard.
+// The Stage module (0x40c280..0x411110) is one translation unit: its pieces (0x40c830.., 0x40eb80, 0x410380..0x4110c0) surround
+// Stage::Stage, Stage::~Stage, Stage::FillCells and Stage::LoadEffect in address order, and the loading-bar LoadSpan globals
+// 0x508460..0x508494 (dynamically initialised by the _$E stubs 0x40c790..0x40c990, 7 objects) are read only from Stage::Stage and
+// Stage::Build: file statics. The Stage body 0x40c790..0x4110c0 has no ctype<wchar_t>::id initialiser pair.
+```
+
+### Stage::Stage 0x40c9b0
+
+```
+            // the == 1 block sits out of line after the loop (VC6: if (!x) A else B)
+            // (written == 1 first; its push is cross-jumped into the plain-object push below)
+```
+
+### Stage::Build 0x40fcc0
+
+```
+// One counter for all four loops, SpanAt() as in Stage::Stage for the bar, and the two progress values that the 1.00 build still
+// uses (see the fakematch line). Traced: the `paceNotes` read of loop 4 needs a number 0 mod 4 and that of loop 3 must not be 0 mod 4;
+// the inline sites settle that together with the budget.
+    // fakematch: 2026-12-23 (iteration 324): `total` and `first` are unused here. The 1.00 build (0x40e4b0) computes both at these two places
+    // and draws one bar over both loops: (i + 1) / total, then (i + 1 + first) / total. 1.01 has a phase per loop; without the leftovers the
+    // inline budget is larger and one size() that the original calls is expanded in the last push_back.
+```
+
+### Stage::ScanEffects 0x410380
+
+```
+// Holding sceneObjs[i] in a reference keeps the original's dead lea.
+```
+
+### Globals 0x5083e8..0x50843f
+
+```
+// These eleven own the eleven empty initialisers (0x5083e8..0x50843f holds exactly eleven objects). Order: with a precompiled header
+// the compiler lays .bss out from the last to the first.
+```
+
+### Stage::LoadEffect 0x410720
+
+```
+// The name tests read the material through the mesh (`mesh->material->name`) and the local `m` is taken after them. That load
+// stands in front of `kind == 2` while VC6 threads jumps (c2 0x10708fa7: only a target block whose first instruction is the compare is threaded) and is dropped later as
+// a repeated load; so the arms jump to the join. Each branch stores its own animator into mesh->animator (no shared STORE label), one order of the material fields in all four
+// branches (effect last, as for the lake), lakeLoaded set before the strlen.
+```
+
+### Stage::LoadConfig 0x411600
+
+```
+// times of the intermediate level. The split times are indexed off this, buf is char[8], v is declared once per branch.
+// Symbol-count tie: c2 keeps the constant webs (here nearly all of them string literals) in 64 buckets keyed by symbol number
+// mod 64 (0x10727f41), and the bucket order decides which of t.n / t.p of each appended string gets its register first. The original
+// sits on a tie: p first in "data/stagetimes" and buf but n first in ".ini". Three equal expansions with different results mean the
+//    original sat on the same tie, so no spelling of the append can fix it: a form with a fixed order would treat all three alike.
+// So any change of the number of symbols in front can bring it back; this body is exact at first-literal residues 24, 35 and 40.
+// History: analysis/history/unk_411170.md
+// All six gap products are the plain `v.x * gap * 1000.0f`. Which operand is loaded first follows from the inline budget: the
+// function has 7437 nodes with the plain products and needs 7455 to 7582.
+// fakematch: 2026-12-25 (iteration 357): the braced case and if blocks and the loop variable per loop were chosen because they supply those nodes
+// (`time *= gap` did before); the trace shows that nodes are missing, not that they come from here.
+```
+
+### Stage::InitEnvironment 0x4137c0
+
+```
+// What makes it match: the local `cache` of the flare block. It changes the order in which registers are given out, down to those of 0xb and 1 in the last two sprites.
+// Inline budget: 1893 to 1925 nodes give the calls of 1.01. The 1.00 build passes two arguments fewer to Config::Load (4 nodes) and has two more calls, so it allows 1896 at most. The body has 1895.
+        // fakematch: 2027-01-01: the local was found by its effect on the registers; the 1.00 build is exact with it too, but nothing else shows that it was there.
+```
+
+### Vec3::operator- 0x414330
+
+```
+// Vec3::operator- (twin of operator+ at 0x419f00): the dead zero store is VC6's return-value flag for an
+// object with a dtor.
+```

@@ -1,4 +1,4 @@
-// Car sounds (0x4666a0-0x46871f, stub 0x4686f0). Map: analysis/range-4666a0.md section 2.
+// The sounds of a car: engine, exhaust, surfaces, crashes and the speech of the pace notes.
 #include "stage.h"             // Stage
 #include "car.h"
 #include "race.h"
@@ -12,10 +12,9 @@
 #include "debug_log.h"
 #include "x87_xform.h"
 
-// The body velocity with the second speed sound's length: (y*y + z*z) + x*x.
-// LEAD (2026-12-25, iteration 355): Vec3::Length() here is 6 of 4039 bytes off in Car::UpdateSounds (the order of the sum).
+// The body velocity with the length summed as (y*y + z*z) + x*x.
 struct SoundVelocity : Vec3 {
-    // fakematch: 2026-12-25 (iteration 361, untagged until now): the class and the order of the sum are ours; with Vec3::Length() 6 bytes of UpdateSounds differ.
+    // fakematch: 2026-12-25: the class and the order of the sum; with Vec3::Length() 6 bytes of UpdateSounds differ.
     float LengthYZX() const { return (float)sqrt((y * y + z * z) + x * x); }
 };
 
@@ -62,11 +61,9 @@ static inline void SetSoundRange(SoundRange& range, const Vec3& value)
     range.high = value.z;
 }
 
-
-// Gives sound slot k its 3D parameters: the sample, silent, looping, nearly flat range. The slot is
-// addressed by index: through a slot pointer VC6 sinks the flag stores below the SetRange pushes.
-// fakematch: 2026-12-24 (iteration 341): the sources go in as a view of the Car plus an index. With a SoundSource reference as the parameter the
-// is3D / loop stores sink below the SetRange pushes (InitSounds 2289 of 2361 bytes, 503 differ; pointer to the first element: 491 differ).
+// Gives sound slot k its 3D parameters: the sample, silent, looping, nearly flat range.
+// fakematch: 2026-12-24: takes the Car and an index; with a SoundSource reference InitSounds is 2289 of 2361 bytes and
+// 503 of them differ.
 static inline void InitSlot(Car* car, int k, Sample* sample, unsigned priority)
 {
     car->Slot(k).source.SetSample(sample);
@@ -88,11 +85,9 @@ static inline void InitCrash(Car* car, int k, unsigned priority)
 }
 
 // FUNCTION: RALLYTROPHY 0x4666a0
-// Exact, no steering: the slot/crash sources are set up through InitSlot/InitCrash with an int index, which makes
-// VC6 interleave the is3D/loop byte stores with the SetRange argument pushes as the original does (a constant
-// element address or a pointer local sinks them below the pushes).
-// History: analysis/history/car_sounds.md
 // Reads Sounds.ini in the directory of the car and loads the engine, exhaust and crash samples.
+// The slot and crash sources must be set up through InitSlot and InitCrash with an int index for the match.
+// History: analysis/history/car_sounds.md
 void Car::InitSounds(const std::string& dir)
 {
     int i;
@@ -196,7 +191,8 @@ void Car::ReleaseSounds()
 }
 
 // FUNCTION: RALLYTROPHY 0x4670c0
-// Adds the sound sources of the car to the sound system and starts the loops silent; surfaces and crashes only for a local player.
+// Adds the sound sources of the car to the sound system and starts the loops silent; surfaces and crashes only for a
+// local player.
 void Car::StartSounds()
 {
     int i;
@@ -337,10 +333,8 @@ void Car::StopSounds()
     }
 
 // FUNCTION: RALLYTROPHY 0x467440
-// Car::UpdateSounds(dt): per-frame update (dt in ms) of the speech/crash one-shots, the engine and exhaust layers and the surface loops.
-// Exact: viewOffset is a float read twice in the cockpit branch, the second speed uses SoundVelocity::LengthYZX
-// ((y*y + z*z) + x*x as a member, z read before the pointer add), the averages overwrite the sums, the world
-// positions are named engine/exhaust (VC6 breaks their slot tie by name).
+// Updates per frame (dt in ms) the speech and crash one-shots, the engine and exhaust layers and the surface loops.
+// The second read of viewOffset, SoundVelocity::LengthYZX and the names `engine` and `exhaust` must stay for the match.
 // History: analysis/history/car_sounds.md
 void Car::UpdateSounds(int dt)
 {
@@ -466,7 +460,7 @@ void Car::UpdateSounds(int dt)
         }
 
     }
-    Vec3 engine; // world positions of the engine and exhaust sounds (VC6 breaks their slot tie by name)
+    Vec3 engine; // world positions of the engine and exhaust sounds
     Vec3 exhaust;
     Vec3 engineLoc = this->engineLoc;
     Vec3 exhaustLoc = this->exhaustLoc;
@@ -550,14 +544,16 @@ void Car::UpdateSounds(int dt)
 
         SURFACE_BLOCK(0, GetRollSound, body->vel.Length(), 1)
         SURFACE_BLOCK(1, GetGroundSound, ((SoundVelocity&)body->vel).LengthYZX(), 1)
-        SURFACE_BLOCK(2, GetSlideSound, (float)(fabs(sum70) * fabs(sum64) * 0.6366197546520227), 1) // the original's double 0x3fe45f306446f9b4
+        // The original's double 0x3fe45f306446f9b4.
+        SURFACE_BLOCK(2, GetSlideSound, (float)(fabs(sum70) * fabs(sum64) * 0.6366197546520227), 1)
         SURFACE_BLOCK(3, GetAccelerationSound, sum6c, sum6c > 0)
         SURFACE_BLOCK(4, GetBrakeSound, (float)fabs(sum6c), sum6c < 0)
     }
 }
 
 // FUNCTION: RALLYTROPHY 0x468410
-// The volume factor 0..1 of an engine layer at engine speed x: 1 inside its range, falling to 0 over `fade` outside, on the sides asked for.
+// The volume factor 0..1 of an engine layer at engine speed x: 1 inside its range, falling to 0 over `fade` outside, on
+// the sides asked for.
 float SoundRangeFade(float x, const SoundRange* r, float fade, int lowSide, int highSide)
 {
     float result = 1.0f;
@@ -595,7 +591,8 @@ float SoundVolumeCurve(float x, const SampleHolder* c)
 }
 
 // FUNCTION: RALLYTROPHY 0x468500
-// Maps x from pitchRange to pitchMinMax, limited at both ends. The original subtracts volRange.x instead of pitchRange.x in between.
+// Maps x from pitchRange to pitchMinMax, limited at both ends. The original subtracts volRange.x instead of
+// pitchRange.x in between.
 float SoundPitchCurve(float x, const SampleHolder* c)
 {
     if (x > c->pitchRange.x) {
@@ -609,9 +606,9 @@ float SoundPitchCurve(float x, const SampleHolder* c)
 }
 
 // FUNCTION: RALLYTROPHY 0x468550
-// Pace notes: when the car passes a new one (within 10 m of it, and at most 0.5 m before or behind it along its direction), queues
-// its up to four speech samples. The picture of each goes to the queue on the screen when the sound system reports the sample
-// through `started`; samples 14 and 15 have no picture.
+// Pace notes: when the car passes a new one (within 10 m of it, and at most 0.5 m before or behind it along its
+// direction), queues its up to four speech samples. The picture of each goes to the queue on the screen when the sound
+// system reports the sample through `started`; samples 14 and 15 have no picture.
 void Car::UpdatePaceNotes()
 {
     int i;
@@ -653,7 +650,7 @@ void Car::UpdatePaceNotes()
     }
 }
 
-// Module end: guard-bit initialiser of the STL header statics and its atexit registration.
+// The guard of the STL headers.
 
 // FUNCTION: RALLYTROPHY 0x4686f0
 // SYMBOL: _$E23

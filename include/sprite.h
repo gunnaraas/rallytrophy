@@ -6,10 +6,10 @@
 
 // A 2D sprite/material (0xd4 bytes; ctors 0x4a8580/0x4a85e0, dtor 0x4a86d0).
 #ifdef SPRITE_EH_LAYOUT
-// Four floats (colour or rectangle); indexable, copied as a 16-byte struct.
+// Four floats (color or rectangle), indexable and copied as a 16-byte struct.
 struct SpriteColor {
 #ifdef SPRITE_EH_LAYOUT
-    SpriteColor() {}                   // empty ctor/dtor: each member is an EH unwind state of Sprite's ctor
+    SpriteColor() {}                   // the empty constructor and destructor must stay for the match
     ~SpriteColor() {}
 #endif
     operator float*() { return v; }
@@ -18,8 +18,7 @@ struct SpriteColor {
     float v[4];
 };
 
-// The original's Sprite has an EH-destroyed member at 0x84 (unwind state between ambient and factorColor),
-// not a base at 0 (ehcheck.py): the dword at 0x84 is this word-sized class with an (empty) destructor.
+// The original's Sprite has a member with a destructor at 0x84; this class stands for it.
 struct SpriteFlag {
     SpriteFlag() {}
     ~SpriteFlag() {}
@@ -35,12 +34,12 @@ public:
     ~Sprite();                         // 0x4a86d0
     void InitDefaults();               // 0x4a8710
     void Assign(const Sprite* other);  // 0x4a87f0
-    // One colour (r, g, b, a) of the sprite's material block, by-value floats (arguments loaded right to left). The
-    // engine's single inline setter. Static: it takes the colour (diffuse / specular / emissive / ambient / factorColor, or a
-    // SpriteColor like LoadingScreen::tint).
-    // fakematch: 2026-12-25: setters of ours for Car::LoadTextures and Car::Car; with plain stores their lengths differ.
+    // fakematch: 2026-12-25: setters for Car::LoadTextures and Car::Car; with plain stores their lengths
+    // differ.
     void SetTexture(Texture* value) { texture = value; }
     void SetEffect(int value) { effect = value; }
+    // Sets one color (r, g, b, a) of a sprite: diffuse, specular, emissive, ambient, factorColor or a SpriteColor such
+    // as LoadingScreen::tint.
     static void SetColor(float* c, float r, float g, float b, float a) { c[0] = r; c[1] = g; c[2] = b; c[3] = a; }
     Texture* texture;                  // 0x00
     // 0x04 is the second texture: ModelFile's material reader stores the BMF material's texture2 there, the car and
@@ -48,7 +47,8 @@ public:
     // TrackSelectMenu), WaterAnimator::Update writes its animation frame there.
     Texture* texture2;                 // 0x04
     Texture* texture3;                 // 0x08
-    // 0x0c, 0x10 and 0x14 come from the .bmf file (0x10 is 1 or 2, 0x14 is 0 or 2); SetMaterial of bbdx8.dll does not read them.
+    // 0x0c, 0x10 and 0x14 come from the .bmf file (0x10 is 1 or 2, 0x14 is 0 or 2); SetMaterial of bbdx8.dll does not
+    // read them.
     int unk0c;                         // 0x0c
     int unk10;                         // 0x10
     int unk14;                         // 0x14
@@ -62,8 +62,9 @@ public:
     int alphaArg2;                     // 0x34
     int effect;                        // 0x38
     int fogColorMode;                  // 0x3c
-    // 0x40..0x83: four float[4] colours and the power at 0x80. ModelFile::ReadMaterial (src/model_file.cpp) reads the colours of the
-    // .bmf material in the order ambient, diffuse (with the alpha of the record), emissive, specular, and stores power * 100.
+    // 0x40..0x83: four float[4] colors and the power at 0x80. ModelFile::ReadMaterial (src/model_file.cpp) reads the
+    // colors of the .bmf material in the order ambient, diffuse (with the alpha of the record), emissive, specular, and
+    // stores power * 100.
 #ifdef SPRITE_EH_LAYOUT
     SpriteColor diffuse;               // 0x40
     SpriteColor specular;              // 0x50
@@ -86,7 +87,8 @@ public:
 #else
     float factorColor[4];              // 0x88
 #endif
-    int materialSources;               // 0x98: bit 0 ambient, 1 diffuse, 2 emissive, 3 specular: set = colour of the material, clear = colour of the vertex
+    // Bit 0 ambient, 1 diffuse, 2 emissive, 3 specular: set = color of the material, clear = color of the vertex.
+    int materialSources;               // 0x98
     int flags;                         // 0x9c
     int zBias;                         // 0xa0
     std::string name;                  // 0xa4

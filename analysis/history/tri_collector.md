@@ -139,3 +139,60 @@ by lo / hi as `-= Vec3(r, r, r)`, hits.begin()[i] or *normal; everything else is
 
 Cast 0x418b90: `t->n.Dot(dv)`, the normal first as in the sums of the second loop, instead of the reference with the sum written out. Contact and ContactList have the same order (same bytes
 as `dv.Dot(t->n)`). Contact with `s.Clear()` and `s *= 1.0f / s.Length()`: still 4 lines, with 1 to 31 more locals too; Tri::Low / High in the box test 114 to 268 lines.
+
+## Notes moved from the source (2027-01-01)
+
+### TriCollector::Walk 0x418760
+
+```
+// std::vector<Tri*> as Walk uses it: push_back expands VC6's insert(end(), 1, x) inline, with _Construct,
+// _Ucopy, _Ufill, _Destroy and size() left as calls (0x403140, 0x424320, 0x424350, 0x403130, 0x414460).
+```
+
+### TriCollector::Gather
+
+```
+            // The box test is TriCollector::Overlaps per axis. Its inline cost leaves the fill insert (469 nodes) out of the budget, so 0x4bc680 is called
+            // as in the original.
+```
+
+### TriCollector::Cast
+
+```
+// What makes it match (tested step by step from traces, reference weights of hook 10725b42):
+// - `continue` after the face hit instead of an else around the edge sweeps (922 -> 33, size 2054): the zero constant's web weighed 2 and had
+//   only edi left, so outPt avoided edi (cost 100 * 2) and edge took it. With the continue its weight no longer counts against edi.
+// - sph declared with e / dv, sm declared then assigned (33 -> 24, then the last 9 bytes): schedule of the sum.
+// e and dv are declared together as the sibling Closest 0x4193a0 declares lo / hi: the state-0 store comes first, as in the original.
+    SceneSphere sph; // declared with e / dv (its EH state marker is a scheduling barrier)
+    Vec3 p; // unreferenced (EH state 7, ebp-0xc in the original), declared as Closest 0x4193a0 declares its state-4 local
+            continue; // an else around the edge sweeps gives other register choices (see above)
+```
+
+### TriCollector::Closest 0x4193a0
+
+```
+// The state-4 local is unreferenced, so VC6 gives it a slot by symbol-table order, which depends on its name (bytes unchanged for every name); `p` gives
+// the original's ebp-0xc.
+// Loops use `continue` exits and declare-then-assign copies (SceneSphere P; P.center = *pos; P.radius = r; Vec3 lo, hi).
+// Hit loop builds e1 by copy-ctor with pa/p1/p2 pointers up front; loop 2 walks headT itself; res copied last.
+// res is a Vec3 and an unused Vec3 supplies EH state 4.
+    Vec3 p; // unreferenced local (EH state 4; the original's unwind table shows this object): its frame slot follows the name, `p` gives ebp-0xc as the original
+    for (; headT != 0; headT = headT->next) { // walks the list variable itself, as the original (one register)
+```
+
+### TriCollector::Contact
+
+```
+// Use `if (...) continue;` exits, not nested ifs (each exit is an EH-state restore, which changes register weights).
+// Copy-construct dv/e1/e2 at first use; `SceneSphere P; P.center = *pos; P.radius = r;`; lo/hi stay declare-then-assign.
+        // fakematch: 2026-12-25 (iteration 361, untagged until now): the doubles, the float copy of the length and the second use of zv are for the bytes only.
+        // `s.Clear()` above with `s *= 1.0f / s.Length()` here, as in ContactList, differs in 9 bytes: x is squared before y, because about 57 numbers too few are taken in front (c2trace).
+```
+
+### TriCollector::ContactList
+
+```
+// A `for (; t; t = t->next)` loop with `continue` exits keeps EH state 1 in dl; e1/e2 use the copy-ctor form.
+// SceneSphere P is set up after the zero stores and before `t = head; n = 0;`.
+```

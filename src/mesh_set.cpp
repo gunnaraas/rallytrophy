@@ -1,9 +1,7 @@
-// MeshSet, an animated mesh (0x401c10-0x4021b0): the frames of a model file as keys of a spline, ending with the ctype pair
-// at 0x402c80.
+// MeshSet, an animated mesh: the frames of a model file are the keys of a spline.
 #include "race.h"
 #include <math.h>
 #include <vector>
-// The original places MeshSet::Interp 0x4021b0 after MeshSet::Load 0x401cf0: one TU.
 #include <string>
 #include <stdexcept>
 #include <string.h>
@@ -13,7 +11,8 @@
 #include "float_to_int.h"
 #include "fpu_control.h"
 
-struct MeshElem { float* dst; Vec3* positions; Vec3* normals; }; // dst: position and normal, written by the spline; one key per frame
+// Dst: position and normal, written by the spline; one key per frame.
+struct MeshElem { float* dst; Vec3* positions; Vec3* normals; };
 #include "debug_log.h"
 
 // FUNCTION: RALLYTROPHY 0x401c10
@@ -41,20 +40,17 @@ MeshSet::~MeshSet()
     if (owner != 0)
         delete owner;
 }
-// The two reads of ModelFile::parts go through this (inline sites).
 static inline ModelObject* Part(const ModelFile* f, int i) { return f->parts[i]; }
-// Takes the parts of the model file as frames. Part 0 gives the mesh that is drawn; every part named "frameNN" gives key NN
-// for all its vertices.
+// Takes the parts of the model file as frames. Part 0 gives the mesh that is drawn; every part named "frameNN" gives
+// key NN for all its vertices.
 // FUNCTION: RALLYTROPHY 0x401cf0
-// Why it matches: one MeshNode* `node` serves the first part and every frame part, and the subs loop has its own counter j. Both decide
-// the order in which the webs of idx, the node and the counter are made, so their stack slots and the reload order at the latch.
+// One `node` must serve the first part and every frame part, and the subs loop must keep its own counter j, for the
+// match.
 // History: analysis/history/mesh_set.md
 void MeshSet::Load(ModelFile* file)
 {
     frames = file->parts.size();
     if (frames != 0) {
-        // The first part is copied straight into owner and its position into `position` with Vec3::operator=, the original's
-        // copy shape (x and y loaded ahead of the stores, as at 0x401d62).
         owner = new ModelObject(Part(file, 0));
         position = owner->position;
         MeshNode* node = owner->FirstMesh();
@@ -92,7 +88,6 @@ void MeshSet::Load(ModelFile* file)
                     msg = "Invalid frame '";
                     msg += name;
                     msg += "'";
-                    // The ThrowInfo behind every throw here names .?AVruntime_error@std@@.
                     throw std::runtime_error(msg);
                 }
                 node = p->FirstMesh();
@@ -115,12 +110,9 @@ void MeshSet::Load(ModelFile* file)
     }
 }
 
-
-
-// Sets the mesh to time t (0..1, clamped) of the animation: a Catmull-Rom spline through the keys around t. With `loop` the last key
-// runs into the first; without it the first and the last key stand twice. The normals get length 1 again.
+// Sets the mesh to time t (0..1, clamped) of the animation: a Catmull-Rom spline through the keys around t. With `loop`
+// the last key runs into the first; without it the first and the last key stand twice. The normals get length 1 again.
 // FUNCTION: RALLYTROPHY 0x4021b0
-// Why it matches: the original addresses only the idx normal key off a pointer variable (offset as base); the folded ternary is steering for that.
 // History: analysis/history/unk_4018f0.md
 void MeshSet::Interp(float t)
 {
@@ -197,7 +189,8 @@ void MeshSet::Interp(float t)
         d[1] = sp.Spline(p0.y, p1.y, p2.y, p3.y);
         d[2] = sp.Spline(p0.z, p1.z, p2.z, p3.z);
         const Vec3& q0 = e->normals[prev];
-        Vec3* nb = e->normals; // fakematch: a pointer local read twice is not copy-propagated, so the idx term addresses [idx*12 + b]
+        // fakematch: a pointer local read twice is not copy-propagated, so idx addresses [idx*12 + b].
+        Vec3* nb = e->normals;
         const Vec3& q1 = nb[nb ? idx : idx]; // fakematch: second (folded) read of nb, see above
         const Vec3& q2 = e->normals[nxt];
         const Vec3& q3 = e->normals[nxt2];
@@ -213,8 +206,7 @@ void MeshSet::Interp(float t)
     }
 }
 
-// From here on also the same object of the original (no ctype guard between them).
-// VC6 <string>/<stdexcept> instantiations at the start of the image (see include/mesh_set_empty.h).
+// std::string and std::runtime_error instantiations (see include/mesh_set_empty.h).
 
 // FUNCTION: RALLYTROPHY 0x4024f0
 // SYMBOL: ?assign@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@ABV12@II@Z
@@ -258,4 +250,4 @@ void MeshSet::Interp(float t)
 
 // FUNCTION: RALLYTROPHY 0x402c90
 // SYMBOL: ??1Vec3@@QAE@XZ
-// Vec3's empty destructor, written out behind the guard pair above; the linker put all empty inline functions of the program here.
+// Vec3's empty destructor. The linker put all empty inline functions of the program here.

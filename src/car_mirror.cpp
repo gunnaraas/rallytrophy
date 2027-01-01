@@ -1,6 +1,4 @@
-// ViewFrustum ctor/dtor 0x4653f0/0x465460 are COMDAT members placed after the module pair 0x4653c0; not split.
-// Rear-view mirror (0x464ab0-0x4653ef, stub 0x4653c0; ViewFrustum ctor/dtor 0x4653f0/0x465460).
-// Map: analysis/range-4649f0.md section 1.
+// The rear-view mirror of a car, and the ViewFrustum constructor and destructor.
 #include <string>
 #include "car.h"
 #include "stage.h"
@@ -9,17 +7,15 @@
 #include "car_particles.h"
 #include "view_frustum.h"
 
-// The mirror rectangle in 1024x768 units (x, y, width, height), file-scope statics with an empty
-// destructor. original: 0x464ab0..0x464b40
+// The mirror rectangle in 1024x768 units (position and size).
 static Vec2 s_mirrorPos(352.0f, 8.0f);
 static Vec2 s_mirrorSize(320.0f, 80.0f);
 static DrawContext s_context;       // 0x509250
 static Camera s_view;               // 0x509080
 static ViewFrustum s_frustum;       // 0x508f68
 
-// The eye of the mirror is in the middle of the front end of the body's box (SceneNode::ownBounds), at 85 % of the way from its bottom to its
-// top: world.m[17] is ownBounds.min.y (0xa4), read through the matrix in front of it. The negated rows are the original's Vec3
-// (Vec3::operator-() 0x4203b0).
+// The eye of the mirror is in the middle of the front end of the body's box (SceneNode::ownBounds), at 85 % of the way
+// from its bottom to its top (world.m[17] is ownBounds.min.y, 0xa4). The negated rows are Vec3::operator-() (0x4203b0).
 
 void EmptyFunction();          // the folded empty function 0x48e660
 
@@ -27,9 +23,9 @@ void EmptyFunction();          // the folded empty function 0x48e660
 #include "x87_xform.h"
 
 // FUNCTION: RALLYTROPHY 0x464c10
-// Builds the mirror camera (eye placed on the car body, axes copied with the forward rows negated, so it looks
-// backwards) into s_view, programs the device with it, initialises the visibility frustum, then restores the
-// caller's `view` matrix and projection.
+// Builds the mirror camera (eye on the car body, axes copied with the forward rows negated, so it looks backwards) into
+// s_view, programs the device with it, initializes the visibility frustum, then restores the caller's `view` matrix
+// and projection.
 void Car::SetupMirrorCamera(ViewManager* view)
 {
     s_view.fov = 1.5707964f;
@@ -37,7 +33,7 @@ void Car::SetupMirrorCamera(ViewManager* view)
     s_view.farPlane = 100.0f;
     CarBody* body = this->body;
     Vec3 eye = body->ownBounds.center;
-    // fakematch: 2026-12-28 (untagged until now): z before y; y first gives 3 bytes too few, here and in the other of the two mirror functions.
+    // fakematch: 2026-12-28: z before y; y first gives 3 bytes too few, here and in the other mirror function.
     eye.z = body->ownBounds.max.z;
     eye.y = body->ownBounds.max.y * 0.85f + body->world.m[17] * 0.15f;
     X87Xform(&s_view.position.x, &eye.x, body->world.m);
@@ -70,8 +66,8 @@ void Car::SetupMirrorCamera(ViewManager* view)
 
 // A Car member (Car::DrawCar calls it on the viewer car with the other car's CarBody).
 // FUNCTION: RALLYTROPHY 0x464ea0
-// True when the mirror is enabled, g_race.replaySpeed is not 0 and the scene object (flags & 3 clear) has its bounding sphere inside the
-// mirror frustum.
+// True when the mirror is enabled, g_race.replaySpeed is not 0 and the scene object (flags & 3 clear) has its bounding
+// sphere inside the mirror frustum.
 int Car::CanSee(CarBody* body)
 {
     int visible = 0;
@@ -84,8 +80,8 @@ int Car::CanSee(CarBody* body)
 }
 
 // FUNCTION: RALLYTROPHY 0x464ef0
-// Renders the rear-view mirror: same camera as SetupMirrorCamera, then a second scene pass (stage, shadows, lights) into
-// the mirror rectangle of the viewport, restoring the viewport and render states afterwards.
+// Renders the rear-view mirror: same camera as SetupMirrorCamera, then a second scene pass (stage, shadows, lights)
+// into the mirror rectangle of the viewport, restoring the viewport and render states afterwards.
 // History: analysis/history/car_mirror.md
 void Car::DrawMirror(float dt)
 {
@@ -96,7 +92,7 @@ void Car::DrawMirror(float dt)
     s_view.nearPlane = 1.0f;
     s_view.farPlane = 100.0f;
     Vec3 eye = body->ownBounds.center;
-    // fakematch: 2026-12-28 (untagged until now): z before y; y first gives 3 bytes too few, here and in the other of the two mirror functions.
+    // fakematch: 2026-12-28: z before y; y first gives 3 bytes too few, here and in the other mirror function.
     eye.z = body->ownBounds.max.z;
     eye.y = body->ownBounds.max.y * 0.85f + body->world.m[17] * 0.15f;
     X87Xform(&s_view.position.x, &eye.x, body->world.m);
@@ -126,7 +122,7 @@ void Car::DrawMirror(float dt)
     DrawContext* ctx = &s_context;
     ctx->ambient = stage->scene.ambientColor;
     ctx->fogColor = stage->scene.fogColor;
-    // fakematch: 2026-12-28 (iteration 364): the local; the original copies the density alone through the FPU, `ctx->fog = stage->scene.fog` as in the race loop gives 24 differing bytes.
+    // fakematch: 2026-12-28: the local; `ctx->fog = stage->scene.fog`, as in the race loop, gives 24 differing bytes.
     float density = stage->scene.fog.z;
     ctx->fog.x = stage->scene.fog.x;
     ctx->fog.y = stage->scene.fog.y;
@@ -172,8 +168,7 @@ void Car::DrawMirror(float dt)
     device->SetRenderState(RS_FOG, 0);
 }
 
-// Compiler-generated pieces of the file-scope statics (four per static: init-table wrapper, constructor,
-// atexit registration, destructor thunk) and of the ViewFrustum member functions. Symbols: objdump -t.
+// The compiler generates these for the file statics (four per static) and for the ViewFrustum members.
 
 // FUNCTION: RALLYTROPHY 0x464ab0
 // SYMBOL: _$E21
@@ -235,7 +230,7 @@ void Car::DrawMirror(float dt)
 // FUNCTION: RALLYTROPHY 0x464c00
 // SYMBOL: _$E39
 
-// Module end: guard-bit initialiser of the STL header statics and its atexit registration.
+// The guard of the STL headers.
 
 // FUNCTION: RALLYTROPHY 0x4653c0
 // SYMBOL: _$E48
@@ -243,8 +238,7 @@ void Car::DrawMirror(float dt)
 // FUNCTION: RALLYTROPHY 0x4653e0
 // SYMBOL: _$E47
 
-// The ViewFrustum constructor and destructor (two vector iterators over the FrustumPlane arrays); the ViewFrustum static
-// of the DrawContext file uses the same bodies.
+// The ViewFrustum constructor and destructor. The ViewFrustum static of the DrawContext file uses the same bodies.
 
 // FUNCTION: RALLYTROPHY 0x4653f0
 // SYMBOL: ??0ViewFrustum@@QAE@XZ
