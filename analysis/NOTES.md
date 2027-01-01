@@ -474,7 +474,7 @@ Order of the functions in one object [O, checked by linking]:
 - Initialised variables lie in the order of their definitions, string literals behind them. A variable set to 0 goes
   to `.bss`.
 - The order of static initialisers is the order of the objects. There are 265.
-- A normal link has 2,060 functions in the original's order. What remains is in [linking.md](linking.md).
+- A normal link has 2,068 functions in the original's order. What remains is in [linking.md](linking.md).
 
 ### 2.11 Ties by symbol count
 

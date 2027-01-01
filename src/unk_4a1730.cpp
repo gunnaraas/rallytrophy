@@ -17,3 +17,5 @@
 #pragma hdrstop
 // Only the second table. Its data starts at a multiple of 8 with a word that needs 4, so an object starts here (0x501138), and
 // the tables of editor_note_icons.h in front of it belong to an earlier one of these units (src/unk_4a1700.cpp).
+// The includes of these tables here and in src/unk_4a1700.cpp look unused; without them the data is missing from the linked program.
+#include "editor_stage_icons.h"

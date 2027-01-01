@@ -130,17 +130,17 @@ void Stage::LoadReset()
     if (0 < count) trackLength = recs[count - 1].distance;
 }
 
-// The reset point handed out when there is none: the layout of ResetPoint (include/race.h) in plain floats. A ResetPoint
-// itself (its position is a Vec3) or a TrackPoint gives a constructor call that the original does not have.
-// LEAD (2026-12-25, iteration 355): the layout of the ResetPoint; as a ResetPoint NearestResetPoint has 488 of 478 bytes.
+// The reset point handed out when a cell has none. It has the layout of ResetPoint (include/race.h), but not its type: a member with a
+// constructor of its own leaves a constructor call in NearestResetPoint, which the original does not have. The original does register a
+// destructor for it at exit (0x414fa0), so its matrix has a destructor and no constructor.
+struct DefaultMatrix {
+    ~DefaultMatrix() {}
+    float m[16];
+};
 struct DefaultResetPoint {
-    float m[12];                          // 0x00 matrix rows
-    float pos[3];                         // 0x30
-    float m3c;                            // 0x3c
+    DefaultMatrix matrix;                // 0x00
     float distance;                       // 0x40
     int index;                            // 0x44
-    DefaultResetPoint() {}
-    ~DefaultResetPoint() {}
 };
 
 // Nearest reset point to position among those of its cell, then moved back by flag steps (clamped to the stage).
@@ -173,11 +173,11 @@ ResetPoint* Stage::NearestResetPoint(Vec3* position, int flag)
         return &resetPoints[idx];
     }
     def.index = 0; def.distance = 0;
-    def.m[3] = 0; def.m[2] = 0; def.m[1] = 0;
-    def.m[7] = 0; def.m[6] = 0; def.m[4] = 0;
-    def.m[11] = 0; def.m[9] = 0; def.m[8] = 0;
-    def.m3c = 1; def.m[10] = 1; def.m[5] = 1; def.m[0] = 1;
-    def.pos[0] = 0; def.pos[1] = 5; def.pos[2] = 3;
+    def.matrix.m[3] = 0; def.matrix.m[2] = 0; def.matrix.m[1] = 0;
+    def.matrix.m[7] = 0; def.matrix.m[6] = 0; def.matrix.m[4] = 0;
+    def.matrix.m[11] = 0; def.matrix.m[9] = 0; def.matrix.m[8] = 0;
+    def.matrix.m[15] = 1; def.matrix.m[10] = 1; def.matrix.m[5] = 1; def.matrix.m[0] = 1;
+    def.matrix.m[12] = 0; def.matrix.m[13] = 5; def.matrix.m[14] = 3;
 
     return (ResetPoint*)&def;
 }

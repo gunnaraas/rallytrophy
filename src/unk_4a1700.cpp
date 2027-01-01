@@ -12,3 +12,4 @@
 // 0x500ea0..0x501134, tables nothing in the program reads (see src/unk_4a1730.cpp, whose object starts at 0x501138). That it is
 // this one of the units without functions is a guess. #pragma hdrstop: with /Yu the compiler drops unread statics of the precompiled part.
 #pragma hdrstop
+#include "editor_note_icons.h"
