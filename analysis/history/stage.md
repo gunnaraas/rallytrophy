@@ -390,3 +390,210 @@ bytes (operand order in three string appends) if SetGlassSprite, or Set2f and Se
 
 Later on 2026-12-28: with the wider rule of NOTES-log.md, "The header rule", the same plain body is exact too, with one more change:
 `float k = 1.0f - light->local.Row(2).y * light->local.Row(2).y;` for `m[9]` (one byte differs otherwise). SetTint in InitEnvironment has to be plain inline there.
+
+## Stage::InitEnvironment 0x4137c0 (exact since 2027-01-01)
+
+The attempts before it was exact, as they stood above the function.
+
+2026-11-17: sprite int stores via SetI (pins them in source order against the fstp copies; only works for
+pointer-reloaded bases, `this`-based SetI is a no-op and adding many SetI sites changes unrelated codegen): 9 hunks left.
+Round 2: `lp = ptr; if (lp == 0) lp = ""` + loc floats in locals: size 2910, 132 insns. `this`-based SetI via self ptr, tail const order: no effect.
+2942 vs 2914 bytes; frame is 0x24 larger (original shares stack slots between the ini-scope locals and the
+CarBodyEnv number buffer) and the ring-key array initialisation order differs; flow, calls and strings match
+Tried 2026-10-30 night: msg path c_str in a local, SetV3 forceinline (fld c,b,a order), re-lea loader; 342->314; still 0x24 bigger frame (num[32] not sharing slots with ini-scope arrays: block/hoist/int[8]/volatile pad all failed), key-array init order and EH-state placement differ.
+Re-pass 2026-11-01: 13 variants (num[32] in nested block/top/mid scope, key arrays reordered/resized, skid block, Vector2/3 order, volatile sky, layer decl order): none below 314 insns differ (base); VC6 does not overlap num with the if-scope arrays, frame stays 0x24 larger; too far (724 diff lines) for permute.
+2026-11-10 (after /YX: built 2878 vs 2914, now 36 bytes short): ring digits via char/int locals or separate stores, path c_str hoisted/removed/hand-written, c_str as `ptr == 0 ? "" : ptr`: no real change. Original keeps the divisor 10 in edi and pushes AssignTmp's npos/0 between the two digit stores; its c_str stores "" first and overwrites when ptr is set.
+2026-11-13 pass: 251 -> 198 insns differ (2878 -> 2879 bytes): ring digits via t/o char locals, c_str as `lp = ""; if (ptr) lp = ptr` locals (path, layer), Add() `n > 0` (jbe), `if (x != 0) switch`, sprite rect floats via SetF (fld/fstp). Open: fstp/int-store interleave (SetV3, sprites), EH state-store placement, tail register roles.
+2026-11-16 pass: 198 -> 147 insns differ (2879 -> 2899 bytes): skid is FlareStringInl (both string dtors inline as the original), sprite a addressed through the member (reloaded, as 0x9dc), Load result stored after the skid-state block, FlareStringBase::Add copies into a `char* d = ptr + len` local.
+2026-12-06 (rung 10, Sonnet): `FlareString msg("Invalid storage file: ")` via a __forceinline const char* ctor (and __forceinline Assign) puts the EH state store after the inlined Assign as in the original: frame/key arrays/first 200 insns now equal; AddRing's loc floats passed as loc.values[i] directly (no l0/l1/l2 float locals): int pushes like the original. 108 -> 100 diff lines, still 2910 vs 2914. Tried and no gain: ctor-with-TmpString form of skid (plain and xstring-style default-arg allocator), skid in its own block, interleaved plain float stores instead of SetV3 (worse), size/loc as declare-then-assign (worse), Sky* local for AddRing (much worse). Open: skid's state-7 store is after MissingText2 in the original and its allocator temp byte is read from [esp+0x28] (dead layer slot) not [esp+0x13]; size copy keeps size.x in edi in ours; skid-field int stores interleave with the fstp copies in the original.
+2026-12-08 (rung 8, /Op check): the original is NOT /Op. It has 10 fstp / 9 fld, all plain copies (GetFloat result, SetV3, sprite rect) with no fstp-temp + mov-int round trips, same counts as the normal build; `#pragma optimize("p", on)` builds 2914 bytes but turns the float copies into fstp [temp]/mov reg pairs (4 fstp / 3 fld) and raises the --norm instruction diff 102 -> 219 lines (the 1267-byte figure was a size-alignment artifact). Pragma not kept.
+2026-12-09 (rung 2, size gap): size now EXACT (2892 -> 2914), insdiff --norm 66 -> 38, differing 1800 -> 254. Levers: local ConfigCopy2/ConfigCopy3 (inline copy constructor) for the size/loc copies, so the five AddRing arguments are reloaded from the stack as in the original instead of kept in edi/edx/ecx (a copy ctor on the shared ConfigVector types gets the same code but breaks SnowFall::SnowFall and 0x4a2440); `char num[20]` (any size 17-20 or 5-8 gives the original frame, 32 broke the slot reuse); `FlareString layer(path)` via an inline ctor puts layer's EH state store after the assign. Tried, no gain: float locals for the AddRing args (fld/fstp pushes), forceinline ini block, layer/rings/glowSize/key-array/i declaration moves, SetV3/plain/interleaved skid stores. Open: skid-field int stores interleave with the fstp copies, sprite fstp/int store order, tail register roles (ecx/edx).
+Merge review 2026-12-09: merged char num[20] and the FlareString(const TmpString&) ctor (2901 bytes, insdiff 66 -> 64). NOT merged: the file-local ConfigCopy2/ConfigCopy3 types with an inline copy ctor (2914 = size, 254 differing, 38 lines) are types invented to steer. Lead: the original's config vector copies behave as if the class had an inline copy ctor, but giving the shared ConfigVector2/3 one breaks SnowFall::SnowFall and FUN_004a2440 (exact): find the original's real type split (ScenePoint for loc is worse: 118).
+2026-12-13 (iteration 124, rung 3b, ~45 compiles): ring-key digit stores as separate map/size/loc statements (the chained size=loc=map form stored in the wrong order: 1442 -> 1438 differing, insdiff 66 unchanged). Steered variant (scratch/steered_inl2d.cpp, not kept): file-local V2n/V3n with ~dtor and an inline copy ctor from ConfigVector2/3 for size/loc = size EXACT 2914, 250 differing, 40 lines (invented types). Tried, no gain: skid int/V3 store order (first/mid/last/plain, 958-964 first, 908 first: scheduler gives the same or worse), key-array chain permutations, layer/config/path declaration orders, layer.Assign form, rings/glowSize/sky hoisted to function top (slot allocation unchanged), env declared before the skid stores, sprite b 0x68 store position. Open: rings slot is 0x48 in ours vs 0x38 in the original (temps shared at 0x3c/0x40 there), skid fstp/int store interleave, 76c/840 -1 stores hoisted above 714-720, 74c/820 via edx not eax.
+2026-12-13 (iteration 128, rung 3b, ~66 compiles): lead V2n/V3n re-applied: 2914, 250 differing, 38 lines (kept out: invented types). On top of it, volatile stores as scheduling barriers (lever k) cut it to 204 differing / 34 lines at best (scratch/best_steered_v2n_vol.cpp: volatile 0x730 and 0x820 stores keep 714-720/76c/840 order, volatile sprite-b 0x64 store); skid fstp/int interleave (volatile 964/974/etc, plain interleaved stores: 261+), 0xb kept in edx for 74c/820 (it is hoisted via eax above the skid dtor test) and sprite a's push 0xd4 position (volatile sprite ints: no effect) are still open, as are the env/num slot order (num above the AssignTmp temp in the original; num at function scope: size 2905) and rings/glowSize slots. Env/sprite as ctor-built objects not tried beyond V2n/V3n. Not exact.
+2026-12-14 (iteration 146, rung 3b, ~40 compiles): size/loc copied field-wise from the GetVector2/3 references (`ConfigVector2 size = { s2.values[0], s2.values[1] }`, plain aggregate init, natural): size now EXACT 2914 (was 2901), differing 1438 -> 250, insdiff --norm 64 -> 38; the AddRing args are reloaded from the stack as in the original without invented copy-ctor types. Tried, no gain: const-reference/pointer/memcpy/block/declaration-order/reverse-order copies, forceinline Cp2/Cp3 helpers (49 lines), tail store groups in a forceinline helper or permuted (-1 and 0xb stores), skid/sprite int store moves. Open: skid fstp/int interleave and push ebx/lea placement, sprite push 0xd4 and fstp positions, 76c/840 and 74c/820 (0xb in edx) tail scheduling.
+2026-12-14 (iteration 147, rung 3b, ~120 compiles): tail store-order search (random moves of the 76c/840 -1 and 74c/820 0xb stores among the tail stores, plain independent stores, natural): insdiff --norm 38 -> 32, differing 250 -> 213 (size stays EXACT 2914). Tried, no gain: skid ints/SetF/plain/SetI interleave orders (A-D: 261+), sprite a 70..24 plain/after new b (p1-p4: worse), rc field-wise/3-field/direct/double (much worse), unsigned ~0u -1 stores, 0xb copied from 74c. Open: skid fstp/int interleave and push ebx/lea placement, sprite b push 0xd4 and fstp 0x60-0x68 positions.
+2026-12-14 (iteration 187, Stage TU, ~2 compiles): re-measured in the merged TU (here since iteration 175): 213 differing, insdiff --norm 86 lines, same as before the merge. Plain skid stores instead of SetV3: 224 (worse, as pre-merge). Left (unchanged by the merge): frame slots (rings [esp+0x38] in the original vs ours 0x48; new-temp/glowSize/size copy 0x3c vs 0x38; num 0x5c vs 0x4c; the original packs rings below the shared temps), skid/sprite fstp/int interleave, tail -1/0xb scheduling.
+2026-12-15 (iteration 234): Stage member (was SceneSetup::FUN_004137c0 with `Stage& st = *(Stage*)this`; Stage::Stage calls it after its
+"init environment" log line, the StStageRaw::SetTextures view is retired): flares / sky, weather, skid sprite, car environment map.
+2026-12-17 (iteration 252, ~55 compiles): frame layout now equal to the original: `char num[4]` at function scope (was `char num[20]`
+in its own block) and `FlareString layer(path)` through a FlareString copy constructor (copies path's allocator byte, as the original
+does at [esp+0x28]; include/unk_4137c0.h): 213 -> 183 differing, raw insdiff 94 -> 34 lines (--norm 86 -> 32), every [esp+N] operand and EH frame
+offset equal (ehcheck --nonmatching: same structure, no frame hints). Probes: num[4] in its own block joins the rings slot group
+(2896 B), num[8] joins it too (227), num[8]/[20] at function scope 2905 B; renaming rings/glowSize/size changes nothing (no name tie).
+Tried, no gain (scheduling only): skid colour through a 4-float SetV4 helper with the w = 0 store, typed scene.skidMarkColor
+(955: shares this+0x1a0 with the Live(scene) view), sprite9dc unk60[3]/unk70 as plain stores (183 / 199), b->texture through a
+reference helper (no change), tail stores in the original's emitted order (220) and chained `= -1` / `= 0xb` stores (220-232).
+Open (4 hunks, all scheduling): skid fstp 968/96c/970 placed right after the flds (original interleaves them with the 974/978/984/97c
+int stores; `mov esi,2` and env's `push ebx; lea ecx` come later there), sprite9dc `push 0xd4` before the unk70 stores, b->texture
+store before the first fstp, tail -1 stores 76c/840 and the env.ptr test after the 714..720 stores.
+2026-12-17 (iteration 254, 4 compiles): NullStr fallbacks (lead from MeshSet::Load): the ring layer name as `layer.c_str()` (the ternary;
+was a one-use lp with an if-form fallback): identical bytes, kept. The error-path pp as a ternary 183 -> 186, as `path.c_str()` in the
+MissingText2 call 1939 (2902 B): the original stores _Nullstr first and overwrites it (the kept default-first form). Still 183.
+2026-12-17 (iteration 262, ~12 compiles): the throw's message as a real std::string (`std::string msg(...); throw std::logic_error(msg + pp)`,
+no `*(std::string*)&MissingText2(...)` cast): 2867 B / 1971 differing; the real constructor calls assign(s, n) where the original
+expands it (around _Grow / _Eos calls) and the logic_error copy is called out of line. Inline budget: with the function cut after
+the throw the assign expands (and _Eos too), so the code after the throw spends more expansions in ours. Whole function on real
+std::string (dir / path / layer / skid / env, flarePath typed std::string, `"..." + flarePath`, `dir + "SkidMark1.tga"`, `+=`,
+`throw std::logic_error(std::string("Invalid storage file: ") + path.c_str())`, the right-to-left argument order gives the
+original's c_str-before-msg order): 2489 B / 2068, the original's call list except where ours calls and the original expands
+(the throw's assign and logic_error string copy, the `path = "..."` assign, the late `env += ...` appends);
+the same with the SetI / SetF / Bits sprite helpers as plain stores: 3361 B / 2388 (now everything expands, appends included);
+with Sprite's SpriteColor members (SPRITE_EH_LAYOUT, inline operator float*) 2581 B / 2063. Ballast probe (Bal(1) x K at the
+end, not kept): K = 20 gives the original's calls through the throw and the loop (2910 B / 802), the late appends then call
+_Eos where the original expands it. So the original spends about 20 inline expansions after the throw that our sprite / scene
+helpers do not reproduce; the lead is the original's real per-field accessors (Sprite colour members, scene fields), after
+which the real strings can replace the FlareString stand-ins here. Stand-ins kept (183).
+2026-12-18 (iteration 263, ~95 compiles): 183 -> 63 differing (2914 B), raw insdiff 88 -> 72 lines, call list unchanged. Every
+sprite colour goes through one inline four-float setter (SetColor4, the Sprite::InitDefaults / ParallelShadow::Create shape) and
+the int fields are plain stores, per sprite texture -> ints (0x98, 0x9c, 0x18, 0x1c) -> colours; the two glow sprites (0x6b4 /
+0x788) get the same sequence (colour 0x60, 0xb8 = -1, 0x18, 0x1c, 0x98, colour 0x70, 0x9c, 0x3c). That fixes the env `push ebx;
+lea ecx` placement, particles a's whole block and the tail store order. Inline budget: these are real expansions too; the 26
+SetI / SetF sites and SetV3 cost more than the 12 setters (the setter with the old SetI sites kept: 2875 B, the logic_error
+string copy becomes an out-of-line copy-ctor call). Not kept: skid colour from a typed scene member (scene.skidMarkColor.x 947,
+an StSceneState float[3] view 1013: VC6 copies x as an int, mov edx), unk60[3] = 0 + SetV3 (70-107), other skid / particles-b
+/ glow orders (63-174), the glow sequence through an inline InitGlow(Sprite&) (2920 B / 275), sky->direction through
+Vec3::operator= (only measured with the budget broken). Left (63): skid fstp 968/96c/970 one int store apart (original: two,
+974 first), particles b's 0x6c (w) store hoisted above 0x98 / 0x9c, the glow constants 0xb / 1 in ecx / edx (original edx / ecx,
+0xb loaded before the 0x724 stores).
+2026-12-18 (iteration 264, ~25 compiles): the colour setter is the shared Sprite::SetColor (include/sprite.h; same bytes). With the
+budget spent by the 12 setters, the iteration-262 real-string retry now holds: the throw's message is a real std::string
+(`std::string msg("Invalid storage file: "); throw std::logic_error(msg + pp);`, the MissingText2 cast gone), and the flare block is
+real std::string (flarePath typed std::string in the StSceneState view, `path = "data/global/flares/" + flarePath`, `path = "..."`,
+`std::string layer(path)`, `layer += glow / map`, `layer = path`, pp = path.c_str(); FlarePath and FlareString's Assign / Eos /
+Append / const char* and copy ctors retired): identical bytes, 63, the original's call list (previous lines: commit 26f2d14). Not
+kept: skid / env on std::string too (dir `const std::string&` in stage.h, `skid = dir + "SkidMark1.tga"`, `env += num`): 2911 B /
+799; with env.append(...) 2913 / 763: the first env append calls _Eos where the original expands it, and every lever that frees
+budget (one setter fewer, Live() as casts, Sprite::SetColor __forceinline) expands the CarBodyEnv temporary's _Tidy (0x742) first
+(2912 / 888, 2936 / 900, 2939 / 916); `=` vs `assign`, `+=` vs `append` at any of the sites: no change. So skid / env stay
+FlareStringInl + MissingText2 for now. Scheduling: particles b colour before the ints, or 0x1c after it: no change (63).
+2026-12-21 (iteration 286, ~8 compiles, nothing kept: 63): glow constants: `sprite6b4.unk3c = 1;` first in its block gives the
+original's registers (0xb in edx, 1 in ecx) but loads 1 first and stores 0x6f0 before 0x74c (90); unk3c at the other positions of
+sprite6b4 / sprite788 (after the colour 161, 2-4: 90-93, before unk9c 68, sprite788 first 79, both first 161). x87check --sym
+--resolve --locals and relocset: no difference. The texDir cast at the call in Stage::Stage needs include/: stage.h declares the
+parameter as FlareString. Header prototype (scratch copy): `InitEnvironment(const struct StPath& dir)` in stage.h,
+`MissingText2(const struct StPath& prefix, const char* name)` in unk_4137c0.h, `InitEnvironment(texDir)` and this definition
+on `const StPath&`: all 42 functions of this file (relocation counts too) and the 110 of the twelve other stage.h TUs identical
+(NOTES iteration 286). A real std::string parameter needs texDir, i.e. Stage::name, as std::string (iteration 262: ~Stage breaks).
+2026-12-21 (iteration 286): parameter was `const FlareString& dir` (commit b870862); StPath is the caller's texDir type.
+2026-12-22 (iteration 297, ~13 compiles, nothing kept: 63): all three hunks are scheduling / register ties, so the window lever
+(iteration 296) and the paren count tie (StageGrid::Build) were probed: `path.assign(..)`, `layer.append(glow)`, `layer.assign(path)`,
+`layer.append(map)`, the sky direction through a `Vec3&`, the skid Load through the written-out loader cast, the snow case without
+its break: 63 each; 1-3 paren pairs around a colour argument: 63 (no float arithmetic in the function, so no paren count);
+`ConfigVector2 size = { (s2.values[0]), (s2.values[1]) }` copies through fld / fstp (86); the switch without its `weather != 0`
+guard 1310, digits as `'0' + i / 10` 1607 (code changes). Observation: the skid hunk and the particles-b hunk are the same
+w-store question in opposite directions (the original hoists unk70.w 0x984 above y / z, ours hoists b->unk60.w 0x6c above
+unk98..unk1c).
+2026-12-22 (iteration 305, scheduler replay, not kept, still 63): particles b's unk70 as four plain stores alone gives 44: with SetColor on both of b's
+arrays unk60[i] and unk70[i] count as the same c[i], so b+0x6c gets an edge to b+0x7c, one more level of height, and is hoisted above 0x98 / 0x9c.
+Every consistent choice is worse (insdiff lines, base 30: b 34, all pointers' unk70 44, non-zero colours 46, all unk60 667, all 982), so the original's
+colour setter probably has another form. Also open: the skid w stores (hoisted in the original), the glow constants 0xb / 1 (1 coloured first).
+2026-12-22 (iteration 306, ~55 header variants of Sprite::SetColor, none kept: 63): every setter that writes through a pointer
+or reference to the colour (float*, float(&)[4], a four-float struct with a Set member, fields r g b a, sub-setters) compiles to
+the same 63; the alias key is the offset inside the pointee. A Sprite member per colour (this->unk60[3]) removes all the edges
+(238: the skid block needs them). Constructor / temporary forms are not inlined away (1990-2434), const float& arguments 163,
+other store orders in the setter 94-1116 (r, g, b, a is right). Scheduler model: no grouping of same-offset edges gives the
+original's skid order (974, 968, 978, 984, 96c, ...), so there are edges or nodes there that this source does not produce.
+2026-12-23 (iteration 316, nothing kept: 63): traced first (hooks 10725b42, 107330fd). The constant webs -1 (eax), 0xb (ecx), 1 (edx) all
+have priority 18 (9 webs in the tail block x 2 references) and second key 0; a full tie is coloured in the order of first use. No third
+reference of 1 exists (same instruction set as the original), so 1 must be USED before 0xb. All 3360 orders of the glow fields with
+-1, 1, 0xb first used in that sequence (same order in both sprites): registers as the original, best 24 differing lines against 30 but
+105 differing bytes against 63 (e.g. both `unk98 = 0xb` after `unk3c = 1`: the 0xb stores then come after the stores of 1). Not kept.
+2026-12-23 (iteration 325, 15 variants, nothing kept: 63): the colours as three floats plus a separate alpha (alpha after or before, float* or Vec3&) or alpha first inside
+the setter, for all colours, only unk60 or only unk70: 32 to 50 differing lines against 30 (closest: rgb then alpha for unk60, 32, which puts particles b's 0x6c in place but
+moves the skid's 0x974 and the glow sprites' 0x720).
+2026-12-23 (iteration 329, 55 variants): 63 -> 27: the second particle sprite through sprite9e0 instead of a local. Open, both traced:
+(1) Skid colour. Replaying the scheduler without the three x87 copy entries (op 162) of the colour arguments gives exactly the original's
+order (974 968 978 984 96c 97c esi 970 980). The entries come from forwarding a parameter with one definition and one use. scene.skidMarkColor
+loads y and z without them, but x becomes an int copy unless another store stands between its load and its store. A setter that writes alpha
+first, for unk60 of the skid only, gives the original's bytes here (12 differing lines left, all from (2)); used for both particle sprites too it
+moves sprite9dc's 0x6c. Not kept: one use, and the function is not exact.
+(2) Registers of 0xb / 1. This corrects iteration 316: a full tie goes to the highest web NUMBER, not to the first use. The numbers are reused
+from freed webs, last in first out. Condition: number(-1) > number(1) > number(0xb); ours are 96, 60, 95 (-1, 1, 0xb). They depend on the webs
+of the code before, not on the order of the glow fields. 20 neutral spellings upstream shift all three but never swap the last two.
+2026-12-23 (iteration 330, 48 variants): 27 -> 18 (18 raw lines, 22 before). skid and env are real std::string (`skid = dir + "SkidMark1.tga"`,
+`env += num`; FlareStringInl / MissingText2 before, which iteration 264 could not replace), the skid colour is read from scene.skidMarkColor, weather and
+the flare path are read from StageScene, and every unk60 goes through SetTint. Previous lines: commit 5ddc1e21. With Sprite::SetColor for the
+skid the real strings give 82 raw lines. LEAD: SetTint for the skid's unk60 only: 12 raw lines, all from the 0xb / 1 registers; the other four
+unk60 have alpha last in the original (0x6c, 0x720, 0x7f4: the other 6 lines).
+Registers of 0xb / 1, replayed from the trace (all 304 new / free events right): the trio takes its numbers in the order -1, 0xb, 1 from one batch
+of webs freed together, highest first, so 1 gets the lowest. The original's 1 > 0xb needs that batch to END at 0xb, so that 1 takes the top of the batch
+freed before. No single added or removed web does that; the smallest changes found need three. Field orders and locals cannot do it.
+2026-12-23 (iteration 330, merge review): 27 -> 6. Merged: SetTint for the skid's unk60 only (the LEAD above), not for all five. The original stores alpha
+first there and last at the other four, so this is the order its instructions show. Four plain assignments in that order give 150 raw lines.
+2026-12-23 (iteration 331, 443 forms, nothing kept: 6): the trio's web numbers are 103, 102, 99 (-1, 0xb, 1; traced). Sixteen neutral forms before the glow
+block (named or inlined results, member or local sky, a digits pointer, a reference to the skid colour, locals for the effects and textures) give the
+same bytes one by one; 14 traced: each moves all three numbers together or not at all. 384 random mixes of the 14: 12 raw lines (as now), 72 or 130.
+The other 43 forms tried singly (field and declaration order, references, loader as a local) are 14 to 607.
+2026-12-23 (iteration 333, 22 compiles, code unchanged: 6): traced: the tail block's pieces of the constants -1 / 0xb / 1 tie (priority 18) and get their web numbers in
+the order of first use in the block (103 / 102 / 97); the original needs 1 used before 0xb. sprite6b4.unk3c = 1 before unk98 = 0xb gives the original's registers but moves
+the load of 1 and the 0x6f0 store up (6 raw lines, now 12). Sprite's int fields as unsigned / long: same bytes. Glow helper, Sprite& and loop: 80 raw lines or more.
+2026-12-23 (iteration 335, 24 forms, code unchanged: 6), traced (scheduler graph and web numbers). (1) Order: every int store of the two glow sprites has one successor (the
+branch) and priority 3072, so they are issued in source order: 0x18, 0x1c, 0x98, 0x9c, 0x3c is the original's source order, and 1 is first used after 0xb. The earlier lead
+(1 used first) is closed. (2) Registers: the numbers of -1 / 0xb / 1 (103 / 102 / 97) come from the webs freed by the second region split (rings, 10, -1, _Nullstr, 1, &texCache).
+Replayed (a model, not compiled): 1 to 15 extra webs made with the locals and freed before that split or after the block, or 1 to 6 neighbouring webs or any one symbol removed, never
+give 1 a number between the other two. Two of those six not split there would, and so would some sets of 2 or more webs freed there. No source for either found.
+Setters for the ints (blend pair, 0x98 / 0x9c, depth = 1, all five) shift the inline budget: 108 to 630 lines (now 12); chained 0x3c / 0x98: 24.
+2026-12-24 (iteration 336, still 6), traced and replayed. The third region split pops -1 / 0xb / 1 as the 4th, 5th and 6th of the seven web numbers that the second split
+freed; a batch is popped in descending order, so 1 always gets the lowest, whatever the numbers are (64 file symbol counts moved the numbers, never the order).
+The original's order needs 0xb on the LOWEST number of that batch. The smallest way found: `rings` has no register web (it lives in memory) and the web of 10 reuses a low
+number (23). Checked with a diagnostic (the address of `rings` stored in a global, 20 or 33 file typedefs, chained digit stores): -1 / 0xb / 1 = 97 / 23 / 36 and the
+original's registers. No natural source for it found: `rings` through an inlined int& or int*, a const int&, an array of one, long, declared outside, while / break loops: a web.
+Neutral: the real type TextureCacheState for the loader.
+2026-12-24 (iteration 336, follow-up, still 6): inline budget computed (inlsim.py): with these 55 inline sites the original's calls need a body of 1943 to 1973 nodes; this one has
+1945, so `glow`, `map`, `msg`, `pp` and `sk` could go (before the direct digits the body was too small: _Eos of `env += num` became a call). The skid colour through
+Sprite::SetColor gives another store order also inside its window (1967 to 1997). One helper for both glow sprites: 20 raw lines, one for both particle sprites: 32, both with
+the original's calls. None of 24 mixes of string and glow forms changes the six webs of the second split, so 0xb and 1 keep the wrong registers.
+2026-12-24 (iteration 337, code unchanged): second witness. The 1.00 build has this function at 0x411f00 (2911 bytes; tools/v100.py did not find it). It differs from 1.01 only in
+three places: Config::Load takes two arguments, RainEffect is 0x5c bytes, and the first append of env calls _Eos instead of expanding it. The ring loop, the limit in memory and
+edx = 0xb / ecx = 1 are the same. This text with the two-argument Load gives the 1.00 code too, except for the same 6 bytes (0xb / 1). Inline budget: that text has 1941 nodes, this
+one 1945, and the _Eos call flips between 1942 and 1943 (inlsim.py), so with the same 55 inline sites the original has 1943 to 1946 nodes here: a filter for new spellings.
+2026-12-24 (iteration 338, code unchanged: 6). CORRECTION to iteration 336, whose "`rings` lives in memory" is not the original's cause. Its slot [esp+0x38] is shared with the throw's const char*
+temporary. Compiled: a `rings` whose address is taken (dead `if (0) f(&rings)`) gets a slot of its own ([esp+0x58]) and other slots move; in a block of its own the frame is 8 bytes smaller;
+volatile is compared in memory (`cmp esi,[esp+0x38]`); in a struct with the glow or ring size 393 lines or more. None of these is the original.
+The condition, counted again: the third split leaves seven numbers, taken from the top (39, 113, 109, 100, 99, 97, 23); -1 / 0xb / 1 get the 4th to 6th. The original needs 0xb on the last one:
+two numbers fewer, or two more pieces taken before -1. The 33 forms traced here with otherwise equal code all keep seven and three (loader through a local or an inline getter, `rings` as
+a class, union, const or reference, do-while, sky / size / digit locals). The loop or one ring in an inline helper with Stage* changes both counts, but also the frame (379 / 275 lines).
+2026-12-24 (iteration 340, still 6): real types (SetTint and the ConfigVector copies stay). The loader is Stage::texCache with its real type (TextureLoader is a typedef of TextureCacheState), the scene fields are
+StageScene's own members (particleColor, lensFlare, lensFlareSettings; the StSceneState view, FlareRect and Live() are retired) and the ring digits are a const table (kDigits).
+These forms alone are too small for VC6's inline budget (1930 nodes): the original needs two more call sites (one before the strings, one between env's last append and its
+c_str) and 1943 to 1946 nodes, which the getters HasLensFlare, GetWeatherEffect and GetParticleColor give (1946). With the two-argument Config::Load of 1.00 the same text has
+1942 nodes and gives the 1.00 code (0x411f00) except for the same registers of 0xb / 1 and the size of RainEffect: _Eos is a call there, as in the original.
+Open: the web numbers (traced: seven freed, three pieces before -1, as in iteration 338). The real types and the other forms traced here with equal code keep seven and three.
+With a copy constructor in the config vectors the loop is the same code, but 69 nodes are missing. `num` as a local of an inlined append helper: frame 4 bytes smaller.
+`for (n < 1)` over sprites908 (a real array of one: Stage::Stage builds it with the vector iterator) is removed by the compiler but leaves block borders: 48 lines or more.
+The skid colour through (const Vec3&, float) copies ints: 30 lines.
+2026-12-24 (iteration 342, code unchanged: 6), traced with the inline budget forced (analysis/leads/initenvironment_342_model/), so a form is judged by its code alone:
+(1) With Config::GetVector3 returning the real Vec3 (`Vec3 loc = config.GetVector3(locKey);`, one more inline call, its copy constructor) the function needs none of the three getters
+(HasLensFlare, GetWeatherEffect, GetParticleColor): 1895 nodes, inside the 1893 to 1896 that both builds need. Same 6 bytes. Lead: initenvironment_342_config_vec3.patch;
+not merged: three other functions flip (LoadConfig, SetupDlgProc, operator+ 0x408fd0). `ConfigVector2 size = config.GetVector2(..)` needs a copy constructor too, but is then about 45 nodes short.
+(2) The registers: the split when `i` gets esi always frees 10, -1, _Nullstr, 1, &texCache and `rings` (plus one dead piece of `rings`); 1 takes the number just below 0xb's from that batch. By
+the number rules (worked out by hand, not compiled) the original's order follows if the piece of `rings` made by the first split dies at once (fewer than 2 references; here it has 3). In all 33 traced forms
+with otherwise equal code `rings` is still in that batch.
+(3) Ruled out with the budget forced: digit, texture cache and local-variable forms and 26 mixes (6 bytes at best); one glow helper 20 lines, a blend pair setter 28; the skid block as a loop over
+sprites908 48 (its block border moves the Load call and the skid stores); the ring loop or one ring in an inline helper (no size gives the original's calls); region numbering as in functions of 100 blocks: 146.
+2026-12-24 (iteration 344, still 6): (1) above is merged: Config::GetVector2 / GetVector3 return Vec2 / Vec3 and the three getters are gone. operator+, SetupDlgProc and LoadConfig are exact.
+2026-12-24 (iteration 344, code unchanged): the 6 bytes do not depend on the amount of code in front (the wrap of temporaries' numbers at 1024, NOTES 344): 0 to 1016 more temporaries and
+0 to 129 more own symbols, with the node count held, give the same 6 bytes. Only the number of webs freed by the second split counts, as in (2).
+2026-12-24 (iteration 345, code unchanged: 6): the body was written again from the machine code of both builds without looking at this text; it came out as the same function (same 6 bytes with the
+inline budget forced). Diagnosis with a patched compiler, no source form known: with this text, changing the priority of one web gives the original only if 0xb's last web drops below 18.
+LEAD: `surfaceId = -1` of the two glow sprites after materialSources (or after flags) is 57 (68) bytes off, but then the original comes out exactly when the constant 2 gets priority 60 or 65
+instead of 69, or the new Sky pointer 72 instead of 66 (two webs that compete at 69 / 66). So look for a form with that order that takes 4 off the 2 or adds 6 to the pointer; about 25 forms tried.
+2026-12-24 (iteration 348, about 100 forms, code unchanged: 6), traced with the inline budget forced. surfaceId = -1 directly behind materialSources, or behind the ambient colour, gives the original
+byte for byte as soon as the web of the new Sky is coloured before the web of the constant 2 (diagnosis: a patched priority, 72 for 66); surfaceId first never does. The flare sprites of
+Car::LoadTextures (exact) set surfaceId behind materialSources too, but behind the flags and the emissive colour: that order leaves 9 bytes here. Priorities: 2 = 69 = 133 - 64, Sky = 66 = 74 - 8;
+a block adds (webs in it) x (weights), a block the web only passes through takes its number of webs off. Enough, by that rule (not compiled): one more web in the block of `sky->direction` (74), or three
+more in the blocks between the skid sprite and the second particle sprite. A texture kept in a local is such a web: carEnvTex 68 (one step), the skid texture 70 (wrong way). Not a web: Sky or its
+direction through a local, reference, chained assignment or inline setter, rings copied to a second local, const rings. Lead: analysis/leads/initenvironment_348_surfaceid_after_sources.patch.
+2026-12-24 (iteration 348, second part, 57 more forms, nearly all on that lead, code unchanged: 6). The rule holds: with the flare folder's name in a pointer variable the block of `sky->direction` gets one more web, Sky
+is 74 and -1 / 1 / 0xb take eax / ecx / edx as in the original; but the pointer is then loaded from memory (306 lines), which the original does not do. The same code with other priorities came only from
+carEnvTex through an inline setter or a named texture (2 = 68, two short). All else with equal code keeps 69 / 66: one shared texture cache reference or pointer at all uses, inline members of Sky
+(reference, chained, accessor), five forms of Vec3::operator=, the folder as array or local, path.assign, long rings, `i` declared outside, wrappers of GetInt, Load and `new`, one-trip loops.
+2026-12-25 (iteration 355, code unchanged: 6): class changes on the lead of iteration 348, about 75 forms and some 440 pairs of them, inline budget forced: colour members with constructor / destructor,
+member or reference setters, setters and getters of Stage, StageScene, Sky, Sprite and Vec3, inline Load and SetGlow wrappers. None reaches Sky >= 2 (a tie is enough: Sky wins it); with equal code
+the best is 68 / 66, from a Stage setter for carEnvTex alone. As far as traced, a setter's parameter adds a web only where it takes the result of Load, and only the Load of carEnvTex lies in the blocks that count for 2.
+Why Sky is 66 and not 70: in a function of fewer than 100 blocks c2 (0x107223d5) walks each web from its first definition; the null path of `new Sky` is a second definition that joins a region
+already walked, so its piece is always split off and does not count. With the rule for 100 blocks or more it counts (70), but the code of this source is then 2087 bytes off (patched compiler), so the original very likely had fewer than 100 blocks too.
+2026-12-31 (still 6): each ring digit is read once into a local (`tens`, `ones`). Same code for 1.01, 1894 inline nodes instead of 1916. Built as 1.00 (Config::Load with two arguments) the text
+gives the 1.00 code except for the size of SnowFall and the registers of 0xb / 1 (14 lines); with six direct reads of kDigits 30 lines. So a new form has two tests: both builds, and 1893 to 1896 nodes.
+Two more searches (log, 2026-12-31), no form found. On the lead's order one of three changes of priority gives the original: Sky up to the constant 2, the constant 2 down, or particleSprites[0] down.

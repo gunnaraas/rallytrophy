@@ -13015,3 +13015,19 @@ The third is new. It would need the value read for the texture of the second spr
 **Forms.** About 60 spellings of the strings, the Sky, the sprites, the loop, the config results and the switch, for the present and the lead's order. None changes the sizes of the splits. The
 best is still the lead with the result of the `carEnvTex` load in a local: constant 2 = 68, Sky = 66. Unsigned field types have no effect, since constant webs are keyed by value alone.
 With the limit of 100 blocks patched away the function is 146 lines off.
+
+## Stage::InitEnvironment is exact (2027-01-01)
+
+The last 6 bytes. Three changes to the source, no header change:
+
+1. `surfaceId = -1` of both glow sprites directly behind `materialSources` (the order of the lead of iteration 348).
+2. `TextureCacheState* cache = &texCache;` in the flare block, used by SetGlow and by AddRing in the loop. It adds one web in the block of `sky->direction`; the new Sky's web goes from priority 66
+   to 74 and is coloured before the constant 2 (69). Exact with the local before or after the direction line, or before the second `path =`, and as a reference too. Not exact before
+   `new Sky`, from `GetString("GlowMap")` on, or with the old order of the glow fields (12 lines).
+3. `if (scene.weatherEffect)` in place of `!= WEATHER_NONE`: 1895 inline nodes instead of 1897. 1.01 is exact with both, 1.00 only with the first.
+
+Built as 1.00 (two-argument Config::Load) the same source gives the 1.00 code except for the size of SnowFall, 0x5c there and 0x7c in 1.01. So two builds agree with the form.
+
+The local has a fakematch tag: it was found by searching for the web it adds. The agreement with 1.00 speaks for it, but does not prove it.
+
+About a dozen divisions into inline helpers (sprites, textures, digits, Sky, weather) were tried on the way. None that keeps the instructions moves the priority of Sky or lowers that of the constant 2.

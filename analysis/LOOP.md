@@ -6,7 +6,7 @@ what to try in [NOTES.md](NOTES.md).
 
 ## What is left
 
-1. The two open items in [NOTES.md, section 4](NOTES.md#4-the-two-open-items). Only with new evidence.
+1. The open item in [NOTES.md, section 4](NOTES.md#4-the-open-item). Only with new evidence.
 2. The lines tagged `// fakematch:`. Each marks a spelling chosen for its bytes. Take one function at a time and all its tricks
    together: one alone often looks necessary only because of the others. Suspect our own locals, helpers and views first.
 3. Unnamed members (`unk..`) and vague names, when there is evidence for a better one.

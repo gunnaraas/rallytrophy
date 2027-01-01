@@ -166,7 +166,6 @@ With the functions forced into the original's order (`/ORDER`) it is 10.35 % (69
 - *.rdata, size*: 47 bytes too few. 40 bytes of exception tables of the extra bodies had hidden most of that until now. The constants above account for part; the rest was not traced.
 - *.bss*: 260 bytes at 0x564614 (between gcdkeys.c's and net_race.cpp's variables) and 72 at 0x508c18 (between track_select_menu.cpp's and car_animation.cpp's) that nothing refers to, so nothing says what they are; they are not filled. The rest are steps of 4 to 40 bytes, mostly alignment behind these.
   gcdkeys.c's variables lie by a hash of their names, and our names are not the original's. The two guard bytes of TextColors (0x508be4) stand between the colours in ours: the compiler puts them behind if an earlier function names the colours; no such function is in the image.
-- *Two inexact functions*: 0x4137c0 and 0x4b9d30.
 - *Rich header*: 158 C++ objects against 157 (ours counts dxguid.cpp, a library in the original), and two C runtime members fewer; which ones is unknown.
 
 Everything below is older; where numbers differ, the ones above hold. **The linked file must not be shared (it holds the game's data).**
