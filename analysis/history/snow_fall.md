@@ -105,3 +105,24 @@ static inline void SetSnowVertex(DWORD& color, Vec3& normal, float& u, float& v,
         SetSnowVertex(v->color, v->normal, v->u, v->v, v->u2, v->v2, 0.5f, 0.5f);
         SetSnowVertex(v->color, v->normal, v->u, v->v, v->u2, v->v2, 0, 0.5f);
 ```
+
+## Notes moved from the source (2027-01-01)
+
+### SnowFall::SnowFall (0x474c50)
+
+The reload tie (ebp / ebx) after the vertex loop depends on the declaration count modulo 64: 2 instructions off at 5 to 8
+declarations more than now, exact elsewhere.
+
+### SnowFall::InitParticles (0x475030)
+
+The constants are literals. A `static const float` that is read as an object joins the compiler's "other
+memory" group; with that group empty c2 counts every operand of an asm statement twice (0x10793c6f), so the
+FloatToInt locals rank above i and the rand temps when frame slots are handed out.
+
+### SnowFall::Update (0x4751b0)
+
+Levers: rel declared before fx (x first, y/z after), camera position ints assigned after decls, SetPerspective's arguments via plain locals.
+
+### SnowFall::Update (0x4751b0), the declaration order of qa to qd
+
+Declared qa, qb, qc, qd: the original's unwind states 2 / 3 sit at the qb / qc slots.

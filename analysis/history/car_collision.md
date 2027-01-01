@@ -94,3 +94,29 @@ Moved from the source on 2026-12-25 (iteration 361); plainer spellings with the 
     h.z *= 0.5f;
     double r = sqrt(h.z * h.z + h.y * h.y + h.x * h.x);
 ```
+
+## Notes moved from the source (2027-01-01)
+
+### Extend
+
+Adds the edge e to the lower or upper corner of the box, per component, by the sign bit of e.
+Each arm is the plain sum `a + corner`: a copy (`t = a; t = t + corner`) would rank the edge first in every sum, also in
+the ax step whose two arms VC6 merges into one hoisted sum; the original loads mn first there (NOTES-log.md, iteration 298).
+
+### Car::CollectNearbyGeometry (0x4581f0)
+
+Exact (923 bytes), one fakematch; the first scheduling window needs two more entries without code before ay[1]: h's EH
+marker (declared with mn and mx) and one x87 copy, from the parentheses in the lo.y line.
+
+### Car::CollectNearbyGeometry (0x4581f0), the lo.y line
+
+fakematch: 2026-12-22 (iteration 309): `lo.y -= 1.5f;` with redundant parentheses. They leave one x87 copy entry in the scheduling
+window, so that it ends at the fld before `ay[1] *=` as in the original (comment above).
+
+### Car::CollectNearbyGeometry (0x4581f0), the query setup
+
+The limit after the erase, sphere and box through the query's setters.
+    q->hits.erase(q->hits.begin(), q->hits.end());
+    q->limit = 0x11;
+    nearbyQuery.SetSphere(&sphere);
+The corners are Vec3 members, assigned here (through SetBox: 911 bytes).

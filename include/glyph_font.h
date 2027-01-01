@@ -1,6 +1,5 @@
-// The game's bitmap font (WrappedGlyphFont: ctor 0x4a9520, dtor 0x4a95d0, 0x150 bytes; code in src/glyph_font.cpp).
-// Game's five font pointers hold WrappedGlyphFont objects (Game::CreateTextRenderers 0x430cf0).
-// Include after Sprite, Color and ColorArg.
+// WrappedGlyphFont, the game's bitmap font (0x150 bytes, code in src/glyph_font.cpp). Game's five font pointers hold
+// objects of it (Game::CreateTextRenderers 0x430cf0). Include after Sprite, Color and ColorArg.
 #ifndef GLYPH_FONT_H
 #define GLYPH_FONT_H
 
@@ -49,7 +48,7 @@ public:
                    const unsigned short* text, int flags, float sx, float sy); // 0x4a97f0
     // The setters the callers use.
     void SetScaleX(float x) { scaleX = x; }
-    // Inline call sites that TrackSelectMenu::Run needs (include/input_state.h); the names are ours.
+    // TrackSelectMenu::Run needs these inline functions for the match (include/input_state.h).
     void SetScaleY(float y) { scaleY = y; }
     float GetScaleX() const { return scaleX; }
     float GetScaleY() const { return scaleY; }
@@ -58,14 +57,12 @@ public:
         scaleX = x;
         scaleY = y;
     }
-    void SetColor(ColorArg c) { color.value = c.value; } // 0x4243b0: stores the argb at +0x120 (ret 4); never expanded (by-value class argument)
-    // The plain-dword overload, folded with the one above (identical code): TrackSelectMenu::DrawDetails / DrawDescription push the
-    // colour word to 0x4243b0 while the other callers build the ColorArg in the argument slot. It takes a Color and is an inline
-    // member too: the linker folds inline functions only with each other, and the original has one copy.
+    void SetColor(ColorArg c) { color.value = c.value; } // 0x4243b0: stores the argb at +0x120
+    // The two SetColor overloads compile to one function, 0x4243b0, and both must stay for the match.
     void SetColor(Color c) { color.value = c.value; }
-    // Inline colour setter taking a Color temporary; the menu frames' title blocks need this form (0x43cc50).
+    // The title blocks of the menu frames (0x43cc50) need this form, with a Color temporary, for the match.
     void SetColorObj(const Color& c) { color.value = c.value; }
-    Color color;                // 0x120 (empty dtor: an EH unwind state of the ctor 0x4a9520)
+    Color color;                // 0x120
     char unknown124[0xc];
     char wrapping;              // 0x130: Print goes through PrintWrapped (0x131..0x133 are alignment padding)
     float wrapWidth;            // 0x134: line width of PrintWrapped

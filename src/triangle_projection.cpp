@@ -1,4 +1,4 @@
-// Triangle/projection overlap tests (0x4b5920..0x4b6800), segment 0x4b5911..0x4b69e0 (pair 0x4b69c0).
+// Tri3: overlap tests of two triangles, and of a segment with a triangle.
 #include "triangle_projection_includes.h"
 #include <math.h>
 #include <string.h>
@@ -22,8 +22,7 @@ void Tri3::Init(const Vec3* a, const Vec3* b, const Vec3* c, const Vec3* normal,
     n = *normal;
     d = -planeDist;
 }
-// The definitions without initialiser are in the original's order: with a precompiled header the compiler
-// lays them out from the last to the first.
+// The definitions without an initializer must stay in this order for the match.
 const Vec3* g_otherTriangleA;  // 0x57b9d0
 const Vec3* g_otherTriangleB;  // 0x57b9cc
 // Executable constants: 0x4e29b8 = float 1e-6, 0x4e29c0 = double zero,
@@ -33,9 +32,10 @@ const Vec3* g_otherTriangleC;  // 0x57b9c8
 int g_projectedAxisX;  // 0x57b9c4
 int g_projectedAxisY;  // 0x57b9c0
 
+// Returns 1 when the triangle a, b, c (its plane given by `normal` and `plane`) cuts this one: the two pieces of the
+// line in which the planes meet overlap.
 // FUNCTION: RALLYTROPHY 0x4b59b0
-// 1 when the triangle a, b, c (its plane given by normal and plane) cuts this one: the overlap of the two pieces of the line in
-// which the planes meet.
+// History: analysis/history/triangle_projection.md
 // History: analysis/history/unk_4b2530.md
 int Tri3::Overlap(const Vec3* a,const Vec3* b,const Vec3* c,const Vec3* normal,float plane)
 {
@@ -52,11 +52,10 @@ int Tri3::Overlap(const Vec3* a,const Vec3* b,const Vec3* c,const Vec3* normal,f
     float pv1=v1*v0,pv2=v2*v0;
     if(pv1>0 && pv2>0) return false;
     Vec3 direction;X87Cross(&direction.x,&n.x,&normal->x);
-    // fabsf: its own float parameter holds the axis=0 init back.
     float x=fabsf(direction.x),y=fabsf(direction.y),z=fabsf(direction.z);
     unsigned int axis=0;
-    // The integer bit pattern of y and z is converted to float, not reinterpreted: any y or z that is not zero counts as larger than
-    // what it is compared with, so axis is the last one with a component. A slip of the original.
+    // The integer bit pattern of y and z is converted to float, not reinterpreted: any y or z that is not zero counts
+    // as larger than what it is compared with, so `axis` is the last one with a component. A bug of the original.
     if((float)*(int*)&y>x) {axis=1;x=y;} if((float)*(int*)&z>x) axis=2;
     float aa,bb,cc,xx0,xx1,dd,ee,ff,yy0,yy1;
     float p0=Axis(v[0],axis),p1=Axis(v[1],axis),p2=Axis(v[2],axis);
@@ -88,8 +87,9 @@ int Tri3::Overlap(const Vec3* a,const Vec3* b,const Vec3* c,const Vec3* normal,f
     return 1;
 }
 
+// Tests triangles in one plane: projects both along the largest component of the normal, then tests the edges and the
+// corners.
 // FUNCTION: RALLYTROPHY 0x4b5fc0
-// Triangles in one plane: projects both along the largest component of the normal, then tests the edges and the corners.
 int Tri3::Coplanar()
 {
     Vec3 absolute;
@@ -113,8 +113,8 @@ int Tri3::Coplanar()
     if ((f>0 && d>=0 && d<=f) || (f<0 && d<=0 && d>=f)) { \
         d=cy*ax-cx*ay; \
         if(f>0) {if(d>=0 && d<=f)return 1;} else if(d<=0 && d>=f)return 1; }
+// Returns 1 when the projected edge a-b crosses an edge of the other triangle.
 // FUNCTION: RALLYTROPHY 0x4b6140
-// 1 when the projected edge a-b crosses an edge of the other triangle.
 int Tri3::Edges(const Vec3* a,const Vec3* b)
 {
     int ix=g_projectedAxisX,iy=g_projectedAxisY;
@@ -125,8 +125,8 @@ int Tri3::Edges(const Vec3* a,const Vec3* b)
     EDGE_TEST(g_otherTriangleC,g_otherTriangleA)
     return 0;
 }
+// Returns 1 when the projected point p lies inside the projected triangle a, b, c.
 // FUNCTION: RALLYTROPHY 0x4b64e0
-// 1 when the projected point p lies inside the projected triangle a, b, c.
 int Tri3::Point(const Vec3* p,const Vec3* a,const Vec3* b,const Vec3* c)
 {
     int iy=g_projectedAxisY,ix=g_projectedAxisX;
@@ -139,8 +139,8 @@ int Tri3::Point(const Vec3* p,const Vec3* a,const Vec3* b,const Vec3* c)
        d*((-x*Axis(c,ix)-y*Axis(c,iy))+y*Axis(p,iy)+x*Axis(p,ix))>0.0) return 1;
     return 0;
 }
+// Returns 1 when `p`, a point in the plane of the triangle, lies inside it.
 // FUNCTION: RALLYTROPHY 0x4b65d0
-// 1 when p, a point in the plane of the triangle, lies inside it.
 int Tri3::Contains(const Vec3* p)
 {
     Vec3 cross;X87Cross(&cross.x,&n.x,&e.x);
@@ -157,9 +157,9 @@ int Tri3::Contains(const Vec3* p)
     side=DotXYZ(delta,cross);
     int neg=*(int*)&side&0x80000000;return !neg;
 }
+// Finds where the segment a-b passes through the triangle. Returns the fraction along the segment, or 1 if it does not
+// pass. On a hit, `out` gets the point and `endpoint` the end of the segment behind the plane.
 // FUNCTION: RALLYTROPHY 0x4b6800
-// Where the segment a-b passes through the triangle: returns its fraction (1 = it does not), out gets the point and endpoint the end of the
-// segment behind the plane.
 float Tri3::SegmentHit(const Vec3* a,const Vec3* b,Vec3* out,Vec3* endpoint)
 {
     float da=DotXYZ(n,*a)+d;

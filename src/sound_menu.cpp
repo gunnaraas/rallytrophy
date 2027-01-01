@@ -1,5 +1,4 @@
-// SoundMenu (0x450ee0-0x45237f): the sound options screen. Map: analysis/range-450ee0.md section 1; classes in
-// include/menu_screen.h.
+// SoundMenu: the sound options screen.
 #include <string>
 #include "race.h"
 #include "net_session.h"
@@ -79,7 +78,6 @@ SoundMenu::~SoundMenu()
 }
 
 // FUNCTION: RALLYTROPHY 0x451040
-// The constants of this file in the order the original has them in .rdata (0x4e1a5c..0x4e1a7c).
 static const float SMA_SetupListY = 262.0f;  // 0x4e1a5c
 static const float SMA_SetupStep = 42.0f;  // 0x4e1a60
 static const float SMA_SetupListX = 54.0f;  // 0x4e1a64
@@ -136,9 +134,8 @@ int SoundMenu::Run(Game* game, NetRace* net_)
     return r;
 }
 
+// Runs the screen. Returns the selected row after Return, or -1 for "Back", Escape or a quit request.
 // FUNCTION: RALLYTROPHY 0x451460
-// Title colour goes through the inline SetColorObj(Color(...)) setter; the (1, 1) scale object is set in both arms.
-// 400.0f is the plain float kToggleWidth; `selected` is declared before the colour and scale objects.
 // History: analysis/history/sound_menu.md
 int SoundMenu::Frame()
 {
@@ -316,9 +313,9 @@ int SoundMenu::Frame()
     return r;
 }
 
-/* FUNCTION: RALLYTROPHY 0x451c10 */
 // Layout and frame loop: docs/behaviour/menus.md.
 // Reads the hit rectangles from data/extras/soundmenu.ini: the seven rows and the two arrows of the first row.
+/* FUNCTION: RALLYTROPHY 0x451c10 */
 void SoundMenu::LoadLayout()
 {
     DEBUG_LOG("Starting soundmenu selection");
@@ -338,7 +335,6 @@ void SoundMenu::LoadLayout()
     ADD_HIT_RECT(rect, m_items, "EngineArrow2");
 }
 
-// Module end: guard-bit initialiser of the STL header statics and its atexit registration.
 
 // FUNCTION: RALLYTROPHY 0x452350
 // SYMBOL: _$E34
@@ -346,7 +342,7 @@ void SoundMenu::LoadLayout()
 // FUNCTION: RALLYTROPHY 0x452370
 // SYMBOL: _$E33
 
-// SoundMenu::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).
+// SoundMenu::Draw is defined in the class; its out-of-line copy is at 0x4414c0.
 
 // The linker folded this copy with RaceOptionsMenu::Release 0x43ff80.
 void SoundMenu::Release()

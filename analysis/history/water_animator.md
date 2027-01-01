@@ -24,3 +24,10 @@ Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the 
 ## 2026-12-28 (fakematch tags replaced)
 
 Update 0x46fc10: CopyV2 is CopyVector of include/vec2.h, which Stage::LoadConfig and Stage::LoadSounds use too (tag gone).
+
+## Notes moved from the source (2027-01-01)
+
+### WaterAnimator::Update (0x46fc10)
+
+The picture goes to the material's texture2; the clock stamp is read as an int into a local; the frame index is
+masked into its own int; `saved[i]` is indexed and v stepped in the for increment.

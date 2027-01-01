@@ -1,5 +1,4 @@
-// SnowFall weather effect (0x474c50-0x4758af, vtable 0x4e2038). Map:
-// analysis/range-4741a0.md section 2.2.
+// SnowFall: the snow of a stage.
 #include "race.h"
 #include "net_session.h"
 #include "rallytrophy.h"
@@ -22,7 +21,7 @@ enum SnowNumbers {
     SNOW_BOX_MASK = 0xffff             // the weather box in fixed point, wraps around
 };
 
-// Macros, not `static const float` objects: InitParticles 0x475030 needs plain literals (see there).
+// These must stay macros, not `static const float`, for the match of InitParticles.
 #define kFixedScale 3.9999390f       // 0x4e2008: 16383 * this = 65535
 #define kMaxFixed 65535.0f           // 0x4e2040
 #define kTwoPiOver1024 0.0061359233f // 0x4e2044
@@ -31,10 +30,10 @@ enum SnowNumbers {
 #define kPointTwo 0.2f
 
 
+// Loads the picture and creates `count_` flakes in a box around the camera. Below the highest effects detail the box is
+// smaller and there is an eighth as many flakes.
 // FUNCTION: RALLYTROPHY 0x474c50
 // History: analysis/history/snow_fall.md
-// The reload tie (ebp / ebx) after the vertex loop depends on the declaration count modulo 64: 2 instructions off at 5 to 8
-// declarations more than now, exact elsewhere.
 SnowFall::SnowFall(TextureCacheState* loader, int count_)
 {
     if (g_detail.effects == 2) {
@@ -70,7 +69,7 @@ SnowFall::SnowFall(TextureCacheState* loader, int count_)
     mesh->vertexCount = w * SNOW_QUAD_VERTICES;
     WORD* idx = mesh->indices;
     for (int i = 0; i < n; i++) {
-        int b = i << 2; // `i * 4` here made VC6 fold b to 0 (wrong index stores)
+        int b = i << 2; // `i << 2` must stay for the match.
         *idx++ = b;
         *idx++ = b + 1;
         *idx++ = b + 2;
@@ -106,13 +105,10 @@ SnowFall::~SnowFall()
     delete material;
 }
 
-// 0x4e1b40: 1.0f / 16384.0f, the compiler's reciprocal of `/ 16384.0f`
+// 0x4e1b40 is 1.0f / 16384.0f, from `/ 16384.0f`.
 
-// FUNCTION: RALLYTROPHY 0x475030
 // Places the flakes at random with a fall speed of 0.7 to 2.2 and fills the two sway tables (radius 0.2).
-// The constants are literals. A `static const float` that is read as an object joins the compiler's "other
-// memory" group; with that group empty c2 counts every operand of an asm statement twice (0x10793c6f), so the
-// FloatToInt locals rank above i and the rand temps when frame slots are handed out.
+// FUNCTION: RALLYTROPHY 0x475030
 // History: analysis/history/snow_fall.md
 void SnowFall::InitParticles()
 {
@@ -139,9 +135,10 @@ void SnowFall::InitParticles()
     }
 }
 
+// Moves the flakes in a wrapping 16-bit box around the camera and draws those more than `threshold` ahead of it.
+// `a` and `b` are not used.
 /* FUNCTION: RALLYTROPHY 0x4751b0 */
-// Moves the flakes in a wrapping 16-bit box around the camera and draws those in front of it. a and b are not used.
-// Levers: rel declared before fx (x first, y/z after), camera position ints assigned after decls, SetPerspective's arguments via plain locals.
+// History: analysis/history/snow_fall.md
 void SnowFall::Update(RenderDevice* device, Camera* camera, int a, int b, float dt)
 {
     if (g_detail.effects == 0) {
@@ -158,7 +155,7 @@ void SnowFall::Update(RenderDevice* device, Camera* camera, int a, int b, float 
     ((int*)world.m)[12] = c0;
     ((int*)world.m)[13] = c1;
     ((int*)world.m)[14] = c2;
-    // Declared qa, qb, qc, qd: the original's unwind states 2 / 3 sit at the qb / qc slots.
+
     Vec3 qa, qb, qc, qd;
     Vec3 right;
     X87Cross(&right.x, &camera->Up().x, &camera->Forward().x);

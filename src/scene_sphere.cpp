@@ -1,17 +1,13 @@
+// SceneSphere: the smallest sphere around a set of points, and the spheres through two, three and four points.
 #include "rallytrophy.h"
 #include "scene_object.h"
 #include <math.h>
-// SceneSphere::SetTriple (0x4b4cd0) lies between SetPair 0x4b4c60 and SetQuad 0x4b4e80 in the original, so it belongs to
-// this TU.
 
-// Original vector at 0x57b960: begin +4, end +8, capacity end +0xc.
-// The definitions without initialiser are in the original's order: with a precompiled header the compiler lays them out
-// from the last to the first.
+// The definitions without an initializer must stay in this order for the match.
+// Set by BuildFromPoints, never read.
 int g_unusedSphereFlag;
-static std::vector<Vec3*> s_spherePoints;
+static std::vector<Vec3*> s_spherePoints;  // 0x57b960
 
-// The compiler emits this four-function initializer/destructor group for the
-// file-static vector above.
 // FUNCTION: RALLYTROPHY 0x4b44e0
 // SYMBOL: _$E18
 // FUNCTION: RALLYTROPHY 0x4b4500
@@ -19,10 +15,9 @@ static std::vector<Vec3*> s_spherePoints;
 // FUNCTION: RALLYTROPHY 0x4b4510
 // SYMBOL: _$E19
 
+// Adds the positions of `count` vertices to the point list. If `build` is not 0, builds the sphere.
 // FUNCTION: RALLYTROPHY 0x4b4530
-// Evidence: ev_44ce6879226232bef8d09d13cf61fca678c7b7fff2086db9282a1d70f6dcbe48
-// The cursor is initialized only after the positive-count test; VC6 retains
-// the observed stack-slot copy. Vertex records have the observed 44-byte stride.
+// History: analysis/history/scene_sphere.md
 void SceneSphere::AppendVertices(SceneVertex* vertices, int count, int build)
 {
     if (count) {
@@ -65,9 +60,10 @@ static void __cdecl SphereBoundary3(SceneSphere*, int, Vec3**, const Vec3*, cons
 
 #define kInitialSquaredRadius 0.0f // original bits at 0x4e134c
 
+// Builds the smallest sphere around the first `count` points of the list (Welzl's method): shuffles the points and
+// grows the sphere through SphereBoundary1..3. If the result is larger than the sphere around the middle of the box,
+// tries another order; after five attempts, takes that sphere.
 // FUNCTION: RALLYTROPHY 0x4b4870
-// Smallest sphere around the points (Welzl's method): shuffles the points and grows the sphere through SphereBoundary1..3. A result larger
-// than the sphere around the box's midpoint is tried again with another order; after five attempts that sphere is taken.
 void SceneSphere::BuildFromPoints(int count)
 {
     Vec3** points = s_spherePoints.begin();
@@ -111,7 +107,7 @@ void SceneSphere::BuildFromPoints(int count)
         }
         ++attempts;
         g_unusedSphereFlag = 1;
-        // The original exits on an unordered comparison too.
+        // `!(radius > fallbackRadius)` must stay for the match: it also returns on an unordered comparison.
         if (!(radius > fallbackRadius)) return;
     } while (attempts != 5);
     radius = fallbackRadius;
@@ -173,9 +169,11 @@ void SceneSphere::SetPair(const Vec3* a, const Vec3* b)
     radius = length * kSphereHalf;
 }
 
+// Sets the center and radius of the circle through three points. Leaves the sphere unchanged if they are nearly in
+// line.
+// `center.z` must stay accumulated in the temporary `z`, in the order p1, p2, p0.
 // FUNCTION: RALLYTROPHY 0x4b4cd0
-// Circumcenter and radius of a triangle; unchanged when degenerate.
-// The z term is accumulated into a double temp in the original's fld order (p1, p2, p0); a single expression made VC6 emit p2 first.
+// History: analysis/history/scene_sphere.md
 void SceneSphere::SetTriple(const Vec3* p0, const Vec3* p1, const Vec3* p2)
 {
     double a[3], b[3], d[3];
@@ -209,8 +207,8 @@ void SceneSphere::SetTriple(const Vec3* p0, const Vec3* p1, const Vec3* p2)
 
 #define kSphereOne 1.0       // original: 0x4e2978
 
+// Sets the sphere through four points. Leaves it unchanged if they are nearly in one plane.
 // FUNCTION: RALLYTROPHY 0x4b4e80
-// Four-point circumsphere from a double-precision cofactor inverse.
 void SceneSphere::SetQuad(const Vec3* a, const Vec3* b,
                           const Vec3* c, const Vec3* d)
 {

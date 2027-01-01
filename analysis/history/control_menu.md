@@ -23,3 +23,14 @@ Tried 2026-11-15 round 17 (no gain, 68 insns kept): insert(end,1,x)/insert(end,x
 1.00 calls its log at these places (tools/v100log.py; place and arguments read from its code); 1.01 emits nothing for them:
 
 - 0x424590: "Loading Controlmenu resources"
+
+## Notes moved from the source (2027-01-01)
+
+### ControlMenu::Frame (0x424960)
+
+Title colour through the inline SetColorObj(Color(...)) setter; the (1, 1) scale object is assigned in both arms of
+the selected test. Scale constants are named statics so the constant loads first (reloc order).
+
+### ControlMenu::Frame (0x424960), the locals col and sc
+
+col before sc: the original's unwind map has the 4-byte object in the lower slot (state 16), then the 8-byte one.

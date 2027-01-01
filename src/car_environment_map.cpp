@@ -1,4 +1,4 @@
-// Car environment-map draw (0x459230-0x45988f, stub 0x459860). Map: analysis/range-4563e0.md section 4.
+// Car::DrawEnvironmentMap: renders the surroundings of a car into its cube map.
 #include <string>
 #include "car.h"
 #include "stage.h"
@@ -8,11 +8,9 @@
 
 void EmptyFunction();          // the folded empty function 0x48e660
 
-// The draw context of the six-face render, a file-scope static with an empty destructor.
+// The draw context of the six-face render.
 static DrawContext s_context;       // 0x508dc8
 
-// Compiler-generated pieces of the DrawContext static (init-table wrapper, constructor thunk, atexit
-// registration, destructor thunk). Symbols: objdump -t.
 
 // FUNCTION: RALLYTROPHY 0x459230
 // SYMBOL: _$E21
@@ -26,10 +24,11 @@ static DrawContext s_context;       // 0x508dc8
 // FUNCTION: RALLYTROPHY 0x459260
 // SYMBOL: _$E19
 
-// FUNCTION: RALLYTROPHY 0x459270
-// SYMBOL: ?DrawEnvironmentMap@Car@@QAEXPAVCamera@@PAVDrawContext@@@Z
 // Renders the surroundings of the car (stage and sky, seen from the middle of its box, up to 50 m) into its cube map.
 // The first time all six faces are drawn, after that three per call: the odd ones and the even ones in turn.
+// FUNCTION: RALLYTROPHY 0x459270
+// SYMBOL: ?DrawEnvironmentMap@Car@@QAEXPAVCamera@@PAVDrawContext@@@Z
+// History: analysis/history/car_environment_map.md
 void Car::DrawEnvironmentMap(Camera* view, DrawContext* context)
 {
     if (!cubeMap) {
@@ -44,7 +43,6 @@ void Car::DrawEnvironmentMap(Camera* view, DrawContext* context)
     lv.farPlane = 50.0f;
     lv.local = view->local;
     lv.world = view->world;
-    // The point is the middle of the body's box.
     Vec3 p;
     p = body->ownBounds.min;
     p += body->ownBounds.max;
@@ -130,8 +128,6 @@ void Car::DrawEnvironmentMap(Camera* view, DrawContext* context)
         }
         SceneTransform m;
         SceneTransform b;
-        // The original's unwind map has states 2 / 3 for fwd / up, constructed after Clear, before m (4) and b (5).
-        // The three axes are the rows of the matrix, assigned whole.
         m.SetIdentity();
         m.Row(0) = CrossProduct(up, fwd);
         m.Row(1) = up;
@@ -157,7 +153,6 @@ void Car::DrawEnvironmentMap(Camera* view, DrawContext* context)
     context->StampVisible();
 }
 
-// Module end: guard-bit initialiser of the STL header statics and its atexit registration.
 
 // FUNCTION: RALLYTROPHY 0x459860
 // SYMBOL: _$E28
@@ -165,5 +160,4 @@ void Car::DrawEnvironmentMap(Camera* view, DrawContext* context)
 // FUNCTION: RALLYTROPHY 0x459880
 // SYMBOL: _$E27
 
-// Empty or one-line members the linker folded with an identical function of another class.
 void EmptyFunction() {}

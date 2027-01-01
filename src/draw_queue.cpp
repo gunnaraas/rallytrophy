@@ -1,12 +1,12 @@
-// DrawQueue (0x4bc970..0x4bcf30).
+// DrawQueue: the meshes to draw, in an opaque list, a transparent list and a list that is drawn last.
 #include <string.h>
 #include <stdlib.h>
 #include "draw_queue_includes.h"
 
 extern int __cdecl DrawCompare(const void* a, const void* b); // 0x4bcd50 (qsort comparator)
 
-// FUNCTION: RALLYTROPHY 0x4bc970
 // Reserves 0x4000 entries in each of the three lists.
+// FUNCTION: RALLYTROPHY 0x4bc970
 DrawQueue::DrawQueue()
 {
     one = 1;
@@ -16,9 +16,10 @@ DrawQueue::DrawQueue()
     drawLast.reserve(0x4000);
 }
 
+// Sorts the opaque list and draws it in lockstep with the transparent list (entry i of each), then empties both. The
+// material and the matrix are set here only for opaque meshes, when they change. The transparent meshes are not sorted
+// here. `flag` is not used.
 // FUNCTION: RALLYTROPHY 0x4bcb50
-// Sorts the opaque list and draws it in lockstep with the transparent list (entry i of each), then empties both. Only for opaque meshes the material and
-// the matrix are set here, when they change. The transparent meshes are not sorted here; `flag` is not used.
 void DrawQueue::Flush(RenderDevice* device, int flag)
 {
     if (opaque.size() > 0)
@@ -59,8 +60,9 @@ void DrawQueue::Flush(RenderDevice* device, int flag)
     transparent.resize(0);
 }
 
+// Sort order of the opaque list: the three textures (by id), vertex buffer, index buffer, material, matrix owner (by
+// address), then depth.
 // FUNCTION: RALLYTROPHY 0x4bcd50
-// Sort order of the opaque list: the three textures (by id), vertex buffer, index buffer, material, matrix owner (by address), then depth.
 int __cdecl DrawCompare(const void* pa, const void* pb)
 {
     const MeshChunk* a = *(const MeshChunk* const*)pa;
@@ -127,8 +129,8 @@ int __cdecl DrawCompare(const void* pa, const void* pb)
     return result;
 }
 
-// FUNCTION: RALLYTROPHY 0x4bce80
 // Draws and empties the drawLast list, recording how many items it held.
+// FUNCTION: RALLYTROPHY 0x4bce80
 void DrawQueue::FlushDrawLast(RenderDevice* device)
 {
     unsigned n = drawLast.size();
@@ -145,5 +147,4 @@ void DrawQueue::FlushDrawLast(RenderDevice* device)
 
 // FUNCTION: RALLYTROPHY 0x4bcf30
 // SYMBOL: ?reserve@?$vector@PAUMeshChunk@@V?$allocator@PAUMeshChunk@@@std@@@std@@QAEXI@Z
-// std::vector<MeshChunk*>::reserve
 

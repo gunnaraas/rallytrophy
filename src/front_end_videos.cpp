@@ -1,4 +1,4 @@
-// Front-end video helpers (0x452530-0x452b1f): the victory video and the per-country videos.
+// The victory video and the videos of the rally countries.
 #include "race.h"
 #include "rallytrophy.h"
 // The Game, with the headers it needs first, for Game::PlayVictoryVideo.
@@ -16,13 +16,11 @@
 #include "game.h"
 #include "bink_video.h"
 
-// Nothing reads this table. It lies between the strings of src/sound_menu.cpp and of this file; that it belongs here and
-// not to src/bonus_cars.cpp is a guess.
+// Nothing reads this table. That it belongs to this file and not to src/bonus_cars.cpp is a guess.
 int g_unusedTable[24] = {0, 0, 0, 0, 0, 2, 2, 4, 10, 12, 16, 12, 14, 20, 21, 6, 17, 18, 0, 19, 0, 8, 15, 22};  // 0x4fa794
 
+// Plays data/video/victory.bik until it ends or a left click, Esc, Enter or Space. `this` is not used.
 // FUNCTION: RALLYTROPHY 0x452530
-// Plays data/video/victory.bik until it ends or a click, Esc, Enter or Space.
-// The callers (Game::StartRace, Game::RunArcade) pass the Game in ecx; this is never read.
 void Game::PlayVictoryVideo()
 {
     BinkVideo* video = new BinkVideo("data/video/victory.bik", g_renderDevice, 1);
@@ -66,10 +64,10 @@ void Game::PlayVictoryVideo()
     g_rightButtonPressed = 0;
 }
 
+// Shows the video of rally n (1..5) with its two texts before the rally begins, until a left click, Esc, Enter or
+// Space.
 // FUNCTION: RALLYTROPHY 0x4526e0
-// Shows the video of rally n (1..5) with its two texts before the rally begins, until a click or a key.
-// A volatile store through y2's address keeps the final caption-coordinate
-// store ahead of the first PumpMessages(0) argument push without changing y2's type or the function's frame.
+// History: analysis/history/front_end_videos.md
 void Game::ShowCountryVideo(int n)
 {
     char path[24] = "data/video/country1.bik";
@@ -98,8 +96,8 @@ void Game::ShowCountryVideo(int n)
     float y1 = g_screenScale.y * 414.0f;
     float x2 = g_screenScale.x * 122.0f;
     float y2;
-    // fakematch: 2026-12-24 (iteration 341): the volatile store keeps the loop's first argument push behind it. `float y2 = ...;` issues the push
-    // seven instructions earlier (21 bytes; 15 forms tried).
+    // fakematch: 2026-12-24: the volatile store keeps the loop's first argument push behind it; `float y2 = ...;` moves
+    // the push seven instructions earlier (21 bytes; 15 forms tried).
     *(volatile float*)&y2 = g_screenScale.y * 465.0f;
     while (PumpMessages(0) && !skip) {
         g_game->Update();
@@ -139,7 +137,6 @@ void Game::ShowCountryVideo(int n)
     g_rightButtonPressed = 0;
 }
 
-// Module end: guard-bit initialiser of the STL header statics and its atexit registration.
 
 // FUNCTION: RALLYTROPHY 0x452af0
 // SYMBOL: _$E23

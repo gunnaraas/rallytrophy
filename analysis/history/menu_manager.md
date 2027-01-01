@@ -10,3 +10,15 @@ GetScale copy (slots are ordered by reference count, see NOTES) and its stores b
 its jne. (2) the title colour goes through an inline setter taking a Color temporary (SetColorObj); a plain
 store or a volatile read misplaces the colour load or hands ebp to -1. (3) `!= 0` in the second Contains loop.
 original: FUN_0043cc50 (thiscall; MenuManager::Frame)
+
+## Notes moved from the source (2027-01-01)
+
+### MenuManager::Setup (0x43c770)
+
+The label loop spends VC6's inline budget through SetX (an inline call), which leaves exactly the first four string
+assigns' _Eos calls out of line; SetY or plain stores for both move the cut.
+
+### MenuManager::Frame (0x43cc50)
+
+Item scale is an empty-ctor object assigned (1, 1) in BOTH arms of the selected test (refcount slot rule, NOTES).
+Title colour goes through the inline SetColorObj setter; keep `!= 0` in the second Contains loop.

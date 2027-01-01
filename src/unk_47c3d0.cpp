@@ -1,10 +1,8 @@
-// Two file-scope float constants derived from a fade fraction (0x47c3d0-0x47c45f);
-// nothing reads them in the shipped binary. Map: analysis/range-478870.md.
+// Two floats derived from a fade fraction, and the constants of an emitter. Nothing reads them.
 #include "race.h"
 
-// The constants of an emitter whose functions the linker dropped: nothing in the image reads them (`extern` keeps them
-// without a reader). The six at the end have the shape of the ranges in car_particles.cpp (slip, speed, second slip: from, to); the names follow from
-// that and from the neighbours, they are inferences.
+// The constants of an emitter whose functions the linker dropped; `extern` must stay, as nothing reads them. The six at
+// the end look like the ranges in car_particles.cpp (slip, speed, second slip: from, to); the names are inferred.
 extern const float kUnusedSpriteCell = 0.0625f;      // 0x4e2290
 extern const float kUnusedSpriteHalf = 0.5f;         // 0x4e2294
 static const float kFadeFraction = 0.3f; // 0x4e2298
@@ -18,7 +16,7 @@ extern const float kUnusedSlip2High = 35.0f;         // 0x4e22b0
 float g_inverseFadeFraction = 1.0f / kFadeFraction;  // 0x563f5c
 float g_inverseFadeRemainder = 1.0f / (1.0f - kFadeFraction);  // 0x563f58
 
-// Compiler-generated: the dynamic initialiser wrapper and body of each float.
+// Implicit static initializers of the two floats.
 
 // FUNCTION: RALLYTROPHY 0x47c3d0
 // SYMBOL: _$E19
@@ -32,7 +30,6 @@ float g_inverseFadeRemainder = 1.0f / (1.0f - kFadeFraction);  // 0x563f58
 // FUNCTION: RALLYTROPHY 0x47c410
 // SYMBOL: _$E21
 
-// Module end: the STL header statics guard and its atexit registration.
 
 // FUNCTION: RALLYTROPHY 0x47c430
 // SYMBOL: _$E29

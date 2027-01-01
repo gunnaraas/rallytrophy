@@ -42,3 +42,10 @@ b = *frameSrc
     DrawContext* ctx = &s_context;
     ctx->ambient
 ```
+
+## Notes moved from the source (2027-01-01)
+
+### Car::DrawEnvironmentMap (0x459270), the locals fwd, up, m and b
+
+The original's unwind map has states 2 / 3 for fwd / up, constructed after Clear, before m (4) and b (5).
+The three axes are the rows of the matrix, assigned whole.

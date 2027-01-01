@@ -1,8 +1,7 @@
-/* MenuManager (0x43c590-0x43d73f): the top-level menu screen (six root labels), a MenuScreen subclass embedded in the
- * Game object at +0x2df4, size 0xcf8, vtable 0x4e17c8. It embeds five more screens and dispatches to them by the
- * selected index. Map: analysis/range-43c590.md. Include after race.h, rallytrophy.h, menu_screen.h and
- * race_options_menu.h and network_options_menu.h (MenuScreen, MenuLabel, Game, RaceOptionsMenu, NetworkOptionsMenu). SoundMenu is declared
- * in menu_screen.h. */
+// MenuManager: the options menu screen, embedded in the Game object at +0x2df4 (size 0xcf8, vtable 0x4e17c8). It embeds
+// five more screens and dispatches to them by the selected index. Include after race.h, rallytrophy.h, menu_screen.h,
+// race_options_menu.h and network_options_menu.h (MenuScreen, MenuLabel, Game, RaceOptionsMenu, NetworkOptionsMenu).
+// SoundMenu is declared in menu_screen.h.
 #ifndef MENU_MANAGER_H
 #define MENU_MANAGER_H
 

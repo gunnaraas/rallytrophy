@@ -1,4 +1,4 @@
-// WaterAnimator (0x46fa80-0x46fdbb, vtable 0x4e1fac) and the module end. Map: analysis/range-46d830.md section 7.
+// WaterAnimator: animates the water of a stage.
 #include "race.h"
 #include "rallytrophy.h"
 #include "tex_scroller.h"
@@ -39,11 +39,10 @@ WaterAnimator::~WaterAnimator()
     delete[] saved;
 }
 
+// Shows one of the 32 lake pictures and moves two texture layers over the mesh: uv = saved * scale - velocity * time /
+// 65536, with scale.x and velocity1 for the first layer, and scale.y and velocity2 for the second, which is shifted by
+// 0.5.
 // FUNCTION: RALLYTROPHY 0x46fc10
-// Shows one of the 32 lake pictures and moves two texture layers over the mesh: uv = saved * scale - velocity * time / 65536, with
-// scale.x and velocity1 for the first layer, scale.y and velocity2 for the second (which is shifted by 0.5).
-// The picture goes to the material's texture2; the clock stamp is read as an int into a local; the frame index is
-// masked into its own int; `saved[i]` is indexed and v stepped in the for increment.
 // History: analysis/history/water_animator.md
 void WaterAnimator::Update()
 {
@@ -67,7 +66,6 @@ void WaterAnimator::Update()
     }
 }
 
-// Module end: guard-bit initialiser of the STL header statics and its atexit registration.
 
 // FUNCTION: RALLYTROPHY 0x46fdc0
 // SYMBOL: _$E24
@@ -77,15 +75,9 @@ void WaterAnimator::Update()
 
 // FUNCTION: RALLYTROPHY 0x46fdf0
 // SYMBOL: ??GVec2@@QBE?AV0@ABV0@@Z
-// An inline member of include/vec2.h, never expanded (it returns or takes a class with a destructor by value, which VC6 does
-// not inline under /GX): emitted behind the ctype guard of this unit, the first that calls it.
 
 // FUNCTION: RALLYTROPHY 0x46fe20
 // SYMBOL: ??DVec2@@QBE?AV0@M@Z
-// An inline member of include/vec2.h, never expanded (it returns or takes a class with a destructor by value, which VC6 does
-// not inline under /GX): emitted behind the ctype guard of this unit, the first that calls it.
 
 // FUNCTION: RALLYTROPHY 0x46fe50
 // SYMBOL: ??KVec2@@QBE?AV0@M@Z
-// An inline member of include/vec2.h, never expanded (it returns or takes a class with a destructor by value, which VC6 does
-// not inline under /GX): emitted behind the ctype guard of this unit, the first that calls it.

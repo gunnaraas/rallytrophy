@@ -1,7 +1,7 @@
 #ifndef HASH_MAP_H
 #define HASH_MAP_H
 #include <vector>
-// Pooled 256-bucket hash multimap 0x402d70-0x402f30: key = address-like uint, value = int.
+// A pooled hash multimap with 256 buckets. The key is an address-like unsigned int, the value an int.
 struct HashNode {            // 16 bytes
     HashNode* next;          // 0x0 bucket chain (distinct keys)
     HashNode* dup;           // 0x4 chain of equal keys
@@ -23,10 +23,9 @@ struct HashMap {
     void LinkBlock(HashNode* b);         // 0x402ef0
     void Grow();                         // 0x402f30
 };
-// Zeroed 0x1f8-byte table (global at 0x56aeb0, ctor 0x403190, empty out-of-line dtor 0x48e660).
-// The debug overlay of RaceSession::RaceLoop 0x493650: the race loop calls 0x48e660, 0x4031e0 (with the race's text renderer)
-// and 0x48e660 again with `mov ecx, 0x56aeb0`, so both are thiscall members of this object, empty in this build; 0x4031e0
-// follows the constructor in its TU (src/debug_overlay.cpp).
+// A zeroed 0x1f8-byte table, global at 0x56aeb0: the debug overlay of RaceSession::RaceLoop 0x493650. Its calls are
+// empty in this build.
+
 class WrappedGlyphFont;
 struct DebugOverlay {
     int a;

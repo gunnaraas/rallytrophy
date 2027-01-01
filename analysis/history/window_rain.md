@@ -127,3 +127,20 @@ static inline void SetDropVertex(DWORD& color, Vec3& normal, float& u, float& v,
 1.00 calls its log at these places (tools/v100log.py; place and arguments read from its code); 1.01 emits nothing for them:
 
 - 0x476be0: "Cannot find rain_window object", "obj name: %s"
+
+## Notes moved from the source (2027-01-01)
+
+### WindowRain::Init (0x476be0)
+
+Indexed `RainSpot* s = &spots[j]` + `const Vec3& v = md->vertices[j]` and `Vec3* w = &s->world` build the
+induction pair;
+keep the angleA, angleB, right, up store order.
+
+### kRainFadeAt and kRainFadeScale (0x4e205c, 0x4e2060)
+
+Two constants nothing in the image reads: 0.2 and 255 / 0.2, a fade-out of the alpha over the last 0.2 (inferred from the values;
+exhaust_smoke.cpp has the same 0.2). The original's reader was a function the linker dropped; `extern` keeps them without one.
+
+### WindowRain::Update (0x476fa0)
+
+Matched: `d->age = (age = step + d->age)` (parenthesised chain gives fst/fstp) and a separate `left = n` loop counter (eax -> ebx copy).

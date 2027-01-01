@@ -1,5 +1,5 @@
-/* Car sounds (0x4666a0-0x46871f, stub 0x4686f0). Map: analysis/range-4666a0.md section 2.
- * Include after race.h and rallytrophy.h (sound.h comes with rallytrophy.h). */
+// The sounds of a Car: its sound layers, their range fades and its looped sources. Include after race.h and
+// rallytrophy.h (sound.h comes with rallytrophy.h).
 #ifndef CAR_SOUNDS_H
 #define CAR_SOUNDS_H
 #include "drivetrain.h"                // Drivetrain; include after race.h and rallytrophy.h
@@ -16,7 +16,7 @@ struct SoundRange {
 // A sound layer of a Car (0x8c bytes): a sample, its 3D source and the per-layer settings
 // read from Sounds.ini. Car+0x1c2b4 + k*0x8c: engine idle, engine 1-3, exhaust idle, exhaust 1-3.
 struct SoundLayer {
-    // Written out: both stand behind the ctype guard of src/car.cpp, where VC6 puts explicit inline members.
+    // Both must stay written out for the match.
     SoundLayer() {}                    // 0x464a90
     ~SoundLayer() {}                   // 0x464aa0
     Sample* sample;                    // 0x00

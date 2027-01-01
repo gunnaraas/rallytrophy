@@ -23,3 +23,10 @@ static __forceinline void SetControl(float& field, float value)
 
 Push 0x4013c0: Car::SetThrottle, Car::SetHandbrake, Car::SetSteering and Drivetrain::SetClutch instead of SetControl on the members; SetControl is left for shiftProgress, which has no setter in include/car.h
 (plain assignment 11 bytes; with a setter exact).
+
+## Notes moved from the source (2027-01-01)
+
+### RecPool::Push (0x4013c0)
+
+`t = clock - a; t /= b - a;` and the throttle, handbrake and clutch stores through the inline setters of Car and Drivetrain are
+load-bearing.

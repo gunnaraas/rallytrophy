@@ -1,5 +1,4 @@
-// RaceOptionsMenu (0x43f9e0-0x44136f): the race options screen. Map: analysis/range-43d770.md section 2; class in
-// include/race_options_menu.h.
+// RaceOptionsMenu: the race options screen.
 #include <string>
 #include "race.h"
 #include "net_session.h"
@@ -54,14 +53,13 @@ ConfigKey g_raceMenuKeys[26] = {   // 0x4f8f58
     { "PaceNotesArrow2_LowerRight", CONFIG_VECTOR2 },
 };
 
-// The constants of this file in the order the original has them in .rdata (0x4e181c..0x4e183c).
 static const float kFirstRowY = 262.0f;       // 0x4e181c
 static const float kRowStep = 42.0f;          // 0x4e1820
 static const float kTextX = 54.0f;         // 0x4e1824
 static const float kListX = 520.0f;   // 0x4e1828
 static const float kTitleX = 54.0f;   // 0x4e182c
 static const float kTitleY = 142.0f;  // 0x4e1830
-static const float kListWidth = 400.0f;   // value column width (0x4e1834; plain static: the original multiplies const * scale)
+static const float kListWidth = 400.0f;   // value column width [0x4e1834]
 static const float kBackY = 610.0f;        // 0x4e1838
 
 
@@ -85,7 +83,6 @@ RaceOptionsMenu::~RaceOptionsMenu()
     Release();
 }
 
-// Layout constants the original reads from .rdata as separate objects (literal * scale: fld const; fmul var).
 
 // FUNCTION: RALLYTROPHY 0x43fba0
 void RaceOptionsMenu::Setup(Game* game)
@@ -143,11 +140,9 @@ int RaceOptionsMenu::Run(Game* game, NetRace* net_)
     return r;
 }
 
-// Module end: guard-bit initialiser of the STL header statics and its atexit registration.
 
+// Runs the screen. Returns the selected row after Return, or -1 for "Back", Escape or a quit request.
 // FUNCTION: RALLYTROPHY 0x43ffd0
-// Title colour through the inline SetColorObj(Color(...)) setter; the (1, 1) scale object is assigned in both arms of
-// the test.
 // History: analysis/history/race_options_menu.md
 int RaceOptionsMenu::Frame()
 {
@@ -318,9 +313,9 @@ int RaceOptionsMenu::Frame()
     return r;
 }
 
-/* FUNCTION: RALLYTROPHY 0x440890 */
-// Reads the hit rectangles from data/extras/racemenu.ini: the rows, Back, then the two arrows of each row.
+// Reads the hit rectangles from data/extras/racemenu.ini: the rows, "Back", then the two arrows of each row.
 // Layout and frame loop: docs/behaviour/menus.md.
+/* FUNCTION: RALLYTROPHY 0x440890 */
 void RaceOptionsMenu::LoadLayout()
 {
     Config config;
@@ -349,5 +344,4 @@ void RaceOptionsMenu::LoadLayout()
 // FUNCTION: RALLYTROPHY 0x441360
 // SYMBOL: _$E33
 
-// Empty or one-line members the linker folded with an identical function of another class.
-// RaceOptionsMenu::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).
+// RaceOptionsMenu::Draw is defined in the class; its out-of-line copy is at 0x4414c0.

@@ -1,5 +1,5 @@
 #define RT_FILE_CHUNK_HELPERS // File::AtEnd (see rallytrophy.h)
-// Credits screen helpers (0x425d80-0x426690): global state and credit-text parser.
+// The credits screen: its state, its loop and the parser of the credits text.
 #include <string>
 #include <vector>
 #include <math.h>
@@ -21,11 +21,8 @@
 #include "bink_video.h"
 #include "debug_log.h"
 
-// 0x5089b0: vector of credit lines (allocator byte, start, finish, end of storage)
-// RunCredits is exact with g_creditLines.resize(0) when the input is cleared by an inline function (ClearInput, inferred):
-// one inline site after the resize.
-// The definitions without initialiser are in the original's order: with a precompiled header the compiler lays them out
-// from the last to the first. g_creditText has 512 bytes: nothing else uses the second half.
+// The definitions without an initializer must stay in this order for the match.
+// Nothing uses the second half of g_creditText.
 static char g_creditText[512];  // 0x5089d8
 static char g_creditFlags[16];  // 0x5089c8
 static int g_creditTextLength;  // 0x5089c4
@@ -41,7 +38,7 @@ float g_creditScroll;  // 0x508940
 // FUNCTION: RALLYTROPHY 0x425db0
 // SYMBOL: _$E20
 
-// Credit text colours (compiler-generated $E initialiser and atexit registration).
+// Text colors of the credit lines.
 Color g_creditColors[4] = { Color(0xffffffff), Color(0xff00c0ff), Color(0xffff0000), Color(0xfffbb44f) };  // 0x508930
 
 // FUNCTION: RALLYTROPHY 0x425df0
@@ -50,7 +47,6 @@ Color g_creditColors[4] = { Color(0xffffffff), Color(0xff00c0ff), Color(0xffff00
 // FUNCTION: RALLYTROPHY 0x425e20
 // SYMBOL: _$E25
 void LoadCredits();
-// The credits font is a WrappedGlyphFont (ctor 0x4a9520, dtor 0x4a95d0; include/bitmap_ops.h).
 
 static inline void ClearInput()
 {
@@ -59,11 +55,11 @@ static inline void ClearInput()
     g_keyboardInput->ClearKeys();
 }
 
-// The credits screen: runs the lines of credits.txt upwards over a video, 1.5 lines per second and endlessly, until a click, Esc, Enter or Space.
+// Shows the credits screen: the lines of credits.txt scroll up over a video at 1.5 lines per second, endlessly, until
+// a left click, Esc, Enter or Space.
+// The ring index of g_visibleCredits (25 lines) must go into a local before g_creditLines[g_nextCredit++] is stored.
+// The font string at 0x4f6940 is a guess.
 // FUNCTION: RALLYTROPHY 0x425e50
-// g_visibleCredits is a ring of 25 lines. Compute the ring index into a local first (`int idx = (slot + 1) % 25;`), then store
-// g_creditLines[g_nextCredit++].
-// The font string at 0x4f6940 is a guess (not read from rdata).
 // History: analysis/history/credits.md
 void Game::RunCredits()
 {
@@ -139,11 +135,9 @@ void Game::RunCredits()
 }
 void AddCreditLine();
 
+// Reads data/language/credits.txt byte by byte: '\n' ends a line, '\\' makes the next byte a color digit (collected in
+// g_creditFlags), '\r' is skipped, and anything else is line text. It is not a member of Game.
 // FUNCTION: RALLYTROPHY 0x4262b0
-// Reads data/language/credits.txt byte by byte: '\n' flushes the line, '\\' makes the next byte a colour digit
-// (collected in g_creditFlags), '\r' is skipped, anything else is line text.
-// A free function without an argument: it never reads ecx, and it calls AddCreditLine without loading ecx, so neither is
-// a member of Game.
 void LoadCredits()
 {
     g_creditLines.resize(0);
@@ -177,7 +171,7 @@ void LoadCredits()
     file.Close();
 }
 
-// Appends the line read so far to g_creditLines; the last colour digit (0..3) gives its colour.
+// Appends the line read so far to g_creditLines. The last color digit (0 to 3) gives its color.
 // FUNCTION: RALLYTROPHY 0x4263f0
 void AddCreditLine()
 {
@@ -205,5 +199,4 @@ void AddCreditLine()
 }
 
 
-// Float to int with the x87 default rounding (inline assembler, as in the original).
 #include "float_to_int.h"

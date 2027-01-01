@@ -1,4 +1,4 @@
-// Car replay and network state glue (0x4654f0-0x465e5f, stub 0x465e60). Map: analysis/range-4649f0.md section 2.
+// Car: replay recording, and the state and damage packets of replays and network races.
 #include "car.h"
 #include "race.h"
 #include "rallytrophy.h"
@@ -8,7 +8,6 @@
 #include "float_to_int.h"
 #include "x87_xform.h"
 
-// The two scales are constants of this file, not shared literals (their own places in .rdata).
 static const float kByteUnit = 1.0f / 255.0f;   // 0x4e1e8c
 static const float kSteerUnit = 1.0f / 127.0f;  // 0x4e1e90
 
@@ -56,9 +55,9 @@ inline int ClampShort(float f)
     return i;
 }
 
+// Fills a network or replay sample with the controls, the gear, the motion of the body and the wheels. steerRate is the
+// mean of the four newest steering values minus the mean of the four oldest.
 // FUNCTION: RALLYTROPHY 0x465570
-// Fills a network or replay sample with the controls, the gear, the motion of the body and the wheels. steerRate is the mean of the four newest
-// steering values minus the mean of the four oldest.
 void Car::GetState(CarStatePacket* packet)
 {
     CarStateData* state = (CarStateData*)packet;
@@ -86,7 +85,6 @@ void Car::GetState(CarStatePacket* packet)
     state->gear = g;
     state->rpm = FloatToInt(drivetrain.engineSpeed);
     CarBody* b = body;
-    // The packet holds a quaternion and three vectors.
     state->rotation.x = b->orientation.x;
     state->rotation.y = b->orientation.y;
     state->rotation.z = b->orientation.z;
@@ -110,13 +108,9 @@ inline float ByteToUnitF(int b)
     return (float)b * kByteUnit;
 }
 
+// Puts the car into the state of a sample made by GetState (`packet` is a CarStateData), then finds the ground under
+// each wheel.
 // FUNCTION: RALLYTROPHY 0x4658a0
-// Puts the car into the state of a sample made by GetState (`packet` is a CarStateData), then finds the ground under each wheel.
-// The wheel position is copied by the Vec3 copy constructor, then
-// `local.y -= ...`;
-// the control stores stay in source order through the setters of the drivetrain, rpm/gear read into locals rpm first;
-// the 13 body dwords are in plain packet order (rotation words through local `b`, position/velocities through
-// body).
 // History: analysis/history/car_state.md
 void Car::SetState(PlayerSample* packet)
 {
@@ -171,8 +165,8 @@ void Car::SetState(PlayerSample* packet)
 static unsigned char ClampScale(float v, float scale, int lo, int hi);
 static float ByteToUnit(int b);
 
-// FUNCTION: RALLYTROPHY 0x465c40
 // Fills a wear packet (CarWearData) with all damage values, as bytes.
+// FUNCTION: RALLYTROPHY 0x465c40
 void Car::GetWear(CarWearPacket* packet)
 {
     CarWearData* state = (CarWearData*)packet;
@@ -199,8 +193,8 @@ static unsigned char ClampScale(float v, float scale, int lo, int hi)
     return i;
 }
 
-// FUNCTION: RALLYTROPHY 0x465d80
 // Takes over the damage values of a wear packet made by GetWear (`setup` is a CarWearData).
+// FUNCTION: RALLYTROPHY 0x465d80
 void Car::SetWear(CarSetup* setup)
 {
     CarWearData* state = (CarWearData*)setup;
@@ -215,14 +209,13 @@ void Car::SetWear(CarSetup* setup)
     damageGearbox = ByteToUnit(state->damage[3]);
 }
 
-// FUNCTION: RALLYTROPHY 0x465e40
 // Scales a byte to 0..1.
+// FUNCTION: RALLYTROPHY 0x465e40
 static float ByteToUnit(int b)
 {
     return (float)(b & 0xff) * 0.003921569f;
 }
 
-// Module end: guard-bit initialiser of the STL header statics and its atexit registration.
 
 // FUNCTION: RALLYTROPHY 0x465e60
 // SYMBOL: _$E23

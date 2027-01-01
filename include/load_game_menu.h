@@ -1,8 +1,6 @@
-/* LoadGameMenu (0x42e930-0x4303df): the second eight-slot list screen (twin of SlotMenu, include/slot_menu.h)
- * embedded in the Game object at +0x24fc (0x4e8 bytes, vtable 0x4e1688). Map: analysis/range-4266c0.md module 5.
- * Members from the ctor (labels: the only unwind state of FuncInfo 0x4e7670) and the record reads of 0x42ec70 /
- * 0x42f5c0 (kind at +0x1a8, remaining at +0x1cc). Include after race.h, rallytrophy.h, menu_screen.h (MenuScreen,
- * MenuLabel, UIRect, Game) and slot_menu.h (SlotRecord). */
+// LoadGameMenu: the list of eight save slots for loading, a twin of SlotMenu (include/slot_menu.h), embedded in the
+// Game object at +0x24fc (0x4e8 bytes, vtable 0x4e1688). Include after race.h, rallytrophy.h, menu_screen.h
+// (MenuScreen, MenuLabel, UIRect, Game) and slot_menu.h (SlotRecord).
 #ifndef LOAD_GAME_MENU_H
 #define LOAD_GAME_MENU_H
 
@@ -13,7 +11,7 @@ public:
     virtual ~LoadGameMenu();         // 0x42e9c0 (deleting form 0x42e9a0)
     virtual void Setup(Game* game); // 0x42ea30
     virtual void Release();            // 0x43ff80 (folded with the other screens' copies)
-    virtual void Draw(int skipPresent); // 0x4301b0: Draw
+    virtual void Draw(int skipPresent); // 0x4301b0
     int Run(Game* game);           // 0x42ec40
     int Frame();                       // 0x42ec70: blocking screen loop
     void BuildRects();                 // 0x42f360

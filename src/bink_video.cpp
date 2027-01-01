@@ -1,12 +1,9 @@
-// Bink video: BinkVideo's constructor, destructor, Render, Update and FillVideoTextures (0x4097a0..0x40a560), one original
-// TU ended by the ctype<wchar_t>::id initialiser pair 0x40a600. The ConfigEntry constructor 0x409670 before it is a
-// COMDAT of config.cpp.
+// BinkVideo: plays a Bink video into textures and draws it over the screen.
 #include <string>
 #include "rallytrophy.h"
 #include "race.h"
 #include <vector>
 #include "bink_video.h"
-// BinkVideo constructor (0x4097a0): opens the video, picks a texture split for 320x240 / 512x384 and builds the surface.
 #include <stdexcept>
 #include "debug_log.h"
 
@@ -23,12 +20,10 @@ __declspec(dllimport) int __stdcall BinkDoFrame(void*);
 __declspec(dllimport) int __stdcall BinkNextFrame(void*);
 __declspec(dllimport) int __stdcall BinkCopyToBuffer(void*, void*, int, int, int, int, int);
 }
-// 0x409690..0x409720 are the destructors of ConfigEntry and ConfigValue<std::string>, emitted by config.cpp (their
-// markers are there).
-// The 1.00 build has one case per format in the last switch and logs its name there ("rgb 555", "rgb 565", "rgb 888", "xrgb 8888", "argb 1555",
-// "argb 4444", "argb 8888" for 1 to 7). With these seven statements 1454 bytes differ: the inline budget grows and _Eos of the first exception text
-// is expanded. One more inline call after it (any accessor) would make both true; none is known.
+// Opens the video and creates the textures and the surface for a 320x240 or 512x384 video; throws for other sizes and
+// when the file does not open. With `flags` 0 the video is silent, else it plays at the menu music volume.
 // FUNCTION: RALLYTROPHY 0x4097a0
+// History: analysis/history/bink_video.md
 BinkVideo::BinkVideo(const char* name, RenderDevice* device, int flags)
 {
     buffer = 0;
@@ -86,6 +81,7 @@ BinkVideo::BinkVideo(const char* name, RenderDevice* device, int flags)
     Texture* bt = new Texture("bink");
     surface = bt;
     surface = dev->MakeSurface(bt, format, videoWidth, summary.height, 5);
+    // Formats 1 to 7 are rgb 555, rgb 565, rgb 888, xrgb 8888, argb 1555, argb 4444 and argb 8888.
     switch (format) {
     case 1: case 5: copyFlags = 9; break;
     case 2: copyFlags = 10; break;
@@ -137,9 +133,10 @@ BinkVideo::~BinkVideo()
 
 
 
+// Draws the current frame over the whole screen: 320x240 from two textures (256 + 64 wide), 512x384 from four (256x256
+// above, 256x128 below).
+// `w * 0.5f` and `h * 0.6666667f` must stay written out at each use for the match.
 // FUNCTION: RALLYTROPHY 0x40a0f0
-// Draws the current frame over the whole screen: 320x240 from two textures (256 + 64 wide), 512x384 from four (256x256 above, 256x128 below).
-// Keep w*0.5f / h*0.6666667f as repeated CSE temps.
 // History: analysis/history/bink_video.md
 void BinkVideo::Render(RenderDevice* device)
 {
@@ -199,10 +196,9 @@ void BinkVideo::Render(RenderDevice* device)
     }
 }
 
+// Advances the video. Returns -1 on the last frame, 1 when another new frame was copied to the surface, and 0 when no
+// frame is due or the copy failed. The textures of a 320x240 video are never filled (EmptyStub).
 // FUNCTION: RALLYTROPHY 0x40a4a0
-// Advances the video: returns 1 when a new frame was copied to the surface, -1 on the last frame, 0 when not ready or not copied.
-// A 320x240 video is decoded, but its textures are never filled (EmptyStub).
-// The API behind each Bink call comes from analysis/api_callsites.csv (SecuROM sends them all through one slot).
 int BinkVideo::Update()
 {
     BinkHandle* bink = this->bink;
@@ -251,5 +247,4 @@ void BinkVideo::FillVideoTextures()
     first->contentsValid = 1;
 }
 
-// Empty or one-line members the linker folded with an identical function of another class.
 void BinkVideo::EmptyStub() {}

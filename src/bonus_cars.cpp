@@ -1,4 +1,4 @@
-// Bonus-unlock helpers (0x452380-0x45252f): mark cars unlocked in the global masks at the end of a race.
+// Unlocking of cars and expert levels at the end of a race.
 #include "race.h"
 #include "rallytrophy.h"
 #include "bonus_cars.h"
@@ -17,9 +17,9 @@
 #include "game.h"
 #include "game_options.h"
 
+// Unlocks the player's car for place 1 (novice), 1-2 (intermediate) or 1-3 (expert), and arcade expert on intermediate,
+// whatever the place. Returns bit 0 = the car is new, bit 1 = expert is new.
 // FUNCTION: RALLYTROPHY 0x452380
-// Unlocks the player's car for place 1 (novice), 1-2 (intermediate) or 1-3 (expert), and arcade expert on intermediate, whatever the
-// place. Returns bit 0 = the car is new, bit 1 = expert is new.
 int Game::UnlockArcadeCars(int position, Player* p)
 {
     int r = 0;
@@ -47,8 +47,8 @@ int Game::UnlockArcadeCars(int position, Player* p)
     return r;
 }
 
-// FUNCTION: RALLYTROPHY 0x452410
 // Sets the unlock bit of a car model, 1 if it was not set before. Models 2n - 1 and 2n share bit 2n - 1.
+// FUNCTION: RALLYTROPHY 0x452410
 int MarkCarUnlocked(int model)
 {
     int r = 0;
@@ -67,8 +67,8 @@ int MarkCarUnlocked(int model)
     return r;
 }
 
-// FUNCTION: RALLYTROPHY 0x452470
 // The same with places 1, 1-3 and 1-6, and the career's expert level, which also needs p->place <= 6 on intermediate.
+// FUNCTION: RALLYTROPHY 0x452470
 int Game::UnlockChampionshipCars(int position, Player* p)
 {
     int r = 0;
@@ -96,7 +96,6 @@ int Game::UnlockChampionshipCars(int position, Player* p)
     return r;
 }
 
-// Module end: guard-bit initialiser of the STL header statics and its atexit registration.
 
 // FUNCTION: RALLYTROPHY 0x452500
 // SYMBOL: _$E23

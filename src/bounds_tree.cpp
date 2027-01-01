@@ -5,7 +5,7 @@
 #include "race.h"
 #include "bounds_tree.h"
 #include "col_model.h"
-// Collision triangle tree (BoundsNode, 0x4182e0..0x418430, and BoundsTree, 0x418570..0x4186e0).
+// The tree of collision triangles: BoundsNode and BoundsTree.
 int g_minSplitTriangles = 5;  // 0x4f6048: a node with fewer triangles is not split
 
 
@@ -19,7 +19,7 @@ BoundsNode::BoundsNode()
 }
 
 // FUNCTION: RALLYTROPHY 0x418300
-// The unwind states 0/1 of the child deletes are the min / max members.
+// History: analysis/history/bounds_tree.md
 BoundsNode::~BoundsNode()
 {
     if (left)
@@ -28,9 +28,10 @@ BoundsNode::~BoundsNode()
         delete right;
 }
 
-// Moves the triangles whose selected vertex lies above the box midpoint on `axis` to the front and returns their number.
+// Moves the triangles whose selected vertex lies above the box midpoint on `axis` to the front and returns their
+// number.
 // FUNCTION: RALLYTROPHY 0x418370
-// No hand-walked pointers: one `short* idxs = indices;` and a plain swap of idxs[j] with idxs[n].
+// History: analysis/history/bounds_tree.md
 // History: analysis/history/stage_animals.md
 int BoundsNode::PartitionAxis(int axis, const ColModel* mesh)
 {
@@ -57,10 +58,10 @@ int BoundsNode::PartitionAxis(int axis, const ColModel* mesh)
 }
 
 
+// Splits the node along its longest axis, or along the next one if that leaves fewer than two triangles on a side.
+// Returns false if no axis works or the node is too small.
 // FUNCTION: RALLYTROPHY 0x418430
-// Splits the node along its longest axis, or along the next one if that leaves fewer than two triangles on a side; false if none works.
-// Early `return false` first, `while (1)` with plain ++/compares, Vec3 ext declared then assigned (`ext = max; ext -= min;`),
-// and `axis = 1` before `ext.x = ext.y`.
+// History: analysis/history/bounds_tree.md
 // History: analysis/history/stage_animals.md
 bool BoundsNode::Split(const ColModel* mesh)
 {
@@ -144,8 +145,9 @@ void BoundsNode::FitBox(const ColModel* m)
     }
 }
 
-// The original wrote a constructor and a destructor (their users are new and delete expressions, 0x41b730 and 0x41b190).
+// The empty constructor and the destructor must stay for the match.
 // FUNCTION: RALLYTROPHY 0x4186b0
+// History: analysis/history/bounds_tree.md
 BoundsTree::BoundsTree()
 {
 }

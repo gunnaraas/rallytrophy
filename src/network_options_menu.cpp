@@ -1,4 +1,4 @@
-// NetworkOptionsMenu (0x439170-0x43a38f): the multiplayer options, embedded in MenuManager at +0xa48.
+// NetworkOptionsMenu: the multiplayer options, embedded in MenuManager at +0xa48.
 #include <string>
 #include "race.h"
 #include "net_session.h"
@@ -22,12 +22,11 @@
 #include "game.h"
 
 
-// The constants of this file, in the order of the original's .rdata (0x4e1704..0x4e1724).
 static const float kFirstRowY = 262.0f;  // 0x4e1704
 static const float kRowStep = 42.0f;  // 0x4e1708
 static const float kTextX = 54.0f;  // 0x4e170c
 static const float kListX = 520.0f;    // 0x4e1710
-static const float kTitleX = 54.0f;    // 0x4e1714 (.rdata in the original: a read-only constant, still loaded first: fld const; fmul scale)
+static const float kTitleX = 54.0f;    // 0x4e1714
 static const float kTitleY = 142.0f;   // 0x4e1718
 static const float kListWidth = 400.0f;     // 0x4e171c
 static const float kBackY = 610.0f;  // 0x4e1720
@@ -38,7 +37,6 @@ static const float kBackY = 610.0f;  // 0x4e1720
 
 #include "hud_pair.h"
 #include "mouse_cursor.h"
-// The 10.0f margin is the pooled literal 0x4e1330 in the original: written as the literal.
 
 // FUNCTION: RALLYTROPHY 0x439170
 NetworkOptionsMenu::NetworkOptionsMenu()
@@ -56,9 +54,10 @@ NetworkOptionsMenu::~NetworkOptionsMenu()
 }
 
 
-/* FUNCTION: RALLYTROPHY 0x439310 */
-// The rows: damage, ghost mode, available cars, kick-out time, "Back". The first four string assigns remain calls.
+// The rows are damage, ghost mode, available cars, kick-out time and "Back".
 // Layout and frame loop: docs/behaviour/menus.md.
+/* FUNCTION: RALLYTROPHY 0x439310 */
+// History: analysis/history/network_options_menu.md
 void NetworkOptionsMenu::Setup(Game* game)
 {
     if (m_state) return;
@@ -109,10 +108,9 @@ int NetworkOptionsMenu::Run(Game* game, NetRace* session)
     return -1;
 }
 
+// The menu loop. Returns the selected row after Return, or -1 for "Back", Escape or a quit request. Run calls it again
+// until it returns -1.
 // FUNCTION: RALLYTROPHY 0x4398e0
-// The menu loop: returns the selected row after Return, or -1 for "Back", Escape or a quit request (Run calls it again until -1).
-// Title colour through the inline SetColorObj(Color(...)); the item (1, 1) scale object is assigned in both arms of the
-// selected test (reference-count slot rule, see NOTES).
 // History: analysis/history/network_options_menu.md
 int NetworkOptionsMenu::Frame()
 {
@@ -277,10 +275,10 @@ int NetworkOptionsMenu::Frame()
     return r;
 }
 
-/* FUNCTION: RALLYTROPHY 0x43a080 */
-// Hit rectangles: 0..3 the rows, 4 "Back", 5 the left arrows, 6 the right arrows. The bottom of "Back" is kRowStep * 607 as in the
-// original (surely meant as a sum), so the area reaches the bottom of the screen.
+// Hit rectangles: 0..3 are the rows, 4 is "Back", 5 the left arrows and 6 the right arrows. As in the original, the
+// bottom of "Back" is kRowStep * 607 (probably meant as a sum), so the area reaches the bottom of the screen.
 // Areas of the menus: docs/behaviour/menus.md.
+/* FUNCTION: RALLYTROPHY 0x43a080 */
 void NetworkOptionsMenu::BuildRects()
 {
     Vec2 top, bottom;
@@ -320,7 +318,6 @@ void NetworkOptionsMenu::BuildRects()
 // FUNCTION: RALLYTROPHY 0x43a380
 // SYMBOL: _$E33
 
-// Empty or one-line members the linker folded with an identical function of another class.
 
 // The linker folded this copy with RaceOptionsMenu::Release 0x43ff80.
 void NetworkOptionsMenu::Release()

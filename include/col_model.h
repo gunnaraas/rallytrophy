@@ -1,4 +1,4 @@
-// Collision model (0x419f30 ctor family) and its helpers 0x41b190-0x41b990.
+// ColModel, the collision model of a mesh, and ColHolder, which owns one.
 #ifndef COL_MODEL_H
 #define COL_MODEL_H
 #include <math.h>
@@ -6,8 +6,6 @@
 #include "model_object.h"
 #include "tri_collector.h"
 
-// The element types are TVert and Tri (include/tri_collector.h): their implicit constructor and destructor are the ones the array
-// new / delete of the original call (0x490ad0, 0x402c90).
 
 struct MeshModel;                 // include/mesh_model.h
 struct ColModel {
@@ -18,10 +16,7 @@ struct ColModel {
     TVert* verts;                // 0x10 local
     TVert* wverts;               // 0x14 world
     Tri* tris;                   // 0x18
-    // The centres are Vec3: both constructors allocate them with the eh vector constructor iterator (element size 0xc, ctor 0x490ad0 /
-    // dtor 0x402c90, the folded empty Vec3() / ~Vec3()), ~ColModel 0x41b190 / FreeVerts 0x41b530 free them the same way, the box
-    // constructor 0x41a890 copies a centre with Vec3's user operator= (x and y loaded ahead) and Transform 0x41b270 reads each as a
-    // 3-float point.
+    // `centers` must stay an array of Vec3 for the match.
     Vec3* centers;               // 0x1c local tri centres
     BoundsTree* root;            // 0x20
     int valid;
@@ -34,9 +29,10 @@ struct ColModel {
     void ComputeSel();           // 0x41b590
     void BuildTree(int minTris); // 0x41b730
 };
-// Owns a collision model. 0x04 is a member with an empty destructor (EH state 0 of the constructors and of the destructor 0x41b990):
-// the constructors copy the collision mesh's bounds (MeshModel::bounds, the first 0x30 bytes of the mesh node) into it.
-// StageSign::Step 0x40a850 and Car::CollectNearbyGeometry / CollideWithCar read its corners min / max as the body's local box.
+// Owns a collision model. The constructors copy the bounds of the collision mesh (MeshModel::bounds, the first 0x30
+// bytes of the mesh node) into `box`. StageSign::Step 0x40a850 and Car::CollectNearbyGeometry / CollideWithCar read its
+// corners min and max as the body's local box.
+
 struct ColHolder {      // 0x34 bytes
     ColModel* model;
     SceneBounds box;             // 0x04: the collision mesh's bounds (min / max = local box corners)

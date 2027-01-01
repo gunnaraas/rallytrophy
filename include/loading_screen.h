@@ -1,5 +1,5 @@
-// Full-screen image drawn as a grid of textured tiles (the loading screen), code 0x4a8ae0-0x4a9520.
-// Define LOADING_SCREEN_FULL_LAYOUT before including rallytrophy.h to get this layout.
+// LoadingScreen, a full-screen picture drawn as a grid of textured tiles (code 0x4a8ae0-0x4a9520). Define
+// LOADING_SCREEN_FULL_LAYOUT before including rallytrophy.h to get this layout.
 #ifndef LOADING_SCREEN_H
 #define LOADING_SCREEN_H
 
@@ -7,11 +7,10 @@
 #include "race.h"
 #include "bitmap_ops.h"
 
-// Argument of RenderDevice::DrawSpriteQuad (0x28 bytes): a textured rectangle. Its destructor (0x4a94c0)
-// is the EH cleanup of the two vertex arrays.
+// Argument of RenderDevice::DrawSpriteQuad (0x28 bytes): a textured rectangle. Its destructor is at 0x4a94c0.
 class SpriteQuad {
 public:
-    // Written out: 0x4a94c0 stands behind the ctype guard of src/loading_screen.cpp, where VC6 puts explicit inline members.
+    // Both must stay written out for the match.
     SpriteQuad() {}
     ~SpriteQuad() {}                   // 0x4a94c0
     Vec2 position[2];                  // 0x00: top-left, bottom-right
@@ -35,7 +34,7 @@ public:
     Vec2* tileStart;                   // 0x20: top-left of each tile, as a fraction of the screen
     Vec2* tileEnd;                     // 0x24: bottom-right
     Vec2* tileUvEnd;                   // 0x28: used part of each tile texture
-    SpriteColor tint;                  // 0x2c (empty ctor/dtor: the second EH unwind state)
+    SpriteColor tint;                  // 0x2c
     float alpha;                       // 0x3c
     int shrinkToDevice;                // 0x40
     int alphaTextures;                 // 0x44

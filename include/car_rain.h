@@ -1,10 +1,9 @@
-/* CarRain (0x46d830-0x46e84f): rain drops running over the car body, owned by the Car at
- * +0x2008 (0x300 bytes, vtable 0x4e1f3c). Map: analysis/range-46d830.md section 3.
- * Include after rallytrophy.h, race.h, car_particles.h, tex_scroller.h and window_rain.h. */
+// CarRain: rain drops running over the car body, owned by the Car at +0x2008 (0x300 bytes, vtable 0x4e1f3c). Include
+// after rallytrophy.h, race.h, car_particles.h, tex_scroller.h and window_rain.h.
 #ifndef CAR_RAIN_H
 #define CAR_RAIN_H
 
-// One drop (0x18 bytes, new[] with the empty ctor/dtor folded to 0x490ad0/0x402c90).
+// One drop (0x18 bytes).
 struct CarDrop {
     CarDrop() {}
     ~CarDrop() {}
@@ -22,8 +21,8 @@ public:
     void SetBounds(SceneNode* body, SceneNode* trunk, SceneNode* hood); // 0x46e1a0
     void Update(float dt);             // 0x46e2d0
     virtual void Render(RenderDevice* device, Camera* camera); // 0x46e430
-    virtual void Draw(RenderDevice* device, Camera* camera, class DrawQueue* queue) { Render(device, camera); } // slot 6 (0x477080, folded)
-    void Respawn(CarDrop* drop);       // inlined into Init and Update
+    virtual void Draw(RenderDevice* device, Camera* camera, class DrawQueue* queue) { Render(device, camera); } // 0x477080
+    void Respawn(CarDrop* drop);
 
     Sprite* texture;                   // 0x124: set by Car::AttachStage (base setter 0x4b2b30)
     MeshChunk* mesh;                 // 0x128: 4 vertices and 6 indices per drop
@@ -36,8 +35,7 @@ public:
     int hoodCount;                     // 0x144
     int trunkCount;                    // 0x148
     int totalCount;                    // 0x14c
-    // Nine members with empty ctors/dtors: the nine unwind states of the ctor and dtor (separate
-    // members, not arrays, which would use the vector iterators).
+    // These nine must stay separate members, not arrays, for the match.
     SceneTransform liveBody;           // 0x150: matrices of this frame
     SceneTransform liveHood;           // 0x190
     SceneTransform liveTrunk;          // 0x1d0

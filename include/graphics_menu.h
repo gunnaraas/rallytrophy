@@ -1,8 +1,5 @@
-/* GraphicsMenu (0x4295c0-0x42c2af): the graphics/detail options screen embedded in the menu manager at +0x2a8,
- * size 0x4a8, vtable 0x4e15b4 {0x429740, Setup 0x4298c0, Release 0x43ff80, Slot3 0x4414c0}. Map:
- * analysis/range-4266c0.md module 3. Include after race.h, rallytrophy.h and menu_screen.h (MenuScreen,
- * MenuLabel, Game). Member layout from the constructor/destructor and their unwind tables (FuncInfo 0x4e7090,
- * 0x4e70f8: state 1 = title, states 2-9 = the eight label arrays). */
+// GraphicsMenu: the graphics options screen, embedded in the menu manager at +0x2a8 (0x4a8 bytes, vtable 0x4e15b4).
+// Include after race.h, rallytrophy.h and menu_screen.h (MenuScreen, MenuLabel, Game).
 #ifndef GRAPHICS_MENU_H
 #define GRAPHICS_MENU_H
 
@@ -14,7 +11,7 @@ public:
     virtual void Setup(Game* game); // 0x4298c0
     virtual void Release();            // 0x43ff80 (folded with the other screens' copies)
     virtual void Draw(int unused) {}    // 0x4414c0 (empty, folded)
-    void ApplyDetailSettings(int arg);        // 0x42a210: apply the detail settings (reached through MenuManager 0x43cb50)
+    void ApplyDetailSettings(int arg);        // 0x42a210: reached through MenuManager 0x43cb50
     int Run(Game* game, NetRace* net); // 0x42a2c0
     int Frame();                       // 0x42a330
     void LoadLayout();                 // 0x42aee0
@@ -34,7 +31,8 @@ public:
     MenuLabel effectDetailTexts[3];    // 0x3c8: texts 2, 4, 6
     MenuLabel reflectionTexts[3];      // 0x434: texts 2, 0x58, 0x5a
     NetRace* net;                      // 0x4a0: network session (set by Run)
-    int maxReflections;                // 0x4a4: 2 if g_renderOptions.cubeReflections, else 1 if standardReflections, else 0 (set by Run)
+    int maxReflections;                // 0x4a4: 2 if g_renderOptions.cubeReflections, else 1 if standardReflections,
+                                       // else 0 (set by Run)
 };
 
 #endif

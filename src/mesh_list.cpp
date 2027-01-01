@@ -1,6 +1,4 @@
-// MeshList (0x4a65c0..0x4a6840, ~MeshNode 0x4a66a0).
-// One TU per ctype<wchar_t>::id pair segment of 0x4a65b1..0x4aac40;
-// this TU ends with the pair at 0x4a6860 (tools/tu/boundary_map.py). History: analysis/history/model_triangle_cache.md
+// MeshList: a list of meshes, sorted by radius.
 #define LOADING_SCREEN_FULL_LAYOUT
 #define SPRITE_EH_LAYOUT
 #include <math.h>
@@ -17,11 +15,12 @@ typedef char TextureSizeCheck[sizeof(Texture) == 0x68 ? 1 : -1];
 
 // FUNCTION: RALLYTROPHY 0x4a66a0
 // SYMBOL: ??1MeshNode@@QAE@XZ
-// Compiler-generated MeshNode destructor (jumps to ~MeshModel); Copy's delete[] passes it to the vector dtor helper.
+// Implicit destructor of MeshNode.
 
-// Empty or one-line members the linker folded with an identical function of another class.
+// The constructor must stay in front of Copy for the match. The linker folded it with 0x40c6f0.
 MeshList::MeshList() : head(0) {}
 
+// Replaces the meshes of this list with copies of those of `source`. Returns this.
 // FUNCTION: RALLYTROPHY 0x4a65c0
 MeshList* MeshList::Copy(const MeshList* source)
 {
@@ -83,8 +82,8 @@ void MeshList::Insert(const MeshModel* mesh, float radius)
     node->next = following;
 }
 
-// The last node whose radius is below the given one, or the first node; 0 for an empty list. The radii are compared as the
-// bit patterns of the floats, which order like the values as long as they are not negative.
+// The last node whose radius is below the given one, or the first node; 0 for an empty list. The radii are compared as
+// the bit patterns of the floats, which order like the values as long as they are not negative.
 // FUNCTION: RALLYTROPHY 0x4a6790
 MeshNode* MeshList::FindByRadius(float radius)
 {
@@ -98,8 +97,8 @@ MeshNode* MeshList::FindByRadius(float radius)
     return found;
 }
 
-// FUNCTION: RALLYTROPHY 0x4a67d0
 // As FindByRadius, with the squared radius.
+// FUNCTION: RALLYTROPHY 0x4a67d0
 MeshNode* MeshList::FindByRadiusSquared(float radiusSquared)
 {
     MeshNode* found = head;
@@ -124,8 +123,7 @@ MeshNode* MeshList::At(int index)
     }
     return i == index ? node : 0;
 }
-// MeshList::Copy needs a function in front of it (the first one of a unit compiles with a cloned epilogue); that is the
-// constructor, which the linker folded with 0x40c6f0, not Count.
+
 
 // FUNCTION: RALLYTROPHY 0x4a6840
 int MeshList::Count()

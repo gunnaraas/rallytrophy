@@ -1,5 +1,4 @@
-// Replay race mode ReplayRace (0x48f130-0x48f66f, vtable 0x4e2690). Types are in
-// include/race.h; see analysis/racemode-base.md for the base class.
+// ReplayRace: the race mode that plays a replay back. Types are in include/race.h.
 #include "car.h"
 #include "stage.h"
 #include "race.h"
@@ -8,9 +7,6 @@
 #include "rallytrophy.h"
 #include <stdlib.h>
 #include <string.h>
-
-// ---------------------------------------------------------------------------
-// ReplayRace
 
 // FUNCTION: RALLYTROPHY 0x48f130
 ReplayRace::ReplayRace()
@@ -27,8 +23,8 @@ ReplayRace::~ReplayRace()
     delete m_data;
 }
 
-// FUNCTION: RALLYTROPHY 0x48f1b0
 // Puts every car on its start slot, holds the clock at -3000 ms and loads the stage state of the replay.
+// FUNCTION: RALLYTROPHY 0x48f1b0
 void ReplayRace::PlaceAtStart(int)  // 0x10
 {
     m_splitsShown = 0;
@@ -72,8 +68,8 @@ void ReplayRace::Reset(int)
     m_stage->SetReplayMode(2);
 }
 
-// FUNCTION: RALLYTROPHY 0x48f2e0
 // One simulation step of dt ms (the replay drives the cars): the physics runs in steps of at most 4 ms.
+// FUNCTION: RALLYTROPHY 0x48f2e0
 void ReplayRace::Update(int dt)
 {
     ClearGhostedPlayers();
@@ -135,9 +131,9 @@ void ReplayRace::Update(int dt)
     }
 }
 
+// Ends the ghost state of the players that have been ghosts for 5 s, have not hit a car or a sign and whose car does
+// not overlap the car of any player that is not a ghost.
 // FUNCTION: RALLYTROPHY 0x48f500
-// Players that have been ghosts long enough, and whose car is not in contact with any other non-ghost car, stop being
-// ghosts (Player::SetGhosted(0, 0)).
 // History: analysis/history/replay_race.md
 void RaceMode::ClearGhostedPlayers()
 {
@@ -169,8 +165,8 @@ int ReplayRace::RespawnPlayer(Player* player)  // 0x34
     return 0;
 }
 
-// FUNCTION: RALLYTROPHY 0x48f600
 // Reads the replay buffer: its size, then its contents.
+// FUNCTION: RALLYTROPHY 0x48f600
 void ReplayRace::Load(File* file)
 {
     int size;
@@ -179,8 +175,6 @@ void ReplayRace::Load(File* file)
     file->Read(m_data, size);
 }
 
-// Module end: the guard-bit initialiser of the STL header statics and its
-// atexit registration, which VC6 emits for every file including <string>/<vector>.
 
 // FUNCTION: RALLYTROPHY 0x48f640
 // SYMBOL: _$E24

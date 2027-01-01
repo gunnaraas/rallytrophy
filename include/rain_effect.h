@@ -1,15 +1,14 @@
-/* Rain weather effect (0x472c90-0x47419f, vtable 0x4e1ff8, 0x7c bytes), owned by the Stage
- * (Stage::InitEnvironment creates it for weather 1). Map: analysis/range-46fdf0.md section 3.
- * Include after rallytrophy.h, race.h, car_particles.h and snow_fall.h. */
+// RainEffect: the rain of a stage (0x7c bytes, vtable 0x4e1ff8). The Stage owns it; Stage::InitEnvironment creates it
+// for weather 1. Include after rallytrophy.h, race.h, car_particles.h and snow_fall.h.
 #ifndef RAIN_EFFECT_H
 #define RAIN_EFFECT_H
 
 #include <vector>
 #include "tri_collector.h"
 
-// One rain splash on the ground (0x34 bytes; ctor 0x490ad0 is empty).
+// One rain splash on the ground (0x34 bytes).
 struct RainSplash {
-    RainSplash() {}                    // empty ctor/dtor: the array goes through the EH vector iterators
+    RainSplash() {}                    // The empty constructor and destructor must stay for the match.
     ~RainSplash() {}
     int delay;                         // 0x00: ms until the next respawn; the low byte doubles as the alpha
     Vec3 pos;                          // 0x04

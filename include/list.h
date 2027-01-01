@@ -1,8 +1,7 @@
 #ifndef LIST_H
 #define LIST_H
-// Doubly linked list (not STL) with a free list of recycled nodes (0x14 bytes): the one list template of the program.
-// The original's sound lists, car lists, sprite lists and cache lists are instances of this template. Every member is
-// defined in the class; VC6 decides per call whether it is expanded. The linker folded the copies for the pointer types.
+// List: the program's doubly linked list (not STL), with a free list of recycled nodes (0x14 bytes). The sound, car,
+// sprite and cache lists are instances of it.
 template <class T>
 class List {
 public:
@@ -27,8 +26,8 @@ public:
     ~List()
     {
 #ifdef LIST_DESTRUCTOR_KEEPS_NEXT
-        // fakematch: 2026-12-24 (iteration 343): the same loop with Remove written out and the next node in a local; ~Car 0x461a40 is exact only with it
-        // (else 2285 of 2276 bytes, 373 differ), the other destructors with a list only without: they read m_head again after each node, ~Car does not.
+        // fakematch: 2026-12-24: Remove written out, the next node in a local: ~Car 0x461a40 is exact only so (else
+        // 2285 of 2276 bytes, 373 differ); the other destructors with a list are exact only without it.
         Node* head = m_head;
         while (head) {
             Node* next = head->next;
@@ -127,7 +126,8 @@ public:
         return 0;
     }
 
-    // Unlinks the first node. The locals are the reload pattern of ModelCacheState::Upload.
+    // Unlinks the first node and returns its item. The list must not be empty.
+    // The locals must stay for the match of ModelCacheState::Upload.
     T RemoveHead()
     {
         Node* node = m_head;

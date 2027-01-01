@@ -1,6 +1,5 @@
-/* ServiceMenu (0x445e80-0x44b92f): the rally service-area screen embedded in the Game object at +4 (0x11a0 bytes,
- * vtable 0x4e18e4). Map: analysis/range-445e80.md section 1. Include after race.h, rallytrophy.h and
- * menu_screen.h (MenuScreen, MenuLabel, UIRect, Game). */
+// ServiceMenu: the screen of the rally service area, embedded in the Game object at +4 (0x11a0 bytes, vtable 0x4e18e4).
+// Include after race.h, rallytrophy.h and menu_screen.h (MenuScreen, MenuLabel, UIRect, Game).
 #ifndef SERVICE_MENU_H
 #define SERVICE_MENU_H
 
@@ -13,9 +12,9 @@ public:
     ServiceMenu();                     // 0x445e80
     virtual ~ServiceMenu();            // 0x4464f0 (deleting form 0x4464d0)
     virtual void Setup(Game* game); // 0x4466b0
-    virtual void Release();            // 0x446a90 (own implementation)
-    virtual void Draw(int skipPresent); // 0x44b510: Draw
-    void LoadTextures(Game* game); // 0x446b00 (argument unused; ret 4)
+    virtual void Release();            // 0x446a90
+    virtual void Draw(int skipPresent); // 0x44b510
+    void LoadTextures(Game* game); // 0x446b00 (argument unused)
     void UnloadTextures();             // 0x446fc0
     void Init(int rallyNumber, int stageNumber, int count); // 0x4470a0
     int CanTune(int i);                // 0x447ba0

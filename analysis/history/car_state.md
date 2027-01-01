@@ -72,3 +72,13 @@ tagged: setters for clutch, gear and engine speed are exact too, but all three a
 ## 2026-12-28 (audit of the replaced tags)
 
 0x4658a0: the locals `rpm` and `gear` are gone; exact.
+
+## Notes moved from the source (2027-01-01)
+
+### Car::SetState (0x4658a0)
+
+The wheel position is copied by the Vec3 copy constructor, then
+`local.y -= ...`;
+the control stores stay in source order through the setters of the drivetrain, rpm/gear read into locals rpm first;
+the 13 body dwords are in plain packet order (rotation words through local `b`, position/velocities through
+body).

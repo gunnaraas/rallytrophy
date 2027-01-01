@@ -1,0 +1,14 @@
+# Attempt history: src/pace_note_queue.cpp
+
+## Notes moved from the source (2027-01-01)
+
+### PaceNoteQueue::Draw (0x40b600)
+
+Draws the pictures in a row centred on g_paceNoteOrigin. A picture fades in for 500 ms, fades out from 4500 ms and is dropped after 5000 ms.
+The cutoff is a named local (cut = now - 5000) and the loop is k < 4: without the local, k < 4 materialises
+the used[] cursor through eax and only k <= 3 keeps the original's register use (with cmp 3/jle).
+
+### PaceNoteQueue::Draw (0x40b600), the fade-in factor
+
+The original divides (the constant has its own place in .rdata, 0x4e13b0: VC6 names an unrounded reciprocal differently).
+                    float scaled = (float)age / 500.0f; // original: (age * 0.002) * 255, VC6 regroups the one-liner

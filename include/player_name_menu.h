@@ -1,12 +1,10 @@
-/* PlayerNameMenu (0x43d770-0x43f9df): the "Enter your name" screen (six name rows with a flag each, Continue,
- * Back), a MenuScreen subclass embedded in the Game object at +0x14cc (0x9d0 bytes, vtable 0x4e17fc). Map:
- * analysis/range-43d770.md section 1. Include after race.h, rallytrophy.h and menu_screen.h (MenuScreen,
- * MenuLabel, Game). */
+// PlayerNameMenu: the "Enter your name" screen (six name rows with a flag each, Continue and Back). Include after
+// race.h, rallytrophy.h and menu_screen.h (MenuScreen, MenuLabel, Game).
 #ifndef PLAYER_NAME_MENU_H
 #define PLAYER_NAME_MENU_H
 
-// One 64x32 pixel cell of the flag sheet (0x1c bytes): texture and UV corners. Implicit constructor 0x43db40 (vector
-// constructor of the two Vec2, empty ctor 0x490ad0 / dtor 0x402c90) and destructor 0x43db60.
+// One 64x32 pixel cell of the flag sheet (0x1c bytes): texture and UV corners. Implicit constructor 0x43db40 and
+// destructor 0x43db60.
 class SpriteCell {
 public:
     Sprite* texture;                   // 0x00: Game::flags
@@ -15,8 +13,9 @@ public:
     float height;                      // 0x18: 32.0
 };
 
-// The menu edits g_options.playerNames (six 30-byte slots, 0x501338), playerNationalities (0x5013ec) and playerCount (0x501334); it
-// also reads g_race.arcadeMode (0x501458).
+// The screen is a MenuScreen embedded in the Game object at +0x14cc (0x9d0 bytes, vtable 0x4e17fc). It edits
+// g_options.playerNames (six 30-byte slots, 0x501338), playerNationalities (0x5013ec) and playerCount (0x501334), and
+// reads g_race.arcadeMode (0x501458).
 
 #include "hud_pair.h"
 
@@ -25,16 +24,16 @@ public:
     PlayerNameMenu();                  // 0x43d770
     virtual ~PlayerNameMenu();         // 0x43db80 (deleting form 0x43db20)
     virtual void Setup(Game* game); // 0x43dc70
-    virtual void Release();            // 0x43de10 (own implementation: frees the plate sprite)
+    virtual void Release();            // 0x43de10: frees the plate sprite
     virtual void Draw(int unused) {}    // 0x4414c0 (empty, folded with the other screens' copies)
     int Open(Game* game, NetRace* net); // 0x43de50
     int Run();                         // 0x43df70
     void BuildRects();                 // 0x43ee70
-    void DrawTextCursor(RenderDevice* device, float x, float y, Color color); // 0x43f400 (ret 0x10; Color by value)
+    void DrawTextCursor(RenderDevice* device, float x, float y, Color color); // 0x43f400
     void SetupLabels();                // 0x43f570
-    void DrawPlate(float x, float y);  // 0x43f740 (ret 8)
-    int CheckCheatName(const char* name); // 0x43f8b0 (ret 4; this unused)
-    // Accessors; the string operations of Run need their inline call sites (see include/input_state.h).
+    void DrawPlate(float x, float y);  // 0x43f740
+    int CheckCheatName(const char* name); // 0x43f8b0
+    // The accessors must stay for the match of Run (see include/input_state.h).
     const std::string& GetName(int row) const { return name[row]; }
     int GetNationality(int row) const { return nationality[row]; }
 

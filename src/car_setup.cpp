@@ -1,5 +1,4 @@
-// Car setup (0x465e90-0x46669f): tyre dynamics loader and the four preset setters.
-// Map: analysis/range-4649f0.md section 3 (file F4; stub 0x466670).
+// Car: loads the tyre dynamics and applies the setup presets.
 #include "car.h"
 #include "race.h"
 #include "rallytrophy.h"
@@ -283,8 +282,8 @@ ConfigKey TyreKeys[270] = {
 
 char g_tireSetNumberText[32];  // 0x5093f8: _itoa scratch buffer for the set number
 
-// FUNCTION: RALLYTROPHY 0x465e90
 // Loads the dynamics of a tyre set: each value of the 30 surfaces is multiplied by the car's own scale for that set.
+// FUNCTION: RALLYTROPHY 0x465e90
 // History: analysis/history/car_setup.md
 void Car::LoadTyreDynamics(int value)
 {
@@ -346,18 +345,19 @@ void Car::LoadTyreDynamics(int value)
         surfaces[i].xFriction *= scale.xFriction;
     }
 }
-// FUNCTION: RALLYTROPHY 0x466500
 // Chooses one of the five gearings.
+// FUNCTION: RALLYTROPHY 0x466500
 void Car::SetGearingPreset(int value)
 {
     setup[1] = value;
     drivetrain.SetGearing(value);
 }
 
+// Chooses one of the five suspension settings: sets the rest lengths of the springs here; ApplyWheelDamage sets their
+// constants and dampers, which take the damage into account.
+// All four rest lengths must be set before the four calls for the match.
 // FUNCTION: RALLYTROPHY 0x466520
 // SYMBOL: ?SetSuspensionPreset@Car@@QAEXH@Z
-// Chooses one of the five suspension settings: the rest lengths of the springs here, their constants and dampers in ApplyWheelDamage,
-// which takes the damage into account. The four rest lengths are stored before the four calls.
 // History: analysis/history/car_setup.md
 void Car::SetSuspensionPreset(int value)
 {
@@ -372,8 +372,9 @@ void Car::SetSuspensionPreset(int value)
     ApplyWheelDamage(3);
 }
 
+// Chooses the front share of the brake force: settings 0, 2 and 4 are the three values of BrakeBalance, 1 and 3 the
+// means between them.
 // FUNCTION: RALLYTROPHY 0x466590
-// Chooses the front share of the brake force: settings 0, 2 and 4 are the three values of BrakeBalance, 1 and 3 the means between them.
 void Car::SetBalancePreset(int value)
 {
     setup[3] = value;
@@ -396,8 +397,8 @@ void Car::SetBalancePreset(int value)
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x466610
 // Chooses the largest steering angle: 75 % to 125 % of the angles of the car, in steps of 12.5 %.
+// FUNCTION: RALLYTROPHY 0x466610
 void Car::SetSteeringPreset(int value)
 {
     float scale[5] = { 0.75f, 0.875f, 1.0f, 1.125f, 1.25f };
@@ -406,7 +407,6 @@ void Car::SetSteeringPreset(int value)
     lockOut = tireTurnAngleOut * scale[value];
 }
 
-// Module end: guard-bit initialiser of the STL header statics and its atexit registration.
 
 // FUNCTION: RALLYTROPHY 0x466670
 // SYMBOL: _$E23

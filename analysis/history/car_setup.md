@@ -50,3 +50,9 @@ the scale record: `tireSets[setup[0]]`, not `tireSets[value]`. `surfaces[i]` is 
 `Car::SetSuspensionPreset` 0x466520, still tagged: pointer, reference and value forms without the setter give 102 bytes, an accessor for the rate 100.
 
 2026-12-28 (iteration 365): `Car::SetSuspensionPreset` 0x466520: the setter is a member, CarSpring::SetRest (was the free helper SetRestLength).
+
+## Notes moved from the source (2027-01-01)
+
+### Car::SetSuspensionPreset (0x466520)
+
+which takes the damage into account. The four rest lengths are stored before the four calls.

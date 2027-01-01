@@ -1,5 +1,4 @@
-// Car race state (0x468720-0x468c3f, stub 0x468c10): stuck detection, respawn, splits and laps,
-// suspending the effects. Map: analysis/range-4666a0.md section 3.
+// Car: stuck detection, respawn at reset points, splits and laps, and suspending the effects.
 #include "car.h"
 #include "stage.h"
 #include "race.h"
@@ -8,11 +7,13 @@
 #include "car_checkpoints.h"
 #include <math.h>
 
+// Finds out whether the player's car is stuck (`dt` in seconds) and asks for a respawn when it has been for too long.
+// stuckState: 0 = no, 1 = in the air without contact, 2 = lying on its body with not all four wheels on the surfaces
+// 0..14, 3 = not all four wheels on the surfaces 0..4, 4 = a wheel on a surface with a reset key (at any speed; a value
+// above 1 has a second limit). States 2 and 3 need a speed below 1 m/s. stuckTime runs on when the state changes, so
+// the limit of the new state can apply at once. A slow car with all four wheels on the surfaces 0..4 keeps its state and
+// its stuckTime.
 // FUNCTION: RALLYTROPHY 0x468720
-// Finds out whether the player's car is stuck, dt in seconds, and asks for a respawn when it has been for too long.
-// stuckState: 0 = no, 1 = in the air without contact, 2 = lying on its body with a wheel off the surfaces 0..14, 3 = a wheel off the
-// surfaces 0..4, 4 = a wheel on a surface with a reset key (at any speed; a value above 1 has a second, shorter limit).
-// States 2 and 3 need a speed below 1 m/s. stuckTime runs on when the state changes, so the limit of the new state can apply at once.
 void Car::DetectStuck(float dt)
 {
     int touching = 0;
@@ -63,9 +64,9 @@ check:
         g_race.netRace->RespawnPlayer(player);
 }
 
+// Puts the car on a reset point: with mode < 0 on the one -mode places after the last one passed, else on the last one
+// passed. If the stage has no such point, Stage::NearestResetPoint picks one near the car.
 // FUNCTION: RALLYTROPHY 0x4688f0
-// Puts the car on a reset point: with mode < 0 on the one -mode places after the last one passed, else on the last one passed.
-// If the stage has no such point, Stage::NearestResetPoint picks one near the car.
 void Car::RespawnAtResetPoint(int mode)
 {
     ResetPoint* cp;
@@ -87,18 +88,18 @@ void Car::RespawnAtResetPoint(int mode)
     respawnCount++;
 }
 
-// FUNCTION: RALLYTROPHY 0x468980
 // Puts the car on the reset point with this number.
+// FUNCTION: RALLYTROPHY 0x468980
 void Car::RespawnAtIndex(int index)
 {
     ResetPoint* cp = stage->GetResetPoint(index);
     PlaceAt(cp->position, cp->Transform());
 }
 
+// Counts the next split when the car is in its gate: inside the sphere around the gate, between its two posts and at
+// most 5 m behind its plane. Notes the split time, at the last split of each lap also the lap time, and after the last
+// lap the result. `ms` is the length of the step. Times are in ms, rounded down to 10 ms; maxSpeed is in km/h.
 // FUNCTION: RALLYTROPHY 0x4689b0
-// Counts the next split when the car is in its gate, ms = the length of the step: inside the sphere around the gate, between its two posts
-// and at most 5 m behind its plane. Notes the split time, at every last split of a lap the lap time, and after the last lap the result.
-// Times are in ms, rounded down to 10 ms; maxSpeed is in km/h.
 void Car::UpdateSplits(int ms)
 {
     int sections = stage->splitsPerLap;
@@ -148,8 +149,8 @@ void Car::UpdateSplits(int ms)
     }
 }
 
+// Turns off the effects, tyre marks and contacts of the car and ends its tyre marks.
 // FUNCTION: RALLYTROPHY 0x468bd0
-// Stops particles, tyre marks and contacts of the car and ends its tyre marks.
 void Car::SuspendEffects()
 {
     effectsSuspended = 1;
@@ -167,7 +168,7 @@ void Car::ResumeEffects()
     contactCount = 0;
 }
 
-// Module end: guard-bit initialiser of the STL header statics and its atexit registration.
+
 
 // FUNCTION: RALLYTROPHY 0x468c10
 // SYMBOL: _$E23

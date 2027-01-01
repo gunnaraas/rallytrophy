@@ -1,5 +1,4 @@
-// GameModeMenu (0x4266c0-0x4275ff): the menu for the kind of race (championship, rally, stage, time trial). Map: analysis/range-4266c0.md;
-// class in include/game_mode_menu.h.
+// GameModeMenu: the menu for the kind of race (championship, rally, stage, time trial).
 #include <string>
 #include "race.h"
 #include "rallytrophy.h"
@@ -26,12 +25,9 @@
 
 
 
-// ---- from group draft H1b ----
-int g_gameMenuTextIds[5] = {53, 54, 55, 56, 24};            // text ids of the five items (0x35 .. 0x38, 0x18) [0x4f6998]
+int g_gameMenuTextIds[5] = {53, 54, 55, 56, 24};            // text ids of the five items (0x35 .. 0x38, 0x18)
+                                                            // [0x4f6998]
 
-// ---- Group H1b ----
-// Layout constants of Frame (the original reads each from .rdata as a separate object: fld const; fmul scale).
-// The constants of this file in the order the original has them in .rdata (0x4e1534..0x4e1548).
 static const float kFirstRowY = 262.0f;      // 0x4e1534
 static const float kRowStep = 42.0f;         // 0x4e1538
 static const float kBackY = 610.0f;       // 0x4e153c
@@ -77,8 +73,8 @@ void GameModeMenu::Setup(Game* game)
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x426770
 // Returns the chosen g_race.gameMode (0..3), or -1 for back. The arcade mode has no time trial.
+// FUNCTION: RALLYTROPHY 0x426770
 int GameModeMenu::Run(Game* game)
 {
     Setup(game);
@@ -88,11 +84,9 @@ int GameModeMenu::Run(Game* game)
     return Frame();
 }
 
-// Module end: guard-bit initialiser of the STL header statics and its atexit registration.
 
+// Runs the screen until a line is chosen. Returns the line (0..3), or -1 for "Back", Escape or a quit request.
 // FUNCTION: RALLYTROPHY 0x4267a0
-// The loop of the screen: input and drawing until a line is chosen.
-// Title colour goes through the inline SetColorObj(Color(...)) setter.
 // History: analysis/history/game_mode_menu.md
 int GameModeMenu::Frame()
 {
@@ -265,9 +259,10 @@ int GameModeMenu::Frame()
     return r;
 }
 
-/* FUNCTION: RALLYTROPHY 0x4270c0 */
-// Exact 1286-byte match / 67 relocations. Five insertions use explicit helper boundaries.
+// Loads the five hit rectangles from data/menu/gamemodemenu.ini.
 // Layout and frame loop: docs/behaviour/menus.md.
+/* FUNCTION: RALLYTROPHY 0x4270c0 */
+// History: analysis/history/game_mode_menu.md
 void GameModeMenu::LoadLayout()
 {
     Config config;
@@ -288,8 +283,7 @@ void GameModeMenu::LoadLayout()
 // FUNCTION: RALLYTROPHY 0x4275f0
 // SYMBOL: _$E32
 
-// Empty or one-line members the linker folded with an identical function of another class.
-// GameModeMenu::Draw is defined in the class (0x4414c0 is the inline copy, tools/link.py --list folds).
+// GameModeMenu::Draw is defined in the class; its out-of-line copy is at 0x4414c0.
 
 // The linker folded this copy with RaceOptionsMenu::Release 0x43ff80.
 void GameModeMenu::Release()
