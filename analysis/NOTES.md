@@ -644,6 +644,9 @@ lead is a coincidence.
 integers, colour members as classes with constructors, accessors on `Stage`, `Sky`, `Sprite` and `Vec3` (75 forms and
 440 pairs), all forms of the ring loop and its digits, locals and references for every pointer involved, real strings.
 
+**Reviewed again on 2026-12-31** with the aim of refuting the points above: nothing was refuted and no form was found. On the lead's order a tie
+of the constant 2 and `Sky` is enough (2 at most 66, or `Sky` at least 69). See the last section of the log.
+
 **Reopen it only with new evidence,** such as a relative of this code in another function, or a new rule about webs.
 
 ### 4.2 Unwind table of Game::CreateTextRenderers 0x430cf0

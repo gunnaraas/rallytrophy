@@ -12967,3 +12967,26 @@ Trying one tag at a time misses this.
 
 The same method on SkidMarks::AddSegment, CarSparks::Render, AIDriver::AvoidObstacles and Car::ProcessContacts removed no tag (numbers in their histories). Three spellings there that only the
 bytes ask for had no tag and have one now.
+
+## Stage::InitEnvironment, reviewed once more (2026-12-31): still 6 bytes, code unchanged
+
+A fresh review that was asked to doubt section 4.1 of NOTES.md, with about 107 compiles. It found no source form and no error in the conclusions it checked.
+"Lines" are differing lines of the instruction diff; the present source has 12, the order of the lead of iteration 348 has 18.
+
+New, measured:
+
+- On the lead's order a tie is enough: with the constant 2 patched from priority 69 to 66, equal to the new Sky's web, the code is the original (0 lines); with 67 it is not (18).
+  So that order needs "constant 2 at most 66, or Sky at least 69". On the present order, colouring the constant 2 earlier (120) changes nothing.
+- Blocks of no effect before the glow sprites (`do {} while (0)`, an unused label, `if (0) {}`, a one-trip loop) leave no block border. `if (1) {} else {}` and an empty log statement only add
+  inline nodes, which turns a `_Tidy` call around (118 to 130 lines); with the node count held, the `if` form and the one-trip loop give 12 and 18 lines again.
+- The 1.00 function (0x411f00) calls no logger, so there is no dropped log statement to restore.
+- The particle colour has to stay a struct copy: four scalar stores on the lead's order give 65 lines.
+- 0 to 63 more declarations directly in front of the function change nothing (iteration 344 had the same result).
+
+Read in the decompiled c2.dll, not tested by a compile:
+
+- Webs of equal priority are ordered by the position of their defining instruction, then by web number. Constants have no defining instruction, so for -1, 0xb and 1 only the number is left.
+- The limit of 100 blocks counts all blocks at the start of the allocation; this function has 84.
+
+Derived from the traces, not tested: the present order needs the piece of `rings` out of the split at the ring loop, or both the constant 10 and `&texCache` out of it. The loop's `idiv` holds
+the 10 there, so the second way looks closed.
