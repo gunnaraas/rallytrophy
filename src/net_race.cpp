@@ -344,7 +344,7 @@ void NetRace::Update(int dt)
     }
 }
 // Keeps remote players ghosts all the time in ghost mode. Any other ghost becomes solid again after 5000 ms, once its
-// car no longer overlaps the box of a car that is not a ghost.
+// car has not hit a car or sign (hitCarOrSign) and no longer overlaps the box of a car that is not a ghost.
 // The while loop matters for the match.
 // FUNCTION: RALLYTROPHY 0x481e20
 // History: analysis/history/net_race.md
@@ -1365,8 +1365,8 @@ int NetRace::AllLoaded()
     return result;
 }
 
-// Host: tells every player how long to wait before starting, so that all starts line up despite latency (half the round
-// trip, at most 300 ms).
+// Host: tells every player how long to wait before starting, so that all starts line up despite latency: the largest
+// half round trip minus the player's own, at most 300 ms.
 // FUNCTION: RALLYTROPHY 0x483c10
 void NetRace::SendStartTimes()
 {

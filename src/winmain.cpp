@@ -115,7 +115,7 @@ HICON g_appIcon = 0;  // 0x56b98c
 int g_settingsMissing = 0;  // 0x56b990
 int g_progressInvalid = 0;  // 0x56b994
 int g_setupOnly = 0;  // 0x56b998
-// The place of this include after the particle pool matters for the match.
+// This include must stay behind the definitions above for the match.
 #include <iostream>
 
 // The display adapter list, with 64 entries preallocated.
@@ -283,7 +283,8 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR commandLine
 }
 
 // Loads the renderer plugin, lists its adapters (preselecting the saved display mode) and runs the setup dialog unless
-// the saved settings can be used as is. Returns 1 to start the game, -1 if no plugin could be loaded.
+// the saved settings can be used as is. Returns 1 to start the game, 0 if the dialog was cancelled, -1 if the plugin
+// could not be loaded.
 // FUNCTION: RALLYTROPHY 0x4a1fe0
 int RunSetup(HINSTANCE instance)
 {
@@ -707,8 +708,8 @@ void FillRefreshAndAntialiasCombos(HWND dialog)
     g_settings.antialias = selectedAntialias;
 }
 
-// Opens the game window in the selected display mode, configures the renderer, loads the shaders and creates the input,
-// sound and game subsystems.
+// Opens the game window in the selected display mode, configures the renderer, loads the shaders, opens the sound
+// output and creates the input and network objects. Returns false if no window can be opened.
 // FUNCTION: RALLYTROPHY 0x4a3390
 bool OpenWindowAndCreateSubsystems(HINSTANCE instance)
 {
@@ -1038,8 +1039,8 @@ void PlayIntroVideo(void)
     g_rightButtonPressed = 0;
 }
 
-// Checks a "XXXX-XXXX-XXXX-XXXX" product key: the hex digits of the first three groups, modulo 0xffff and xored with a
-// magic value, must equal the last group.
+// Checks a "XXXX-XXXX-XXXX-XXXX" product key: ten hex digits of the first three groups (characters 1-3, 5-8 and 10-12),
+// taken as one number, modulo 0xffff and xored with 0x9249, must equal the last group.
 // FUNCTION: RALLYTROPHY 0x4a4170
 int ValidateProductKey(const char* key)
 {
@@ -1080,8 +1081,8 @@ int PromptProductKey(HINSTANCE instance)
     return accepted;
 }
 
-// Stores the typed product key, obfuscated, in the registry blob. Bit 0 of the first xor byte records whether the key
-// was accepted.
+// Stores the typed product key, obfuscated, in g_productKeyBlob (saved in the progress file). Bit 0 of the first xor
+// byte records whether the key was accepted.
 // FUNCTION: RALLYTROPHY 0x4a42e0
 void StoreProductKey(int keyAccepted)
 {

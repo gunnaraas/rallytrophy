@@ -753,8 +753,6 @@ int CarBody::CollideWith(CarBody* other, int flag)
 // stage per-surface tables indexed by the triangle's id
 #define SID(c) ((c)->tri->surfaceId)
 
-// Hand-written x87 blocks (inline assembler in the original).
-
 // Reads one of the stage's per-surface tables.
 static inline float SurfaceValue(const float* table, const BodyContact* c) { return table[c->tri->surfaceId]; }
 // Scales component by component.
@@ -778,7 +776,8 @@ static inline void ClampAbove(float& v, float low)
 }
 // Responds to the contact records: sums the approach velocities per axis, turns each contact into an impulse on force2
 // / torque2 and a friction force on force / torque, reports the hit to the car and keeps the strongest friction work
-// for the sparks. flag: 1 = take the velocity at the point from the body, 0 = from the record.
+// for the sparks; then integrates and drops the records. flag: 1 = take the velocity at the point from the body, 0 =
+// from the record.
 // The unused local unused3, the names of the locals and the helpers matter for the match.
 // FUNCTION: RALLYTROPHY 0x41ef60
 // History: analysis/history/car_body.md
@@ -892,7 +891,6 @@ void CarBody::Respond(Car* car, Stage* stage, int flag)
                         p.y = DotXYZ(local.Row(1), l);
                         p.z = DotXYZ(local.Row(2), l);
                         Vec3 q;
-                        // sums (z + y) + x
                         q.x = DotXYZ(local.Row(0), ct->n);
                         q.y = DotXYZ(local.Row(1), ct->n);
                         q.z = DotXYZ(local.Row(2), ct->n);
@@ -975,7 +973,7 @@ typedef char ImpOffsetCheck[(offsetof(CarBody, position) == 0x14 && offsetof(Car
 static inline float Dot(const Vec3& a, const Vec3& b) { return (a.z * b.z + a.y * b.y) + a.x * b.x; }
 
 // Responds to the contacts of CollideWith (car against car or sign): an elastic impulse (factor 2) without friction,
-// and the damage report.
+// and the damage report; then integrates and drops the records.
 // The spellings of the locals matter for the match.
 // FUNCTION: RALLYTROPHY 0x41fc60
 // History: analysis/history/car_body.md

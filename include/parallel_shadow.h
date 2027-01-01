@@ -3,7 +3,6 @@
 #ifndef PARALLEL_SHADOW_H
 #define PARALLEL_SHADOW_H
 
-// The abstract base of ParallelShadow. Its real name is unknown.
 #include "stage_animator.h"
 #include "model_object.h"
 #include "model_triangle_cache.h"
@@ -16,13 +15,12 @@ struct ProjVertex {
     float y;                           // 0x04: shadow-plane y, non-negative
     int fx;                            // 0x08: x in 16.16 fixed point
     int fy;                            // 0x0c: y in 16.16 fixed point
-    int visited;                       // 0x10: projected this frame
+    int visited;                       // 0x10: projected for the current mesh
     int yBits() const { return *(const int*)&y; }
 };
 
-// A clip plane: normal and distance.
-
-// The color lookup tables built by BuildColourLuts from a light color, read by the car code and by ProjectMeshes.
+// The light color given to BuildColourLuts, and its weighted average. Prepare takes the shadow color from it. The color
+// lookup tables built from it are read by ProjectMeshes.
 struct ShadowLight {
     ShadowLight() {}
     ~ShadowLight() {}

@@ -202,7 +202,7 @@ TrackSelectMenu::TrackSelectMenu()
     rallyCount = 3;
 }
 
-// Draws the screen and presents it unless the argument is 1 (Game::ConfirmExit draws its box over it).
+// Empty: this screen draws in Run.
 // Defining it in the class matters for the match.
 // FUNCTION: RALLYTROPHY 0x4414c0
 // SYMBOL: ?Draw@TrackSelectMenu@@UAEXH@Z
@@ -225,9 +225,9 @@ TrackSelectMenu::~TrackSelectMenu()
     Release();
 }
 
-// Loads the texts, the ini file and the pictures of every rally. Bugs of the original: the length of stage 6 of rally 1
-// is fixed at 4.8 km, and the last digit of the time is t & 1, not t % 10.
-// Sharing one `type`/`amount` pair between both surfaces matters for the match.
+// Loads the texts, the ini file and the pictures of every rally (no pictures in a network game). Bugs of the original:
+// the length of stage 6 of rally 1 is fixed at 4.8 km, and the last digit of the time is t & 1, not t % 10. Sharing one
+// `type`/`amount` pair between both surfaces matters for the match.
 // FUNCTION: RALLYTROPHY 0x4418d0
 // History: analysis/history/track_select_menu.md
 void TrackSelectMenu::Setup(Game* game)
@@ -379,7 +379,7 @@ void TrackSelectMenu::Setup(Game* game)
 }
 
 // Reads data/tracks/track<n>/data/info.ini of each rally and fills the texts per stage (length, record time, speeds,
-// car class).
+// name of the record holder) and the record car model.
 // Reading the unit option through UseImperialUnits matters for the match.
 // FUNCTION: RALLYTROPHY 0x442b20
 // History: analysis/history/track_select_menu.md
@@ -632,7 +632,7 @@ inline void TrackSelectMenu::StartSlide(int direction)
     slideDir = direction;
 }
 
-// Runs the menu; returns the selected row (2 = Continue) or -1 for Back and Escape.
+// Runs the menu; returns the selected row (2 = Continue) or -1 for Back, Escape and quitting.
 // FUNCTION: RALLYTROPHY 0x443790
 // History: analysis/history/track_select_menu.md
 int TrackSelectMenu::Run()
@@ -916,7 +916,7 @@ int TrackSelectMenu::Run()
     return r;
 }
 
-// Draws the right-hand page of a stage: record, length, time and surfaces.
+// Draws the right-hand page of a stage: name, record, length, time and surfaces.
 // FUNCTION: RALLYTROPHY 0x444c40
 void TrackSelectMenu::DrawDetails()
 {

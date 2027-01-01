@@ -127,7 +127,8 @@ done:
 }
 
 // Follow step, every 4 ms car step: eases the smoothed eye and look offsets (relative to the car) toward those of the
-// preset by 1 - stiffness^dt, then places the camera at the car position plus these offsets.
+// preset by 1 - stiffness^dt, then places the camera at the car position plus these offsets. Does nothing while a zone
+// camera is active.
 // The two statements that compute dt matter for the match.
 // FUNCTION: RALLYTROPHY 0x456820
 // History: analysis/history/view_manager.md

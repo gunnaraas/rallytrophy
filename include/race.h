@@ -12,8 +12,8 @@
 
 #include "car_body.h"
 #include "vec3.h" // before Obstacle / AIDriver, which have Vec3 members
-// Returns 1 if two oriented boxes overlap. a is the first box, b the second: 0 = min/max corners, 1 = rotation, 2 =
-// position.
+// Returns 1 if two oriented boxes overlap. a is the first box, b the second: 0 = the box (10 floats: min, max, center
+// and radius of its sphere), 1 = rotation, 2 = position.
 int BoxesOverlap(float* a0, float* b0, float* a1, float* b1, float* a2, float* b2);
 
 class Stage;
@@ -489,7 +489,7 @@ public:
     virtual bool HasAllResults();  // 0x1c
     virtual void SimulateStageTimes();  // 0x20
     virtual void Slot9();              // slot 9: empty in every class
-    virtual void SaveSnapshots(int a, int b);  // 0x28: a = the car, b = also inactive players (GhostRace only)
+    virtual void SaveSnapshots(int a, int b);  // 0x28: a = snapshot slot, b = also inactive players (GhostRace only)
     virtual void RestoreSnapshots(int a, int b);  // 0x2c: as SaveSnapshots
     virtual void AssignStartSlots(int newRace); // slot 12
     virtual int RespawnPlayer(Player* player);  // 0x34
@@ -535,7 +535,7 @@ public:
     volatile int running;              // 0x40: the race clock runs
     int startReady;                    // 0x44: set by SendStartTimes
     int replaying;                     // 0x48: 1 = the cars play recordings, and the clock runs even if running is 0
-    int frozen;                        // 0x4c: 1 before time 0: the cars take no input
+    int frozen;                        // 0x4c: 1 before time 0 and while the clock stands: no input to the cars
     int intro;                         // 0x50: intro/countdown phase, cleared at 1000 ms or when not running
     int m_runEnded;                    // 0x54: the race is over for good (car wrecked, or not qualified)
     Sprite* m_bars;                    // 0x58: onscreenbars.tga
@@ -914,7 +914,7 @@ public:
     // Set by AiPath, never read.
     int unkc;                          // 0x0c: 2
     BYTE unk10[4];
-    float curve;                       // 0x14: beyond +-70 on the look-ahead segment the driver brakes above 10 m/s
+    float curve;                       // 0x14: over +-70 on the segment ahead, it brakes above 10 m/s until on it
     BYTE unk18[4];
     int index;                         // 0x1c
     BYTE unk20[8];

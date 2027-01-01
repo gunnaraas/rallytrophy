@@ -171,7 +171,7 @@ void Sky::Render(RenderDevice* device, Camera* camera)
 }
 
 // Tests whether the camera sees the sun, and draws the lens flare if it does. The flare appears at once, but fades out at
-// a rate of 8 per second.
+// a rate of 8 per second. Without the effects and reflections detail settings only the first two rings are drawn.
 // FUNCTION: RALLYTROPHY 0x475eb0
 // History: analysis/history/sky.md
 void Sky::Update(RenderDevice* device, Camera* camera, DrawContext* world, float dt)
