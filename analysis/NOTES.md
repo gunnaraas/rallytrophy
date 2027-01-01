@@ -1,4 +1,4 @@
-# How this decompilation works: the guide
+# Compiler guide
 
 This file says what the target is, how Visual C++ 6 turns source into the bytes we compare with, and what to do with a
 function that does not match. The history behind it, with all measurements and dead ends, is in
@@ -26,11 +26,9 @@ How to read the rules:
 
 ### State
 
-2,110 of 2,111 game functions are byte-exact; [PROGRESS-REPORT.md](PROGRESS-REPORT.md) has the current numbers. Two
-things are open: 6 bytes of one function and one unwind table ([section 4](#4-the-two-open-items)). About 200 lines
-tagged `// fakematch:` mark places where we chose a spelling for its bytes, not because the original probably had it.
-Making those plain is the remaining work on the source (log 357 to 363). Count them with
-`grep -rn "fakematch:" src include`.
+All 2,111 game functions are byte-exact ([progress report](PROGRESS-REPORT.md)). One unwind table still differs
+([section 4](#4-the-open-item)). About 160 lines tagged `// fakematch:` have a spelling that we chose for its bytes,
+without other evidence. To find them, run `grep -rn "fakematch:" src include`.
 
 ### Executable
 
@@ -110,7 +108,7 @@ To set up `toolchain/` (not in the repository):
 
 The markers are `// FUNCTION: RALLYTROPHY 0x...` for an exact function and `// NONMATCHING: RALLYTROPHY 0x...` for one
 that is not. All tools are described in [tools/README.md](../tools/README.md). The rules for the source are in
-[AGENTS.md](../AGENTS.md).
+[CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ### Division into objects
 
@@ -269,15 +267,19 @@ Two mechanisms exist. Find out first which one your difference belongs to.
 
 **Values that live across blocks ("webs") [T].**
 
-- They are coloured in order of priority. Each block of the function adds or takes away: - block where the web is
-  used: `+ freq * n * weight of its references` - block it only lives through: `- freq * n` - `n` is the number of
-  different webs used in the block; `freq` doubles with each loop level.
+- They are coloured in order of priority. Each block of the function changes the priority of a web:
+  - a block that uses the web adds `freq * n * weight of its references`
+  - a block that the web only lives through subtracts `freq * n`
+  - `n` is the number of different webs used in the block; `freq` doubles with each loop level
 - A normal reference weighs 2. A constant that could be an immediate weighs 0, or 1 if the other operand is memory.
 - Equal priority: the web defined later comes first [R]. Still equal: the higher web *number* comes first [T]. Numbers
   of freed webs are reused, last freed first.
 - A web takes the cheapest register. On a tie: `eax, ecx, edx, esi, edi, ebx, ebp`. A copy to or from a coloured web
   is a preference; taking a register that another web prefers costs.
 - A web with fewer than two references and a small weight is dropped and read from memory [R].
+- A named local that holds the *address* of a member (`TextureCacheState* cache = &texCache;`) is a web of its own, with
+  the same instructions. It raises `n` in the blocks that use it, so its scope matters. Example: `Stage::InitEnvironment`
+  0x4137c0, log "Stage::InitEnvironment is exact".
 
 Example: `Stage::NearestResetPoint` 0x414dc0 (one declaration moved into the guarded block), `Game::RunArcade`
 0x433bc0. Log 302, 303, 329.
@@ -557,8 +559,10 @@ inside or outside a block.
 - make **one** limited set of variants aimed at that condition and test it
 - if nothing meets it, write the condition above the function and stop
 
-**11. Ask 1.00.** If the same source gives the 1.00 code of the function too, except for the same bytes, the structure
-is right.
+**11. Ask 1.00.** Undo in a scratch copy what differs in the source of 1.00, then compare with the code of 1.00. Two forms
+that give the same code in 1.01 can differ there. The inline budget of the two builds also limits the size of the body from
+both sides. In `Stage::InitEnvironment` 0x4137c0 this decided between two forms of the ring digits. A match with both builds is strong
+evidence for a form, not proof.
 
 ### 3.2 What has proved useless
 
@@ -574,8 +578,8 @@ is right.
 | changing the symbol count | works only for the functions in 2.11 |
 | macros instead of inline functions | parentheses count, but the idea did not hold (log 339) |
 
-If you accept a steered spelling, tag it `// fakematch:` with the measured difference of the plain form. AGENTS.md has
-the rules.
+If you accept a steered spelling, tag it `// fakematch:` with the measured difference of the plain form.
+[CONTRIBUTING.md](../CONTRIBUTING.md#rules-for-the-source) has the rules.
 
 ### 3.3 Checks that equal bytes do not cover
 
@@ -600,21 +604,7 @@ Known gaps:
 
 ## 4. The open item
 
-### 4.1 Closed: Stage::InitEnvironment 0x4137c0
-
-Exact since 2027-01-01; it was the last function that was not. What it taught:
-
-- The order lead of iteration 348 was right (`surfaceId` behind `materialSources`), and it needed one more web in the block of `sky->direction = ...`. That web is a local that holds the *address* of a
-  member, `TextureCacheState* cache = &texCache;`, set in the flare block and used there and in the ring loop. So a named address adds a web with equal instructions, not only the result of a call
-  (log 364 said otherwise). The same local for all uses in the function does not work: its scope counts.
-- Equal code can hide another form. The ring digits and the test of the weather were such places; the 1.00 build (0x411f00) told the forms apart. See the next paragraph.
-
-**1.00 as a second test.** Give the source what differed in 1.00 (here the two-argument `Config::Load`, as a temporary overload) and compare with the 1.00 code. The inline budget then limits the size
-of the body from both sides.
-
-The attempts are in [history/stage.md](history/stage.md), the analysis in log 342 to 364 and the sections of 2026-12-31 and 2027-01-01.
-
-### 4.2 Unwind table of Game::CreateTextRenderers 0x430cf0
+### Unwind table of Game::CreateTextRenderers 0x430cf0
 
 `src/game.cpp`. The code is exact. The unwind table of the original has 11 states, ours has 5. ehcheck reports it as
 its one definite finding. Log 337 and 355.

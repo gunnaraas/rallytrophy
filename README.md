@@ -1,93 +1,76 @@
-# Rally Trophy Decomp
+# Rally Trophy decompilation
 
-An ongoing, function-by-function C++ reconstruction of first-party code in
-Rally Trophy 1.01 for Windows. Original addresses identify functions; the
-project's matcher compares locally compiled object code with the shipped PE.
-This is a source research project, not a playable port or a release of the game.
+This repository contains C++ source code for Rally Trophy 1.01 (Bugbear, 2001), reconstructed from the Windows
+executable. Compiled with the original compiler, Visual C++ 6.0 SP5, **all 2,111 game functions produce the same machine
+code as the shipped game**.
 
-## AI-assisted
+Use it to study how the game works: its physics, computer drivers, file formats and renderer interface. It isn't a port
+or a release of the game, and it contains no game files.
 
-Most of this reconstruction was written by AI coding agents working under
-human direction. Correctness is established by the byte-exact
-matcher against the shipped executable, not by review of the source. Function
-names, type layouts, and analysis notes outside matched functions are
-inferences. See [`AGENTS.md`](AGENTS.md) for the working rules the agents follow.
+![Decompilation progress](analysis/progress.svg)
 
-## Status
+## Where to start
 
-The current function inventory and module breakdown are generated in
-[`analysis/PROGRESS-REPORT.md`](analysis/PROGRESS-REPORT.md). The active
-byte-matching queue is [`analysis/PROGRESS.md`](analysis/PROGRESS.md); function evidence
-and readable findings are indexed in [`docs/README.md`](docs/README.md).
+| You want to | Read |
+|---|---|
+| Understand the program | [Architecture overview](docs/architecture/overview.md) |
+| Know what the game computes | [How the game behaves](docs/behaviour/README.md) |
+| Read or write the game's files | [File formats](docs/formats/README.md) |
+| Learn how the code was matched | [Compiler guide](analysis/NOTES.md) |
+| Change something | [Contributing](CONTRIBUTING.md) |
 
-The progress report measures source-marker coverage and byte matches. “Written”
-means a source body exists; it does not certify behavioral equivalence.
-Third-party library ranges are listed separately from the first-party queue.
+## What is certain
 
-## Set up the matcher
+- **The code.** A tool compares every function with the original, byte by byte. The numbers are in the
+  [progress report](analysis/PROGRESS-REPORT.md).
+- **Not the names.** The executable has no debug information. Names of files, classes, functions and variables are ours,
+  except those that appear in strings, in the renderer interface or in libraries.
+- **Not every spelling.** Different source code can compile to the same bytes. Places where we picked a spelling only for
+  its bytes are marked `// fakematch:`.
 
-The matcher uses the original Visual C++ 6.0 SP5 compiler and the official
-Patch 1.01 executable. Neither the compiler toolchain nor game files are
-included in this repository. The local setup currently uses Wine and a
-`rt-vc6` Distrobox; see [`analysis/NOTES.md`](analysis/NOTES.md)
-for the compiler details.
+Two details outside the function code still differ from the original file: the exception table of one function, and the
+order in which the linker placed some functions. See [Linking the whole program](analysis/linking.md).
 
-1. Use your own copy of the Rally Trophy disc. From the repository root,
-   extract it with 7-Zip:
+## Build and compare
+
+You need your own copy of the game, Visual C++ 6.0 SP5 and, on Linux, Wine. None of them is included.
+
+1. Extract the disc image into the repository folder:
 
    ```sh
    7z x "Rally Trophy.iso" -oextracted
    ```
 
-2. Copy the official installed executable into the ignored reference folder:
+2. The disc has version 1.00. Apply the official patch 1.01, then copy the patched executable to `orig/RallyTrophy.exe`.
+   The [compiler guide](analysis/NOTES.md#executable) has its checksum.
+
+3. Set up the compiler in `toolchain/` as described in the [compiler guide](analysis/NOTES.md#toolchain).
+
+4. Compile and compare all functions:
 
    ```sh
-   mkdir -p orig
-   cp "extracted/Program Files/JoWooD/Rally Trophy/RallyTrophy.exe" orig/RallyTrophy.exe
+   python3 -I tools/match.py --quiet
    ```
 
-3. Set up the local VC6 SP5 toolchain and `rt-vc6` Distrobox as described in
-   the analysis notes. The REA/Ghidra setup is optional for compiling and
-   matching, but is needed for new binary analysis.
+   To check a single file, add its path, for example `src/sky.cpp`.
 
-## Check a change
+## Repository layout
 
-From the repository root, run a focused check for the source file you changed:
+| Folder | Contents |
+|---|---|
+| `src/`, `include/` | The reconstructed source code |
+| `docs/` | What the game does and how it is built |
+| `analysis/` | Compiler guide, function tables and the history of the work |
+| `tools/` | Matcher, checks and analysis tools ([list](tools/README.md)) |
+| `third_party/` | zlib 1.1.3, which the game contains |
+| `orig/`, `extracted/`, `toolchain/` | Your own copies of the game and the compiler; ignored by Git |
 
-```sh
-python3 -I tools/match.py --quiet src/your_file.cpp
-```
+## Use of AI
 
-Before committing a completed iteration, run the full matcher and refresh the
-progress block:
+AI coding agents wrote most of this code, directed by a person. The byte comparison checks the code; it can't check
+names, comments or documents, so treat those as careful interpretation.
 
-```sh
-python3 -I tools/match.py --quiet
-python3 -I tools/progress.py
-```
+## License
 
-## Layout
-
-```text
-src/             reconstructed C++ functions
-include/         reconstructed types and layouts
-analysis/       function maps, claims, and matcher progress
-docs/analysis/  subsystem evidence and findings
-tools/          matcher, compiler helpers, and analysis utilities
-orig/           locally supplied reference executable (gitignored)
-extracted/      locally supplied game data (gitignored)
-```
-
-## Reference files and rights
-
-Do not commit an ISO, executable, DLL, asset archive, or extracted game data.
-These files are excluded by `.gitignore`; each contributor supplies their own
-reference copy. Rally Trophy and its original code and assets belong to their
-respective rights holders. The reconstructed source and tooling in this
-repository are licensed under the GNU GPL v3 ([`LICENSE`](LICENSE)); that
-license does not cover the original game, its code, or its assets.
-
-## Contributing
-
-See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the claim, evidence, and matching
-workflow.
+The reconstructed source code and the tools are licensed under the [GNU GPL v3](LICENSE). The license doesn't cover the
+original game, its code or its assets, which belong to their respective owners. Don't commit game files.

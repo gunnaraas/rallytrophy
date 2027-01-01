@@ -55,7 +55,7 @@ behind it, and the choice described in the next section changes with almost any 
 | Difference | Size | Cause |
 |---|---|---|
 | Which of several equal functions the linker keeps | 41 functions out of order, 16 bytes of the runtime library | Depends on functions that the original's linker dropped. They left no trace. |
-| Unwind table of `Game::CreateTextRenderers` | 48 bytes of `.rdata` | Dead code in the original ([NOTES.md](NOTES.md#42-unwind-table-of-gamecreatetextrenderers-0x430cf0)) |
+| Unwind table of `Game::CreateTextRenderers` | 48 bytes of `.rdata` | Dead code in the original ([NOTES.md](NOTES.md#unwind-table-of-gamecreatetextrenderers-0x430cf0)) |
 | Other `.rdata` | 15 bytes | Not traced |
 | Order of names in the import tables | 6 of 11 DLLs | The order comes from the linker's unstable sort |
 | Import thunk 0x4a4b06 | 16 bytes, ordered link only | `/ORDER` moves it to the end |
