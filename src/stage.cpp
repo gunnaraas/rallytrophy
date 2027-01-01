@@ -1893,6 +1893,9 @@ void Stage::LoadConfig(const char* path)
 // the best is 68 / 66, from a Stage setter for carEnvTex alone. As far as traced, a setter's parameter adds a web only where it takes the result of Load, and only the Load of carEnvTex lies in the blocks that count for 2.
 // Why Sky is 66 and not 70: in a function of fewer than 100 blocks c2 (0x107223d5) walks each web from its first definition; the null path of `new Sky` is a second definition that joins a region
 // already walked, so its piece is always split off and does not count. With the rule for 100 blocks or more it counts (70), but the code of this source is then 2087 bytes off (patched compiler), so the original very likely had fewer than 100 blocks too.
+// 2026-12-31 (still 6): each ring digit is read once into a local (`tens`, `ones`). Same code for 1.01, 1894 inline nodes instead of 1916. Built as 1.00 (Config::Load with two arguments) the text
+// gives the 1.00 code except for the size of SnowFall and the registers of 0xb / 1 (14 lines); with six direct reads of kDigits 30 lines. So a new form has two tests: both builds, and 1893 to 1896 nodes.
+// Two more searches (log, 2026-12-31), no form found. On the lead's order one of three changes of priority gives the original: Sky up to the constant 2, the constant 2 down, or particleSprites[0] down.
 // The ring keys' digits. 2026-12-24 (iteration 340): a const table: 0x4e13b8 lies in .rdata among this file's float constants, while the string literals (also the other files'
 // "0123456789") lie in .data.
 static const char kDigits[] = "0123456789";
@@ -1920,12 +1923,14 @@ void Stage::InitEnvironment(const std::string& dir)
         float glowSize = config.GetFloat("GlowSize");
         this->sky->SetGlow(layer.c_str(), &texCache, glowSize);
         for (int i = 0; i < rings; i++) {
-            mapKey[4] = kDigits[i / 10];
-            mapKey[5] = kDigits[i % 10];
-            sizeKey[4] = kDigits[i / 10];
-            sizeKey[5] = kDigits[i % 10];
-            locKey[4] = kDigits[i / 10];
-            locKey[5] = kDigits[i % 10];
+            char tens = kDigits[i / 10];
+            char ones = kDigits[i % 10];
+            mapKey[4] = tens;
+            mapKey[5] = ones;
+            sizeKey[4] = tens;
+            sizeKey[5] = ones;
+            locKey[4] = tens;
+            locKey[5] = ones;
             layer = path;
             const char* map = config.GetString(mapKey);
             layer += map;

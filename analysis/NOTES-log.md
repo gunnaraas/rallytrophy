@@ -12990,3 +12990,28 @@ Read in the decompiled c2.dll, not tested by a compile:
 
 Derived from the traces, not tested: the present order needs the piece of `rings` out of the split at the ring loop, or both the constant 10 and `&texCache` out of it. The loop's `idiv` holds
 the 10 there, so the second way looks closed.
+
+### Two searches for a source form (2026-12-31): one better form, still 6 bytes
+
+**The ring digits.** `char tens = kDigits[i / 10]; char ones = kDigits[i % 10];` and six stores of these, in place of six reads of the table. The 1.01 code is the same. The 1.00 build tells the two
+apart. 1.00 passes two arguments fewer to Config::Load (4 inline nodes), and there two `_Eos` are calls. To see this, compile the function with a temporary two-argument overload of Config::Load:
+
+| Form | Nodes for 1.01 | Lines off 1.00 |
+|---|---|---|
+| six reads | 1916 | 30 |
+| two locals | 1894 | 14: the size of SnowFall (0x5c there, 0x7c here) and the registers of 0xb / 1 |
+
+If that call is the only difference in the source of the two builds, the body has 1893 to 1896 nodes. The two locals are one way to get there, not proved to be the only one.
+
+**Which priorities matter (diagnosis with a patched compiler).** Each web of the function alone was moved to priority 300, 71, 67, 19 and 1, on three orders of the glow fields (1,020 traces).
+With surfaceId first or last none gives the original. On the lead's order three do:
+
+- the new Sky's web from 66 to 71 (a tie at 69 is enough; 300 is not right)
+- the constant 2 from 69 to 19 or 1
+- the shared pointer `particleSprites[0]` from 384 to 67 or 19. edi is then free while the constant 2 is coloured, and the split makes three more pieces (0xd, 4, 5) before the trio.
+
+The third is new. It would need the value read for the texture of the second sprite to be a web of its own; locals, references and dereferences tried all merge into one web.
+
+**Forms.** About 60 spellings of the strings, the Sky, the sprites, the loop, the config results and the switch, for the present and the lead's order. None changes the sizes of the splits. The
+best is still the lead with the result of the `carEnvTex` load in a local: constant 2 = 68, Sky = 66. Unsigned field types have no effect, since constant webs are keyed by value alone.
+With the limit of 100 blocks patched away the function is 146 lines off.
