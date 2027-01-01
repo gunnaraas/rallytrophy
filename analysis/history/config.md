@@ -75,3 +75,80 @@ Throws a filename-bearing missing-variable error for the first entry that was ne
 // that global to 0 at the start of operator+ gives the 347-byte form. Moving file_error to its own header, to config.cpp or up to <string>, or an
 // inline user of operator+ in the header, does not change the order (6 variants).
 ```
+
+## Notes moved from the source (2027-01-01)
+
+### file 0x4053e0
+
+```text
+Key/value configuration files (.ini style), e.g. data/language/language.ini.
+Config TU, 0x4053e0..0x409590 and the ConfigEntry constructor COMDAT 0x409670 (after its pair 0x409640); language.cpp
+(0x404c80..0x4053a0) is the TU before it. The reader state 0x507e7c/80 is only referenced from here (file-statics).
+<string> ahead of rallytrophy.h (so ahead of <windows.h>): the std::string members whose bodies are compiled last then end
+with string::_Copy (try / catch, ebp frame) right before operator+ 0x408fd0, which makes operator+ exact (see there).
+<math.h> in front of the standard library: only with its inline functions there does the compiler emit this file's inline and template
+functions in the original's order (analysis/linking.md, "What decides the order behind the last function").
+```
+
+### ReadWord 0x4054f0
+
+```text
+Keep `i` read from the global before the test (edi pushed before the jl); assigning i = pos first merges i and pos.
+Copies the next word of the current statement into `word`; returns its length.
+History: analysis/history/language.md
+```
+
+### Config::ParseString 0x405670
+
+```text
+Parses one quoted string: the text between the first two '"' characters of the statement. Throws file_error when a quote is missing.
+Both throws expand file_error inline like the original (1109 vs 1069 bytes); the original runs out of inline
+budget just before the second throw's filename string and calls assign() there.
+History: analysis/history/config.md
+```
+
+### Config::Define 0x4076c0
+
+```text
+Replaces the key definitions with count entries of the requested storage types.
+The inline SetType helper preserves the original constructor inlining budget.
+```
+
+### Config::Validate 0x4079c0
+
+```text
+Throws a filename-bearing missing-variable error for the first entry that was never assigned.
+The filename is the implicit const char* -> string temporary. The dead `new` below keeps _Tidy out of line and gives the
+original's state 11 and spends the same inline budget.
+History: analysis/history/config.md
+```
+
+### Config::GetInt 0x407d50
+
+```text
+Direct vector indexing preserves VC6's original string-comparison inlining.
+Returns an integer value; throws if no entry has both this name and type.
+```
+
+### operator+ 0x408fd0
+
+```text
+Exact only with <string> as the first include of this file. c2 copies the end of a function into a jump to it when the copied
+instructions are at most 20 bytes (c2 0x1073663c); it measures them before it knows this function's own frame kind, with the flag the
+previous function left (0x107ac388: esp-relative operands count one byte more). After string::_Copy (ebp frame) the epilogue still fits.
+The include is not proven to be the original's.
+History: analysis/history/config.md
+operator+(const char*, const string&)
+```
+
+### file_error::file_error 0x409390
+
+```text
+Header-inline constructor, out-of-line copy. It matches only when two callees already have compiled bodies
+in this object by the time it is compiled, because VC6 then treats them as non-throwing and drops the EH
+state stores in front of the calls: the empty logger (an inline function in rallytrophy.h, emitted just
+before this constructor) and std::string::_Tidy. The
+inlined copies in ParseLoad are compiled earlier and keep the stores, as in the original. Needs /YX,
+which moves this copy to the end of the object. Measurements: analysis/NOTES-log.md, "Emission order".
+file_error::file_error(filename, message)
+```

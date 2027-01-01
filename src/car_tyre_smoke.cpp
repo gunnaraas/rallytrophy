@@ -1,5 +1,4 @@
-// The smoke and dust clouds of the wheels, class TyreSmoke (0x479170-0x47b48f, vtable 0x4e2204). Map:
-// analysis/range-478870.md section 2.3.
+// TyreSmoke, the smoke and dust clouds of the wheels (vtable 0x4e2204).
 #include "race.h"
 #include "rallytrophy.h"
 #include "car_particles.h"
@@ -11,12 +10,12 @@
 #include "x87_xform.h"
 #include "float_bits.h"
 
-// Statics set by Spawn and read by the spawn cores.
-// Defined without initialiser in the original's order: with a precompiled header the compiler lays them out from the last to the first.
+// Set by Spawn and read by the spawn cores.
+// The order of these definitions without initializer must stay for the match.
 static int s_tablesReady;  // 0x563f44
 
 
-// Per sprite row 0x11..0x15: velocity damping base per second, fade-in fraction.
+// Per sprite row 0x11..0x15: the velocity damping base per second and the fade-in fraction.
 static const float DAMP_BASE[5] = { 0.5f, 0.5f, 0.35f, 0.5f, 0.3f }; // 0x4e2150
 static const float FADE_AT[5] = { 0.1f, 0.1f, 0.1f, 0.1f, 0.25f };    // 0x4e2164
 extern const float g_particleCellSizes[5] = {0.0625f, 0.0625f, 0.125f, 0.0625f, 0.125f};  // 0x4e2178: quad width per sprite row 0x11..0x15
@@ -49,9 +48,9 @@ TyreSmoke::~TyreSmoke()
 {
 }
 
+// Ages, moves, damps and fades the particles (dt in seconds) and keeps their bounding box. The age advances by 2 * dt,
+// so a particle lives half its `lifetime`. Particle::gravity is the growth of the size per second here.
 // FUNCTION: RALLYTROPHY 0x479250
-// Ages, moves, damps and fades the particles; keeps their bounding box. dt in seconds. The age advances by 2 * dt, so a particle lives half
-// its `lifetime`. Particle::gravity is the growth of the size per second here.
 void TyreSmoke::Update(float dt)
 {
     float damp[5];
@@ -70,7 +69,8 @@ void TyreSmoke::Update(float dt)
     while (p != 0) {
         Particle* next = p->next;
         if (FloatBelow(p->age, p->lifetime)) {
-            // fakematch: 2026-12-28 (untagged until now): the pointer; with p->velocity and `*= d` as in WheelSpray::Update 4 bytes differ.
+            // fakematch: 2026-12-28: the pointer; with p->velocity and `*= d`, as in WheelSpray::Update, 4 bytes
+            // differ.
             Vec3* vel = &p->velocity;
             p->position += *vel * dt;
             ownBounds.Extend(p->position);
@@ -100,9 +100,9 @@ void TyreSmoke::Update(float dt)
     }
 }
 
+// Emits particles of the given kind (0..4) from a wheel and returns the emission ratio of the core. backTime = the time
+// in seconds by which a particle is set back on its way, age = its age at the start.
 // FUNCTION: RALLYTROPHY 0x479490
-// Emits particles of the given kind (0..4) from a wheel; returns the emission ratio of the core. backTime = the time in seconds by which a
-// particle is set back on its way, age = its age at the start.
 float TyreSmoke::Spawn(int type, float backTime, float age, Wheel* wheel, CarBody* body)
 {
     s_wheel = wheel;
@@ -122,9 +122,9 @@ float TyreSmoke::Spawn(int type, float backTime, float age, Wheel* wheel, CarBod
     return 0.0f;
 }
 
-// FUNCTION: RALLYTROPHY 0x479530
-// Separate size locals for the sine products preserve the original x87 operand order.
 // Draws every visible live particle as a rotated camera-facing quad.
+// The separate size locals for the sine products must stay for the match.
+// FUNCTION: RALLYTROPHY 0x479530
 void TyreSmoke::Render(RenderDevice* device, Camera* camera)
 {
     if (particles == 0 || texture == 0) {
@@ -200,8 +200,8 @@ void TyreSmoke::Render(RenderDevice* device, Camera* camera)
     }
 }
 
-// Core 1 thresholds (the guarded function statics below are 1 / (hi - lo)).
-// The constants of this file in the order the original has them in .rdata (0x4e218c..0x4e2204).
+// The thresholds of core 1 (the guarded function statics are 1 / (hi - lo)).
+// The constants of this file are in the order of the original's .rdata (0x4e218c..0x4e2204).
 static const float C1_SLIP_LO = 1.0f;  // 0x4e218c
 static const float C1_SLIP_HI = 4.0f;  // 0x4e2190
 static const float C1_SPEED_LO = 5.0f;  // 0x4e2194
@@ -233,13 +233,11 @@ static const float F5_hi1 = 30.0f;  // 0x4e21f8
 static const float F5_lo2 = 1.0f;  // 0x4e21fc
 static const float F5_hi2 = 4.0f;  // 0x4e2200
 
+// Spawn core 1: emits one particle with a probability of total / 512 and returns total / 255. `total` is the sum of
+// three ramps of 0..256 (slip along and across the wheel, speed of the car), at most 256; the ramps also give the
+// opacity. In the five cores the random number of the pool test and of `p->age = age` must stay a local for the match.
 // FUNCTION: RALLYTROPHY 0x4799f0
-// Spawn core 1: emits one particle with a probability of total / 512 and returns total / 255. total is the sum of three ramps of 0..256 (slip along
-// and across the wheel, speed of the car), at most 256; the ramps also give the opacity.
-// slip/speed/lat are ONE float scratch `v` (as in SpawnCore2); separate floats change the slot order.
 // History: analysis/history/car_tyre_smoke.md
-// In the five cores the pool lines and `p->age = age` are plain statements: the random number is a local of its own, which takes no
-// turn of the eax / ecx / edx rotor; read inside the condition it takes one, and every scratch register behind the pool is one off.
 float TyreSmoke::SpawnCore1(float backTime, float age)
 {
     static float kSlip = 1.0f / (C1_SLIP_HI - C1_SLIP_LO);
@@ -278,7 +276,7 @@ float TyreSmoke::SpawnCore1(float backTime, float age)
         total = 256;
     }
     float count = (float)total;
-    // The original divides (the constant has its own place in .rdata, 0x4e200c: VC6 names an unrounded reciprocal differently).
+    // This must stay a division for the match (constant 0x4e200c).
     float ratio = count / 255.0f;
     int roll = rand() & 0xff;
     if (roll >= total / 2) {
@@ -337,8 +335,8 @@ float TyreSmoke::SpawnCore1(float backTime, float age)
 
 static const float kInv32767 = 1.0f / 32767.0f;
 
-// Core 2 constants (.rdata 0x4e21a4..0x4e21b8, 0x4e222c..0x4e2240).
-// Cores 2 and 3 read the shared literals of the other cores, so these are macros; 1 / 255 is a division in every core.
+// The constants of core 2 (.rdata 0x4e21a4..0x4e21b8, 0x4e222c..0x4e2240).
+// Cores 2 and 3 read the shared literals of the other cores, so these are macros.
 #define C_inv512 (1.0f / 512.0f)                      // 0x4e222c
 #define C_spinScale (1.0f / 10240.0f)                 // 0x4e2230
 #define C_jit 9.1552734375e-5f                      // 0x4e2234
@@ -347,16 +345,15 @@ static const float kInv32767 = 1.0f / 32767.0f;
 #define C2_mixA 0.00175781245f                      // 0x4e2240
 
 
-// Core 3 constants (.rdata 0x4e21bc..0x4e21d0, 0x4e2244..0x4e2250).
+// The constants of core 3 (.rdata 0x4e21bc..0x4e21d0, 0x4e2244..0x4e2250).
 #define C3_grav 0.000683593738f                     // 0x4e2244
 #define C3_jit 3.0517578125e-5f                     // 0x4e2248
 #define C3_mixB 0.00253906241f                      // 0x4e224c
 #define C3_mixA 0.00134765625f                      // 0x4e2250
 
-// The scale is the pooled literal 256.0 (0x4e14e0), applied after the static reciprocal.
-// FUNCTION: RALLYTROPHY 0x479f60
+// The scale is the literal 256.0 (0x4e14e0).
 // Spawn core 2: like core 1, with slower growth and a small push upwards.
-// The three jitters are plain floats, evaluated in the order x, y, z and then added.
+// FUNCTION: RALLYTROPHY 0x479f60
 // History: analysis/history/car_tyre_smoke.md
 float TyreSmoke::SpawnCore2(float a, float b)
 {
@@ -451,9 +448,9 @@ float TyreSmoke::SpawnCore2(float a, float b)
     return ret;
 }
 
-// The scale is the pooled literal 256.0 (0x4e14e0), applied after the static reciprocal.
-// FUNCTION: RALLYTROPHY 0x47a4c0
+// The scale is the literal 256.0 (0x4e14e0).
 // Spawn core 3: like core 2 with larger particles that live shorter (size 0.5, lifetime 2) and no y jitter.
+// FUNCTION: RALLYTROPHY 0x47a4c0
 float TyreSmoke::SpawnCore3(float a, float b)
 {
     static float inv0 = 1.0f / (C3_hi0 - C3_lo0);
@@ -543,10 +540,9 @@ float TyreSmoke::SpawnCore3(float a, float b)
     return ret;
 }
 
-// inv1 is initialised before inv2 (0x4e21dc 5.0 comes ahead of 0x4e21e4 2.0).
-// The scale is the pooled literal 256.0 (0x4e14e0) and comes after the static reciprocal: `(v - lo) * inv * 256.0f`.
-// FUNCTION: RALLYTROPHY 0x47aa00
+// inv1 must be initialized before inv2 for the match (0x4e21dc, 5.0, comes ahead of 0x4e21e4, 2.0).
 // Spawn core 4: like core 3, but from the ground under the wheel, smaller (0.3) and with lifetime 1.
+// FUNCTION: RALLYTROPHY 0x47aa00
 float TyreSmoke::SpawnCore4(float a, float b)
 {
     static float inv0 = 1.0f / (F4_hi0 - F4_lo0);
@@ -634,9 +630,8 @@ float TyreSmoke::SpawnCore4(float a, float b)
     return ratio;
 }
 
-// The scale is the pooled literal 256.0 (0x4e14e0), applied after the static reciprocal.
-// FUNCTION: RALLYTROPHY 0x47af50
 // Spawn core 5: like core 3, with another growth and row of pictures.
+// FUNCTION: RALLYTROPHY 0x47af50
 float TyreSmoke::SpawnCore5(float a, float b)
 {
     static float inv0 = 1.0f / (F5_hi0 - F5_lo0);
@@ -723,8 +718,8 @@ float TyreSmoke::SpawnCore5(float a, float b)
     return ratio;
 }
 
-// Module-end guard pair VC6 emits for files that include the STL headers:
-// guard bit 0 of 0x5826d5, then atexit(0x402c90).
+// Initializer of the STL header statics and its registration at exit (guard bit 0 of 0x5826d5, then atexit of
+// 0x402c90).
 
 // FUNCTION: RALLYTROPHY 0x47b490
 // SYMBOL: _$E34

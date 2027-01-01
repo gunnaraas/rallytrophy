@@ -1,5 +1,4 @@
-// MenuScreen base class (0x437ea0-0x43907f): ten file-scope colour objects, the MenuScreen methods, and the module-end
-// stub. Map: analysis/range-437ea0.md.
+// The base class of the menu screens and the menu text colors.
 #include <string>
 #include "race.h"
 #include "rallytrophy.h"
@@ -23,12 +22,9 @@
 #include "car.h"
 #include "game.h"
 
-// Static colours (original: 0x437ea0-0x4381b4): ten colour objects with an inline constructor and an empty destructor. Each
-// gives four `_$E` COMDATs (initialiser, constructor, atexit registration, guarded destructor thunk). They are the static data
-// members of TextColors (include/text_colors.h): their guard bits share the bytes 0x508be4/0x508be5 and the destructor thunks
-// set them. The original has the two guard bytes behind all ten colours, ours stand between them. Tested with small sources:
-// the compiler does that when a function in front of these lines names the colours in this order; no such function is in the
-// image (the linker dropped it, or it was inline), so the difference stays.
+// The static data members of TextColors (include/text_colors.h): ten colors with an inline constructor and an empty
+// destructor. The original has their guard bytes (0x508be4, 0x508be5) behind all ten colors; ours stand between them.
+// History: analysis/history/menu_screen.md
 Color TextColors::selected(0xffeaf1f7);
 Color TextColors::unavailable(0xffa0a0a0);
 Color TextColors::item(0xff000000);
@@ -40,10 +36,10 @@ Color TextColors::localPlayer(0xffffa62a);
 Color TextColors::otherHuman(0xffffd79b);
 Color TextColors::leader(0xffd14a4f);
 
-// Generated code of the ten colour members: per object the initialiser (10 bytes), the constructor (11), the atexit
-// registration (12) and the guarded destructor thunk (21), in address order.
+// Generated code of the ten colors: per object the initializer, the constructor, the registration at exit and the
+// guarded destructor, in address order.
 
-static float g_sliderWidth = 400.0f;       // 0x4f8ce0: slider width (plain static: the original multiplies const * scale)
+static float g_sliderWidth = 400.0f;       // 0x4f8ce0: slider width
 
 // FUNCTION: RALLYTROPHY 0x437ea0
 // SYMBOL: _$E32
@@ -183,9 +179,9 @@ MenuScreen::~MenuScreen()
 {
 }
 
-// FUNCTION: RALLYTROPHY 0x438240
-// Lever: plain per-point stores (`pos[i].x = x; pos[i].y = y;`), not chained assignments - chains made VC6 copy x/y (+2 bytes).
 // Draws the left arrow cell (w x h at x, y) from the menu items sprite; `flag` picks the lit half of the atlas.
+// The four points must be stored one by one for the match.
+// FUNCTION: RALLYTROPHY 0x438240
 void MenuScreen::DrawLeftArrow(float x, float y, float w, float h, Color color, int flag)
 {
     Vec2 uv[4];
@@ -203,9 +199,8 @@ void MenuScreen::DrawLeftArrow(float x, float y, float w, float h, Color color, 
     g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
 }
 
-// FUNCTION: RALLYTROPHY 0x4383b0
-// Lever: plain per-point stores (`pos[i].x = x; pos[i].y = y;`), not chained assignments - chains made VC6 copy x/y (+2 bytes).
 // Draws the right arrow cell: the same atlas row as DrawLeftArrow, one cell further right.
+// FUNCTION: RALLYTROPHY 0x4383b0
 void MenuScreen::DrawRightArrow(float x, float y, float w, float h, Color color, int flag)
 {
     Vec2 uv[4];
@@ -223,9 +218,8 @@ void MenuScreen::DrawRightArrow(float x, float y, float w, float h, Color color,
     g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
 }
 
-// FUNCTION: RALLYTROPHY 0x438520
-// Lever: plain per-point stores (`pos[i].x = x; pos[i].y = y;`), not chained assignments - chains made VC6 copy x/y (+2 bytes).
 // Draws a slider bar (w x h at x, y): the empty bar, then the filled part for `value` (0..100) over it.
+// FUNCTION: RALLYTROPHY 0x438520
 void MenuScreen::DrawBar(float x, float y, float w, float h, int value)
 {
     Vec2 uv[4];
@@ -250,7 +244,8 @@ void MenuScreen::DrawBar(float x, float y, float w, float h, int value)
     g_renderDevice->DrawTexturedQuad((Vec2*)pos, (Vec2*)uv, color, 1.0f, 1.0f);
 }
 
-// Draws a 0..100 slider: left arrow, bar, right arrow. An arrow is lit when the row is selected and the value can move that way.
+// Draws a 0..100 slider: left arrow, bar, right arrow. An arrow is lit when the row is selected and the value can move
+// that way.
 // FUNCTION: RALLYTROPHY 0x438700
 void MenuScreen::DrawSlider(float x, float y, int value, int selected)
 {
@@ -285,13 +280,12 @@ void MenuScreen::DrawSpinner(WrappedGlyphFont* text, std::string* label, float x
     DrawRightArrow(right, y, aw, h, white, enabled && value < hi);
 }
 
+// Draws an icon between the two arrow cells (the icon's value `icon` lies in a..b). `text` is unused.
 // FUNCTION: RALLYTROPHY 0x438990
-// Draws an icon between the two arrow cells (for a value `icon` in a..b); `text` is unused.
-// The -1 lives in edi because DrawLeftArrow, DrawRightArrow and DrawTexturedQuad take Color by value (bitwise copy of `color`).
 void MenuScreen::DrawIconCell(WrappedGlyphFont* text, SpriteCell* cell, float x, float y, int selected, int icon, int a, int b)
 {
-    Color color;                       // slot 0x1c: white, the colour of both cell backgrounds and the icon
-    Color other;                       // slot 0x18: selected/unselected colour, stored but never read
+    Color color;                       // white: the color of both cell backgrounds and the icon
+    Color other;                       // selected or unselected color, stored but never read
     Vec2 uv[4];
     Vec2 pos[4];
     color.value = -1;
@@ -315,10 +309,9 @@ void MenuScreen::DrawIconCell(WrappedGlyphFont* text, SpriteCell* cell, float x,
     DrawRightArrow(x, g_screenScale.y * 5.0f + y, w, h, color, selected && icon < b);
 }
 
+// Adds delta to a volume and keeps it in 0..100: plays the limit sound (3) at either end, the move sound (0) otherwise.
 // FUNCTION: RALLYTROPHY 0x438be0
 // SYMBOL: ?AdjustVolume@MenuScreen@@QAEXPAHH@Z
-// Evidence: ev_e5708bce5e935b3631bf65aabe4486c745e193900d58c65781c931a3c9d9eed2
-// AdjustValue(value, delta, 0, 100) with the limit sound (3) at either end, the move sound (0) otherwise.
 void MenuScreen::AdjustVolume(int* value, int delta)
 {
     int result;
@@ -334,7 +327,7 @@ void MenuScreen::AdjustVolume(int* value, int delta)
     }
 }
 
-// Adds delta to a value and keeps it in lo..hi: the limit sound (3) at either end, the move sound (0) otherwise.
+// Adds delta to a value and keeps it in lo..hi: plays the limit sound (3) at either end, the move sound (0) otherwise.
 // FUNCTION: RALLYTROPHY 0x438c40
 void MenuScreen::AdjustValue(int* value, int delta, int lo, int hi)
 {
@@ -351,10 +344,9 @@ void MenuScreen::AdjustValue(int* value, int delta, int lo, int hi)
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x438ca0
-// Lever: single combined conditions on a local copy of *value (nested ifs gave 84 bytes).
-// Evidence: ev_2ab283cfb89f84060c770854ed06878ade9425b940cbb1b45f575886fa0a0e38
 // Flips a 0/1 option: delta < 0 switches it off, delta > 0 on; anything else plays the limit sound.
+// The two combined conditions on a local copy of *value must stay for the match.
+// FUNCTION: RALLYTROPHY 0x438ca0
 void MenuScreen::Toggle(int* value, int delta)
 {
     int cur = *value;
@@ -389,8 +381,8 @@ void MenuScreen::DrawToggle(WrappedGlyphFont* text, MenuLabel* labels, float x, 
     DrawSelector(text, &labels[value].text, x, y, w, selected, value, a, b);
 }
 
+// `white` must be constructed before it is assigned for the match.
 // FUNCTION: RALLYTROPHY 0x438dc0
-// Default construction precedes white assignment to preserve VC6 EH-state scheduling.
 void MenuScreen::DrawSelector(WrappedGlyphFont* text, std::string* value, float x, float y, float w, int selected,
                               int current, int lo, int hi)
 {
@@ -416,8 +408,8 @@ void MenuScreen::DrawCursor(Vec2 position)
     m_game->DrawCursor(position);
 }
 
-// The index of the first enabled item rectangle first..last that contains the point (in screen pixels), or -1. first == -1
-// tests all of them.
+// Returns the index of the first enabled item rectangle in first..last that contains the point (screen pixels), or -1.
+// first == -1 tests all of them.
 // FUNCTION: RALLYTROPHY 0x438f90
 int MenuScreen::HitTest(Vec2 position, int first, int last)
 {
@@ -438,7 +430,7 @@ int MenuScreen::HitTest(Vec2 position, int first, int last)
     return -1;
 }
 
-// Module end: guard-bit initialiser of the STL header statics and its atexit registration.
+// Initializer of the STL header statics and its registration at exit.
 // FUNCTION: RALLYTROPHY 0x439050
 // SYMBOL: _$E85
 

@@ -1,4 +1,4 @@
-// Stage zone, checkpoint and sound helpers (0x414861..0x416de0; one object in the original, no ctype guard between them).
+// Camera zones, reset points, track recording, splits, pace notes and the sounds of a stage.
 #include "stage.h"
 #include <math.h>
 #include <stdlib.h>
@@ -30,16 +30,15 @@
 #include "track_select_menu.h"
 #include "car.h"
 #include "game.h"
-// The tables stand behind the precompiled part: with /Yu the compiler drops unread statics of precompiled headers, and
-// the original has every copy (0x4f52c8, 0x4ff918, 0x500180).
+// These includes must stay behind the precompiled part for the match (tables 0x4f52c8, 0x4ff918, 0x500180).
 #pragma hdrstop
 #include "editor_note_icons.h"   // the tables 0x4f52c8..0x4f56ec
 #include "editor_stage_icons.h"
 
+// Returns the camera zone nearest to p among those whose farPlane reaches p, or null. A zone with flag 0 has a fixed
+// pose: p must also lie in the 90-degree pyramid in front of it, widened by 3 units.
+// Each dot product must be summed in three statements for the match.
 // FUNCTION: RALLYTROPHY 0x414870
-// The camera zone nearest to p among those whose farPlane reaches p, or null. A zone with flag 0 has a fixed pose: p must also lie in the
-// 90-degree pyramid in front of it, widened by 3 units.
-// Each dot product is summed in three statements like d2 (one expression makes VC6 emit the z term first).
 // History: analysis/history/unk_414750.md
 Camera* Stage::FindCameraZone(const float* p)
 {
@@ -86,7 +85,6 @@ Camera* Stage::FindCameraZone(const float* p)
     return found;
 }
 
-// Vec3's operator- (0x414330) is called out of line; its live result gives the original its EH frame.
 // Appends a track point at the body's current position once it is more than 10 units from the last one.
 // FUNCTION: RALLYTROPHY 0x4149d0
 // History: analysis/history/unk_414750.md
@@ -130,9 +128,8 @@ void Stage::LoadReset()
     if (0 < count) trackLength = recs[count - 1].distance;
 }
 
-// The reset point handed out when a cell has none. It has the layout of ResetPoint (include/race.h), but not its type: a member with a
-// constructor of its own leaves a constructor call in NearestResetPoint, which the original does not have. The original does register a
-// destructor for it at exit (0x414fa0), so its matrix has a destructor and no constructor.
+// The reset point returned when a cell has none. It has the layout of ResetPoint but must stay a type of its own for
+// the match: the original registers a destructor for it at exit (0x414fa0).
 struct DefaultMatrix {
     ~DefaultMatrix() {}
     float m[16];
@@ -143,11 +140,10 @@ struct DefaultResetPoint {
     int index;                            // 0x44
 };
 
-// Nearest reset point to position among those of its cell, then moved back by flag steps (clamped to the stage).
+// Finds the reset point nearest to `position` among those of its cell, then moves `flag` steps back (clamped to the
+// stage). Returns a fixed default point if the cell has none.
+// `best` must be declared inside the guard for the match.
 // FUNCTION: RALLYTROPHY 0x414dc0
-// The count is one local used by the guard and by the clamp: a global register web that is split around the loop (first
-// part edi, the clamp reads it from memory again). `best` belongs inside the guard: declared before it, its colouring
-// priority is -18 against the count's -16 and the count takes ebp.
 // History: analysis/history/unk_414870.md
 ResetPoint* Stage::NearestResetPoint(Vec3* position, int flag)
 {
@@ -239,9 +235,9 @@ struct SurfSlot {
     SET.pitchRange *= 0.2777778f; \
     SET.volRange *= 0.2777778f;
 
-// FUNCTION: RALLYTROPHY 0x414fe0
 // Stores the object's position as a start position; the slot is the digit at the end of a 7-character name (slot 0 for
 // other names).
+// FUNCTION: RALLYTROPHY 0x414fe0
 // History: analysis/history/stage_sounds.md
 void Stage::AddStart(PlaceObj* o)
 {
@@ -251,9 +247,9 @@ void Stage::AddStart(PlaceObj* o)
     starts[n] = o->position;
 }
 
+// Adds a split gate from an object whose name ends in its two-digit number: the two ends of the object's x extent at
+// the height of its position, the unit direction and length between them, the side vector and a radius around it.
 // FUNCTION: RALLYTROPHY 0x4150b0
-// Adds a split line from an object whose name ends in its two-digit number: the two ends of the object's x extent at the height of its position, the
-// unit direction and length between them, the side vector and a radius around it.
 // History: analysis/history/stage_sounds.md
 void Stage::AddSplit(PlaceObj* o)
 {
@@ -264,7 +260,7 @@ void Stage::AddSplit(PlaceObj* o)
     Vec3 ext;
     ext.z = 0.0f;
     ext.y = 0.0f;
-    // fakematch: 2026-12-28: only the place of this line, between two stores of ext; in front of ext it gives 15 differing bytes.
+    // fakematch: 2026-12-28: this line sits between two stores of ext; in front of `ext` it gives 15 differing bytes.
     SplitGate* rec = &splits[n];
     ext.x = o->boundsMin.x;
     X87XformT(&rec->start.x, &ext.x, o->matrix, &o->position.x);
@@ -289,9 +285,10 @@ void Stage::AddSplit(PlaceObj* o)
         splitsPerLap = m;
 }
 
+// Loads the ambient sounds of data/stage<N>.snd (one loop and the random events) and the five sounds of each road
+// surface. The speeds of the ranges are converted from km/h to m/s (0.2777778); volumes are in percent of the effects
+// volume.
 // FUNCTION: RALLYTROPHY 0x415370
-// Loads the ambient sounds of data/stage<N>.snd (one loop and the random events) and the five sounds of each road surface. The speeds of the
-// ranges are turned from km/h into m/s (0.2777778); volumes are in percent of the effects volume.
 // History: analysis/history/unk_415370.md
 void Stage::LoadSounds()
 {
@@ -333,7 +330,7 @@ void Stage::LoadSounds()
             e->SetSample(smp);
             CopyVector(*(Vec2*)&e->minTime, cfg.GetVector2(Event1Delay));
             CopyVector(*(Vec2*)&e->minVol, cfg.GetVector2(Event1Volume));
-            // A division; the original's CarSparks::SpawnOne reads the same constant 0x4e13ec.
+            // This must stay a division for the match (constant 0x4e13ec).
             float rt = (float)(rand() & 0x7fff) / (float)RAND_MAX;
             rt = rt * e->maxTime;
             ambient[i].timer = FloatToInt(rt * 1000.0f);
@@ -362,7 +359,7 @@ void Stage::LoadSounds()
 
 // FUNCTION: RALLYTROPHY 0x416000
 // SYMBOL: ??0AmbientSound@@QAE@XZ
-// The implicit constructor of AmbientSound, which this file emits.
+// The implicit constructor of AmbientSound.
 
 
 // FUNCTION: RALLYTROPHY 0x416010
@@ -412,8 +409,9 @@ void Stage::StopAll()
     }
 }
 
+// Counts the random events down by dt ms. One that is due plays with a random volume and gets a new random delay
+// (seconds).
 // FUNCTION: RALLYTROPHY 0x4160c0
-// Counts the random events down by dt ms; one that is due plays with a random volume and gets a new random delay (seconds).
 void Stage::UpdateAmbient(int dt)
 {
     for (int i = 0; i < ambientCount; i++) {
@@ -468,20 +466,20 @@ SampleHolder* Stage::GetBrakeSound(int i)
 
 
 
-// LoadSoundFiles (0x416260) reads the pace notes of data/stage<N>.npf (0x2c-byte records at +0x24c8, count +0x24cc) and the
-// positional sounds of data/stage<N>.spf (SoundSource array at +0x24d4, count +0x24d0).
+// LoadSoundFiles (0x416260) reads the pace notes of data/stage<N>.npf (0x2c-byte records at +0x24c8, count +0x24cc) and
+// the positional sounds of data/stage<N>.spf (SoundSource array at +0x24d4, count +0x24d0).
 
 extern void* __cdecl S10Alloc(int bytes);   // 0x4c1276
 extern void __cdecl S10Free(void* p);       // 0x4bd000
 
 
 
-// fakematch: 2026-12-28 (untagged until now): ours, and used by LoadSoundFiles only: the appends to `path` need four more inline calls behind them (these three and
-// Game::GetSfx); with fewer the third append is expanded, which the original calls. Any four would do, so which ones the original had is open.
+// fakematch: 2026-12-28: an accessor with one user; LoadSoundFiles needs four more inline calls behind the appends to
+// `path` (these and Game::GetSfx), else the third append is expanded.
 static inline SoundSystem* Snd() { return g_soundSystem; }   // the sound system, at every use in LoadSoundFiles
 
+// Returns surface sound slot i of the stage (0..15), or null when out of range.
 // FUNCTION: RALLYTROPHY 0x416240
-// Surface sound slot i of the stage (0..15), or null when out of range.
 SampleHolder* Stage::GetAccelerationSound(int i)
 {
     SampleHolder* r = 0;
@@ -491,12 +489,10 @@ SampleHolder* Stage::GetAccelerationSound(int i)
     return r;
 }
 
+// Reads the pace notes and the positional sounds of the stage.
+// Bug of the original: stage numbers of 1000 and up overflow `num` (stages are single digits).
+// Both phases must sit inside one `do { ... } while (0)` for the match.
 // FUNCTION: RALLYTROPHY 0x416260
-// Both phases sit inside one `do { ... } while (0)`, with `break` for the missing .spf: f and f2 keep separate slots and the
-// early exit jumps into the one path-destructor tail. One function-scope `char num[4]` serves both _itoa calls, with separate
-// magic/ver ints (the original's frame); as in the original, the buffer overflows for stage numbers >= 1000 (stages are
-// single digits). The source array is allocated by the member count (with the local count2 the loop bound is hoisted and
-// i counts down). The three log calls stand at the places of the 1.00 build.
 // History: analysis/history/unk_416240.md
 void Stage::LoadSoundFiles()
 {
@@ -560,7 +556,8 @@ void Stage::LoadSoundFiles()
                 Vec3 pos;
                 f2.Read(&pos, 0xc);
                 f2.Read(&idx, 4);
-                // fakematch: 2026-12-25 (iteration 358): GetSfx is an accessor of ours with this one user; &g_game->sfx[idx] is one inline site short (145 lines).
+                // fakematch: 2026-12-25: an accessor with one user; &g_game->sfx[idx] is one inline site short (145
+                // lines differ).
                 SfxRecord* r = g_game->GetSfx(idx);
                 path = "data/soundfx/";
                 path += r->file;
@@ -579,9 +576,8 @@ void Stage::LoadSoundFiles()
 }
 
 
+// Returns the nearest pace note (XZ distance squared < 1e6) of the stage cell under p, or null.
 // FUNCTION: RALLYTROPHY 0x416980
-// Nearest pace note (XZ distance squared < 1e6) of the stage cell under p, or null.
-// lists->paceNotes is a std::vector and p is copied into a local float[3] per iteration.
 // History: analysis/history/unk_416240.md
 PaceNote* Stage::FindPaceNote(float* p)
 {
@@ -604,13 +600,12 @@ PaceNote* Stage::FindPaceNote(float* p)
     return found;
 }
 
+// std::vector<TrackPoint>::insert(iterator, size_type, const TrackPoint&). The element is 16 floats with an
+// element-wise copy constructor, then a float and an int, with an out-of-line destructor.
 // FUNCTION: RALLYTROPHY 0x416a40
 // SYMBOL: ?insert@?$vector@UTrackPoint@@V?$allocator@UTrackPoint@@@std@@@std@@QAEXPAUTrackPoint@@IABU3@@Z
-// std::vector<TrackPoint>::insert(iterator, size_type, const TrackPoint&): the VC6 template instance. The element is a
-// 16-float block with an element-wise copy constructor, then a float and an int, with an out-of-line destructor. The float
-// matters: VC6 hoists the int out of the fill loop but re-reads the float each iteration, as the original does.
 
+// Copy-constructs a 0x48-byte record from b into a (no-op for a null a).
 // FUNCTION: RALLYTROPHY 0x416d40
 // SYMBOL: ?_Construct@std@@YAXPAUTrackPoint@@ABU2@@Z
-// Copy-constructs a 0x48-byte record from b into a (no-op for a null a).
 

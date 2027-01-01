@@ -1,4 +1,4 @@
-// Wheel (0x46c2c0-0x46d6ef, vtable 0x4e1ee8): one tyre of a Car. Map: analysis/range-46a8a0.md section 4.
+// Wheel, one tire of a Car (vtable 0x4e1ee8): spin, tire forces and force feedback.
 #include "car.h"
 #include "race.h"
 #include "x87_xform.h"
@@ -20,7 +20,7 @@ typedef char AssertWheelF32c[offsetof(Wheel, driveShare) == 0x32c ? 1 : -1];
 typedef char AssertWheelF264[offsetof(Wheel, tireRadius) == 0x264 ? 1 : -1];
 typedef char AssertWheelF28c[offsetof(Wheel, latSlipVelocity) == 0x28c ? 1 : -1];
 #endif
-// Defined here: the .bss order says this unit.
+// These globals must be defined in this file for the match.
 float g_physicsStep;                    // 0x50941c: length of the physics step in seconds (set from Car::dt)
 float g_physicsRate;                    // 0x509418: 1 / g_physicsStep (set from Car::invDt)
 static const float kMinLoad = 0.01f;   // 0x4e1edc
@@ -28,14 +28,12 @@ static const float kMinLengthSq = 0.0001f; // 0x4e1ee0
 static const float kLoadScale = 0.001f;    // 0x4e1ee4
 // The Pacejka "magic formula" (0x46d590, cdecl).
 static float Pacejka(float x, float B, float C, float D, float E);
-// Squared length through the accessors, the spelling of Car::UpdateSplits.
-// Each accessor result is a value of its own: the original holds y and z on the x87 stack until after the compare. Read directly
-// (v.x * v.x ...) the products are shared with the square root's sum and the held values are gone.
-// fakematch: 2026-12-25 (iteration 361, untagged until now): the accessors are used for the bytes only; with Vec3::SquaredLength() UpdateForces is 3567 bytes long and 2127 differ.
+// Returns the squared length through the accessors, as Car::UpdateSplits does.
+// fakematch: 2026-12-25: the accessors are for the bytes only; with Vec3::SquaredLength() UpdateForces is 3567 bytes
+// long and 2127 differ.
 static inline float LengthSq(const Vec3& v) { return v.X() * v.X() + v.Y() * v.Y() + v.Z() * v.Z(); }
 
-// Scales v to unit length unless it is shorter than 1e-5; returns the length it had.
-// v is copied to out after its length is taken (the original reads slip, not dir, for the length; Vec3::Length() rounds it before the compare).
+// Scales v to unit length in `out` unless it is shorter than 1e-5, and returns the length it had.
 static inline float NormalizeTo(Vec3& out, const Vec3& v)
 {
     float len = v.Length();
@@ -103,9 +101,9 @@ void Wheel::UpdateSpinMatrix(float dt)
     tire.local.Multiply(&steerMatrix, &spinMatrix);
 }
 
+// Clears forces, slip and spin; the normal points up and the wheel is off the ground. params.x and params.y are the
+// default slip angle limit and speed scale of the force feedback.
 // FUNCTION: RALLYTROPHY 0x46c6b0
-// Clears forces, slip and spin; the normal points up and the wheel is off the ground. params.x and params.y are the default
-// slip angle limit and speed scale of the force feedback.
 void Wheel::Reset()
 {
     tireForce.Clear();
@@ -137,12 +135,10 @@ void Wheel::Reset()
     params.y = 2.0f;
 }
 
-// |x| as a float. The products with |lonVel| use it, the two quotients take the double fabs: the
-// original evaluates fabs(lonVel) again at both divisions.
+// Returns |x| as a float. The two quotients use the double fabs instead, as the original does.
 static inline float Abs(float x) { x = (float)fabs(x); return x; }
 // result = a * s + b * t. The components are read before the first store, so result may be a or b.
-// fakematch: 2026-12-23 (iteration 319): used once. The original loads lat / lon before the forces in all three sums, so their operands are
-// not the numbered fields of lat / lon but copies; the plain expression per component gives 28 differing lines instead of 0.
+// fakematch: 2026-12-23: a helper used once; the plain expression per component gives 28 differing lines.
 static inline void Combine(Vec3& result, const Vec3& a, float s, const Vec3& b, float t)
 {
     float ax = a.x, ay = a.y, az = a.z;
@@ -151,12 +147,10 @@ static inline void Combine(Vec3& result, const Vec3& a, float s, const Vec3& b, 
     result.y = ay * s + by * t;
     result.z = az * s + bz * t;
 }
+// Computes the tire forces of one wheel: contact patch velocity, relaxed slip ratio and angle, Pacejka lateral and
+// longitudinal force with a friction circle limit and low-speed stiction, and applies the reaction to the car body.
+// The declarations must stay as they are for the match: the order of first mention numbers the symbols.
 // FUNCTION: RALLYTROPHY 0x46c790
-// Tyre forces of one wheel: contact patch velocity, relaxed slip ratio/angle, Pacejka lateral and longitudinal
-// force with a friction-circle limit, low-speed stiction, and the reaction applied to the car body.
-// The lon test goes through LengthSq() (accessors), lon's length is summed into a local before the reciprocal, as lat's is; one Dot() in x, y, z order; F
-// through Combine(); invRadius through a getter. Own symbols are numbered in order of first mention, declarations included: the length local puts lon's
-// fields first, and z before y in its sum gives y the larger number.
 // History: analysis/history/wheel.md
 void Wheel::UpdateForces()
 {
@@ -183,7 +177,7 @@ void Wheel::UpdateForces()
 
         // Ground-plane directions: longitudinal = axle x normal, lateral = normal x forward.
         lon = CrossProduct(axleW, normal);
-        // y and z are held for the compare (the accessor results in LengthSq()); the square root sums the members again.
+        // LengthSq() must stay in the test; the square root sums the members again.
         if (LengthSq(lon) < kMinLengthSq) {
             lon = forwardW;
         } else {
@@ -264,7 +258,7 @@ void Wheel::UpdateForces()
         latSlipState = (latVel - latSlipState * Abs(lonVel)) * latRelaxRate * g_physicsStep + latSlipState;
         if (blendSpeed < 1.0f) {
             float target = latVel / (fabs(lonVel) + 0.01f);
-            latSlipState = (1.0f - blendSpeed) * target + latSlipState * blendSpeed; // the original's double is (double)0.01f
+            latSlipState = (1.0f - blendSpeed) * target + latSlipState * blendSpeed; // 0.01 as (double)0.01f
         }
         float slipTan = latSlipState;
         float alpha = atanf(slipTan);
@@ -279,7 +273,7 @@ void Wheel::UpdateForces()
         }
         float latSlip;
         if (t < 0.0001f) {
-            // The original divides (the constant has its own place in .rdata, 0x4e1f20: VC6 names an unrounded reciprocal differently).
+            // This must stay a division for the match (constant 0x4e1f20).
             latSlip = latSlipN / 0.0001f;
         } else {
             latSlip = latSlipN / t;
@@ -305,8 +299,7 @@ void Wheel::UpdateForces()
         if (h < 0.001f) {
             h = 0.001f;
         }
-        // The unit components and the forces they become are the same two variables (one stack slot
-        // each in the original; separate ones give a frame of 0xe8 instead of 0xe4).
+        // The unit components and the forces they become must be the same two variables for the match.
         float lonForce = (g * slipRatio) / h;
         float latForce = g * g - lonForce * lonForce;
         if ((*(int*)&latForce & 0x80000000) != 0) {
@@ -325,7 +318,7 @@ void Wheel::UpdateForces()
         if ((float)fabs(alpha) < limit) {
             ffCentering = 1.0f;
         } else {
-            float range = 1.5707964f - limit; // computed before the rest of the expression in the original and held to its end
+            float range = 1.5707964f - limit; //
             float u = (float)fabs(latVel) * (((float)fabs(alpha) - limit) / range) / params.y;
             u = u * u;
             ffCentering = 1.0f - u;
@@ -342,7 +335,7 @@ void Wheel::UpdateForces()
         // Static friction at very low speed: pull the sliding velocity to zero, limited by the car's inertia.
         if (blendSpeed < 1.0f) {
             bool latStick = (float)fabs(latVel * g_physicsRate) < frictionLat * 9.81f;
-            float lonSlipForce = slipSpeed0 * g_physicsRate; // computed before the limit in the original
+            float lonSlipForce = slipSpeed0 * g_physicsRate; //
             bool lonStick = (float)fabs(lonSlipForce) < frictionLon * 9.81f;
             if (latStick || lonStick) {
                 Vec3 slip, dir;
@@ -378,7 +371,7 @@ void Wheel::UpdateForces()
     } else {
         latSlipState = lonSlipState = ffFriction = ffCentering = unk30c = params.z = dragForce.x = dragForce.y = dragForce.z = rollingResistance = tireForce.x = tireForce.y = tireForce.z = 0.0f;
     }
-    // The original's constants (1 ulp above 0.981f / 0.00981f) are 0.1f * 9.81f and 0.001f * 9.81f = 0.1 g and 0.001 g.
+    // The original's constants (1 ulp above 0.981f / 0.00981f) are 0.1f * 9.81f and 0.001f * 9.81f: 0.1 g and 0.001 g.
     float momentum = spin * tireMass * tireRadius;
     dragForce.z += steerDamage * (0.1f * 9.81f) * momentum;
     dragForce.z += 0.001f * 9.81f * momentum;
@@ -393,11 +386,9 @@ static float Pacejka(float x, float B, float C, float D, float E)
 }
 
 
+// Turns the wheel for dt seconds: drive torque and tire force first, then rolling resistance and brakes, which can stop
+// it but not reverse it.
 // FUNCTION: RALLYTROPHY 0x46d5d0
-// Turns the wheel for dt seconds: drive torque and tyre force first, then rolling resistance and brakes, which can stop it but not reverse it.
-// car->drivetrain is used directly at both calls (no Drivetrain local); `I = 1.0f / I` reuses the inertia
-// local.
-// The in-branch drivetrain term adds to the inertia I, not to wheelTorque.
 // History: analysis/history/wheel.md
 void Wheel::IntegrateSpin(float dt)
 {
@@ -406,7 +397,7 @@ void Wheel::IntegrateSpin(float dt)
     float wheelTorque = (dragForce.z + tireForce.z) * -rollRadius;
     float driveTorque = 0.0f;
     if (driven) {
-        I += car->drivetrain.GetInertiaAtWheels() * driveShare * 0.5f; // drivetrain load adds to the inertia
+        I += car->drivetrain.GetInertiaAtWheels() * driveShare * 0.5f; // the drivetrain load adds to the inertia
         driveTorque = car->drivetrain.GetDriveTorque() * driveShare * 0.5f;
     }
     I = 1.0f / I;
@@ -422,7 +413,7 @@ void Wheel::IntegrateSpin(float dt)
         spin = spin - f;
 }
 
-// Module end: guard-bit initialiser of the STL header statics and its atexit registration.
+// Initializer of the STL header statics and its registration at exit.
 
 // FUNCTION: RALLYTROPHY 0x46d6f0
 // SYMBOL: _$E23

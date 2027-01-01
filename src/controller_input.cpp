@@ -1,4 +1,4 @@
-// Game controller input and static init glue (0x4952e0-0x4982bf): DirectInput 8.
+// Game controller input through DirectInput 8, including force feedback.
 #include "controller_input.h"
 #include "rallytrophy.h"
 #include "texture.h"
@@ -10,13 +10,12 @@
 
 
 
-// Definitions without initialiser, in the original's order (with a precompiled header the compiler lays them out from
-// the last to the first).
+// The order of these definitions without initializer must stay for the match.
 char g_playerNameSuffix[4];  // 0x569e6c: appended after each player name, always empty
 int g_enumeratedPlayer;  // 0x569e68: player being enumerated
 int g_deviceCount;  // 0x569e64: devices collected by CollectDevice
 
-// Compiler-generated $E initialisers (construct, then atexit the destructor) of g_unusedVector, g_axisRanges and g_rotationAxisRanges.
+// Initializers of g_unusedVector, g_axisRanges and g_rotationAxisRanges: construct, then register the destructor.
 
 // FUNCTION: RALLYTROPHY 0x4952e0
 // SYMBOL: _$E29
@@ -118,21 +117,19 @@ bool g_overrideRanges;  // 0x569e5b: input.ini
 bool g_forceDigitalSteering;  // 0x569e5a: input.ini
 bool g_configureUiInGame;  // 0x569e59: configure UI drawn by the game (windowed)
 bool g_inputIniLoaded;  // 0x569e58
-std::vector<Vec3> g_unusedVector; // element type unknown: has an empty destructor; Vec3 reproduces the code [0x569e48]
+std::vector<Vec3> g_unusedVector; // 0x569e48: never used in the game; the element type is unknown (it has an empty destructor, as Vec3)
 AxisCalibration g_axisRanges[3];  // 0x569e30
 AxisCalibration g_rotationAxisRanges[3];  // 0x569e18
 int g_deviceMapped;  // 0x569e10: a device was mapped for this player
 IDirectInputDevice8A* g_candidateDevices[32];  // 0x569d90: their devices
 DeviceInstance g_candidateInstances[32];  // 0x565510: instance data of the candidates
-extern const GUID IID_IDirectInput8A;   // IID_IDirectInput8A [0x4e2920]
-extern GUID g_applicationGuid;   // the game's action-map GUID [0x5012d0]
+extern const GUID IID_IDirectInput8A;   // 0x4e2920
+extern GUID g_applicationGuid;   // 0x5012d0: the game's action-map GUID
 static void TraceAxisGuid(const GUID* type);
 
-// Calibration for one axis: DIPROP_RANGE unless OverrideRanges is set,
-// otherwise the matching input.ini axis range.
+// Gets the calibration of one axis: DIPROP_RANGE unless OverrideRanges is set, otherwise the matching axis range of
+// input.ini. Returns true only if the range comes from DIPROP_RANGE.
 // FUNCTION: RALLYTROPHY 0x495410
-// One if-chain over all six axis GUIDs setting an analog index i or a rotation index j (both -1 if none).
-// An inline AxisIndex helper (-1 if none) fixes the layout; i is for X/Y/Z, j for RX/RY/RZ.
 // History: analysis/history/controller_input.md
 bool GetAxisRange(IDirectInputDevice8A* device, DWORD object, float* min, float* scale, bool inverted)
 {
@@ -191,16 +188,15 @@ bool GetAxisRange(IDirectInputDevice8A* device, DWORD object, float* min, float*
                 return false;
             }
         } else {
-            DebugLogStub("input: get objectinfo failed"); // 0x5002b0, in .data: a literal
+            DebugLogStub("input: get objectinfo failed"); // 0x5002b0
         }
     }
     return ok;
 }
 
+// A debug trace of an axis GUID, empty in the release build.
+// It must stay static: the linker then keeps it apart from the other empty functions (0x48e660).
 // FUNCTION: RALLYTROPHY 0x495640
-// Empty in the release build (a debug trace of an axis GUID).
-// The original does not merge it with the other empty functions (0x48e660): it is static, and LINK merges static
-// functions only with static ones.
 static void TraceAxisGuid(const GUID* type)
 {
 }
@@ -213,8 +209,8 @@ ControllerInput::ControllerInput(HWND window, int players)
     SetupActionNames();
 }
 
-// FUNCTION: RALLYTROPHY 0x4956d0
 // Reads data/settings/input.ini once.
+// FUNCTION: RALLYTROPHY 0x4956d0
 void ControllerInput::LoadSettings()
 {
     if (!g_inputIniLoaded) {
@@ -281,9 +277,10 @@ static BOOL __stdcall MapDevice(const DeviceInstance* instance, IDirectInputDevi
                                 DWORD remaining, void* context);
 static BOOL __stdcall ConfigureCallback(void* surface, void* context);
 
-// FUNCTION: RALLYTROPHY 0x495a60
 // Creates DirectInput, names the players ("<text 0x94> <n>"), fills the action format and maps each player's devices.
-// Returns the HRESULT. `char number[32]` at function scope (after `names`) gives the frame 0x80 the original has.
+// Returns the HRESULT.
+// `char number[32]` must stay at function scope, after `names`, for the match.
+// FUNCTION: RALLYTROPHY 0x495a60
 // History: analysis/history/controller_input.md
 int ControllerInput::Init(int unused, int players)
 {
@@ -357,9 +354,8 @@ int ControllerInput::Init(int unused, int players)
     return 0;
 }
 
+// Names the mapped actions from the text table; the unused tail entries get a blank name and flag 0x10.
 // FUNCTION: RALLYTROPHY 0x496080
-// Names the mapped actions from the text table; the unused tail entries get
-// a blank name and flag 0x10.
 void ControllerInput::SetupActionNames()
 {
     g_inputActions[0].name = GetText(0xa3);
@@ -395,9 +391,8 @@ void ControllerInput::SetupActionNames()
     }
 }
 
+// Records an enumerated device for `player`, keeping a reference and acquiring it.
 // FUNCTION: RALLYTROPHY 0x496240
-// Records an enumerated device for `player`, keeping a reference and
-// acquiring it.
 void ControllerInput::AddDevice(const void* instance, IDirectInputDevice8A* device, int player)
 {
     int index = m_devices.size();
@@ -411,9 +406,9 @@ void ControllerInput::AddDevice(const void* instance, IDirectInputDevice8A* devi
     m_devices.push_back(entry);
 }
 
+// Unacquires and releases every device (saving its action map if `unmap`), then empties the device and per-player
+// lists.
 // FUNCTION: RALLYTROPHY 0x496300
-// Unacquires and releases every device (saving its action map if `unmap`),
-// then empties the device and per-player lists.
 void ControllerInput::ReleaseDevices(int unmap)
 {
     ReleaseEffects();
@@ -434,11 +429,10 @@ void ControllerInput::ReleaseDevices(int unmap)
     m_devices.resize(0);
 }
 
-// FUNCTION: RALLYTROPHY 0x496460
-// EnumDevicesBySemantics callback for Init (context = the ControllerInput). Devices
-// already mapped to the user (flag 0x10) are set up at once; other usable
-// ones are remembered, and if the user ends up with no device the first
+// EnumDevicesBySemantics callback for Init (context = the ControllerInput). Devices already mapped to the user (flag
+// 0x10) are set up at once; other usable ones are remembered, and if the user ends up with no device the first
 // remembered one that accepts the action map is used instead.
+// FUNCTION: RALLYTROPHY 0x496460
 static BOOL __stdcall MapDevice(const DeviceInstance* instance, IDirectInputDevice8A* device, DWORD flags,
                                 DWORD remaining, void* context)
 {
@@ -519,9 +513,9 @@ static BOOL __stdcall MapDevice(const DeviceInstance* instance, IDirectInputDevi
     return TRUE;
 }
 
+// EnumDevicesBySemantics callback: appends each device to the array passed as context (keeping a reference) and resets
+// the count after the last one.
 // FUNCTION: RALLYTROPHY 0x496690
-// EnumDevicesBySemantics callback: appends each device to the array passed as
-// context (keeping a reference) and resets the count after the last one.
 BOOL __stdcall CollectDevice(const DeviceInstance* instance, IDirectInputDevice8A* device, DWORD flags,
                              DWORD remaining, void* context)
 {
@@ -533,9 +527,9 @@ BOOL __stdcall CollectDevice(const DeviceInstance* instance, IDirectInputDevice8
     return TRUE;
 }
 
+// Rebuilds the device list: every device mapped to a DirectInput user name gets the action map and is assigned to the
+// player with that name.
 // FUNCTION: RALLYTROPHY 0x4966d0
-// Rebuilds the device list: every device mapped to a DirectInput user name
-// gets the action map and is assigned to the player with that name.
 void ControllerInput::EnumerateDevices()
 {
     ReleaseDevices(0);
@@ -584,9 +578,9 @@ void ControllerInput::EnumerateDevices()
 }
 static BOOL __stdcall AddEffectType(const EffectInfo* info, void* context);
 
+// Finds force-feedback devices (turning autocentering off when force feedback is enabled) and collects the effect types
+// each supports.
 // FUNCTION: RALLYTROPHY 0x496910
-// Finds force-feedback devices (turning autocentering off when force
-// feedback is enabled) and collects the effect types each supports.
 void ControllerInput::CollectEffectTypes()
 {
     ReleaseEffects();
@@ -614,9 +608,8 @@ void ControllerInput::CollectEffectTypes()
     }
 }
 
+// EnumEffects callback: records in InputDevice::effectTypes (the context) which effect types the device supports.
 // FUNCTION: RALLYTROPHY 0x496a20
-// EnumEffects callback: records which effect types the device supports in
-// the InputDevice passed as context (InputDevice::effectTypes).
 static BOOL __stdcall AddEffectType(const EffectInfo* info, void* context)
 {
     unsigned* types = (unsigned*)context;
@@ -656,11 +649,10 @@ static BOOL __stdcall AddEffectType(const EffectInfo* info, void* context)
     return TRUE;
 }
 
-// Reads the buffered input of `player`'s devices into the car controls. Returns 1 if a device had to be
-// reacquired. Action ids (InputAction::appData) 1-18 select the control to update.
+// Reads the buffered input of `player`'s devices into the car controls. Returns 1 if a device had to be reacquired.
+// Action ids (InputAction::appData) 1-18 select the control to update.
+// The steering and pedal rescale must read the literal 1.0f, not an extern, for the match.
 // FUNCTION: RALLYTROPHY 0x496b30
-// Exact. The steering / pedal rescale reads the literal 1.0f, not an extern: the constant's kind changes the register
-// webs of the loop, and with them the order of the reloads.
 // History: analysis/history/controller_input.md
 int ControllerInput::Poll(Controls* controls, int player)
 {
@@ -830,8 +822,8 @@ int ControllerInput::Poll(Controls* controls, int player)
     return reacquired;
 }
 
+// Sets digital left or right when `steering` is past +-0.1.
 // FUNCTION: RALLYTROPHY 0x496fc0
-// Digital steering: left/right when past +-0.1.
 void ControllerInput::SetDigitalSteering(float steering, Controls* controls)
 {
     int left = 0;
@@ -845,8 +837,8 @@ void ControllerInput::SetDigitalSteering(float steering, Controls* controls)
     controls->SetSteerLeft(left);
 }
 
+// Enumerates the devices again and recreates force feedback when it is enabled.
 // FUNCTION: RALLYTROPHY 0x497010
-// Re-enumerates the devices and recreates force feedback when enabled.
 void ControllerInput::Refresh()
 {
     EnumerateDevices();
@@ -857,8 +849,8 @@ void ControllerInput::Refresh()
     }
 }
 
+// Stops all effects, then unacquires all devices and releases them.
 // FUNCTION: RALLYTROPHY 0x497060
-// Stops all effects, unacquires all devices and releases them.
 void ControllerInput::Unacquire()
 {
     unsigned i;
@@ -879,9 +871,9 @@ void ControllerInput::Unacquire()
     ReleaseDevices(0);
 }
 
+// Creates one force-feedback effect of `type` (a single bit) on this device. Returns 0 if the device doesn't support it
+// or the creation fails.
 // FUNCTION: RALLYTROPHY 0x4970f0
-// Creates one force-feedback effect of `type` (a single bit) on this device,
-// or returns 0 if the device doesn't support it or creation fails.
 IDirectInputEffect* InputDevice::CreateEffect(int type, int start)
 {
     if ((effectTypes & type) != type) {
@@ -1023,12 +1015,9 @@ void ControllerInput::ReleaseEffects()
     m_effects.resize(0);
 }
 
-// Updates the effect parameters on every device: a constant force (type 1), conditions (types 4, 8)
-// or periodic effects (types 2, 0x20-0x100). Type 1 reads its magnitude from `a`; the condition types
-// take coefficients, the periodic ones a magnitude and period.
-// Case 1 copies `a` into a local magnitude (typeParams = &magnitude, not &a: the original stores it per iteration);
-// the effect memset comes before the periodic memset; the type-parameter stores are in the order the original emits
-// them, because VC6 keeps stores to a zeroed struct in source order relative to the argument loads.
+// Updates the effect parameters on every device: a constant force (type 1), conditions (types 4, 8) or periodic effects
+// (types 2, 0x20-0x100). Type 1 reads its magnitude from `a`; the condition types take coefficients, the periodic ones
+// a magnitude and period. The order of the stores to the zeroed structs must stay for the match.
 // FUNCTION: RALLYTROPHY 0x4974c0
 // History: analysis/history/controller_input.md
 void ForceEffect::SetParameters(int a, int b, int c)
@@ -1117,9 +1106,9 @@ void ForceEffect::SetParameters(int a, int b, int c)
     }
 }
 
+// Creates a force-feedback effect of `type` on one device or on all of them (0x400), starts it when `start` is 1 and
+// keeps it in m_effects.
 // FUNCTION: RALLYTROPHY 0x497780
-// Creates a force-feedback effect of `type` on one device or on all of them
-// (0x400), starts it when `start` is 1 and keeps it in m_effects.
 ForceEffect* ControllerInput::CreateEffect(unsigned device, int type, int start)
 {
     ForceEffect* effect = new ForceEffect;
@@ -1238,10 +1227,9 @@ void ForceEffect::Start()
 }
 
 
+// Shows DirectInput's device configuration UI, then rebuilds the device and effect lists. The game draws a "config"
+// image behind it when g_configureUiInGame is set; otherwise rendering is paused meanwhile.
 // FUNCTION: RALLYTROPHY 0x497d80
-// Shows DirectInput's device configuration UI, then rebuilds the device
-// and effect lists. The game draws a "config" image behind it when
-// g_configureUiInGame is set; otherwise rendering is paused meanwhile.
 void ControllerInput::ConfigureDevices()
 {
     Texture* image = 0;
@@ -1286,8 +1274,8 @@ void ControllerInput::ConfigureDevices()
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x497f30
 // ConfigureDevices callback: redraws the background image.
+// FUNCTION: RALLYTROPHY 0x497f30
 static BOOL __stdcall ConfigureCallback(void* surface, void* context)
 {
     ((ControllerInput*)context)->DrawConfigImage();
@@ -1303,9 +1291,7 @@ void ControllerInput::DrawConfigImage()
     }
 }
 
-// Compiler-generated functions VC6 emits for this module (STL template
-// instances). They match as compiled; each marker names the exact COFF
-// symbol, and the typedef under it only gives match.py a definition line.
+// STL instances and iostream functions of this file; each marker names the COFF symbol.
 
 // FUNCTION: RALLYTROPHY 0x497fe0
 // SYMBOL: ?insert@?$vector@UInputDevice@@V?$allocator@UInputDevice@@@std@@@std@@QAEXPAUInputDevice@@IABU3@@Z

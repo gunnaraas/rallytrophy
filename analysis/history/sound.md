@@ -143,3 +143,51 @@ This replaces the "tags kept" section above for the constructor and most of Upda
 - 0x4989c0: "miles guessed wrong window"
 - 0x498b20: "%i 3d handles allocated"
 - 0x499ec0: "release sound", "release ok"
+
+## Notes moved from the source (2027-01-01)
+
+### g_audibleSources 0x569e74
+
+```text
+The definitions without initialiser are in the original's order: with a precompiled header the compiler
+lays them out from the last to the first.
+```
+
+### SoundSystem::SoundSystem 0x4983a0
+
+```text
+The three inline calls behind the members leave the queue's constructor a budget share of 159: enough for one of its two
+iterator constructors, the other (0x49b540) is called. The stores through Vec3::Clear order the identity's row 0 before the position.
+History: analysis/history/sound_ctor.md
+```
+
+### SoundSystem::AllocateVoices 0x498b20
+
+```text
+The template's volatile unk4/active (include/sound.h) keep the clears in this order.
+Allocates up to the requested number of 2D and 3D sample handles and keeps
+the counts actually obtained.
+```
+
+### SoundSystem::LoadSample 0x498ec0
+
+```text
+The 1.00 build calls its debug logger at six places in LoadSample ("load sample: %s", "-- Found %i", "load pcm wav: %s",
+"load mp3: %s", "load adpcm wav: %s", "load unknown audio: %s"); 1.01 emits nothing for them, but the dead statements
+still count in VC6's inline budget (they decide which basic_string::_Eos calls are expanded).
+fakematch: the macro's spelling is a guess (`1 ? (void)0 : DebugLog` and `if (0) DebugLog` give other _Eos choices).
+```
+
+### SoundSystem::Update 0x499f80
+
+```text
+Copied with the row's operator=: its stores have the alias edges that keep InvertRigid's read of m[1][2] below them, as in
+the original (m_view.m[3][i] here: 128 differing lines).
+```
+
+### SceneTransform::Transpose3x3 0x49b570
+
+```text
+LEAD (2026-12-25, iteration 358): inline in the class it would stand where the original has it, among the template members, but SoundSystem::Update
+then expands it (1323 of 1298 bytes); as a member of the former stand-in class with float m[4][4] it stayed a call.
+```

@@ -137,3 +137,16 @@ then the sum is exact in any order of its terms. With the reference in the depth
 ## 2026-12-28 (audit of the replaced tags)
 
 0x479530: `v[3].position = pos`, `c = a; c += b; d = a; d -= b;` in place of the components; exact. 0x479250: `ownBounds.max = p->position`; exact. The reference `pos` and the pointer `vel` are tagged.
+
+## Notes moved from the source (2027-01-01)
+
+### TyreSmoke::SpawnCore1 0x4799f0
+
+```text
+Spawn core 1: emits one particle with a probability of total / 512 and returns total / 255. total is the sum of three ramps of 0..256 (slip along
+and across the wheel, speed of the car), at most 256; the ramps also give the opacity.
+slip/speed/lat are ONE float scratch `v` (as in SpawnCore2); separate floats change the slot order.
+History: analysis/history/car_tyre_smoke.md
+In the five cores the pool lines and `p->age = age` are plain statements: the random number is a local of its own, which takes no
+turn of the eax / ecx / edx rotor; read inside the condition it takes one, and every scratch register behind the pool is one off.
+```

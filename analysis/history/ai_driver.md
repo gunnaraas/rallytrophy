@@ -680,3 +680,165 @@ the parentheses at predictedHalfWidth, the double lineOffset (float 25 lines; fl
 ## 2026-12-28 (fourth pass, nothing replaced)
 
 Segment position in statements (`x = t * len0; x /= total;`), as quotients, and the half width in statements, in both functions: UpdatePathTarget at best 4 lines, UpdatePredictedTarget 2.
+
+## Notes moved from the source (2027-01-01)
+
+### SegmentIndex 0x49c130
+
+```text
+The player's segment on the AI path, read through a getter at every plain read in this file. Really a member of Player beside
+GetAiPath(); it stands here because any new declaration in include/race.h flips StageConfigLoader::LoadConfig 0x411600 (tie by symbol count mod 64, NOTES-log.md iteration 199).
+```
+
+### AIDriver::UpdateForward 0x49bfa0
+
+```text
+Heading of the car: its forward vector flattened to the ground and normalised.
+Read `c->body` in each statement from a Car* local (one CarBody* local changes the register chain).
+History: analysis/history/ai_driver.md
+```
+
+### AIDriver::Update 0x49c020
+
+```text
+The original divides (the constant has its own place in .rdata, 0x4e27b4: VC6 names an unrounded reciprocal differently).
+```
+
+### SetSpline 0x49c130
+
+```text
+splineParams: x, y, z = t, t^2, t^3 for Vec3Slot::Spline.
+z as t * t * t: same bytes at every site, but one shared expression less each, which UpdatePredictedTarget needs.
+```
+
+### AIDriver::UpdatePathTarget 0x49c130
+
+```text
+Finds the car's place on the AI path: nearest spline piece, the target and look-ahead points, the distances to both track edges, and the heading errors.
+History: analysis/history/ai_driver.md
+```
+
+### AIDriver::UpdatePathTarget 0x49c130
+
+```text
+The shorter one on the left in both tests: the original keeps |A| / |B| in a slot of their own.
+```
+
+### AIDriver::UpdatePathTarget 0x49c130
+
+```text
+fakematch: 2026-12-28: the parentheses around the product, here and in the two other arms: each leaves the one x87 copy the scheduling window
+is short of (without them 27 lines differ). In the other arms the sum stands before `/= total`: as one quotient 11 lines differ.
+```
+
+### AIDriver::UpdatePathTarget 0x49c130
+
+```text
+The whole-vector subtract (flat.y is 0, so y - 0 folds). The original stores x, keeps y on the x87 stack for the
+length and reloads x, as this gives; two component lines kept x on the stack.
+```
+
+### AIDriver::UpdatePathTarget 0x49c130
+
+```text
+n again for the offset from the car to the target point: the original keeps it in n's own slot (EH state 5, esp+0x18;
+a separate object would need a ninth state), as UpdatePredictedTarget does with its n.
+```
+
+### AIDriver::UpdatePathTarget 0x49c130
+
+```text
+Q is a copy of racingLinePoint (the original's int copy). VC6 re-associates Q.Length() to (y*y + z*z) + x*x here and
+holds y, z on the x87 stack, as the original does.
+```
+
+### AIDriver::UpdatePathTarget 0x49c130
+
+```text
+startOffset is stored in both arms: three paths then end in `return result`, which gives result the reference count its slot needs.
+```
+
+### AIDriver::FindNearestSegment 0x49d560
+
+```text
+Finds the path segment closest to the car and stores its index in Player::segmentIndex. `full`: tests all segments, else the
+current one, the four after it and the one before it.
+Every path ends in the one trailing `segmentIndex = bestIndex`; VC6 clones that store per exit as the original.
+History: analysis/history/ai_driver.md
+```
+
+### AIDriver::UpdateLookAheadTarget 0x49d970
+
+```text
+Finds the point to steer for: goes along the path by the look-ahead distance (forward speed * 1.43 + 1 m, at least 5 and,
+with limitLookAhead, at most 36), takes the point of the racing line there and stores its sideways part as steerOffset. Always returns 0.
+fakematch: 2026-12-28: the names step1, step2 and offset were picked because the frame slots depend on the names of the locals (tools/localslots.py):
+`side` must be at the original's ebp-0x80, which only the unwind table shows. step1 and step2 mean the same in the functions below.
+History: analysis/history/ai_driver.md
+```
+
+### AIDriver::UpdateLookAheadTarget 0x49d970
+
+```text
+perpendicular of the path direction, normalised in the plane
+The two y zeros are written before lateral.x / z, so the lateral.z store is followed directly by its read in the
+length: VC6 then keeps the value (`fst lateral.z; fmul lateral.z`, the original's).
+```
+
+### AIDriver::UpdatePredictedTarget 0x49e3d0
+
+```text
+The path point, track width, racing line point and steerOffset for the place where the car will be in 1.43 s (at most 15 m/s), on the nearest
+spline piece there. Always returns 0.
+Which square of a length VC6 loads first follows from the number of its shared-expression temp (key 192 * number
+mod 65536; NOTES); the lines tagged fakematch settle the numbers.
+History: analysis/history/ai_driver.md
+```
+
+### AIDriver::UpdatePredictedTarget 0x49e3d0
+
+```text
+2026-12-23 (iteration 317): fakematch: the sum in two statements, spline and t2 at function scope: the shared-expression numbers of the
+squares below decide which operand loads first, and they need these counts (NOTES).
+2026-12-24 (iteration 338): the sum is one statement again; the scopes of spline and t2 stay.
+```
+
+### AIDriver::UpdatePredictedTarget 0x49e3d0
+
+```text
+Blend the node values and take the line direction.
+2026-12-25 (iteration 358): fakematch: the parentheses around the first product add the one entry the scheduling window is short of (as at trackHalfWidth
+above); without them 2 bytes. The same parentheses stand in the three arms (`(t * len0) / total` and so on): without them 14 lines differ. The blend in statements through a local is gone: its operand order came from targetLineOffset read without the accessor below.
+```
+
+### AIDriver::UpdatePredictedTarget 0x49e3d0
+
+```text
+n.y = 0 after the swap (the original's store sits between the z subtract and the px store); written before it, VC6 kept
+the scaled n.z on the x87 stack for the steerOffset dot, the original stores and reloads it.
+```
+
+### AIDriver::CanOvertake 0x49f1f0
+
+```text
+Decides whether the driver can pass another car: 1 if its squared speed times 2.5 is above the other's (the second test, times 1.5 for a
+local human closer than 12 m, adds nothing to that). Also sets overtakeFactor, the divisor of the throttle behind that car: 0 (no effect)
+unless this car is at least as fast and faster than 5 m/s (2 m/s in the start phase, any speed behind a local human); it grows with the ratio
+of the speeds and as the distance falls below 14 m, and is a quarter larger when the result is 1.
+EXACT. What makes it match: the speeds are sqrtf(SquaredLength()) (with Vec3::Length() 499 bytes instead of 522), a and b
+are copied by the Vec3 constructor (the original copies x, y, z), and q1 names a.z first, as q2 does.
+History: analysis/history/ai_driver.md
+```
+
+### AIDriver::UpdateWander 0x49f7d0
+
+```text
+The original divides (the constant has its own place in .rdata, 0x4e15c8: VC6 names an unrounded reciprocal differently).
+```
+
+## Tags tried again in plain form (2027-01-01)
+
+About 150 forms, none exact, so the tags stay:
+
+- UpdatePredictedTarget 0x49e3d0, `lineOffset` as a float: 60 forms, 7 differing bytes at best.
+- UpdatePathTarget 0x49c130, the perpendiculars and the half width of the track: 106 differing bytes at best.

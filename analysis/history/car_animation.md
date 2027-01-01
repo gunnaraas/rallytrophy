@@ -241,3 +241,56 @@ static inline void SetZero(Vec3& v) { v.x = v.y = v.z = 0; }
 0x452eb0: G_AddRev (`+=` with the operands swapped) and the scalings by component are gone: every sum is `+=`, every scaling `*=`, the speed is SquaredLength(), and the offsets of
 the two people are added by component as in Car::UpdatePointVelocities (no casts). Exact. What made the plain form fail was one operand order in the driver's sum
 (6 bytes), settled by the bonnet's block using `s` again; the boot lid's block needs two locals (one in both 7 bytes, two in both 13). That one line is tagged.
+
+## Notes moved from the source (2027-01-01)
+
+### Car::UpdatePointAccelerations 0x452eb0
+
+```text
+A division (from 0.1 up to the 0.5 of the test above). Its reciprocal is not exactly 2.5, so it has
+a constant of its own among the literals (0x4e1ae4) beside the 2.5f of the other files (0x4e1eb8).
+```
+
+### H_Vec 0x453940
+
+```text
+The Vec3 that UpdateVisuals copies from Car::smoothDriverAcceleration, moved as dwords.
+fakematch: 2026-12-24 (iteration 341): the copy moves dwords; `Vec3 d(ctrl10);` or a plain float copy leaves
+UpdateVisuals at 5024 of 5036 bytes (1597 differ).
+2026-12-28 (iteration 364): in plain Vec3 form (`d *= 1.0f / d.Length(); d *= (len - 2.0f) * 0.083333336f;`, Clear(), `loc` declared after d, += for the
+positions) the size is 5036 and 4 bytes differ: the y and z terms of d's squared length change places. Shifting the symbol numbers does not move them.
+LEAD (2026-12-25, iteration 350): `d` lives in memory in the original (every read is an `fld [ebp-..]`), so something bound its address. Tried on a plain Vec3:
+operator*=, operator[], Length(), scale / length / "compress" helpers by reference, pointer and value: 4880..5024 bytes; memcpy 5030; dword stores
+through a free helper 5036 with 23 differing. Not found.
+```
+
+### Car::UpdateVisuals 0x453940
+
+```text
+Moves the visible parts once per frame, k = frame time in seconds: wipers and rain, loose bonnet and boot lid, steering wheel with shake,
+rpm and speed needles, the driver's body, head and arms (sway against the acceleration) and the colour of the dirt.
+The squared length is one sum, written the same way for all three square roots.
+Matches: the basis rows go through MatrixRow::Normalize, and the arms build A and B by whole assignments after default
+construction, so the A.x load is not held behind copy-constructor stores. This function reacts to its local-symbol count: one added or merged local flips the x87
+operand order of `steer += noise` (and others), so keep the declarations as they are.
+History: analysis/history/car_animation.md
+```
+
+### Car::UpdateCoDriverTilt 0x454d10
+
+```text
+Sway of the co-driver's body and head against the acceleration, as UpdateVisuals does it for the driver.
+Whole vector operations; `static axis` is declared after the second normalise.
+History: analysis/history/car_animation.md
+```
+
+### Car::LoadDriver 0x455070
+
+```text
+Car::LoadDriver(dir): loads <dir>driver.bmf and co_driver.bmf (bodies, heads, pivots), then the optional arm and
+transmission models.
+Exact with std::string. The material list comes from an accessor (one inline site per optional set decides which string
+operations are calls), and there is no local for the new part or set: the operand order of the last five appends follows
+the numbers of the function's own symbols modulo 2048.
+History: analysis/history/car_animation.md
+```

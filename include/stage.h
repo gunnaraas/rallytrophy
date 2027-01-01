@@ -1,7 +1,6 @@
-// Full layout of Stage (0x2534 bytes; ctor 0x40c9b0, dtor 0x40ebc0). The destructible members and their order come
-// from the unwind maps of both functions (states 0-41 = members in declaration order); the member types are chosen so
-// that VC6 generates the same destruction code as the original: see ~Stage. Include this header first in
-// the Stage TUs; it hides the partial declaration in race.h.
+// The full layout of Stage (0x2534 bytes; constructor 0x40c9b0, destructor 0x40ebc0). Include it first in the Stage
+// files: it hides the partial declaration in race.h.
+// The members, their types and their order must stay: they determine the destruction code of ~Stage.
 #ifndef STAGE_H
 #define STAGE_H
 #define STAGE_FULL_LAYOUT
@@ -19,13 +18,14 @@
 #include "animal_path.h"
 #include "mesh_set_loader.h"
 
-// Owned objects (only their destructors matter here).
+// Owned objects; only their destructors matter here.
 class SceneNode; class Sky; class WeatherEffect; class AiPath; class StageCell;
 struct PaceNote; class File;
 #include "tri_collector.h"           // TriCollector (Stage::CollectNearSphere / CollectInSphere)
 #include "sprite_list.h"
 #include "stage_sign.h"
-// One ambient sound event of the stage (0x88 bytes, dtor 0x40f380): a SoundSource plus its sample and random timing.
+// One ambient sound event of the stage (0x88 bytes, destructor 0x40f380): a SoundSource with its sample and random
+// timing.
 struct AmbientSound : public SoundSource {
     Sample* eventSample;               // 0x70: loaded by Stage::LoadSounds, released by ~Stage
     int timer;                         // 0x74: ms until it is played again
@@ -35,9 +35,9 @@ struct AmbientSound : public SoundSource {
 struct PlaceObj;
 #include "pace_note.h"
 
-// Empty-destructor value members (unwind through 0x402c90; arrays through the EH vector iterators with 0x490ad0).
+// Value members with empty destructors (unwind through 0x402c90; arrays use the EH vector iterators with 0x490ad0).
 
-// One 0x48-byte placed record: a segment from start to end, its frame and radius (empty ctor / dtor: the Stage's EH states).
+// A split gate (0x48 bytes): a segment from start to end, its frame and radius.
 struct SplitGate {
     SplitGate() {}
     ~SplitGate() {}
@@ -66,7 +66,7 @@ public:
     void LoadSaveBlock(void* data);     // 0x416ec0
     void SetReplayMode(int mode);       // 0x416ef0
     int GetReplayMode() const { return replayMode; }
-    // Name ours: Car::SetState, Car::PlaceAt and Car::UpdateWheelContact all copy the value through the FPU, as an accessor's value is.
+    // Returns the roughness of a surface. Keep this accessor for the match.
     float Roughness(int surface) const { return roughness[surface]; }
     void UpdateAnimal(class Player* player, int time, int dt); // 0x417540: the roaming animal (spawn near the player, walk its path record)
     ResetPoint* NearestResetPoint(Vec3* position, int flag); // nearest reset point
@@ -78,7 +78,7 @@ public:
     void RenderSky(class RenderDevice* device, class Camera* view); // 0x411350
     void UpdateWeather(class RenderDevice* device, class Camera* view, class DrawContext* context, float dt); // 0x411460
     void UpdateSky(class RenderDevice* device, class Camera* view, class DrawContext* context, float dt); // 0x411490
-    // Stage::Stage 0x40c9b0 calls ScanEffects at 0x40e6a2 and the cell lookup; CollectVisible 0x411170 calls Cell, then CollectRoots
+    // Stage::Stage (0x40c9b0) calls ScanEffects at 0x40e6a2. CollectVisible (0x411170) calls Cell, then CollectRoots
     // with the cell.
     void Build();                          // 0x40fcc0: the scene objects, reset points and pace notes into the grid cells
     void FillCells();                      // 0x40f390: each cell's list of the objects near it
@@ -165,11 +165,12 @@ public:
     Sprite skidSprites[1];                  // 0x908
     Sprite* particleSprites[2];            // 0x9dc: one texture, two blendings: [0] additive (sparks), [1] alpha (dust, spray, tyre smoke, exhaust, window rain)
     Texture* carEnvTex;                     // 0x9e4: CarBodyEnv<stage>.tga (InitEnvironment)
-    // The track recorder: CollectVisible 0x411170 calls AddPoint 0x4149d0 while 0x9e8 is set; AddPoint reads the body of the object
-    // at 0x9ec and appends to the TrackPoint vector at 0x9f0.
+    // The track recorder: while 0x9e8 is set, CollectVisible (0x411170) calls AddPoint (0x4149d0), which reads the body
+    // of the object at 0x9ec and appends to the TrackPoint vector at 0x9f0.
     int trackRecording;                     // 0x9e8: CollectVisible adds a track point each frame while set
     class Car* trackObj;                    // 0x9ec: the recorded car
-    // The vector destroys the 0x48-byte records through their scalar deleting destructor 0x4147a0; the insert is the out-of-line 0x416a40.
+    // The vector destroys the 0x48-byte records through their scalar deleting destructor (0x4147a0). The insert is the
+    // out-of-line 0x416a40.
     std::vector<TrackPoint> trackPoints;              // 0x9f0
     float trackLength;                      // 0xa00
     int resetPointCount;                             // 0xa04
@@ -190,7 +191,7 @@ public:
     MeshSet* animalMesh;                    // 0x13a4: the roaming animal (LoadAnimal); its destructor 0x401c30 is MeshSet's
     std::vector<AnimalPath> animalPaths;       // 0x13a8
     TriCollector groundTrace;              // 0x13b8: the constructor sets limit (0x13e8) to 0x11
-    // The save block of Stage::Save / LoadSaveBlock.
+    // The save block of Stage::Save and LoadSaveBlock.
     int replayMode;                         // 0x13ec: Stage::SetReplayMode
     int animalLogCount;                     // 0x13f0: saved first (4 bytes)
     int animalLogCursor;                    // 0x13f4

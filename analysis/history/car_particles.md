@@ -68,3 +68,49 @@ one operand order (`fld [eax]; fadd [esi+0x1c]`) is reversed, with the matrix th
 
 2026-12-28 (iteration 365): `CarParticles::SpawnCoreA` 0x47cd60: with `s_body->local.m` the 4 bytes differ with each of 13 shifts from 0 to 1024 more symbols in front, so the number of symbols is
 not the cause given above.
+
+## Notes moved from the source (2027-01-01)
+
+### CarParticles::Update 0x47c5a0
+
+```text
+VC6 loads const float objects from memory instead of folding them, which
+the guarded function statics below (1 / (hi - lo)) rely on.
+RAND_SCALE (1.0f / 32767.0f, 0x4e22b4) is kInv32767: one static serves both.
+kInv32767 (0x4e22b4) scales a whole rand() to 0..1 (masked random numbers have their own factors); the literal 0x4e23a4 is the division by 35 in
+three cores.
+```
+
+### CarParticles::SpawnCoreA 0x47cd60
+
+```text
+Spawn core A: emits a particle under the wheel with a probability of rate * chance / 256. chance is the sum of three ramps (slip along
+and across the wheel, speed of the car), and 256 when one of them is at its end.
+One shared float t for slip/speed/lat fixes the stack homes; copy-constructing local from the wheel position
+(not three field stores) places the delayed push edi.
+```
+
+### CarParticles::SpawnCoreC 0x47dc10
+
+```text
+Spawn core C: like core A, thrown higher with the speed of the car, and sideways only away from the car.
+local is copy-constructed from the wheel position (places the delayed push edi); side is
+accumulated (side = slipLat; side *= r2; side *= 0.15f), which loads slipLat before r2.
+```
+
+### CarParticles::SpawnCoreD 0x47e240
+
+```text
+Spawn core D: like core C, but thrown less high.
+The body speed is accumulated in f itself from three named component locals (vz, vy, vx;
+f = vz*vz; f += vx*vx; f += vy*vy; then sqrt in place): this keeps x and y on the FPU stack across fsqrt as
+the original does. The x/y jitter goes through a Vec3 jit local as in cores A, C and E.
+```
+
+### CarParticles::SpawnCoreE 0x47e8f0
+
+```text
+Spawn core E (splashes): like core D without the y damping and the second force term, but thrown as high as in core C and always outwards.
+The x/y jitter goes through a Vec3 jit local as in cores A and C: that keeps the x jitter spilled across the
+second rand() and gives the original's x operand order.
+```

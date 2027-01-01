@@ -1,10 +1,10 @@
-// Its own TU: the previous one ends with the ctype<wchar_t>::id initialiser pair 0x4b5320/0x4b5340;
-// this TU (0x4b5360..0x4b5910) ends with the pair 0x4b58f0/0x4b5910.
+// SceneTransform, the 4x4 matrix of the scene nodes (row vectors): multiplication, rotations and transforming a point.
+// BasisMatrix::identity and the constructor of BasisMatrix are here too.
 #include "quat_includes.h"
 #include <math.h>
 
-// The _$E block is the initialiser of the static identity matrix (wrapper 0x4b5350, ctor thunk 0x4b5360, atexit
-// registration 0x4b5400, guarded destructor 0x4b5410).
+// The initializer of the static identity matrix (wrapper 0x4b5350, constructor thunk 0x4b5360, registration at exit
+// 0x4b5400, guarded destructor 0x4b5410).
 BasisMatrix BasisMatrix::identity(Vec3(1, 0, 0), Vec3(0, 1, 0), Vec3(0, 0, 1));
 
 // FUNCTION: RALLYTROPHY 0x4b5350
@@ -33,11 +33,10 @@ BasisMatrix::BasisMatrix(const Vec3& a,const Vec3& b,const Vec3& c)
     m[15]=1;
 }
 
+// this = this * o for 4x4 row-major matrices (row vectors), computed in place one row at a time.
 // asm-kept: the original's hand-written inline assembly: asm-body frame (push ecx; mov [ebp-4],ecx; mov ecx,[ebp-4]),
 // a dec/jne row loop counted in eax and an fxch/faddp st(5) x87 schedule VC6 does not emit from C or C++.
 // FUNCTION: RALLYTROPHY 0x4b5490
-// this = this * o for 4x4 row-major matrices (row vectors), computed in place one row at a time.
-// Matches as the original's own __asm body: `this` spilled by the compiler for `mov ecx, this`, no saved registers.
 // History: analysis/history/quat.md
 void SceneTransform::Mul(const SceneTransform& o)
 {
@@ -112,13 +111,12 @@ void SceneTransform::Mul(const SceneTransform& o)
     }
 }
 
-// asm-kept: the original's hand-written inline assembly: asm-body frame (push ecx; push ebx; mov [ebp-4],ecx), a dec/jne
-// row loop counted in ebx and an fxch/faddp st(4) x87 schedule VC6 does not emit from C or C++.
-// FUNCTION: RALLYTROPHY 0x4b5540
 // this = a * b for affine matrices: rotation rows are the 3x3 products, translation row a[3] * R(b) + b[3].
-// Matches as the original's own __asm body; the compiler saves ebx because the block uses it.
-// History: analysis/history/quat.md
+// asm-kept: the original's hand-written inline assembly: asm-body frame (push ecx; push ebx; mov [ebp-4],ecx), a
+// dec/jne row loop counted in ebx and an fxch/faddp st(4) x87 schedule VC6 does not emit from C or C++.
+// FUNCTION: RALLYTROPHY 0x4b5540
 // SYMBOL: ?Multiply@SceneTransform@@QAEXPBU1@0@Z
+// History: analysis/history/quat.md
 void SceneTransform::Multiply(const SceneTransform* a, const SceneTransform* b)
 {
     // Each row i: m row i [0..2] = a row i [0..2] * the 3x3 part of b (the fourth column is left alone);
@@ -180,13 +178,12 @@ void SceneTransform::Multiply(const SceneTransform* a, const SceneTransform* b)
 }
 
 
+// this = this * other for affine matrices, in place (see Multiply(a, b) above).
 // asm-kept: the original's hand-written inline assembly: asm-body frame (push ecx; mov [ebp-4],ecx; mov ecx,[ebp-4]),
 // a dec/jne row loop counted in eax and an fxch/faddp st(4) x87 schedule VC6 does not emit from C or C++.
 // FUNCTION: RALLYTROPHY 0x4b55e0
-// this = this * other for affine matrices (see Multiply(a, b) above), in place.
-// The same block as there with the output row in ecx.
-// History: analysis/history/quat.md
 // SYMBOL: ?Multiply@SceneTransform@@QAEXPBU1@@Z
+// History: analysis/history/quat.md
 void SceneTransform::Multiply(const SceneTransform* other)
 {
     // In place, each row i: m row i [0..2] = m row i [0..2] * the 3x3 part of other (fourth column left alone);
@@ -245,7 +242,7 @@ void SceneTransform::Multiply(const SceneTransform* other)
     }
 }
 
-// Rotation about x, then y, then z (row vectors, radians); no translation.
+// Sets a rotation about x, then y, then z (row vectors, radians), with no translation.
 // FUNCTION: RALLYTROPHY 0x4b5670
 void SceneTransform::FromEuler(float rx,float ry,float rz)
 {
@@ -260,11 +257,10 @@ void SceneTransform::FromEuler(float rx,float ry,float rz)
     m[8]=sz*sx+u*cz; m[9]=u*sz-cz*sx; m[10]=cy*cx;
 }
 
+// Sets a rotation about the (unit) axis by `angle` radians. The sense is opposite to FromEuler's: about z, m[1] is -sin
+// here and +sin there.
+// The two shared products must stay `double` temporaries for the match.
 // FUNCTION: RALLYTROPHY 0x4b5760
-// Rotation matrix about the (unit) axis by angle radians. The sense is opposite to FromEuler's: about z, m[1] is -sin here and
-// +sin there.
-// The two shared products are `double` temporaries, narrowed with (float) casts at the subtractions, which keeps them in x87
-// registers.
 void SceneTransform::FromAxisAngle(const Vec3& axis, float angle)
 {
     float s = (float)sin(angle);
@@ -289,16 +285,14 @@ void SceneTransform::FromAxisAngle(const Vec3& axis, float angle)
     m[5] = axis.y * axis.y * t + c;
     m[3] = m[7] = m[11] = m[14] = m[13] = m[12] = 0;
 }
+// Returns the row vector times the 3x3 rotation of `mat`, plus its translation row.
+// Bug of the original: the assembly takes the address of the reference parameter (`lea edx, mat`), so it multiplies by
+// stack words instead of the matrix.
 // asm-kept: the original's hand-written inline assembly: `this`/parameter/local operands set up right before the
 // X87Xform fxch/faddp st(5) schedule, results stored by name into the local (fstp [ebp-0x14]), then the C++ copy-out.
 // FUNCTION: RALLYTROPHY 0x4b5850
-// Row vector times a 3x3 rotation plus the translation row, returned by value. The original's asm takes the
-// ADDRESS of the pointer parameter (`lea edx, mat` instead of `mov`), so it multiplies by stack words instead of
-// *mat; kept as written. Matches as the original's own __asm block; the copy-out of r is compiler code.
-// History: analysis/history/quat.md
-// 0x4b5850 is Vec3::operator*(const SceneTransform&). With the reference parameter,
-// `lea edx, mat` is the natural spelling of the bug above: in inline asm a reference parameter names its pointer slot.
 // SYMBOL: ??DVec3@@QBE?AV0@ABUSceneTransform@@@Z
+// History: analysis/history/quat.md
 Vec3 Vec3::operator*(const SceneTransform& mat) const
 {
     Vec3 r;

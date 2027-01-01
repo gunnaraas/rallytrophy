@@ -2,9 +2,8 @@
 #include "race.h"
 #include "net_session.h"
 #include "rallytrophy.h"
-// These three are TextColors::title / item / selected (include/text_colors.h). LobbyScreen::Draw stands on the limit of
-// VC6's inline budget: read as `.value` of the class members its caller size is 2629 instead of 2623 nodes and one _Eos
-// is expanded too many.
+// These three are TextColors::title, item and selected (include/text_colors.h).
+// They must stay read as plain globals for the match of LobbyScreen::Draw.
 extern DWORD g_menuTitleColor, g_menuItemColor, g_menuSelectedColor;  // 0x508bfc, 0x508c04, 0x508c0c
 #include "menu_screen.h"
 #include "lobby_screen.h"
@@ -24,8 +23,8 @@ extern DWORD g_menuTitleColor, g_menuItemColor, g_menuSelectedColor;  // 0x508bf
 #include <vector>
 #include "mouse_cursor.h"
 
-// The layout of this menu, as in src/game_settings_menu.cpp; nothing reads the sum, in the original either.
-// The constants of this file, in the order of the original's .rdata (0x4e1740..0x4e1764).
+// The layout of this menu, as in src/game_settings_menu.cpp; nothing reads the sum s_toggleX, in the original either.
+// The constants of this file are in the order of the original's .rdata (0x4e1740..0x4e1764).
 static const float kTitleX = 54.0f;  // 0x4e1740
 static const float kTitleY = 142.0f;  // 0x4e1744
 static const float kFirstRowY = 262.0f;  // 0x4e1748
@@ -58,9 +57,8 @@ const char* g_kickoutTexts[7] = {   // 0x4f8d44
     "2.5s",
     "3.0s",
 };
-// ": " (": ", 0x4f75c8) and " " (" ", 0x4f2e40) are pooled string literals in the original: written as the literals.
-// LobbyScreen::Draw uses std::string itself, which gives the
-// original's inline / call choice at every row.
+// ": " (0x4f75c8) and " " (0x4f2e40) are written as literals.
+// LobbyScreen::Draw must use std::string itself for the match.
 
 // FUNCTION: RALLYTROPHY 0x43a3c0
 LobbyScreen::LobbyScreen()
@@ -72,8 +70,6 @@ LobbyScreen::LobbyScreen()
 }
 
 // FUNCTION: RALLYTROPHY 0x43a420
-// SYMBOL: ??_GScreen1378@@UAEPAXI@Z
-// Screen1378 is LobbyScreen; the symbol is now
 // SYMBOL: ??_GLobbyScreen@@UAEPAXI@Z
 
 // FUNCTION: RALLYTROPHY 0x43a440
@@ -82,9 +78,8 @@ LobbyScreen::~LobbyScreen()
     Release();
 }
 
+// Creates the two box sprites (network_box1.tga, network_box2.tga).
 // FUNCTION: RALLYTROPHY 0x43a490
-// Creates the two box sprites (network_box1.tga, network_box2.tga). The stores go through the members, not through local
-// copies, so each sprite's stores keep source order; the colours go through an inline four-store helper.
 // History: analysis/history/lobby_screen.md
 void LobbyScreen::Setup(Game* game)
 {
@@ -144,11 +139,10 @@ int LobbyScreen::Open(Game* game, NetRace* net)
     return Frame();
 }
 
+// Runs the lobby loop. Rows: 0 options, 1 start (host) / ready (client), 2 leave. Returns -1 when the player left or
+// the session is gone, 1 when the race starts, 2 when the session does not allow the player's current car. `readySent =
+// 1` must stand in each arm of the click-on-Start branch for the match.
 // FUNCTION: RALLYTROPHY 0x43a6e0
-// The lobby loop. Rows: 0 options, 1 start (host) / ready (client), 2 leave. Returns -1 when the player left or the session is
-// gone, 1 when the race starts, 2 when the session does not allow the player's current car.
-// readySent = 1 stands in each arm of the click-on-Start branch (no shared `goto skip`): the extra `this` use keeps this
-// in esi, zero in edi.
 // History: analysis/history/lobby_screen.md
 int LobbyScreen::Frame()
 {
@@ -338,9 +332,9 @@ int LobbyScreen::Frame()
     return r;
 }
 
-// FUNCTION: RALLYTROPHY 0x43ad80
 // Draws the two box images: network_box1 behind the player table, network_box2 behind the settings.
-// w and h are accumulated (w = scale; w *= 512.0f): a single product stores the two scaled sizes in another order.
+// w and h must be accumulated (w = scale; w *= 512.0f) for the match.
+// FUNCTION: RALLYTROPHY 0x43ad80
 void LobbyScreen::DrawBoxes()
 {
     Vec2 uv[4];
@@ -376,9 +370,9 @@ void LobbyScreen::DrawBoxes()
 #define LL_Margin 20.0f
 #define LL_BackMargin 10.0f
 
-/* FUNCTION: RALLYTROPHY 0x43afa0 */
-// Hit rectangles of the three buttons: options, start / ready, leave.
+// Sets the hit rectangles of the three buttons: options, start / ready, leave.
 // Layout and frame loop: docs/behaviour/menus.md.
+/* FUNCTION: RALLYTROPHY 0x43afa0 */
 void LobbyScreen::BuildRects()
 {
     Vec2 top, bottom;
@@ -403,22 +397,17 @@ void LobbyScreen::BuildRects()
     m_items.push_back(r);
 }
 
-// The members LobbyScreen::Draw reads through accessors. A member read through an inlined accessor is a register web of
-// its own and takes no turn of the eax / ecx / edx rotor; the original's scratch registers behind each of these reads
-// show it. They also count as call sites for the inliner, which decides where std::string's _Eos is expanded (see the
-// comment of Draw).
+// The members that LobbyScreen::Draw reads through accessors. Keep them for the match.
 // The start button's text id: 0x12f once the start / ready message was sent.
 inline int ReadyText(const LobbyScreen* screen, int before) { return screen->readySent ? 0x12f : before; }
 inline int Selected(const LobbyScreen* screen) { return screen->m_selected; }
 
+// Draws the joined players (a snapshot of NetRace::m_players taken under the lock: name, flag, car once the player's
+// state is 2, ping), the session settings of g_netSession, the connection status (GetStatus -1 / 0 / 1; for 1: host,
+// client or not joined) and the three buttons. Game::ConfirmExit calls it with 1 to draw the lobby under its question
+// box; only then is Present left out.
+// The accessors and the number of inlined calls must stay for the match.
 // FUNCTION: RALLYTROPHY 0x43b1d0
-// What makes it match: the accessors above, std::string itself, the status switch reading GetStatus() into a local
-// before `status = 0`, ReadyText(), SetColorObj with `selected ? :` for the title and button colours, and m_game read
-// each time. The inliner's budget is 2 x the caller's nodes: this many call sites need 2610 to 2623 nodes and the
-// function has 2623 (one more and the cars row's `": "` expands _Eos).
-// Draws the joined players (a snapshot of NetRace::m_players taken under the lock: name, flag, car once the player's state
-// is 2, ping), the session settings of g_netSession, the connection status (GetStatus -1 / 0 / 1; for 1: host, client or not
-// joined) and the three buttons. Game::ConfirmExit calls it with 1 to draw the lobby under its question box; only then is Present left out.
 // History: analysis/history/lobby_screen.md
 void LobbyScreen::Draw(int noPresent)
 {
@@ -426,7 +415,7 @@ void LobbyScreen::Draw(int noPresent)
     WrappedGlyphFont* text = m_game->smallText;
     big->SetScaleX(g_screenScale.x);
     big->SetScaleY(g_screenScale.y);
-    float x0 = g_screenScale.x * 54.0f; // original: hoisted, rounded to float before x1 = half-width + x0
+    float x0 = g_screenScale.x * 54.0f; //
     float colA = g_screenScale.x * 88.0f, colB = g_screenScale.x * 345.0f, colC = g_screenScale.x * 630.0f, colD = g_screenScale.x * 880.0f, colE = g_screenScale.x * 920.0f;
     float rowTop = g_screenScale.y * 362.0f, lineH = g_screenScale.y * 32.0f, rowH = g_screenScale.y * 20.0f, rowBot = g_screenScale.y * 585.0f;
     float colF = g_screenScale.x * 450.0f;
@@ -486,7 +475,7 @@ void LobbyScreen::Draw(int noPresent)
                 uv[3].x = icon->uv[0].x;
                 uv[3].y = icon->uv[1].y;
                 float x1 = g_screenScale.x * icon->width * 0.5f;
-                float hh = g_screenScale.y * icon->height * 0.5f; // original: rounded to a float slot before + ly
+                float hh = g_screenScale.y * icon->height * 0.5f; //
                 pos[0].x = pos[3].x = x0;
                 pos[0].y = pos[1].y = ly;
                 pos[1].x = pos[2].x = x1 + x0;
@@ -494,8 +483,7 @@ void LobbyScreen::Draw(int noPresent)
                 g_renderDevice->DrawTexturedQuad(pos, uv, col, 1.0f, 1.0f);
                 big->Print(g_renderDevice, colA, ly, e->name, 0, 1.0f, 1.0f);
                 big->Printf(g_renderDevice, colD, ly, "%i", e->ping);
-                // The state text is chosen per arm, as in the exact RaceMode::DrawPlayerStatus 0x488690: the original
-                // pushes the id and calls GetText once before the 1.0 arguments.
+                // The state text must be chosen per arm, as in RaceMode::DrawPlayerStatus (0x488690).
                 const char* state;
                 if (e->state == 2) {
                     big->Print(g_renderDevice, colB, ly, GetText(e->carModel + 0x138), 0, 1.0f, 1.0f);
@@ -551,7 +539,7 @@ void LobbyScreen::Draw(int noPresent)
             big->Print(g_renderDevice, colF, y, line.c_str(), 0, 1.0f, 1.0f);
         }
 
-        // Connection status, centred.
+        // Connection status, centered.
         int connection = g_netSession->GetStatus();
         const char* status = 0;
         switch (connection) {
@@ -577,7 +565,7 @@ void LobbyScreen::Draw(int noPresent)
         text->Print(g_renderDevice, x, rowBot, status, 0, 1.0f, 1.0f);
 
         // The three buttons.
-        float bx = g_screenScale.x * 54.0f; // original: both read before Game::DrawMenuFrame, bx kept for all three rows
+        float bx = g_screenScale.x * 54.0f; //
         float by = g_screenScale.y * 262.0f;
         g_game->DrawMenuFrame(1, 2, 1, 1, 0, -1.0f);
         for (int j = 0; j < 3; j++) {

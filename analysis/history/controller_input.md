@@ -100,3 +100,17 @@ device->EnumEffects(AddEffectType, &entry, 0)
 
 AddDevice 0x496240: 1.00 has Acquire, AddRef, log; 1.01 has AddRef, Acquire. The log stands behind AddRef. MapDevice 0x496460: 1.00 counts after the log,
 in the AddRef call. The SetParameters, SetProperty and Release results are only used by the log. "cannot disable autocenter" of 1.00 has no place in 1.01.
+
+## Notes moved from the source (2027-01-01)
+
+### ForceEffect::SetParameters 0x4974c0
+
+```text
+Updates the effect parameters on every device: a constant force (type 1), conditions (types 4, 8)
+or periodic effects (types 2, 0x20-0x100). Type 1 reads its magnitude from `a`; the condition types
+take coefficients, the periodic ones a magnitude and period.
+Case 1 copies `a` into a local magnitude (typeParams = &magnitude, not &a: the original stores it per iteration);
+the effect memset comes before the periodic memset; the type-parameter stores are in the order the original emits
+them, because VC6 keeps stores to a zeroed struct in source order relative to the argument loads.
+History: analysis/history/controller_input.md
+```

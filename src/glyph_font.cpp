@@ -1,8 +1,5 @@
-// The WrappedGlyphFont/GlyphFont text module, one translation unit (0x4a9520..0x4aac20, ending at the ctype<wchar_t>::id pair).
-// Evidence: 0x579bd8 (Printf text), 0x579fd8 (its wide copy) and 0x57a7d8 (Print/GetWidth/DrawNameTag wide copy) are
-// referenced only from this range (0x4a974b..0x4a97d3, 0x4a9b09/0x4a9b29, 0x4aa439/0x4aa44d), so they are file-statics of
-// one source file; the three buffers are contiguous in .bss.
-// The sprite's colour is indexed through its array: indexing the member itself costs 34 bytes in DrawNameTagWide.
+// The bitmap fonts (GlyphFont and WrappedGlyphFont): loading, measuring and drawing text.
+// The sprite's color must be indexed through its array for the match (DrawNameTagWide).
 #define LOADING_SCREEN_FULL_LAYOUT
 #define SPRITE_EH_LAYOUT
 #include <math.h>
@@ -16,22 +13,20 @@
 #include "rallytrophy.h"
 #include "car_particles.h"
 #include "glyph_record.h"
-// Bitmap font helpers 0x4aa430-0x4aac50 (GetWidth/Measure/Load) plus tiny stubs.
 
-extern "C" size_t __cdecl wcslen(const unsigned short* s);   // wcslen
+extern "C" size_t __cdecl wcslen(const unsigned short* s);   //
 
-extern "C" size_t __cdecl wcslen(const unsigned short* s);   // wcslen
+extern "C" size_t __cdecl wcslen(const unsigned short* s);   //
 #include "font_pen.h"
-// The definitions without initialiser are in the original's order: with a precompiled header the compiler
-// lays them out from the last to the first.
-static unsigned short g_printText[0x800];  // wide copy of Print's text [0x57a7d8]
-static unsigned short g_printfWideText[0x400];  // its wide copy [0x579fd8]
-static char g_printfText[0x400];            // formatted text of Printf [0x579bd8]
+// The order of these definitions without initializer must stay for the match.
+static unsigned short g_printText[0x800];  // 0x57a7d8: wide copy of the text of Print
+static unsigned short g_printfWideText[0x400];  // 0x579fd8: wide copy of the formatted text
+static char g_printfText[0x400];            // 0x579bd8: formatted text of Printf
 // g_printText is 0x800 entries: nothing else uses the 2048 bytes behind it.
 
-// FUNCTION: RALLYTROPHY 0x4a9520
 // The two EH states before the Sprite unwinds come from the GlyphColor (0x120) and GlyphTail (0x148) members
 // with empty inline destructors (original calls the shared empty dtor 0x402c90).
+// FUNCTION: RALLYTROPHY 0x4a9520
 WrappedGlyphFont::WrappedGlyphFont(RenderDevice* device, const char* fontName, float sx, float sy)
 {
     texture = 0;
@@ -56,9 +51,9 @@ WrappedGlyphFont::~WrappedGlyphFont()
     delete texture;
 }
 
-// FUNCTION: RALLYTROPHY 0x4a9660
 // Uploads the font image as the glyph atlas texture and sets up the atlas material.
-// A local reads sprite.flags right after the texture store, because the original loads it before the zero stores.
+// A local must read sprite.flags right after the texture store for the match.
+// FUNCTION: RALLYTROPHY 0x4a9660
 void WrappedGlyphFont::CreateTexture(RenderDevice* device, VidImage* image)
 {
     VidDevice* textures = device->textures;
@@ -98,12 +93,10 @@ void WrappedGlyphFont::Print(RenderDevice* device, float x, float y, const char*
     PrintWide(device, x, y, g_printText, flags, sx, sy);
 }
 
+// Draws a wide string glyph by glyph at (x, y), scaled by sx and sy; the pen position is kept unscaled. With flags bit
+// 0 the text is centered on (x, y), otherwise it grows and shrinks about its own center. A character that the font
+// lacks is drawn as entry 5 of the map. `pen` must stay one variable, without a `bearing` local, for the match.
 // FUNCTION: RALLYTROPHY 0x4a97f0
-// Draws a wide string glyph by glyph at (x, y), scaled by sx and sy; the pen position is kept unscaled. With flags bit 0 the text is centred on (x, y),
-// otherwise it grows and shrinks about its own centre. A character that the font lacks is drawn as entry 5 of the map.
-// pen is one variable (no `left`) and the scaled steps are written out at each use, as in the sibling Measure 0x4aa5a0. With a
-// `bearing` local, `pen += bearing` and the later `pen += advance` are fused into one tree behind the vf68 call, and pen then
-// leaves the x87 stack (768 bytes).
 // History: analysis/history/glyph_font.md
 void WrappedGlyphFont::PrintWide(RenderDevice* device, float x, float y, const unsigned short* text, int flags,
                                  float sx, float sy)
@@ -121,10 +114,11 @@ void WrappedGlyphFont::PrintWide(RenderDevice* device, float x, float y, const u
     SpriteQuad quad;
     quad.color = color;
     quad.scale = 1.0f;
-    Vec2 size = Measure(text, sx, sy); // the text size, then reused as the pen position (same slots as the original)
+    Vec2 size = Measure(text, sx, sy); // the text size, then reused as the pen position
     if (!(flags & 1)) {
         size.x = x - (size.x - size.x / sx) * 0.5;
-        // fakematch: 2026-12-25 (iteration 361, untagged until now): the outer parentheses mean nothing to a reader; without them, as in the x line, 776 bytes instead of 782.
+        // fakematch: 2026-12-25: outer parentheses that mean nothing; without them, as in the x line, 776 bytes instead
+        // of 782.
         size.y = y - ((size.y - size.y / sy) * 0.5);
     } else {
         size.x = x - size.x * 0.5;
@@ -166,18 +160,17 @@ void WrappedGlyphFont::PrintWide(RenderDevice* device, float x, float y, const u
     FontPen::end.y = baseY;
 }
 
-// FUNCTION: RALLYTROPHY 0x4a9b00
 // Draws a name above `position` in the scene, see DrawNameTagWide.
+// FUNCTION: RALLYTROPHY 0x4a9b00
 void WrappedGlyphFont::DrawNameTag(RenderDevice* device, Camera* camera, Vec3* position, const char* name, float scale)
 {
     AnsiToWide(g_printText, name, -1);
     DrawNameTagWide(device, camera, position, g_printText, scale);
 }
 
+// Draws a wide string as camera-facing glyph quads (a player's name tag), one DrawQuad per glyph.
+// The order of the vertex stores must stay for the match.
 // FUNCTION: RALLYTROPHY 0x4a9b40
-// Compute depth first, then `Vec3 cursor = *(const Vec3*)position;`; Vec3 copies are component-wise `.x = .x`
-// assignments. Keep all four colour stores before the normals, u2 stores before v2, and `if (count > 0) for (...)`
-// around the loop. Draws a wide string as camera-facing glyph quads (a player's name tag), one DrawQuad per glyph.
 // History: analysis/history/text_renderer_name_tag.md
 void WrappedGlyphFont::DrawNameTagWide(RenderDevice* device, Camera* camera, Vec3* position,
                                        const unsigned short* text, float scale)
@@ -263,17 +256,17 @@ void WrappedGlyphFont::DrawNameTagWide(RenderDevice* device, Camera* camera, Vec
     }
 }
 
+// Returns the width of the widest line; raw = 1 leaves out scaleX.
 // FUNCTION: RALLYTROPHY 0x4aa430
-// The width of the widest line; raw = 1 leaves out scaleX.
 float WrappedGlyphFont::GetWidth(const char* text, int raw)
 {
     AnsiToWide(g_printText, text, -1);
     return GetWidthW(g_printText, raw);
 }
 
+// Returns the width of the widest line of a wide string; raw as in GetWidth.
+// The glyph must be read through `glyphs[map[idx]]` at every use for the match.
 // FUNCTION: RALLYTROPHY 0x4aa460
-// Re-read the glyph through `glyphs[map[idx]]` at every use (no FontGlyph* local) so the sum is emitted b, w, a.
-// Guarded do-while: `if (i < len) { p = text; do {...} while (i < len); }`.
 // History: analysis/history/glyph_font.md
 float WrappedGlyphFont::GetWidthW(const unsigned short* text, int raw)
 {
@@ -300,10 +293,9 @@ float WrappedGlyphFont::GetWidthW(const unsigned short* text, int raw)
     if (raw == 0) return maxW * scaleX;
     return maxW;
 }
+// Returns the size of a text on the screen. After a line break the width starts again, so it is that of the last line
+// only.
 // FUNCTION: RALLYTROPHY 0x4aa5a0
-// The size of a text on the screen. After a line break the width starts again, so it is that of the last line only.
-// Returns the size through a hidden by-value Vec2 return pointer (eax = out); the caller PrintWide 0x4a97f0 gets
-// an extra EH state.
 // History: analysis/history/glyph_font.md
 Vec2 WrappedGlyphFont::Measure(const unsigned short* text, float sx, float sy)
 {
@@ -333,10 +325,9 @@ Vec2 WrappedGlyphFont::Measure(const unsigned short* text, float sx, float sy)
 
 unsigned short g_wrappedText[4096];  // 0x577bcc
 
-// FUNCTION: RALLYTROPHY 0x4aa690
 // Breaks the text into lines of at most wrapWidth pixels (in g_wrappedText) and prints them.
-// The lw temp is assigned inside the else branch (not in the condition); keep decl order float line, word, int
-// start, out, i.
+// The declaration order line, word, start, out, i must stay for the match.
+// FUNCTION: RALLYTROPHY 0x4aa690
 // History: analysis/history/boxes_overlap.md
 void WrappedGlyphFont::PrintWrapped(RenderDevice* device, float x, float y,
                                    const unsigned short* text, int flags, float sx, float sy)
@@ -395,8 +386,9 @@ void WrappedGlyphFont::PrintWrapped(RenderDevice* device, float x, float y,
     }
 }
 
+// Reads the picture <name>.tga and the glyph table.
+// Bug of the original: the path with .inf is built but not used; `name` is opened without an extension.
 // FUNCTION: RALLYTROPHY 0x4aa9c0
-// Reads the picture <name>.tga and the glyph table. The path with .inf is built but not used: the original opens `name` without an extension.
 void WrappedGlyphFont::Load(const char* name)
 {
     char path[256];
@@ -425,11 +417,9 @@ void WrappedGlyphFont::Load(const char* name)
     delete f;
 }
 
-// 0x579bd0, where the last printed line ended (unscaled x, base y; read by GetDefaultPoint 0x439080). The original guards its
-// destructor, which VC6 does for static data members; the class name is ours.
-// The member is kept out of include/glyph_font.h: a static member there renumbers the _$E symbols of every includer.
-// The _$E block is the initialiser of the static member (wrapper 0x4aabc0, ctor thunk 0x4aabd0, atexit registration 0x4aabf0,
-// guarded empty destructor 0x4aac00).
+// 0x579bd0: where the last printed line ended (unscaled x, base y; read by GetDefaultPoint, 0x439080). The class name
+// is ours. The member must stay out of include/glyph_font.h for the match. Its initializer: wrapper 0x4aabc0,
+// constructor thunk 0x4aabd0, registration at exit 0x4aabf0, guarded empty destructor 0x4aac00.
 Vec2 FontPen::end(0.0f, 0.0f);
 
 // FUNCTION: RALLYTROPHY 0x4aabc0
