@@ -1,5 +1,4 @@
-// Sky (0x4758b0-0x47648f): the picture of the sun and the lens flare rings of a Stage (Stage+0x6ac, 0xf70 bytes).
-// Map: analysis/range-4741a0.md.
+// The sun of a stage and its lens flare.
 #include "race.h"
 #include "rallytrophy.h"
 #include "car_particles.h"
@@ -10,14 +9,10 @@
 #include "float_to_int.h"
 #include "texture_cache.h"
 
-// A matrix with an empty constructor over a base that has one: VC6 leaves the constructor and the implicit destructor out of line in the static
-// initialisers of the instance at 0x561b08, which jump to them (0x490ad0 / 0x402c90, folded with the other empty functions).
+// Set to the identity by the constructor of Sky. Nothing else uses it.
+static SceneTransform s_skyMatrix;  // 0x561b08
 
-// A file-static 4x4 matrix (0x561b08) the constructor resets to identity.
-static SceneTransform s_skyMatrix;
-
-// Static initialisers of the file-static matrix s_skyMatrix (0x561b08): wrapper, constructor thunk,
-// atexit registration and destructor thunk.
+// Static initializer of s_skyMatrix: wrapper, constructor, registration at exit, destructor.
 
 // FUNCTION: RALLYTROPHY 0x4758b0
 // SYMBOL: _$E21
@@ -31,8 +26,6 @@ static SceneTransform s_skyMatrix;
 // FUNCTION: RALLYTROPHY 0x4758e0
 // SYMBOL: _$E19
 
-// Chained stores written in ascending index order; the chain stores right to left, so the
-// original's first store per group is the highest index (reloccheck consistency finding).
 // FUNCTION: RALLYTROPHY 0x4758f0
 Sky::Sky()
 {
@@ -50,11 +43,11 @@ Sky::Sky()
 
 // FUNCTION: RALLYTROPHY 0x4759f0
 // SYMBOL: ??0FlareRing@@QAE@XZ
-// Compiler-generated: the FlareRing constructor the EH vector iterator calls (Sprite ctor, returns this).
+// Implicit constructor of FlareRing, called for the array `rings`.
 
 // FUNCTION: RALLYTROPHY 0x475a00
 // SYMBOL: ??1FlareRing@@QAE@XZ
-// Compiler-generated: the FlareRing destructor (jumps to ~Sprite).
+// Implicit destructor of FlareRing.
 
 // FUNCTION: RALLYTROPHY 0x475a10
 Sky::~Sky()
@@ -62,7 +55,7 @@ Sky::~Sky()
 }
 
 // FUNCTION: RALLYTROPHY 0x475a70
-// Loads the picture of the sun's glow.
+// Loads the picture of the sun and sets its size.
 void Sky::SetGlow(const char* path, TextureCacheState* loader, float scale_)
 {
     glowSize = scale_;
@@ -89,7 +82,7 @@ void Sky::SetGlow(const char* path, TextureCacheState* loader, float scale_)
 }
 
 // FUNCTION: RALLYTROPHY 0x475b20
-// Adds one ring of the lens flare. The five numbers are RingNNSizeSharpness and RingNNScaleLocRot of the flare ini.
+// Adds a ring to the lens flare. The numbers are RingNNSizeSharpness and RingNNScaleLocRot from the flare file; see FlareRing.
 // History: analysis/history/sky.md
 void Sky::AddRing(const char* path, TextureCacheState* loader, float size, float sharpness, float scale, float location, float rotation)
 {
@@ -128,7 +121,7 @@ extern const float kEight; // 0x4e2048 (8.0f)
 
 #define kHalfPi 1.5707964f  // 0x4e1b28
 // FUNCTION: RALLYTROPHY 0x475c00
-// Draws the picture of the sun in the direction `direction`; Update draws the rings.
+// Draws the picture of the sun. Update draws the lens flare.
 void Sky::Render(RenderDevice* device, Camera* camera)
 {
     if (!hasGlow) {
@@ -178,9 +171,8 @@ void Sky::Render(RenderDevice* device, Camera* camera)
 }
 
 // FUNCTION: RALLYTROPHY 0x475eb0
-// Updates the sky for the camera and draws the lens flare sprites of the sun when the line of sight to it is free.
-// v reused for the y half extent and (float)cos beside sinf are both needed; both are
-// tagged fakematch below.
+// Tests whether the camera sees the sun, and draws the lens flare if it does. The flare appears at once, but fades out at
+// a rate of 8 per second.
 // History: analysis/history/sky.md
 void Sky::Update(RenderDevice* device, Camera* camera, DrawContext* world, float dt)
 {
@@ -212,7 +204,7 @@ void Sky::Update(RenderDevice* device, Camera* camera, DrawContext* world, float
     Vec3 q = camera->world.translation();
     Vec3 r = q + direction;
     Vec3 d = r - q;
-    // fakematch: 2026-12-28: the difference is taken twice; d.Length() gives 1426 bytes instead of 1441.
+    // fakematch: 2026-12-28: computes the difference twice; with d.Length() the function is 15 bytes shorter.
     float sc = 150.0f / (r - q).Length();
     r = q + sc * d;
     float hit = TraceRay(world, &q, &r);
@@ -255,18 +247,15 @@ void Sky::Update(RenderDevice* device, Camera* camera, DrawContext* world, float
             continue;
         }
         float s = (g * l->Param(FlareRing::Scale) + 1.0f) * l->Param(FlareRing::Size) * 0.5f;
-        // tx stays on the x87 stack across cos/sin, so it is a double.
-        // fakematch: 2026-12-25 (iteration 361, untagged until now): a double only for the bytes; as a float 403 bytes differ.
+        // fakematch: 2026-12-25: a double; as a float, 403 bytes differ.
         double tx = s * prev;
-        // fakematch: 2026-12-23 (iteration 329): v holds the y half extent from here on (was `float ty = y * s;`). One variable for both values has
-        // the references that put it in the original's slot [ebp+0x10], with y at +0x14 and cs at -0x14.
+        // fakematch: 2026-12-23: reuses v for half the height; a variable of its own gets another stack slot.
         v = y * s;
         Vec2 P;
         P.x = corner.x * l->Param(FlareRing::Location) + half.x;
         P.y = corner.y * l->Param(FlareRing::Location) + half.y;
         float ang = phase * l->Param(FlareRing::Rotation);
-        // fakematch: 2026-12-23 (iteration 329): (float)cos beside sinf (was cosf): one entry fewer in the scheduling window of the four quad
-        // corners. cosf / sinf leaves 10 differing lines, (float)cos / (float)sin 14.
+        // fakematch: 2026-12-23: mixes (float)cos and sinf; cosf changes 10 instructions, (float)sin 14.
         float cs = (float)cos(ang);
         float sn = sinf(ang);
         Vec2 A, B;
@@ -283,18 +272,14 @@ void Sky::Update(RenderDevice* device, Camera* camera, DrawContext* world, float
     }
 }
 
-// Module end: the STL header statics guard and its atexit registration (the stub of this file).
-
 // FUNCTION: RALLYTROPHY 0x476460
 // SYMBOL: _$E28
 
 // FUNCTION: RALLYTROPHY 0x476480
 // SYMBOL: _$E27
 
-// Behind its use, as the other constants of this kind.
 extern const float kEight = 8.0f;  // 0x4e2048
 
 // FUNCTION: RALLYTROPHY 0x476490
 // SYMBOL: ??HVec2@@QBE?AV0@ABV0@@Z
-// An inline member of include/vec2.h, never expanded (it returns or takes a class with a destructor by value, which VC6 does not inline under /GX):
-// emitted behind the ctype guard of this unit, the first that calls it.
+// An inline member of Vec2. VC6 doesn't expand functions that return a class with a destructor.

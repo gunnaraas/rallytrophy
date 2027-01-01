@@ -377,3 +377,98 @@ Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the 
 
 With the Vec3 pointers of Tri3 22 lines differed at the first planes. It was the counters: `contactCount++` and `other->contactCount++` instead of `contactCount = contactCount + 1`
 make the plain form exact. (With `&...position.x` cast back to Vec3 in at least six of the eight pointers it was exact too, for no good reason.) No tag.
+
+## Notes moved from the source (2027-01-01)
+
+DotGroupYZ and related dot products
+
+DOT2: the original chains dot2 z,y,x for the shA edges and x,z,y for the shB edges.
+
+CollideSphere (LEAD)
+
+LEAD (2026-12-25, iteration 355): one test for both, or SceneSphere::Contains 0x414370 expanded: with that function's body the second test has its sum in the
+other operand order (6 of 6021 bytes), the first one needs three floats (a Vec3: 1698 bytes); as free functions both fail.
+
+CarBody::CarBody 0x41bab0
+
+Zero-store groups are Vec3::Clear, so that they keep source position against EH-state and vtable stores.
+
+CarBody::Integrate 0x41c010
+
+Adds the forces (times dt) and the impulses (force2, torque2) to the momenta, clears them and works out the velocities.
+Scaling goes through Vec3's inline copy constructor (`Vec3 t(force)`): its dead x copy folds away, so
+
+CarBody::IntegrateRotation 0x41c540
+
+Moves the body by one step dt: the centre of mass by the velocity, the orientation by the angular velocity; the position follows.
+Declare dq BEFORE the products (gives the original's lea ecx / EH state 2 placement).
+A single-trip for loop (folds only by constant propagation) separates the products from the k scaling.
+
+CarBody::IntegrateRotation 0x41c540 (loop)
+
+fakematch: the original has a block boundary between the four products and their scaling (dq is constructed
+first, yet the products are evaluated in place); a branch that only constant propagation removes gives it.
+`int once = 1; if (once)` and a loop over the scaling/add/normalise statements are byte-identical.
+
+EXTEND macro (CarBody::Collide)
+
+Moves one coordinate of the lower or upper corner by the edge component e, by e's sign bit. A macro: the edges'
+fields have to be mentioned in Collide itself, then they are numbered before ScaleEdge's width and the width stays the first factor.
+
+CarBody::Collide 0x41ca70
+
+The unwind slot of the unused object is set by the names of the locals: a named local that nothing references keeps the
+offset it gets while the locals are read, minus the sizes of all named locals listed up to and including it, in the order
+of the front end's 16-bucket name hash. So do not rename the locals.
+Collides the body's collision model with the collected track triangles: culls them by the moved box and its planes, then records the
+contacts (2 if there are any, else 0). Nothing checks their number against the 256 records.
+An entry without code takes the original's integer slot of cycle 28: the x87 copy of the edge's width. The width is the
+first factor only if its symbol number is above those of ey.y / ey.z / ez.y / ez.z, so these are mentioned in this
+function (EXTEND, not an inline function). The body of EXTEND decides the order of tc's squares.
+
+CarBody::Collide 0x41ca70 (LEAD)
+
+The original copies the centre (y and z through the stack), 12 bytes of its frame.
+LEAD (2026-12-25, iteration 355): as a Vec3 the triangle pair loop differs (3448 of 3423 bytes; `Vec3 tc = a - b`: 3415).
+
+CarBody::CollideWith 0x41d7d0
+
+Collides the triangles of two bodies and returns the number of touching edges. A contact is recorded on this body, and with `flag` on
+the other one, if the bodies approach there; its velocity is shared by the inverse masses.
+The unused object's unwind slot is the original's (ebp-0x68), by the name rule above Collide 0x41ca70.
+TriMask takes the three vertices: that gives the reloads of v[0] / v[2] the original's registers (edx / ecx / ecx). A (head)
+declared before ta / tb settles the last 4 lines (found by trying). A named mask variable here costs 24 lines.
+
+CarBody::CollideWith 0x41d7d0 (shares)
+
+Each share is the body's invMass scaled by f, the spelling of the exact sibling 0x453940 (src/car_animation.cpp,
+`float a2 = range1; a2 *= t2;`): the original loads invMass and multiplies by the f it keeps (`fld [this+0x130];
+fmul st,st(1)`, then `fstp st(0)`).
+
+CarBody::Respond 0x41ef60
+
+Response of the body to its contact records: sums the approach velocities per axis, turns each contact into an impulse and
+a friction force on force2 / torque2 and force / torque, reports the hit to the car and leaves the strongest friction work for the sparks.
+flag: 1 = take the velocity at the point from the body, 0 = from the record.
+Nothing reads or writes unused3 (state 17, at -304; the same in 1.00's table); it stays because the
+original's unwind states count an object there.
+Its slot depends on the names of it and of the other locals (rule above Collide): with this set of named locals
+unused3's name has to fall in hash bucket 4 to 6 (tools/localslots.py): f, friction, tmp and res fit as well; m, r, v or
+arm do not. The surface's friction limit `grip` is a named value of loop 2 for that; which of the loop's values had a name
+is a guess. Names for the inverse length, the speed, the force, the denominator of k, the normal velocity and the friction
+in loop 3 change the code.
+The free helpers are right here: `v *= k` for the Scale of av, vel or F changes the code (34 lines each).
+With the triangle's id as an int (as in 1.00) this text also gives the 1.00 function 0x41d420 instruction for instruction.
+
+Dot (ResolveContacts)
+
+The point velocity against the normal in ResolveContacts, summed z, y, x like DotZYX of the exact ParallelShadow::RasteriseObject
+0x4721b0 (src/parallel_shadow.cpp). The reference parameters put loop 1's field pointer on &c->n.z (c + 0x20) as in the original.
+A copy of DotZYX (dot_product.h): with the shared one 54 bytes of ResolveContacts differ, as its symbols are numbered at the include.
+
+CarBody::ResolveContacts 0x41fc60
+
+Response to the contacts of CollideWith (car against car or sign): a fully elastic impulse (factor 2) without friction, and the damage report.
+ln.x is a tie-break by symbol numbers: the address temporary of c->n.x must be 3 mod 4, that of c->n.y odd and of c->n.z even,
+and the row pointer of ln.x 4 or 5 mod 8. Four spellings together give that: w weighted in place as in Respond (no tx / ty / tz),
+Scale() for t and j, one counter for both loops as in Respond, no separate `imp`.

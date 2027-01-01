@@ -118,3 +118,36 @@ renderer's store outside its test): all hold the pointer in esi. 1.00 has none o
 WinMain 0x4a1b40: 1.00 inlines the setup dialog and the settings file. "init translator", "config", "set default options" and "load icon" stand in front of the call they
 announce; the order is 1.00's. LoadSettingsFile 0x4a4440: "lang: %i" after the test of the magic number (1.00 0x49b093). PlayJoWooDLogo 0x4a3e40: the two GetCycles
 calls are the measured drawing time of the log. ShutdownSubsystems 0x4a3a00 with its logs: `delete g_renderPluginLoader` still gives 3 bytes, the tag stays.
+
+## Notes moved from the source (2027-01-01)
+
+winmain.cpp file header
+
+The WinMain module (0x4a19f0..0x4a49b0, ctype pair 0x4a4a80). The static initialisers at 0x4a1760..0x4a19b0 are in
+winmain_preinit.cpp, the unit at 0x4a4ae0 in winmain_init.c.
+The symbol count before the setup dialog SetupDlgProc has mattered for its bytes (NOTES-log.md "declared in rallytrophy.h"):
+the globals stay `extern` in rallytrophy.h.
+
+SelectSavedDevice 0x4a2270
+
+Returns whether the saved device, adapter and display mode (including refresh
+rate and anti-aliasing) are still available, selecting them if so.
+Three scans one after the other, each with its own flag, as in SetupDlgProc below: the adapter scan stores
+g_selectedAdapter, sets its flag and leaves the loop; the mode scan reads it back. The device scan is the dialog's
+(`devices[i]`, no iterator).
+
+SetupDlgProc 0x4a2440
+
+Keep declaration order, but initialize found after binding devices: VC6
+assigns stack slots by declaration and schedules stores by assignment.
+Setup dialog: adapter, display mode, sound device and quality options.
+
+ShutdownSubsystems 0x4a3a00
+
+Shuts down the game's subsystems and frees loaded files.
+The tested pointer stays in ecx as the destructor's `this`; operator delete gets a local copy taken inside the if.
+
+ShutdownSubsystems 0x4a3a00 (loader)
+
+fakematch: destroyed through the global and freed through a copy taken inside the if; a plain
+`delete g_renderPluginLoader` keeps the pointer in esi and copies it to ecx (3 bytes off).

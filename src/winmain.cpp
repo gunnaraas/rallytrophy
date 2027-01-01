@@ -1,7 +1,6 @@
-// The WinMain module (0x4a19f0..0x4a49b0, ctype pair 0x4a4a80). The static initialisers at 0x4a1760..0x4a19b0 are in
-// winmain_preinit.cpp, the unit at 0x4a4ae0 in winmain_init.c.
-// The symbol count before the setup dialog SetupDlgProc has mattered for its bytes (NOTES-log.md "declared in rallytrophy.h"):
-// the globals stay `extern` in rallytrophy.h.
+// WinMain: startup, the setup dialog, settings and progress files, product key, logo videos and shutdown.
+// The globals declared `extern` in rallytrophy.h must stay declared there for the match of SetupDlgProc.
+// History: analysis/history/winmain.md
 #define _WIN32_DCOM // CoInitializeEx (before the first <windows.h>, as in rallytrophy.h)
 #include "race.h"
 #include "net_session.h"
@@ -30,7 +29,7 @@ struct AdapterEntry { // 0x14 bytes; array at g_adapterEntries
     int antialias;           // 0x10: Settings::antialias
 };
 
-// Game settings, saved as a 0x98-byte file (see LoadSettingsFile / SaveSettingsFile).
+// Game settings, saved as a 0x98-byte file (see LoadSettingsFile and SaveSettingsFile).
 struct Settings {
     DWORD magic;       // 0x00: SETTINGS_MAGIC
     GUID adapter;      // 0x04: selected adapter
@@ -42,9 +41,9 @@ struct Settings {
     int refresh;       // 0x74: refresh rate (Hz, 0 = default)
     int antialias;     // 0x78: anti-aliasing samples (0 = none)
     char tripleBuffered; // 0x7c: window creation flag (cleared if the mode fails)
-    // The control 0x3fa is not in the setup dialog (neither 1.00 nor 1.01), so OK always stores 0.
+    // The dialog has no control 0x3fa, so OK always stores 0.
     char removedCheckBox; // 0x7d
-    // Both callers of SaveSettingsFile pass 1; nothing in this program reads it.
+    // Both callers of SaveSettingsFile pass 1; nothing reads it.
     char unk7e;        // 0x7e: set by SaveSettingsFile
     int language;      // 0x80: index into the language list
     int textureQuality; // 0x84: 0 = 16 bits, 1 = 32 bits, 2 = compressed (render state 6)
@@ -99,8 +98,7 @@ int PromptProductKey(HINSTANCE instance);
 void StoreProductKey(int keyAccepted);
 BOOL CALLBACK ProductKeyDlgProc(HWND dialog, UINT message, WPARAM wParam, LPARAM lParam);
 
-// Tables of the setup dialog and the quality levels, in the original's order (0x501590..0x501634).
-// An array: the literal "None" of the setup dialog is a second copy (0x501820).
+// an array: "None" exists twice in the executable
 static char s_none[] = "None";  // 0x501588
 int g_voiceCounts[8] = {8, 16, 24, 32, 40, 48, 56, 64};  // 0x501590
 int g_sampleRates[3] = {11025, 22050, 44100};            // 0x5015b0
@@ -110,9 +108,6 @@ int g_reflectionByLevel[5] = {0, 0, 1, 1, 1};            // 0x5015e4
 int g_effectDetailByLevel[5] = {0, 0, 1, 2, 2};          // 0x5015f8
 int g_playerDetailByLevel[5] = {1, 2, 3, 4, 4};          // 0x50160c
 int g_opponentDetailByLevel[5] = {0, 0, 0, 0, 1};        // 0x501620
-// The definitions without initialiser are in the original's order: with a precompiled header the compiler
-// lays them out from the last to the first.
-// The original has these seven behind std::_Ios_init of <iostream>, so they have an initialiser.
 RenderPluginLoader* g_renderPluginLoader = 0;  // 0x56b980
 int g_selectedAdapter = 0;  // 0x56b984
 int g_selectedSoundDevice = 0;  // 0x56b988
@@ -120,11 +115,10 @@ HICON g_appIcon = 0;  // 0x56b98c
 int g_settingsMissing = 0;  // 0x56b990
 int g_progressInvalid = 0;  // 0x56b994
 int g_setupOnly = 0;  // 0x56b998
-// <iostream> declares the static ios_base::Init (0x56b97d) and _Winit (0x56b97c) objects; in this module it is
-// included after the particle pool.
+// The place of this include after the particle pool matters for the match.
 #include <iostream>
 
-// The display adapter list: preallocates 64 entries.
+// The display adapter list, with 64 entries preallocated.
 Array<AdapterEntry> g_adapterEntries(64, 64);  // 0x56b968
 HANDLE g_setupImage0;  // 0x56b964
 HANDLE g_setupImage1;  // 0x56b960
@@ -153,8 +147,8 @@ int g_setupAdvancedOptions;  // 0x56b0f8
 // FUNCTION: RALLYTROPHY 0x4a1ab0
 // SYMBOL: _$E31
 
+// Stores the directory of RallyTrophy.exe in the registry as "HDPath".
 // FUNCTION: RALLYTROPHY 0x4a1ad0
-// Stores the directory containing RallyTrophy.exe in the registry as "HDPath".
 void StoreInstallPath(void)
 {
     int i;
@@ -288,10 +282,9 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR commandLine
     return 0;
 }
 
+// Loads the renderer plugin, lists its adapters (preselecting the saved display mode) and runs the setup dialog unless
+// the saved settings can be used as is. Returns 1 to start the game, -1 if no plugin could be loaded.
 // FUNCTION: RALLYTROPHY 0x4a1fe0
-// Loads the renderer plugin, lists its adapters (preselecting the saved display
-// mode) and runs the setup dialog unless the saved settings can be used as is.
-// Returns 1 to start the game, -1 if no plugin could be loaded.
 int RunSetup(HINSTANCE instance)
 {
     g_renderPluginLoader = new RenderPluginLoader();
@@ -337,12 +330,10 @@ int RunSetup(HINSTANCE instance)
     return result;
 }
 
-// Returns whether the saved device, adapter and display mode (including refresh
-// rate and anti-aliasing) are still available, selecting them if so.
+// Returns whether the saved device, adapter and display mode (with refresh rate and anti-aliasing) are still available,
+// and selects them if so.
+// The three separate scans matter for the match.
 // FUNCTION: RALLYTROPHY 0x4a2270
-// Three scans one after the other, each with its own flag, as in SetupDlgProc below: the adapter scan stores
-// g_selectedAdapter, sets its flag and leaves the loop; the mode scan reads it back. The device scan is the dialog's
-// (`devices[i]`, no iterator).
 // History: analysis/history/winmain.md
 int SelectSavedDevice(void)
 {
@@ -394,9 +385,8 @@ int SelectSavedDevice(void)
     return 1;
 }
 
-// The controls of the setup dialog, named after what SetupDlgProc does with them (the names are ours).
-// 0x3fa is the check box that is no longer in the dialog (Settings::removedCheckBox), 0x3fe to 0x40b are the labels of the advanced options, except
-// 0x404 and 0x406, the lists of sample rates and voices.
+// The controls of the setup dialog. 0x3fa is a check box that the dialog no longer has (Settings::removedCheckBox);
+// 0x3fe to 0x40b are labels of the advanced options, except 0x404 and 0x406, the lists of sample rates and voices.
 enum SetupControl {
     IDC_ADAPTER            = 0x3e8, // display adapter list
     IDC_DISPLAY_MODE       = 0x3e9, // width x height x depth list
@@ -418,10 +408,10 @@ enum SetupControl {
     IDC_LANGUAGE_LABEL     = 0x40d,
 };
 
+// Dialog procedure of the setup dialog: adapter, display mode, sound device and quality options.
+// The order of declarations and assignments matters for the match.
 // FUNCTION: RALLYTROPHY 0x4a2440
-// Keep declaration order, but initialize found after binding devices: VC6
-// assigns stack slots by declaration and schedules stores by assignment.
-// Setup dialog: adapter, display mode, sound device and quality options.
+// History: analysis/history/winmain.md
 BOOL CALLBACK SetupDlgProc(HWND dialog, UINT message, WPARAM wParam, LPARAM lParam)
 {
     if (message == WM_INITDIALOG) {
@@ -643,8 +633,8 @@ BOOL CALLBACK SetupDlgProc(HWND dialog, UINT message, WPARAM wParam, LPARAM lPar
     return FALSE;
 }
 
+// Fills the display mode combo box with the modes of the selected adapter.
 // FUNCTION: RALLYTROPHY 0x4a3060
-// Fills the display mode combo box with the selected adapter's modes.
 void FillDisplayModeCombo(HWND dialog)
 {
     SendDlgItemMessageA(dialog, IDC_DISPLAY_MODE, CB_RESETCONTENT, 0, 0);
@@ -664,9 +654,9 @@ void FillDisplayModeCombo(HWND dialog)
     FillRefreshAndAntialiasCombos(dialog);
 }
 
+// Fills the refresh rate (0x3f4) and anti-aliasing (0x3f5) combo boxes for the selected mode and stores the resulting
+// choices.
 // FUNCTION: RALLYTROPHY 0x4a3170
-// Fills the refresh rate (0x3f4) and anti-aliasing (0x3f5) combo boxes for the
-// selected mode and stores the resulting choices.
 void FillRefreshAndAntialiasCombos(HWND dialog)
 {
     SendDlgItemMessageA(dialog, IDC_REFRESH_RATE, CB_RESETCONTENT, 0, 0);
@@ -717,9 +707,9 @@ void FillRefreshAndAntialiasCombos(HWND dialog)
     g_settings.antialias = selectedAntialias;
 }
 
+// Opens the game window in the selected display mode, configures the renderer, loads the shaders and creates the input,
+// sound and game subsystems.
 // FUNCTION: RALLYTROPHY 0x4a3390
-// Opens the game window in the selected display mode, configures the renderer,
-// loads the shaders and creates the input, sound and game subsystems.
 bool OpenWindowAndCreateSubsystems(HINSTANCE instance)
 {
     g_renderDevice = g_adapterEntries[g_selectedAdapter].adapter;
@@ -813,8 +803,8 @@ bool OpenWindowAndCreateSubsystems(HINSTANCE instance)
     return true;
 }
 
-// FUNCTION: RALLYTROPHY 0x4a3930
 // Loads a whole file into memory and hands it to the renderer.
+// FUNCTION: RALLYTROPHY 0x4a3930
 void LoadShaderFile(const char* name, int slot)
 {
     File file;
@@ -825,9 +815,9 @@ void LoadShaderFile(const char* name, int slot)
     g_renderDevice->LoadFileData(name, data, file.GetSize(), slot);
 }
 
-// Shuts down the game's subsystems and frees loaded files.
+// Shuts down the game's subsystems and frees the loaded files.
+// The local copy of the tested pointer matters for the match.
 // FUNCTION: RALLYTROPHY 0x4a3a00
-// The tested pointer stays in ecx as the destructor's `this`; operator delete gets a local copy taken inside the if.
 // History: analysis/history/winmain_cleanup.md
 void ShutdownSubsystems(void)
 {
@@ -859,8 +849,9 @@ void ShutdownSubsystems(void)
         g_renderDevice = 0;
     }
     if (g_renderPluginLoader) {
-        // fakematch: destroyed through the global and freed through a copy taken inside the if; a plain
-        // `delete g_renderPluginLoader` keeps the pointer in esi and copies it to ecx (3 bytes off).
+        // fakematch: destroyed through the global and freed through a copy; `delete g_renderPluginLoader` is 3 bytes
+        // off.
+        // History: analysis/history/winmain.md
         RenderPluginLoader* loader = g_renderPluginLoader;
         g_renderPluginLoader->~RenderPluginLoader();
         operator delete(loader);
@@ -876,8 +867,8 @@ void ShutdownSubsystems(void)
     GetFpuControlWord();
 }
 
+// Plays the Bugbear logo video until it ends or Escape, Enter, Space or a click skips it.
 // FUNCTION: RALLYTROPHY 0x4a3b10
-// Plays the Bugbear logo video until it ends or Escape/Enter/Space/a click skips it.
 void PlayBugbearLogo(void)
 {
     BinkVideo* video = new BinkVideo("data/video/bugbear.bik", g_renderDevice, 1);
@@ -919,8 +910,8 @@ void PlayBugbearLogo(void)
     g_rightButtonPressed = 0;
 }
 
+// The top-level flow of the game: front end videos, loading screen, the game, then saves the options.
 // FUNCTION: RALLYTROPHY 0x4a3ca0
-// Top-level game flow: front-end videos, loading screen, the game, then saves options.
 void RunGameFlow(const char* commandLine)
 {
     Game* game = new Game();
@@ -957,8 +948,8 @@ void RunGameFlow(const char* commandLine)
     SaveProgressFile("data/options.cfg");
 }
 
+// Plays the JoWooD logo video, like PlayBugbearLogo.
 // FUNCTION: RALLYTROPHY 0x4a3e40
-// Plays the JoWooD logo video (same loop as PlayBugbearLogo, plus the drawing time for the log).
 void PlayJoWooDLogo(void)
 {
     BinkVideo* video = new BinkVideo("data/video/jowood.bik", g_renderDevice, 1);
@@ -1004,8 +995,8 @@ void PlayJoWooDLogo(void)
     g_rightButtonPressed = 0;
 }
 
+// Plays the intro video, like PlayBugbearLogo.
 // FUNCTION: RALLYTROPHY 0x4a3fe0
-// Plays the intro video (same loop as PlayBugbearLogo).
 void PlayIntroVideo(void)
 {
     BinkVideo* video = new BinkVideo("data/video/intro.bik", g_renderDevice, 1);
@@ -1047,9 +1038,9 @@ void PlayIntroVideo(void)
     g_rightButtonPressed = 0;
 }
 
+// Checks a "XXXX-XXXX-XXXX-XXXX" product key: the hex digits of the first three groups, modulo 0xffff and xored with a
+// magic value, must equal the last group.
 // FUNCTION: RALLYTROPHY 0x4a4170
-// Checks a "XXXX-XXXX-XXXX-XXXX" product key: hex digits from the first three
-// groups, modulo 0xffff and xored with a magic value, must equal the last group.
 int ValidateProductKey(const char* key)
 {
     char buf[20] = "0x";
@@ -1069,8 +1060,8 @@ int ValidateProductKey(const char* key)
     return (short)checksum == (short)((value % 0xffff) ^ (short)0x9249);
 }
 
-// FUNCTION: RALLYTROPHY 0x4a4250
 // Shows the product key dialog until a valid key is entered or the user cancels.
+// FUNCTION: RALLYTROPHY 0x4a4250
 int PromptProductKey(HINSTANCE instance)
 {
     int accepted;
@@ -1089,9 +1080,9 @@ int PromptProductKey(HINSTANCE instance)
     return accepted;
 }
 
+// Stores the typed product key, obfuscated, in the registry blob. Bit 0 of the first xor byte records whether the key
+// was accepted.
 // FUNCTION: RALLYTROPHY 0x4a42e0
-// Stores the typed product key obfuscated in the registry blob; bit 0 of the
-// first xor byte records whether the key was accepted.
 void StoreProductKey(int keyAccepted)
 {
     g_productKeyBlob[0] = rand() & 0xfe;
@@ -1109,8 +1100,8 @@ void StoreProductKey(int keyAccepted)
     }
 }
 
+// Dialog procedure of the product key dialog; edit control 0x3f9 holds the key.
 // FUNCTION: RALLYTROPHY 0x4a43b0
-// Product key dialog: edit control 0x3f9 holds the key.
 BOOL CALLBACK ProductKeyDlgProc(HWND dialog, UINT message, WPARAM wParam, LPARAM lParam)
 {
     if (message == WM_INITDIALOG) {
@@ -1129,8 +1120,8 @@ BOOL CALLBACK ProductKeyDlgProc(HWND dialog, UINT message, WPARAM wParam, LPARAM
     return FALSE;
 }
 
+// Loads the settings file; uses defaults if it is missing or invalid.
 // FUNCTION: RALLYTROPHY 0x4a4440
-// Loads the settings file, falling back to defaults if it's missing or invalid.
 void LoadSettingsFile(const char* name)
 {
     File file;
@@ -1175,8 +1166,8 @@ void LoadSettingsFile(const char* name)
     file.Close();
 }
 
-// FUNCTION: RALLYTROPHY 0x4a45c0
 // Writes the 0x98-byte settings block to a file.
+// FUNCTION: RALLYTROPHY 0x4a45c0
 void SaveSettingsFile(const char* name, int flag)
 {
     g_settings.unk7e = flag != 0;
@@ -1185,9 +1176,9 @@ void SaveSettingsFile(const char* name, int flag)
     file.Close();
 }
 
+// Loads the progress file (current or previous version) into the option blocks, then checks the stored product key
+// again.
 // FUNCTION: RALLYTROPHY 0x4a4660
-// Loads the progress file (current or previous version) into the option
-// blocks, then re-checks the stored product key.
 void LoadProgressFile(const char* name)
 {
     File file;
@@ -1231,8 +1222,8 @@ void LoadProgressFile(const char* name)
     file.Close();
 }
 
+// Saves the option blocks and the product key blob to the progress file.
 // FUNCTION: RALLYTROPHY 0x4a4870
-// Saves the option blocks and product key blob to the progress file.
 void SaveProgressFile(const char* name)
 {
     g_progress.magic = PROGRESS_MAGIC;
@@ -1248,8 +1239,8 @@ void SaveProgressFile(const char* name)
     file.Close();
 }
 
-// FUNCTION: RALLYTROPHY 0x4a49b0
 // Picks a detail level (0-4) from the renderer's capabilities and video memory.
+// FUNCTION: RALLYTROPHY 0x4a49b0
 void AutoDetectDetail(void)
 {
     if (g_renderDevice) {

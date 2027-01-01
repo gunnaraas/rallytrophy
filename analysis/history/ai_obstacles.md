@@ -281,3 +281,67 @@ AvoidObstacles 0x4a0420: Vec3::Normalize for vel, axis and n, in 120 combination
 
 2026-12-29, AvoidObstacles in plain form (`*= 1.0f / Length()`, Dot, the sum as one expression): right size, 52 bytes; 40 with vel filled x, z, y. Left are operand orders in the two lengths, in
 the dot products and in the final sum.
+
+## Notes moved from the source (2027-01-01)
+
+ForwardSpeed
+
+The speed of a car along a forward axis, 0 while the car is at rest (both speed tests of ScanObstacles).
+Reads the body through the car (`car->body->vel`), not through ScanObstacles' ownBody / ocb locals: with the locals, VC6
+shares the address &ownBody->vel between r3's operator+ argument and the dot product (`lea ecx,[ebp+0x1cc]` ... `fmul [ecx]`,
+2 bytes) and rotates the call-argument registers after the `diff` call. The
+original has neither (518 -> 197 differing).
+Takes the CarBody; the callers pass `ownCar->body` / `oc->body` for the same reason.
+
+AIDriver::ScanObstacles 0x49ffa0
+
+Marks as obstacles the cars that are ahead, closer than 30 m and slower than this one (while unk164 is 1: closer than 40 m, at any speed), with
+their position, direction, velocity and corners. obstacles[i] belongs to opponents[i]. r3 and v4 (relative places one second on) are worked
+out and never used.
+The match rests on which reads share `&body->vel`: r3 through oc->body, v4's velocity through ocb, a `body` local in the success
+arm; also otherFwd stored x, z, y and the success arm through obstacles[i] with whole-vector assignments of position and velocity
+(the assignment keeps the dead copy of position.y, 7 bytes, and the cursor at +8).
+
+AIDriver::ScanObstacles 0x49ffa0 (v4)
+
+2026-12-23 (iteration 333): fakematch: the position through oc->body, the velocity through ocb (the same body): with one path for both,
+`this` and ocb exchange registers or the argument registers turn.
+
+ScaleVec (LEAD)
+
+fakematch: 2026-12-24 (iteration 338, replaces an older steered form; the parentheses mean nothing to a reader): the y and z locals are gone; the parentheses keep each component's own x87 copy.
+2026-12-28: lead: `vel *= 1.0f / vel.Length()`, the same for pathDir, and in both loops `n = dir; n *= 1.0f / n.Length()` with n.Dot(vel), n.Dot(pathDir) has the right size;
+24 lines are left: the order of x and z in vel's length, of y and z in dir's length, and of dotV2 + dotA2 (see the history file).
+
+AIDriver::AvoidObstacles 0x4a0420
+
+Works out avoidSteer: turns the direction to the path point to one side, then to the other, until no obstacle is in the way, and
+takes the side whose direction is closer to the velocity and the path direction. side: 1 in the way, 2 left, 3 right.
+Bugs of the original: `toPathPoint * rot` uses the address of the matrix, not its contents (scene_transform.cpp), so the turned direction
+is meaningless; dotV1, dotA1, dotV2 and dotA2 can stay unset.
+`float f` is declared inside each do-loop body (variable scope, not reference counts, decides the slot swap).
+Function-scope RawMatrix (empty dtor, EH state 0) re-initialised by the out-of-line FromAxisAngle 0x4b5760; `up` is block-local.
+
+AIDriver::ObstacleDistance 0x4a0e60
+
+Distance (m) to an obstacle that is in the way of the car's velocity, -1 if all its corners pass more than 1.2 m to one side.
+The second parameter is unused (a Vec3* the caller passes). lat is normalised on all three components
+(`lat.x *= inv; lat.y *= inv; lat.z *= inv;`), including the zeroed y: VC6 only folds lat.y * inv to 0 later, so the
+y terms of the dot products below stay (NOTES-log.md, zero-fold). A plain full-vector scale, no steering.
+
+AIDriver::ObstacleSideDeviation 0x4a1050
+
+1 - cos of the angle between `dir` and the line from a front corner of this car to the obstacle's outermost corner on one side.
+side: 1 = own corner at max x and the obstacle's corner least far along perp, 0 = min x and the farthest one.
+`int idx;` is UNINITIALISED here: VC6 gives it the `side` argument's slot, so no volatile read is needed.
+The car is read through Player::GetCar, again for the position after the inline assembler.
+
+AIDriver::BuildObstacleCorners 0x4a1390
+
+The corner loop is float if/else stores through the indexed `ob->corners[n].x` (no corner pointer: VC6 builds the original's
+.y-based induction pointer itself); the transform loop is a plain `for (i = 0; i < 8; i++)` with `Vec3* pos` read after the
+transform (ebx = 8 down-counter, fld p / fadd pos operand order).
+
+AIDriver::BuildObstacleCorners 0x4a1390 (pos)
+
+fakematch: 2026-12-25 (iteration 363, untagged until now): the pointer is read once; `*p += src->position` gives 4 differing bytes (exact with 4 to 7 more symbols at the head of the function).

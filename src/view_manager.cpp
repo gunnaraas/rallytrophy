@@ -1,8 +1,4 @@
-// ViewManager camera file (0x4563e0-0x4581ef, module end 0x4581c0): the camera preset table, the ViewManager
-// constructor/destructor and its per-frame helpers, the camera step, the camera offsets, the preset loader. Map:
-// analysis/range-4563e0.md section 1; layout: ViewManager in include/race.h, CameraPreset in
-// include/camera_preset.h.
-// The full Stage first (Stage::FindCameraZone / CollectInSphere).
+// For Stage::FindCameraZone and CollectInSphere.
 #include "stage.h"
 #include <string>
 #include "car.h"
@@ -18,18 +14,16 @@
 #include "x87_xform.h"
 #include "x87_cross.h"
 
-// The nine camera presets (static array with an empty constructor and destructor).
+// The nine camera presets.
 CameraPreset CameraTable::presets[9];
 
-// The configured in-car look-at. As a Vec3 it has an empty constructor and an empty destructor: 0x456460 and 0x456480.
+// The configured in-car look-at.
 Vec3 g_hoodCameraLookAt;   // 0x508c98
 
 
-// std::_Construct for a Car*; nothing here uses the declaration.
 void G1_ConstructPtr(Car** p, Car* const& v); // 0x403140 (std::_Construct, cdecl)
 
-// Compiler-generated pieces of the two file-scope statics (four per static: init-table wrapper, constructor,
-// atexit registration, destructor thunk). Symbols: objdump -t.
+// Initializers and destructors of the two file-scope statics.
 
 // FUNCTION: RALLYTROPHY 0x4563e0
 // SYMBOL: _$E23
@@ -71,17 +65,17 @@ ViewManager::ViewManager()
     buffer.Reserve(0x400);
     g_hoodCameraLookAt.Set(0.0f, -0.1f, 10.0f);
 }
+// Scalar deleting destructor (vtable slot 0).
 // FUNCTION: RALLYTROPHY 0x456600
 // SYMBOL: ??_GViewManager@@UAEPAXI@Z
-// Scalar deleting destructor (vtable slot 0).
 
 // FUNCTION: RALLYTROPHY 0x456620
 ViewManager::~ViewManager()
 {
 }
 
-// FUNCTION: RALLYTROPHY 0x456660
 // Sets the followed Car and Stage; the previous Car leaves the cockpit view.
+// FUNCTION: RALLYTROPHY 0x456660
 void ViewManager::SetTarget(Car* car, Stage* s)
 {
     if (target && car != target)
@@ -92,8 +86,8 @@ void ViewManager::SetTarget(Car* car, Stage* s)
     stage = s;
 }
 
-// FUNCTION: RALLYTROPHY 0x4566e0
 // Places the camera at the preset of the current view and restarts the smoothing.
+// FUNCTION: RALLYTROPHY 0x4566e0
 void ViewManager::PlaceCamera()
 {
     CarBody* body = target->body;
@@ -104,8 +98,8 @@ void ViewManager::PlaceCamera()
     UpdatePose(0);
 }
 
-// FUNCTION: RALLYTROPHY 0x456780
 // Selects the camera view 0..8, or -1 for the automatic zone-driven selection.
+// FUNCTION: RALLYTROPHY 0x456780
 void ViewManager::SelectView(int v)
 {
     if (v == -1) {
@@ -132,10 +126,10 @@ done:
     reset = 1;
 }
 
+// Follow step, every 4 ms car step: eases the smoothed eye and look offsets (relative to the car) toward those of the
+// preset by 1 - stiffness^dt, then places the camera at the car position plus these offsets.
+// The two statements that compute dt matter for the match.
 // FUNCTION: RALLYTROPHY 0x456820
-// Follow step (every 4 ms car step): eases the smoothed eye/look offsets towards the preset's offsets (relative to the car) by
-// 1 - stiffness^dt, then places the camera at the car position plus the smoothed offsets.
-// Keep `dt = (float)pow(stiffness, dt); dt = 1.0f - dt;` as two statements: it moves the scheduler's `push ebp` slot.
 // History: analysis/history/view_manager.md
 void ViewManager::UpdateFollowCamera(float dt)
 {
@@ -156,9 +150,9 @@ void ViewManager::UpdateFollowCamera(float dt)
     }
 }
 
+// With the automatic camera, finds the camera zone at the car position and switches to it after it has been found for
+// more than five frames (without a zone: to a random preset).
 // FUNCTION: RALLYTROPHY 0x4569e0
-// Zone scan: with the automatic camera, finds the camera zone at the car position and, after the same zone has been
-// seen for more than five frames, switches to it (no zone: a random preset).
 void ViewManager::UpdateZone()
 {
     if (autoZone) {
@@ -190,16 +184,15 @@ void ViewManager::UpdateZone()
     }
 }
 
-// Near planes of the camera modes: file-scope constants (loaded from memory in the original).
+// Near planes of the camera modes.
 static const float G2_kNearRigid = 0.1f;   // 0x4e1b48
 static const float G2_kNearCockpit = 0.15f; // 0x4e1b4c
 static const float G2_kNearMount = 0.3f;   // 0x4e1b50
-static const float kDegToRad = 0.017453292f; // 0x4e1b54 (named; the literal is at 0x4e1e84)
-static const char kCameraConfigFile[] = "data/settings/camera.txt";  // 0x4e1b58: a constant array, in .rdata
+static const float kDegToRad = 0.017453292f; // 0x4e1b54
+static const char kCameraConfigFile[] = "data/settings/camera.txt";  // 0x4e1b58
 
-// sqrtf as in G2_UnitDir.
-// fakematch: 2026-12-25 (iteration 361, untagged until now): the order of the sum is for the bytes only; with MatrixRow::Normalize 112 bytes of UpdatePose differ
-// (9 lines, all from this sum: x, y, z in place of z, x, y).
+// fakematch: 2026-12-25: this order of the sum; MatrixRow::Normalize changes 112 bytes of UpdatePose.
+// History: analysis/history/view_manager.md
 inline void G2_NormalizeZXY(float* p)
 {
     float z = p[2];
@@ -214,13 +207,9 @@ inline void G2_NormalizeZXY(float* p)
     p[2] *= inv;
 }
 
-// The unit direction from `to` towards `from` written into a matrix row (row = from - to, normalised). View 6 and the look-at tail
-// both build their forward row this way (row2 = look - position): as one shared inline function the two expansions give the
-// frame of the original (the this home at [ebp-0x1c], the three asm-operand slot groups at -0x10 / -0x14 / -0x18).
-// Each component of the difference is a local that is stored and then used for the length, and the normalisation is written out
-// here: named locals sort after inv, temps before it (key 0x10000 + 32 * number against 64 * number), which gives the original's
-// `fld inv; fmul y` and its -0x10 / -0x20 slots. sqrtf as Normalize of the exact Sky::Update: one x87 copy entry more, which
-// places the load of `position` in view 6.
+// Writes the unit direction from `to` towards `from` into a matrix row (from - to, normalized).
+// The locals, the written-out normalization and sqrtf matter for the match.
+// History: analysis/history/view_manager.md
 inline void G2_UnitDir(float* row, const Vec3& from, const Vec3& to)
 {
     row[0] = from.x;
@@ -239,8 +228,8 @@ inline void G2_UnitDir(float* row, const Vec3& from, const Vec3& to)
     row[2] *= inv;
 }
 
+// Runs the full camera step for the current view: zone, chase, cockpit, mounted and look-at cameras.
 // FUNCTION: RALLYTROPHY 0x456b10
-// What makes it match is described at G2_UnitDir, the rows and the collision query.
 // History: analysis/history/view_manager.md
 void ViewManager::UpdatePose(float dt)
 {
@@ -271,9 +260,9 @@ void ViewManager::UpdatePose(float dt)
         local.y = body->ownBounds.max.y * 0.8f + body->ownBounds.min.y * 0.2f;
         X87XformT(&look.x, &local.x, body->local.m, &body->position.x);
         eye = zone->position;
-        // fakematch: 2026-12-28: the local; zone->Fov() at each use gives 3493 bytes instead of 3489.
+        // fakematch: 2026-12-28: a local; zone->Fov() at each use makes the function 4 bytes longer.
         float zoneFov = zone->Fov();
-        // Read after the look copy.
+        // read after the look copy
         fov = zoneFov;
         if (autoFov) {
             Vec3 d(look);
@@ -303,18 +292,17 @@ void ViewManager::UpdatePose(float dt)
             CarBody* body = car->body;
             Vec3 p0;
             X87XformT(&p0.x, &body->ownBounds.center.x, body->local.m, &body->position.x);
-            // d subtracts p0 per field, as the exact sibling SweepSphereEdge 0x4b4090 (`e = *b; e.x -= va.x; e.y -= va.y; e.z -= va.z;`).
-            // p0's fields are then named before c's, so in `c += p0` c is the newer leaf and is loaded first (`fld c.y; fadd p0.y`),
-            // as the original. d, lo, hi and hit are declared first and assigned after (fewer differing bytes; probably because
-            // constructor markers are scheduling barriers, not traced).
-            // fakematch: 2026-12-28 (untagged until now): by component; `d -= p0;` gives 6 differing bytes.
+            // Declaring d, lo, hi and hit first and assigning them later matters for the match.
+            // fakematch: 2026-12-28: by component; `d -= p0;` gives 6 differing bytes.
+            // History: analysis/history/view_manager.md
             Vec3 d;
             d = eye;
             d.x -= p0.x;
             d.y -= p0.y;
             d.z -= p0.z;
             Vec3 c;
-            // fakematch: 2026-12-28: in two statements, as `e` below; `c = d * 0.5f;` gives 3491 bytes instead of 3489, `e = hit - p0;` 3507.
+            // fakematch: 2026-12-28: two statements, as `e` below; `c = d * 0.5f;` is 2 bytes longer, `e = hit - p0;`
+            // 18.
             c = d;
             c *= 0.5f;
             c += p0;
@@ -378,8 +366,9 @@ void ViewManager::UpdatePose(float dt)
             p.x -= target->cockpitCameraSway.x * 0.024f;
             p.y -= target->cockpitCameraSway.y * 0.027f;
             p.z -= target->cockpitCameraSway.z * 0.024f;
-            // fakematch: 2026-12-28 (untagged until now): the four locals, here and in views 7 and 6; the operands written in the call give 3502 bytes instead of 3489
-            // for each of the three, 3483 for all together.
+            // fakematch: 2026-12-28: the four locals here and in views 7 and 6; operands in the call make each 13 bytes
+            // longer.
+            // History: analysis/history/view_manager.md
             {
                 const float* trans = &body->position.x;
                 const float* mtx = body->local.m;
@@ -394,11 +383,11 @@ void ViewManager::UpdatePose(float dt)
             n.z = n.z * 0.05f + 0.02f;
             n *= 1.0f / n.Length();
             SceneTransform rows;
-            // f is scoped to the cross that reads it: it then shares the [ebp-0x48] slot with the chase
-            // block's c, view 7's q and the look-at's worldUp as in the original.
+            // The scope of f matters for the match.
+            // History: analysis/history/view_manager.md
             {
                 Vec3 f(0.0f, 0.0f, 1.0f);
-                // fakematch: 2026-12-28: the three locals; `X87Cross(&rows.m[0], &n.x, &f.x)` gives 2 differing bytes (the second cross is exact so).
+                // fakematch: 2026-12-28: the three locals; `X87Cross(&rows.m[0], &n.x, &f.x)` gives 2 differing bytes.
                 const float* b = &f.x;
                 const float* a = &n.x;
                 float* dst = &rows.m[0];
@@ -424,16 +413,15 @@ void ViewManager::UpdatePose(float dt)
             return;
         }
         if (view == 6) {
-            // Rigid mounted camera looking at the car's target point.
+            // Rigid mounted camera that looks at the car's target point.
             CarBody* body = target->body;
             const float* trans = &body->position.x;
             const float* mtx = body->local.m;
             const float* point = (const float*)&CameraTable::presets[6].position;
             float* result = pos;
             X87XformT(result, point, mtx, trans);
-            // The forward row through G2_UnitDir (shared with the look-at tail). nearPlane is stored before the rows, and the first
-            // branch's cross operand is its own `a` like the other two branches (the original keeps the up-row pointer of the dot
-            // in ecx and stores it into the [ebp+8] operand only inside the branch).
+            // The order of the stores and the operands matters for the match.
+            // History: analysis/history/view_manager.md
             nearPlane = G2_kNearRigid;
             float* row0 = &local.m[0];
             float* row1 = &local.m[4];
@@ -459,7 +447,7 @@ void ViewManager::UpdatePose(float dt)
         float* row0 = &local.m[0];
         float* row1 = &local.m[4];
         float* row2 = &local.m[8];
-        // The forward row through G2_UnitDir (shared with view 6).
+        // The forward row comes from G2_UnitDir, as in view 6.
         Vec3 worldUp(0.0f, 1.0f, 0.0f);
         G2_UnitDir(row2, look, position);
         X87Cross(row0, &worldUp.x, row2);
@@ -511,11 +499,10 @@ ConfigKey G3CameraKeys[36] = {
     { "Camera9Fov", CONFIG_FLOAT },
 };
 
+// Gets the point looked at and the camera position of the current preset in world space. View 6 is fixed to the car;
+// the others follow only its heading. Without a car, it looks from the origin along z.
+// The Vec3 forward and the X() / Z() accessors matter for the match.
 // FUNCTION: RALLYTROPHY 0x4578c0
-// The point looked at and the camera position of the current preset in world space. View 6 is fixed to the car; the others follow only its
-// heading. Without a car: from the origin along z.
-// The forward vector is a Vec3 (the matrix row with its y cleared) normalised by the member operator. The first test needs the
-// X() / Z() accessors (their results are values of their own, as in the original).
 // History: analysis/history/view_manager.md
 void ViewManager::GetPresetPosition(float* look, float* eye)
 {
@@ -561,8 +548,8 @@ void ViewManager::GetPresetPosition(float* look, float* eye)
 #undef P
 }
 
+// Loads the nine camera presets from data/settings/camera.txt; the file gives the field of view in degrees.
 // FUNCTION: RALLYTROPHY 0x457b10
-// Loads the nine camera presets from data/settings/camera.txt; the field of view is given there in degrees.
 void LoadCameraPresets()
 {
     Config config;
@@ -570,7 +557,7 @@ void LoadCameraPresets()
     if (!config.Load(kCameraConfigFile, true, false, 0)) {
         throw std::runtime_error((std::string("Missing variables in file: ") + kCameraConfigFile).c_str());
     }
-// Reads one camera's four settings.
+// Reads the four settings of one camera.
 #define LOAD_CAMERA(n) \
     do { \
         CameraPreset& preset = CameraTable::presets[n - 1]; \
@@ -591,19 +578,19 @@ void LoadCameraPresets()
     g_hoodCameraLookAt = CameraTable::presets[6].lookAt;
 }
 
+// Sets Camera7 (presets[6], hood view) from the car's hood position: position = pos, look-at = pos + the configured
+// Camera7 look-at.
 // FUNCTION: RALLYTROPHY 0x458150
-// Camera7 (presets[6], hood view) follows the car's hood position: position = pos, look-at = pos + Camera7 look-at from the config.
 // History: analysis/history/view_manager.md
 void ViewManager::SetHoodCamera(void* hoodPosition)
 {
     const Vec3* pos = (const Vec3*)hoodPosition;
-    // Whole vectors, every access through the table (exact with reloccheck, member by member it is not).
+    // Copying whole vectors through the table matters for the match.
     CameraTable::presets[6].position = *pos;
     CameraTable::presets[6].lookAt = *pos;
     CameraTable::presets[6].lookAt += g_hoodCameraLookAt;
 }
 
-// Module end: guard-bit initialiser of the STL header statics and its atexit registration.
 
 // FUNCTION: RALLYTROPHY 0x4581c0
 // SYMBOL: _$E35

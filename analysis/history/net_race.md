@@ -122,3 +122,27 @@ ones digit (`ones = minutes % 10`, or `ones = minutes` afterwards) is what recom
 ## NetRace 0x4831c0: `peer` and `id` (2026-12-28, tags kept)
 
 Six more forms without `peer` (8 to 150 lines) and three without `id` (50 lines; `delta` or `offset` reused for `half` changes nothing).
+
+## Notes moved from the source (2027-01-01)
+
+NetRace::UpdateGhostedPlayers 0x481e20
+
+Keeps remote players ghosts all the time in ghost mode. Any other ghost becomes solid again after 5000 ms, once its
+car no longer overlaps the box of a car that is not a ghost.
+A while loop with i++ at the label (a for loop enregisters the outer index in edi).
+
+FormatTimeDelta 0x4822b0
+
+Writes a time difference in ms as "+M:SS:hh" without leading zeros.
+Same shape as FormatSignedTimeDelta 0x486be0; `started = 1` comes first in the first two digit blocks, the third has none.
+
+NetRace::OnMessage 0x482ce0
+
+Handles one race message; returns its size.
+`length` is set at the top of cases 5 and 6 (the original's mov ebp,K positions); case 2 reads data[2] in the
+loop condition.
+
+NetRace::DrawPingIcon 0x484190
+
+Right/bottom edges are stored in place (not via SetQuad) so x+w is computed before y+h; w is declared first.
+Draws one 16x16 icon from the 2x2 sheet of m_pingSprite (kind 0..2, 2 = the best connection).

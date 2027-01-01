@@ -134,3 +134,30 @@ Moved from the source on 2026-12-25 (iteration 361); plainer spellings with the 
 Run 0x443790: the macro TSE_WARP (do / while (0)) is gone, `y` is computed without a second local. Exact at about 3450 to 3785 caller nodes, 3839 plain (520 lines). StartSlide (tagged, three uses)
 gives 3764. Also exact: the same without slideDir set in it, and the centre of the selected item as two MenuScreen members. Not: a free function for the slide
 (520, 771), a clamp function (538), whole Color / Vec2 locals per row (679 to 1015).
+
+## Notes moved from the source (2027-01-01)
+
+TrackSelectMenu::Setup 0x4418d0
+
+Loads the texts, the ini file and the pictures of every rally. The length of stage 6 of rally 1 is fixed at 4.8 km. The last
+digit of the time is t & 1, not t % 10: a slip of the original.
+Matches with one `type`/`amount` pair reused for both surfaces: VC6 packs frame slots per variable, and separate
+type2/amount2 locals put type in the $T-temp slot and amount next to the time digit (original: the reverse).
+Original: vtable slot 1, ret 4.
+
+TrackSelectMenu::LoadRallyData 0x442b20
+
+Exact with std::string: the unit option is read through UseImperialUnits (as in ServiceMenu::Init), whose three inline results give the symbols that
+the operand order of the last two terminator stores needs.
+Per rally: re-reads
+data/tracks/track<n>/data/info.ini and fills the per-stage texts (length, record time, speeds, car class).
+
+TrackSelectMenu::StartSlide
+
+Turns the running slide round: the time that is left becomes the time that has passed.
+fakematch: 2026-12-28 (iteration 369): ours, three uses, all in Run: written out there, the function has 70 nodes too many for the original's inline choices.
+
+TrackSelectMenu::Run 0x443790 (scale)
+
+Through the font's accessors. scaleX/scaleY are adjacent floats: reading them through a pointer pair also gave the
+original's scaleY-then-scaleX load order and slot layout (member reads in either order do not).

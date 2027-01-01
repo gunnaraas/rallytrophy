@@ -304,3 +304,58 @@ d's length and one load in the chase block change too; both are ties of the symb
 ## 2026-12-29
 
 0x456b10: `previousPosition = position;` is exact now (it was by component, tagged with 2 differing bytes). The tag was out of date after other changes in the function.
+
+## Notes moved from the source (2027-01-01)
+
+ViewManager::UpdateFollowCamera 0x456820
+
+Follow step (every 4 ms car step): eases the smoothed eye/look offsets towards the preset's offsets (relative to the car) by
+1 - stiffness^dt, then places the camera at the car position plus the smoothed offsets.
+Keep `dt = (float)pow(stiffness, dt); dt = 1.0f - dt;` as two statements: it moves the scheduler's `push ebp` slot.
+
+G2_NormalizeZXY
+
+sqrtf as in G2_UnitDir.
+fakematch: 2026-12-25 (iteration 361, untagged until now): the order of the sum is for the bytes only; with MatrixRow::Normalize 112 bytes of UpdatePose differ
+(9 lines, all from this sum: x, y, z in place of z, x, y).
+
+G2_UnitDir
+
+The unit direction from `to` towards `from` written into a matrix row (row = from - to, normalised). View 6 and the look-at tail
+both build their forward row this way (row2 = look - position): as one shared inline function the two expansions give the
+frame of the original (the this home at [ebp-0x1c], the three asm-operand slot groups at -0x10 / -0x14 / -0x18).
+Each component of the difference is a local that is stored and then used for the length, and the normalisation is written out
+here: named locals sort after inv, temps before it (key 0x10000 + 32 * number against 64 * number), which gives the original's
+`fld inv; fmul y` and its -0x10 / -0x20 slots. sqrtf as Normalize of the exact Sky::Update: one x87 copy entry more, which
+places the load of `position` in view 6.
+
+ViewManager::UpdatePose 0x456b10 (chase)
+
+d subtracts p0 per field, as the exact sibling SweepSphereEdge 0x4b4090 (`e = *b; e.x -= va.x; e.y -= va.y; e.z -= va.z;`).
+p0's fields are then named before c's, so in `c += p0` c is the newer leaf and is loaded first (`fld c.y; fadd p0.y`),
+as the original. d, lo, hi and hit are declared first and assigned after (fewer differing bytes; probably because
+constructor markers are scheduling barriers, not traced).
+fakematch: 2026-12-28 (untagged until now): by component; `d -= p0;` gives 6 differing bytes.
+
+ViewManager::UpdatePose 0x456b10 (locals)
+
+fakematch: 2026-12-28 (untagged until now): the four locals, here and in views 7 and 6; the operands written in the call give 3502 bytes instead of 3489
+for each of the three, 3483 for all together.
+
+ViewManager::UpdatePose 0x456b10 (cockpit)
+
+f is scoped to the cross that reads it: it then shares the [ebp-0x48] slot with the chase
+block's c, view 7's q and the look-at's worldUp as in the original.
+
+ViewManager::UpdatePose 0x456b10 (mounted)
+
+The forward row through G2_UnitDir (shared with the look-at tail). nearPlane is stored before the rows, and the first
+branch's cross operand is its own `a` like the other two branches (the original keeps the up-row pointer of the dot
+in ecx and stores it into the [ebp+8] operand only inside the branch).
+
+ViewManager::GetPresetPosition 0x4578c0
+
+The point looked at and the camera position of the current preset in world space. View 6 is fixed to the car; the others follow only its
+heading. Without a car: from the origin along z.
+The forward vector is a Vec3 (the matrix row with its y cleared) normalised by the member operator. The first test needs the
+X() / Z() accessors (their results are values of their own, as in the original).

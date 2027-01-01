@@ -1,5 +1,4 @@
-// RaceSession (0x491fb0-0x4952af): loading of a stage and the frame loop of a race, a replay or the demo.
-// Types are in include/race.h.
+// RaceSession: loads a stage and runs the frame loop of a race, a replay or the demo.
 #include "color_f.h"
 #include "stage.h"
 #include <string>
@@ -27,10 +26,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-// The tables stand behind the precompiled part: with /Yu the compiler drops unread statics of precompiled headers,
-// and the original has every copy (0x4f52c8, 0x4ff918, 0x500180).
+// The place of this pragma matters for the match.
 #pragma hdrstop
-#include "editor_stage_icons.h" // this unit's copy at 0x4ff918, behind it g_nextScreenshot
+#include "editor_stage_icons.h" // this unit's copy of the table, 0x4ff918
 int g_nextScreenshot = 1;  // 0x4ffaac
 ConfigKey g_videoKeys[1] = {   // 0x4ffab0
     { "VideoOutFps", CONFIG_INT },
@@ -98,14 +96,11 @@ void RaceSession::DestroyCountdown()
     }
 }
 
-// Definitions are in address order (Run, RunAttract, RaceLoop, RecordStageProgress, HandleCameraKeys, FollowPlayer,
-// FollowLastPlayer, DrawCountdown), the order of the original source.
+// The order of the definitions matters for the match.
 
-// The accessors of game_state.h, LoadScreen, Player, RaceMode and Camera are the inline sites that make the compiler call
-// std::string::append out of line in Run and RunAttract (inferred with tools/c2trace; their names are ours).
+// The accessors of game_state.h, LoadScreen, Player, RaceMode and Camera matter for the match of Run and RunAttract.
 
-// The definitions without initialiser are in the original's order: with a precompiled header the compiler
-// lays them out from the last to the first.
+// The order of the definitions without initializer matters for the match.
 int g_gameOverVariant;  // 0x565508
 int g_cameraKeyLocked;  // 0x565504
 int g_lastLocalPlayer;  // 0x565500
@@ -113,15 +108,14 @@ int g_finalStageOfRally;  // 0x5654fc
 extern int g_gameOverVariant, g_lastLocalPlayer, g_finalStageOfRally;  // 0x565508 [0x565500, 0x5654fc]
 void BuildColourLuts(const Vec3* light);  // 0x4701b0 (include/parallel_shadow.h)
 
+// Loads the stage and runs the race. demo != 0 replays data/replay/demomode<N>.rep; otherwise there is one pass per
+// local player. Returns the last result of the loop.
+// The array sizes and named locals matter for the match.
 // FUNCTION: RALLYTROPHY 0x4921d0
-// demo != 0: replays data/replay/demomode<N>.rep; else one pass per local player. Returns the last loop result.
-// Exact with tagged steering: the frame follows VC6's slot weight (references / declared size, heaviest nearest esp),
-// so pad, number, tasks and digits are declared at the sizes that give the original's slot order; a named local in the
-// last-player branch shifts the scratch-register rotation so the Slot10 vtable load lands in eax.
 // History: analysis/history/race_session.md
 int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
 {
-    // The frame has 16 bytes whose address goes to CarInput and nothing else uses; RunAttract has the same block.
+    // Only its address goes to CarInput; RunAttract has the same block.
     int inputArgument[4];
     int result;
     m_demo = demo;
@@ -132,7 +126,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
     LoadScreen* label = new LoadScreen;
     std::string text;
     std::string title;
-    char number[5]; // an ordinary buffer; RunAttract is exact with the same size
+    char number[5]; // the size matters for the match
     int rally = mode->GetRally();
     title += GetText(rally + 0xb4);
     title += " - ";
@@ -182,7 +176,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
     BuildColourLuts(&stage->scene.ambientColor);
     DEBUG_LOG("upload textures");
     {
-    TextureCacheState* tasks[8]; // only 3 used, but both Run and RunAttract have 32 bytes for it
+    TextureCacheState* tasks[8]; // only 3 used; the size matters for the match
     tasks[0] = &stage->texCache;
     tasks[1] = &g_game->textures1;
     tasks[2] = &g_game->textures2;
@@ -230,7 +224,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
         g_game->SwitchMusic(1, 1);
         {
         std::string name;
-        char digits[32]; // an ordinary buffer; the original's frame has 32 bytes here
+        char digits[32]; // the size matters for the match
         _itoa(m_demo, digits, 10);
         name = "data/replay/demomode";
         name += digits;
@@ -305,7 +299,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
             }
             for (int idx = 0; idx < (int)mode->m_localPlayers.size();) {
                 if (idx + 1 == (int)mode->m_localPlayers.size()) {
-                    // Through the accessor (name ours), which keeps the value in a register of its own.
+                    // The accessor matters for the match.
                     g_finalStageOfRally = mode->IsFinalStage();
                     g_lastLocalPlayer = 1;
                 } else {
@@ -365,14 +359,13 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
     return result;
 }
 
+// Variant of Run for the other entry of Game (0x434300): loads the stage and plays the first local player.
+// The named locals matter for the match.
 // FUNCTION: RALLYTROPHY 0x492e40
-// Variant of Run for the alternative Game entry (0x434300): loads the stage, plays the first local player.
-// The renderer's Clear takes its colour as four floats (ColorF); the zero stores are float immediates.
-// Named locals stageNumber/font pick registers.
 // History: analysis/history/race_session.md
 int RaceSession::RunAttract(RaceMode* mode)
 {
-    // The same 16-byte argument and tasks[8] as in Run.
+    // The same two blocks as in Run.
     int inputArgument[4];
     g_race.demoMode = 1;
     m_demo = 0;
@@ -503,35 +496,27 @@ int RaceSession::RunAttract(RaceMode* mode)
     return 1;
 }
 
-// The folded empty function 0x48e660 called without an object, and the empty
-// debug overlay at 0x56aeb0.
+// The empty function 0x48e660, called without an object, and the empty debug overlay.
 void EmptyFunction();
 #include "hash_map.h"
 extern DebugOverlay g_debugOverlay;  // 0x56aeb0
 
-// Sets the projection from a view (inlined at both draw passes).
+// Sets the projection from a view.
 
+// The frame loop of a race: runs until a menu ends it or the program quits. Returns 1 to go on, -1 to restart, -2 to
+// leave. demo = 1 plays the recorded replay instead of driving. RaceMode::Update runs in steps of 4 ms (in a replay: 16
+// ms at a quarter of the speed, or four times the speed).
+// States: 0 driving, 1 in-game menu, 2 replay bar, 3 comparison with the record, 4 stage results, 5 totals, 6 points, 7
+// waiting for the other players, 8 awards, 9 menu after the stage, 10 game over, 11 saving the replay.
+// The accessor reads and the order of the light and fog block matter for the match.
 // FUNCTION: RALLYTROPHY 0x493650
-// The frame loop of a race: runs until a menu ends it or the program quits. Returns 1 go on, -1 restart, -2 leave.
-// demo = 1 plays the recorded replay instead of driving. RaceMode::Update runs in steps of 4 ms (a replay: 16 ms at a
-// quarter of the speed, or four times the speed).
-// States: 0 driving, 1 in-game menu, 2 replay bar, 3 comparison with the record, 4 stage results, 5 totals, 6 points,
-// 7 waiting for the other players, 8 awards, 9 menu after the stage, 10 game over, 11 saving the replay.
-// What makes it exact:
-// - Scratch rotor: the time test, the `frozen` argument, SetGhosted's arguments, the car and the store of 1 are read through
-//   accessors, which makes them register webs. GetLocalPlayer() at SetGhosted is also the original's `mov ecx,eax`.
-// - The value stored before phase / accum / timer is read through an accessor: demo is loaded and the zero is in eax.
-// - Light and fog block: the registers follow the rotor in source order, so the order is x, y, z, colour, near, far, density;
-//   the store order needs the alias edges of three class assignments.
-// - The `this` reload in the latch (original: once, before the loop test): back edge and exit edge must both start with it,
-//   and reloads on an edge go in ascending web number. The accessor read gives that order.
 // History: analysis/history/race_session.md
 int RaceSession::RaceLoop(int demo)
 {
     int quit = 0;
     int result = 1;
     int wait = 0;
-    ViewManager* camera = m_view; // loaded before the car: puts the view pointer in the first register like the original
+    ViewManager* camera = m_view; // loaded before the car for the match
     Car* car = m_car;
     CameraTable::presets[8].position.x = car->interiorLoc.x;
     CameraTable::presets[8].position.y = car->interiorLoc.y;
@@ -714,7 +699,7 @@ int RaceSession::RaceLoop(int demo)
                 dt = total;
             }
             g_raceLoopTime += dt;
-            // The original divides (the constant has its own place in .rdata, 0x4e1400: VC6 names an unrounded reciprocal differently).
+            // The original divides; a multiplication by the reciprocal doesn't match.
             float dtSec = (float)total / 1000.0f;
             m_stage->UpdateAmbient(dt);
             if (demo) {
@@ -1273,8 +1258,8 @@ int RaceSession::RaceLoop(int demo)
     return result;
 }
 
+// Unlocks the rally and stage that the player has reached (not in network games).
 // FUNCTION: RALLYTROPHY 0x494c80
-// Unlocks the rally and stage the player has reached (not in network games).
 void RaceSession::RecordStageProgress()
 {
     if (!g_race.networkGame) {
@@ -1299,8 +1284,8 @@ void RaceSession::RecordStageProgress()
     }
 }
 
+// Handles the keys that change the camera; flag = 1 in a replay.
 // FUNCTION: RALLYTROPHY 0x494d00
-// The keys that change the camera; flag = 1 in a replay.
 void RaceSession::HandleCameraKeys(ViewManager* view, int flag)
 {
     int allowed = (!flag && !m_raceOver) ? 0 : 1;
@@ -1364,8 +1349,8 @@ void RaceSession::HandleCameraKeys(ViewManager* view, int flag)
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x494f00
 // Lets the camera follow the player m_followed, or with toLocal = 1 the local player.
+// FUNCTION: RALLYTROPHY 0x494f00
 void RaceSession::FollowPlayer(int toLocal)
 {
     RaceMode* mode = m_mode;
@@ -1401,8 +1386,8 @@ void RaceSession::FollowPlayer(int toLocal)
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x495000
 // Lets the camera follow the active, unfinished remote player with the fewest splits.
+// FUNCTION: RALLYTROPHY 0x495000
 void RaceSession::FollowLastPlayer()
 {
     RaceMode* mode = m_mode;
@@ -1420,8 +1405,8 @@ void RaceSession::FollowLastPlayer()
     }
 }
 
-// FUNCTION: RALLYTROPHY 0x495080
 // Draws the start countdown from -3000 to 1000 ms: one picture per second, which grows and fades.
+// FUNCTION: RALLYTROPHY 0x495080
 void RaceSession::DrawCountdown(RaceMode* mode)
 {
     int active = mode->running;
@@ -1450,7 +1435,7 @@ void RaceSession::DrawCountdown(RaceMode* mode)
             uv[0].x = uv[3].x = u;
             uv[1].x = uv[2].x = u + 0.5f;
             uv[2].y = uv[3].y = v + 0.5f;
-            float t = fraction / 1000.0f; // a division, as the original
+            float t = fraction / 1000.0f; // a division, as in the original
             float g = t * 320.0f;
             float h = t * 320.0f;
             position[0].x = position[3].x = 480.0f - g;
@@ -1473,9 +1458,6 @@ void RaceSession::DrawCountdown(RaceMode* mode)
     }
 }
 
-// Module end (0x4952b0-0x4952db): the guard-bit initialiser of the header
-// statics and its atexit registration; the compiler emits both for every file
-// that includes the STL headers.
 
 // FUNCTION: RALLYTROPHY 0x4952b0
 // SYMBOL: _$E24
@@ -1483,5 +1465,5 @@ void RaceSession::DrawCountdown(RaceMode* mode)
 // FUNCTION: RALLYTROPHY 0x4952d0
 // SYMBOL: _$E23
 
-// Empty or one-line members the linker folded with an identical function of another class.
+// Empty or one-line members that the linker folded with an identical function of another class.
 void DebugOverlay::EmptyStub() {}

@@ -1,16 +1,15 @@
-// CarBody (the rigid body Car::body): lifecycle, integrator, collision and contact response, 0x41ba30-0x42044f. Types: include/car_body.h.
+// CarBody, the rigid body of a car: lifecycle, integrator, collision detection and contact response.
 #include "stage.h"
 #include "car_body.h"
 #include "mesh_list.h"
 #include "hash_map.h"
-// Car rigid-body integration and Vec3 helpers.
 #include <string>
 #include "car.h"
 #include "race.h"
 #include "scene_object.h"
 #include "car_body_contact.h"
 #include <math.h>
-// 0x41d7d0: body-vs-body collision (triangle model against triangle model). Types: include/triangle_projection.h.
+// Body against body collision.
 #include "triangle_projection.h"
 #include "col_model.h"
 #include "debug_log.h"
@@ -19,7 +18,6 @@
 #include "float_bits.h"
 #include "dot_product.h"
 
-// Compiler-generated $E initialiser and atexit registration of this global.
 HashMap g_edgePairs;  // 0x508510
 
 // Scales a vector in place.
@@ -28,7 +26,8 @@ static inline void Scale(Vec3& v, float k)
     v *= k;
 }
 
-// DOT2: the original chains dot2 z,y,x for the shA edges and x,z,y for the shB edges.
+// The order of the sums in these dot products matters for the match.
+// History: analysis/history/car_body.md
 static inline float DotGroupYZ(const Vec3& a, const Vec3& b) { return a.x * b.x + (a.y * b.y + a.z * b.z); }
 #define RECORD(DOT_B) \
     { \
@@ -64,8 +63,7 @@ static inline float DotGroupYZ(const Vec3& a, const Vec3& b) { return a.x * b.x 
         hits++; \
     }
 
-// LEAD (2026-12-25, iteration 355): one test for both, or SceneSphere::Contains 0x414370 expanded: with that function's body the second test has its sum in the
-// other operand order (6 of 6021 bytes), the first one needs three floats (a Vec3: 1698 bytes); as free functions both fail.
+// History: analysis/history/car_body.md
 struct CollideSphere : SceneSphere {
     // The first test, of the body's box sphere: |centre - p| <= radius + extra.
     int Contains(const float* p, float extra) const
@@ -98,9 +96,9 @@ struct CollideSphere : SceneSphere {
 // FUNCTION: RALLYTROPHY 0x41ba40
 // SYMBOL: _$E21
 
+// Returns a mask with bit i set if p is on the negative side of plane i (6 planes a, b, c, d).
+// The indexing and operand order matter for the match.
 // FUNCTION: RALLYTROPHY 0x41ba60
-// Bit i is set when p lies on the negative side of plane i (6 planes of a,b,c,d).
-// Index the planes as `planes + 4 * i` (no advancing pointer); `p[1] * pl[1]` operand order picks the fld order.
 // History: analysis/history/car_body.md
 unsigned int CarBody::PlaneMask(const float* planes, const float* p)
 {
@@ -116,8 +114,8 @@ unsigned int CarBody::PlaneMask(const float* planes, const float* p)
     return mask;
 }
 
+// Zeroing with Vec3::Clear matters for the match.
 // FUNCTION: RALLYTROPHY 0x41bab0
-// Zero-store groups are Vec3::Clear, so that they keep source position against EH-state and vtable stores.
 // History: analysis/history/car_body.md
 
 CarBody::CarBody(const ModelObject* proto, float m, const Vec3* s, const Vec3* u)
@@ -140,7 +138,8 @@ CarBody::CarBody(const ModelObject* proto, float m, const Vec3* s, const Vec3* u
     force2.Clear();
     dt = 0.01f;
     torque2.Clear();
-    meshes.Insert((const MeshModel*)((ModelObject*)proto)->meshes.At(0), 0.0f); // MeshNode derives MeshModel at offset 0 (defined in model_triangle_cache.h)
+    // MeshNode derives from MeshModel at offset 0
+    meshes.Insert((const MeshModel*)((ModelObject*)proto)->meshes.At(0), 0.0f);
     UpdateBoundsFromMesh();
     orientation.Init(&local);
     invInertiaWorld.m[3] = 0; invInertiaWorld.m[2] = 0; invInertiaWorld.m[1] = 0;
@@ -192,7 +191,7 @@ void CarBody::Reset()
 // FUNCTION: RALLYTROPHY 0x41bed0
 void CarBody::UpdateInertia()
 {
-    // The inverse inertia tensor in world axes: the rotation with its rows divided by the moments of inertia (`principalInertia`), and the
+    // The inverse inertia tensor in world axes: the rotation with its rows divided by the principal moments, times the
     // transposed rotation.
     invInertiaWorld = local;
     invInertiaWorld.right.Scale(invPrincipalInertia.x);
@@ -207,10 +206,11 @@ void CarBody::UpdateInertia()
     invInertiaWorld.Mul(t);
 }
 
+// Adds the forces (times dt) and the impulses (force2, torque2) to the momenta, clears them and computes the
+// velocities.
+// Scaling through a copy (Vec3 t(force)) matters for the match.
 // FUNCTION: RALLYTROPHY 0x41c010
-// Adds the forces (times dt) and the impulses (force2, torque2) to the momenta, clears them and works out the velocities.
-// Scaling goes through Vec3's inline copy constructor (`Vec3 t(force)`): its dead x copy folds away, so
-// x*k stays in st0 while y,z go through stack temps, as in the original. History: analysis/history/car_body.md
+// History: analysis/history/car_body.md
 void CarBody::Integrate()
 {
     {
@@ -233,8 +233,8 @@ void CarBody::Integrate()
     X87Rotate(&angVel.x, &angMom.x, invInertiaWorld.m);
 }
 
+// Damps the linear (a) and angular (b) momentum; shares per second.
 // FUNCTION: RALLYTROPHY 0x41c220
-// Linear (a) and angular (b) damping, shares per second.
 void CarBody::Damp(float a, float b)
 {
     linMom -= (linMom * a) * dt;
@@ -257,10 +257,10 @@ void CarBody::UpdateDerived()
     X87Rotate(&angVel.x, &angMom.x, invInertiaWorld.m);
 }
 
+// Moves the body by one step dt: the center of mass by the velocity, the orientation by the angular velocity; the
+// position follows.
+// Declaring dq before the products matters for the match.
 // FUNCTION: RALLYTROPHY 0x41c540
-// Moves the body by one step dt: the centre of mass by the velocity, the orientation by the angular velocity; the position follows.
-// Declare dq BEFORE the products (gives the original's lea ecx / EH state 2 placement).
-// A single-trip for loop (folds only by constant propagation) separates the products from the k scaling.
 // History: analysis/history/unk_41c390.md
 void CarBody::IntegrateRotation()
 {
@@ -275,9 +275,9 @@ void CarBody::IntegrateRotation()
     Quat dq;
     Quat* qp = &orientation;
     float py, pz, pw, px;
-    // fakematch: the original has a block boundary between the four products and their scaling (dq is constructed
-    // first, yet the products are evaluated in place); a branch that only constant propagation removes gives it.
-    // `int once = 1; if (once)` and a loop over the scaling/add/normalise statements are byte-identical.
+    // fakematch: a loop that runs once; without this block boundary between the products and their scaling the code
+    // differs.
+    // History: analysis/history/car_body.md
     for (int i = 0; i < 1; i++) {
         py = w.x * qp->z + w.y * qp->w - w.z * qp->x;
         pz = w.y * qp->x + w.z * qp->w - w.x * qp->y;
@@ -334,14 +334,12 @@ void CarBody::SetCheckpointCollision(ModelObject* part)
     attach = new ColHolder(part, 0, 1);
 }
 
-// Car body vs. triangle-list collision.
+// Car body against a list of triangles.
 
-// Outcode of a vertex against the six box planes, cached in the vertex's flag word (0x100 = computed).
-// __forceinline, so that it still expands inside TriMask below.
-// fakematch: 2026-12-25 (iteration 361, untagged until now): as plain inline 1533 bytes of Collide and 5250 of CollideWith differ.
+// fakematch: 2026-12-25: __forceinline; as plain inline, 1533 bytes of Collide and 5250 of CollideWith differ.
 static __forceinline unsigned int VertMask(TVert* v, const FrustumPlane* pl)
 {
-    // One exit, as in CollideWith's three joins (the result is in eax on both arms).
+    // A single exit matters for the match.
     unsigned int mask;
     unsigned int c = v->pad;
     if (c == 0) {
@@ -352,9 +350,8 @@ static __forceinline unsigned int VertMask(TVert* v, const FrustumPlane* pl)
     }
     return mask;
 }
-// The outcode bits shared by a triangle's three vertices (0 = not completely outside one plane).
-// One helper for both triangle loops. The vertices are its arguments: 1.00's Collide (0x41b5e8) loads all three before the
-// first mask.
+// Returns the outcode bits shared by a triangle's three vertices (0 = not completely outside one plane).
+// Taking the vertices as arguments matters for the match.
 static inline unsigned int TriMask(TVert* v0, TVert* v1, TVert* v2, const FrustumPlane* pl)
 {
     unsigned int c = ~0u;
@@ -374,19 +371,15 @@ static inline void Record(BodyContact*& hit, Tri* t, const Vec3& cp, const Vec3&
     hit++;
 }
 
-// Moves one coordinate of the lower or upper corner by the edge component e, by e's sign bit. A macro: the edges'
-// fields have to be mentioned in Collide itself, then they are numbered before ScaleEdge's width and the width stays the first factor.
+// Moves one coordinate of the lower or upper corner by the edge component e, by the sign of e.
+// It must stay a macro for the match.
+// History: analysis/history/car_body.md
 #define EXTEND(e, mn, mx) { float len = e; if (NEG(e)) mn += len; else mx += len; }
 
+// Collides the body's collision model with the collected track triangles: culls them by the moved box and its planes,
+// then records the contacts. Returns 2 if there are any, else 0. Nothing checks their number against the 256 records.
+// Don't rename the locals: their names decide stack offsets. The EXTEND macro and its body matter for the match.
 // FUNCTION: RALLYTROPHY 0x41ca70
-// The unwind slot of the unused object is set by the names of the locals: a named local that nothing references keeps the
-// offset it gets while the locals are read, minus the sizes of all named locals listed up to and including it, in the order
-// of the front end's 16-bucket name hash. So do not rename the locals.
-// Collides the body's collision model with the collected track triangles: culls them by the moved box and its planes, then records the
-// contacts (2 if there are any, else 0). Nothing checks their number against the 256 records.
-// An entry without code takes the original's integer slot of cycle 28: the x87 copy of the edge's width. The width is the
-// first factor only if its symbol number is above those of ey.y / ey.z / ez.y / ez.z, so these are mentioned in this
-// function (EXTEND, not an inline function). The body of EXTEND decides the order of tc's squares.
 // History: analysis/history/car_body.md
 int CarBody::Collide(TriCollector* q, int unused)
 {
@@ -400,7 +393,7 @@ int CarBody::Collide(TriCollector* q, int unused)
     Vec3 ey = local.Row(1);
     Vec3 ez = local.Row(2);
     Vec3 mn, mx;
-    // fakematch: 2026-12-24 (iteration 338): the parentheses leave the x87 copy the note above describes (without them 6 bytes).
+    // fakematch: 2026-12-24: the parentheses keep an x87 copy; without them 6 bytes differ.
     ex *= (box.max.x - box.min.x);
     ey *= (box.max.y - box.min.y);
     ez *= (box.max.z - box.min.z);
@@ -421,8 +414,7 @@ int CarBody::Collide(TriCollector* q, int unused)
     Tri* tail = 0;
     Tri** it = q->hits.begin();
     Tri** end = q->hits.end();
-    // The original's store order here (vertex marks 0x28 / 0x30 / 0x2c, edges 0x38 / 0x34) is what VC6 emits for ascending
-    // source order.
+    // The order of these stores matters for the match.
     for (; it != end; it++) {
         Tri* t = *it;
         unsigned int s = t->sel;
@@ -463,10 +455,9 @@ int CarBody::Collide(TriCollector* q, int unused)
             FrustumPlane cc;
             FrustumPlane planes[6];
             Vec3 p;
-            // Unused, as in CollideWith. The original has this object too (EH state 8, empty destructor, no other instruction);
-            // 1.00 has it at the same place (0x41b170: state 3 at ebp-0x5c, after pt; also unused).
+            // Unused, but the original has this object too.
             Vec3 v;
-            // The plane points add `position` itself (&this->position is operator+'s argument, no copy).
+            // the plane points add `position` itself
             X87XformT(&cc.normal.x, &box.center.x, &local.Row(0).x, &position.x);
             cc.d = box.radius;
             p = box.min.z * local.Row(2) + position;
@@ -479,7 +470,7 @@ int CarBody::Collide(TriCollector* q, int unused)
             planes[2].normal = local.Row(0);
             planes[2].d = DotXYZ(p, planes[2].normal);
             p = box.max.x * local.Row(0) + position;
-            // The original calls Vec3's unary minus here as for pl[1] and pl[5] (its call at +0x62d).
+            // the unary minus matters for the match
             planes[3].normal = -local.Row(0);
             planes[3].d = DotXYZ(p, planes[3].normal);
             p = box.min.y * local.Row(1) + position;
@@ -489,7 +480,7 @@ int CarBody::Collide(TriCollector* q, int unused)
             planes[5].normal = -local.Row(1);
             planes[5].d = DotXYZ(p, planes[5].normal);
 
-            // keep the triangles not entirely outside one of the planes
+            // keep the triangles not completely outside one of the planes
             Tri* scan = head;
             head = 0;
             tail = 0;
@@ -531,8 +522,7 @@ int CarBody::Collide(TriCollector* q, int unused)
                 for (int n = model->nTris; n != 0; n--, m++) {
                         float r = m->circle.radius + A->circle.radius;
                         float rr = r * r;
-                        // The original copies the centre (y and z through the stack), 12 bytes of its frame.
-                        // LEAD (2026-12-25, iteration 355): as a Vec3 the triangle pair loop differs (3448 of 3423 bytes; `Vec3 tc = a - b`: 3415).
+                        // History: analysis/history/car_body.md
                         RawVec3 tc;
                         tc.x = A->circle.center.x;
                         tc.y = A->circle.center.y;
@@ -540,15 +530,14 @@ int CarBody::Collide(TriCollector* q, int unused)
                         tc.x -= m->circle.center.x;
                         tc.y -= m->circle.center.y;
                         tc.z -= m->circle.center.z;
-                        float dd = tc.z * tc.z + tc.y * tc.y + tc.x * tc.x; // original sums z,y then x
+                        float dd = tc.z * tc.z + tc.y * tc.y + tc.x * tc.x; // sums z, y, x as the original
                         int touch = *(int*)&dd <= *(int*)&rr;
                         if (touch) {
                             const Vec3* w0 = &m->v[0]->position;
                             const Vec3* w1 = &m->v[1]->position;
                             const Vec3* w2 = &m->v[2]->position;
                             if (ta.Overlap(w0, w1, w2, &m->n, m->d)) {
-                                // Declared here, not before the loops: the original is in EH state 0x10 (not 0x11) at the loop
-                                // entry and goes to 0x12 in one store.
+                                // Declaring cp here matters for the match.
                                 Vec3 cp;
                                 Vec3 nrm;
                                 if (*m->e[0] != gen && ta.SegmentHit(w0, w1, &cp, &nrm) < 1.0f) {
@@ -586,12 +575,10 @@ int CarBody::Collide(TriCollector* q, int unused)
             }
             return result;
 }
+// Collides the triangles of two bodies and returns the number of touching edges. Records a contact on this body, and
+// with `flag` on the other one, if the bodies approach there; the velocity is shared by the inverse masses.
+// The locals, their names and their order matter for the match.
 // FUNCTION: RALLYTROPHY 0x41d7d0
-// Collides the triangles of two bodies and returns the number of touching edges. A contact is recorded on this body, and with `flag` on
-// the other one, if the bodies approach there; its velocity is shared by the inverse masses.
-// The unused object's unwind slot is the original's (ebp-0x68), by the name rule above Collide 0x41ca70.
-// TriMask takes the three vertices: that gives the reloads of v[0] / v[2] the original's registers (edx / ecx / ecx). A (head)
-// declared before ta / tb settles the last 4 lines (found by trying). A named mask variable here costs 24 lines.
 // History: analysis/history/car_body.md
 int CarBody::CollideWith(CarBody* other, int flag)
 {
@@ -645,8 +632,7 @@ int CarBody::CollideWith(CarBody* other, int flag)
     // cull the other body's triangles against this body's box
     ColModel* om = other->attach->model;
     om->Transform(other->local, other->position);
-    // Each loop starts its own pointer from om->tris and steps it with the counter (the original's second pointer is the plain
-    // element pointer, no offset).
+    // Each loop steps its own pointer from om->tris.
     int i;
     Tri* z = (Tri*)om->tris;
     i = 0;
@@ -690,10 +676,10 @@ int CarBody::CollideWith(CarBody* other, int flag)
     tm->Transform(local, position);
     tm->ClearInts();
     g_edgePairs.Init();
-    // A is declared before the two shapes.
+    // The declaration order matters for the match.
     Tri* A = head;
     Tri3 ta, tb;
-    // A, hit1, hit2 in the original's store order (A = head right after Init, hit1 from `this` before hit2).
+    // The store order matters for the match.
     BodyContact* hit1 = contacts + contactCount;
     BodyContact* hit2 = other->contacts + other->contactCount;
     int hits = 0;
@@ -701,9 +687,8 @@ int CarBody::CollideWith(CarBody* other, int flag)
     Vec3 v1 = vel;
     Vec3 v2 = other->vel;
     float f = 1.0f / (invMass + other->invMass);
-    // Each share is the body's invMass scaled by f, the spelling of the exact sibling 0x453940 (src/car_animation.cpp,
-    // `float a2 = range1; a2 *= t2;`): the original loads invMass and multiplies by the f it keeps (`fld [this+0x130];
-    // fmul st,st(1)`, then `fstp st(0)`).
+    // The spelling of the two shares matters for the match.
+    // History: analysis/history/car_body.md
     float f1 = invMass;
     f1 *= f;
     float f2 = other->invMass;
@@ -761,26 +746,26 @@ int CarBody::CollideWith(CarBody* other, int flag)
     return hits;
 }
 
-// Car body contact response: turns the contact records into forces/torques on the body.
+// Response to contacts: turns the contact records into forces and torques on the body.
 
 #include "cross_product.h"
 
-// Stage per-surface tables indexed by the triangle's id.
+// stage per-surface tables indexed by the triangle's id
 #define SID(c) ((c)->tri->surfaceId)
 
 // Hand-written x87 blocks (inline assembler in the original).
 
-// One reader for the stage's per-surface tables (friction twice, elasticity).
+// Reads one of the stage's per-surface tables.
 static inline float SurfaceValue(const float* table, const BodyContact* c) { return table[c->tri->surfaceId]; }
-// Component-wise scale, used by ResolveContacts (see the fakematch line there).
+// Scales component by component.
 static inline void Scale(Vec3& v, const Vec3& s) { v.x *= s.x; v.y *= s.y; v.z *= s.z; }
 
-// Friction force for a contact: the full force above the grip limit, scaled down below it (used by Respond).
+// Returns the friction force of a contact: the full force above the grip limit, scaled down below it.
 static inline float GripForce(float force, float speed, float grip)
 {
     return speed < grip ? (speed / grip) * force : force;
 }
-// Reciprocal per component and lower bound of a positive float; shared by Respond and ResolveContacts.
+// Inverts a vector component by component.
 static inline void Invert(Vec3& v)
 {
     v.x = 1.0f / v.x;
@@ -791,19 +776,11 @@ static inline void ClampAbove(float& v, float low)
 {
     if (*(int*)&v < FloatValueBits(low)) v = low;
 }
+// Responds to the contact records: sums the approach velocities per axis, turns each contact into an impulse on force2
+// / torque2 and a friction force on force / torque, reports the hit to the car and keeps the strongest friction work
+// for the sparks. flag: 1 = take the velocity at the point from the body, 0 = from the record.
+// The unused local unused3, the names of the locals and the helpers matter for the match.
 // FUNCTION: RALLYTROPHY 0x41ef60
-// Response of the body to its contact records: sums the approach velocities per axis, turns each contact into an impulse and
-// a friction force on force2 / torque2 and force / torque, reports the hit to the car and leaves the strongest friction work for the sparks.
-// flag: 1 = take the velocity at the point from the body, 0 = from the record.
-// Nothing reads or writes unused3 (state 17, at -304; the same in 1.00's table); it stays because the
-// original's unwind states count an object there.
-// Its slot depends on the names of it and of the other locals (rule above Collide): with this set of named locals
-// unused3's name has to fall in hash bucket 4 to 6 (tools/localslots.py): f, friction, tmp and res fit as well; m, r, v or
-// arm do not. The surface's friction limit `grip` is a named value of loop 2 for that; which of the loop's values had a name
-// is a guess. Names for the inverse length, the speed, the force, the denominator of k, the normal velocity and the friction
-// in loop 3 change the code.
-// The free helpers are right here: `v *= k` for the Scale of av, vel or F changes the code (34 lines each).
-// With the triangle's id as an int (as in 1.00) this text also gives the 1.00 function 0x41d420 instruction for instruction.
 // History: analysis/history/car_body.md
 void CarBody::Respond(Car* car, Stage* stage, int flag)
 {
@@ -883,7 +860,7 @@ void CarBody::Respond(Car* car, Stage* stage, int flag)
                     Scale(vel, 1.0f / sqrtf(vel.SquaredLength()));
                     ct->len = tl;
                     ct->dir = vel;
-                    // The grip limit is named: its 4 bytes give unused3 (loop 3) the original's unwind slot.
+                    // The named grip limit matters for the match.
                     float grip = SurfaceValue(stage->bodyFriction, ct) * 9.81f;
                     ct->f = GripForce(imp * invDt, tl * invDt, grip);
                     Vec3 dd = ct->dir;
@@ -915,7 +892,7 @@ void CarBody::Respond(Car* car, Stage* stage, int flag)
                         p.y = DotXYZ(local.Row(1), l);
                         p.z = DotXYZ(local.Row(2), l);
                         Vec3 q;
-                        // DotXYZ() gives the original's association (z + y) + x.
+                        // sums (z + y) + x
                         q.x = DotXYZ(local.Row(0), ct->n);
                         q.y = DotXYZ(local.Row(1), ct->n);
                         q.z = DotXYZ(local.Row(2), ct->n);
@@ -949,7 +926,7 @@ void CarBody::Respond(Car* car, Stage* stage, int flag)
     ct = contacts;
     for (i = 0; i < contactCount; i++, ct++) {
         if (ct->active != 0) {
-            // Nothing reads or writes unused3; the original's unwind states count an object here.
+            // Unused, but needed for the match.
             Vec3 unused3;
             Vec3 m;
             Vec3 dir = ct->dir;
@@ -960,7 +937,7 @@ void CarBody::Respond(Car* car, Stage* stage, int flag)
             m.y *= dir.y;
             m.z *= dir.z;
             Scale(m, ct->f);
-            // fakematch: 2026-12-23 (iteration 314): the sum in two statements; DotXYZ(dir, m) or one expression loads the z product first.
+            // fakematch: 2026-12-23: the sum in two statements; one expression loads the z product first.
             float work = dir.x * m.x;
             work += dir.y * m.y + dir.z * m.z;
             work *= SurfaceValue(stage->bodyFriction, ct);
@@ -982,7 +959,7 @@ void CarBody::Respond(Car* car, Stage* stage, int flag)
 }
 
 #undef V
-// 0x41fc60: resolve accumulated contacts of a car body into linear/angular impulses. Types: include/car_body_impulse.h.
+// Resolves the accumulated contacts of a car body into linear and angular impulses.
 
 #include <stddef.h>
 typedef char ImpOffsetCheck[(offsetof(CarBody, position) == 0x14 && offsetof(CarBody, local) == 0x20 && offsetof(CarBody, invMass) == 0x130
@@ -992,16 +969,15 @@ typedef char ImpOffsetCheck[(offsetof(CarBody, position) == 0x14 && offsetof(Car
                              && offsetof(Stage, scene.elasticity) == 0x29c && offsetof(Stage, bodyFriction) == 0x42c
                              && offsetof(Stage, sparks) == 0x4cc) ? 1 : -1];
 
-// The point velocity against the normal in ResolveContacts, summed z, y, x like DotZYX of the exact ParallelShadow::RasteriseObject
-// 0x4721b0 (src/parallel_shadow.cpp). The reference parameters put loop 1's field pointer on &c->n.z (c + 0x20) as in the original.
-// A copy of DotZYX (dot_product.h): with the shared one 54 bytes of ResolveContacts differ, as its symbols are numbered at the include.
+// Dot product summed z, y, x.
+// It is a separate copy of DotZYX because the shared one changes 54 bytes of ResolveContacts.
+// History: analysis/history/car_body.md
 static inline float Dot(const Vec3& a, const Vec3& b) { return (a.z * b.z + a.y * b.y) + a.x * b.x; }
 
+// Responds to the contacts of CollideWith (car against car or sign): an elastic impulse (factor 2) without friction,
+// and the damage report.
+// The spellings of the locals matter for the match.
 // FUNCTION: RALLYTROPHY 0x41fc60
-// Response to the contacts of CollideWith (car against car or sign): a fully elastic impulse (factor 2) without friction, and the damage report.
-// ln.x is a tie-break by symbol numbers: the address temporary of c->n.x must be 3 mod 4, that of c->n.y odd and of c->n.z even,
-// and the row pointer of ln.x 4 or 5 mod 8. Four spellings together give that: w weighted in place as in Respond (no tx / ty / tz),
-// Scale() for t and j, one counter for both loops as in Respond, no separate `imp`.
 // History: analysis/history/car_body.md
 void CarBody::ResolveContacts(Car* car, void* unused)
 {
@@ -1045,7 +1021,8 @@ void CarBody::ResolveContacts(Car* car, void* unused)
         if (NEG(w.x)) w.x = w.x * neg.x; else w.x = w.x * pos.x;
         if (NEG(w.y)) w.y = w.y * neg.y; else w.y = w.y * pos.y;
         if (NEG(w.z)) w.z = w.z * neg.z; else w.z = w.z * pos.z;
-        // fakematch: 2026-12-23 (iteration 315): Scale() reads c->imp through a reference, which numbers its address temporaries before c->n's; three `w.x = w.x * c->imp.x;` lines (as in Respond) swap products below.
+        // fakematch: 2026-12-23: Scale() reads c->imp through a reference; three per-component lines swap products
+        // below.
         Scale(w, c->imp);
         float pen = -((w.y * c->n.y + w.x * c->n.x) + w.z * c->n.z);
         if (pen > 0.0f) {
@@ -1055,7 +1032,7 @@ void CarBody::ResolveContacts(Car* car, void* unused)
         rn = CrossProduct(r, c->n);
         X87Xform(&av.x, &rn.x, invInertiaWorld.m);
         X87Cross(&rn.x, &av.x, &r.x);
-        // The parentheses keep the original's (y + z) + x before + invMass.
+        // The parentheses keep the order (y + z) + x before + invMass.
         float inv = 1.0f / ((rn.y * c->n.y + rn.z * c->n.z) + rn.x * c->n.x + invMass);
         float jj = inv * pen * 2.0f;
         Vec3 j(c->n);
@@ -1072,7 +1049,7 @@ void CarBody::ResolveContacts(Car* car, void* unused)
             if (spd > thresh) {
                 Vec3 d, lp;
                 d = c->pt;
-                // Contact point and normal in car axes for the damage.
+                // contact point and normal in car axes, for the damage
                 d -= position;
                 lp.x = DotXYZ(local.Row(0), d);
                 lp.y = DotXYZ(local.Row(1), d);
