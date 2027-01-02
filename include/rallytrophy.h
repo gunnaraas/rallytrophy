@@ -644,6 +644,5 @@ public:
 void AnsiToWide(WCHAR* dst, const char* src, int len);
 void CopyAnsiToWide(WCHAR* dst, const char* src, int len);
 void CopyWideToAnsi(char* dst, const WCHAR* src, int len);
-HRESULT SetRegistryString(HKEY key, const char* name, const char* value); // writes a string to the registry
 
 #endif

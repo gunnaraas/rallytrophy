@@ -30,15 +30,11 @@ void Car::UpdatePointVelocities()
     X87XformT(&w.x, &p.x, body->local.m, &body->position.x);
     rearAcceleration = body->SpinVelocityAt(w);
     p = driverHeadPosition;
-    p.x += driverLoc.x;
-    p.y += driverLoc.y;
-    p.z += driverLoc.z;
+    p += driverLoc;
     X87XformT(&w.x, &p.x, body->local.m, &body->position.x);
     driverAcceleration = body->SpinVelocityAt(w);
     p = coDriverHeadPosition;
-    p.x += coDriverLoc.x;
-    p.y += coDriverLoc.y;
-    p.z += coDriverLoc.z;
+    p += coDriverLoc;
     X87XformT(&w.x, &p.x, body->local.m, &body->position.x);
     coDriverAcceleration = body->SpinVelocityAt(w);
 }
@@ -75,18 +71,14 @@ void Car::UpdatePointAccelerations(float dt)
     rearAcceleration *= invDt;
     rearAcceleration += stepAcceleration;
     p = driverHeadPosition;
-    p.x += driverLoc.x;
-    p.y += driverLoc.y;
-    p.z += driverLoc.z;
+    p += driverLoc;
     X87XformT(&world.x, &p.x, body->local.m, &body->position.x);
     driverAcceleration = body->SpinVelocityAt(world) - driverAcceleration;
     driverAcceleration *= invDt;
     driverAcceleration += stepAcceleration;
     driverAcceleration *= factor;
     p = coDriverHeadPosition;
-    p.x += coDriverLoc.x;
-    p.y += coDriverLoc.y;
-    p.z += coDriverLoc.z;
+    p += coDriverLoc;
     X87XformT(&world.x, &p.x, body->local.m, &body->position.x);
     coDriverAcceleration = body->SpinVelocityAt(world) - coDriverAcceleration;
     coDriverAcceleration *= invDt;
@@ -107,10 +99,8 @@ void Car::UpdatePointAccelerations(float dt)
         Vec3 b;
         X87Xform(&a.x, &hoodNormal.x, body->local.m);
         X87Xform(&b.x, &hoodDirection.x, body->local.m);
-        // fakematch: 2026-12-29: s is used again; with the two locals of the boot lid's block below 13 bytes differ
-        // (one local in both blocks: 7).
-        float s = body->vel.Dot(b);
-        s *= (float)fabs(s) * 0.001f;
+        float d = body->vel.Dot(b);
+        float s = d * (float)fabs(d) * 0.001f;
         hoodSpring.Update(dt, a.Dot(smoothFrontAcceleration), a.y - s);
     }
     if (trunkLoose) {
@@ -125,26 +115,6 @@ void Car::UpdatePointAccelerations(float dt)
     }
 }
 
-
-// The Vec3 that UpdateVisuals copies from Car::smoothDriverAcceleration.
-// fakematch: 2026-12-24: the copy moves dwords; `Vec3 d(ctrl10);` or a float copy leaves UpdateVisuals at 5024 of 5036
-// bytes (1597 differ). In plain Vec3 form 4 bytes differ.
-struct H_Vec : Vec3 {
-    H_Vec(const Vec3& o)
-    {
-        *(int*)&x = *(const int*)&o.x;
-        *(int*)&y = *(const int*)&o.y;
-        *(int*)&z = *(const int*)&o.z;
-    }
-};
-
-// Adds the offset to a position.
-inline void H_AddPos(Vec3* p, const RawVec3* o)
-{
-    float a = o->x; p->x = a + p->x;
-    a = o->y; p->y = a + p->y;
-    a = o->z; p->z = a + p->z;
-}
 
 // The names of the parts of the driver models. The names of the constants are ours.
 // They must stay constant arrays (.rdata) for the match.
@@ -369,37 +339,21 @@ void Car::UpdateVisuals(float k)
     float keep2 = (float)pow(1.9999999494757503e-05, k);
     float gain1 = 1.0f - keep1;
     float gain2 = 1.0f - keep2;
-    H_Vec d(smoothDriverAcceleration);
-    // The length 2..14 m/s2 is mapped to 0..1; `loc` is the result in car axes.
+    Vec3 d(smoothDriverAcceleration);
     Vec3 loc;
-    {
-        float lenSq = d.y * d.y + d.z * d.z + d.x * d.x;
-        float scale;
-        if (lenSq > 196.0f) {
-            scale = 1.0f / (float)sqrt(d.y * d.y + d.z * d.z + d.x * d.x);
-        } else if (lenSq < 4.0f) {
-            d.z = 0.0f;
-            d.y = 0.0f;
-            d.x = 0.0f;
-            goto scaled;
-        } else {
-            float len = (float)sqrt(lenSq);
-            float inv = 1.0f / (float)sqrt(d.y * d.y + d.z * d.z + d.x * d.x);
-            d *= inv;
-            scale = (len - 2.0f) * 0.083333336f;
-        }
-        d *= scale;
+    float lenSq = d.y * d.y + d.z * d.z + d.x * d.x;
+    if (lenSq > 196.0f) {
+        d *= 1.0f / (float)sqrt(d.y * d.y + d.z * d.z + d.x * d.x);
+    } else if (lenSq < 4.0f) {
+        d.Clear();
+    } else {
+        float len = (float)sqrt(lenSq);
+        d *= 1.0f / (float)sqrt(d.y * d.y + d.z * d.z + d.x * d.x);
+        d *= (len - 2.0f) * 0.083333336f;
     }
-scaled:
-    loc.x = d.z * body->local.m[2];
-    loc.x = d.y * body->local.m[1] + loc.x;
-    loc.x = d.x * body->local.m[0] + loc.x;
-    loc.y = d.z * body->local.m[6];
-    loc.y = d.y * body->local.m[5] + loc.y;
-    loc.y = d.x * body->local.m[4] + loc.y;
-    loc.z = d.z * body->local.m[10];
-    loc.z = d.y * body->local.m[9] + loc.z;
-    loc.z = d.x * body->local.m[8] + loc.z;
+    loc.x = d.Dot(body->local.Row(0));
+    loc.y = d.Dot(body->local.Row(1));
+    loc.z = d.Dot(body->local.Row(2));
     driverSway.x = loc.x * gain1 + keep1 * driverSway.x;
     driverSway.y = loc.y * gain1 + keep1 * driverSway.y;
     driverSway.z = loc.z * gain1 + keep1 * driverSway.z;
@@ -412,13 +366,13 @@ scaled:
         p->position.x = driverHeadPosition.x - t;
         p->position.y = driverHeadPosition.y - loc.y * 0.02f;
         p->position.z = driverHeadPosition.z - loc.z * 0.02f;
-        H_AddPos(&p->position, &driverLoc);
+        p->position += driverLoc;
         if (driverBody) {
             ModelObject* q = driverBody;
             q->position.x = driverBodyPosition.x - t;
             q->position.y = driverBodyPosition.y - loc.y * 0.024f;
             q->position.z = driverBodyPosition.z - loc.z * 0.016f;
-            H_AddPos(&q->position, &driverLoc);
+            q->position += driverLoc;
         }
         if (leftArm) {
             ModelObject* q = leftArm;
@@ -436,7 +390,7 @@ scaled:
             X87Cross(&q->local.m[0], &up.x, &dir2.x);
             X87Cross(&leftArm->local.m[4], &dir2.x, &leftArm->local.m[0]);
             leftArm->position.z = leftArm->position.z - loc.z * 0.008f;
-            H_AddPos(&leftArm->position, &driverLoc);
+            leftArm->position += driverLoc;
         }
         if (rightArm) {
             ModelObject* q = rightArm;
@@ -454,7 +408,7 @@ scaled:
             X87Cross(&q->local.m[0], &up.x, &dir2.x);
             X87Cross(&rightArm->local.m[4], &dir2.x, &rightArm->local.m[0]);
             rightArm->position.z = rightArm->position.z - loc.z * 0.008f;
-            H_AddPos(&rightArm->position, &driverLoc);
+            rightArm->position += driverLoc;
         }
         Vec3 w;
         w.x = loc.x * -0.3f;
@@ -540,9 +494,7 @@ void Car::UpdateCoDriverTilt()
         t.y = t.y - d.y * 0.024f;
         t.z = t.z - d.z * 0.016f;
         a->position = t;
-        a->position.x += coDriverLoc.x;
-        a->position.y += coDriverLoc.y;
-        a->position.z += coDriverLoc.z;
+        a->position += coDriverLoc;
     }
     ModelObject* q = coDriverHead;
     if (q) {
@@ -551,9 +503,7 @@ void Car::UpdateCoDriverTilt()
         t.y = t.y - d.y * 0.02f;
         t.z = t.z - d.z * 0.02f;
         q->position = t;
-        q->position.x += coDriverLoc.x;
-        q->position.y += coDriverLoc.y;
-        q->position.z += coDriverLoc.z;
+        q->position += coDriverLoc;
         d.x = d.x * -0.3f;
         d.y = 1.0f;
         d.z = d.z * -0.2f;

@@ -279,3 +279,8 @@ slot: the original's [ebp-0x38] in both calls).
 Exact: R and U are scaled with Vec3::operator*= (`x *= (k = size)` leaves an x87 copy in the scheduling window), and the
 operand ties follow whole-vector and uniform spellings: `quad[i].position = c` in the init loop as in the corner loop,
 FlareUV's last corner written `0.5f - c + s` as the others, `Forward().Dot(-d)` as CarLight::Render.
+
+## 2027-01-01: fakematch tags looked at again
+
+0x46eec0: the search from the plain text found no exact form. Without ParentMatrix 615 bytes differ (21 too few), with a copy of the whole matrix 732 (100 too
+few), with the cull group read in place 560 (8 too few).

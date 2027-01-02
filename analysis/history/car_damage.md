@@ -208,3 +208,8 @@ Car::RebuildLights: `mesh` (body->FirstMesh()) in place of `owner` (meshes.At(0)
 // Exact. What makes it match: `local` as a reference of its own in the trunk and hood blocks (110 bytes without it),
 // `part->position` read directly (18 bytes differ through a reference) and one spelling for the four falloffs.
 ```
+
+## 2027-01-01: fakematch tags looked at again
+
+0x459910: without the reference `local` 110 bytes differ; an accessor for the matrix gives the same 110. Without the parts that place the pushes the function is 13 to 41
+bytes too short.

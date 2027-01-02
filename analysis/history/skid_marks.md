@@ -140,3 +140,8 @@ original does; the scratch registers of later temps follow the count of such loc
 The bit is set as `|= 1` over the constructor's 0 (the spelling of the exact CarLight::CarLight 0x46e8e0,
 src/car_light.cpp, `boundsA.flags |= 1` after the SceneBounds constructor): `= 1` re-associates
 the depth sum below to (z + y) + x (13 bytes).
+
+## 2027-01-01: fakematch tags looked at again
+
+0x4746b0: 7040 forms searched from the plain text, none exact. With `s->start = p->end;` in SkLink 12 bytes differ in the best order of the statements; with
+`s->start = *pos;` in the other arm 10 (between the alpha store and the v store). Vec3::Set and a Vec3 temporary are worse. delta.Length() is 3 bytes too short.

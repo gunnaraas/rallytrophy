@@ -96,3 +96,18 @@ Moved from the source on 2026-12-25 (iteration 361); plainer spellings with the 
             atlasV += v[1].v;
             v[2].v = v[3].v = atlasV;
 ```
+
+## 2027-01-01: fakematch tag removed
+
+`WheelSpray::Update` 0x477460: the box starts with two whole copies of the position, and the age test is written out as in CarParticles::Update 0x47c5a0
+(`*(int*)&p->age < *(int*)&p->lifetime`). With FloatBelow() the whole copies give 4 differing bytes. The old lines:
+
+```cpp
+        ownBounds.min.x = p->position.x;
+        ownBounds.min.y = p->position.y;
+        ownBounds.min.z = p->position.z;
+        ownBounds.max.x = p->position.x;
+        ownBounds.max.y = p->position.y;
+        ownBounds.max.z = p->position.z;
+        if (FloatBelow(p->age, p->lifetime)) {
+```

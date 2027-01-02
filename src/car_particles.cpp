@@ -208,6 +208,7 @@ void CarParticles::Render(RenderDevice* device, Camera* camera)
     if (texture == 0 || particles == 0) {
         return;
     }
+    Particle* p = particles;
     SceneVertex v[4];
     Vec3* right = &camera->Right();
     v[0].normal.x = 0;
@@ -230,8 +231,8 @@ void CarParticles::Render(RenderDevice* device, Camera* camera)
     const float* m = device->GetViewMatrix();
     int nearZ = *(int*)&camera->nearPlane;
     int farZ = *(int*)&camera->farPlane;
-    for (Particle* p = particles; p; p = p->next) {
-        float depth = p->position.y * m[6] + p->position.z * m[10]; depth += p->position.x * m[2]; depth += m[14];
+    for (; p; p = p->next) {
+        float depth = p->position.x * m[2] + p->position.y * m[6] + p->position.z * m[10] + m[14];
         if (*(int*)&depth > nearZ && *(int*)&depth < farZ) {
             Vec3 a, b;
             int idx = FloatToInt(p->rotation) & 0x3ff;
@@ -240,21 +241,17 @@ void CarParticles::Render(RenderDevice* device, Camera* camera)
             b = *right * -(EffectTables::sinCos[idx].y * p->size);
             b += *up * (EffectTables::sinCos[idx].x * p->size);
             Vec3 c, d;
-            c.x = a.x + b.x;
-            c.y = a.y + b.y;
-            c.z = a.z + b.z;
-            d.x = a.x - b.x;
-            d.y = a.y - b.y;
-            d.z = a.z - b.z;
+            c = a;
+            c += b;
+            d = a;
+            d -= b;
             v[0].position = p->position;
             v[0].position -= d;
             v[1].position = p->position;
             v[1].position += c;
             v[2].position = p->position;
             v[2].position += d;
-            v[3].position.x = p->position.x;
-            v[3].position.y = p->position.y;
-            v[3].position.z = p->position.z;
+            v[3].position = p->position;
             v[3].position -= c;
             v[0].color = p->color;
             v[1].color = p->color;

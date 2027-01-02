@@ -778,7 +778,7 @@ static inline void ClampAbove(float& v, float low)
 // / torque2 and a friction force on force / torque, reports the hit to the car and keeps the strongest friction work
 // for the sparks; then integrates and drops the records. flag: 1 = take the velocity at the point from the body, 0 =
 // from the record.
-// The unused local unused3, the names of the locals and the helpers matter for the match.
+// The names of the locals and the helpers matter for the match.
 // FUNCTION: RALLYTROPHY 0x41ef60
 // History: analysis/history/car_body.md
 void CarBody::Respond(Car* car, Stage* stage, int flag)
@@ -924,7 +924,7 @@ void CarBody::Respond(Car* car, Stage* stage, int flag)
     ct = contacts;
     for (i = 0; i < contactCount; i++, ct++) {
         if (ct->active != 0) {
-            // Unused, but needed for the match.
+            // Never used; the original has it in its unwind data (23 states; 22 without it).
             Vec3 unused3;
             Vec3 m;
             Vec3 dir = ct->dir;

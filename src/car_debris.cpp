@@ -10,7 +10,6 @@
 #include <math.h>
 #include <stdlib.h>
 #include "float_bits.h"
-#include "dot_product.h"
 static const float kSpriteCell = 0.03125f;   // 0x004e225c
 
 #include "float_to_int.h"
@@ -48,6 +47,8 @@ void CarSparks::Update(float dt)
     }
     while (p != 0) {
         Particle* next = p->next;
+        // fakematch: 2027-01-01: our helper; the comparison written out, as in the other particle classes, gives 4 differing
+        // bytes.
         if (FloatBelow(p->age, p->lifetime)) {
             ((BYTE*)&p->color)[3] = (BYTE)FloatToInt((1.0f - p->age / p->lifetime) * p->alphaScale * 255.0f);
             p->age = dt + p->age;
@@ -106,22 +107,14 @@ void CarSparks::Render(RenderDevice* device, Camera* camera)
     Vec3* right = &camera->Right();
     Vec3* up = &camera->Up();
     v[0].u = v[3].u = EffectTables::uv8x8[24].x + EffectTables::uv4x4b[0].x;
-    v[0].normal.x = 0;
-    v[0].normal.y = 0;
-    v[0].normal.z = 0;
-    v[1].normal.x = 0;
-    v[1].normal.y = 0;
-    v[1].normal.z = 0;
-    v[2].normal.x = 0;
-    v[2].normal.y = 0;
-    v[2].normal.z = 0;
-    v[3].normal.x = 0;
-    v[3].normal.y = 0;
-    v[3].normal.z = 0;
+    v[0].normal.Set(0, 0, 0);
+    v[1].normal.Set(0, 0, 0);
+    v[2].normal.Set(0, 0, 0);
+    v[3].normal.Set(0, 0, 0);
     v[0].v = v[1].v = EffectTables::uv8x8[24].y + EffectTables::uv4x4b[0].y;
     v[1].u = v[2].u = v[3].u + kSpriteCell;
     v[2].v = v[3].v = v[1].v + kSpriteCell;
-    const float* view = (const float*)device->GetViewMatrix();
+    const float* view = device->GetViewMatrix();
     const float* viewB = device->GetCameraToWorldMatrix();
     SceneTransform cam;
     float scale;
@@ -131,9 +124,9 @@ void CarSparks::Render(RenderDevice* device, Camera* camera)
         PreviousCameraMatrix lens(camera);
         lens.position = camera->previousPosition;
         cam.SetInverseOf(lens);
-        cam.m[12] = -DotZYX(lens.Row(0), lens.Row(3));
-        cam.m[13] = -DotZYX(lens.Row(1), lens.Row(3));
-        cam.m[14] = -DotZYX(lens.Row(2), lens.Row(3));
+        cam.m[12] = -lens.Row(0).Dot(lens.Row(3));
+        cam.m[13] = -lens.Row(1).Dot(lens.Row(3));
+        cam.m[14] = -lens.Row(2).Dot(lens.Row(3));
         frames = scale = camera->frameTime;
     } else {
         cam = *(const SceneTransform*)view;
@@ -143,17 +136,11 @@ void CarSparks::Render(RenderDevice* device, Camera* camera)
     int nearZ = *(int*)&camera->nearPlane;
     int farZ = *(int*)&camera->farPlane;
     for (; p; p = p->next) {
-        // fakematch: 2026-12-28: the reference (read directly, 4 bytes differ) and the sum from z to x (ViewDepth():
-        // 8).
-        const Vec3& pos = p->position;
-        float depth = pos.z * view[10];
-        depth += pos.y * view[6];
-        depth += pos.x * view[2];
-        depth += view[14];
+        float depth = p->position.x * view[2] + p->position.y * view[6] + p->position.z * view[10] + view[14];
         if (*(int*)&depth > nearZ && *(int*)&depth < farZ) {
             Vec3 w1, w2, pt;
             X87Xform((float*)&w1, (const float*)&p->position, view);
-            pt = pos;
+            pt = p->position;
             pt -= p->velocity * scale;
             X87Xform((float*)&w2, (const float*)&pt, (const float*)&cam);
             float dx = (w1.x - w2.x) * k;
@@ -176,7 +163,7 @@ void CarSparks::Render(RenderDevice* device, Camera* camera)
                 X87Cross((float*)&rb, (const float*)&camera->Forward(), (const float*)&ra);
             }
             Vec3 pc, q;
-            pc = pos;
+            pc = p->position;
             X87Xform((float*)&q, (const float*)&w2, viewB);
             float size = p->size;
             Vec3 t1 = rb * size;

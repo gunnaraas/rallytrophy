@@ -238,12 +238,11 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
         tyreLod[i] = 0;
     for (i = 0; i < 4; i++)
         tyre[i] = 0;
-    // fakematch: 2027-01-01: `light`, `part`, and `go` below are shared by all branches and loops; declared in each of
-    // them, 8 to 16 instructions differ.
+    // fakematch: 2027-01-01: `light`, and `go` below, are shared by all branches; declared in each of them, 3 or 4 bytes
+    // differ.
     CarLight* light;
-    ModelObject* part;
     for (i = 0; i < (int)modelFile.parts.size(); i++) {
-        part = modelFile.parts[i];
+        ModelObject* part = modelFile.parts[i];
         part->lightMask = 1 << g_carsCreated;
         const char* name = part->name.c_str();
         if (IsNamed(name, kBodyName)) {
@@ -373,10 +372,9 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
     if (bodyLod && row->useBodyLod)
         bodyPart = bodyLod;
     if (interiorHiPart && (row->hasInterior || (flags & 1))) {
-        ModelObject* o = new ModelObject(interiorHiPart);
-        o->flags |= 8;
-        interiorHi = o;
-        o->RebuildTriangleCache();
+        interiorHi = new ModelObject(interiorHiPart);
+        interiorHi->flags |= 8;
+        interiorHi->RebuildTriangleCache();
     }
     if (row->useTyreLod) {
         for (i = 0; i < 4; i++) {
@@ -397,7 +395,7 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
         wheel[i].LoadModel(mesh); // the tire mesh
     }
     for (i = 0; i < (int)collisionFile.parts.size(); i++) {
-        part = collisionFile.parts[i];
+        ModelObject* part = collisionFile.parts[i];
         if (!stricmp(part->name.c_str(), kCollisionName))
             body->SetCollision(part);
     }
@@ -501,9 +499,7 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
     so->attenuation2 = 0;
     so->falloff = 2.0f;
     so->name = "drive light";
-    so->position.x = driveLightPos.x;
-    so->position.y = driveLightPos.y;
-    so->position.z = driveLightPos.z;
+    so->position = driveLightPos;
     so->ownBounds.radius = 150.0f;
     so->local.SetIdentity();
     so->local.FromAxisAngle(Vec3(1.0f, 0.0f, 0.0f), driveLightAngle * -0.0174532924f);
@@ -526,9 +522,8 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
         wipers->AttachTo(body);
     ResetControls();
     if (!(flags & 2) && g_renderDevice->HasEffect(0x12) && effectDetail != 0) {
-        ParallelShadow* ro = new ParallelShadow;
-        parallelShadow = ro;
-        ro->Create(g_renderDevice, row->shadowSize);
+        parallelShadow = new ParallelShadow;
+        parallelShadow->Create(g_renderDevice, row->shadowSize);
     }
     float skidWidth = tireWidth;
     for (i = 0; i < 4; i++) {
@@ -619,7 +614,8 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
             m->effect = a18;
             ((Color&)m->textureFactor).a = w;
             m->flags |= c1c;
-            lightBrake[0].SetMaterial(it->Data());
+            lightBrake[0].target = &it->Data()->texture;
+            lightBrake[0].intact = it->Data()->texture;
             // MeshMaterial is the Sprite (MaterialSprite) of the model's material list.
             go = new ModelObject(body, it->Data(), kGlowSize);
             glow[0] = go;
@@ -631,7 +627,8 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
             m->effect = a18;
             ((Color&)m->textureFactor).a = w;
             m->flags |= c1c;
-            lightBrake[1].SetMaterial(it->Data());
+            lightBrake[1].target = &it->Data()->texture;
+            lightBrake[1].intact = it->Data()->texture;
             go = new ModelObject(body, it->Data(), kGlowSize);
             glow[1] = go;
             go->FirstMesh()->chunks[0]->material = glowMaterial;
@@ -641,7 +638,8 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
             m->effect = a18;
             ((Color&)m->textureFactor).a = w;
             m->flags |= c1c;
-            lightFrontLeft[0].SetMaterial(it->Data());
+            lightFrontLeft[0].target = &it->Data()->texture;
+            lightFrontLeft[0].intact = it->Data()->texture;
             go = new ModelObject(body, it->Data(), kGlowSize);
             glow[2] = go;
             go->FirstMesh()->chunks[0]->material = glowMaterial;
@@ -651,7 +649,8 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
             m->effect = a18;
             ((Color&)m->textureFactor).a = w;
             m->flags |= c1c;
-            lightFrontRight[0].SetMaterial(it->Data());
+            lightFrontRight[0].target = &it->Data()->texture;
+            lightFrontRight[0].intact = it->Data()->texture;
             go = new ModelObject(body, it->Data(), kGlowSize);
             glow[5] = go;
             go->FirstMesh()->chunks[0]->material = glowMaterial;
@@ -663,7 +662,8 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
             m->srcBlend = windowSource;
             m->destBlend = windowDest;
             m->flags = (m->flags & windowKeepFlags) | windowSetFlags | c1c;
-            windowFront.SetMaterial(it->Data());
+            windowFront.target = &it->Data()->texture;
+            windowFront.intact = it->Data()->texture;
             if (v14 && m->texture)
                 m->texture->alphaBoost = v14;
         } else if (!stricmp(m->name.c_str(), "#E1 window back")) {
@@ -673,7 +673,8 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
             m->srcBlend = windowSource;
             m->destBlend = windowDest;
             m->flags = (m->flags & windowKeepFlags) | windowSetFlags | c1c;
-            windowBack.SetMaterial(it->Data());
+            windowBack.target = &it->Data()->texture;
+            windowBack.intact = it->Data()->texture;
             if (v14 && m->texture)
                 m->texture->alphaBoost = v14;
         } else if (!stricmp(m->name.c_str(), "#E1 window leftside")) {
@@ -683,7 +684,8 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
             m->srcBlend = windowSource;
             m->destBlend = windowDest;
             m->flags = (m->flags & windowKeepFlags) | windowSetFlags | c1c;
-            windowLeft.SetMaterial(it->Data());
+            windowLeft.target = &it->Data()->texture;
+            windowLeft.intact = it->Data()->texture;
             if (v14 && m->texture)
                 m->texture->alphaBoost = v14;
         } else if (!stricmp(m->name.c_str(), "#E1 window rightside")) {
@@ -693,7 +695,8 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
             m->srcBlend = windowSource;
             m->destBlend = windowDest;
             m->flags = (m->flags & windowKeepFlags) | windowSetFlags | c1c;
-            windowRight.SetMaterial(it->Data());
+            windowRight.target = &it->Data()->texture;
+            windowRight.intact = it->Data()->texture;
             if (v14 && m->texture)
                 m->texture->alphaBoost = v14;
         } else if (strstr(m->name.c_str(), "#E")) {

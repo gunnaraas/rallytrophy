@@ -15,7 +15,7 @@ static Camera s_view;               // 0x509080
 static ViewFrustum s_frustum;       // 0x508f68
 
 // The eye of the mirror is in the middle of the front end of the body's box (SceneNode::ownBounds), at 85 % of the way
-// from its bottom to its top (world.m[17] is ownBounds.min.y, 0xa4). The negated rows are Vec3::operator-() (0x4203b0).
+// from its bottom to its top. The negated rows are Vec3::operator-() (0x4203b0).
 
 void EmptyFunction();          // the folded empty function 0x48e660
 
@@ -35,7 +35,7 @@ void Car::SetupMirrorCamera(ViewManager* view)
     Vec3 eye = body->ownBounds.center;
     // fakematch: 2026-12-28: z before y; y first gives 3 bytes too few, here and in the other mirror function.
     eye.z = body->ownBounds.max.z;
-    eye.y = body->ownBounds.max.y * 0.85f + body->world.m[17] * 0.15f;
+    eye.y = body->ownBounds.max.y * 0.85f + body->ownBounds.min.y * 0.15f;
     X87Xform(&s_view.position.x, &eye.x, body->world.m);
     CarBody* b = this->body;
     s_view.local.m[0] = b->local.m[0];
@@ -95,7 +95,7 @@ void Car::DrawMirror(float dt)
     Vec3 eye = body->ownBounds.center;
     // fakematch: 2026-12-28: z before y; y first gives 3 bytes too few, here and in the other mirror function.
     eye.z = body->ownBounds.max.z;
-    eye.y = body->ownBounds.max.y * 0.85f + body->world.m[17] * 0.15f;
+    eye.y = body->ownBounds.max.y * 0.85f + body->ownBounds.min.y * 0.15f;
     X87Xform(&s_view.position.x, &eye.x, body->world.m);
     CarBody* b = body;
     s_view.local.m[0] = b->local.m[0];

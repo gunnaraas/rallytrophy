@@ -222,3 +222,7 @@ the copy.
 ### CarRain::Update, 0x46e2d0
 
 Use the counted `for (int left = n; left; left--, d++)` loop, not do/while: it fixes the count spill order.
+
+## 2027-01-01: fakematch tags looked at again
+
+0x46e430: 5240 searched forms, none exact. Whole matrix copies give 43 differing bytes, also through accessors of SceneNode (45 and 47).

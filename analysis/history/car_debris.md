@@ -113,3 +113,31 @@ Only that push is left: `a.x = a.x + b.x` per component gives the original's ope
 
 Lifetime store before p->position = origin; the first sideways add goes through AddToViaLocals, the second
 is plain Vec3::operator+=.
+
+## 2027-01-01: one fakematch tag removed
+
+`CarSparks::Render` 0x47b730: the reference `pos` is gone; the depth is one sum of `p->position`. It is exact because the translation of `cam` is written with
+Vec3::Dot; with DotZYX() the same sum gives 4 differing bytes and ViewDepth() 8. The old lines:
+
+```cpp
+        cam.m[12] = -DotZYX(lens.Row(0), lens.Row(3));
+        cam.m[13] = -DotZYX(lens.Row(1), lens.Row(3));
+        cam.m[14] = -DotZYX(lens.Row(2), lens.Row(3));
+        const Vec3& pos = p->position;
+        float depth = pos.z * view[10];
+        depth += pos.y * view[6];
+        depth += pos.x * view[2];
+        depth += view[14];
+            pt = pos;
+            pc = pos;
+```
+
+The second copy of the frame time stays: 5760 searched forms and 124 written ones without it have no plainer exact one. One other exact text sets
+`k = scale = camera->frameTime` in both arms and divides afterwards (`k = 0.03f / k`).
+
+`CarSparks::SpawnOne` 0x47c1a0: AddToViaLocals stays. 5800 searched forms and about 1590 written ones (order of the factors, named sines and cosines, one
+or several statements) have no exact one. The closest keeps `double cA = cos(azimuth)`: 16 differing bytes.
+
+CarSparks::Update 0x47b560, 2027-01-01: of the five particle classes only this one needs FloatBelow(); TyreSmoke, ExhaustSmoke, WheelSpray and
+CarParticles compare `*(int*)&p->age < *(int*)&p->lifetime`. Written so here, 4 bytes differ; 18,720 forms of tools/search.py, none exact (1 byte
+at best).

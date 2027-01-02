@@ -7,7 +7,6 @@
 #include <math.h>
 #include <stdlib.h>
 #include "x87_xform.h"
-#include "float_bits.h"
 
 // Statics set by Spawn and read by the spawn core.
 static Wheel* s_wheel;   // 0x561b64
@@ -60,20 +59,15 @@ void WheelSpray::Update(float dt)
     Particle* p = particles;
     particles = 0;
     if (p != 0) {
-        // fakematch: 2026-12-28: copied by component; assigning `p->position` to min and max gives 4 differing bytes.
-        ownBounds.min.x = p->position.x;
-        ownBounds.min.y = p->position.y;
-        ownBounds.min.z = p->position.z;
-        ownBounds.max.x = p->position.x;
-        ownBounds.max.y = p->position.y;
-        ownBounds.max.z = p->position.z;
+        ownBounds.min = p->position;
+        ownBounds.max = p->position;
     } else {
         ownBounds.min.x = ownBounds.min.y = ownBounds.min.z = 0;
         ownBounds.max.x = ownBounds.max.y = ownBounds.max.z = 0;
     }
     while (p != 0) {
         Particle* next = p->next;
-        if (FloatBelow(p->age, p->lifetime)) {
+        if (*(int*)&p->age < *(int*)&p->lifetime) {
             p->position += p->velocity * dt;
             ownBounds.Extend(p->position);
             p->velocity *= damp;

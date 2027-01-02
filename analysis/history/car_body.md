@@ -472,3 +472,11 @@ Response to the contacts of CollideWith (car against car or sign): a fully elast
 ln.x is a tie-break by symbol numbers: the address temporary of c->n.x must be 3 mod 4, that of c->n.y odd and of c->n.z even,
 and the row pointer of ln.x 4 or 5 mod 8. Four spellings together give that: w weighted in place as in Respond (no tx / ty / tz),
 Scale() for t and j, one counter for both loops as in Respond, no separate `imp`.
+
+## 2027-01-01: fakematch tags looked at again
+
+0x41fc60: with the products per component in place of `Scale(w, c->imp)`, Vec3::Dot for `w` and `rn`, and `*=` for `t` and `j`, only 4 bytes differ: the operand
+order of one product (`local.Row(1).x * c->n.x`). About 8600 written forms around that text keep the 4 bytes.
+
+0x41ef60: 1800 searched and 576 written forms, none exact; 38 bytes differ in the best written one. 0x41ca70: 4640 searched forms, none exact; with the plain
+text one store of the exception state is one instruction early. 0x41c540: 6800 searched forms, none exact.
