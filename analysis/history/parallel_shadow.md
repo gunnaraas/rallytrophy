@@ -456,3 +456,11 @@ forms (locals, and ten spellings of the three plane distances), none exact.
 1.00 (0x46ab90) sets one more global at the start, from `mesh->transformOwner`. With that line our text gives the same code as 1.00. So the named values, the
 name for the third row only and the second name for g_shadowCentre fit two builds. Without the name of the row: 25 bytes in 1.01, 10 lines in 1.00. Without `centre`:
 9 bytes, 6 lines. `Vec3 d = g_shadowCentre; d -= o->ownBounds.center;`: 493 bytes, 33 lines.
+
+## ParallelShadow::Prepare 0x470940, 2027-01-02: the caster material; the tags stay
+
+The colors of the caster material are set with ColorF::Set, and the four products of `emissive` stand together (they were spread between the other stores). Same bytes.
+
+`centre` and `right` stay: 1,482 combinations of row names, a name for the light row, the bounds by reference and the order of the loop's locals. Without `centre`
+2 bytes differ at best (a reference to `o->ownBounds.center` or to the bounds instead). A shared inline function for the difference of the two centers, seven shapes:
+17 bytes at best in Prepare, 729 in ProjectMeshes (0x471ab0), where the plain form has 16.

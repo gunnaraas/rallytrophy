@@ -560,7 +560,7 @@ void Stage::LoadSoundFiles()
                 source.SetLoop(true);
                 source.SetSample(g_soundSystem->LoadSample(path.c_str()));
                 source.SetVolume(r->volume * g_volumes.effects / 100);
-                source.SetRange(r->attenuation[0], r->attenuation[1]);
+                source.SetRange(r->attenuation.x, r->attenuation.y);
                 pos.y += r->height;
                 source.SetPosition(&pos);
                 g_soundSystem->AddSource(&source);

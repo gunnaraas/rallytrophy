@@ -73,9 +73,9 @@ void RaceSession::CreateCountdown()
         m_countdown->materialSources = 15;
         m_countdown->srcBlend = 5;
         m_countdown->destBlend = 6;
-        Sprite::SetColor(m_countdown->emissive.v, 1.0f, 1.0f, 1.0f, 1.0f);
+        m_countdown->emissive.Set(1.0f, 1.0f, 1.0f, 1.0f);
         m_countdown->colorOp = 2;
-        Sprite::SetColor(m_countdown->diffuse.v, 1.0f, 1.0f, 1.0f, 1.0f);
+        m_countdown->diffuse.Set(1.0f, 1.0f, 1.0f, 1.0f);
         m_countdown->alphaOp = 4;
     }
 }

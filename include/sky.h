@@ -2,13 +2,6 @@
 #ifndef SKY_H
 #define SKY_H
 
-// A projected point.
-class Vec4 {
-public:
-    Vec4() {}
-    ~Vec4() {}
-    float x, y, z, w;
-};
 
 class TextureCacheState;
 

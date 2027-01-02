@@ -254,3 +254,8 @@ sums y, z, x is exact in 1.01 but leaves 2 lines (6 bytes) of 1.00. The tags sta
 - `local`: plain 38 lines (110 bytes) in both builds; 576 forms with copies, other inversions and SetInverse functions, 60 with members of DentPart, 512
   with other loop counters: none exact.
 - Square distance: of about 540 forms only the order y + (z + x) is exact.
+
+## 2027-01-02: ProcessContacts 0x459910, third pass
+- `mesh->Push(point, r->amount, r->innerRadius, r->outerRadius);` in the trunk and hood loops alone: 149 lines.
+- The matrix and position copied by one function for both loops: 10 lines, with InvertRigid in 18 wordings, 1,272 forms; only the `local` reference is exact.
+- One distance function for the three sums is exact in 1.01 and leaves 2 lines (6 bytes) in 1.00, where the present text is exact.

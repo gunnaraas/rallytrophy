@@ -646,7 +646,6 @@ void Game::ReleaseFrontEnd()
     }
 }
 
-// The local record alias in each iteration matters for the match.
 // FUNCTION: RALLYTROPHY 0x431f40
 void Game::CreateUiResources()
 {
@@ -656,18 +655,18 @@ void Game::CreateUiResources()
     menuItems->flags = 2;
     menuItems->materialSources = 0xf;
     menuItems->srcBlend = 5;
-    Sprite::SetColor(menuItems->emissive.v, 1.0f, 1.0f, 1.0f, 1.0f);
+    menuItems->emissive.Set(1.0f, 1.0f, 1.0f, 1.0f);
     menuItems->destBlend = 6;
-    Sprite::SetColor(menuItems->diffuse.v, 1.0f, 1.0f, 1.0f, 1.0f);
+    menuItems->diffuse.Set(1.0f, 1.0f, 1.0f, 1.0f);
     menuItems->alphaOp = 2;
 
     Sprite* pace = new Sprite();
     pace->texture = new Texture("data/global/overlay/pacenotes.tga", 0x41, 1);
     pace->texture->Upload(g_renderDevice);
-    Sprite::SetColor(pace->emissive.v, 1.0f, 1.0f, 1.0f, 1.0f);
+    pace->emissive.Set(1.0f, 1.0f, 1.0f, 1.0f);
     pace->flags = 2;
     pace->materialSources = 0xf;
-    Sprite::SetColor(pace->diffuse.v, 1.0f, 1.0f, 1.0f, 1.0f);
+    pace->diffuse.Set(1.0f, 1.0f, 1.0f, 1.0f);
     pace->srcBlend = 5;
     pace->destBlend = 6;
     pace->alphaOp = 4;
@@ -679,9 +678,9 @@ void Game::CreateUiResources()
     flags->flags = 2;
     flags->materialSources = 0xf;
     flags->srcBlend = 5;
-    Sprite::SetColor(flags->emissive.v, 1.0f, 1.0f, 1.0f, 1.0f);
+    flags->emissive.Set(1.0f, 1.0f, 1.0f, 1.0f);
     flags->destBlend = 6;
-    Sprite::SetColor(flags->diffuse.v, 1.0f, 1.0f, 1.0f, 1.0f);
+    flags->diffuse.Set(1.0f, 1.0f, 1.0f, 1.0f);
     flags->alphaOp = 2;
 
     sureBox = new Sprite();
@@ -690,9 +689,9 @@ void Game::CreateUiResources()
     sureBox->flags = 2;
     sureBox->materialSources = 0xf;
     sureBox->srcBlend = 5;
-    Sprite::SetColor(sureBox->emissive.v, 1.0f, 1.0f, 1.0f, 1.0f);
+    sureBox->emissive.Set(1.0f, 1.0f, 1.0f, 1.0f);
     sureBox->destBlend = 6;
-    Sprite::SetColor(sureBox->diffuse.v, 1.0f, 1.0f, 1.0f, 1.0f);
+    sureBox->diffuse.Set(1.0f, 1.0f, 1.0f, 1.0f);
     sureBox->alphaOp = 2;
 
     Vec2 p1;
@@ -724,24 +723,18 @@ void Game::CreateUiResources()
         record.file = config.GetString(g_sfxFileKey);
         record.height = config.GetFloat(g_sfxHeightKey);
         record.volume = config.GetInt(g_sfxVolumeKey);
-        const Vec2& att = config.GetVector2(g_sfxAttenuationKey);
-        record.attenuation[0] = att.x;
-        record.attenuation[1] = att.y;
+        CopyVector(record.attenuation, config.GetVector2(g_sfxAttenuationKey));
     }
     config.Close();
 
-    SoundSource* source = &soundMove;
-    source->SetSample(g_soundSystem->LoadSample("data/soundfx/click.wav"));
-    source->SetVolume(0);
-    source = &soundSelect;
-    source->SetSample(g_soundSystem->LoadSample("data/soundfx/clickselect.wav"));
-    source->SetVolume(0);
-    source = &soundBack;
-    source->SetSample(g_soundSystem->LoadSample("data/soundfx/clickback.wav"));
-    source->SetVolume(0);
-    source = &soundLimit;
-    source->SetSample(g_soundSystem->LoadSample("data/soundfx/clickillegal.wav"));
-    source->SetVolume(0);
+    soundMove.SetSample(g_soundSystem->LoadSample("data/soundfx/click.wav"));
+    soundMove.SetVolume(0);
+    soundSelect.SetSample(g_soundSystem->LoadSample("data/soundfx/clickselect.wav"));
+    soundSelect.SetVolume(0);
+    soundBack.SetSample(g_soundSystem->LoadSample("data/soundfx/clickback.wav"));
+    soundBack.SetVolume(0);
+    soundLimit.SetSample(g_soundSystem->LoadSample("data/soundfx/clickillegal.wav"));
+    soundLimit.SetVolume(0);
 
     ((MenuScreen*)&trackSelect)->Setup(this);
     ((MenuScreen*)&carSelect)->Setup(this);
@@ -754,8 +747,8 @@ void Game::CreateUiResources()
     meters->colorOp = 2;
     meters->alphaOp = 2;
     meters->materialSources = 0xf;
-    Sprite::SetColor(meters->emissive.v, 1.0f, 1.0f, 1.0f, 1.0f);
-    Sprite::SetColor(meters->diffuse.v, 1.0f, 1.0f, 1.0f, 1.0f);
+    meters->emissive.Set(1.0f, 1.0f, 1.0f, 1.0f);
+    meters->diffuse.Set(1.0f, 1.0f, 1.0f, 1.0f);
     meters->flags = 2;
 
     indicators = new Sprite();
@@ -766,8 +759,8 @@ void Game::CreateUiResources()
     indicators->colorOp = 2;
     indicators->alphaOp = 2;
     indicators->materialSources = 0xf;
-    Sprite::SetColor(indicators->emissive.v, 0.0f, 0.0f, 0.0f, 0.0f);
-    Sprite::SetColor(indicators->diffuse.v, 1.0f, 1.0f, 1.0f, 1.0f);
+    indicators->emissive.Set(0.0f, 0.0f, 0.0f, 0.0f);
+    indicators->diffuse.Set(1.0f, 1.0f, 1.0f, 1.0f);
     indicators->flags = 2;
 
     gearFonts = new Sprite();
@@ -778,8 +771,8 @@ void Game::CreateUiResources()
     gearFonts->colorOp = 2;
     gearFonts->alphaOp = 2;
     gearFonts->materialSources = 0xf;
-    Sprite::SetColor(gearFonts->emissive.v, 0.0f, 0.0f, 0.0f, 0.0f);
-    Sprite::SetColor(gearFonts->diffuse.v, 1.0f, 1.0f, 1.0f, 1.0f);
+    gearFonts->emissive.Set(0.0f, 0.0f, 0.0f, 0.0f);
+    gearFonts->diffuse.Set(1.0f, 1.0f, 1.0f, 1.0f);
     gearFonts->flags = 2;
 
     service.LoadTextures(this);

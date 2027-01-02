@@ -251,3 +251,10 @@ Written as `*this *= 1.0f / k` it is exact here too, but not in BarycentricWeigh
 ## 2027-01-02: TraceNodeSweep 0x4bb3a0
 
 Without `start` 14 bytes differ (the order of operands in four places); with up to 39 more own locals 12 at best.
+
+## 2027-01-02: TraceNodeSweep 0x4bb3a0, `start` and `cnt`
+- One function for the four plane distances, `p.Dot(n) - d`, and seg->start in place of `start`: 2 lines (6 bytes), the operand order of one x product in t.
+  3,500 forms around it (order of the parameters, the other products, center, the counter, the vectors): none exact. DistanceTo members of TriangleRecord and
+  SegmentInfo: 6 lines or more (1,800 forms).
+- One variable for `cnt` and the loop's counter: 103 lines or more in every combination.
+- The squared distances through a function shared by both places: 51 lines or more.

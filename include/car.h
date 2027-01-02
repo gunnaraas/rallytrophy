@@ -495,7 +495,8 @@ public:
     int effectDetail;                  // 0x1ec0: arg f
     int tractionMask;                  // 0x1ec4: bit1 front traction wheels, bit0 rear
     // The dashboard Sprites (LoadTextures: OverlayMetersKmh.tga / OverlayMetersMph.tga, drawn by DrawGauges).
-    class Sprite* meters[2];           // 0x1ec8: km/h, mph
+    class Sprite* metersKmh;           // 0x1ec8
+    class Sprite* metersMph;           // 0x1ecc
     Vec2 dashPos;                      // 0x1ed0: dashboard position x, y
     float overlayRpmLocation[2];       // 0x1ed8: car.ini dashboard overlay
     float overlaySpeedLocation[2];     // 0x1ee0
@@ -598,9 +599,13 @@ public:
     LightRec lightBrake[2];            // 0x1be20
     LightRec lightReverse[2];          // 0x1be58
     Sprite* glowMaterial;              // 0x1be90 (deleted with ~Sprite + operator delete)
-    Texture* lightTex[2];              // 0x1be94: glowMaterial's texture without and with the brake on
+    Texture* lightsLit;                // 0x1be94: glowMaterial's texture without the brake
+    Texture* lightsBraking;            // 0x1be98: and with the brake on
     ModelObject* glow[8];              // 0x1be9c: [0], [1] brake, [2..4] front left, [5..7] front right
-    Sprite* flareMaterials[4];         // 0x1bebc: front, rear, brake, reverse flare sprites (LoadTextures)
+    Sprite* flareFront;                // 0x1bebc: the flare sprites (LoadTextures)
+    Sprite* flareRear;                 // 0x1bec0
+    Sprite* flareBrake;                // 0x1bec4
+    Sprite* flareReverse;              // 0x1bec8
     Player* player;                    // 0x1becc
     RecPool recorder;              // 0x1bed0
     int replayMode;                    // 0x1befc: 0 off, 1 recording, 2 playing a recording
@@ -748,7 +753,7 @@ typedef char Car_tireWidth_check[CAR_OFFSET(tireWidth) == 0x10f8 ? 1 : -1];
 typedef char Car_frontBump_check[CAR_OFFSET(frontBump) == 0x11b8 && CAR_OFFSET(rearRebound) == 0x1290 ? 1 : -1];
 typedef char Car_ffOffset_check[CAR_OFFSET(ffCenteringOffset) == 0x12b8 && CAR_OFFSET(wiper2Pivot) == 0x1328 ? 1 : -1];
 typedef char Car_skipInput_check[CAR_OFFSET(skipInput) == 0x1334 && CAR_OFFSET(throttle) == 0x1338 ? 1 : -1];
-typedef char Car_tractionMask_check[CAR_OFFSET(tractionMask) == 0x1ec4 && CAR_OFFSET(meters) == 0x1ec8 ? 1 : -1];
+typedef char Car_tractionMask_check[CAR_OFFSET(tractionMask) == 0x1ec4 && CAR_OFFSET(metersKmh) == 0x1ec8 ? 1 : -1];
 typedef char Car_unk1c73c_check[CAR_OFFSET(wheelDamage) == 0x1c73c && CAR_OFFSET(damageBody) == 0x1c74c ? 1 : -1];
 typedef char Car_unk2074_check[CAR_OFFSET(leftArmAnim) == 0x2074 && CAR_OFFSET(steeringNoise) == 0x20a8 && CAR_OFFSET(steering) == 0x2048 ? 1 : -1];
 typedef char Car_unk1f158_check[CAR_OFFSET(effectsSuspended) == 0x1f158 && CAR_OFFSET(rainy) == 0x1ffc && CAR_OFFSET(interior) == 0x200c ? 1 : -1];

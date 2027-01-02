@@ -29,8 +29,8 @@ RainEffect::RainEffect(TextureCacheState* loader, int dropCount_, int splashCoun
     material->flags = 2;
     material->srcBlend = 5;
     material->destBlend = 6;
-    Sprite::SetColor(material->emissive.v, 1.0f, 1.0f, 1.0f, 1.0f);
-    Sprite::SetColor(material->ambient.v, 0.0f, 0.0f, 0.0f, 0.0f);
+    material->emissive.Set(1.0f, 1.0f, 1.0f, 1.0f);
+    material->ambient.Set(0.0f, 0.0f, 0.0f, 0.0f);
     material->alphaOp = 4;
     material->textureFactor.value = 0xf;
     int i;

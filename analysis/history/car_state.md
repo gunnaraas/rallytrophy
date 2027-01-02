@@ -86,3 +86,7 @@ body).
 ## 0x4658a0 `Car::SetState`: compared with the 1.00 build
 
 2027-01-02: 1.00 has the store order that SetGear and SetEngineSpeed give (91 lines off, 128 with plain stores).
+
+## Car::SetState 0x4658a0, 2027-01-02 (tag kept)
+
+Plain gear 80 bytes, plain engine speed 24, both 155, in the other order 143.

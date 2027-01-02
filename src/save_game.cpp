@@ -1,11 +1,19 @@
 // The save files: the slot files and the relay save (SaveGame). The classes are in include/save_game.h.
-#include <string>
 #include "car.h"
 #include "race.h"
 #include "rallytrophy.h"
 #include "menu_screen.h"
 #include "slot_menu.h"
 #include "save_game.h"
+#include "service_menu.h"
+#include "race_options_menu.h"
+#include "network_options_menu.h"
+#include "menu_manager.h"
+#include "lobby_screen.h"
+#include "player_name_menu.h"
+#include "replay_menu.h"
+#include "track_select_menu.h"
+#include "game.h"
 
 #include <string.h>
 #include <stdlib.h>
@@ -283,17 +291,6 @@ int SaveGame::LoadSlot(int slot)
     delete file;
     return 1;
 }
-
-// These headers must stay after SaveGame::LoadSlot (0x44d6a0) for the match.
-#include "service_menu.h"
-#include "race_options_menu.h"
-#include "network_options_menu.h"
-#include "menu_manager.h"
-#include "lobby_screen.h"
-#include "player_name_menu.h"
-#include "replay_menu.h"
-#include "track_select_menu.h"
-#include "game.h"
 
 // Reads savegame/relay.sav and rebuilds the race of a relay from it; returns 0 if it can't. ftcRace is set only while
 // the opponents are made. A file with a wrong magic number is deleted without Close.

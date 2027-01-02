@@ -23,35 +23,18 @@ public:
 
 // The stage's camera zones are Camera objects: the type-3 (camera) parts of model 1.
 
-// The matrix of a TrackPoint, a point of the recorded track (Stage::trackPoints, written by AddPoint).
-// The element-wise copy constructor and the block assignment must stay for the match.
+// A point of the recorded track (Stage::trackPoints, written by AddPoint).
 // History: analysis/history/headers.md
-struct TrackMatrix : SceneTransform {
-    TrackMatrix() {}
-    ~TrackMatrix() {}
-    TrackMatrix(const TrackMatrix& o)
-    {
-        m[0] = o.m[0];
-        m[1] = o.m[1];
-        m[2] = o.m[2];
-        m[3] = o.m[3];
-        m[4] = o.m[4];
-        m[5] = o.m[5];
-        m[6] = o.m[6];
-        m[7] = o.m[7];
-        m[8] = o.m[8];
-        m[9] = o.m[9];
-        m[10] = o.m[10];
-        m[11] = o.m[11];
-        m[12] = o.m[12];
-        m[13] = o.m[13];
-        m[14] = o.m[14];
-        m[15] = o.m[15];
-    }
-    TrackMatrix& operator=(const TrackMatrix& o) { memcpy(this, &o, sizeof(*this)); return *this; }
-};
 struct TrackPoint {
-    TrackMatrix matrix;                   // 0x00
+    // Must stay written out for the match.
+    TrackPoint& operator=(const TrackPoint& o)
+    {
+        matrix = o.matrix;
+        distance = o.distance;
+        index = o.index;
+        return *this;
+    }
+    SceneTransform matrix;                // 0x00
     float distance;                       // 0x40
     int index;                            // 0x44
 };

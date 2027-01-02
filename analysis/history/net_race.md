@@ -155,3 +155,7 @@ the send are a function with one caller, which takes the id as a parameter.
 ## 0x4831c0 `NetRace::ServiceNetwork`: compared with the 1.00 build
 
 2027-01-02: The instructions of both one-use locals (peer, id) are in 1.00; those of the plain calls are not.
+
+## NetRace::ServiceNetwork 0x4831c0, 2027-01-02 (tags stay)
+
+288 forms of the key response without `peer` (m_peer or GetPeer(), `m_localPlayer` read again or named, orders of the message and the buffer): 11 bytes at best.

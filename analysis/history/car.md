@@ -491,3 +491,23 @@ Inline nodes of the plain forms (2432 now, 2431 needed): without Sprite::SetText
 - LoadTextures, one of two tags gone: the separate stores of `damaged` and `windows` are not needed for the inline budget any more. The function has 2455 nodes in a window of
   2431 to 2472, and the chained stores (right to left) are exact too. Sprite::SetTexture stays tagged: without it 2440 nodes, 2466 needed.
 - AttachStage: `windowsMaterial->factorColor = ...` replaces a memcpy.
+
+## Car::LoadTextures 0x463940, 2027-01-02: tag gone
+
+Exact, and the same code as 1.00, with plain `->texture = ..` stores, ColorF::Set, and members with names of their own for arrays that are only indexed with constants: `flareMaterials[4]` is
+flareFront, flareRear, flareBrake and flareReverse, `meters[2]` is metersKmh and metersMph, `lightTex[2]` is lightsLit and lightsBraking. 2262 nodes; the window of the original's calls is 2113 to
+2271. Replaced: Sprite::SetTexture (tagged, for its nodes). With sprite locals instead of the members none of 256 combinations and 700 orders is exact.
+
+## Car::Car 0x45e480, 2027-01-02: members instead of arrays (tags kept)
+
+glow, setup, crashSample, flare and windowEffect are indexed with constants only; as single members they save 12, 34, 2, 72 and 8 nodes. The decisions were replayed for all combinations of these
+with 8 plain setters, SoundSlot members and `Clear()`; about 130 forms were compiled.
+- `dir += "/"`, `m->effect = ..` and single members for glow, crashSample and flare: 13705 bytes, 1 differs (0x99e, the operands of one `lea`).
+- SoundSlot members, `dir += "/"`, plain mirror and intensity stores, single members, `Clear()` for the four vectors: 13705 bytes, 4 differ (0x99e, 0x31c0, 0x3247, 0x324d).
+- Unused locals in front (0 to 196) change nothing. The operand order at 0x99e turns with between 65 and 96 more shared expressions in front of it (test only). That many are missing, or the numbers
+  wrap at another place.
+- Plain `stricmp` for IsNamed keeps the original's calls in no combination. SetBias, SetExponent, SetSpringConst, SetBumper, SetDamping, SetTravel and SetInertia stay for their fld/fstp copies.
+
+## Car::AttachStage 0x464530, 2027-01-02 (tags kept)
+
+Plain texture stores 26 bytes, no `flareScale` 248, plain intensity 20; together 248.

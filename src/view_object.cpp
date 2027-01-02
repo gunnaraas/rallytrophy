@@ -32,8 +32,8 @@ Camera::~Camera()
 // History: analysis/history/view_object.md
 void Camera::UpdateBasis()
 {
-    MatrixRow& forward = basis.forward;
-    MatrixRow& up = basis.up;
+    Vec4& forward = basis.forward;
+    Vec4& up = basis.up;
     basis.m[8] = -world.m[8];
     basis.m[10] = -world.m[10];
     up.x = 0;

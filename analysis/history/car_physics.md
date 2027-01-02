@@ -562,3 +562,7 @@ member) 95 are exact, all with `spring[i].vel = vel` and `wheel[i].active = 0` i
 to position.y has to go through `w`.
 Without the two references the unused vector moved by 4 bytes in the unwind table; the local `x` is named `drop` now, which puts `offset` back at
 ebp-0x58.
+
+## 2027-01-02: PhysicsStep 0x45bc20, third pass
+1,677 forms of the power, the downforce, the drag and AddForceAt. `Vec3 wp, downForce;` in one declaration is exact as well, whatever the order of the factors;
+every exact form assigns downForce after its declaration and keeps dragForce.

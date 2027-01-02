@@ -20,17 +20,13 @@ BasisMatrix BasisMatrix::identity(Vec3(1, 0, 0), Vec3(0, 1, 0), Vec3(0, 0, 1));
 // SYMBOL: _$E20
 
 // FUNCTION: RALLYTROPHY 0x4b5430
-BasisMatrix::BasisMatrix(const Vec3& a,const Vec3& b,const Vec3& c)
+BasisMatrix::BasisMatrix(const Vec3& a, const Vec3& b, const Vec3& c)
 {
-    DWORD* d=(DWORD*)m;
-    const DWORD* p=(const DWORD*)&a;
-    d[0]=p[0]; d[1]=p[1]; d[2]=p[2];
-    p=(const DWORD*)&b;
-    d[4]=p[0]; d[5]=p[1]; d[6]=p[2];
-    p=(const DWORD*)&c;
-    d[8]=p[0]; d[9]=p[1]; d[10]=p[2];
-    d[14]=0; d[13]=0; d[12]=0; d[11]=0; d[7]=0; d[3]=0;
-    m[15]=1;
+    Row(0) = a;
+    Row(1) = b;
+    Row(2) = c;
+    m[3] = m[7] = m[11] = m[12] = m[13] = m[14] = 0.0f;
+    m[15] = 1.0f;
 }
 
 // this = this * o for 4x4 row-major matrices (row vectors), computed in place one row at a time.

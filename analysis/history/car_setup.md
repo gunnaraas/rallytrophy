@@ -56,3 +56,7 @@ the scale record: `tireSets[setup[0]]`, not `tireSets[value]`. `surfaces[i]` is 
 ### Car::SetSuspensionPreset (0x466520)
 
 which takes the damage into account. The four rest lengths are stored before the four calls.
+
+## Car::SetSuspensionPreset 0x466520, 2027-01-02 (tag kept)
+
+Plain stores 55 bytes, from `value` 55, as two chained stores 46.

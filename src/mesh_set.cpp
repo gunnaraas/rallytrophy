@@ -173,7 +173,7 @@ void MeshSet::Interp(float t)
         else
             nxt2 = nxt + 1;
     }
-    Vec3Slot sp;
+    Vec3 sp;
     sp.x = f;
     sp.y = f * f;
     sp.z = f * f * f;

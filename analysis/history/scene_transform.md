@@ -30,3 +30,7 @@ History: analysis/history/quat.md
 0x4b5850 is Vec3::operator*(const SceneTransform&). With the reference parameter,
 `lea edx, mat` is the natural spelling of the bug above: in inline asm a reference parameter names its pointer slot.
 ```
+
+## 2027-01-02: BasisMatrix::BasisMatrix 0x4b5430 in plain form
+
+Three row assignments and two lines for the other numbers replace the copies through DWORD pointers.

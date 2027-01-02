@@ -289,3 +289,8 @@ few), with the cull group read in place 560 (8 too few).
 
 1585 more forms of the copy of the parent's matrix (constructor, function, sixteen members, rows, loop, integer copies, position inside or behind): VC6 drops the
 three overwritten stores in all of them (21 bytes too few).
+
+## 2027-01-02: 0x46eec0, ParentMatrix against SceneTransform
+
+ParentMatrix is the copy constructor of SceneTransform plus the position. With `SceneTransform tmp(above->local); tmp.position = above->position;` the function is 21 bytes short: the
+compiler drops the three overwritten stores. A constructor from matrix and position keeps them, but then 109 lines differ. About 340 forms, none exact.

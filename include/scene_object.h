@@ -4,16 +4,17 @@
 #include <string>
 #include "vec3.h"
 
-// One row of the 4x4 matrix without its fourth float. It must not be a Vec3: the operator= of Vec3 turns matrix copies
-// into copies member by member (21 functions differ). The empty constructor and destructor must stay for the match.
+// Four floats: a row of SceneTransform or a projected point. It has no operator= for its own type, so a matrix is copied as
+// one block. The empty constructor and destructor must stay for the match.
 // History: analysis/history/headers.md
-struct MatrixRow {
+class Vec4 {
+public:
 // Standard C++ has no such class inside an anonymous struct; VC6 allows it (tools/ci.py checks the sources with clang)
 #ifndef __clang__
-    __forceinline MatrixRow() {}
-    __forceinline ~MatrixRow() {}
+    __forceinline Vec4() {}
+    __forceinline ~Vec4() {}
 #endif
-    MatrixRow& operator=(const Vec3& v)
+    Vec4& operator=(const Vec3& v)
     {
         x = v.x;
         y = v.y;
@@ -28,13 +29,33 @@ struct MatrixRow {
         float k = 1.0f / len;
         Scale(k);
     }
-    float x, y, z;
+    float x, y, z, w;
 };
 
 struct SceneTransform {
     // Must stay __forceinline for the match.
     __forceinline SceneTransform() {}
     __forceinline ~SceneTransform() {}
+    // Copies number by number, while an assignment copies the block; both are in the original.
+    SceneTransform(const SceneTransform& o)
+    {
+        m[0] = o.m[0];
+        m[1] = o.m[1];
+        m[2] = o.m[2];
+        m[3] = o.m[3];
+        m[4] = o.m[4];
+        m[5] = o.m[5];
+        m[6] = o.m[6];
+        m[7] = o.m[7];
+        m[8] = o.m[8];
+        m[9] = o.m[9];
+        m[10] = o.m[10];
+        m[11] = o.m[11];
+        m[12] = o.m[12];
+        m[13] = o.m[13];
+        m[14] = o.m[14];
+        m[15] = o.m[15];
+    }
     void Multiply(const SceneTransform* other); // 0x4b55e0: this = this * other
     void Mul(const SceneTransform& o); // 0x4b5490: this = this * o
     __forceinline void SetIdentity()
@@ -62,19 +83,14 @@ struct SceneTransform {
     // Row i (0 right, 1 up, 2 forward, 3 translation) as a vector: the matrix is four rows of Vec3 + float.
     __forceinline Vec3& Row(int i) { return *(Vec3*)&m[i * 4]; }
     __forceinline const Vec3& Row(int i) const { return *(const Vec3*)&m[i * 4]; }
-    // fakematch: 2026-12-23: m[] and the rows by name; `MatrixRow row[4]` changes LoadConfig (0x411600), rows that
-    // include the fourth float change Car::Car and SnowFall.
+    // The numbers by index and the rows by name.
     union {
         float m[16];
         struct {
-            MatrixRow right;
-            float w0;
-            MatrixRow up;
-            float w1;
-            MatrixRow forward;
-            float w2;
-            MatrixRow position;
-            float w3;
+            Vec4 right;
+            Vec4 up;
+            Vec4 forward;
+            Vec4 position;
         };
     };
 };

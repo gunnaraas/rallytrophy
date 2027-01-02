@@ -150,3 +150,7 @@ base and index registers of the three reads of the normal at idx.
 
 3,528 forms with the three Spline calls as one inline function for both passes (parameter orders, references, pointers, indexing): the nearest differs in 78
 instructions, against 3 bytes for the plain `e->normals[idx]`.
+
+## 2027-01-02: MeshSet::Interp 0x4021b0, getters
+1,476 forms with functions that return the key array or one key, for the positions, the normals or a single key: 3 bytes at best, as with plain
+`e->normals[idx]`.

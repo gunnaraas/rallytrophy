@@ -368,3 +368,22 @@ ObstacleSideDeviation 0x4a0420: 4,920 forms, none exact (score 20).
 
 Both lengths divided with Vec3::operator/= and `dotV2 + dotA2` without the double: 8 bytes at best. With ScaleVec kept and only the double gone 2 bytes, the order of
 that sum. About 11,000 forms, none exact. Left to explain: x and z in the length of vel, y and z in the length of pathDir, and that sum.
+
+## 2027-01-02: ScanObstacles 0x49ffa0, one getter in place of two tags
+The velocities of r3 and v4 are read through BodyOf(), `ocb` is declared behind v4 and the block of the obstacle uses it. Exact, in the 1.00 build too. Replaced:
+
+```cpp
+        r3 = (oc->body->position + oc->body->vel) - (ownBody->position + ownBody->vel);
+        CarBody* ocb = oc->body;
+        // fakematch: 2026-12-23: the position is read through oc->body, the velocity through ocb (the same body).
+        v4 = (oc->body->position + ocb->vel) - ownBody->position;
+        float otherSpeed = ForwardSpeed(otherFwd, oc->body);
+                // fakematch: the local `body` beside ocb.
+                CarBody* body = oc->body;
+                obstacles[i].position = body->position;     // also corners, forward and velocity
+```
+
+Cause: an inline function that returns the pointer keeps VC6 from sharing the address of `vel` with that of `position`. Of 2,916 mixes of plain reads, references
+to the member and the pointer getter 320 are exact; all of them read at least one of the two velocities through the pointer getter and no position. Plain reads
+give 238 differing bytes, as do CarBody::GetVelocity() and getters that return a reference to the member; all reads through the pointer getter give 735. The
+getter has one user, so it keeps a tag.

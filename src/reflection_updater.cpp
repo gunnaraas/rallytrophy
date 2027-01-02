@@ -25,10 +25,10 @@ void ChunkList::AddFlagged(MeshModel* model)
 
 // fakematch: 2026-12-25: __forceinline of Dot and SetInverseTranslation: as plain inline Update is 1670 and 1494
 // bytes long instead of 1750.
-static __forceinline float Dot(const MatrixRow& a, const MatrixRow& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+static __forceinline float Dot(const Vec4& a, const Vec4& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
 
 // The translation of the inverse of a rigid transform: minus the position in the frame of m's rows.
-static __forceinline void SetInverseTranslation(MatrixRow& out, const SceneTransform& m)
+static __forceinline void SetInverseTranslation(Vec4& out, const SceneTransform& m)
 {
     out.x = -Dot(m.position, m.right);
     out.y = -Dot(m.position, m.up);

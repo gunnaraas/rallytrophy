@@ -112,30 +112,10 @@ void SkidMarks::Expire()
     linked = 0;
 }
 
-// Sets the alpha byte of vertex k of a mark.
-inline void SkVertA(SkidSegment* s, int k, BYTE a)
-{
-    ((BYTE*)&s->v[k].color)[3] = a;
-}
-
-// Starts a continued mark with the far edge, alpha and v of the previous segment.
-inline void SkLink(SkidSegment* s, SkidSegment* p)
-{
-    s->start.x = p->end.x;
-    int y = *(int*)&p->end.y; // fakematch: int copy, loaded early and stored last (the original sinks the a.y store)
-    s->start.z = p->end.z;
-    BYTE pa = ((BYTE*)&p->v[3].color)[3];
-    float v = p->v[3].v;
-    SkVertA(s, 0, pa);
-    SkVertA(s, 1, pa);
-    s->v[1].v = v;
-    s->v[0].v = v;
-    *(int*)&s->start.y = y;
-}
-
 // Continues the tire mark to pos: stretches the current quad, or appends one when that quad is longer than 0.5 m, the
 // kind changed or no mark is open. pos == 0 closes the current mark. axis is the surface normal, fallback the side
 // direction for a mark shorter than 0.001, alpha runs from 0 to 1, newKind is the 1-based quarter of the texture.
+// A new quad must be filled through `cur`, not through a local pointer, for the match.
 // FUNCTION: RALLYTROPHY 0x4746b0
 // History: analysis/history/skid_marks.md
 void SkidMarks::AddSegment(Vec3* pos, Vec3* axis, Vec3* fallback, float alpha, int newKind)
@@ -163,51 +143,39 @@ void SkidMarks::AddSegment(Vec3* pos, Vec3* axis, Vec3* fallback, float alpha, i
         }
     }
     BYTE a = FloatToInt(alpha * 255.0f);
-    ((BYTE*)&cur->v[2].color)[3] = a;
-    ((BYTE*)&cur->v[3].color)[3] = a;
+    cur->v[2].alpha = a;
+    cur->v[3].alpha = a;
     cur->end = *pos;
-    SkidSegment* s = cur;
     if (isNew) {
         if (active != 0) {
-            SkLink(s, prev);
+            cur->start = prev->end;
+            cur->v[0].alpha = prev->v[3].alpha;
+            cur->v[1].alpha = prev->v[3].alpha;
+            cur->v[0].v = cur->v[1].v = prev->v[3].v;
             linked = 1;
         } else {
-            SkVertA(s, 0, a);
-            // fakematch: int copies load y/z before the alpha store and store them after v[0].v; the x local keeps
-            // newKind - 1 in edx, as in the original.
-            int x = *(int*)&pos->x;
-            *(int*)&s->start.x = x;
-            int y = *(int*)&pos->y;
-            int z = *(int*)&pos->z;
-            SkVertA(s, 1, a);
-            s->v[0].v = 0;
-            *(int*)&s->start.y = y;
-            *(int*)&s->start.z = z;
-            s->v[1].v = 0;
+            cur->start = *pos;
+            cur->v[0].alpha = a;
+            cur->v[1].alpha = a;
+            cur->v[0].v = 0;
+            cur->v[1].v = 0;
             linked = 0;
         }
         float u = (float)(newKind - 1) * 0.25f;
-        s->v[1].u = s->v[2].u = u;
-        s->v[0].u = s->v[3].u = u + 0.25f;
+        cur->v[1].u = cur->v[2].u = u;
+        cur->v[0].u = cur->v[3].u = u + 0.25f;
     }
+    SkidSegment* s = cur;
     Vec3 delta;
     Vec3 side;
     delta = s->end;
     delta -= s->start;
-    // fakematch: 2026-12-29: the squared length in two steps; with delta.Length() the function is 969 bytes, not 972.
-    // That is a question of symbol numbers: Length() is exact when both starts above are copied as whole vectors.
-    float q = delta.x * delta.x + delta.y * delta.y;
-    float len = (float)sqrt(q + delta.z * delta.z);
+    float len = delta.Length();
     lastLength = len;
     if (len < 0.001f) {
         side = *fallback;
     } else {
-        // fakematch: 2026-12-25: inv is a double, cast to float for x only; `delta *= 1.0f / len` gives 332 differing
-        // bytes.
-        double inv = 1.0f / len;
-        delta.x *= (float)inv;
-        delta.y *= inv;
-        delta.z *= inv;
+        delta *= 1.0f / len;
         X87Cross(&side.x, &axis->x, &delta.x);
     }
     side *= width;

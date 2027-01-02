@@ -70,3 +70,7 @@ choice (car leaves ebx); use plain `timerA -= dtMs; timerB -= dtMs;` with the bo
 ## 2027-01-02: CarInput::Update 0x458b30
 
 MaxStrength(car) > feedback: a macro maximum `a > b ? a : b` is the nearest without the accessor, 7 bytes (the pop of the x87 stack comes after the test). 180 forms, none exact.
+
+## CarInput::Update 0x458b30, 2027-01-02 (tags kept)
+
+SetSteering as two stores 22 or 15 bytes; `car->maxStrength` read directly 991 (1389 bytes for 1393).

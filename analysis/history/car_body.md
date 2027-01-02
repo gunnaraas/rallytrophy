@@ -497,3 +497,9 @@ world-to-body function: 4 bytes at best, written out. Unused temporaries (0 to 1
 ## 0x41ef60 `CarBody::Respond`: compared with the 1.00 build
 
 2027-01-02: The 1.00 source is ours with `int surfaceId` in the triangle; same code. One expression for the work is 20 lines off, Vec3::Dot 14.
+
+## 2027-01-02: Respond 0x41ef60 and ResolveContacts 0x41fc60
+- 0x41ef60: 34 spellings of the work, with the products per component, by Scale() or by operator*=: 1,224 forms. Only the sum in two statements is exact;
+  one statement leaves 6 lines at best.
+- 0x41fc60: 2,324 forms of the products, `pen`, `inv`, `j` and the torque. Exact only with Scale(w, c->imp); `w.x *= c->imp.x;` and its like leave 2 lines
+  (4 bytes) at best, in both builds.

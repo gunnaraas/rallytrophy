@@ -7,7 +7,7 @@
 // serve all its users. The empty destructor must stay for the match.
 struct SceneTransform;
 
-// fakematch: 2026-12-28: small members of Vec3, Vec2, MatrixRow, SceneTransform and ColorF (Set and the constructor
+// fakematch: 2026-12-28: small members of Vec3, Vec2, Vec4, SceneTransform and ColorF (Set and the constructor
 // without arguments) are __forceinline (not the assignment operators and Normalize); as plain inline, Car::Car,
 // Stage::Stage, InitEnvironment, LoadConfig, BuildFrontEnd and ReadMesh differ by 412 to 2649 bytes.
 class Vec3 {
@@ -71,6 +71,7 @@ public:
         *this *= k;
     }
     __forceinline float& operator[](int axis) { return (&x)[axis]; } // BoundsNode's min/max are indexed by axis
+    float Spline(float p0, float p1, float p2, float p3); // 0x4a7f30: Catmull-Rom; x, y, z hold t, t^2, t^3
     float x, y, z;
 };
 
