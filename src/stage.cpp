@@ -50,6 +50,7 @@
 #include "stage_base.h"
 #include "debug_log.h"
 #include "config_type.h"
+#include "cpu_gaps.h"
 
 // Place of the loading bar at the fraction t (0..1) of a phase.
 static inline float SpanAt(const LoadSpan& phase, float t) { return t * phase.span + phase.start; }

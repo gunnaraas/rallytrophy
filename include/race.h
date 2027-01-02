@@ -779,15 +779,6 @@ public:
     int warmupTicks;                   // 0x848: ticks since the reset; running is set at 10 with startReady
 };
 
-extern int g_sortedPlayerCount;               // number of entries in g_sortedPlayers [0x565490]
-extern Player* g_sortedPlayers[];  // 0x565494
-void FormatTime(int time, char* text);      // 0x4821d0: "MM:SS:hh"
-void FormatTimeDelta(int time, char* text); // 0x4822b0: "+M:SS:hh", leading zeros dropped
-// State of the race session loop.
-extern int g_raceLoopTime;               // accumulated race-loop time (ms) [0x56b0d0]
-// Rules from game.ini.
-// spread of the computer stage times [0x50150c..0x501514]
-extern float g_cpuGapsNovice, g_cpuGapsIntermediate, g_cpuGapsExpert;
 
 #include "view_object.h"
 

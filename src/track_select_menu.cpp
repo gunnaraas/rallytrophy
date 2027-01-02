@@ -1,6 +1,7 @@
 // TrackSelectMenu, the "Select Track" screen.
 #include <string>
 #include "race.h"
+#include "time_format.h"
 #include "rallytrophy.h"
 #include "input.h"
 #include "text_colors.h"
@@ -625,14 +626,6 @@ public:
     };
 };
 
-// fakematch: 2026-12-28: a helper for three places in Run; written out there, Run's inlining differs.
-// History: analysis/history/track_select_menu.md
-inline void TrackSelectMenu::StartSlide(int direction)
-{
-    slideTick = (int)((float)timeGetTime() - (float)(timeGetTime() - slideTick) / kSlideTime);
-    slideDir = direction;
-}
-
 // Runs the menu; returns the selected row (2 = Continue) or -1 for Back, Escape and quitting.
 // FUNCTION: RALLYTROPHY 0x443790
 // History: analysis/history/track_select_menu.md
@@ -673,7 +666,9 @@ int TrackSelectMenu::Run()
             SetRightPressed(0);
             if (m_items[1]->Contains(*g_mouseInput->GetPosition()) && g_race.gameMode >= MODE_SINGLE_STAGE) {
                 if ((m_selected == 0 || m_selected == 2) && slideDir != 1) {
-                    StartSlide(1);
+                    // Turns the running slide round: the time that was left becomes the time that has passed.
+                    slideTick = (int)((float)timeGetTime() - (float)(timeGetTime() - slideTick) / kSlideTime);
+                    slideDir = 1;
                 }
                 m_selected = 1;
             }
@@ -732,7 +727,8 @@ int TrackSelectMenu::Run()
             int sel = m_selected;
             if (sel == 1 || (vert < 0 && sel == 0) || sel == 2) {
                 if (g_race.gameMode >= MODE_SINGLE_STAGE) {
-                    StartSlide(-1);
+                    slideTick = (int)((float)timeGetTime() - (float)(timeGetTime() - slideTick) / kSlideTime);
+                    slideDir = -1;
                 }
             }
             if (sel != 0) {
@@ -744,7 +740,8 @@ int TrackSelectMenu::Run()
             int sel = m_selected;
             if (sel == 0 || sel == 2 || (vert > 0 && sel == 1) || (vert < 0 && sel == 1)) {
                 if (slideDir != 1) {
-                    StartSlide(1);
+                    slideTick = (int)((float)timeGetTime() - (float)(timeGetTime() - slideTick) / kSlideTime);
+                    slideDir = 1;
                 }
             }
             if (sel != 1) {
@@ -885,7 +882,8 @@ int TrackSelectMenu::Run()
             text->SetColorObj(g_infoTextColor);
             float oldX = text->GetScaleX();
             float oldY = text->GetScaleY();
-            text->SetScale(oldX * 0.85f, oldY * 0.85f);
+            text->SetScaleX(oldX * 0.85f);
+            text->SetScaleY(oldY * 0.85f);
             text->Print(g_renderDevice, kRallyNameX * sx, kRallyNameY * sy, rally[curRally].name.c_str(), 0, 1.0f, 1.0f);
             text->SetScaleX(oldX);
             text->SetScaleY(oldY);
@@ -1032,8 +1030,7 @@ void TrackSelectMenu::DrawDescription()
     float y = kDescriptionY * sy;
     float x = kDescriptionX * sx;
     font->wrapping = 1;
-    font->wrapLineHeight = font->lineHeight * sy;
-    font->wrapWidth = kDescriptionWidth * sx;
+    font->SetWrap(kDescriptionWidth * sx, font->lineHeight * sy);
     const char* s = rally[curRally].description.c_str();
     font->Print(g_renderDevice, x, y, s, 0, 1.0f, 1.0f);
     font->wrapping = 0;

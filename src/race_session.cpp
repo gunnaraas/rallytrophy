@@ -4,6 +4,7 @@
 #include <string>
 #include "car.h"
 #include "race.h"
+#include "race_loop_time.h"
 #include "rallytrophy.h"
 #include "input.h"
 #include "menu_screen.h"

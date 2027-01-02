@@ -454,3 +454,15 @@ parameter do not. Every plain form is 5 bytes short. The ghost block as an inlin
 ## RaceMode::DrawSetup 0x488aa0, 2027-01-02 (tags stay)
 
 130 forms with the alpha in an inline function (by value, eight shapes) or behind an inline setter: none exact, 5 bytes short at best.
+
+## 2027-01-02: DrawSetup 0x488aa0 and DrawSetupExcept 0x488c70, the ghost car's alpha
+
+The reference is gone; both tags stay, now for the flag `visible`, which was found by search. Before, inside `if (S < range * range && S > 100.0f)`:
+
+```cpp
+const float& r = ((float)(int)d.Length() - 10.0f) * 0.02f;
+car->SetBodyAlpha(r);
+```
+
+Now that block only works out `alpha` and sets `visible`; the drawing stands under `if (visible)`. A float whose value crosses the border of a basic block gets a place in
+memory, also when the compiler removes the flag and the second test later. That is the store the reference stood for. With a plain float in one block 49 bytes differ.

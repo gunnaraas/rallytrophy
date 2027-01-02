@@ -268,3 +268,7 @@ resolves to the folded empty function 0x402c90.
 fakematch: the __forceinline PathPoint::operator= (plain ScenePoint::operator= is not inlined at that depth).
 History: analysis/history/stage_animals.md
 ```
+
+## vector<AnimalPath>::insert 0x417ee0, 2027-01-02
+
+The ends of AnimalPath are Point3 (include/vec3.h), which SceneBounds uses too; PathPoint and its tag, and the tag at this function, are gone. The one tag for the forced members is at Point3.

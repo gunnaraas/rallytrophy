@@ -29,6 +29,7 @@
 #include "config_type.h"
 #include "game_options.h"
 #include "game_state.h"
+#include "cpu_gaps.h"
 
 // A music set (0x10 bytes, table at 0x4f7ae8). The tracks play in turn.
 struct MusicSet {

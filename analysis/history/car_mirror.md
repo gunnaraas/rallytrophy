@@ -62,3 +62,6 @@ members, so the tag stays.
 
 RaceSession::RaceLoop 0x493650 copies the density as an integer, so it is a plain assignment there, and a setter or an accessor would serve DrawMirror alone. Whatever class holds the three values,
 that is one user, so the tag stays as it is and the fog stays a Vec3. No new forms were compiled.
+## SetupMirrorCamera 0x464c10, 2027-01-02: nothing replaced
+
+52 forms of the eye: y before z gives 279 differing bytes at best. In the original the earlier copy of center.z is not removed, so the z store stands first.

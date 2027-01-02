@@ -468,3 +468,15 @@ The colors of the caster material are set with ColorF::Set, and the four product
 ## 2027-01-02 (the second names for g_shadowCentre)
 
 One inline accessor for both functions in place of `centre` and `origin`: 7 bytes in 0x470940, 59 in 0x471ab0, forced or not, by reference or by pointer. An inline subtraction: 17 and 733 at best.
+
+## ProjectMeshes 0x471ab0, 2027-01-02: plain `inline` EmitVertex, nothing replaced
+
+Cause of __forceinline: two calls of PlaneDistance (62 nodes each) use up the inline budget, so the third EmitVertex (340 nodes, 316 left) becomes a call. With the
+three distances written out, plain `inline EmitVertex` is expanded three times and 4 bytes differ: the operands of the z product in one distance. That form also has `light` named
+after the test of dn, `const SceneSphere& circle = face.circle;`, d written out, o.SquaredLength() and `int outside`. `origin` is still needed there.
+About 6,100 forms around it (spelling of the products, EmitVertex, names for plane and positions): none exact.
+
+## ParallelShadow::ProjectMeshes 0x471ab0, 2027-01-02 (tags kept)
+
+270 more forms: `o` and `dd` as whole vectors (Vec3, Point3, copies, differences), EmitVertex plain or forced, whole-vector position. Without `origin` 16 bytes at best, EmitVertex only exact when forced.
+DotZYX as plain inline: no node count within 900 of Prepare's gives the original's calls, also not with up to 29 more small sites at the end.

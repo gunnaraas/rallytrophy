@@ -245,3 +245,8 @@ guarded empty destructor 0x4aac00).
 
 6,400 more forms of the four lines without needless parentheses (order, `/ 2`, `0.5f`, casts, both branch orders): none exact, the best differs in 9 instructions.
 Without the parentheses the compiler merges the multiplication by 0.5 of the two branches; the original merges only the subtraction.
+
+## PrintWide 0x4a97f0, 2027-01-02: the cause of the parentheses, the tag stays
+
+Without them the two arms end in the same `fmul 0.5` and the compiler merges the tails. It does not when exactly one of the two y lines has one value copy more.
+The x line now has the same parentheses as the y line; same bytes. About 535 forms without parentheses (helpers, casts, `/ 2.0`, locals, Vec2 operators): none exact.

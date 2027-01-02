@@ -215,3 +215,7 @@ Assigned here as in Car::CollectNearbyGeometry (through SetBox the second copy i
 About 6,000 forms. The radius is also exact without the parentheses as `float q = s.x * s.x; q += s.z * s.z + s.y * s.y; float rad = (float)sqrt(q);`, a split that
 is just as odd. `s.Length()` is 3 bytes short. The original reads all three squares from memory; plain sums keep y and z in shared temporaries.
 For the boxes, `const SceneBounds&` locals leave 6 differing bytes; every form without the two locals is 18 bytes short.
+
+## Step 0x40a850, 2027-01-02: nothing replaced
+
+60 forms of the box test, also with the ColHolder locals of Car::CollideWithCar: 1373 differing bytes or more.

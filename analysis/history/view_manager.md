@@ -396,3 +396,7 @@ the normalization (112 bytes off) could not be right while the rest of the funct
 code as 1.00; the text before was about 35 lines off with the same edits. `local = body->local` instead of the memcpy is wrong in both builds (112 bytes; 2 lines).
 
 The tag on `c` and `e` stays: `Vec3 c = d * 0.5f;` is 11 bytes shorter, `e = hit - p0;` 16 longer.
+
+## UpdatePose 0x456b10, 2027-01-02: nothing replaced
+
+20 forms of the middle point (in the sphere itself, from eye and p0, by component): exact only with `c` in two statements.

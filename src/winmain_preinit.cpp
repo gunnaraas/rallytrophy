@@ -8,8 +8,11 @@
 
 #include "hash_map.h"
 #include "race.h"
+#include "race_loop_time.h"
 #include "car_particles.h"
 #include "car_input.h"           // InputExponents
+#include "cpu_gaps.h"
+#include "application_guid.h"
 
 // The definitions without initializer must stay in this order for the match.
 int g_frameLimiterReady;  // 0x56b0f4

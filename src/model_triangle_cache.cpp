@@ -118,7 +118,8 @@ void ModelObject::UpdateBoundsFromMesh()
 // Slot 3 (SceneNode::UpdateBounds 0x4b2d50 is the plain node's): computes the bounds of the object and its children.
 // treeBounds starts as the own bounds and grows by the box of every child that is baked into world space (flag 4) and
 // has a valid box; the sphere around it has the box's center and half diagonal.
-// The copy of treeBounds without SetSphere and the componentwise last scaling must stay for the match.
+// The sphere must be set without SetSphere for the match.
+// fakematch: 2027-01-02: `half` has a block of its own; without it the function is 581 bytes long.
 // FUNCTION: RALLYTROPHY 0x4a6e50
 // History: analysis/history/model_triangle_cache.md
 void ModelObject::UpdateBounds()  // 0xc
@@ -129,13 +130,19 @@ void ModelObject::UpdateBounds()  // 0xc
         for (SceneNode* node = firstChild; node; node = node->next)
             node->UpdateBounds();
         for (SceneNode* child = firstChild; child; child = child->next) {
-            if ((child->flags & 4) && (child->treeBounds.flags & 2)) {
-                if (child->treeBounds.min.x < treeBounds.min.x) treeBounds.min.x = child->treeBounds.min.x;
-                if (child->treeBounds.min.y < treeBounds.min.y) treeBounds.min.y = child->treeBounds.min.y;
-                if (child->treeBounds.min.z < treeBounds.min.z) treeBounds.min.z = child->treeBounds.min.z;
-                if (child->treeBounds.max.x > treeBounds.max.x) treeBounds.max.x = child->treeBounds.max.x;
-                if (child->treeBounds.max.y > treeBounds.max.y) treeBounds.max.y = child->treeBounds.max.y;
-                if (child->treeBounds.max.z > treeBounds.max.z) treeBounds.max.z = child->treeBounds.max.z;
+            if (child->flags & 4) {
+                if (child->treeBounds.flags & 2) {
+                    if (child->treeBounds.min.x < treeBounds.min.x) treeBounds.min.x = child->treeBounds.min.x;
+                    if (child->treeBounds.min.y < treeBounds.min.y) treeBounds.min.y = child->treeBounds.min.y;
+                    if (child->treeBounds.min.z < treeBounds.min.z) treeBounds.min.z = child->treeBounds.min.z;
+                    if (child->treeBounds.max.x > treeBounds.max.x) treeBounds.max.x = child->treeBounds.max.x;
+                    if (child->treeBounds.max.y > treeBounds.max.y) treeBounds.max.y = child->treeBounds.max.y;
+                    if (child->treeBounds.max.z > treeBounds.max.z) treeBounds.max.z = child->treeBounds.max.z;
+                } else {
+                    DEBUG_LOG("%s: has no ha box", child->name.c_str());
+                }
+            } else {
+                DEBUG_LOG("%s: not static sub mesh", child->name.c_str());
             }
         }
         {
@@ -143,14 +150,10 @@ void ModelObject::UpdateBounds()  // 0xc
             half *= 0.5f;
             treeBounds.radius = half.Length();
             treeBounds.center = treeBounds.max;
-            // fakematch: 2026-12-24: the flags byte is addressed through the bounds, not `this`.
-            SceneBounds& bounds = treeBounds;
-            bounds.flags |= 3;
+            treeBounds.Enable(3);
+            treeBounds.center += treeBounds.min;
+            treeBounds.center *= 0.5f;
         }
-        treeBounds.center += treeBounds.min;
-        treeBounds.center.x *= 0.5f;
-        treeBounds.center.y *= 0.5f;
-        treeBounds.center.z *= 0.5f;
         SetFpuControlWord(savedWord);
     }
 }

@@ -1,5 +1,6 @@
 // TexScroller: moves the two texture layers of a mesh along v.
 #include "race.h"
+#include "race_loop_time.h"
 #include "rallytrophy.h"
 #include "tex_scroller.h"
 #include <math.h>

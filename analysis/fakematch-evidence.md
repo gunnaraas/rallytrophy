@@ -20,6 +20,11 @@ and addresses differ.
 "In both builds" is no proof that the odd line is the original's. The one-use references to a matrix in `Car::ProcessContacts` (two) and `CarRain::Render` had
 that verdict. They imitated the reference parameter of an `operator=` of SceneTransform that our class did not have; with the operator the plain lines are exact.
 
+Some tags changed their text after the test, so their rows describe the older trick. HighScoreMenu::Frame 0x42c8e0 now has a tag for the choice of small
+members, CityLight 0x46eec0 for the place of `above`, UpdateBounds 0x4a6e50 for the block of `half`, DrawSetup 0x488aa0 and DrawSetupExcept 0x488c70 for the
+flag `visible`. The tag of ResolveContacts 0x41fc60 is at the operator in include/vec3_scale.h, and those of PathPoint are at Point3 in include/vec3.h.
+These new forms were not tested against 1.00 for this table.
+
 Car's member offsets differ in 1.00, and offsets affect the order of operands. The rows of `Car::ProcessContacts` and `Car::UpdateWheelContact` were
 measured with the 1.01 offsets; with the 1.00 offsets ([history](history/car_damage.md)) our ProcessContacts is exact there, and UpdateWheelContact is exact
 without its two references and Vec3::Y(). Other rows of Car functions may be too pessimistic for the same reason.

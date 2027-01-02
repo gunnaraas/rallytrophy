@@ -127,3 +127,7 @@ Load 0x4b9a60: 1.00 returns early when the counts differ, with the log.
 // original x87 load order.
                     // Whole-vector operators, exact together with `normal *= inv`.
 ```
+
+## 2027-01-02: MeshModel::Scale 0x4b8ee0
+
+The three products per component, twice, are `v->position *= s;` and `*p *= s;` with the operator of include/vec3_scale.h. Same bytes.

@@ -1,5 +1,6 @@
 // WaterAnimator: animates the water of a stage.
 #include "race.h"
+#include "race_loop_time.h"
 #include "rallytrophy.h"
 #include "tex_scroller.h"
 #include "water_animator.h"
