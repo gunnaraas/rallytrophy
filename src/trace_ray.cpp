@@ -55,8 +55,6 @@ static SegmentInfo g_segment;  // 0x581de8
 #include "trace_node_sweep.h"
 #include "triangle_math.h"
 
-extern const float g_floatZero;  // 0x4e134c
-
 // Returns how much of the segment from -> to the scene covers (0 free, 1.0 blocked). Goes through every node of type 1
 // with a bounding sphere (depth-first over firstChild/next); TraceNodeSweep adds the coverage of each triangle hit to
 // g_traceCoverage. It tests only nodes with a triangle cache that are baked (flag 4) or have flag 8.
@@ -100,7 +98,6 @@ float TraceRay(DrawContext* world, const Vec3* from, const Vec3* to)
     return g_traceCoverage;
 }
 
-extern const float g_floatZero;  // 0x4e134c
 // Tests g_segment against the triangles of one model. g_traceMode 0 returns the nearest hit as a fraction of the
 // segment; 1 does the same without the transparent texels; 2 (the only one used) adds the coverage of every hit to
 // g_traceCoverage. Returns 0 once that reaches 1. Returns 1.0 without a hit, and in mode 2 also with hits.
@@ -128,11 +125,12 @@ float __cdecl TraceNodeSweep(ModelObject* n)
             seg = &loc;
         }
         float d;
+        // fakematch: 2027-01-01: `start` is used once, for t; with seg->start there 12 bytes differ, with `start` at every
+        // use 8.
         const Vec3& start = seg->start;
-        // `d` must be computed in two statements for the match.
-        d = DotZYX(n->ownBounds.center, seg->dir); d = d - seg->dist;
+        d = DotZYX(n->ownBounds.center, seg->dir) - seg->dist;
         if (-n->ownBounds.radius <= d && d <= seg->len + n->ownBounds.radius) {
-            Vec3 q = start;
+            Vec3 q = seg->start;
             q += d * seg->dir;
             Vec3 df(q);
             df -= n->ownBounds.center;
@@ -152,12 +150,10 @@ float __cdecl TraceNodeSweep(ModelObject* n)
                             continue;
                         float r = rec->circle.radius;
                         const Vec3& center = rec->circle.center;
-                        // fakematch: 2026-12-28: dir is the first argument (center first: 4 bytes differ), and two
-                        // statements (one expression: 26 differ).
-                        d = DotZYX(seg->dir, center); d = d - seg->dist;
+                        d = DotZYX(center, seg->dir) - seg->dist;
                         if (!(-r <= d && d <= r + seg->len))
                             continue;
-                        Vec3 w = start;
+                        Vec3 w = seg->start;
                         w += d * seg->dir;
                         Vec3 ef(w);
                         ef -= center;
@@ -169,13 +165,12 @@ float __cdecl TraceNodeSweep(ModelObject* n)
                                 t2 * t <= 0.0f)))
                             continue;
                         float den = DotZYX(seg->diff, rec->normal);
-                        // fakematch: 2026-12-28: the cast to double; without it 27 bytes differ.
-                        if (!((double)0.0001f <= (float)fabs(den)))
+                        if (!(fabs(den) >= 0.0001f))
                             continue;
                         float f = -(t / den);
                         if (!(f >= 0.0f && f <= 1.0f))
                             continue;
-                        Vec3 hit = start;
+                        Vec3 hit = seg->start;
                         hit += f * seg->diff;
                         if (!PointInTriangle(&hit, &rec->normal, &verts[tri[0]].position, &verts[tri[1]].position, &verts[tri[2]].position))
                             continue;
@@ -189,11 +184,11 @@ float __cdecl TraceNodeSweep(ModelObject* n)
                                 best = f;
                             break;
                         case 2:
-                            g_traceCoverage = SampleAlphaBilinear(model, tri, verts, &hit) + g_traceCoverage;
+                            g_traceCoverage += SampleAlphaBilinear(model, tri, verts, &hit);
                             break;
                         }
                         if (g_traceCoverage >= 1.0f)
-                            return g_floatZero;
+                            return 0.0f;
                     }
                 }
                 return best;
@@ -288,6 +283,3 @@ float SampleAlphaBilinear(Sprite* t, const unsigned short* tri, SceneVertex* ver
 }
 
 #include <string>
-
-// The constant must stay named and defined after its use for the match; the original has the 0.0f literal here.
-extern const float g_floatZero = 0.0f;  // 0x4e134c

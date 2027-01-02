@@ -842,3 +842,29 @@ About 150 forms, none exact, so the tags stay:
 
 - UpdatePredictedTarget 0x49e3d0, `lineOffset` as a float: 60 forms, 7 differing bytes at best.
 - UpdatePathTarget 0x49c130, the perpendiculars and the half width of the track: 106 differing bytes at best.
+
+## 2027-01-01: UpdatePathTarget 0x49c130, UpdatePredictedTarget 0x49e3d0
+
+0x49c130: all three perpendiculars set y first, so they agree; the tag stays, because the order is still needed in the first (x, y, z in that one: 32 bytes differ; the order of the other two
+makes no difference). The locals d1 and d2 are gone: the two edge distances are read from the members. The position on the segment is one quotient in all arms.
+In 0x49e3d0 it is too. Still needed are the parentheses around `t * len0` and around the products of the half width. The replaced lines:
+
+```
+        // fakematch: 2026-12-28: parentheses around the product in all three arms; without them 27 lines differ. In the
+        // other arms the sum stands before `/= total`; as one quotient, 11 lines differ.
+        segmentPos = (t * len0) / total;
+        segmentPos = (t * len1) + len0;
+        segmentPos /= total;
+    // fakematch: 2026-12-28: y before x and z; the order x, y, z of the other two perpendiculars gives 32 differing
+    // bytes.
+    n.y = 0;
+    n.x = -pathDirection.z;
+    n.z = pathDirection.x;
+    float d1 = n.Length();
+    leftEdgeDist = d1;
+    float d2 = n.Length();
+    rightEdgeDist = d2;
+```
+
+Generated forms without an exact one: 0x49c130 7,560, 0x49d970 4,040, 0x49e3d0 3,800. `lineOffset` as a float, with the two scopes of `spline` and `t2`: 576 forms,
+exact only with the double and both at function scope.

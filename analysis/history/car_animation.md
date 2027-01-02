@@ -294,3 +294,20 @@ operations are calls), and there is no local for the new part or set: the operan
 the numbers of the function's own symbols modulo 2048.
 History: analysis/history/car_animation.md
 ```
+
+## 2027-01-01: fakematch tags looked at again
+
+0x452eb0: 5800 searched forms, none exact. With `driverLoc` as RawVec3 the bytes need two different wordings for the bonnet and the boot lid. 0x453940: the function is
+exact without H_Vec and H_AddPos when `driverLoc` and `coDriverLoc` can be added with Vec3::operator+=; then 0x452eb0 is exact with the same wording in both
+blocks. As `Vec3` members of Car they change the constructor Car::Car 0x45e480 (116 bytes too long) and 0x461a40 (33 bytes). Written out or with any inline
+helper on RawVec3 that was tried at least 32 bytes differ.
+
+## 2027-01-01: plain vectors in UpdateDynamics 0x452eb0 and UpdateVisuals 0x453940
+
+RawVec3 (include/raw_vec3.h, three floats without a constructor) converts to `const Vec3&`. With that both functions are exact in plain
+form: `p += driverLoc;` in place of component sums, `Vec3 d(smoothDriverAcceleration);` in place of H_Vec (a copy by dwords), no H_AddPos, no
+`goto scaled`, Dot() for the three rows, and the same text for the hood and the trunk lid. Two tags are gone.
+
+The conversion is ours. For it speaks that Car::Car, which was not its purpose, then matches with `so->position = driveLightPos;` and
+`m->surfaceId` and needs two setters less; each had been chosen to supply the one inline call that the conversion is. Vec3 members instead of
+RawVec3 are ruled out: ~Car would begin with unwind state 0x62 instead of 0x4d.

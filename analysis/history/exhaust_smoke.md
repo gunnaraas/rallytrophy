@@ -129,3 +129,15 @@ is emitted as fld pos.x / fmul m[2] or the reverse.
 
 Matches with `2.0f * r3` in the spin (`fadd st,st`; `r3 + r3` leaves pop edi one slot late), velocity copied
 with the position stored after `lifetime`, drag kept on the x87 stack (`drag * v->x`), size as `r1 * 0.05f + 0.05f`.
+
+## 2027-01-01: fakematch tag removed
+
+`ExhaustSmoke::Render` 0x478220: the pointer `pp` is gone; the depth is one sum of `p->position`. The operand order of these sums follows from the order in which the locals are declared. `Particle* p = particles;` stands in front of the vertex array,
+and the loop is `for (; p; p = p->next)`. ViewDepth() gives 2 or 6 differing bytes
+there. The old lines:
+
+```cpp
+    for (Particle* p = particles; p; p = p->next) {
+        Vec3* pp = &p->position;
+        float depth = pp->y * m[6] + p->position.z * m[10] + p->position.x * m[2] + m[14];
+```

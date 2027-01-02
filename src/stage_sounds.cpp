@@ -259,8 +259,7 @@ void Stage::AddSplit(PlaceObj* o)
     const char* t = o->name.c_str();
     int n = t[6] * 10 + t[7] - 0x210;
     Vec3 ext;
-    ext.z = 0.0f;
-    ext.y = 0.0f;
+    ext.Clear();
     // fakematch: 2026-12-28: this line sits between two stores of ext; in front of `ext` it gives 15 differing bytes.
     SplitGate* rec = &splits[n];
     ext.x = o->boundsMin.x;

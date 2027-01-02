@@ -8,7 +8,6 @@
 #include <math.h>
 #include <stdlib.h>
 #include "x87_xform.h"
-#include "float_bits.h"
 
 // Set by Spawn and read by the spawn cores.
 // The order of these definitions without initializer must stay for the match.
@@ -68,17 +67,11 @@ void TyreSmoke::Update(float dt)
     }
     while (p != 0) {
         Particle* next = p->next;
-        if (FloatBelow(p->age, p->lifetime)) {
-            // fakematch: 2026-12-28: the pointer; with p->velocity and `*= d`, as in WheelSpray::Update, 4 bytes
-            // differ.
-            Vec3* vel = &p->velocity;
-            p->position += *vel * dt;
+        if (*(int*)&p->age < *(int*)&p->lifetime) {
+            p->position += p->velocity * dt;
             ownBounds.Extend(p->position);
             int row = (p->frame >> 4) - 0x11;
-            float d = damp[row];
-            vel->x = d * vel->x;
-            vel->y = d * vel->y;
-            vel->z = d * vel->z;
+            p->velocity *= damp[row];
             p->rotation = dt * p->spin + p->rotation;
             p->size = dt * p->gravity + p->size;
             float ratio = p->age / p->lifetime;
@@ -123,13 +116,13 @@ float TyreSmoke::Spawn(int type, float backTime, float age, Wheel* wheel, CarBod
 }
 
 // Draws every visible live particle as a rotated camera-facing quad.
-// The separate size locals for the sine products must stay for the match.
 // FUNCTION: RALLYTROPHY 0x479530
 void TyreSmoke::Render(RenderDevice* device, Camera* camera)
 {
     if (particles == 0 || texture == 0) {
         return;
     }
+    Particle* p = particles;
     SceneVertex v[4];
     Vec3* right = &camera->Right();
     v[0].normal.x = 0;
@@ -152,13 +145,11 @@ void TyreSmoke::Render(RenderDevice* device, Camera* camera)
     const float* m = device->GetViewMatrix();
     int nearZ = *(int*)&camera->nearPlane;
     int farZ = *(int*)&camera->farPlane;
-    for (Particle* p = particles; p; p = p->next) {
+    for (; p; p = p->next) {
         if (((BYTE*)&p->color)[3] == 0) {
             continue;
         }
-        // fakematch: 2026-12-28: the reference is for the bytes; the depth from p->position gives 8 differing bytes.
-        const Vec3& pos = p->position;
-        float depth = pos.x * m[2] + pos.y * m[6] + pos.z * m[10] + m[14];
+        float depth = p->position.x * m[2] + p->position.y * m[6] + p->position.z * m[10] + m[14];
         if (*(int*)&depth > nearZ && *(int*)&depth < farZ) {
             Vec3 a, b;
             int idx = FloatToInt(p->rotation) & 0x3ff;
@@ -171,13 +162,13 @@ void TyreSmoke::Render(RenderDevice* device, Camera* camera)
             c += b;
             d = a;
             d -= b;
-            v[0].position = pos;
+            v[0].position = p->position;
             v[0].position -= d;
-            v[1].position = pos;
+            v[1].position = p->position;
             v[1].position += c;
-            v[2].position = pos;
+            v[2].position = p->position;
             v[2].position += d;
-            v[3].position = pos;
+            v[3].position = p->position;
             v[3].position -= c;
             v[0].color = p->color;
             v[1].color = p->color;

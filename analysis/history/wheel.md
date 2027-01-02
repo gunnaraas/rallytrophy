@@ -201,3 +201,8 @@ local.
 The in-branch drivetrain term adds to the inertia I, not to wheelTorque.
 History: analysis/history/wheel.md
 ```
+
+## 2027-01-01 (tools/search.py, nothing replaced)
+
+UpdateForces 0x46c790: 3,440 generated forms with both tags plain, 10,440 and two grids (446, 480) with Combine() alone plain; none exact. Written out per
+component 25 bytes differ, with `tireForce.Set(...)` before it 16; then only the operand order is wrong (the force loads before the component of lat or lon).

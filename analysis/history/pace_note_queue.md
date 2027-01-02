@@ -12,3 +12,7 @@ the used[] cursor through eax and only k <= 3 keeps the original's register use 
 
 The original divides (the constant has its own place in .rdata, 0x4e13b0: VC6 names an unrounded reciprocal differently).
                     float scaled = (float)age / 500.0f; // original: (age * 0.002) * 255, VC6 regroups the one-liner
+
+## 2027-01-01 (tools/search.py, nothing replaced)
+
+0x40b600: 5,480 generated forms, none exact (2 bytes at best, with `k <= 3` as the loop test).

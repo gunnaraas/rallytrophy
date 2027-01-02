@@ -51,6 +51,10 @@ They expect locally supplied game files and toolchain components; see
   one function and report which variants match, by positional bytes and by
   aligned instructions (`insns differ`). `RT_TRY_DIR` moves its
   scratch directory so parallel runs do not collide.
+- [`search.py`](search.py): searches ordinary spellings of one function for an exact one, starting from a plain form. It compiles 40
+  forms in one run of cl, 10 to 40 forms a second per job, rewrites operand and statement order, declarations, loops and constants,
+  and takes further spellings from a file (`-a`); these decide success more often than the number of forms. Exact forms are reduced
+  to the edits they need. It never writes redundant parentheses, casts, `volatile` or new locals.
 - [`permute.py`](permute.py): random hill-climbing permuter over
   `try_variants.py` (statement swaps, commuted operands, if/else flips,
   inlined temporaries, counted-loop rewrites, int-typed copies, split declarations,

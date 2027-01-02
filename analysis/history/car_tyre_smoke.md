@@ -150,3 +150,21 @@ History: analysis/history/car_tyre_smoke.md
 In the five cores the pool lines and `p->age = age` are plain statements: the random number is a local of its own, which takes no
 turn of the eax / ecx / edx rotor; read inside the condition it takes one, and every scratch register behind the pool is one off.
 ```
+
+## 2027-01-01: two fakematch tags removed
+
+`TyreSmoke::Update` 0x479250: plain member expressions in place of the pointer `vel` and the local `d`. The old lines:
+
+```cpp
+            Vec3* vel = &p->velocity;
+            p->position += *vel * dt;
+            float d = damp[row];
+            vel->x = d * vel->x;
+            vel->y = d * vel->y;
+            vel->z = d * vel->z;
+```
+
+`TyreSmoke::Render` 0x479530: the reference `const Vec3& pos = p->position;` is gone; the depth is one sum of `p->position`. The operand order of these sums follows from the order in which the locals are declared. `Particle* p = particles;` stands in front of the vertex array,
+and the loop is `for (; p; p = p->next)`.
+With `for (Particle* p = particles; ...)` the same sum gives 8 differing bytes. CarParticles::Render, CarSparks::Render and ExhaustSmoke::Render have
+the same form.

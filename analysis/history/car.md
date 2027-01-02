@@ -414,3 +414,33 @@ The comment that stood above the constructor before:
 ```
 // The five emitter textures go through Effect::SetTexture; a store through the derived member is scheduled differently.
 ```
+
+## Car::Car 0x45e480, 2027-01-01: CarWindow and LightRec without setters
+
+Both had `void SetMaterial(Sprite* sprite) { target = &sprite->texture; intact = sprite->texture; }` for the constructor only. Now the eight places store
+`target` and `intact` themselves. Changed with it, because the function is exact only with all of these together:
+
+- `so->position = (const Vec3&)driveLightPos;` (was three component stores);
+- `interiorHi` and `parallelShadow` are used directly (were the locals `o` and `ro`);
+- `part` is declared in each of its two loops (was shared);
+- `it->Data()->surfaceId` (was `m->surfaceId`), tagged.
+
+Method: the inline decisions of the constructor were replayed for about 10 million combinations of 20 plain spellings (setters as stores, `Clear()` for the
+chained zero stores, whole assignment of the light position, `it->Data()` for `m`). About 1,950 combinations keep every decision of the original. Of these,
+and with up to six neutral changes of locals, about 1,800 were compiled; three are exact (also: LightRec alone with the whole assignment; LightRec alone with two more
+`it->Data()`).
+
+- `it->Data()->texture` as an argument costs the site that the setter had, so these two setters can go; a plain store in place of any other setter
+  loses a site, and the first `+=` of the path then gets another share.
+- Left over in most combinations that keep the decisions: 3 bytes (`path += "dirt.tga"`) and 47 bytes (the operands of the window flags).
+  Both depend on the numbers of the function's symbols and temporaries only.
+- SoundSlot members in car.h (`slotSound0`, `slotSurface0` and so on as one member each) keep every decision together with `Clear()` for the four
+  zeroed vectors and without the two setters: 3 bytes off. ~Car and car_sounds.cpp are exact with them. This is the best start for the next try.
+- RawVec3 members as Vec3 are ruled out: ~Car then starts with unwind state 0x62 instead of 0x4d, 21 states too many.
+- SpringFollower::Set as five stores: 156 bytes differ with every inline decision right (order of the stores).
+
+~Car 0x461a40: none of 14 loops in ~List, nor 60 forms of List::RemoveHead, gives the loops of ~Car (at best 343 bytes differ). `while (Head()) RemoveHead();` is
+exact in the texture cache, the model cache and the plugin loader, but not in ~SoundSystem.
+
+Car::Car again, the same day, with the conversion from RawVec3 to `const Vec3&` (history/car_animation.md): `so->position = driveLightPos;` and
+`m->surfaceId` are exact, so the second `it->Data()` and its tag were not needed.

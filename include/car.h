@@ -79,8 +79,6 @@ extern int g_carsCreated;                  // number of cars created so far; 1 <
 
 // One of the four windows of a car (Car+0x1bcf0, 0x10 bytes).
 struct CarWindow {
-    // fakematch: 2026-12-25: a setter for Car::Car; with plain stores its length differs.
-    void SetMaterial(Sprite* sprite) { target = &sprite->texture; intact = sprite->texture; }
     CarWindow()
     {
         target = 0;
@@ -112,8 +110,6 @@ struct LightRec {
         damaged = 0;
     }
     ~LightRec() {}
-    // fakematch: 2026-12-25: a setter for Car::Car; with plain stores its length differs.
-    void SetMaterial(Sprite* sprite) { target = &sprite->texture; intact = sprite->texture; }
     CarLight* light;                   // 0x00: the glow sprite (deleted by ~Car)
     BYTE broken;                       // 0x04: set when the light is broken
     float* damage;                     // 0x08: the damage value of the body mesh nearest the light

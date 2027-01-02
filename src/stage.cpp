@@ -1258,11 +1258,12 @@ enum StageSurface {
 // intermediate level.
 // FUNCTION: RALLYTROPHY 0x411600
 // History: analysis/history/unk_411170.md
-// fakematch: 2026-12-25: braced case and if blocks and a loop variable per loop supply inline nodes; the function
-// has 7437 with plain `v.x * gap * 1000.0f` products and needs 7455 to 7582.
+// fakematch: 2027-01-01: `* 1.0f / 255.0f` in the two Set4 calls supplies inline nodes; with `* (1.0f / 255.0f)` the
+// function is 8540 bytes instead of 8628. `buf` is declared here; where it is used, 6 bytes differ.
 void Stage::LoadConfig(const char* path)
 {
     Vec3 fog;
+    char buf[8];
     Config cfg;
     cfg.Define(g_stageIniKeys, STAGE_INI_KEY_COUNT);
     cfg.Load(path, true, false, 0);
@@ -1286,13 +1287,13 @@ void Stage::LoadConfig(const char* path)
     scene.fogColor.b = (char)FloatToInt(fog.z);
     scene.driveLightIntensity = cfg.GetFloat("DriveLightIntensity");
     scene.skidMarkColor = cfg.GetVector3("SkidMarkColor");
-    scene.skidMarkColor *= 0.003921569f;
+    scene.skidMarkColor *= 1.0f / 255.0f;
     scene.ambientColor = cfg.GetVector3("AmbientColor");
-    scene.ambientColor *= 0.003921569f;
+    scene.ambientColor *= 1.0f / 255.0f;
     scene.meshTint = cfg.GetVector3("SunColorStatic");
     scene.lightColor = cfg.GetVector3("SunColorDynamic");
-    scene.meshTint *= 0.003921569f;
-    scene.lightColor *= 0.003921569f;
+    scene.meshTint *= 1.0f / 255.0f;
+    scene.lightColor *= 1.0f / 255.0f;
     const Vec2& shadowRange = cfg.GetVector2("ShadowRange");
     scene.shadowRange.x = shadowRange.x;
     scene.shadowRange.y = shadowRange.y;
@@ -1301,9 +1302,11 @@ void Stage::LoadConfig(const char* path)
     scene.shadowScale.y = shadowScale.y;
     ConfigVector4 col;
     col = cfg.GetVector4("ParticleColor");
-    Set4(scene.particleColor.v, col.values[0] * 0.003921569f, col.values[1] * 0.003921569f, col.values[2] * 0.003921569f, col.values[3] * 0.003921569f);
+    Set4(scene.particleColor.v, col.values[0] * 1.0f / 255.0f, col.values[1] * 1.0f / 255.0f,
+         col.values[2] * 1.0f / 255.0f, col.values[3] * 1.0f / 255.0f);
     col = cfg.GetVector4("InteriorWindowColor");
-    Set4(scene.interiorWindowColor.v, col.values[0] * 0.003921569f, col.values[1] * 0.003921569f, col.values[2] * 0.003921569f, col.values[3] * 0.003921569f);
+    Set4(scene.interiorWindowColor.v, col.values[0] * 1.0f / 255.0f, col.values[1] * 1.0f / 255.0f,
+         col.values[2] * 1.0f / 255.0f, col.values[3] * 1.0f / 255.0f);
     scene.lensFlare = cfg.GetInt("LensFlare");
     scene.lensFlareSettings = cfg.GetString("LensFlareSettings");
     scene.flareAlphaScale = cfg.GetFloat("FlareAlphaScale");
@@ -1551,7 +1554,6 @@ void Stage::LoadConfig(const char* path)
     surfaceSounds[SURFACE_T8] = cfg.GetString("T8Sound");
     surfaceSounds[SURFACE_T9] = cfg.GetString("T9Sound");
     cfg.Close();
-    char buf[8];
     itoa(stageNumber, buf, 10);
     std::string timesPath(name);
     timesPath += "data/stagetimes";
@@ -1576,21 +1578,18 @@ void Stage::LoadConfig(const char* path)
             // split 0 ten times in the linked program, and match.py and reloccheck.py don't see it.
             v = cfg.GetVector3(g_cpuFtcSplitKey);
             switch (level) {
-            case DIFFICULTY_NOVICE: {
+            case DIFFICULTY_NOVICE:
                 aiBaseTimes[i] = FloatToInt(v.x * 1000.0f);
                 aiTimeSpread[i] = FloatToInt(v.x * g_cpuGapsNovice * 1000.0f);
                 break;
-            }
-            case DIFFICULTY_EXPERT: {
+            case DIFFICULTY_EXPERT:
                 aiBaseTimes[i] = FloatToInt(v.z * 1000.0f);
                 aiTimeSpread[i] = FloatToInt(v.z * g_cpuGapsExpert * 1000.0f);
                 break;
-            }
-            default: {
+            default:
                 aiBaseTimes[i] = FloatToInt(v.y * 1000.0f);
                 aiTimeSpread[i] = FloatToInt(v.y * g_cpuGapsIntermediate * 1000.0f);
                 break;
-            }
             }
         }
     } else {
@@ -1604,21 +1603,18 @@ void Stage::LoadConfig(const char* path)
             g_cpuSplitKey[SPLIT_KEY_DIGIT] = (char)(i + '0');
             v = cfg.GetVector3(g_cpuSplitKey);
             switch (level) {
-            case DIFFICULTY_NOVICE: {
+            case DIFFICULTY_NOVICE:
                 aiBaseTimes[i] = FloatToInt(v.x * 1000.0f);
                 aiTimeSpread[i] = FloatToInt(v.x * g_cpuGapsNovice * 1000.0f);
                 break;
-            }
-            case DIFFICULTY_EXPERT: {
+            case DIFFICULTY_EXPERT:
                 aiBaseTimes[i] = FloatToInt(v.z * 1000.0f);
                 aiTimeSpread[i] = FloatToInt(v.z * g_cpuGapsExpert * 1000.0f);
                 break;
-            }
-            default: {
+            default:
                 aiBaseTimes[i] = FloatToInt(v.y * 1000.0f);
                 aiTimeSpread[i] = FloatToInt(v.y * g_cpuGapsIntermediate * 1000.0f);
                 break;
-            }
             }
         }
     }

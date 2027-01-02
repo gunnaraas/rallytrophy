@@ -10,7 +10,6 @@
 #include "float_to_int.h"
 
 #include "effect_tables.h"           // EffectTables
-#include "float_bits.h"
 
 static const float kSpriteCell = 0.0625f;             // 0x4e20ec: 1 / 16 of the texture (the literal is at 0x4e1660)
 static const float kDamp = 0.1f;                      // 0x4e20f0
@@ -59,7 +58,7 @@ void ExhaustSmoke::Update(float dt)
     particles = 0;
     while (p != 0) {
         Particle* next = p->next;
-        if (FloatBelow(p->age, p->lifetime)) {
+        if (*(int*)&p->age < *(int*)&p->lifetime) {
             p->position += p->velocity * dt;
             p->velocity *= damp;
             p->rotation += p->spin * dt;
@@ -91,6 +90,7 @@ void ExhaustSmoke::Render(RenderDevice* device, Camera* camera)
     if (texture == 0 || particles == 0) {
         return;
     }
+    Particle* p = particles;
     SceneVertex v[4];
     Vec3* right = &camera->Right();
     v[0].normal.Set(0, 0, 0);
@@ -105,11 +105,8 @@ void ExhaustSmoke::Render(RenderDevice* device, Camera* camera)
     const float* m = device->GetViewMatrix();
     int nearZ = *(int*)&camera->nearPlane;
     int farZ = *(int*)&camera->farPlane;
-    for (Particle* p = particles; p; p = p->next) {
-        // fakematch: 2026-12-25: read once; p->position.y gives 8 differing bytes, ViewDepth() or one reference to
-        // p->position for the whole loop 6.
-        Vec3* pp = &p->position;
-        float depth = pp->y * m[6] + p->position.z * m[10] + p->position.x * m[2] + m[14];
+    for (; p; p = p->next) {
+        float depth = p->position.x * m[2] + p->position.y * m[6] + p->position.z * m[10] + m[14];
         if (*(int*)&depth > nearZ && *(int*)&depth < farZ) {
             Vec3 a, b;
             int idx = FloatToInt(p->rotation) & 0x3ff;

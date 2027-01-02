@@ -31,3 +31,12 @@ inline float PassFloat(float v)
 ## 2026-12-28 (audit of the replaced tags)
 
 0x464c10, 0x464ef0: eye.z before eye.y tagged (y first: 642 bytes instead of 645, 1227 instead of 1230). The remark on a matrix alias described code that is gone.
+
+## 2027-01-01: fakematch tags looked at again
+
+`eye.y` reads `ownBounds.min.y` in place of `world.m[17]` (the same address, past the matrix); both functions stay exact.
+
+0x464c10: 920 forms searched from the text with y first gave 5 exact ones; in all of them z is set before y. The order of the operands in the sum is free.
+A constructor call or Vec3::Set with the three values gives 253 differing bytes or more.
+
+0x464ef0: 8240 searched forms without the fog local and with y first, none exact. `ctx->fog.Set(x, y, z)` is 1 byte too long (326 differ).

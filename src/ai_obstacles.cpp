@@ -480,29 +480,26 @@ float AIDriver::ObstacleSideDeviation(Obstacle* ob, Vec3* dir, int side)
 }
 
 // Computes the eight corners of the obstacle's car in world space.
-// The form of the two loops matters for the match.
+// The second loop must reuse `i`: with a counter of its own 4 bytes differ.
 // FUNCTION: RALLYTROPHY 0x4a1390
 // History: analysis/history/ai_obstacles.md
 void AIDriver::BuildObstacleCorners(Obstacle* ob, CarBody* src)
 {
+    int i, j, k;
     // The corners of the body's local bounding box.
     int n = 0;
-    for (int ix = 0; ix < 2; ix++)
-        for (int iy = 0; iy < 2; iy++)
-            for (int iz = 0; iz < 2; iz++) {
-                if (!ix) ob->corners[n].x = src->ownBounds.min.x; else ob->corners[n].x = src->ownBounds.max.x;
-                if (!iy) ob->corners[n].y = src->ownBounds.min.y; else ob->corners[n].y = src->ownBounds.max.y;
-                if (!iz) ob->corners[n].z = src->ownBounds.min.z; else ob->corners[n].z = src->ownBounds.max.z;
+    for (i = 0; i < 2; i++)
+        for (j = 0; j < 2; j++)
+            for (k = 0; k < 2; k++) {
+                if (!i) ob->corners[n].x = src->ownBounds.min.x; else ob->corners[n].x = src->ownBounds.max.x;
+                if (!j) ob->corners[n].y = src->ownBounds.min.y; else ob->corners[n].y = src->ownBounds.max.y;
+                if (!k) ob->corners[n].z = src->ownBounds.min.z; else ob->corners[n].z = src->ownBounds.max.z;
                 n++;
             }
     // Into world space: rotate by the body matrix, then add the position.
-    for (int i = 0; i < 8; i++) {
-        Vec3* p = &ob->corners[i];
-        X87XformInPlace(&p->x, src->local.m);
-        // fakematch: 2026-12-25: the pointer is read once; `*p += src->position` gives 4 differing bytes.
-        // History: analysis/history/ai_obstacles.md
-        Vec3* pos = &src->position;
-        *p += *pos;
+    for (i = 0; i < 8; i++) {
+        X87XformInPlace(&ob->corners[i].x, src->local.m);
+        ob->corners[i] += src->position;
     }
 }
 

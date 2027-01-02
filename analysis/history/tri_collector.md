@@ -196,3 +196,7 @@ as `dv.Dot(t->n)`). Contact with `s.Clear()` and `s *= 1.0f / s.Length()`: still
 // A `for (; t; t = t->next)` loop with `continue` exits keeps EH state 1 in dl; e1/e2 use the copy-ctor form.
 // SceneSphere P is set up after the zero stores and before `t = head; n = 0;`.
 ```
+
+## 2027-01-01 (tools/search.py, nothing replaced)
+
+0x419770: 5,320 generated forms, none exact (9 bytes at best).

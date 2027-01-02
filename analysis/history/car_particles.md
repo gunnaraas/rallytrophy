@@ -114,3 +114,25 @@ Spawn core E (splashes): like core D without the y damping and the second force 
 The x/y jitter goes through a Vec3 jit local as in cores A and C: that keeps the x jitter spilled across the
 second rand() and gives the original's x operand order.
 ```
+
+## 2027-01-01: plainer spelling
+
+`CarParticles::Render` 0x47c8a0: the depth is one sum; `c`, `d` and `v[3].position` are set as whole vectors. The operand order of these sums follows from the order in which the locals are declared. `Particle* p = particles;` stands in front of the vertex array,
+and the loop is `for (; p; p = p->next)`. The old lines:
+
+```cpp
+    for (Particle* p = particles; p; p = p->next) {
+        float depth = p->position.y * m[6] + p->position.z * m[10]; depth += p->position.x * m[2]; depth += m[14];
+            c.x = a.x + b.x;
+            c.y = a.y + b.y;
+            c.z = a.z + b.z;
+            d.x = a.x - b.x;
+            d.y = a.y - b.y;
+            d.z = a.z - b.z;
+            v[3].position.x = p->position.x;
+            v[3].position.y = p->position.y;
+            v[3].position.z = p->position.z;
+```
+
+`CarParticles::SpawnCoreA` 0x47cd60: the tag stays. 5040 forms were searched from the plain text without an exact one (best: 2 steps away). All five cores
+are exact when they all read the row through `&BODY_RIGHT.x`, but only this one needs it; `right.x` gives 4 differing bytes.

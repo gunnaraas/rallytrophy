@@ -696,3 +696,13 @@ The comment that stood above the constructor before:
 // Vec3::operator- (twin of operator+ at 0x419f00): the dead zero store is VC6's return-value flag for an
 // object with a dtor.
 ```
+
+### Stage::Build 0x40fcc0 and Stage::InitEnvironment 0x4137c0 (2027-01-01, both tags stay)
+
+```text
+Build without `total` and `first`: with `d -= p;` for the subtraction by component the inline choices are all right (748 nodes). What is left is one
+folded load in the loop over the reset points (1714 of 1716 bytes). A second index for the last two loops gives 1716 bytes with 6 differing: the
+stack slots of the first index and of `made` are swapped. About 1,800 forms, none exact.
+InitEnvironment without `cache`: 57 differing bytes, all in the setup of cityGlowSprite and cityFlareSprite at the end, where the constants -1, 0xb
+and 1 stand in other registers. With cityGlowSprite.surfaceId set before materialSources 6 bytes are left (0xb and 1 swapped). About 900 forms, none exact.
+```

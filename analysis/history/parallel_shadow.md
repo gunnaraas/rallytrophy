@@ -418,3 +418,11 @@ ParallelShadow::RasteriseObject 0x4721b0 (edges)
 
 The two edges have equal reference counts, and VC6 breaks that frame-slot tie by the names (as Sky::Update's sun / wide / high):
 edge1 / edge2 (and edgeA / edgeB) give the original's e1 -0x58 / e2 -0x64.
+
+## 2027-01-01: fakematch tags looked at again
+
+0x470940: 3160 searched and about 3450 written forms without the second name for g_shadowCentre, none exact. The closest keep 2 differing bytes (the x and y
+products of a plane's distance): with a name for the object's centre instead, or with a local for `casters[i]`.
+
+0x471ab0: 3360 searched and 800 written forms, none exact. With Vec3::Dot for the light, SquaredLength() and PlaneDistance() for all three vertices 12 bytes
+differ, in the best searched form 9.

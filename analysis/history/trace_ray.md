@@ -218,3 +218,25 @@ TraceNodeSweep 0x4bb3a0: point first or normal first in all plane distances, wit
 // Behind its use: visible before it, VC6 takes the value. In the original this is the 0.0f literal all files share, so `return 0.0f;`; with it the 15
 // bytes of one dot product stand in another order (a tie), so the named constant stays: 4 bytes too many in .rdata.
 ```
+
+## 2027-01-01: TraceNodeSweep 0x4bb3a0 in plain distances
+
+Two tags replaced by one. The distances are one expression each with the center first, the test of `den` has no cast to double, and the function returns the
+literal 0.0f, so the named constant g_floatZero at the end of the file is gone. What is left is the reference `start`, used for `t` only: without it 12 bytes
+differ, with it at every use 8 (2,048 combinations with references to the bounds, the center and the end point gave no exact form without it). The replaced lines:
+
+```
+        const Vec3& start = seg->start;
+        // `d` must be computed in two statements for the match.
+        d = DotZYX(n->ownBounds.center, seg->dir); d = d - seg->dist;
+                        // fakematch: 2026-12-28: dir is the first argument (center first: 4 bytes differ), and two
+                        // statements (one expression: 26 differ).
+                        d = DotZYX(seg->dir, center); d = d - seg->dist;
+                        // fakematch: 2026-12-28: the cast to double; without it 27 bytes differ.
+                        if (!((double)0.0001f <= (float)fabs(den)))
+// The constant must stay named and defined after its use for the match; the original has the 0.0f literal here.
+extern const float g_floatZero = 0.0f;  // 0x4e134c
+```
+
+SegmentInfo::Update 0x4bb170: 12,080 generated forms. Exact without the accessor only with a one-use local for the length (`float l = len = diff.Length();`),
+which is no gain.

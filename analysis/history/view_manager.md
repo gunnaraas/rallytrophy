@@ -359,3 +359,14 @@ The point looked at and the camera position of the current preset in world space
 heading. Without a car: from the origin along z.
 The forward vector is a Vec3 (the matrix row with its y cleared) normalised by the member operator. The first test needs the
 X() / Z() accessors (their results are values of their own, as in the original).
+
+ViewManager::UpdatePose 0x456b10 (2027-01-01)
+
+Three tags retired together; each replacement alone makes the function differ. The names `matrix` (local.m) and `pos` (&position.x) at the top of
+the function are gone, and with them the operand locals of the transforms of views 8, 7 and 6 (`trans`, `mtx`, `point`, `result`) and of the
+first cross product (`a`, `b`, `dst`); `d -= p0;` replaces the subtraction by component. With the names kept, the
+three direct transforms are 3487 bytes (2547 differ), but only four x87 instructions of `d.Length()` in the zone block really differ. That order
+turns with the number of locals in the function. Also `Vec3 d; d = look;` (as in the chase block), `rows.Row(i)` in both cross products and
+`local.Row(0).Normalize()`. The Vec3 of the zone block, which hid the member `local`, is named `point`.
+Still tagged: zoneFov, `c = d; c *= 0.5f;` with `e = hit; e -= p0;`, and G2_NormalizeZXY. Vec3's binary `-` and `*` are functions out of line
+(0x414330, 0x40b0c0) and the original calls neither for c and e, so the compound operators are the only ones of the class that fit there.

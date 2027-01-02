@@ -181,3 +181,10 @@ Inline SetColorObj(Color(...)) for both title colours, `rally + 0xb5` written tw
 block. ONE x variable for the rally title and the item list (its lifetime decides which stack slot the title
 temporaries share). The jump table 0x44b8e8 is its switch.
 MenuScreen slot 3 is Draw(int noPresent): it draws the screen and presents unless the argument is 1 (Game::ConfirmExit draws the screen under its box with 1).
+
+ServiceMenu::Init 0x4470a0 (2027-01-01)
+
+Tag retired (unbraced statements and `!rallyNo`, to keep the function small enough for _Eos to stay a call). With `std::string full = path;`,
+`std::string path = "data/tracks/track";` and `std::string section = "Stage";` in place of the constructor form, the braced statements and
+`rallyNo == 0` are exact: the initialisation with `=` counts fewer inline nodes than `std::string s("...")` and gives the same code. With two of the
+three the function is exact when `!rallyNo` stands in place of `rallyNo == 0`, or when that one statement has no braces.

@@ -409,9 +409,9 @@ void ServiceMenu::Init(int rallyNo, int stageNo, int count)
     char b2[0x20];
     char b3[0x20];
     _itoa(rallyNo + 1, b1, 10);
-    std::string path("data/tracks/track");
+    std::string path = "data/tracks/track";
     path += b1;
-    std::string full(path);
+    std::string full = path;
     full += "/data/info.ini";
     config.Load(full.c_str(), true, false, 0);
     rallyName = GetText(0xb5 + rallyNo);
@@ -422,7 +422,7 @@ void ServiceMenu::Init(int rallyNo, int stageNo, int count)
     for (int i = 0; i < count; i++) {
         int k = stageNo + i;
         stageNames[i] = GetText(rallyNo * 10 + k + 0xbf);
-        std::string section("Stage");
+        std::string section = "Stage";
         if (IsArcadeMode()) {
             _itoa(k + 1 - firstArcade, b1, 10);
             _itoa(k + 1 - firstArcade, b2, 10);
@@ -438,20 +438,23 @@ void ServiceMenu::Init(int rallyNo, int stageNo, int count)
         stageCaptions[i] += b2;
         key = section + "Length";
         float len = config.GetFloat(key.c_str());
-        if (!rallyNo && k == 5)
+        if (rallyNo == 0 && k == 5) {
             len = 4.8f;
-        if (UseImperialUnits())
+        }
+        if (UseImperialUnits()) {
             len *= 0.6213712f;
-                int whole = FloatToInt((float)floor(len));
+        }
+        int whole = FloatToInt((float)floor(len));
         int tenth = FloatToInt((float)((len - floor(len)) * 10.0));
         char text[5] = "0.0 ";
         text[0] = s_digits[whole];
         text[2] = s_digits[tenth];
         stageLengths[i] = text;
-        if (UseImperialUnits())
+        if (UseImperialUnits()) {
             stageLengths[i] += GetText(0xf);
-        else
+        } else {
             stageLengths[i] += GetText(0xe);
+        }
         key = section + "Time";
         int t = config.GetInt(key.c_str());
         _itoa(t / 100, b1, 10);
@@ -465,8 +468,6 @@ void ServiceMenu::Init(int rallyNo, int stageNo, int count)
         int type = config.GetInt(key.c_str());
         key = section + "Surface1Amount";
         int amount1 = config.GetInt(key.c_str());
-        // fakematch: 2026-12-24: the unbraced statements and `!rallyNo` keep the function small enough for _Eos to stay
-        // a call.
         // History: analysis/history/service_menu.md
         stageSurfaces[i] = "";
         if (amount1 > 0) {
