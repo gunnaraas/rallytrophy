@@ -178,3 +178,7 @@ half by component (650, 142), braces and `!= 0` everywhere (676 nodes). A dummy 
         // The plain mesh fetch is exact; the reload order is a symbol-count tie
         // (`for (unsigned j = (mesh = meshes.At(i), 0); ...)` gives the other order).
 ```
+
+## 2027-01-01 (tools/search.py, nothing replaced)
+
+UpdateBounds 0x4a6e50: 5,960 generated forms, none exact (score 65). Draw 0x4a7170: 760 forms; the 8 exact ones all copy *it a second time.

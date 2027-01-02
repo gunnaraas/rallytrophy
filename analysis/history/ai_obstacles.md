@@ -345,3 +345,21 @@ transform (ebx = 8 down-counter, fld p / fadd pos operand order).
 AIDriver::BuildObstacleCorners 0x4a1390 (pos)
 
 fakematch: 2026-12-25 (iteration 363, untagged until now): the pointer is read once; `*p += src->position` gives 4 differing bytes (exact with 4 to 7 more symbols at the head of the function).
+
+## 2027-01-01: the pointer in BuildObstacleCorners 0x4a1390
+
+The pointer `pos` is gone. It only changed the symbol numbers; the same numbers come from one counter `i` that both loops use (`int i, j, k;`).
+With a counter of its own in the second loop 4 bytes differ. The replaced lines:
+
+```
+    for (int i = 0; i < 8; i++) {
+        Vec3* p = &ob->corners[i];
+        X87XformInPlace(&p->x, src->local.m);
+        // fakematch: 2026-12-25: the pointer is read once; `*p += src->position` gives 4 differing bytes.
+        // History: analysis/history/ai_obstacles.md
+        Vec3* pos = &src->position;
+        *p += *pos;
+```
+
+ScanObstacles 0x49ffa0, plain start form: 6,480 generated forms, none exact (score 21, 1147 of 1149 bytes). The tags stay.
+ObstacleSideDeviation 0x4a0420: 4,920 forms, none exact (score 20).

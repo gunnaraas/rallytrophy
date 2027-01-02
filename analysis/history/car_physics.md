@@ -70,6 +70,11 @@ Comment above the file-scope W5_LengthSq helper before the exact match (moved 20
 
 // Squared length (VC6 orders the terms itself; this grouping gives z, x, y, the original has x, z, y).
 
+2027-01-01, tools/search.py on 0x45bc20 with the fourth power and the downforce vector in plain form (`expf(s * s * s * s * -3.0f)`,
+`Vec3 downForce = b->Up();`, 20 bytes differ): about 90,000 forms by random rewriting alone, none exact (3 bytes left). With 15 further
+spellings of the power and 7 of the vector, 13 exact forms among 6,440. All 13 square s in place (`s *= s;` or `s = s * s;`) before
+`expf(s * s * -3.0f)` and declare downForce before they assign it. The code already had both.
+
 ## 0x45cc30 (exact 2026-12-22, iteration 309)
 
 ```
@@ -407,4 +412,83 @@ History: analysis/history/car_physics.md
 ```text
 Failure first, `int tyre` before the normal copy and the range through a pointer: the shape of the exact
 sibling Car::SetState (0x4658a0).
+```
+
+## 2027-01-01: ApplySuspensionForces 0x45c400, UpdateWheelContact 0x45c700
+
+0x45c400: the operand locals of the transform are gone. They were needed only because of the element pointers `w`, `s` and `last`; with the arrays indexed at
+each use the transform and CarBody::AddForceAt are ordinary calls. The replaced lines:
+
+```
+    Wheel* w = &this->wheel[0];
+    for (int i = 0; i < 4; i++, w++) {
+        CarSpring* s = &this->spring[i];
+        float* last = &this->lastLoad[i]; //
+        if (w->active) {
+            float f = s->rest - s->length;
+            f *= s->springConst;
+            if (*(unsigned int*)&s->vel & 0x80000000) {
+                f += s->rebound * s->vel;
+            } else {
+                f += s->bump * s->vel;
+            }
+            int comp = *(int*)&s->length;
+            int limit = s->limitBits;
+            if (comp < limit) {
+                f += (s->limit - s->length) * s->bumperConst;
+            }
+            f += arb[i];
+            if (*(unsigned int*)&f & 0x80000000) {
+                f = 0.0f;
+            }
+            Vec3 dead;
+            X87Rotate(&dead.x, &w->local.Row(1).x, body->local.m);
+            Vec3 force = body->local.Row(1) * f;
+            Vec3 world;
+            // fakematch: 2026-12-28: the four locals; X87XformT(&world.x, &s->anchor.x, body->local.m,
+            // &body->position.x) gives 753 bytes instead of 756.
+            {
+                const float* trans = &body->position.x;
+                const float* matrix = body->local.m;
+                const float* point = &s->anchor.x;
+                float* result = (float*)&world;
+                X87XformT(result, point, matrix, trans);
+            }
+            {
+                Vec3 arm; //
+                body->force += force;
+                arm = world;
+                arm -= body->centre;
+                body->torque += CrossProduct(force, arm);
+            }
+            float lf = (*(unsigned int*)&f & 0x80000000) ? 0.0f : f;
+            *last = lf;
+            w->load = lf;
+        } else {
+            *last = 0.0f;
+            w->load = 0.0f;
+        }
+    }
+```
+
+0x45c700: of the four references (suspensionTop.y, vel, position.y, active) two are left, `rate` and `height`; suspensionTop.y is read through Vec3::Y(), and
+`surface` is assigned with a cast to its own type instead of `*(void**)&w->surface`. The three operand locals of the transform are gone. The unused vector was
+named `v`; with these changes its slot is right only under a name of another hash bucket (`offset`, `n`, `point`, `normal` ...), which the unwind code alone shows.
+Each is needed: without `rate` 558 bytes differ, without `height` 472, with the plain suspensionTop.y 16;
+`range`/`params` as CopyVector, a Vec2 assignment or two floats: 13 bytes at best. About 7,800 forms in all.
+The replaced lines:
+
+```
+        // fakematch: 2026-12-23: four fields are read and written through references (vec124.y partly direct); see the
+        // history.
+        const float& top = w->suspensionTop.y;
+        float& rate = sp->vel;
+        float& height = w->position.y;
+        int& active = w->active;
+        // fakematch: 2026-12-28: the three locals; with the operands in the call the code is the same, but the unused v
+        // lies 4 bytes higher in the frame (seen in the unwind code only, tools/ehcheck.py).
+        const float* matrix = body->local.m;
+        const float* point = (const float*)&local;
+        float* result = (float*)&world;
+        X87Xform(result, point, matrix);
 ```

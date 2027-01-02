@@ -479,7 +479,8 @@ void Car::PhysicsStep(float dt)
     float speed2 = vel.SquaredLength();
     // The downforce falls with the ground clearance: exp(-3 * s^4), s = 2.5 times the mean of the four wheels.
     float s = (wheel[0].GroundClearance() + wheel[1].GroundClearance() + wheel[2].GroundClearance() + wheel[3].GroundClearance()) * 0.625f;
-    // fakematch: 2026-12-28: the square is stored in s; `s * s * s * s * -3.0f` in the call gives 3 differing bytes.
+    // fakematch: 2026-12-28: the square is stored in s; `s * s * s * s * -3.0f` in the call gives 3 differing bytes. All 13
+    // exact forms of a search have this line and downForce's two; probably the original's (see the history).
     s *= s;
     float e = expf(s * s * -3.0f);
     Vec3 wp;
@@ -555,66 +556,49 @@ void Car::PhysicsStep(float dt)
 
 
 // Applies the spring force and anti-roll term of each wheel to the body force, and force x arm to the torque.
-// The damping must stay an if/else of two products for the match.
+// The damping must stay an if/else of two products for the match, and the wheels and springs must be indexed at each
+// use: with pointers to them the function is 753 bytes instead of 756.
 // FUNCTION: RALLYTROPHY 0x45c400
 // History: analysis/history/car_physics.md
 void Car::ApplySuspensionForces()
 {
     CarBody* body = this->body;
-    float front = (this->spring[1].Length() - this->spring[0].Length()) * this->frontRollBar[this->setup[2]];
-    float rear = (this->spring[2].Length() - this->spring[3].Length()) * this->rearRollBar[this->setup[2]];
+    float front = (spring[1].Length() - spring[0].Length()) * frontRollBar[setup[2]];
+    float rear = (spring[2].Length() - spring[3].Length()) * rearRollBar[setup[2]];
     float arb[4];
     arb[0] = front;
     arb[1] = -front;
     arb[3] = rear;
     arb[2] = -rear;
-    Wheel* w = &this->wheel[0];
-    for (int i = 0; i < 4; i++, w++) {
-        CarSpring* s = &this->spring[i];
-        float* last = &this->lastLoad[i]; //
-        if (w->active) {
-            float f = s->rest - s->length;
-            f *= s->springConst;
-            if (*(unsigned int*)&s->vel & 0x80000000) {
-                f += s->rebound * s->vel;
+    for (int i = 0; i < 4; i++) {
+        if (wheel[i].active) {
+            float f = (spring[i].rest - spring[i].length) * spring[i].springConst;
+            if (*(unsigned int*)&spring[i].vel & 0x80000000) {
+                f += spring[i].rebound * spring[i].vel;
             } else {
-                f += s->bump * s->vel;
+                f += spring[i].bump * spring[i].vel;
             }
-            int comp = *(int*)&s->length;
-            int limit = s->limitBits;
+            int comp = *(int*)&spring[i].length;
+            int limit = spring[i].limitBits;
             if (comp < limit) {
-                f += (s->limit - s->length) * s->bumperConst;
+                f += (spring[i].limit - spring[i].length) * spring[i].bumperConst;
             }
             f += arb[i];
             if (*(unsigned int*)&f & 0x80000000) {
                 f = 0.0f;
             }
             Vec3 dead;
-            X87Rotate(&dead.x, &w->local.Row(1).x, body->local.m);
-            Vec3 force = body->local.Row(1) * f;
+            X87Rotate(&dead.x, &wheel[i].local.Row(1).x, body->local.m);
+            Vec3 force = body->Up() * f;
             Vec3 world;
-            // fakematch: 2026-12-28: the four locals; X87XformT(&world.x, &s->anchor.x, body->local.m,
-            // &body->position.x) gives 753 bytes instead of 756.
-            {
-                const float* trans = &body->position.x;
-                const float* matrix = body->local.m;
-                const float* point = &s->anchor.x;
-                float* result = (float*)&world;
-                X87XformT(result, point, matrix, trans);
-            }
-            {
-                Vec3 arm; //
-                body->force += force;
-                arm = world;
-                arm -= body->centre;
-                body->torque += CrossProduct(force, arm);
-            }
+            X87XformT(&world.x, &spring[i].anchor.x, body->local.m, &body->position.x);
+            body->AddForceAt(force, world);
             float lf = (*(unsigned int*)&f & 0x80000000) ? 0.0f : f;
-            *last = lf;
-            w->load = lf;
+            lastLoad[i] = lf;
+            wheel[i].load = lf;
         } else {
-            *last = 0.0f;
-            w->load = 0.0f;
+            lastLoad[i] = 0.0f;
+            wheel[i].load = 0.0f;
         }
     }
 }
@@ -639,25 +623,21 @@ void Car::UpdateWheelContact()
     for (int i = 0; i < 4; i++) {
         Wheel* w = &wheel[i];
         CarSpring* sp = &spring[i];
-        // fakematch: 2026-12-23: four fields are read and written through references (vec124.y partly direct); see the
-        // history.
-        const float& top = w->suspensionTop.y;
+        // fakematch: 2027-01-01: two fields are read and written through references, and suspensionTop.y is read through
+        // Vec3::Y(); see the history.
         float& rate = sp->vel;
         float& height = w->position.y;
-        int& active = w->active;
         Vec3 world;
-        Vec3 v; // never used (also in Collide and CollideWith); the original has it in its unwind data
+        // Never used (also in Collide and CollideWith); the original has it in its unwind data.
+        // fakematch: 2027-01-01: the name is picked for its frame slot (tools/localslots.py), which only the unwind code
+        // shows.
+        Vec3 offset;
         float rideTop = sp->suspMax + tireRadius;
         float rideHeight = tireRadius;
         float t = W7_kOne + rideTop;
         Vec3 local(w->suspensionTop);
         local.y += radius;
-        // fakematch: 2026-12-28: the three locals; with the operands in the call the code is the same, but the unused v
-        // lies 4 bytes higher in the frame (seen in the unwind code only, tools/ehcheck.py).
-        const float* matrix = body->local.m;
-        const float* point = (const float*)&local;
-        float* result = (float*)&world;
-        X87Xform(result, point, matrix);
+        X87Xform(&world.x, &local.x, body->local.m);
         Vec3 dir = body->Up();
         W7_ScaleNegated(dir, t);
         world += body->position;
@@ -671,10 +651,10 @@ void Car::UpdateWheelContact()
         w->groundClearance = comp;
         float x;
         if (hFrac * t >= rideTop) {
-            active = 0;
+            w->active = 0;
             x = rideTop - rideHeight;
         } else {
-            active = 1;
+            w->active = 1;
             x = hFrac * t - rideHeight;
         }
         if (x < 0.0f) {
@@ -693,50 +673,51 @@ void Car::UpdateWheelContact()
         float prev = height;
         float vNew = V - (s * dt) * invTireMass;
         float pNew = vNew * dt + prev;
-        float t2 = w->suspensionTop.y - x;
+        float t2 = w->suspensionTop.Y() - x;
         float a = (t2 - prev) * invDt;
         float vel;
         if (t2 < pNew) {
-            if (pNew > top - sp->MinLength()) {
+            if (pNew > w->suspensionTop.Y() - sp->MinLength()) {
                 vel = (float)fabs(vNew) * -0.7f;
-                t2 = top - sp->MinLength();
+                t2 = w->suspensionTop.Y() - sp->MinLength();
             } else {
                 vel = vNew; //
                 t2 = pNew;
             }
-            active = 0;
+            w->active = 0;
         } else {
-            if (t2 > top - sp->MinLength()) {
+            if (t2 > w->suspensionTop.Y() - sp->MinLength()) {
                 if (a < 0.0f) {
                     a = 0.0f;
                 } else if (a > 10.0f) {
                     a = 10.0f;
                 }
-                t2 = top - sp->MinLength();
+                t2 = w->suspensionTop.Y() - sp->MinLength();
             }
             if (hFrac == 1.0f) {
                 a = 0.0f;
             }
             vel = a;
         }
-        sp->length = w->suspensionTop.y - t2;
+        sp->length = w->suspensionTop.Y() - t2;
         rate = vel;
         height = t2;
-        if (active) {
+        if (w->active) {
             world -= body->local.Row(1) * dist;
             // The failure branch must come first, then `int tyre` and the range through a pointer, as in Car::SetState
             // (0x4658a0).
             if (!nearbyQuery.ContactList(radius + 0.01f, &world, &hitNormal[i], &contactPoint[i], &contactNormal[i], &wheelSurface[i])) {
-                active = 0;
+                w->active = 0;
                 DEBUG_LOG("false contact");
             } else {
-                Stage* st = this->stage;
+                Stage* st = stage;
                 int tyre = st->scene.dynamics[wheelSurface[i]];
                 w->normal = hitNormal[i];
-                *(void**)&w->surface = &tyreSurface[tyre];
+                w->surface = (WheelTyreSurface*)&tyreSurface[tyre];
                 w->roughness = st->Roughness(wheelSurface[i]);
                 const Vec2* range = &st->forceRange[wheelSurface[i]];
-                // fakematch: 2026-12-23: `range` and `params` are used once; see the history.
+                // fakematch: 2026-12-23: `range` and `params` are used once; with two float assignments, as in
+                // Car::SetState, 13 bytes differ.
                 Vec3& params = w->params;
                 memcpy(&params, range, sizeof(st->forceRange[0]));
             }

@@ -168,3 +168,7 @@ One variable b2 holds the linear coefficient of both quadratics: the original ke
 cylinder's 2 * (ew * ed - ee * wd), fst after the end sphere's 2 * wd), and with one variable the dead-parameter slots of ee / side / b2 / t
 and the prologue schedule are the original's. e / w are default-constructed, copied and subtracted per field; t = 0 after dd; the end
 sphere goes through SmallestRoot.
+
+## 2027-01-01 (tools/search.py, nothing replaced)
+
+0x4b3470: 6,800 generated forms and 256 with written-out dot products and lengths, none exact (2 bytes at best).

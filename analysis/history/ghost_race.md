@@ -18,3 +18,9 @@ inline accessor returning `&records` (472 bytes for 471) differ.
 
 The rank search is driven by rank itself (`rank - 1 < count`, `g_sortedPlayers[rank - 1]`): the zero-based index is then
 a derived induction variable, set up after the count test and stepped after the pointer, as in the original.
+
+## 2027-01-01 (tools/search.py, nothing replaced)
+
+UpdateStandings 0x48fb10: 5,200 generated forms, none exact (18 bytes at best). Exact with an inline accessor in RecordTable, `RecordEntry* BestRecord(int rally,
+int stage) { return GetStageRecord(rally, stage, 0, 0); }`, but the other callers with (.., 0, 0) differ with it (0x4866b0, 0x487e00, 0x442b20), so it would have
+one user.

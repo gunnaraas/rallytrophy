@@ -120,3 +120,7 @@ The limit after the erase, sphere and box through the query's setters.
     q->limit = 0x11;
     nearbyQuery.SetSphere(&sphere);
 The corners are Vec3 members, assigned here (through SetBox: 911 bytes).
+
+## 2027-01-01 (tools/search.py, nothing replaced)
+
+0x4581f0: 6,240 generated forms, none exact (926 bytes instead of 923 at best).

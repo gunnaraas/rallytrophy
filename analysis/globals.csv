@@ -52,7 +52,6 @@ address,name,type,evidence
 0x4b82f0,DrawContext::FlushDrawLast,function,name of the definition
 0x4c2414,wcslen,function,C runtime
 0x4ce290,_stricmp,function,C runtime
-0x4e134c,g_floatZero,float,the pooled literal 0.0f; as a literal it gives other code in TraceNodeSweep (NOTES 339)
 0x4e2178,g_particleCellSizes,float[],"width and height in texture units of the atlas cell, indexed by particle row - 0x11"
 0x4e2424,g_kickoutLimits,int[],"milliseconds without a packet before a player is flagged, by GameOptions::kickoutTime 0..6 (60000, then 500..3000)"
 0x4e24c4,g_connectVersion,DWORD,"0x10002, the connect data of IDirectPlay8Peer::Connect; the host refuses less than 0x10002 (INDICATE_CONNECT)"
