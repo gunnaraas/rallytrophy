@@ -258,3 +258,8 @@ Without `start` 14 bytes differ (the order of operands in four places); with up 
   SegmentInfo: 6 lines or more (1,800 forms).
 - One variable for `cnt` and the loop's counter: 103 lines or more in every combination.
 - The squared distances through a function shared by both places: 51 lines or more.
+
+## 2027-01-02: TraceNodeSweep 0x4bb3a0, a plane class
+
+`struct Plane { Vec3 normal; float offset; }` with a distance member, as the base of TriangleRecord and as a member of SegmentInfo (dir, dist): 16 lines. As the base of TriangleRecord only, with
+one function or plain products for the segment: 2 lines (6 bytes), the same pair as with one shared function. About 2,600 forms, none exact. Both tags stay.

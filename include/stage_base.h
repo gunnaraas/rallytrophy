@@ -26,14 +26,6 @@ public:
 // A point of the recorded track (Stage::trackPoints, written by AddPoint).
 // History: analysis/history/headers.md
 struct TrackPoint {
-    // Must stay written out for the match.
-    TrackPoint& operator=(const TrackPoint& o)
-    {
-        matrix = o.matrix;
-        distance = o.distance;
-        index = o.index;
-        return *this;
-    }
     SceneTransform matrix;                // 0x00
     float distance;                       // 0x40
     int index;                            // 0x44

@@ -57,12 +57,7 @@ SceneNode& SceneNode::CopyFrom(const SceneNode& source)
     lightMask = source.lightMask;
     local = source.local;
     world = source.world;
-    ownBounds.min = source.ownBounds.min;
-    ownBounds.max = source.ownBounds.max;
-    ownBounds.center = source.ownBounds.center;
-    ownBounds.radius = source.ownBounds.radius;
-    ownBounds.originRadius = source.ownBounds.originRadius;
-    ownBounds.flags = source.ownBounds.flags;
+    ownBounds = source.ownBounds;
     return *this;
 }
 

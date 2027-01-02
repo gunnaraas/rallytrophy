@@ -294,3 +294,8 @@ three overwritten stores in all of them (21 bytes too few).
 
 ParentMatrix is the copy constructor of SceneTransform plus the position. With `SceneTransform tmp(above->local); tmp.position = above->position;` the function is 21 bytes short: the
 compiler drops the three overwritten stores. A constructor from matrix and position keeps them, but then 109 lines differ. About 340 forms, none exact.
+
+## 2027-01-02: CityLight::CityLight 0x46eec0 with SceneTransform::operator=
+
+2 bytes differed; exact with `position = local.translation();` (was `local.Row(3)`). Both tags stay: about 150 more forms without ParentMatrix are 21 bytes too short, and the plain cull
+group leaves 24 bytes.

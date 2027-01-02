@@ -37,13 +37,13 @@ Measured on 2027-01-01:
 | `.rdata` (bytes) | 65,854 | 65,791 | 65,791 |
 | `.data`, initialized (bytes) | 86,191 | 86,191 | 86,191 |
 | Address fields filled in by the linker | 26,312 | 26,312 | 26,312 |
-| Functions in the original's order | 2,111 | 2,063 | 2,109 |
+| Functions in the original's order | 2,111 | 2,065 | 2,109 |
 | Functions at the original's address | 2,111 | 2 | 1,779 |
 | Static initializers, in order | 265 | 265 | |
 
 - 98.46% of the readable bytes are correct wherever the linker put them. An address counts as correct if it leads to
   the same function or variable.
-- 10.50% of all bytes are correct *and* at the original's address. With `/ORDER` it's 67.35%.
+- 10.50% of all bytes are correct *and* at the original's address. With `/ORDER` it's 70.47%.
 - The C runtime calls the same start-up and shut-down functions in the same order
   ([initorder.py](../tools/initorder.py)).
 
@@ -54,7 +54,7 @@ behind it, and the choice described in the next section changes with almost any 
 
 | Difference | Size | Cause |
 |---|---|---|
-| Which of several equal functions the linker keeps | 46 functions out of order, 16 bytes of the runtime library | Depends on functions that the original's linker dropped. They left no trace. |
+| Which of several equal functions the linker keeps | 44 functions out of order, 16 bytes of the runtime library | Depends on functions that the original's linker dropped. They left no trace. |
 | Unwind table of `Game::CreateTextRenderers` | 48 bytes of `.rdata` | Dead code in the original ([NOTES.md](NOTES.md#unwind-table-of-gamecreatetextrenderers-0x430cf0)) |
 | Other `.rdata` | 15 bytes | Not traced |
 | Order of names in the import tables | 6 of 11 DLLs | The order comes from the linker's unstable sort |

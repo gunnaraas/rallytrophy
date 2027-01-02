@@ -101,3 +101,8 @@ insert(end(), 1, object) is exact. No other function needs such an inline functi
 ## ModelFile::ReadMaterial 0x4b0180, 2027-01-02
 
 Exact with ColorF::Set, `materials->Head()`, `Next()`, `Data()` and `materials->AddTail(result)`. The list append was written out before.
+
+## 2027-01-02 (ReadBlock 0x4b0a30, the size that push_back needs)
+
+With `blocks.push_back(object)` the function has 157 nodes and the inliner leaves two more size() calls in push_back than the original; its decisions are the original's for 571 to 612 nodes, which means 142 to 224 nodes less
+spent on `ownBounds = ...` in front of it. SceneBounds::operator= implicit, returning void, forced, through Vec3::Set or by component: none exact (4 lines at best, by component).

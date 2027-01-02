@@ -120,6 +120,7 @@ public:
     const Vec3& GetVelocity() const { return vel; }
     const Vec3& GetAngularVelocity() const { return angVel; }
     ColHolder* GetAttach() const { return attach; }
+    // fakematch: 2027-01-02: only Car::PhysicsStep needs the setter; with `b->dt = dt` 12 bytes of it differ.
     void SetTimeStep(float seconds) { dt = seconds; }
     Vec3 principalInertia;               // 0x134
     Vec3 invPrincipalInertia;           // 0x140

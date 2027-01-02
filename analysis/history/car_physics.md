@@ -566,3 +566,10 @@ ebp-0x58.
 ## 2027-01-02: PhysicsStep 0x45bc20, third pass
 1,677 forms of the power, the downforce, the drag and AddForceAt. `Vec3 wp, downForce;` in one declaration is exact as well, whatever the order of the factors;
 every exact form assigns downForce after its declaration and keeps dragForce.
+
+## 2027-01-02: PhysicsStep 0x45bc20 with SceneTransform::operator=
+
+The two matrix copies are inline sites now and 6 bytes differed (the operands of one sum, `b->force += gravity * 0.5f`). Exact with `b->SetTimeStep(dt);` (was `b->dt = dt;`) and
+`centre += delta;` (was three component sums). The setter is tagged in include/car_body.h: of 6,000 forms with `b->dt = dt` none is exact, and StageSign::Step, its other user, is exact without it.
+In 1.00 (our text without CollectNearbyGeometry) 6 lines are left, before it was 2. With `downForce = b->local.Row(1);` instead of Up() 1.00 is exact and 1.01 leaves 2 lines or more: of 11,000
+forms 146 are exact in 1.01 and 78 in 1.00, none in both. So the wording of this function is not settled. The four other tags stay (28, 1919 bytes long, 29 and 133 bytes).

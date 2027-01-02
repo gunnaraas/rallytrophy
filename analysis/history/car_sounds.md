@@ -115,3 +115,10 @@ brings the 6 bytes back. Exact: 48 of 2,304 combinations of eight such choices. 
 
 Without InitSlot and InitCrash, the five slots and three crash sources written out: 55 bytes, the place of the priorityClass stores. Exact with an inline `SoundSource::SetPriority(unsigned)` for
 them, also with SoundSlot members in car.h. InitCrash alone can go. Not applied: only this function needs that setter, so it would carry the tag.
+
+## 2027-01-02: SoundSlot members
+
+The five sources of the surface loops are SoundSlot members of Car now (were SoundSource and SampleHolder pairs, read as slots through a cast in `Slot(int)`, tagged in car.h). `Slot(int)`
+counts from `slot0`; InitSounds still goes through InitSlot and InitCrash.
+UpdateSounds 0x467440: the shared expressions in front of the speed are others now, so it is exact with the layers and the wheels named (`layer`, `w`) and the queue entries and the slots written out. Of 64
+combinations of six such choices only that one is exact; the others leave 6 bytes or more. The tag stays.

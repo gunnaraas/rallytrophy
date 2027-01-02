@@ -1,6 +1,8 @@
 // The globals of the game with their static initializers, the product key decoder and the frame limiter. One of the
 // three files of the WinMain code, with winmain.cpp and winmain_init.c.
 #include "rallytrophy.h"
+#include "input.h"
+#include "product_key.h"
 #include "registry.h"
 #include "command_line.h"
 

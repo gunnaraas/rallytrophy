@@ -511,3 +511,15 @@ with 8 plain setters, SoundSlot members and `Clear()`; about 130 forms were comp
 ## Car::AttachStage 0x464530, 2027-01-02 (tags kept)
 
 Plain texture stores 26 bytes, no `flareScale` 248, plain intensity 20; together 248.
+
+## Car::Car 0x45e480, 2027-01-02: exact with SceneTransform::operator= (2 tags gone)
+
+With the operator the constructor was 13727 bytes: each matrix assignment is an inline site. Exact (13705 bytes) with all of these together:
+- the members of include/car.h in place of arrays (history/headers.md), SoundSlot members among them;
+- plain stores `light->mirror = 1;`, `light->texture = ..;`, `m->effect = ..;` (were SetMirror, SetTexture, SetEffect);
+- `driverBodyPosition.Clear()`, and so for driverHeadPosition, driverSway and cockpitCameraSway (were `v.x = v.y = v.z = 0`);
+- `m->diffuse.a` (was `diffuse.v[3]`), `if (detailLevel ..)` and `&& effectDetail` (were `!= 0`);
+- `SpotLight* so = driveLight = new SpotLight;` and `ModelObject* go = glowBrakeLeft = new ModelObject(..)`, `go` declared in each of its four branches (was shared by them, tagged).
+Method: the inline decisions were replayed for 3,200 combinations of spellings, about 200 compiled. Each item alone taken back gives 13626 to 13836 bytes.
+Still needed: `light` shared by the branches (4 bytes), IsNamed, AddText with its length local (with `dir += "/"` and SoundSlot members the node count does not fit), and
+SetBias, SetExponent, SetInertia, SetDriven, SetFfFrictionLoad, SetFfCenteringLoad and the setters of CarSpring.

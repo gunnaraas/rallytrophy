@@ -110,17 +110,17 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
     arg1bcec = e;
     effectsSuspended = 0;
     analog = 0;
-    crashSample[0] = 0;
-    crashSample[1] = 0;
-    crashSample[2] = 0;
-    crashSample[3] = 0;
-    crashSample[4] = 0;
-    crashSample[5] = 0;
-    crashSample[6] = 0;
+    windowSmashSample[0] = 0;
+    windowSmashSample[1] = 0;
+    lightSmashSample = 0;
+    hardCrashSample[0] = 0;
+    hardCrashSample[1] = 0;
+    softCrashSample[0] = 0;
+    softCrashSample[1] = 0;
     speechQueueHead = 0;
     for (i = 0; i < 8; i++)
         speechQueue[i].id = 0;
-    setup[2] = 2;
+    suspensionSetup = 2;
     trunkLoose = 0;
     hoodLoose = 0;
     for (i = 0; i < 4; i++)
@@ -157,9 +157,9 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
     coDriverHead = 0;
     steering = 0;
     interior = 0;
-    driverBodyPosition.x = driverBodyPosition.y = driverBodyPosition.z = 0;
-    driverHeadPosition.x = driverHeadPosition.y = driverHeadPosition.z = 0;
-    driverSway.x = driverSway.y = driverSway.z = 0;
+    driverBodyPosition.Clear();
+    driverHeadPosition.Clear();
+    driverSway.Clear();
     indicatorRpm = 0;
     indicatorSpeed = 0;
     leftArmAnim = 0;
@@ -171,7 +171,7 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
     rightArmHi = 0;
     transmissionLo = 0;
     transmissionHi = 0;
-    cockpitCameraSway.x = cockpitCameraSway.y = cockpitCameraSway.z = 0;
+    cockpitCameraSway.Clear();
     steeringNoise = 0;
     interiorLo = 0;
     steeringLo = 0;
@@ -187,12 +187,12 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
         shadowTyre[i] = 0;
     DEBUG_LOG("lights");
     for (i = 0; i < 3; i++) {
-        glow[2 + i] = 0;
-        glow[5 + i] = 0;
+        glowFrontLeft[i] = 0;
+        glowFrontRight[i] = 0;
     }
     DEBUG_LOG("reset collisionlist");
-    glow[0] = 0;
-    glow[1] = 0;
+    glowBrakeLeft = 0;
+    glowBrakeRight = 0;
     lightsLit = 0;
     lightsBraking = 0;
     glowMaterial = 0;
@@ -238,8 +238,7 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
         tyreLod[i] = 0;
     for (i = 0; i < 4; i++)
         tyre[i] = 0;
-    // fakematch: 2027-01-01: `light`, and `go` below, are shared by all branches; declared in each of them, 3 or 4 bytes
-    // differ.
+    // fakematch: 2027-01-02: `light` is shared by all branches; declared in each of them, 4 bytes differ.
     CarLight* light;
     for (i = 0; i < (int)modelFile.parts.size(); i++) {
         ModelObject* part = modelFile.parts[i];
@@ -328,32 +327,32 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
         else if (IsNamed(name, kShadowTireRlName))
             shadowTyre[3] = new ModelObject(part);
 #define UNMIRRORED
-#define MIRRORED light->SetMirror(1);
-#define LIGHT_BRANCH(NAME, SLOT, K, MATERIAL, MIRROR)                                                \
+#define MIRRORED light->mirror = 1;
+#define LIGHT_BRANCH(NAME, SLOT, FLARE, MATERIAL, MIRROR)                                            \
         else if (IsNamed(name, NAME))                                                                \
         {                                                                                            \
             light = new CarLight;                                                                    \
             light->local = part->local;                                                              \
             light->position = part->position;                                                        \
-            light->SetTexture(MATERIAL);                                                             \
-            light->SetSize(flare[K].radius);                                                         \
-            light->SetBias(flare[K].bias);                                                           \
+            light->texture = MATERIAL;                                                               \
+            light->SetSize(FLARE.radius);                                                            \
+            light->SetBias(FLARE.bias);                                                              \
             MIRROR                                                                                   \
-            light->SetExponent(flare[K].exponent);                                                   \
+            light->SetExponent(FLARE.exponent);                                                      \
             SLOT.light = light;                                                                      \
         }
-        LIGHT_BRANCH(kLightFrontLeft01Name, lightFrontLeft[0], 0, flareFront, UNMIRRORED)
-        LIGHT_BRANCH(kLightFrontLeft02Name, lightFrontLeft[1], 0, flareFront, UNMIRRORED)
-        LIGHT_BRANCH(kLightFrontLeft03Name, lightFrontLeft[2], 0, flareFront, UNMIRRORED)
-        LIGHT_BRANCH(kLightFrontRight01Name, lightFrontRight[0], 0, flareFront, MIRRORED)
-        LIGHT_BRANCH(kLightFrontRight02Name, lightFrontRight[1], 0, flareFront, MIRRORED)
-        LIGHT_BRANCH(kLightFrontRight03Name, lightFrontRight[2], 0, flareFront, MIRRORED)
-        LIGHT_BRANCH(kLightRearLeftName, lightRear[0], 1, flareRear, UNMIRRORED)
-        LIGHT_BRANCH(kLightRearRightName, lightRear[1], 1, flareRear, MIRRORED)
-        LIGHT_BRANCH(kLightBrakeLeftName, lightBrake[0], 2, flareBrake, UNMIRRORED)
-        LIGHT_BRANCH(kLightBrakeRightName, lightBrake[1], 2, flareBrake, MIRRORED)
-        LIGHT_BRANCH(kLightReverse01Name, lightReverse[0], 3, flareReverse, UNMIRRORED)
-        LIGHT_BRANCH(kLightReverse02Name, lightReverse[1], 3, flareReverse, MIRRORED)
+        LIGHT_BRANCH(kLightFrontLeft01Name, lightFrontLeft[0], frontFlare, flareFront, UNMIRRORED)
+        LIGHT_BRANCH(kLightFrontLeft02Name, lightFrontLeft[1], frontFlare, flareFront, UNMIRRORED)
+        LIGHT_BRANCH(kLightFrontLeft03Name, lightFrontLeft[2], frontFlare, flareFront, UNMIRRORED)
+        LIGHT_BRANCH(kLightFrontRight01Name, lightFrontRight[0], frontFlare, flareFront, MIRRORED)
+        LIGHT_BRANCH(kLightFrontRight02Name, lightFrontRight[1], frontFlare, flareFront, MIRRORED)
+        LIGHT_BRANCH(kLightFrontRight03Name, lightFrontRight[2], frontFlare, flareFront, MIRRORED)
+        LIGHT_BRANCH(kLightRearLeftName, lightRear[0], rearFlare, flareRear, UNMIRRORED)
+        LIGHT_BRANCH(kLightRearRightName, lightRear[1], rearFlare, flareRear, MIRRORED)
+        LIGHT_BRANCH(kLightBrakeLeftName, lightBrake[0], brakeFlare, flareBrake, UNMIRRORED)
+        LIGHT_BRANCH(kLightBrakeRightName, lightBrake[1], brakeFlare, flareBrake, MIRRORED)
+        LIGHT_BRANCH(kLightReverse01Name, lightReverse[0], reverseFlare, flareReverse, UNMIRRORED)
+        LIGHT_BRANCH(kLightReverse02Name, lightReverse[1], reverseFlare, flareReverse, MIRRORED)
         else if (IsNamed(name, kExtPipe01Name))
         {
             hasExhaust = 1;
@@ -438,18 +437,18 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
     wheel[1].SetInertia(frontTireMomentOfInertia);
     wheel[3].SetInertia(rearTireMomentOfInertia);
     wheel[2].SetInertia(rearTireMomentOfInertia);
-    spring[0].SetDamping(frontBump[setup[2]], frontRebound[setup[2]]);
-    spring[1].SetDamping(frontBump[setup[2]], frontRebound[setup[2]]);
-    spring[3].SetDamping(rearBump[setup[2]], rearRebound[setup[2]]);
-    spring[2].SetDamping(rearBump[setup[2]], rearRebound[setup[2]]);
-    spring[0].SetSpringConst(frontConst[setup[2]]);
-    spring[1].SetSpringConst(frontConst[setup[2]]);
-    spring[3].SetSpringConst(rearConst[setup[2]]);
-    spring[2].SetSpringConst(rearConst[setup[2]]);
-    spring[0].SetTravel(frontRest[setup[2]], frontSuspMin, frontSuspMax);
-    spring[1].SetTravel(frontRest[setup[2]], frontSuspMin, frontSuspMax);
-    spring[3].SetTravel(rearRest[setup[2]], rearSuspMin, rearSuspMax);
-    spring[2].SetTravel(rearRest[setup[2]], rearSuspMin, rearSuspMax);
+    spring[0].SetDamping(frontBump[suspensionSetup], frontRebound[suspensionSetup]);
+    spring[1].SetDamping(frontBump[suspensionSetup], frontRebound[suspensionSetup]);
+    spring[3].SetDamping(rearBump[suspensionSetup], rearRebound[suspensionSetup]);
+    spring[2].SetDamping(rearBump[suspensionSetup], rearRebound[suspensionSetup]);
+    spring[0].SetSpringConst(frontConst[suspensionSetup]);
+    spring[1].SetSpringConst(frontConst[suspensionSetup]);
+    spring[3].SetSpringConst(rearConst[suspensionSetup]);
+    spring[2].SetSpringConst(rearConst[suspensionSetup]);
+    spring[0].SetTravel(frontRest[suspensionSetup], frontSuspMin, frontSuspMax);
+    spring[1].SetTravel(frontRest[suspensionSetup], frontSuspMin, frontSuspMax);
+    spring[3].SetTravel(rearRest[suspensionSetup], rearSuspMin, rearSuspMax);
+    spring[2].SetTravel(rearRest[suspensionSetup], rearSuspMin, rearSuspMax);
     spring[0].SetBumper(frontBumperLength, frontBumperConst);
     spring[1].SetBumper(frontBumperLength, frontBumperConst);
     spring[3].SetBumper(rearBumperLength, rearBumperConst);
@@ -482,12 +481,11 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
         skid[i].AttachTo(body);
         skid[i].SetQuality(effectDetail);
     }
-    SpotLight* so = new SpotLight;
+    SpotLight* so = driveLight = new SpotLight;
     so->SetColor(driveLightColor.x, driveLightColor.y, driveLightColor.z);
     so->color.Set(1.0f, 1.0f, 0.85f, 0.0f);
     so->SetIntensity(1.0f);
     so->lightMask = ~(1 << g_carsCreated) & 0x7f;
-    driveLight = so;
     so->color.a = 0;
     so->range = 150.0f;
     so->theta = 0.08726646751f;
@@ -501,7 +499,7 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
     so->ownBounds.radius = 150.0f;
     so->local.SetIdentity();
     so->local.FromAxisAngle(Vec3(1.0f, 0.0f, 0.0f), driveLightAngle * -0.0174532924f);
-    if (detailLevel != 0 || (flags & 1))
+    if (detailLevel || (flags & 1))
         so->AttachTo(body);
     dust.AttachTo(body);
     sparks.AttachTo(body);
@@ -519,7 +517,7 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
     if (wipers)
         wipers->AttachTo(body);
     ResetControls();
-    if (!(flags & 2) && g_renderDevice->HasEffect(0x12) && effectDetail != 0) {
+    if (!(flags & 2) && g_renderDevice->HasEffect(0x12) && effectDetail) {
         parallelShadow = new ParallelShadow;
         parallelShadow->Create(g_renderDevice, row->shadowSize);
     }
@@ -570,20 +568,20 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
         a18 = 0;
         break;
     }
-    windowEffect[0] = t1;
-    windowEffect[1] = t2;
+    windowEffect = t1;
+    windowEffectOutside = t2;
     int w = FloatToInt(reflectivity * 256.0f);
     if (w > 255)
         w = 255;
     int windowBlend, windowSource, windowDest, windowKeepFlags, windowSetFlags;
     if (row->hasInterior) {
-        windowBlend = windowEffect[0];
+        windowBlend = windowEffect;
         windowSource = 5;
         windowDest = 6;
         windowKeepFlags = -1;
         windowSetFlags = 2;
     } else {
-        windowBlend = windowEffect[1];
+        windowBlend = windowEffectOutside;
         windowSource = 2;
         windowDest = 1;
         windowKeepFlags = -3;
@@ -596,7 +594,6 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
         windowFront.damaged->alphaBoost = v14;
 
     // The materials of the model.
-    ModelObject* go;
     Texture* dirt = 0;
     List<Sprite*>::Node* it = materials.Head();
     while (it) {
@@ -606,53 +603,49 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
         if (m->name.size() && strstr(m->name.c_str(), "#E"))
             reflectiveMaterials.push_back(it->Data());
         if (!stricmp(m->name.c_str(), "#E1 rearlight_left")) {
-            m->diffuse.v[3] = lampB;
+            m->diffuse.a = lampB;
             m->effect = a18;
             m->textureFactor.a = w;
             m->flags |= c1c;
             lightBrake[0].target = &it->Data()->texture;
             lightBrake[0].intact = it->Data()->texture;
             // MeshMaterial is the Sprite (MaterialSprite) of the model's material list.
-            go = new ModelObject(body, it->Data(), kGlowSize);
-            glow[0] = go;
+            ModelObject* go = glowBrakeLeft = new ModelObject(body, it->Data(), kGlowSize);
             go->name = "rearlights left";
             go->FirstMesh()->chunks[0]->material = glowMaterial;
             go->AttachTo(body);
         } else if (!stricmp(m->name.c_str(), "#E1 rearlight_right")) {
-            m->diffuse.v[3] = lampB;
+            m->diffuse.a = lampB;
             m->effect = a18;
             m->textureFactor.a = w;
             m->flags |= c1c;
             lightBrake[1].target = &it->Data()->texture;
             lightBrake[1].intact = it->Data()->texture;
-            go = new ModelObject(body, it->Data(), kGlowSize);
-            glow[1] = go;
+            ModelObject* go = glowBrakeRight = new ModelObject(body, it->Data(), kGlowSize);
             go->FirstMesh()->chunks[0]->material = glowMaterial;
             go->AttachTo(body);
         } else if (!stricmp(m->name.c_str(), "#E1 headlight_left")) {
-            m->diffuse.v[3] = lampB;
+            m->diffuse.a = lampB;
             m->effect = a18;
             m->textureFactor.a = w;
             m->flags |= c1c;
             lightFrontLeft[0].target = &it->Data()->texture;
             lightFrontLeft[0].intact = it->Data()->texture;
-            go = new ModelObject(body, it->Data(), kGlowSize);
-            glow[2] = go;
+            ModelObject* go = glowFrontLeft[0] = new ModelObject(body, it->Data(), kGlowSize);
             go->FirstMesh()->chunks[0]->material = glowMaterial;
             go->AttachTo(body);
         } else if (!stricmp(m->name.c_str(), "#E1 headlight_right")) {
-            m->diffuse.v[3] = lampB;
+            m->diffuse.a = lampB;
             m->effect = a18;
             m->textureFactor.a = w;
             m->flags |= c1c;
             lightFrontRight[0].target = &it->Data()->texture;
             lightFrontRight[0].intact = it->Data()->texture;
-            go = new ModelObject(body, it->Data(), kGlowSize);
-            glow[5] = go;
+            ModelObject* go = glowFrontRight[0] = new ModelObject(body, it->Data(), kGlowSize);
             go->FirstMesh()->chunks[0]->material = glowMaterial;
             go->AttachTo(body);
         } else if (!stricmp(m->name.c_str(), "#E1 window front")) {
-            m->diffuse.v[3] = lampOpacity;
+            m->diffuse.a = lampOpacity;
             m->effect = windowBlend;
             m->textureFactor.a = w;
             m->srcBlend = windowSource;
@@ -663,7 +656,7 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
             if (v14 && m->texture)
                 m->texture->alphaBoost = v14;
         } else if (!stricmp(m->name.c_str(), "#E1 window back")) {
-            m->diffuse.v[3] = lampOpacity;
+            m->diffuse.a = lampOpacity;
             m->effect = windowBlend;
             m->textureFactor.a = w;
             m->srcBlend = windowSource;
@@ -674,7 +667,7 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
             if (v14 && m->texture)
                 m->texture->alphaBoost = v14;
         } else if (!stricmp(m->name.c_str(), "#E1 window leftside")) {
-            m->diffuse.v[3] = lampOpacity;
+            m->diffuse.a = lampOpacity;
             m->effect = windowBlend;
             m->textureFactor.a = w;
             m->srcBlend = windowSource;
@@ -685,7 +678,7 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
             if (v14 && m->texture)
                 m->texture->alphaBoost = v14;
         } else if (!stricmp(m->name.c_str(), "#E1 window rightside")) {
-            m->diffuse.v[3] = lampOpacity;
+            m->diffuse.a = lampOpacity;
             m->effect = windowBlend;
             m->textureFactor.a = w;
             m->srcBlend = windowSource;
@@ -696,7 +689,7 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
             if (v14 && m->texture)
                 m->texture->alphaBoost = v14;
         } else if (strstr(m->name.c_str(), "#E")) {
-            m->diffuse.v[3] = lampA;
+            m->diffuse.a = lampA;
             m->effect = i54;
             m->textureFactor.a = w;
             m->flags |= c1c;
@@ -706,7 +699,7 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
             m->texture2 = windowTexture;
             m->flags |= 2;
             m->drawLast = 1;
-            m->SetEffect(0);
+            m->effect = 0;
             windowsMaterial = (MaterialSprite*)m;
         }
         
@@ -731,7 +724,7 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
                 break;
             }
             if (lampTex) {
-                m->SetEffect(lampTex);
+                m->effect = lampTex;
                 dirtMaterials.push_back(it->Data());
                 if (!dirt) {
                     std::string path(dir);
@@ -821,11 +814,11 @@ Car::~Car()
     for (i = 0; i < 4; i++) {
         delete shadowTyre[i];
     }
-    delete glow[0];
-    delete glow[1];
+    delete glowBrakeLeft;
+    delete glowBrakeRight;
     for (i = 0; i < 3; i++) {
-        if (glow[2 + i]) delete glow[2 + i];
-        if (glow[5 + i]) delete glow[5 + i];
+        if (glowFrontLeft[i]) delete glowFrontLeft[i];
+        if (glowFrontRight[i]) delete glowFrontRight[i];
         delete lightFrontLeft[i].light;
         delete lightFrontRight[i].light;
     }
@@ -1155,18 +1148,18 @@ void Car::LoadCarIni(const char* path, unsigned int checksum)
     driveLightPos = config.GetVector3("DriveLightLocation");
     driveLightColor = config.GetVector3("DriveLightColor");
     driveLightAngle = config.GetFloat("DriveLightAngle");
-    flare[0].radius = config.GetFloat("FrontFlareRadius");
-    flare[0].exponent = config.GetFloat("FrontFlareSharpness");
-    flare[0].bias = config.GetFloat("FrontFlareAlphaMin");
-    flare[1].radius = config.GetFloat("RearFlareRadius");
-    flare[1].exponent = config.GetFloat("RearFlareSharpness");
-    flare[1].bias = config.GetFloat("RearFlareAlphaMin");
-    flare[2].radius = config.GetFloat("BrakeFlareRadius");
-    flare[2].exponent = config.GetFloat("BrakeFlareSharpness");
-    flare[2].bias = config.GetFloat("BrakeFlareAlphaMin");
-    flare[3].radius = config.GetFloat("ReverseFlareRadius");
-    flare[3].exponent = config.GetFloat("ReverseFlareSharpness");
-    flare[3].bias = config.GetFloat("ReverseFlareAlphaMin");
+    frontFlare.radius = config.GetFloat("FrontFlareRadius");
+    frontFlare.exponent = config.GetFloat("FrontFlareSharpness");
+    frontFlare.bias = config.GetFloat("FrontFlareAlphaMin");
+    rearFlare.radius = config.GetFloat("RearFlareRadius");
+    rearFlare.exponent = config.GetFloat("RearFlareSharpness");
+    rearFlare.bias = config.GetFloat("RearFlareAlphaMin");
+    brakeFlare.radius = config.GetFloat("BrakeFlareRadius");
+    brakeFlare.exponent = config.GetFloat("BrakeFlareSharpness");
+    brakeFlare.bias = config.GetFloat("BrakeFlareAlphaMin");
+    reverseFlare.radius = config.GetFloat("ReverseFlareRadius");
+    reverseFlare.exponent = config.GetFloat("ReverseFlareSharpness");
+    reverseFlare.bias = config.GetFloat("ReverseFlareAlphaMin");
     Vec2 steer(config.GetVector2("SteeringSpeeds"));
     steeringSpeeds[0] = steer.x;
     steeringSpeeds[1] = steer.y;

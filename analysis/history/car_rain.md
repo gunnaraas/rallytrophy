@@ -234,3 +234,8 @@ Use the counted `for (int left = n; left; left--, d++)` loop, not do/while: it f
 
 Plain 43 bytes; with the node in a local 15. Exact with all five matrix copies through one inline `memcpy(d.m, s, sizeof(d.m))` helper and no `hood` local, but only this function
 needs the helper. As SceneTransform::operator= the memcpy makes 12 functions differ. The tag stays.
+
+## 2027-01-02: CarRain::Render 0x46e430, tag gone
+
+`liveBody = bodyObject->world;`, `if (hoodObject != 0) { liveHood = hoodObject->world; ..`. Before, one-use `const SceneTransform&` locals. SceneTransform::operator= (history/headers.md) has the
+reference as its parameter.

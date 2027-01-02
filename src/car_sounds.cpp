@@ -151,13 +151,13 @@ void Car::InitSounds(const std::string& dir)
         InitSlot(this, 2, idle, 0xe);
         InitSlot(this, 4, idle, 0xa);
         InitSlot(this, 3, idle, 0xa);
-        crashSample[0] = g_soundSystem->LoadSample("data/soundfx/window_smash1.wav");
-        crashSample[1] = g_soundSystem->LoadSample("data/soundfx/window_smash2.wav");
-        crashSample[2] = g_soundSystem->LoadSample("data/soundfx/light_smash.wav");
-        crashSample[3] = g_soundSystem->LoadSample("data/soundfx/hard_crash1.wav");
-        crashSample[4] = g_soundSystem->LoadSample("data/soundfx/hard_crash2.wav");
-        crashSample[5] = g_soundSystem->LoadSample("data/soundfx/soft_crash1.wav");
-        crashSample[6] = g_soundSystem->LoadSample("data/soundfx/soft_crash2.wav");
+        windowSmashSample[0] = g_soundSystem->LoadSample("data/soundfx/window_smash1.wav");
+        windowSmashSample[1] = g_soundSystem->LoadSample("data/soundfx/window_smash2.wav");
+        lightSmashSample = g_soundSystem->LoadSample("data/soundfx/light_smash.wav");
+        hardCrashSample[0] = g_soundSystem->LoadSample("data/soundfx/hard_crash1.wav");
+        hardCrashSample[1] = g_soundSystem->LoadSample("data/soundfx/hard_crash2.wav");
+        softCrashSample[0] = g_soundSystem->LoadSample("data/soundfx/soft_crash1.wav");
+        softCrashSample[1] = g_soundSystem->LoadSample("data/soundfx/soft_crash2.wav");
         InitCrash(this, 1, 3);
         InitCrash(this, 2, 1);
         InitCrash(this, 0, 2);
@@ -177,13 +177,13 @@ void Car::ReleaseSounds()
             engineLayer[i + 1].sample = 0;
             engineLayer[i + 5].sample = 0;
         }
-        g_soundSystem->ReleaseSample(crashSample[0]);
-        g_soundSystem->ReleaseSample(crashSample[1]);
-        g_soundSystem->ReleaseSample(crashSample[2]);
-        g_soundSystem->ReleaseSample(crashSample[3]);
-        g_soundSystem->ReleaseSample(crashSample[4]);
-        g_soundSystem->ReleaseSample(crashSample[5]);
-        g_soundSystem->ReleaseSample(crashSample[6]);
+        g_soundSystem->ReleaseSample(windowSmashSample[0]);
+        g_soundSystem->ReleaseSample(windowSmashSample[1]);
+        g_soundSystem->ReleaseSample(lightSmashSample);
+        g_soundSystem->ReleaseSample(hardCrashSample[0]);
+        g_soundSystem->ReleaseSample(hardCrashSample[1]);
+        g_soundSystem->ReleaseSample(softCrashSample[0]);
+        g_soundSystem->ReleaseSample(softCrashSample[1]);
     }
 }
 
@@ -211,42 +211,42 @@ void Car::StartSounds()
     }
     DEBUG_LOG("dummy samples");
     Sample* idle = engineLayer[1].sample;
-    slotSound0.SetSample(idle);
-    slotSound2.SetSample(idle);
-    slotSound3.SetSample(idle);
-    slotSound4.SetSample(idle);
-    slotSound1.SetSample(idle);
-    slotSurface0 = 0;
-    slotSurface2 = 0;
-    slotSurface3 = 0;
-    slotSurface4 = 0;
-    slotSurface1 = 0;
+    slot0.source.SetSample(idle);
+    slot2.source.SetSample(idle);
+    slot3.source.SetSample(idle);
+    slot4.source.SetSample(idle);
+    slot1.source.SetSample(idle);
+    slot0.surface = 0;
+    slot2.surface = 0;
+    slot3.surface = 0;
+    slot4.surface = 0;
+    slot1.surface = 0;
     if (player->local) {
         DEBUG_LOG("add surface sounds");
-        g_soundSystem->AddSource(&slotSound0);
-        g_soundSystem->AddSource(&slotSound2);
-        g_soundSystem->AddSource(&slotSound3);
-        g_soundSystem->AddSource(&slotSound4);
-        g_soundSystem->AddSource(&slotSound1);
+        g_soundSystem->AddSource(&slot0.source);
+        g_soundSystem->AddSource(&slot2.source);
+        g_soundSystem->AddSource(&slot3.source);
+        g_soundSystem->AddSource(&slot4.source);
+        g_soundSystem->AddSource(&slot1.source);
         g_soundSystem->AddSource(&windowSmashSound);
         g_soundSystem->AddSource(&impactSound);
         g_soundSystem->AddSource(&lightSmashSound);
         DEBUG_LOG("start sounds");
-        slotSound0.fadeLevel = 0;
-        slotSound0.Play();
-        slotSound0.SetVolume(0);
-        slotSound2.fadeLevel = 0;
-        slotSound2.Play();
-        slotSound2.SetVolume(0);
-        slotSound3.fadeLevel = 0;
-        slotSound3.Play();
-        slotSound3.SetVolume(0);
-        slotSound4.fadeLevel = 0;
-        slotSound4.Play();
-        slotSound4.SetVolume(0);
-        slotSound1.fadeLevel = 0;
-        slotSound1.Play();
-        slotSound1.SetVolume(0);
+        slot0.source.fadeLevel = 0;
+        slot0.source.Play();
+        slot0.source.SetVolume(0);
+        slot2.source.fadeLevel = 0;
+        slot2.source.Play();
+        slot2.source.SetVolume(0);
+        slot3.source.fadeLevel = 0;
+        slot3.source.Play();
+        slot3.source.SetVolume(0);
+        slot4.source.fadeLevel = 0;
+        slot4.source.Play();
+        slot4.source.SetVolume(0);
+        slot1.source.fadeLevel = 0;
+        slot1.source.Play();
+        slot1.source.SetVolume(0);
         DEBUG_LOG("audio start ok");
     }
 }
@@ -268,19 +268,19 @@ void Car::StopSounds()
         g_soundSystem->RemoveSource(&exhaustLayer[i].source);
     }
     if (player->local) {
-        slotSound0.Stop();
-        slotSound2.Stop();
-        slotSound3.Stop();
-        slotSound4.Stop();
-        slotSound1.Stop();
+        slot0.source.Stop();
+        slot2.source.Stop();
+        slot3.source.Stop();
+        slot4.source.Stop();
+        slot1.source.Stop();
         windowSmashSound.Stop();
         lightSmashSound.Stop();
         impactSound.Stop();
-        g_soundSystem->RemoveSource(&slotSound0);
-        g_soundSystem->RemoveSource(&slotSound2);
-        g_soundSystem->RemoveSource(&slotSound3);
-        g_soundSystem->RemoveSource(&slotSound4);
-        g_soundSystem->RemoveSource(&slotSound1);
+        g_soundSystem->RemoveSource(&slot0.source);
+        g_soundSystem->RemoveSource(&slot2.source);
+        g_soundSystem->RemoveSource(&slot3.source);
+        g_soundSystem->RemoveSource(&slot4.source);
+        g_soundSystem->RemoveSource(&slot1.source);
         g_soundSystem->RemoveSource(&windowSmashSound);
         g_soundSystem->RemoveSource(&impactSound);
         g_soundSystem->RemoveSource(&lightSmashSound);
@@ -295,21 +295,21 @@ void Car::StopSounds()
         entry = stage->GETTER(bestId); \
         sample = entry->sample; \
         if (sample && GUARD) { \
-            int level = slotSound##SRC.fadeLevel; \
-            if (sample != slotSound##SRC.sample) { \
+            int level = slot##SRC.source.fadeLevel; \
+            if (sample != slot##SRC.source.sample) { \
                 level -= dt; \
                 if (level < 0) { \
                     level = 0; \
-                    slotSound##SRC.SetSample(sample); \
-                    slotSurface##SRC = entry; \
+                    slot##SRC.source.SetSample(sample); \
+                    slot##SRC.surface = entry; \
                 } \
             } else { \
                 level += dt; \
             } \
             if (level > 0x100) \
                 level = 0x100; \
-            slotSound##SRC.fadeLevel = level; \
-            SampleHolder* ref = slotSurface##SRC; \
+            slot##SRC.source.fadeLevel = level; \
+            SampleHolder* ref = slot##SRC.surface; \
             if (ref) { \
                 float x = XEXPR; \
                 float volume = SoundVolumeCurve(x, ref) * g_volumes.engine / 100.0f; \
@@ -319,22 +319,21 @@ void Car::StopSounds()
                     f = 0.0f; \
                 else if (*(int*)&f > 0x3f800000) \
                     f = 1.0f; \
-                slotSound##SRC.SetVolume(FloatToInt(f * volume)); \
-                slotSound##SRC.SetRate((int)((float)sample->rate * pitch)); \
-                slotSound##SRC.SetRange(slotSurface##SRC->atten.x, slotSurface##SRC->atten.y); \
+                slot##SRC.source.SetVolume(FloatToInt(f * volume)); \
+                slot##SRC.source.SetRate((int)((float)sample->rate * pitch)); \
+                slot##SRC.source.SetRange(slot##SRC.surface->atten.x, slot##SRC.surface->atten.y); \
             } \
         } else { \
-            slotSound##SRC.SetVolume(0); \
-            slotSound##SRC.fadeLevel = 0; \
+            slot##SRC.source.SetVolume(0); \
+            slot##SRC.source.fadeLevel = 0; \
         } \
     }
 
 // Updates per frame (dt in ms) the speech and crash one-shots, the engine and exhaust layers and the surface loops. The
 // one-shots, speech and surface loops are only for a local player.
 // The second read of viewOffset and the names `engine` and `exhaust` must stay for the match.
-// fakematch: 2027-01-02: which expressions have a name is picked: the queue entries, sound sources, layers and wheels are
-// written out, and the first loop has its own `i`; with a pointer local for any one of them, or the
-// outer `i`, 6 bytes differ.
+// fakematch: 2027-01-02: which expressions have a name is picked: the layers and wheels have one, the queue entries and
+// sound slots are written out, and the first loop has its own `i`; with any other choice 6 bytes differ.
 // FUNCTION: RALLYTROPHY 0x467440
 // History: analysis/history/car_sounds.md
 void Car::UpdateSounds(int dt)
@@ -391,24 +390,24 @@ void Car::UpdateSounds(int dt)
             }
         }
         if (lightBreaks) {
-            lightSmashSound.SetSample(crashSample[2]);
+            lightSmashSound.SetSample(lightSmashSample);
             lightSmashSound.SetVolume(g_volumes.effects * 127 / 100);
             lightSmashSound.SetPosition(&lightPos);
             lightSmashSound.Play();
         }
         if (windowBreaks) {
-            windowSmashSound.SetSample(crashSample[rand() & 1]);
+            windowSmashSound.SetSample(windowSmashSample[rand() & 1]);
             windowSmashSound.SetVolume(g_volumes.effects * 127 / 100);
             windowSmashSound.SetPosition(&windowPos);
             windowSmashSound.Play();
         }
         if (hardCount) {
-            impactSound.SetSample(crashSample[3 + (rand() & 1)]);
+            impactSound.SetSample(hardCrashSample[rand() & 1]);
             impactSound.SetVolume(hardVolume * g_volumes.effects / 100);
             impactSound.SetPosition(&hardPos);
             impactSound.Play();
         } else if (softCount) {
-            impactSound.SetSample(crashSample[5 + (rand() & 1)]);
+            impactSound.SetSample(softCrashSample[rand() & 1]);
             impactSound.SetVolume(softVolume * g_volumes.effects / 100);
             impactSound.SetPosition(&softPos);
             impactSound.Play();
@@ -432,25 +431,27 @@ void Car::UpdateSounds(int dt)
         fade[1] = SoundRangeFade(rpm, &engineLayer[2].range, engineLayer[2].fade, 1, 1);
         fade[2] = SoundRangeFade(rpm, &engineLayer[3].range, engineLayer[3].fade, 1, 0);
         for (i = 0; i < 3; i++) {
-            int volume = FloatToInt((engineLayer[1 + i].acc * throttle + engineLayer[1 + i].volume) * fade[i]);
+            SoundLayer& layer = engineLayer[1 + i];
+            int volume = FloatToInt((layer.acc * throttle + layer.volume) * fade[i]);
             volumes[i] = volume;
             if (volume) {
-                int rate = engineLayer[1 + i].sample->rate;
-                engineLayer[1 + i].source.SetRate((int)((float)rate * rpm / engineLayer[1 + i].range.rateDivisor));
+                int rate = layer.sample->rate;
+                layer.source.SetRate((int)((float)rate * rpm / layer.range.rateDivisor));
             }
-            engineLayer[1 + i].source.SetVolume(volume * g_volumes.engine / 100);
+            layer.source.SetVolume(volume * g_volumes.engine / 100);
         }
         fade[0] = SoundRangeFade(rpm, &exhaustLayer[1].range, exhaustLayer[1].fade, 0, 1);
         fade[1] = SoundRangeFade(rpm, &exhaustLayer[2].range, exhaustLayer[2].fade, 1, 1);
         fade[2] = SoundRangeFade(rpm, &exhaustLayer[3].range, exhaustLayer[3].fade, 1, 0);
         for (i = 0; i < 3; i++) {
-            int volume = FloatToInt((exhaustLayer[1 + i].acc * throttle + exhaustLayer[1 + i].volume) * fade[i]);
+            SoundLayer& layer = exhaustLayer[1 + i];
+            int volume = FloatToInt((layer.acc * throttle + layer.volume) * fade[i]);
             volumes[i] = volume;
             if (volume) {
-                int rate = exhaustLayer[1 + i].sample->rate;
-                exhaustLayer[1 + i].source.SetRate((int)((float)rate * rpm / exhaustLayer[1 + i].range.rateDivisor));
+                int rate = layer.sample->rate;
+                layer.source.SetRate((int)((float)rate * rpm / layer.range.rateDivisor));
             }
-            exhaustLayer[1 + i].source.SetVolume(volume * g_volumes.engine / 100);
+            layer.source.SetVolume(volume * g_volumes.engine / 100);
         }
 
     }
@@ -501,32 +502,33 @@ void Car::UpdateSounds(int dt)
             }
         }
         if (!best) {
-            slotSound0.SetVolume(0);
-            slotSound1.SetVolume(0);
-            slotSound2.SetVolume(0);
-            slotSound3.SetVolume(0);
-            slotSound4.SetVolume(0);
+            slot0.source.SetVolume(0);
+            slot1.source.SetVolume(0);
+            slot2.source.SetVolume(0);
+            slot3.source.SetVolume(0);
+            slot4.source.SetVolume(0);
             return;
         }
-        slotSound0.SetVolume(0);
-        slotSound1.SetVolume(0);
-        slotSound2.SetVolume(0);
-        slotSound3.SetVolume(0);
-        slotSound4.SetVolume(0);
-        slotSound0.SetPosition(&body->position);
-        slotSound1.SetPosition(&body->position);
-        slotSound2.SetPosition(&body->position);
-        slotSound3.SetPosition(&body->position);
-        slotSound4.SetPosition(&body->position);
+        slot0.source.SetVolume(0);
+        slot1.source.SetVolume(0);
+        slot2.source.SetVolume(0);
+        slot3.source.SetVolume(0);
+        slot4.source.SetVolume(0);
+        slot0.source.SetPosition(&body->position);
+        slot1.source.SetPosition(&body->position);
+        slot2.source.SetPosition(&body->position);
+        slot3.source.SetPosition(&body->position);
+        slot4.source.SetPosition(&body->position);
 
         float sum68 = 0, sum64 = 0, sum6c = 0, sum70 = 0;
         int n = 0;
         for (i = 0; i < 4; i++) {
-            if (wheel[i].active) {
-                sum68 += wheel[i].lonSlipRatio;
-                sum64 += wheel[i].GetSlipAngle();
-                sum6c += wheel[i].GetLonSlipSpeed();
-                sum70 += wheel[i].GetLatSlipSpeed();
+            Wheel& w = wheel[i];
+            if (w.active) {
+                sum68 += w.lonSlipRatio;
+                sum64 += w.GetSlipAngle();
+                sum6c += w.GetLonSlipSpeed();
+                sum70 += w.GetLatSlipSpeed();
                 n++;
             }
         }

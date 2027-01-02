@@ -20,10 +20,8 @@ public:
     const Vec3& Forward() const { return world.Row(2); }    // the lamp's axis
     Vec3& Position() { return world.Row(3); }
 
-    // fakematch: 2026-12-28: setters for Car::Car; with any of them as a plain store its length differs.
-    // The arguments of SetBias and SetExponent are loaded with fld/fstp there, which a plain store does not give.
-    void SetMirror(int value) { mirror = value; }
-    void SetTexture(void* value) { texture = value; }
+    // fakematch: 2027-01-02: setters for Car::Car; with plain stores it differs: their arguments are loaded with
+    // fld/fstp there.
     void SetBias(float value) { bias = value; }
     void SetExponent(float value) { exponent = value; }
     void* texture;                     // 0x124: glow material (a Sprite) of the light kind

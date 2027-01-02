@@ -218,12 +218,9 @@ void CarRain::Render(RenderDevice* device, Camera* camera)
     if (texture == 0) {
         return;
     }
-    // fakematch: 2026-12-25: the reference is read once; bodyObject->world itself gives 43 differing bytes.
-    const SceneTransform& bodyWorld = bodyObject->world;
-    liveBody = bodyWorld;
-    SceneNode* hood = hoodObject;
-    if (hood != 0) {
-        liveHood = hood->world;
+    liveBody = bodyObject->world;
+    if (hoodObject != 0) {
+        liveHood = hoodObject->world;
     } else {
         liveHood = savedHood;
         liveHood.position = hoodPos;

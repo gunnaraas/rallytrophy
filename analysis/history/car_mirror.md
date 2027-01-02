@@ -57,3 +57,8 @@ members, so the tag stays.
   but RaceSession::RaceLoop 0x493650 needs the density copied as an integer. None of 280 setters is exact in both, and with the two members LoadConfig 0x411600
   differs in 3 bytes. Not merged.
 - The camera set-up as one function for 0x464c10 and 0x464ef0, or only the eye point (216 forms): 6 lines at best, and y before z is wrong in each.
+
+## 2027-01-02: the fog, no further form
+
+RaceSession::RaceLoop 0x493650 copies the density as an integer, so it is a plain assignment there, and a setter or an accessor would serve DrawMirror alone. Whatever class holds the three values,
+that is one user, so the tag stays as it is and the fog stays a Vec3. No new forms were compiled.

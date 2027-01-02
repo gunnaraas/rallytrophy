@@ -84,11 +84,11 @@ void Car::UpdateSteering(float dt)
     float sp1 = this->spring[1].length;
     float tb = this->frontCamberAngle;
     float s0 = this->spring[0].length; float tb0 = this->frontCamberAngle;
-    dt = this->frontStatic[this->setup[2]];
-    if (s0 < dt) x = (dt - s0) * this->frontInvStatic[this->setup[2]] * this->frontCamberTravelUp + tb0;
-    else x = (s0 - dt) * this->frontInvTravel[this->setup[2]] * this->frontCamberTravelDown + tb0;
-    if (sp1 < dt) tb = (dt - sp1) * this->frontInvStatic[this->setup[2]] * this->frontCamberTravelUp + tb;
-    else tb = (sp1 - dt) * this->frontInvTravel[this->setup[2]] * this->frontCamberTravelDown + tb;
+    dt = this->frontStatic[this->suspensionSetup];
+    if (s0 < dt) x = (dt - s0) * this->frontInvStatic[this->suspensionSetup] * this->frontCamberTravelUp + tb0;
+    else x = (s0 - dt) * this->frontInvTravel[this->suspensionSetup] * this->frontCamberTravelDown + tb0;
+    if (sp1 < dt) tb = (dt - sp1) * this->frontInvStatic[this->suspensionSetup] * this->frontCamberTravelUp + tb;
+    else tb = (sp1 - dt) * this->frontInvTravel[this->suspensionSetup] * this->frontCamberTravelDown + tb;
     float y = tb;
     float steer = this->steerAnalog;
     float l0 = (1.0f - this->wheel[0].steerDamage * 0.5f) * steer - this->wheel[0].steerDamage * 0.25f;
@@ -144,11 +144,11 @@ void Car::UpdateSteering(float dt)
         tb = this->rearCamberAngle;
         float s3 = this->spring[3].length; float cb0 = this->rearCamberAngle;
         float x2;
-        dt = this->rearStatic[this->setup[2]];
-        if (s3 < dt) x2 = (dt - s3) * this->rearInvStatic[this->setup[2]] * this->rearCamberTravelUp + cb0;
-        else x2 = (s3 - dt) * this->rearInvTravel[this->setup[2]] * this->rearCamberTravelDown + cb0;
-        if (sp1 < dt) tb = (dt - sp1) * this->rearInvStatic[this->setup[2]] * this->rearCamberTravelUp + tb;
-        else tb = (sp1 - dt) * this->rearInvTravel[this->setup[2]] * this->rearCamberTravelDown + tb;
+        dt = this->rearStatic[this->suspensionSetup];
+        if (s3 < dt) x2 = (dt - s3) * this->rearInvStatic[this->suspensionSetup] * this->rearCamberTravelUp + cb0;
+        else x2 = (s3 - dt) * this->rearInvTravel[this->suspensionSetup] * this->rearCamberTravelDown + cb0;
+        if (sp1 < dt) tb = (dt - sp1) * this->rearInvStatic[this->suspensionSetup] * this->rearCamberTravelUp + tb;
+        else tb = (sp1 - dt) * this->rearInvTravel[this->suspensionSetup] * this->rearCamberTravelDown + tb;
         Wheel* w3 = &this->wheel[3];
         w3->local.m[8] = 0;
         w3->local.m[9] = 0;
@@ -432,7 +432,7 @@ static inline void SetPhysicsStep(float step, float rate) { g_physicsStep = step
 
 // Applies the force f at the world point p: adds it to the body force, and f x (p - centre) to the torque.
 // fakematch: 2026-12-28: a helper of PhysicsStep only, per component; with CarBody::AddForceAt, the same in the plain
-// form, that function is 1925 bytes instead of 2002.
+// form, that function is 1919 bytes instead of 2002.
 static inline void AddForceAt(CarBody* b, const Vec3& f, const Vec3& p)
 {
     Vec3 arm;
@@ -462,7 +462,7 @@ void Car::PhysicsStep(float dt)
     this->savedOrientation.v[3] = b->orientation.v[3];
     this->savedMatrix = b->local;
     this->savedPosition = b->position;
-    b->dt = dt;
+    b->SetTimeStep(dt);
     b->force += gravity;
     {
         int n = 0;
@@ -483,7 +483,7 @@ void Car::PhysicsStep(float dt)
     float e = expf(s2 * s2 * -3.0f);
     Vec3 wp;
     X87XformT(&wp.x, &this->downForceCenter.x, b->local.m, &b->position.x);
-    // fakematch: 2026-12-28: declared first; `Vec3 downForce = b->Up();` gives 17 differing bytes.
+    // fakematch: 2026-12-28: declared first; `Vec3 downForce = b->Up();` gives 29 differing bytes.
     Vec3 downForce;
     downForce = b->Up();
     downForce *= -(e * this->downForceConst * speed2);
@@ -496,7 +496,7 @@ void Car::PhysicsStep(float dt)
         float d2 = vel.Dot(b->local.Row(2));
         float sc = this->damageBody * 0.4f + 1.0f;
         float factor = (d2 * this->aero.z * d2 + d1 * this->aero.y * d1 + d0 * this->aero.x * d0) * sc;
-        // fakematch: 2026-12-28: the local is read once; the product in the call gives 121 differing bytes.
+        // fakematch: 2026-12-28: the local is read once; the product in the call gives 133 differing bytes.
         float dragForce = factor * speed2;
         X87XformT(&wp2.x, &this->aeroDragLoc.x, b->local.m, &b->position.x);
         AddForceAt(b, vel * -dragForce, wp2);
@@ -534,9 +534,7 @@ void Car::PhysicsStep(float dt)
             delta *= 0.05f;
             b->position += delta;
             Vec3 centre = b->centre; // the center of mass moves with the body
-            centre.x += delta.x;
-            centre.y += delta.y;
-            centre.z += delta.z;
+            centre += delta;
             b->centre = centre;
         }
     } else {
@@ -559,8 +557,8 @@ void Car::PhysicsStep(float dt)
 void Car::ApplySuspensionForces()
 {
     CarBody* body = this->body;
-    float front = (spring[1].Length() - spring[0].Length()) * frontRollBar[setup[2]];
-    float rear = (spring[2].Length() - spring[3].Length()) * rearRollBar[setup[2]];
+    float front = (spring[1].Length() - spring[0].Length()) * frontRollBar[suspensionSetup];
+    float rear = (spring[2].Length() - spring[3].Length()) * rearRollBar[suspensionSetup];
     float arb[4];
     arb[0] = front;
     arb[1] = -front;
@@ -851,9 +849,9 @@ void Car::PlaceAt(const Vec3& start, const SceneTransform& world)
                 h[i] = r * W7_kRay;
                 hit[i] = 1;
                 if (i < 2)
-                    h[i] -= frontStatic[setup[2]];
+                    h[i] -= frontStatic[suspensionSetup];
                 else
-                    h[i] -= rearStatic[setup[2]];
+                    h[i] -= rearStatic[suspensionSetup];
             } else {
                 hit[i] = 0;
             }
@@ -906,9 +904,9 @@ void Car::PlaceAt(const Vec3& start, const SceneTransform& world)
         if (r < best) {
             best = r;
             if (i < 2)
-                off = r * W7_kRay - frontStatic[setup[2]];
+                off = r * W7_kRay - frontStatic[suspensionSetup];
             else
-                off = r * W7_kRay - rearStatic[setup[2]];
+                off = r * W7_kRay - rearStatic[suspensionSetup];
         }
     }
     body->position -= body->Up() * off;

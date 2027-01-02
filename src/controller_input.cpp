@@ -1,6 +1,7 @@
 // Game controller input through DirectInput 8, including force feedback.
 #include "controller_input.h"
 #include "rallytrophy.h"
+#include "input.h"
 #include "texture.h"
 #include "dinput8.h"
 #include "config_type.h"

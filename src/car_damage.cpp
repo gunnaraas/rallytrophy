@@ -48,13 +48,6 @@ static inline void InvertRigid(float* m)
     m[9] = t;
 }
 
-// Falls off smoothly (smoothstep) from 1 at the square distance g2 to 0 at r2.
-inline float Falloff(float d2, float r2, float g2)
-{
-    float t = (r2 - d2) * (1.0f / (r2 - g2));
-    return (3.0f - (t + t)) * t * t;
-}
-
 inline float Brake(const Wheel& w) { return w.brakeDamage; }
 inline float SteerDamage(const Wheel& w) { return w.steerDamage; }
 
@@ -74,7 +67,6 @@ void Car::AddContact(Vec3* a, Vec3* b, float strength)
 // Turns the contacts collected in a step into dents of the body, trunk and hood meshes, into damage of the parts and
 // wheels, and into broken windows and loose hood or trunk. Drops them when damage is off or the player has finished
 // (except in replay mode 2).
-// The direct reads of `part->position` in the trunk and hood blocks must stay for the match.
 // FUNCTION: RALLYTROPHY 0x459910
 // History: analysis/history/car_damage.md
 void Car::ProcessContacts()
@@ -165,15 +157,12 @@ void Car::ProcessContacts()
 
     // dents in the trunk and hood parts, in their own frame
     if (trunkCrash) {
-        ModelObject* part = trunkCrash;
         SceneTransform inv2;
-        mesh = part->FirstMesh();
-        // fakematch: 2026-12-23: `local` is read once; without the references 110 bytes differ.
-        const SceneTransform& local = part->local;
-        inv2 = local;
-        inv2.m[12] = part->position.x;
-        inv2.m[13] = part->position.y;
-        inv2.m[14] = part->position.z;
+        mesh = trunkCrash->FirstMesh();
+        inv2 = trunkCrash->local;
+        inv2.m[12] = trunkCrash->position.x;
+        inv2.m[13] = trunkCrash->position.y;
+        inv2.m[14] = trunkCrash->position.z;
         InvertRigid(inv2.m);
         for (i = 0; i < contactCount; i++) {
             DamageContact* r = &contacts[i];
@@ -186,15 +175,12 @@ void Car::ProcessContacts()
         }
     }
     if (hoodCrash) {
-        ModelObject* part = hoodCrash;
         SceneTransform inv2;
-        mesh = part->FirstMesh();
-        // fakematch: 2026-12-23: `local` is read once; without the references 110 bytes differ.
-        const SceneTransform& local = part->local;
-        inv2 = local;
-        inv2.m[12] = part->position.x;
-        inv2.m[13] = part->position.y;
-        inv2.m[14] = part->position.z;
+        mesh = hoodCrash->FirstMesh();
+        inv2 = hoodCrash->local;
+        inv2.m[12] = hoodCrash->position.x;
+        inv2.m[13] = hoodCrash->position.y;
+        inv2.m[14] = hoodCrash->position.z;
         InvertRigid(inv2.m);
         for (i = 0; i < contactCount; i++) {
             DamageContact* r = &contacts[i];
@@ -208,9 +194,9 @@ void Car::ProcessContacts()
     }
 
     // Suspension (wheelDamage), brakes and steering of each wheel. A contact counts fully inside its inner radius and
-    // falls off smoothly to 0 at the outer radius (1.5 times that for brakes and steering), here and in the two parts
-    // below. Braking wears the brakes a little
-    // on every call with a contact. The steering is only damaged while the brake of the wheel is not fully broken.
+    // falls off smoothly (smoothstep of the square distance) to 0 at the outer radius (1.5 times that for brakes and
+    // steering), here and in the two parts below. Braking wears the brakes a little on every call with a contact. The
+    // steering is only damaged while the brake of the wheel is not fully broken.
     float extra = 0.0f;
     if (brake > 0.5f) {
         extra = brake * 0.0002f;
@@ -225,14 +211,14 @@ void Car::ProcessContacts()
                 // fakematch: 2026-12-29: sums from x over z to y, also in the two loops below; d.SquaredLength() gives
                 // 10 differing bytes, d.Dot(d) as in the driveshaft loop 12 or more.
                 float d2 = d.y * d.y + (d.z * d.z + d.x * d.x);
-                float rad = r->outerRadius;
-                float r2 = rad * rad;
+                float r2 = r->outerRadius * r->outerRadius;
                 if (d2 < r2) {
                     float k = r->amount;
                     float g = r->innerRadius;
                     float g2 = g * g;
                     if (d2 > g2) {
-                        k = Falloff(d2, r2, g2) * r->amount;
+                        float t = (r2 - d2) * (1.0f / (r2 - g2));
+                        k = (3.0f - (t + t)) * t * t * r->amount;
                     }
                     wheelDamage[w] += k * 0.02f;
                 }
@@ -257,7 +243,8 @@ void Car::ProcessContacts()
                     float g2 = g * g;
                     float k = r->amount;
                     if (d2 > g2) {
-                        k = Falloff(d2, r2, g2) * r->amount;
+                        float t = (r2 - d2) * (1.0f / (r2 - g2));
+                        k = (3.0f - (t + t)) * t * t * r->amount;
                     }
                     if ((rand() & 0x7f) < 0x28) {
                         b += k * 0.03f;
@@ -293,7 +280,8 @@ void Car::ProcessContacts()
                 float g2 = g * g;
                 float k = r->amount;
                 if (d2 > g2) {
-                    k = Falloff(d2, r2, g2) * r->amount;
+                    float t = (r2 - d2) * (1.0f / (r2 - g2));
+                    k = (3.0f - (t + t)) * t * t * r->amount;
                 }
                 if ((rand() & 0x7f) < 0x23) {
                     acc += k * 0.03f;
@@ -311,7 +299,7 @@ void Car::ProcessContacts()
             Vec3 d(r->pos);
             d.y -= body->ownBounds.min.y;
             d.z = 0.0f;
-            float d2 = d.Dot(d);
+            float d2 = d.SquaredLength();
             float rad = r->outerRadius;
             float r2 = rad * rad;
             if (d2 < r2) {
@@ -319,7 +307,8 @@ void Car::ProcessContacts()
                 float g2 = g * g;
                 float k = r->amount;
                 if (d2 > g2) {
-                    k = Falloff(d2, r2, g2) * r->amount;
+                    float t = (r2 - d2) * (1.0f / (r2 - g2));
+                    k = (3.0f - (t + t)) * t * t * r->amount;
                 }
                 if ((rand() & 0x7f) < 0x40) {
                     acc += k * 0.03f;
@@ -445,13 +434,13 @@ void Car::ApplyWheelDamage(int n)
 {
     float base, b, c;
     if (n < 2) {
-        base = frontConst[setup[2]];
-        b = frontBump[setup[2]];
-        c = frontRebound[setup[2]];
+        base = frontConst[suspensionSetup];
+        b = frontBump[suspensionSetup];
+        c = frontRebound[suspensionSetup];
     } else {
-        base = rearConst[setup[2]];
-        b = rearBump[setup[2]];
-        c = rearRebound[setup[2]];
+        base = rearConst[suspensionSetup];
+        b = rearBump[suspensionSetup];
+        c = rearRebound[suspensionSetup];
     }
     float d = wheelDamage[n];
     spring[n].springConst = (1.0f - d * 0.45f) * base;
@@ -535,11 +524,11 @@ void Car::RebuildLights()
                 *lightFrontRight[i].target = lightFrontRight[i].intact;
             }
         }
-        if (glow[2 + i]) {
-            glow[2 + i]->AttachTo(body);
+        if (glowFrontLeft[i]) {
+            glowFrontLeft[i]->AttachTo(body);
         }
-        if (glow[5 + i]) {
-            glow[5 + i]->AttachTo(body);
+        if (glowFrontRight[i]) {
+            glowFrontRight[i]->AttachTo(body);
         }
     }
     for (i = 0; i < 2; i++) {
@@ -562,11 +551,11 @@ void Car::RebuildLights()
             lightReverse[i].broken = 0;
         }
     }
-    if (glow[0]) {
-        glow[0]->AttachTo(body);
+    if (glowBrakeLeft) {
+        glowBrakeLeft->AttachTo(body);
     }
-    if (glow[1]) {
-        glow[1]->AttachTo(body);
+    if (glowBrakeRight) {
+        glowBrakeRight->AttachTo(body);
     }
 }
 

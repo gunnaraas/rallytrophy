@@ -145,10 +145,10 @@ struct CarSpring {
     void SetBumper(float length, float stiffness) { limit = length; bumperConst = stiffness; }
     void SetDamping(float bumpValue, float reboundValue) { bump = bumpValue; rebound = reboundValue; }
     Vec3 anchor;                       // 0x00: attachment point of the spring on the body
-    float springConst;                 // 0x0c: frontConst/rearConst[setup[2]]
-    float bump;                        // 0x10: frontBump/rearBump[setup[2]]
-    float rebound;                     // 0x14: frontRebound/rearRebound[setup[2]]
-    float rest;                        // 0x18: frontRest/rearRest[setup[2]]
+    float springConst;                 // 0x0c: frontConst/rearConst[suspensionSetup]
+    float bump;                        // 0x10: frontBump/rearBump[suspensionSetup]
+    float rebound;                     // 0x14: frontRebound/rearRebound[suspensionSetup]
+    float rest;                        // 0x18: frontRest/rearRest[suspensionSetup]
     float suspMin;                     // 0x1c
     float suspMax;                     // 0x20
     float length;                      // 0x24: distance from the top of the travel (large = extended)
@@ -315,7 +315,11 @@ public:
     void DrawEnvironmentMap(class Camera* view, class DrawContext* context); // 0x459270
 
     // Chosen presets 0..4: tire dynamics, gearing, suspension, balance, steering (2 = middle)
-    int setup[5];                      // 0x00
+    int tyreSetup;                     // 0x00
+    int gearingSetup;                  // 0x04
+    int suspensionSetup;               // 0x08
+    int balanceSetup;                  // 0x0c
+    int steeringSetup;                 // 0x10
     float brakeFrontShare;             // 0x14: share of the brake torque on the front axle (selected from brakeBalance)
     // TireTurnAngleIn (scaled); steer < 0 gives it to the right wheel (UpdateSteering)
     float lockIn;                      // 0x18
@@ -356,7 +360,10 @@ public:
     RawVec3 driveLightPos;             // 0x1090
     RawVec3 driveLightColor;           // 0x109c
     float driveLightAngle;             // 0x10a8
-    FlareParams flare[4];              // 0x10ac: front, rear, brake, reverse
+    FlareParams frontFlare;            // 0x10ac
+    FlareParams rearFlare;             // 0x10b8
+    FlareParams brakeFlare;            // 0x10c4
+    FlareParams reverseFlare;          // 0x10d0
     float steeringSpeeds[2];              // 0x10dc
     float steeringLimit;                  // 0x10e4: loaded, never read
     float steeringReduction;              // 0x10e8: loaded, never read
@@ -592,7 +599,8 @@ public:
     MaterialSprite* windowsMaterial;   // 0x1bd30
     // The second texture of the windows seen from inside, and two effect numbers.
     Texture* windowTexture;            // 0x1bd34: interior_windows_damaged.tga
-    int windowEffect[2];               // 0x1bd38: Sprite::effect of the windows with / without interior
+    int windowEffect;                  // 0x1bd38: Sprite::effect of the windows of a car with an interior
+    int windowEffectOutside;           // 0x1bd3c: the same without one
     LightRec lightFrontLeft[3];        // 0x1bd40
     LightRec lightFrontRight[3];       // 0x1bd94
     LightRec lightRear[2];             // 0x1bde8
@@ -601,7 +609,10 @@ public:
     Sprite* glowMaterial;              // 0x1be90 (deleted with ~Sprite + operator delete)
     Texture* lightsLit;                // 0x1be94: glowMaterial's texture without the brake
     Texture* lightsBraking;            // 0x1be98: and with the brake on
-    ModelObject* glow[8];              // 0x1be9c: [0], [1] brake, [2..4] front left, [5..7] front right
+    ModelObject* glowBrakeLeft;        // 0x1be9c
+    ModelObject* glowBrakeRight;       // 0x1bea0
+    ModelObject* glowFrontLeft[3];     // 0x1bea4
+    ModelObject* glowFrontRight[3];    // 0x1beb0
     Sprite* flareFront;                // 0x1bebc: the flare sprites (LoadTextures)
     Sprite* flareRear;                 // 0x1bec0
     Sprite* flareBrake;                // 0x1bec4
@@ -610,24 +621,20 @@ public:
     RecPool recorder;              // 0x1bed0
     int replayMode;                    // 0x1befc: 0 off, 1 recording, 2 playing a recording
     unsigned int flags;                // 0x1bf00: arg g (bit 2: no sounds)
-    // fakematch: 2026-12-24: SoundSource and SampleHolder pairs, read through Slot(), not SoundSlot members; with those
-    // Car::Car has 13621 bytes instead of 13705, and at best 3 that differ (the history has the form).
-    SoundSource slotSound0;            // 0x1bf04: eight separate members, not arrays
-    class SampleHolder* slotSurface0;
-    SoundSource slotSound1;            // 0x1bf78
-    class SampleHolder* slotSurface1;
-    SoundSource slotSound2;            // 0x1bfec
-    class SampleHolder* slotSurface2;
-    SoundSource slotSound3;            // 0x1c060
-    class SampleHolder* slotSurface3;
-    SoundSource slotSound4;            // 0x1c0d4
-    class SampleHolder* slotSurface4;
-    SoundSlot& Slot(int k) { return ((SoundSlot*)&slotSound0)[k]; }
+    SoundSlot slot0;                   // 0x1bf04: five separate members, not an array
+    SoundSlot slot1;                   // 0x1bf78
+    SoundSlot slot2;                   // 0x1bfec
+    SoundSlot slot3;                   // 0x1c060
+    SoundSlot slot4;                   // 0x1c0d4
+    SoundSlot& Slot(int k) { return (&slot0)[k]; }
     SoundSource& CrashSound(int k) { return (&impactSound)[k]; }
     SoundSource impactSound;           // 0x1c148 (hard)
     SoundSource windowSmashSound;      // 0x1c1b8 (window)
     SoundSource lightSmashSound;       // 0x1c228 (light)
-    Sample* crashSample[7];            // 0x1c298
+    Sample* windowSmashSample[2];      // 0x1c298
+    Sample* lightSmashSample;          // 0x1c2a0
+    Sample* hardCrashSample[2];        // 0x1c2a4
+    Sample* softCrashSample[2];        // 0x1c2ac
     SoundLayer engineLayer[4];         // 0x1c2b4: engine idle, 1 to 3
     SoundLayer exhaustLayer[4];        // 0x1c4e4
     float throttleRpm;                 // 0x1c714: rpm added at full throttle for the engine sound
@@ -696,7 +703,7 @@ public:
 
 #define CAR_OFFSET(m) ((int)&((Car*)0)->m)
 #ifdef RT_LAYOUT_CHECKS
-typedef char Car_flare_check[CAR_OFFSET(flare) == 0x10ac ? 1 : -1];
+typedef char Car_flare_check[CAR_OFFSET(frontFlare) == 0x10ac ? 1 : -1];
 typedef char Car_bodyVecB_check[CAR_OFFSET(centerOfMass) == 0x1044 ? 1 : -1];
 typedef char Car_hasExhaust_check[CAR_OFFSET(hasExhaust) == 0x20e8 ? 1 : -1];
 typedef char ModelObject_size_check[sizeof(ModelObject) == 0x12c ? 1 : -1];
@@ -738,10 +745,10 @@ typedef char Car_lightFR_check[CAR_OFFSET(lightFrontRight) == 0x1bd94 ? 1 : -1];
 typedef char Car_lightRear_check[CAR_OFFSET(lightRear) == 0x1bde8 ? 1 : -1];
 typedef char Car_lightBrake_check[CAR_OFFSET(lightBrake) == 0x1be20 ? 1 : -1];
 typedef char Car_lightReverse_check[CAR_OFFSET(lightReverse) == 0x1be58 ? 1 : -1];
-typedef char Car_glow_check[CAR_OFFSET(glow) == 0x1be9c ? 1 : -1];
+typedef char Car_glow_check[CAR_OFFSET(glowBrakeLeft) == 0x1be9c ? 1 : -1];
 typedef char Car_recorder_check[CAR_OFFSET(recorder) == 0x1bed0 ? 1 : -1];
 typedef char Car_flags_check[CAR_OFFSET(flags) == 0x1bf00 ? 1 : -1];
-typedef char Car_sound4_check[CAR_OFFSET(slotSound4) == 0x1c0d4 ? 1 : -1];
+typedef char Car_sound4_check[CAR_OFFSET(slot4) == 0x1c0d4 ? 1 : -1];
 typedef char Car_crash2_check[CAR_OFFSET(lightSmashSound) == 0x1c228 ? 1 : -1];
 typedef char Car_layer0_check[CAR_OFFSET(engineLayer) == 0x1c2b4 ? 1 : -1];
 typedef char Car_layer1_check[CAR_OFFSET(exhaustLayer) == 0x1c4e4 ? 1 : -1];

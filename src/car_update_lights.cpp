@@ -34,8 +34,8 @@ void Car::UpdateLights()
                 X87XformT(&lightPos.x, &front.x, body->local.m, &body->position.x);
                 rec->broken = 1;
                 rec->light->Detach();
-                if (glow[2 + i]) {
-                    glow[2 + i]->Detach();
+                if (glowFrontLeft[i]) {
+                    glowFrontLeft[i]->Detach();
                 }
                 if (i == 0 && rec->target) {
                     *rec->target = rec->damaged;
@@ -51,8 +51,8 @@ void Car::UpdateLights()
                 X87XformT(&lightPos.x, &front.x, body->local.m, &body->position.x);
                 rec->broken = 1;
                 rec->light->Detach();
-                if (glow[5 + i]) {
-                    glow[5 + i]->Detach();
+                if (glowFrontRight[i]) {
+                    glowFrontRight[i]->Detach();
                 }
                 if (i == 0 && rec->target) {
                     *rec->target = rec->damaged;
@@ -72,7 +72,7 @@ void Car::UpdateLights()
             rec->light->Detach();
             lightBreaks++;
             X87XformT(&lightPos.x, &rear.x, body->local.m, &body->position.x);
-            ModelObject* g = i == 0 ? glow[0] : glow[1];
+            ModelObject* g = i == 0 ? glowBrakeLeft : glowBrakeRight;
             if (g) {
                 g->Detach();
             }

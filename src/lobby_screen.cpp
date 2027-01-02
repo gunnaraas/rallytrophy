@@ -2,6 +2,7 @@
 #include "race.h"
 #include "net_session.h"
 #include "rallytrophy.h"
+#include "input.h"
 // These three are TextColors::title, item and selected (include/text_colors.h).
 // They must stay read as plain globals for the match of LobbyScreen::Draw.
 extern DWORD g_menuTitleColor, g_menuItemColor, g_menuSelectedColor;  // 0x508bfc, 0x508c04, 0x508c0c
