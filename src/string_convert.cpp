@@ -1,6 +1,6 @@
 // ANSI and wide string conversion, and writing a registry string.
 #include "rallytrophy.h"
-#include "registry.h"
+#include "string_convert.h"
 
 // FUNCTION: RALLYTROPHY 0x4b7670
 void AnsiToWide(WCHAR* dst, const char* src, int len)

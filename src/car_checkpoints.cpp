@@ -5,6 +5,7 @@
 #include "rallytrophy.h"
 #include "skid_marks.h"
 #include "car_checkpoints.h"
+#include "dot_product.h"
 #include <math.h>
 
 // Finds out whether the player's car is stuck (`dt` in seconds) and asks for a respawn when it has been for too long.
@@ -109,7 +110,7 @@ void Car::UpdateSplits(int ms)
         SplitGate* cp = &stage->splits[gate % sections];
         Vec3 d = body->position;
         d -= cp->pos;
-        if (d.X() * d.X() + d.Y() * d.Y() + d.Z() * d.Z() <= cp->radiusSquared) {
+        if (SquaredLength(d) <= cp->radiusSquared) {
             Vec3 r = body->position;
             r -= cp->start;
             float a = r.x * cp->dir.x + r.y * cp->dir.y + r.z * cp->dir.z;

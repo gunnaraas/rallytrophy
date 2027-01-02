@@ -711,3 +711,6 @@ and 1 stand in other registers. With cityGlowSprite.surfaceId set before materia
 
 SetTint is a plain inline function instead of a __forceinline one. Sprite::SetColor in its place gives 2912 bytes with 943 differing (it stores
 alpha last); a SetTint that takes the Vec3 gives 67 to 804 differing bytes.
+## Stage::~Stage 0x40ebc0, 2027-01-01
+
+With `ambientTrack->sample` 4 bytes differ; a random search from there: 1,240 forms, none exact.

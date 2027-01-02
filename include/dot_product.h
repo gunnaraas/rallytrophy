@@ -10,4 +10,7 @@ inline float DotXYZ(const Vec3& a, const Vec3& b) { return a.x * b.x + a.y * b.y
 __forceinline float DotZYX(const Vec3& a, const Vec3& b) { return a.z * b.z + a.y * b.y + a.x * b.x; }
 inline float DotXZY(const Vec3& a, const Vec3& b) { return (a.x * b.x + a.z * b.z) + a.y * b.y; }
 
+// The squared length through the accessors (Car::UpdateSplits, Wheel::UpdateForces); Vec3::SquaredLength() differs there.
+inline float SquaredLength(const Vec3& v) { return v.X() * v.X() + v.Y() * v.Y() + v.Z() * v.Z(); }
+
 #endif

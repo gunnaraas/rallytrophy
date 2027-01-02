@@ -240,6 +240,10 @@ is written in C++ does not matter by itself. Log 300.
 - **`v.x *= (k = expr);`** and then `v.y = v.y * k` gives the shape "store and keep" [O]. Log 293.
 - **A float returned through two inline levels** is copied with `fld`/`fstp`, through one level with an integer move
   [O]. Example: `ViewManager::UpdatePose` 0x456b10. Log 307.
+- **A float copied from memory to memory** with `fld`/`fstp` was no plain assignment. `a = b;` gives an integer `mov`, also through a pointer or
+  a reference. A local (`float t = b; a = t;`), `c = a = b;`, a by-value setter or getter, and redundant parentheses (`a = (b);`) all give
+  `fld`/`fstp`. So the pair shows that there was something, not which of these. Several pairs in right-to-left order point to the
+  arguments of an inline function (checked with a small test file, 2027-01-01).
 
 Example for all of these: `AIDriver::UpdateLookAheadTarget` 0x49d970 and `AIDriver::CanOvertake` 0x49f1f0. Log 305,
 333.

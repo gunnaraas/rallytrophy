@@ -186,7 +186,8 @@ void Sky::Update(RenderDevice* device, Camera* camera, DrawContext* world, float
     Vec3 q = camera->world.translation();
     Vec3 r = q + direction;
     Vec3 d = r - q;
-    // fakematch: 2026-12-28: computes the difference twice; with d.Length() the function is 15 bytes shorter.
+    // fakematch: 2026-12-28: computes the difference twice; with d.Length() the function is 15 bytes shorter. The original
+    // calls Vec3::operator- twice.
     float sc = 150.0f / (r - q).Length();
     r = q + sc * d;
     float hit = TraceRay(world, &q, &r);
@@ -237,14 +238,13 @@ void Sky::Update(RenderDevice* device, Camera* camera, DrawContext* world, float
         P.x = corner.x * l->Param(FlareRing::Location) + half.x;
         P.y = corner.y * l->Param(FlareRing::Location) + half.y;
         float ang = phase * l->Param(FlareRing::Rotation);
-        // fakematch: 2026-12-23: mixes (float)cos and sinf; cosf changes 10 instructions, (float)sin 14.
-        float cs = (float)cos(ang);
+        float cs = cosf(ang);
         float sn = sinf(ang);
         Vec2 A, B;
-        A.x = cs * tx;
-        A.y = sn * v;
-        B.x = -(sn * tx);
-        B.y = cs * v;
+        A.x = tx * cs;
+        A.y = v * sn;
+        B.x = -tx * sn;
+        B.y = v * cs;
         quad[0] = P - A - B;
         quad[1] = P + A - B;
         quad[2] = P + A + B;

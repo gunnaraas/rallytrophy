@@ -206,3 +206,8 @@ History: analysis/history/wheel.md
 
 UpdateForces 0x46c790: 3,440 generated forms with both tags plain, 10,440 and two grids (446, 480) with Combine() alone plain; none exact. Written out per
 component 25 bytes differ, with `tireForce.Set(...)` before it 16; then only the operand order is wrong (the force loads before the component of lat or lon).
+
+## 2027-01-01
+
+UpdateForces 0x46c790: the squared length through the accessors is exact in Car::UpdateSplits 0x4689b0 as well when both call one inline function, where
+SquaredLength() and Dot() of Vec3 differ by 364 bytes. Combine(): 11 more forms, 8 bytes at best (the components read through X(), Y() and Z()).

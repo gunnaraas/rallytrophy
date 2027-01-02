@@ -284,3 +284,8 @@ FlareUV's last corner written `0.5f - c + s` as the others, `Forward().Dot(-d)` 
 
 0x46eec0: the search from the plain text found no exact form. Without ParentMatrix 615 bytes differ (21 too few), with a copy of the whole matrix 732 (100 too
 few), with the cull group read in place 560 (8 too few).
+
+## 2027-01-01: constructor 0x46eec0, ParentMatrix
+
+1585 more forms of the copy of the parent's matrix (constructor, function, sixteen members, rows, loop, integer copies, position inside or behind): VC6 drops the
+three overwritten stores in all of them (21 bytes too few).

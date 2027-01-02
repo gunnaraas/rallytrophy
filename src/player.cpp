@@ -5,6 +5,7 @@
 #include "race.h"
 #include "net_messages.h"
 #include "rallytrophy.h"
+#include "string_convert.h"
 #include "menu_screen.h"
 #include "service_menu.h"
 #include "race_options_menu.h"

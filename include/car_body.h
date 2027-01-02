@@ -39,6 +39,34 @@ struct Quat {                           // 0x14c: orientation of the body
         float v[4];
     };
     ~Quat() {}
+    Quat& operator*=(const Quat& b)
+    {
+        float x_ = w * b.x + x * b.w + z * b.y - y * b.z;
+        float y_ = w * b.y + y * b.w + x * b.z - z * b.x;
+        float z_ = w * b.z + z * b.w + y * b.x - x * b.y;
+        float w_ = w * b.w - x * b.x - y * b.y - z * b.z;
+        x = x_;
+        y = y_;
+        z = z_;
+        w = w_;
+        return *this;
+    }
+    Quat& operator*=(float k)
+    {
+        x *= k;
+        y *= k;
+        z *= k;
+        w *= k;
+        return *this;
+    }
+    Quat& operator+=(const Quat& b)
+    {
+        x += b.x;
+        y += b.y;
+        z += b.z;
+        w += b.w;
+        return *this;
+    }
     void Init(const SceneTransform* rot); // 0x4b5140: from the rotation matrix
     void ToMatrix(float* m);            // 0x4b5240: rotation part of the matrix
 };

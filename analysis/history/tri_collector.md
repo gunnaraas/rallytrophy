@@ -200,3 +200,8 @@ as `dv.Dot(t->n)`). Contact with `s.Clear()` and `s *= 1.0f / s.Length()`: still
 ## 2027-01-01 (tools/search.py, nothing replaced)
 
 0x419770: 5,320 generated forms, none exact (9 bytes at best).
+
+## Contact 0x419770, 2027-01-01
+
+396 forms of the sphere test (written out, as a shared function of two spheres, sums in five orders) with `s *= 1.0f / s.Length()`: 9 bytes at best. The test as a
+function shared with ContactList is exact in ContactList; in Contact 4 bytes differ.

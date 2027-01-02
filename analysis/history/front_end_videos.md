@@ -10,3 +10,7 @@ declarations is exact. `Vec2` positions give 1048 to 1074 bytes for 1040.
 
 A volatile store through y2's address keeps the final caption-coordinate
 store ahead of the first PumpMessages(0) argument push without changing y2's type or the function's frame.
+
+## Game::ShowCountryVideo 0x4526e0, 2027-01-01
+
+240 forms of the loop, `skip` / `first` and `y2`, and 700 mixes of the lines before the loop: 21 bytes at best without the volatile store.

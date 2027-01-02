@@ -492,3 +492,13 @@ The replaced lines:
         float* result = (float*)&world;
         X87Xform(result, point, matrix);
 ```
+
+## 2027-01-01: CopyVector for a Vec3 (one tag gone)
+
+Car::UpdateWheelContact 0x45c700: `CopyVector(w->params, stage->forceRange[wheelSurface[i]]);` replaces the two named pointers `range` and `params` with a memcpy
+of 8 bytes, and the one-use `Stage* st`. Car::PlaceAt 0x45cc30 uses the same helper in place of `const Vec2* pr` with two stores; Car::SetState 0x4658a0
+(src/car_state.cpp, unchanged) is exact with it too. `rate` and `height` stay: without them 558 bytes differ, with the spring indexed at each use 8 to 13;
+with `suspensionTop.y` for Y() 16 bytes differ (352 forms).
+
+Car::PhysicsStep 0x45bc20: CarBody::AddForceAt written per component serves PhysicsStep only; the other users (ApplySuspensionForces, UpdateForces, Respond)
+then differ in 9, 13 and 1743 bytes. All other mixes of the two forms leave PhysicsStep 46 or more bytes short or its callers different, or both. So the original had two texts.

@@ -15,8 +15,8 @@ public:
     // Must stay inline for the match. The three vtables share one deleting destructor (0x4ba600).
     virtual ~Light() {}                // 0x4ba5f0
     void SetColor(float r, float g, float b) { color.x = r; color.y = g; color.z = b; }
-    // fakematch: 2026-12-28: the setter is ours and serves Car::AttachStage only; with a plain store
-    // 20 bytes of it differ.
+    // fakematch: 2026-12-28: the setter is ours; with a plain store 20 bytes of Car::AttachStage differ, which
+    // loads the value with fld/fstp as for an inline function, and Car::Car is 13814 bytes long instead of 13705.
     void SetIntensity(float value) { intensity = value; }
     int kind;                          // 0x124: 1 directional, 2 spot
     // The Stage copies its light color here as one Vec3.

@@ -612,6 +612,13 @@ static inline void W7_ScaleNegated(Vec3& d, const float& length)
     d *= k;
 }
 
+// Sets x and y of a vector, as the CopyVector of include/vec2.h does for a Vec2.
+static inline void CopyVector(Vec3& d, const Vec2& s)
+{
+    d.x = s.x;
+    d.y = s.y;
+}
+
 // Finds the contact of the four wheels: spring travel and force, the surface under each wheel, its friction and tire
 // parameters.
 // FUNCTION: RALLYTROPHY 0x45c700
@@ -704,22 +711,16 @@ void Car::UpdateWheelContact()
         height = t2;
         if (w->active) {
             world -= body->local.Row(1) * dist;
-            // The failure branch must come first, then `int tyre` and the range through a pointer, as in Car::SetState
-            // (0x4658a0).
+            // The failure branch must come first, then `int tyre`, as in Car::SetState (0x4658a0).
             if (!nearbyQuery.ContactList(radius + 0.01f, &world, &hitNormal[i], &contactPoint[i], &contactNormal[i], &wheelSurface[i])) {
                 w->active = 0;
                 DEBUG_LOG("false contact");
             } else {
-                Stage* st = stage;
-                int tyre = st->scene.dynamics[wheelSurface[i]];
+                int tyre = stage->scene.dynamics[wheelSurface[i]];
                 w->normal = hitNormal[i];
                 w->surface = (WheelTyreSurface*)&tyreSurface[tyre];
-                w->roughness = st->Roughness(wheelSurface[i]);
-                const Vec2* range = &st->forceRange[wheelSurface[i]];
-                // fakematch: 2026-12-23: `range` and `params` are used once; with two float assignments, as in
-                // Car::SetState, 13 bytes differ.
-                Vec3& params = w->params;
-                memcpy(&params, range, sizeof(st->forceRange[0]));
+                w->roughness = stage->Roughness(wheelSurface[i]);
+                CopyVector(w->params, stage->forceRange[wheelSurface[i]]);
             }
         }
     }
@@ -971,9 +972,7 @@ void Car::PlaceAt(const Vec3& start, const SceneTransform& world)
                 w->normal = hitNormal[i];
                 w->surface = (WheelTyreSurface*)&tyreSurface[s];
                 w->roughness = this->stage->Roughness(wheelSurface[i]);
-                const Vec2* pr = &this->stage->forceRange[wheelSurface[i]];
-                w->params.x = pr->x;
-                w->params.y = pr->y;
+                CopyVector(w->params, this->stage->forceRange[wheelSurface[i]]);
             }
         }
     }

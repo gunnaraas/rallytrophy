@@ -156,3 +156,13 @@ An accessor that returns the array (`Params()[i]`) or operator float*: 219 bytes
 ## 0x475b20 `Sky::AddRing`, 2027-01-01
 
 The three colors of the ring are set with Sprite::SetColor instead of twelve stores. `ring.params[...]` instead of Param() still gives 213 bytes instead of 219.
+## 2027-01-01: Sky::Update 0x475eb0, one tag retired, evidence for another
+
+- `(float)cos(ang)` beside `sinf(ang)`: both are the float functions now, and the four products of the corner vectors are written with the extent
+  first (`A.x = tx * cs; A.y = v * sn; B.x = -tx * sn; B.y = v * cs;`). With the sine and cosine first, cosf changed 10 instructions.
+- `(r - q).Length()` beside `Vec3 d = r - q;`: the original calls Vec3::operator- (0x414330) twice, at 0x18e and 0x1a5 of the function, so the
+  second subtraction is in the source.
+
+The two tags on `tx` and `v` stay. 45360 forms of the two statements, the corner products and the opacity above were compiled: all exact ones have
+`double tx` and give `v` (the name the opacity used) the half height. A variable of its own for the height is 6 to 14 bytes off for any of 45 names,
+`float tx` 31 instructions.

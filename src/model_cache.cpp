@@ -49,7 +49,8 @@ void ModelCacheState::Preload(std::vector<ModelObject*> objects)
 // FUNCTION: RALLYTROPHY 0x4ae0e0
 void ModelCacheState::AddObject(ModelObject* object)
 {
-    // fakematch: 2026-12-25: the pointer; with object->meshes at the two places 124 bytes instead of 120.
+    // fakematch: 2026-12-25: the pointer; with object->meshes at the two places 124 bytes instead of 120 (336 forms, none
+    // exact). The original computes the address once, in front of the loop.
     MeshList* meshes = &object->meshes;
     for (int i = 0; i < meshes->Count(); ++i) {
         MeshNode* mesh = meshes->At(i);

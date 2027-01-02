@@ -370,3 +370,9 @@ turns with the number of locals in the function. Also `Vec3 d; d = look;` (as in
 `local.Row(0).Normalize()`. The Vec3 of the zone block, which hid the member `local`, is named `point`.
 Still tagged: zoneFov, `c = d; c *= 0.5f;` with `e = hit; e -= p0;`, and G2_NormalizeZXY. Vec3's binary `-` and `*` are functions out of line
 (0x414330, 0x40b0c0) and the original calls neither for c and e, so the compound operators are the only ones of the class that fit there.
+
+ViewManager::UpdatePose 0x456b10 (2027-01-01, one more tag retired)
+
+zoneFov is gone: `fov = zone->Fov();`, and the limit of the automatic angle compares and assigns the member `fov` itself. `zone->Fov()` at the three
+places is 4 bytes longer. The tag on `c = d; c *= 0.5f;` and `e = hit; e -= p0;` stays, but the original has no call of Vec3's out-of-line
+binary operators there. Still tagged: G2_NormalizeZXY.

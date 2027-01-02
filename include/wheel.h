@@ -103,7 +103,7 @@ public:
     float ffFrictionOffset;            // 0x320: 1.5, replaced from car.ini; never read
     float ffCenteringOffset;           // 0x324: 2.0, replaced from car.ini; never read
     // fakematch: 2026-12-28: this setter, the next three and SetRadius are for Car::Car; with plain stores its length
-    // differs.
+    // differs. The argument of SetInertia is loaded with fld/fstp there, which a plain store does not give.
     void SetFfFrictionLoad(float load) { invFfFrictionLoad = 1.0f / load; }
     void SetFfCenteringLoad(float load) { invFfCenteringLoad = 1.0f / load; }
     void SetDriven() { driven = 1; }
@@ -115,9 +115,8 @@ public:
     {
         tireRadius = value;
         invRadius = 1.0f / value;
-        float k = 1.0f / (value * 3.14159274f);
-        latRelaxRate = k;
-        lonRelaxRate = k * 10.0f;
+        latRelaxRate = 1.0f / (value * 3.14159274f);
+        lonRelaxRate = latRelaxRate * 10.0f;
     }
     float roughness;                   // 0x328
     float driveShare;                  // 0x32c: drive torque share

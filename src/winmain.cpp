@@ -5,7 +5,7 @@
 #include "race.h"
 #include "net_session.h"
 #include "rallytrophy.h"
-#include "registry.h"
+#include "language.h"
 #include "menu_screen.h"
 #include "service_menu.h"
 #include "race_options_menu.h"
@@ -77,7 +77,6 @@ extern int g_setupAdvancedOptions;           /* setup dialog: advanced options e
 void FillDisplayModeCombo(HWND dialog);
 void FillRefreshAndAntialiasCombos(HWND dialog);
 void ShutdownSubsystems(void);
-void PlayBugbearLogo(void);
 void RunGameFlow(const char* commandLine);
 void PlayJoWooDLogo(void);
 void PlayIntroVideo(void);
@@ -94,7 +93,6 @@ void AutoDetectDetail(void);
 int RunSetup(HINSTANCE instance);  /* setup dialog: 1 OK, -1 no 3D device */
 bool OpenWindowAndCreateSubsystems(HINSTANCE instance); /* opens the display mode and creates subsystems */
 extern char g_typedProductKey[];            /* product key typed into the key dialog */ // 0x56b1fc
-int ValidateProductKey(const char* key);     /* validates a product key */
 int PromptProductKey(HINSTANCE instance);
 void StoreProductKey(int keyAccepted);
 BOOL CALLBACK ProductKeyDlgProc(HWND dialog, UINT message, WPARAM wParam, LPARAM lParam);

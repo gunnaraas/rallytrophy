@@ -9,7 +9,6 @@
 #include "x87_cross.h"
 #include <math.h>
 #include <stdlib.h>
-#include "float_bits.h"
 static const float kSpriteCell = 0.03125f;   // 0x004e225c
 
 #include "float_to_int.h"
@@ -42,14 +41,12 @@ void CarSparks::Update(float dt)
         ownBounds.min = p->position;
         ownBounds.max = p->position;
     } else {
-        ownBounds.min.x = ownBounds.min.y = ownBounds.min.z = 0;
-        ownBounds.max.x = ownBounds.max.y = ownBounds.max.z = 0;
+        ownBounds.min.Clear();
+        ownBounds.max.Clear();
     }
     while (p != 0) {
         Particle* next = p->next;
-        // fakematch: 2027-01-01: our helper; the comparison written out, as in the other particle classes, gives 4 differing
-        // bytes.
-        if (FloatBelow(p->age, p->lifetime)) {
+        if (*(int*)&p->age < *(int*)&p->lifetime) {
             ((BYTE*)&p->color)[3] = (BYTE)FloatToInt((1.0f - p->age / p->lifetime) * p->alphaScale * 255.0f);
             p->age = dt + p->age;
             p->position += p->velocity * dt;
@@ -118,7 +115,8 @@ void CarSparks::Render(RenderDevice* device, Camera* camera)
     const float* viewB = device->GetCameraToWorldMatrix();
     SceneTransform cam;
     float scale;
-    // fakematch: 2026-12-28: a second copy of the frame time; with `0.03f / scale` Render is 2106 bytes long, not 2113.
+    // fakematch: 2026-12-28: the frame time twice; with one variable Render is 2106 bytes long, not 2113 (about 2,450
+    // forms, none exact). Behind the branch the original has it on the x87 stack and in memory.
     float frames;
     if (camera->hasPrevious) {
         PreviousCameraMatrix lens(camera);

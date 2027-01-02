@@ -426,3 +426,12 @@ products of a plane's distance): with a name for the object's centre instead, or
 
 0x471ab0: 3360 searched and 800 written forms, none exact. With Vec3::Dot for the light, SquaredLength() and PlaneDistance() for all three vertices 12 bytes
 differ, in the best searched form 9.
+
+## 2027-01-01: two long searches, nothing replaced
+
+0x470940: 5388 and 10546 texts without names for the light row and the shadow centre. With `FrustumPlane& plane = g_shadowPlanes[i];` in the arms of the
+first side the nearest keep 2 differing bytes.
+
+0x471ab0: 16,000 texts without `origin`. With Vec3::Dot for the three planes (`g_shadowPlanes[k].normal.Dot(v0->position) - g_shadowPlanes[k].d > 0.0f`, the
+same for v1 and v2) and SquaredLength() 4 bytes differ at 0x246: the two operands of the x product of the first vertex. The helpers EmitVertex and PlaneDistance in
+other spellings do not change them.

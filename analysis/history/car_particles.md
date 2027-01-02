@@ -136,3 +136,9 @@ and the loop is `for (; p; p = p->next)`. The old lines:
 
 `CarParticles::SpawnCoreA` 0x47cd60: the tag stays. 5040 forms were searched from the plain text without an exact one (best: 2 steps away). All five cores
 are exact when they all read the row through `&BODY_RIGHT.x`, but only this one needs it; `right.x` gives 4 differing bytes.
+
+## 2027-01-01: SpawnCoreA 0x47cd60, tag retired
+
+The transform of the spawn point is the inline X87XformT, as in the sibling cores, and the two slip velocities are read through the existing
+accessors `s_wheel->LonSlipVelocity()` and `LatSlipVelocity()`, as cores D and E do. The order of the operands in the x87 products turns with the
+number of inline expansions in the function: of 2048 combinations of member and accessor at the eleven places 432 are exact.

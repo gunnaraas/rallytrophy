@@ -132,3 +132,11 @@ matters: VC6 hoists the int out of the fill loop but re-reads the float each ite
 The tag stays for the place of `rec`. `ext.Clear();` (the member of Vec3) replaces `ext.z = 0.0f; ext.y = 0.0f;`, with `SplitGate* rec = &splits[n];` after it and the
 x extent next. The pointer in front of `ext` gives 15 differing bytes, `Vec3 ext(0.0f, 0.0f, 0.0f)` 2.
 ```
+
+## 2027-01-01
+
+Stage::AddSplit 0x4150b0: `(t[6] - '0') * 10 + (t[7] - '0')` replaces `t[6] * 10 + t[7] - 0x210` (same bytes). The place of `rec`: 198 forms, 15 bytes at best.
+
+Stage::LoadSoundFiles 0x416260: with inline members SoundSource::Set3D(bool) and SetLoop(bool) in include/sound.h, a local `SoundSource& source = src[i];` and
+`pos.y += r->height;` the function is exact without the Snd() accessor. Car::InitSounds and Stage::LoadSounds are exact with the two members as well. Not applied
+here because of the header. Game::GetSfx stays necessary: four inlined calls are needed behind the last append.

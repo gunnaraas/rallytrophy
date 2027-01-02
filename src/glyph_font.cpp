@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include "race.h"
 #include "rallytrophy.h"
+#include "string_convert.h"
 #include "car_particles.h"
 #include "glyph_record.h"
 

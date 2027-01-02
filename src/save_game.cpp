@@ -426,9 +426,7 @@ void SaveGame::SaveRelay(int stage, bool legRunning)
     int magic0 = 0x63777472;
     int magic1 = 0x20020109;
     RaceMode* race = g_race.netRace;
-    // fakematch: 2027-01-01: the local is read once; with race->m_localPlayer->car the function is 623 bytes instead of 624.
-    Player* local = race->m_localPlayer;
-    Car* car = local->car;
+    Car* car = race->GetLocalPlayer()->GetCar();
     int slot = 1;
     if (legRunning) {
         slot = 2;

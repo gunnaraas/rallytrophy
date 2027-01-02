@@ -124,3 +124,8 @@ The corners are Vec3 members, assigned here (through SetBox: 911 bytes).
 ## 2027-01-01 (tools/search.py, nothing replaced)
 
 0x4581f0: 6,240 generated forms, none exact (926 bytes instead of 923 at best).
+
+## Car::CollectNearbyGeometry 0x4581f0, 2027-01-01
+
+4,100 written forms of the enlarged box, the scaled axes and the half extent without the parentheses: 25 bytes at best. The same variations of StageSign::Step
+0x40a850 (4,000) give 1056 or more.
