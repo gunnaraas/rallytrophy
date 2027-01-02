@@ -503,3 +503,16 @@ world-to-body function: 4 bytes at best, written out. Unused temporaries (0 to 1
   one statement leaves 6 lines at best.
 - 0x41fc60: 2,324 forms of the products, `pen`, `inv`, `j` and the torque. Exact only with Scale(w, c->imp); `w.x *= c->imp.x;` and its like leave 2 lines
   (4 bytes) at best, in both builds.
+
+## 2027-01-02: ResolveContacts 0x41fc60, operator*=(Vec3&, const Vec3&)
+
+The tag moved to the operator, because only this function needs it. Before: `static inline void Scale(Vec3& v, const Vec3& s)` of this file for `Scale(w, c->imp);`. Now `w *= c->imp;` with the operator of include/vec3_scale.h, which
+MeshModel::Scale 0x4b8ee0 uses too. Of 2,688 forms only the function or the operator is exact; three lines per component leave 4 bytes at best. As a member of Vec3 the operator is exact
+here as well (then with `t *= dot;`), but any further member of Vec3 moves a tie in SnowFall::SnowFall 0x474c50 (4 bytes, two reloads swapped; 8 of 64 declaration counts are exact).
+
+## 2027-01-02: Respond 0x41ef60, the work in one expression (tag stays)
+
+All products as vector operators and `float work = m.Dot(dir);` leave one tie (2 lines, 8 bytes at 0xe1: the first dot product loads y before x):
+`m *= dir; m *= ct->f; av *= d; vel /= vel.Length(); g *= work; 1.0f / (rn.Dot(ct->n) + invMass); -ct->imp.Dot(ct->n)`, the rest as it is. The same with
+`pen = -a.Dot(ct->n)`, `vel *= 1.0f / vel.Length()` and `tl = sqrtf(t2)`. About 22,000 forms around the two (spellings of every dot product, vector copies, helper functions
+for the rows, other first loops): none exact.

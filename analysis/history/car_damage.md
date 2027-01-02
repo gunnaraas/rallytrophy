@@ -265,3 +265,9 @@ sums y, z, x is exact in 1.01 but leaves 2 lines (6 bytes) of 1.00. The tags sta
 Two tags gone. Before: `const SceneTransform& local = part->local; inv2 = local;` with a pointer `part` to the trunk or hood part, and an inline function `Falloff` for the four falloffs. Now
 `inv2 = trunkCrash->local;` and so on without `part`, and the falloff is written out at each place. Of 84 such forms exact in 1.01, 68 are exact in 1.00 too. What the code had needed was our own
 pointer `part`. Still tagged: the arguments of Push (fx, fy, fz) and the sums y + (z + x) (d.SquaredLength() and d.Dot(d) 24 bytes, x + y + z 18).
+
+## 2027-01-02: ProcessContacts 0x459910, one distance function (nothing replaced)
+
+Exact in both builds: `DistSq(a, b)` (`Vec3 v(a); v -= b; float s = v.y * v.y + (v.z * v.z + v.x * v.x); return s;`) at the three places, and all four falloffs in one wording:
+`float r2 = r->outerRadius; r2 *= r2;` and `k = r->amount; g = r->innerRadius; g2 = g * g;`. Of 24 wordings of the function (3,169 forms) only this sum is exact in both; y + z + x is exact
+in 1.01 and 4 lines off in 1.00. No other function takes it (trace_ray.cpp 47 lines, stage_sign.cpp 1604 bytes), so it would carry the tag of the sum.

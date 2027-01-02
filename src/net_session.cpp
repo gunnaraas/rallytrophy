@@ -2,6 +2,7 @@
 #include "race.h"
 #include "gamespy.h"
 #include "net_session.h"
+#include "application_guid.h"
 #include "rallytrophy.h"
 #include "command_line.h"
 #include "string_convert.h"

@@ -122,3 +122,6 @@ The five sources of the surface loops are SoundSlot members of Car now (were Sou
 counts from `slot0`; InitSounds still goes through InitSlot and InitCrash.
 UpdateSounds 0x467440: the shared expressions in front of the speed are others now, so it is exact with the layers and the wheels named (`layer`, `w`) and the queue entries and the slots written out. Of 64
 combinations of six such choices only that one is exact; the others leave 6 bytes or more. The tag stays.
+## InitSounds 0x4666a0, 2027-01-02: nothing replaced
+
+With plain stores 55 bytes at best, with SoundSlot and SoundSource references 442. An inline SoundSource::SetPriority is exact, but only moves the tag.

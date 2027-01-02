@@ -13,7 +13,6 @@ public:
     virtual void Draw(int unused) {}    // 0x4414c0 (empty, folded with the other screens' copies)
     void Run(Game* game);          // 0x42c8c0: Setup, then the screen loop (result ignored by Game 0x434df0)
     int Frame();                // 0x42c8e0: the screen loop
-    void LimitRallyStage();          // inline, in the .cpp
     void BuildRects();               // 0x42d710: called at the end of Setup
     void DrawRanking();                // 0x42ddc0: the ranking table
     void DrawFlag(float x, float y, int flag); // 0x42e760: one 32x16 cell of Flags.tga (4 columns x 16 rows)

@@ -20,3 +20,8 @@ The original divides (the constant has its own place in .rdata, 0x4e13b0: VC6 na
 ## 0x40b600 `PaceNoteQueue::Draw`: compared with the 1.00 build
 
 2027-01-02: The 1.00 source is ours without the test of g_assists.paceNotesEnabled. With that edit the text with `cut` gives the same code as 1.00; `t < now - 5000` is 3 lines off there too.
+
+## PaceNoteQueue::Draw 0x40b600, 2027-01-02: shorter arms, the tag stays
+
+The locals `a`, `alpha` and `delta` are gone; the alpha is stored and read back from color[k].a. Same bytes, 1.00 unchanged (3 lines). 648 forms: all 48 exact
+ones have the local `cut`.

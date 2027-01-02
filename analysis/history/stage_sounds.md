@@ -165,3 +165,8 @@ So the place is well supported, and `ext.Clear();`, `rec`, then the two edges of
 ## 2027-01-02 (Stage::AddSplit 0x4150b0)
 
 96 forms. Exact also without Clear(): `Vec3 ext; ext.y = ext.z = 0.0f;`, then the gate, then x for each end. In front of `ext` or behind the first store of x the gate's line still differs (15 bytes in front).
+
+## 2027-01-02: nothing replaced
+
+AddSplit 0x4150b0: 44 forms, exact only with `rec` after ext is cleared; `rec` first 15 bytes, a zeroing constructor or Set() 2 bytes.
+LoadSoundFiles 0x416260: `&g_game->sfx[idx]`, a reference or pointer sum: 1271 bytes.

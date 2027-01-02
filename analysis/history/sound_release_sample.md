@@ -31,3 +31,7 @@ Attempt notes moved here verbatim when a function became exact.
 // 2026-12-09 iteration 120 (rung 3b): EXACT (402 bytes) with `int refs = --sample->refs; Sample* result = sample;` before the
 // test (the extra source reference moves the temp into edi) on top of the local head + expanded Remove. Why it matches: the
 // original decrements through the argument into edi, then tests and stores the copy.
+
+## 0x499340, 2027-01-02: nothing replaced
+
+Six forms. A pointer `samples` is exact like the reference, in both builds; m_samples itself gives 150 differing bytes, a loop in place of Find 144.

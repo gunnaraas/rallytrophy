@@ -340,7 +340,6 @@ int Stage::AnimalWithin(const float* p, float r)
     return hit;
 }
 
-// fakematch: the __forceinline PathPoint::operator= (plain ScenePoint::operator= is not inlined at that depth).
 // FUNCTION: RALLYTROPHY 0x417ee0
 // SYMBOL: ?insert@?$vector@UAnimalPath@@V?$allocator@UAnimalPath@@@std@@@std@@QAEXPAUAnimalPath@@IABU3@@Z
 // History: analysis/history/stage_animals.md

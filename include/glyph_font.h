@@ -57,6 +57,13 @@ public:
         scaleX = x;
         scaleY = y;
     }
+    // fakematch: 2027-01-02: our setter, needed by ShowCountryVideo (0x4526e0) only: with the members there, a push moves
+    // seven instructions up (21 bytes). ServiceMenu::DrawTune is not exact with it and stores the members.
+    void SetWrap(float width, float height)
+    {
+        wrapLineHeight = height;
+        wrapWidth = width;
+    }
     void SetColor(ColorArg c) { color.value = c.value; } // 0x4243b0: stores the argb at +0x120
     // The two SetColor overloads compile to one function, 0x4243b0, and both must stay for the match.
     void SetColor(Color c) { color.value = c.value; }

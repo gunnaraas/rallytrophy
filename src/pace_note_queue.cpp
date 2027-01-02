@@ -149,19 +149,16 @@ void PaceNoteQueue::Draw(int now)
                 if (age < 500) {
                     // `(float)age / 500.0f` must stay a division for the match.
                     float scaled = (float)age / 500.0f;
-                    scaled = scaled * 255.0f;
-                    int a = FloatToInt(scaled);
-                    BYTE alpha = (BYTE)a;
-                    color[k].a = alpha;
-                    total += alpha;
+                    scaled *= 255.0f;
+                    color[k].a = (BYTE)FloatToInt(scaled);
+                    total += color[k].a;
                 }
                 else if (age > 0x1194)
                 {
                     float scaled = (float)(age - 0x1194) / 500.0f;
-                    scaled = scaled * 255.0f;
-                    int delta = FloatToInt(scaled);
-                    color[k].a = (BYTE)(0xff - delta);
-                    total += 0x1fe - (BYTE)(0xff - delta);
+                    scaled *= 255.0f;
+                    color[k].a = (BYTE)(0xff - FloatToInt(scaled));
+                    total += 0x1fe - color[k].a;
                 }
                 else {
                     color[k].a = 0xff;

@@ -37,11 +37,8 @@ void Game::PlayVictoryVideo()
             g_leftButtonPressed = 0;
             g_rightButtonPressed = 0;
             first = 0;
-        } else if (g_leftButtonPressed) {
-            goto pressed;
         }
-        if (g_keyPressed[0x1b] || g_keyPressed[0x0d] || g_keyPressed[0x20]) {
-        pressed:
+        if (g_leftButtonPressed || g_keyPressed[0x1b] || g_keyPressed[0x0d] || g_keyPressed[0x20]) {
             skip = 1;
         }
         int r = video->Update();
@@ -83,8 +80,7 @@ void Game::ShowCountryVideo(int n)
     smallFont->color.value = 0xffffffff;
     bigFont->color.value = 0xff000000;
     bigFont->wrapping = 1;
-    bigFont->wrapLineHeight = bigFont->lineHeight * g_screenScale.y;
-    bigFont->wrapWidth = g_screenScale.x * 780.0f;
+    bigFont->SetWrap(g_screenScale.x * 780.0f, bigFont->lineHeight * g_screenScale.y);
     int skip = 0;
     int first = 1;
     g_renderDevice->SetRenderState(RS_CULL_MODE, CULL_COUNTERCLOCKWISE);
@@ -96,10 +92,7 @@ void Game::ShowCountryVideo(int n)
     float x1 = g_screenScale.x * 512.0f - smallFont->GetWidth(caption1, 0) * 0.5f;
     float y1 = g_screenScale.y * 414.0f;
     float x2 = g_screenScale.x * 122.0f;
-    float y2;
-    // fakematch: 2026-12-24: the volatile store keeps the loop's first argument push behind it; `float y2 = ...;` moves
-    // the push seven instructions earlier (21 bytes; 15 forms tried).
-    *(volatile float*)&y2 = g_screenScale.y * 465.0f;
+    float y2 = g_screenScale.y * 465.0f;
     while (PumpMessages(0) && !skip) {
         g_game->Update();
         if (first) {
@@ -107,11 +100,8 @@ void Game::ShowCountryVideo(int n)
             g_leftButtonPressed = 0;
             g_rightButtonPressed = 0;
             first = 0;
-        } else if (g_leftButtonPressed) {
-            goto pressed;
         }
-        if (g_keyPressed[0x1b] || g_keyPressed[0x0d] || g_keyPressed[0x20]) {
-        pressed:
+        if (g_leftButtonPressed || g_keyPressed[0x1b] || g_keyPressed[0x0d] || g_keyPressed[0x20]) {
             skip = 1;
         }
         if (!(video->Update() - 1) && g_renderDevice->m_active && g_renderDevice->BeginScene()) {

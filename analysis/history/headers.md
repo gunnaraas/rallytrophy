@@ -991,3 +991,36 @@ rallytrophy.h, 2027-01-02: the keyboard, the mouse, the opaque view of the contr
 product_key.h (three files), GetDefaultPoint from race.h to hud_pair.h (defined in ui_rect.cpp, used by menu_screen.cpp). With that Stage::LoadConfig (0x411600) and
 SetupDlgProc (0x4a2440) are exact after the named members of Car and the operator= of SceneTransform. In font_pen.h GetDefaultPoint changes the numbers of the
 static initializers of menu_screen.cpp. Names that LoadConfig sees less: input 34, controllers 15, product key 3, network session 2, GetDefaultPoint 1.
+
+### WrappedGlyphFont::SetWrap (include/glyph_font.h), 2027-01-02
+
+New, for ShowCountryVideo 0x4526e0. TrackSelectMenu::DrawDescription 0x4450e0 uses it too and is exact with and without it. ServiceMenu::DrawTune 0x449860 is
+353 bytes off with it, and exact with the members or with two single setters. Two single setters fit all three callers, but then Stage::LoadConfig 0x411600
+differs in 3 bytes. That is a tie in the number of symbols: two bare declarations in their place give 6 differing bytes, no member or one member with both arguments 0.
+
+~List, 2027-01-02: five plain loops for ~Car 0x461a40 give 377 differing bytes, RemoveHead 351, a local for the next node with Remove 416. The tag stays.
+
+## Point3 (include/vec3.h), 2027-01-02
+
+SceneBounds min, max and center and AnimalPath a and b are Point3: a Vec3 whose constructor and assignment are `__forceinline`. It replaces PathPoint (include/animal_path.h), which only AnimalPath used.
+The plainest text of these functions is exact with it, and is not with Vec3 (assignment plain inline, 57 nodes charged):
+ModelFile::ReadBlock 0x4b0a30, ModelObject::UpdateBounds 0x4a6e50, ModelFile::ReadMeshChunk 0x4b13c0, vector<AnimalPath>::insert 0x417ee0. CityLight::CityLight 0x46eec0 follows with SetOriginSphere.
+Without the assignment from Vec3 the files do not compile; without the one from Point3, ReadBlock, both UpdateBounds (0x4a6e50, 0x4b2d50) and insert differ. That the original had such a class is not proved.
+The assignment stays plain in Vec3: with it forced there, Car::Car, Stage::Stage, UploadVertices, ReadBatch and others differ. TriCollector's mn and mx as Point3 break TriCollector::Walk 0x418760 (251 bytes).
+SceneBounds: its operator= and destructor were the implicit ones spelled out and are gone. New members: SetBox (ReadMeshChunk) and Enable (UpdateBounds 0x4a6e50, CityLight and ReadMeshChunk; with
+`flags |=` the first differs in 118 bytes and the second in 30).
+
+## Three ties after the header changes of 2027-01-02
+
+Point3 and the other new members moved the symbol numbers, and Stage::LoadConfig 0x411600 (9 bytes), SaveGame::LoadSlot 0x44d6a0 and SnowFall::SnowFall 0x474c50 (4 bytes) differed in turn.
+Nothing was added to settle them. Declarations left the large headers for small ones of their own:
+
+- time_format.h: FormatTime and FormatTimeDelta (were in race.h).
+- standings.h: g_sortedPlayers and g_sortedPlayerCount (race.h).
+- race_loop_time.h: g_raceLoopTime (race.h).
+- cpu_gaps.h: the three g_cpuGaps values (race.h).
+- application_guid.h: g_applicationGuid (net_session.h; src/controller_input.cpp declared it a second time).
+- g_rallyInfoKeys is no longer declared in service_menu.h; only src/service_menu.cpp uses it.
+
+Which groups moved was chosen with the ties in view: LoadConfig is exact with 9 names fewer, and LoadSlot fails in a band of 7 positions. This is no evidence of how the original divided its headers.
+SetBox has one user and a tag of its own.

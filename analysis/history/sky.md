@@ -179,3 +179,8 @@ has 13 differing bytes.
 ## 0x475eb0 `Sky::Update`: compared with the 1.00 build
 
 2027-01-02: The instructions of the three tagged places are in 1.00; those of the plain forms are not (distance 66 lines with our text, 69 to 176 with a plain form).
+
+## Sky::AddRing 0x475b20 and Update 0x475eb0, 2027-01-02: nothing replaced
+
+AddRing: stores to `params` give 184 differing bytes. Exact without Param() with the parameters `Vec2 ss; Vec3 slr;` read by index, but that needs a
+Vec2::operator[] with one user. Update: 42 forms; a float for tx 403 bytes, a local of its own for half the height 14, d.Length() or other orders of the sum more.

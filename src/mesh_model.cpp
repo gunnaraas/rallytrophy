@@ -8,6 +8,7 @@
 #include "fpu_control.h"
 #include "debug_log.h"
 #include "x87_xform.h"
+#include "vec3_scale.h"
 
 // FUNCTION: RALLYTROPHY 0x4b83a0
 void IntVec::Resize(unsigned int n, const int& x)
@@ -190,16 +191,12 @@ void MeshModel::Scale(const Vec3& s)
         MeshChunk* c = chunks[i];
         SceneVertex* v = c->vertices;
         for (int n = c->vertexCount; n > 0; n--, v++) {
-            v->position.x *= s.x;
-            v->position.y *= s.y;
-            v->position.z *= s.z;
+            v->position *= s;
         }
     }
     Vec3* p = vertices;
     for (int n = vertexCount; n > 0; n--, p++) {
-        p->x *= s.x;
-        p->y *= s.y;
-        p->z *= s.z;
+        *p *= s;
     }
 }
 

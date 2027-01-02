@@ -37,7 +37,7 @@ Measured on 2027-01-01:
 | `.rdata` (bytes) | 65,854 | 65,791 | 65,791 |
 | `.data`, initialized (bytes) | 86,191 | 86,191 | 86,191 |
 | Address fields filled in by the linker | 26,312 | 26,312 | 26,312 |
-| Functions in the original's order | 2,111 | 2,065 | 2,109 |
+| Functions in the original's order | 2,111 | 2,061 | 2,109 |
 | Functions at the original's address | 2,111 | 2 | 1,779 |
 | Static initializers, in order | 265 | 265 | |
 
@@ -54,7 +54,7 @@ behind it, and the choice described in the next section changes with almost any 
 
 | Difference | Size | Cause |
 |---|---|---|
-| Which of several equal functions the linker keeps | 44 functions out of order, 16 bytes of the runtime library | Depends on functions that the original's linker dropped. They left no trace. |
+| Which of several equal functions the linker keeps | 48 functions out of order, 16 bytes of the runtime library | Depends on functions that the original's linker dropped. They left no trace. |
 | Unwind table of `Game::CreateTextRenderers` | 48 bytes of `.rdata` | Dead code in the original ([NOTES.md](NOTES.md#unwind-table-of-gamecreatetextrenderers-0x430cf0)) |
 | Other `.rdata` | 15 bytes | Not traced |
 | Order of names in the import tables | 6 of 11 DLLs | The order comes from the linker's unstable sort |

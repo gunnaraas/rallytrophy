@@ -523,3 +523,7 @@ With the operator the constructor was 13727 bytes: each matrix assignment is an 
 Method: the inline decisions were replayed for 3,200 combinations of spellings, about 200 compiled. Each item alone taken back gives 13626 to 13836 bytes.
 Still needed: `light` shared by the branches (4 bytes), IsNamed, AddText with its length local (with `dir += "/"` and SoundSlot members the node count does not fit), and
 SetBias, SetExponent, SetInertia, SetDriven, SetFfFrictionLoad, SetFfCenteringLoad and the setters of CarSpring.
+
+## Car::Car 0x45e480, 2027-01-02: IsNamed and AddText again (tags kept)
+
+The inline decisions were replayed without IsNamed, with `dir += "/"`, and with both, for 1 to 44 more free sites at every twelfth place and 13,200 to 15,000 nodes: none gives the original's calls.

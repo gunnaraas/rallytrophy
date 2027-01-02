@@ -1,6 +1,7 @@
 // The high score screen (HighScoreMenu, at +0x1e9c of the Game object). The class is in include/high_score_menu.h.
 #include <string>
 #include "race.h"
+#include "time_format.h"
 #include "rallytrophy.h"
 #include "input.h"
 #include "text_colors.h"
@@ -155,17 +156,10 @@ void HighScoreMenu::Run(Game* game)
     Frame();
 }
 
-// fakematch: 2026-12-28: our helper; written out at its two uses in Frame, that function has 88 nodes too many for the
-// original's inline choices.
-inline void HighScoreMenu::LimitRallyStage()
-{
-    if (numExpert[rally - 1] + 3 < stage) {
-        stage = numExpert[rally - 1] + 3;
-    }
-}
-
 // Runs the menu loop. Rows: 0 mode, 1 rally, 2 stage, 3 car filter, 4 "Back". It ends with Escape, "Back" or a quit
 // request and then returns -1.
+// fakematch: 2027-01-02: which small members are called here (SetScaleX and SetScaleY instead of SetScale) and that
+// g_quitRequested is read directly was chosen for the compiler's inline limit; other mixes give other calls.
 // FUNCTION: RALLYTROPHY 0x42c8e0
 // History: analysis/history/high_score_menu.md
 int HighScoreMenu::Frame()
@@ -188,8 +182,8 @@ int HighScoreMenu::Frame()
         if (first) {
             first = 0;
             g_keyboardInput->ClearKeys();
-            g_leftButtonPressed = 0;
-            g_rightButtonPressed = 0;
+            SetLeftPressed(0);
+            SetRightPressed(0);
             int hit = HitTest(mouse, 0, 3);
             if (hit != -1) {
                 m_selected = hit;
@@ -271,7 +265,9 @@ int HighScoreMenu::Frame()
                 if (mode) {
                     stage = arcadeStage;
                     // As in the original: the limit of the rally mode, although this is the arcade mode.
-                    LimitRallyStage();
+                    if (numExpert[rally - 1] + 3 < stage) {
+                        stage = numExpert[rally - 1] + 3;
+                    }
                 } else {
                     stage = rallyStage;
                 }
@@ -279,7 +275,9 @@ int HighScoreMenu::Frame()
             case 1:
                 AdjustValue(&rally, dx, 1, 5);
                 if (!mode) {
-                    LimitRallyStage();
+                    if (numExpert[rally - 1] + 3 < stage) {
+                        stage = numExpert[rally - 1] + 3;
+                    }
                 } else {
                     if (numArcade[rally - 1] < stage) {
                         stage = numArcade[rally - 1];
@@ -307,7 +305,8 @@ int HighScoreMenu::Frame()
             text->scaleY = g_screenScale.y * 2.0f;
             text->Print(g_renderDevice, kTitleX * g_screenScale.x, kTitleY * g_screenScale.y, GetText(0x2d), 0,
                         1.0f, 1.0f);
-            text->SetScale(g_screenScale.x, g_screenScale.y);
+            text->SetScaleX(g_screenScale.x);
+            text->SetScaleY(g_screenScale.y);
             DrawRanking();
             for (int i = 0; i < 5; i++) {
                 int selected = (i == m_selected);
@@ -365,8 +364,8 @@ int HighScoreMenu::Frame()
             g_renderDevice->Present();
         }
         g_keyboardInput->ClearKeys();
-        g_leftButtonPressed = 0;
-        g_rightButtonPressed = 0;
+        SetLeftPressed(0);
+        SetRightPressed(0);
     }
     int r = m_selected;
     if (mode) {
@@ -374,7 +373,7 @@ int HighScoreMenu::Frame()
     } else {
         rallyStage = stage;
     }
-    if (done || GetQuitRequested()) {
+    if (done || g_quitRequested) {
         r = -1;
         m_game->Play(2);
     }

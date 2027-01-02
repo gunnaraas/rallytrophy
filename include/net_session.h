@@ -74,6 +74,5 @@ struct BufferDesc {
     void* data;
 };
 
-extern GUID g_applicationGuid; // the game's application GUID [0x5012d0]
 
 #endif

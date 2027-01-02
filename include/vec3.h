@@ -75,6 +75,16 @@ public:
     float x, y, z;
 };
 
+// A point of a box or a path: the corners and centers of SceneBounds and the ends of AnimalPath.
+// fakematch: 2027-01-02: its constructor and its assignment are __forceinline. As a Vec3, whose assignment is plain
+// inline, ModelFile::ReadBlock, ModelObject::UpdateBounds and vector<AnimalPath>::insert differ.
+class Point3 : public Vec3 {
+public:
+    __forceinline Point3() {}
+    __forceinline Point3& operator=(const Vec3& o) { x = o.x; y = o.y; z = o.z; return *this; }
+    __forceinline Point3& operator=(const Point3& o) { x = o.x; y = o.y; z = o.z; return *this; }
+};
+
 // k * v (src/car_body.cpp). CrossProduct (0x4203e0) is declared in include/cross_product.h.
 Vec3 operator*(float k, const Vec3& v); // 0x420430, cdecl
 

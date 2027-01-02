@@ -17,6 +17,7 @@
 #include "x87_cross.h"
 #include "float_bits.h"
 #include "dot_product.h"
+#include "vec3_scale.h"
 
 HashMap g_edgePairs;  // 0x508510
 
@@ -733,8 +734,6 @@ int CarBody::CollideWith(CarBody* other, int flag)
 
 // Reads one of the stage's per-surface tables.
 static inline float SurfaceValue(const float* table, const BodyContact* c) { return table[c->tri->surfaceId]; }
-// Scales component by component.
-static inline void Scale(Vec3& v, const Vec3& s) { v.x *= s.x; v.y *= s.y; v.z *= s.z; }
 
 // Returns the friction force of a contact: the full force above the grip limit, scaled down below it.
 static inline float GripForce(float force, float speed, float grip)
@@ -997,9 +996,7 @@ void CarBody::ResolveContacts(Car* car, void* unused)
         if (NEG(w.x)) w.x = w.x * neg.x; else w.x = w.x * pos.x;
         if (NEG(w.y)) w.y = w.y * neg.y; else w.y = w.y * pos.y;
         if (NEG(w.z)) w.z = w.z * neg.z; else w.z = w.z * pos.z;
-        // fakematch: 2026-12-23: Scale() reads c->imp through a reference; three per-component lines swap products
-        // below.
-        Scale(w, c->imp);
+        w *= c->imp;
         float pen = -((w.y * c->n.y + w.x * c->n.x) + w.z * c->n.z);
         if (pen > 0.0f) {
         Vec3 r, rn, av;

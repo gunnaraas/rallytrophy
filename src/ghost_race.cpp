@@ -3,6 +3,8 @@
 #include "car.h"
 #include "stage.h"
 #include "race.h"
+#include "time_format.h"
+#include "standings.h"
 #include "basis_matrix.h"
 #include "net_session.h"
 #include "rallytrophy.h"

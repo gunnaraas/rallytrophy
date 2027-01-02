@@ -294,12 +294,9 @@ void ModelFile::ReadBlock(File* file, unsigned int* size)
     ModelObject* object = new ModelObject;
     object->name = "block";
     object->meshes.Insert(entry, 0.0f);
-    object->ownBounds = *(SceneBounds*)entry;
+    object->ownBounds = entry->bounds;
     delete entry;
-    // fakematch: 2026-12-25: a second name for blocks; blocks.insert(blocks.end(), 1, object) gives 659 bytes instead
-    // of 658, push_back 660.
-    std::vector<ModelObject*>& list = blocks;
-    list.insert(list.end(), 1, object);
+    blocks.push_back(object);
 }
 
 // FUNCTION: RALLYTROPHY 0x4b0cd0
@@ -369,7 +366,6 @@ void ModelFile::ReadMesh(File* file)
 }
 
 // Reads a MODEL chunk of `size` bytes: bounds, then VERTEXLIST, POLYLIST, BATCH and BATCH2 chunks.
-// `min` must be copied field by field for the match.
 // FUNCTION: RALLYTROPHY 0x4b13c0
 // History: analysis/history/unk_4b13c0.md
 MeshModel* ModelFile::ReadMeshChunk(File* file, unsigned int size)
@@ -384,14 +380,11 @@ MeshModel* ModelFile::ReadMeshChunk(File* file, unsigned int size)
     max = *ReadModelVector(file);
     e->bounds.center = center;
     e->bounds.radius = e->bounds.originRadius = radius;
-    e->bounds.min.x = min.x;
-    e->bounds.min.y = min.y;
-    e->bounds.min.z = min.z;
-    e->bounds.max = max;
+    e->bounds.SetBox(min, max);
     if (flags & 1)
-        e->bounds.flags |= 1;
+        e->bounds.Enable(1);
     if (flags & 2)
-        e->bounds.flags |= 2;
+        e->bounds.Enable(2);
     while ((unsigned)(file->Tell() - start) < size) {
         ModelNamedValue* n = ReadModelNamedValue(file);
         if (n->name.compare("VERTEXLIST") == 0)

@@ -106,3 +106,7 @@ Exact with ColorF::Set, `materials->Head()`, `Next()`, `Data()` and `materials->
 
 With `blocks.push_back(object)` the function has 157 nodes and the inliner leaves two more size() calls in push_back than the original; its decisions are the original's for 571 to 612 nodes, which means 142 to 224 nodes less
 spent on `ownBounds = ...` in front of it. SceneBounds::operator= implicit, returning void, forced, through Vec3::Set or by component: none exact (4 lines at best, by component).
+
+## ModelFile::ReadBlock 0x4b0a30, 2027-01-02: tag gone
+
+`blocks.push_back(object)` is exact since the vectors of SceneBounds are Point3 (history/headers.md). Was: a reference `list` to blocks and `list.insert(list.end(), 1, object)`.

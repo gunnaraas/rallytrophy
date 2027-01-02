@@ -82,3 +82,11 @@ The limit written out has 2876 nodes; it needs 2672 to 2758. None of 11 plain ch
 Inline nodes of the caller: 2784 with LimitRallyStage, 2876 with it written out; the original's choices need 2672 to about 2758. Plain changes and what they save: no
 braces on 22 single statements 48, a local for the limit 20, the label by reference 9. Changes that save more (Contains once per row 36, the color object of the title 25,
 GetMouseCursor 24) give other code. No combination that keeps the code reaches the window.
+
+## HighScoreMenu::Frame 0x42c8e0, 2027-01-02: the tag now names the choice of members
+
+LimitRallyStage (a member of ours, tagged) is written out at both uses. The window of caller nodes in which the original's inline decisions come out moves with every small call site behind the critical
+one, by about 57 nodes per site. So existing small members are called at later places: SetLeftPressed(0) and SetRightPressed(0) at both clears, SetScaleX and SetScaleY for SetScale after the title; and
+`g_quitRequested` is read directly. Exact.
+HighScoreMenu::Setup 0x42c400 with `m_game->trackSelect` directly (GetTrackSelect, tagged in include/game.h): window 541 to 563 nodes, the function has 672. It needs exactly two more sites behind the fifth
+text (656 to 678); 108 forms with the existing members, 36 lines differ at best. Tag kept.

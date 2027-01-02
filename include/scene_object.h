@@ -100,23 +100,15 @@ struct SceneTransform {
 
 struct SceneBounds {
     SceneBounds() { flags = 0; }
-    ~SceneBounds() {}
-    SceneBounds& operator=(const SceneBounds& other)
-    {
-        min = other.min;
-        max = other.max;
-        center = other.center;
-        radius = other.radius;
-        originRadius = other.originRadius;
-        flags = other.flags;
-        return *this;
-    }
     void SetSphere(const Vec3& point, float r)
     {
         center = point;
         radius = r;
         flags |= 3;
     }
+    // fakematch: 2027-01-02: only ModelFile::ReadMeshChunk uses it; with two plain assignments there 144 bytes differ.
+    void SetBox(const Vec3& lo, const Vec3& hi) { min = lo; max = hi; }
+    void Enable(int parts) { flags |= parts; } // 1: the sphere is valid, 2: the box
     // Grows the box by a point it did not start from: a coordinate above the maximum is not compared with the minimum.
     void Extend(const Vec3& point)
     {
@@ -136,8 +128,8 @@ struct SceneBounds {
             min.z = point.z;
         }
     }
-    // Sets CarLight's culling sphere (0x46e8e0): both radii r around the origin, bit 1 cleared. It must stay an inline
-    // member for the match.
+    // Sets the culling sphere of a CarLight (0x46e8e0) or CityLight (0x46eec0): both radii r around the origin, without a
+    // box. It must stay an inline member for the match.
     void SetOriginSphere(float r)
     {
         flags &= ~2;
@@ -145,7 +137,7 @@ struct SceneBounds {
         radius = r;
         originRadius = r;
     }
-    Vec3 min, max, center;
+    Point3 min, max, center;
     float radius, originRadius;
     unsigned char flags;
 };

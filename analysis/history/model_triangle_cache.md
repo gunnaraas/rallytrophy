@@ -196,3 +196,8 @@ light store and the owner store.
 `treeBounds.Enable(3)`, an inline member `flags |= f` of SceneBounds, addresses the flags byte as the original does, but it is one more inline site: the third Vec3 copy of `treeBounds = ownBounds` is then
 a call unless the function has at least 651 nodes, and it has 593. With the square root written out the copy is inline and 5 lines differ (4 bytes shorter: the root is not stored through the
 inline function's result). About 1,350 forms with the setter (loops, comparisons, scaling, the two logs, other bodies of SceneBounds::operator=): none exact.
+
+## ModelObject::UpdateBounds 0x4a6e50, 2027-01-02: one tag left, for the block of `half`
+
+Exact with whole vectors and `Enable(3)` since SceneBounds has Point3 members (history/headers.md). Was: a reference `bounds` to treeBounds for the flag store, and the last scaling by component.
+The two log calls and the nested flag tests are those of the 1.00 build. `half` needs its own block (581 bytes without); SetSphere gives other code.

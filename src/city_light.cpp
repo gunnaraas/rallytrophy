@@ -11,45 +11,9 @@
 #include "float_to_int.h"
 #include "texture_cache.h"
 
-// fakematch: the volatile stores keep the three translation stores that the original overwrites; a plain copy drops
-// them.
-struct ParentMatrix : public SceneTransform {
-    ParentMatrix(SceneNode* c) {
-        m[0] = c->local.m[0];
-        m[1] = c->local.m[1];
-        m[2] = c->local.m[2];
-        m[3] = c->local.m[3];
-        m[4] = c->local.m[4];
-        m[5] = c->local.m[5];
-        m[6] = c->local.m[6];
-        m[7] = c->local.m[7];
-        m[8] = c->local.m[8];
-        m[9] = c->local.m[9];
-        m[10] = c->local.m[10];
-        m[11] = c->local.m[11];
-        *(volatile float*)&m[12] = c->local.m[12];
-        *(volatile float*)&m[13] = c->local.m[13];
-        *(volatile float*)&m[14] = c->local.m[14];
-        *(volatile float*)&m[15] = c->local.m[15];
-        m[12] = c->position.x;
-        *(volatile float*)&m[13] = c->position.y;
-    }
-};
-
-// fakematch: 2026-12-19: CityLight's store groups are inline helpers; with plain stores or Vec3::operator= instead,
-// 2 to 38 bytes differ.
-inline void SetCullSphere(SceneBounds& b, Vec3& centre, float r)
-{
-    b.flags &= ~2;
-    centre.x = 0;
-    centre.y = 0;
-    centre.z = 0;
-    b.radius = r;
-    b.originRadius = r;
-}
-inline void EnableCull(SceneBounds& b) { b.flags |= 1; }
-
 // Makes a lamp at the place of the node `source` and loads the flare textures into the sprites that have none.
+// fakematch: 2027-01-02: `above` is declared inside the `if`, a place found by search; in front of it the operand
+// order of one sum differs.
 // FUNCTION: RALLYTROPHY 0x46eec0
 // History: analysis/history/city_light.md
 CityLight::CityLight(SceneNode* source, TextureCacheState* loader, Sprite* glowSprite, Sprite* flareSprite)
@@ -61,16 +25,16 @@ CityLight::CityLight(SceneNode* source, TextureCacheState* loader, Sprite* glowS
     local = source->local;
     type = 5;
     local.position = source->position;
-    SceneNode* above = source->parent;
-    if (above) {
-        ParentMatrix tmp(above);
-        tmp.m[14] = above->position.z;
+    if (source->parent) {
+        SceneNode* above = source->parent;
+        SceneTransform tmp(above->local);
+        tmp.position = above->position;
         local.Multiply(&tmp);
     }
     position = local.translation();
     local.position.Clear();
-    SetCullSphere(ownBounds, ownBounds.center, 3.0f);
-    EnableCull(ownBounds);
+    ownBounds.SetOriginSphere(3.0f);
+    ownBounds.Enable(1);
     if (loader) {
         if (glow && glow->texture == 0) {
             glow->texture = loader->Load("data/global/flares/cityglow.tga", 0x40);

@@ -114,9 +114,9 @@ void WrappedGlyphFont::PrintWide(RenderDevice* device, float x, float y, const u
     quad.scale = 1.0f;
     Vec2 size = Measure(text, sx, sy); // the text size, then reused as the pen position
     if (!(flags & 1)) {
-        size.x = x - (size.x - size.x / sx) * 0.5;
-        // fakematch: 2026-12-25: outer parentheses that mean nothing; without them, as in the x line, 776 bytes instead
-        // of 782.
+        // fakematch: 2026-12-25: outer parentheses that mean nothing; without them the multiplication by 0.5 is shared with
+        // the other arm (776 bytes instead of 782).
+        size.x = x - ((size.x - size.x / sx) * 0.5);
         size.y = y - ((size.y - size.y / sy) * 0.5);
     } else {
         size.x = x - size.x * 0.5;

@@ -170,3 +170,8 @@ assignment of it: 1404 to 3570, with StartSlide and without.
 ## TrackSelectMenu::Run 0x443790, 2027-01-02 (tag kept)
 
 StartSlide written out has 3833 nodes; it needs 3739 or less. Of 23 plain changes the title color without a temporary saves most (25) but is other code; four together give 3785.
+
+## TrackSelectMenu::Run 0x443790, 2027-01-02: tag gone
+
+StartSlide (a member of ours, tagged) is written out at its three uses. Exact with SetScaleX(oldX * 0.85f) and SetScaleY(oldY * 0.85f) in place of SetScale(..): one more small call site at the end moves the
+window of the inline decisions over the node count of the function. The later lines set oldX and oldY with the same two members.

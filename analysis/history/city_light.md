@@ -299,3 +299,8 @@ compiler drops the three overwritten stores. A constructor from matrix and posit
 
 2 bytes differed; exact with `position = local.translation();` (was `local.Row(3)`). Both tags stay: about 150 more forms without ParentMatrix are 21 bytes too short, and the plain cull
 group leaves 24 bytes.
+
+## CityLight::CityLight 0x46eec0, 2027-01-02: one tag left, for the place of `above`
+
+ParentMatrix (volatile stores) is a SceneTransform copy with its position set; SetCullSphere and EnableCull are SceneBounds::SetOriginSphere (as in CarLight 0x46e8e0) and Enable. Exact in 1.01; 1.00 agrees.
+`above` has to be declared inside the `if`; in front of it the operand order of one sum differs. 5,184 combinations of eight small choices were compiled, 18 exact, all with `above` inside.

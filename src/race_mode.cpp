@@ -3,6 +3,8 @@
 #include "car.h"
 #include "stage.h"
 #include "race.h"
+#include "time_format.h"
+#include "standings.h"
 #include "rallytrophy.h"
 #include "input.h"
 #include "text_colors.h"
@@ -1148,11 +1150,16 @@ void RaceMode::DrawSetup(DrawContext* context, Camera* view)
             d -= car->body->position;
             float range = g_renderOptions.drawDistance * 1.5;
             float S = d.SquaredLength();
+            // fakematch: 2027-01-02: the flag `visible` was found by search; it gives alpha its memory home. With the call in
+            // the first `if` the function is 5 bytes shorter.
+            bool visible = false;
+            float alpha;
             if (S < range * range && S > 100.0f) {
-                // fakematch: 2026-12-24: the reference gives the alpha a memory home; a plain float makes the function
-                // 5 bytes shorter.
-                const float& r = ((float)(int)d.Length() - 10.0f) * 0.02f;
-                car->SetBodyAlpha(r);
+                alpha = ((float)(int)d.Length() - 10.0f) * 0.02f;
+                visible = true;
+            }
+            if (visible) {
+                car->SetBodyAlpha(alpha);
                 m_ghostVisible = 1;
                 car->BuildVisibleParts(context);
             }
@@ -1188,10 +1195,16 @@ void RaceMode::DrawSetupExcept(DrawContext* context, Camera* view, Car* skip)
             d -= car->body->position;
             float range = g_renderOptions.drawDistance * 1.5;
             float S = d.SquaredLength();
+            // fakematch: 2027-01-02: the flag `visible` was found by search; it gives alpha its memory home. With the call in
+            // the first `if` the function is 5 bytes shorter.
+            bool visible = false;
+            float alpha;
             if (S < range * range && S > 100.0f) {
-                // fakematch: 2026-12-24: a reference for the memory home, as in DrawSetup.
-                const float& r = ((float)(int)d.Length() - 10.0f) * 0.02f;
-                car->SetBodyAlpha(r);
+                alpha = ((float)(int)d.Length() - 10.0f) * 0.02f;
+                visible = true;
+            }
+            if (visible) {
+                car->SetBodyAlpha(alpha);
                 m_ghostVisible = 1;
                 car->BuildVisibleParts(context);
             }
@@ -3298,35 +3311,35 @@ void RaceMode::BuildOptionRects()
 
 // Destructor of the static in RaceMode::RecordComparison
 // FUNCTION: RALLYTROPHY 0x48a060
-// SYMBOL: _$E90
+// SYMBOL: _$E88
 
 // Destructor of the static in DrawStageResults
 // FUNCTION: RALLYTROPHY 0x48a910
-// SYMBOL: _$E92
+// SYMBOL: _$E90
 
 // Destructor of the first static in DrawTotalResults
 // FUNCTION: RALLYTROPHY 0x48b070
-// SYMBOL: _$E94
+// SYMBOL: _$E92
 
 // Destructor of the second static in DrawTotalResults
 // FUNCTION: RALLYTROPHY 0x48b060
-// SYMBOL: _$E95
+// SYMBOL: _$E93
 
 // Destructor of the third static in DrawTotalResults
 // FUNCTION: RALLYTROPHY 0x48b050
-// SYMBOL: _$E96
+// SYMBOL: _$E94
 
 // Destructor of the static `title` in RaceMode::PointsScreen.
 // FUNCTION: RALLYTROPHY 0x48b610
-// SYMBOL: _$E98
+// SYMBOL: _$E96
 
 // Static initializer of std::ctype<unsigned short>::id.
 
 // FUNCTION: RALLYTROPHY 0x48f100
-// SYMBOL: _$E104
+// SYMBOL: _$E102
 
 // FUNCTION: RALLYTROPHY 0x48f120
-// SYMBOL: _$E103
+// SYMBOL: _$E101
 
 // Empty or one-line members that the linker folded with an identical function.
 void RaceMode::Unlock() {}

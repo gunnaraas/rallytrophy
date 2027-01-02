@@ -8,6 +8,7 @@
 #include <math.h>
 #include <iostream.h>
 #include "debug_log.h"
+#include "application_guid.h"
 
 
 
@@ -125,7 +126,6 @@ int g_deviceMapped;  // 0x569e10: a device was mapped for this player
 IDirectInputDevice8A* g_candidateDevices[32];  // 0x569d90: their devices
 DeviceInstance g_candidateInstances[32];  // 0x565510: instance data of the candidates
 extern const GUID IID_IDirectInput8A;   // 0x4e2920
-extern GUID g_applicationGuid;   // 0x5012d0: the game's action-map GUID
 static void TraceAxisGuid(const GUID* type);
 
 // Gets the calibration of one axis: DIPROP_RANGE unless OverrideRanges is set, otherwise the matching axis range of

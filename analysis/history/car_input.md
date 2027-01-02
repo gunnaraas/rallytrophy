@@ -74,3 +74,7 @@ MaxStrength(car) > feedback: a macro maximum `a > b ? a : b` is the nearest with
 ## CarInput::Update 0x458b30, 2027-01-02 (tags kept)
 
 SetSteering as two stores 22 or 15 bytes; `car->maxStrength` read directly 991 (1389 bytes for 1393).
+
+## Update 0x458b30, 2027-01-02: nothing replaced
+
+216 forms without MaxStrength(). A local for the new feedback, stored before the limits are applied, leaves 19 bytes; all others 968 or more.

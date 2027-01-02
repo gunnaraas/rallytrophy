@@ -49,3 +49,7 @@ left is the operand order of the x and y products of invCam. 682 combinations wi
 
 `q = clip;` (the block assignment of SceneTransform) in place of the loop over q.m, with the angle of atan2 in a local: 1 byte off. About 2,500 forms, none exact without
 `scale` or `mesh`.
+
+## 2027-01-02: Update 0x4b9d30 with one SetInverse for a rigid transform (nothing replaced)
+
+SetInverse as in trace_ray.cpp and car_debris.cpp (SetInverseOf, then three negated dot products of the rows), 180 wordings with 8 mixes of `q = clip`, `scale` and `mesh`: 22 lines at best.
