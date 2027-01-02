@@ -11,18 +11,6 @@
 #include "reflection_updater.h"
 
 #include "raw_vec3.h"
-struct RawVec4 {
-    RawVec4() {}
-    RawVec4(float a, float b, float c, float d)
-    {
-        x = a;
-        y = b;
-        z = c;
-        w = d;
-    }
-    float x, y, z, w;
-};
-
 #include "mesh_set.h"
 
 class Car;

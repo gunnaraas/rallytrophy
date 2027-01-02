@@ -484,13 +484,11 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
     }
     SpotLight* so = new SpotLight;
     so->SetColor(driveLightColor.x, driveLightColor.y, driveLightColor.z);
-    // fakematch: 2026-12-28: the sprite helper writes the light's color and colorAlpha; with Light::SetColor and a
-    // store to the alpha Car::Car is 13663 bytes long instead of 13705.
-    Sprite::SetColor(&so->color.x, 1.0f, 1.0f, 0.85f, 0.0f);
+    so->color.Set(1.0f, 1.0f, 0.85f, 0.0f);
     so->SetIntensity(1.0f);
     so->lightMask = ~(1 << g_carsCreated) & 0x7f;
     driveLight = so;
-    so->colorAlpha = 0;
+    so->color.a = 0;
     so->range = 150.0f;
     so->theta = 0.08726646751f;
     so->phi = 1.04719758034f;
@@ -1310,10 +1308,8 @@ void Car::LoadTiresIni(const char* path, unsigned int checksum)
 // Loads the car's flare, light, window and meter textures from its directory and sets up their sprites; creates the
 // cube map for reflectionDetail 2.
 // FUNCTION: RALLYTROPHY 0x463940
-// fakematch: 2026-12-24: Sprite::SetTexture, meters / lightTex, `braking` and the `!= 0` tests supply inline nodes;
-// without them the body has 2411 nodes and needs 2431.
-// fakematch: 2026-12-23: `damaged` and `windows` are stored separately, not chained, to supply the last 14 nodes of
-// that inline budget; the trace does not show that they come from these lines.
+// fakematch: 2026-12-24: Sprite::SetTexture supplies inline nodes; with plain stores of the texture the body has 2440
+// nodes and needs 2466.
 // History: analysis/history/car.md
 void Car::LoadTextures(const std::string& dir)
 {
@@ -1501,7 +1497,7 @@ void Car::AttachStage(Stage* stage, int)
     exhaust.SetTexture(stage->particleSprites[1]);
     dust.SetColor((const Vec3*)stage->scene.particleColor.v);
     if (windowsMaterial) {
-        memcpy(windowsMaterial->factorColor.v, this->stage->scene.interiorWindowColor.v, sizeof(windowsMaterial->factorColor.v));
+        windowsMaterial->factorColor = this->stage->scene.interiorWindowColor;
     }
     if (windowRain) {
         windowRain->sprite.texture = stage->particleSprites[1]->texture;

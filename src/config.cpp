@@ -222,19 +222,19 @@ void Config::ParseVector4(ConfigVector4Entry* entry)
     if (!ReadWord(word)) {
         throw file_error(m_filename, "missing Vector4 value\n");
     }
-    entry->m_value.values[0] = (float)atof(word);
+    entry->m_value.v[0] = (float)atof(word);
     if (!ReadWord(word)) {
         throw file_error(m_filename, "missing Vector4 value\n");
     }
-    entry->m_value.values[1] = (float)atof(word);
+    entry->m_value.v[1] = (float)atof(word);
     if (!ReadWord(word)) {
         throw file_error(m_filename, "missing Vector4 value\n");
     }
-    entry->m_value.values[2] = (float)atof(word);
+    entry->m_value.v[2] = (float)atof(word);
     if (!ReadWord(word)) {
         throw file_error(m_filename, "missing Vector4 value\n");
     }
-    entry->m_value.values[3] = (float)atof(word);
+    entry->m_value.v[3] = (float)atof(word);
 }
 
 // Reads `name = value;` statements into existing definitions and returns nonzero on success. With requireAll every
@@ -441,10 +441,10 @@ const Vec3& Config::GetVector3(const char* key)
 }
 
 // FUNCTION: RALLYTROPHY 0x408820
-const ConfigVector4& Config::GetVector4(const char* key)
+const ColorF& Config::GetVector4(const char* key)
 {
     // This local static must stay, as in GetVector2.
-    static ConfigVector4 empty;
+    static ColorF empty;
     unsigned int i = 0;
     for (; i < m_entries.size(); i++) {
         if (m_entries[i]->m_name.compare(key) == 0 && m_entries[i]->m_type == CONFIG_VECTOR4) {

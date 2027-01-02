@@ -230,9 +230,9 @@ void Car::ClearDirt()
     for (int j = 0; j < 4; j++) {
         dirt[j] = 0;
     }
-    RawVec4 zero(0, 0, 0, 0);
+    ColorF zero(0, 0, 0, 0);
     for (unsigned int i = 0; i < dirtMaterials.size(); i++) {
-        (RawVec4&)dirtMaterials[i]->factorColor = zero;
+        dirtMaterials[i]->factorColor = zero;
     }
 }
 

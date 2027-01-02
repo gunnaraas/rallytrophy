@@ -7,9 +7,9 @@
 // serve all its users. The empty destructor must stay for the match.
 struct SceneTransform;
 
-// fakematch: 2026-12-28: small members of Vec3, Vec2, MatrixRow and SceneTransform are __forceinline (not the
-// assignment operators and Normalize); as plain inline, Car::Car, Stage::Stage, InitEnvironment and ReadMesh differ by
-// 597 to 2649 bytes.
+// fakematch: 2026-12-28: small members of Vec3, Vec2, MatrixRow, SceneTransform and ColorF (Set and the constructor
+// without arguments) are __forceinline (not the assignment operators and Normalize); as plain inline, Car::Car,
+// Stage::Stage, InitEnvironment, LoadConfig, BuildFrontEnd and ReadMesh differ by 412 to 2649 bytes.
 class Vec3 {
 public:
     __forceinline Vec3() {}

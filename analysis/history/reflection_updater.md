@@ -38,3 +38,9 @@ were picked because each replaces a repeated expression. In 4,480 forms with Set
 ## 0x4b9d30 `ReflectionUpdater::Update`: compared with the 1.00 build
 
 2027-01-02: The 1.00 source adds the position of clip inside the vertex loop: `a.x = ... + clip.position.x`, `a.y = ... + clip.position.y`, `v->v2 = 0.5f - a.y - b.y`. It leaves 5 lines of sum order; without `scale` 16, without `mesh` 7, without both 24.
+
+## 2027-01-02 (Update 0x4b9d30, nothing replaced)
+
+With Dot as a __forceinline member of MatrixRow and a plain member `SetInverse` of SceneTransform (SetInverseOf, then `position.x = -m.right.Dot(m.position)` and so on)
+nothing else has to be forced: 12 bytes off with `scale`, `mesh` and `world` named, 6 bytes with any one of the three gone, 17 without both `scale` and `mesh`. What is
+left is the operand order of the x and y products of invCam. 682 combinations with the spellings of the rows, the loop, the offsets and the axes: none exact, 6 bytes at best.

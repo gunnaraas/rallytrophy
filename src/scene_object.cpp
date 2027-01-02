@@ -241,47 +241,44 @@ unsigned int SceneNode::LightMask()
     DrawContext* ctx = g_drawContext;
     if (ctx == 0)
         return 0;
-    SceneNode** it = ctx->lights.m_data;
     unsigned int mask = 0;
-    unsigned int bit = 1;    // fakematch: no `end` local; the loop conditions read m_end, as in draw_context.cpp
     if (flags & 4) {
-        for (; it != ctx->lights.m_end; ++it, bit <<= 1) {
+        unsigned int bit = 1;
+        for (SceneNode** it = ctx->lights.m_data; it != ctx->lights.m_end; ++it, bit <<= 1) {
             Light* s = (Light*)*it;
             if (!(s->lightMask & lightMask))
                 continue;
-            Vec3 d;          // fakematch: declared above so `goto hit` skips no initializer
-            float distSq, reach;
-            int k = s->kind - 1;   // fakematch: kind 1 -> hit, kind 2 -> case 1 below (gives dec/je/dec/jne)
-            if (k == 0) goto hit;
-            switch (k) {
-            case 1: {
-                d = *(Vec3*)&s->world.m[12];
+            switch (s->kind) {
+            case 1:
+                mask |= bit;
+                break;
+            case 2: {
+                Vec3 d = *(Vec3*)&s->world.m[12];
                 d -= ownBounds.center;
-                distSq = d.x * d.x + d.y * d.y + d.z * d.z;
-                reach = s->range + ownBounds.radius;
+                float distSq = d.x * d.x + d.y * d.y + d.z * d.z;
+                float reach = s->range + ownBounds.radius;
                 if (distSq < reach * reach) {
                     if (distSq < ownBounds.radius * ownBounds.radius) {
-                    hit:    // fakematch: shared by kind 1 (five mask |= statements instead of six)
                         mask |= bit;
-                    } else {
-                        if (FloatBits(Row(d, &s->world.m[8])) & 0x80000000) {
-                            float u = (float)fabs(Row(d, &s->world.m[0])) - ownBounds.radius;
-                            float v = (float)fabs(Row(d, &s->world.m[4])) - ownBounds.radius;
-                            float w = (float)fabs(Row(d, &s->world.m[8])) + ownBounds.radius;
-                            if (FloatBits(u) & 0x80000000)
-                                u = 0.0f;
-                            if (FloatBits(v) & 0x80000000)
-                                v = 0.0f;
-                            if (u * u + v * v <= w * w * 0.33333334f)
-                                mask |= bit;
-                        }
+                    } else if (FloatBits(Row(d, &s->world.m[8])) & 0x80000000) {
+                        float u = (float)fabs(Row(d, &s->world.m[0])) - ownBounds.radius;
+                        float v = (float)fabs(Row(d, &s->world.m[4])) - ownBounds.radius;
+                        float w = (float)fabs(Row(d, &s->world.m[8])) + ownBounds.radius;
+                        if (FloatBits(u) & 0x80000000)
+                            u = 0.0f;
+                        if (FloatBits(v) & 0x80000000)
+                            v = 0.0f;
+                        if (u * u + v * v <= w * w * 0.33333334f)
+                            mask |= bit;
                     }
                 }
-            } break;
+                break;
+            }
             }
         }
     } else {
-        for (; it != ctx->lights.m_end; ++it, bit <<= 1) {
+        unsigned int bit = 1;
+        for (SceneNode** it = ctx->lights.m_data; it != ctx->lights.m_end; ++it, bit <<= 1) {
             Light* s = (Light*)*it;
             if (!(s->lightMask & lightMask))
                 continue;
@@ -295,18 +292,16 @@ unsigned int SceneNode::LightMask()
                 if (distSq < reach * reach) {
                     if (distSq < ownBounds.originRadius * ownBounds.originRadius) {
                         mask |= bit;
-                    } else {
-                        if (FloatBits(Row(d, &s->world.m[8])) & 0x80000000) {
-                            float u = (float)fabs(Row(d, &s->world.m[0])) - ownBounds.originRadius;
-                            float v = (float)fabs(Row(d, &s->world.m[4])) - ownBounds.originRadius;
-                            float w = (float)fabs(Row(d, &s->world.m[8])) + ownBounds.originRadius;
-                            if (FloatBits(u) & 0x80000000)
-                                u = 0.0f;
-                            if (FloatBits(v) & 0x80000000)
-                                v = 0.0f;
-                            if (u * u + v * v <= w * w * 0.33333334f)
-                                mask |= bit;
-                        }
+                    } else if (FloatBits(Row(d, &s->world.m[8])) & 0x80000000) {
+                        float u = (float)fabs(Row(d, &s->world.m[0])) - ownBounds.originRadius;
+                        float v = (float)fabs(Row(d, &s->world.m[4])) - ownBounds.originRadius;
+                        float w = (float)fabs(Row(d, &s->world.m[8])) + ownBounds.originRadius;
+                        if (FloatBits(u) & 0x80000000)
+                            u = 0.0f;
+                        if (FloatBits(v) & 0x80000000)
+                            v = 0.0f;
+                        if (u * u + v * v <= w * w * 0.33333334f)
+                            mask |= bit;
                     }
                 }
             }

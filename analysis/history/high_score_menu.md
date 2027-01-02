@@ -66,3 +66,9 @@ Beside the bytes: the arcade mode uses this limit too, a slip that fits a shared
 ## HighScoreMenu::Frame 0x42c8e0 and the other menus, 2027-01-01
 
 Members for the center of a selected item (ItemCenterX, ItemCenterY in MenuScreen), used by all 17 menu loops: none of the 17 is exact.
+
+## HighScoreMenu::Setup 0x42c400, 2027-01-02: tag gone
+
+Exact without UploadTexture and GetFlagSprite: `m_game->GetTrackSelect()->GetNumExpert(i + 1)` (see game.md) gives the two inline calls behind the last text, and the function stays
+in its window of 656 to 678 nodes (678) with ColorF::Set for at least one of the two colors and `int i;` in front of the loop. With Sprite::SetColor twice, or `for (int i`, it has 681 or more: 506 bytes.
+Distance to 1.00 unchanged (47 lines; 1.00 has one row less).

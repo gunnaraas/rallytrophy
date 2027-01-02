@@ -47,6 +47,14 @@ static inline void InvertRigid(float* m)
     m[6] = m[9];
     m[9] = t;
 }
+
+// Falls off smoothly (smoothstep) from 1 at the square distance g2 to 0 at r2.
+inline float Falloff(float d2, float r2, float g2)
+{
+    float t = (r2 - d2) * (1.0f / (r2 - g2));
+    return (3.0f - (t + t)) * t * t;
+}
+
 inline float Brake(const Wheel& w) { return w.brakeDamage; }
 inline float SteerDamage(const Wheel& w) { return w.steerDamage; }
 
@@ -66,8 +74,7 @@ void Car::AddContact(Vec3* a, Vec3* b, float strength)
 // Turns the contacts collected in a step into dents of the body, trunk and hood meshes, into damage of the parts and
 // wheels, and into broken windows and loose hood or trunk. Drops them when damage is off or the player has finished
 // (except in replay mode 2).
-// The `local` references of the trunk and hood blocks, the direct reads of `part->position` and the
-// spellings of the four falloffs must stay for the match.
+// The direct reads of `part->position` in the trunk and hood blocks must stay for the match.
 // FUNCTION: RALLYTROPHY 0x459910
 // History: analysis/history/car_damage.md
 void Car::ProcessContacts()
@@ -225,8 +232,7 @@ void Car::ProcessContacts()
                     float g = r->innerRadius;
                     float g2 = g * g;
                     if (d2 > g2) {
-                        float t = (r2 - d2) * (1.0f / (r2 - g2));
-                        k = (3.0f - (t + t)) * r->amount * t * t;
+                        k = Falloff(d2, r2, g2) * r->amount;
                     }
                     wheelDamage[w] += k * 0.02f;
                 }
@@ -251,8 +257,7 @@ void Car::ProcessContacts()
                     float g2 = g * g;
                     float k = r->amount;
                     if (d2 > g2) {
-                        float t = (r2 - d2) * (1.0f / (r2 - g2));
-                        k = (3.0f - (t + t)) * r->amount * t * t;
+                        k = Falloff(d2, r2, g2) * r->amount;
                     }
                     if ((rand() & 0x7f) < 0x28) {
                         b += k * 0.03f;
@@ -288,8 +293,7 @@ void Car::ProcessContacts()
                 float g2 = g * g;
                 float k = r->amount;
                 if (d2 > g2) {
-                    float t = (r2 - d2) * (1.0f / (r2 - g2));
-                    k = (3.0f - (t + t)) * r->amount * t * t;
+                    k = Falloff(d2, r2, g2) * r->amount;
                 }
                 if ((rand() & 0x7f) < 0x23) {
                     acc += k * 0.03f;
@@ -315,8 +319,7 @@ void Car::ProcessContacts()
                 float g2 = g * g;
                 float k = r->amount;
                 if (d2 > g2) {
-                    float t = (r2 - d2) * (1.0f / (r2 - g2));
-                    k = (3.0f - (t + t)) * r->amount * t * t;
+                    k = Falloff(d2, r2, g2) * r->amount;
                 }
                 if ((rand() & 0x7f) < 0x40) {
                     acc += k * 0.03f;

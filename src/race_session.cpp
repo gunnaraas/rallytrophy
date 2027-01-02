@@ -136,7 +136,7 @@ int RaceSession::Run(RaceMode* mode, int demo, BYTE a, BYTE b)
         title += GetText(0x1b);
         title += " ";
         int stageNumber = mode->GetStage();
-        _itoa(stageNumber - g_game->trackSelect.rally[rally - 1].firstArcade, number, 10);
+        _itoa(stageNumber - g_game->GetTrackSelect()->rally[rally - 1].firstArcade, number, 10);
         title += number;
     }
     title += "\n";
@@ -385,7 +385,7 @@ int RaceSession::RunAttract(RaceMode* mode)
         title += GetText(0x1b);
         title += " ";
         int stageNumber = mode->GetStage();
-        _itoa(stageNumber - g_game->trackSelect.rally[rally - 1].firstArcade, number, 10);
+        _itoa(stageNumber - g_game->GetTrackSelect()->rally[rally - 1].firstArcade, number, 10);
         title += number;
     }
     title += "\n";
@@ -1261,7 +1261,7 @@ void RaceSession::RecordStageProgress()
             if (stage > g_unlocks.arcadeRallies) {
                 g_unlocks.arcadeRallies = stage;
             }
-            int delta = progress - g_game->trackSelect.rally[stage - 1].firstArcade;
+            int delta = progress - g_game->GetTrackSelect()->rally[stage - 1].firstArcade;
             if (delta > g_unlocks.arcadeStages[stage - 1]) {
                 g_unlocks.arcadeStages[stage - 1] = delta;
             }

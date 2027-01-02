@@ -361,3 +361,12 @@ See stage_sounds.md, 0x416260.
 
 RunConfirmDialog 0x436250: 17,240 forms, 6 bytes at best. RunArcade 0x433bc0: 4,480, 12 bytes. ShowCountryVideo 0x4526e0: 20,720, 21 bytes.
 DrawBarStep 0x437cc0: 2,840 from the form with `h` in front of `color`, 11 bytes.
+
+## Game::BuildFrontEnd 0x430f60, 2027-01-02: tag gone
+
+`lineMain->emissive.Set(1.0f, 1.0f, 1.0f, 1.0f)` and so on (ColorF::Set, which Stage::LoadConfig needs too) replaces our helper SetFrontEndColor. Same bytes; distance to 1.00 unchanged.
+
+## Game::GetTrackSelect, 2027-01-02
+
+An accessor for `Game::trackSelect` (name ours). HighScoreMenu::Setup needs its two inline calls. The eleven other functions that read `trackSelect` through `g_game` or `m_game`
+are exact with it as well and use it now; the macro STAGES of race_mode.cpp is gone. Stage::Stage alone differs with it and reads the member.

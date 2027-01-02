@@ -475,14 +475,12 @@ void Car::PhysicsStep(float dt)
             b->force += gravity * 0.5f;
         }
     }
-    Vec3 vel(b->vel);
+    Vec3 vel(b->GetVelocity());
     float speed2 = vel.SquaredLength();
     // The downforce falls with the ground clearance: exp(-3 * s^4), s = 2.5 times the mean of the four wheels.
     float s = (wheel[0].GroundClearance() + wheel[1].GroundClearance() + wheel[2].GroundClearance() + wheel[3].GroundClearance()) * 0.625f;
-    // fakematch: 2026-12-28: the square is stored in s; `s * s * s * s * -3.0f` in the call gives 3 differing bytes. All 13
-    // exact forms of a search have this line and downForce's two; probably the original's (see the history).
-    s *= s;
-    float e = expf(s * s * -3.0f);
+    float s2 = s * s;
+    float e = expf(s2 * s2 * -3.0f);
     Vec3 wp;
     X87XformT(&wp.x, &this->downForceCenter.x, b->local.m, &b->position.x);
     // fakematch: 2026-12-28: declared first; `Vec3 downForce = b->Up();` gives 17 differing bytes.
@@ -492,7 +490,7 @@ void Car::PhysicsStep(float dt)
     AddForceAt(b, downForce, wp);
     if (speed2 > 1.0f) {
         Vec3 wp2;
-        vel *= 1.0f / vel.Length();
+        vel.Normalize();
         float d0 = vel.Dot(b->local.Row(0));
         float d1 = vel.Dot(b->local.Row(1));
         float d2 = vel.Dot(b->local.Row(2));
@@ -539,9 +537,7 @@ void Car::PhysicsStep(float dt)
             centre.x += delta.x;
             centre.y += delta.y;
             centre.z += delta.z;
-            b->centre.x = centre.x;
-            b->centre.y = centre.y;
-            b->centre.z = centre.z;
+            b->centre = centre;
         }
     } else {
         b->Damp(this->linearDamping, this->angularDamping);
@@ -630,14 +626,10 @@ void Car::UpdateWheelContact()
     for (int i = 0; i < 4; i++) {
         Wheel* w = &wheel[i];
         CarSpring* sp = &spring[i];
-        // fakematch: 2027-01-01: two fields are read and written through references, and suspensionTop.y is read through
-        // Vec3::Y(); see the history.
-        float& rate = sp->vel;
-        float& height = w->position.y;
         Vec3 world;
         // Never used (also in Collide and CollideWith); the original has it in its unwind data.
-        // fakematch: 2027-01-01: the name is picked for its frame slot (tools/localslots.py), which only the unwind code
-        // shows.
+        // fakematch: 2027-01-02: its name, and a name for `drop` in a hash bucket before it, are picked for its frame slot
+        // (tools/localslots.py), which only the unwind code shows.
         Vec3 offset;
         float rideTop = sp->suspMax + tireRadius;
         float rideHeight = tireRadius;
@@ -656,59 +648,65 @@ void Car::UpdateWheelContact()
             comp = 0.0f;
         }
         w->groundClearance = comp;
-        float x;
+        float drop; // of the wheel below the top of the suspension
         if (hFrac * t >= rideTop) {
             w->active = 0;
-            x = rideTop - rideHeight;
+            drop = rideTop - rideHeight;
         } else {
             w->active = 1;
-            x = hFrac * t - rideHeight;
+            drop = hFrac * t - rideHeight;
         }
-        if (x < 0.0f) {
-            x = 0.0f;
+        if (drop < 0.0f) {
+            drop = 0.0f;
         }
-        float V = rate;
+        // fakematch: 2027-01-02: which uses go through `w` and `sp` and which are indexed was found by a search (95 of
+        // about 2,000 mixes are exact, all of them in the 1.00 build too); only pointers or only indices differ.
+        float V = sp->vel;
         float s = (sp->rest - sp->length) * sp->springConst;
-        s += (((*(unsigned int*)&rate) & 0x80000000) ? sp->rebound : sp->bump) * rate;
+        if (*(unsigned int*)&spring[i].vel & 0x80000000) {
+            s += spring[i].rebound * spring[i].vel;
+        } else {
+            s += spring[i].bump * spring[i].vel;
+        }
         // The bump-stop test compares the float bits, as in ApplySuspensionForces (0x45c400).
-        int compBits = *(int*)&sp->length;
-        int limitBits = *(int*)&sp->limit;
+        int compBits = *(int*)&spring[i].length;
+        int limitBits = spring[i].limitBits;
         if (compBits < limitBits) {
-            s += (sp->limit - sp->length) * sp->bumperConst;
+            s += (spring[i].limit - spring[i].length) * spring[i].bumperConst;
         }
         s += loadForce;
-        float prev = height;
+        float prev = wheel[i].position.y;
         float vNew = V - (s * dt) * invTireMass;
         float pNew = vNew * dt + prev;
-        float t2 = w->suspensionTop.Y() - x;
+        float t2 = wheel[i].suspensionTop.y - drop;
         float a = (t2 - prev) * invDt;
         float vel;
         if (t2 < pNew) {
-            if (pNew > w->suspensionTop.Y() - sp->MinLength()) {
+            if (pNew > wheel[i].suspensionTop.y - spring[i].MinLength()) {
                 vel = (float)fabs(vNew) * -0.7f;
-                t2 = w->suspensionTop.Y() - sp->MinLength();
+                t2 = wheel[i].suspensionTop.y - spring[i].MinLength();
             } else {
-                vel = vNew; //
+                vel = vNew;
                 t2 = pNew;
             }
-            w->active = 0;
+            wheel[i].active = 0;
         } else {
-            if (t2 > w->suspensionTop.Y() - sp->MinLength()) {
+            if (t2 > wheel[i].suspensionTop.y - spring[i].MinLength()) {
                 if (a < 0.0f) {
                     a = 0.0f;
                 } else if (a > 10.0f) {
                     a = 10.0f;
                 }
-                t2 = w->suspensionTop.Y() - sp->MinLength();
+                t2 = wheel[i].suspensionTop.y - spring[i].MinLength();
             }
             if (hFrac == 1.0f) {
                 a = 0.0f;
             }
             vel = a;
         }
-        sp->length = w->suspensionTop.Y() - t2;
-        rate = vel;
-        height = t2;
+        spring[i].length = wheel[i].suspensionTop.y - t2;
+        spring[i].vel = vel;
+        w->position.y = t2;
         if (w->active) {
             world -= body->local.Row(1) * dist;
             // The failure branch must come first, then `int tyre`, as in Car::SetState (0x4658a0).

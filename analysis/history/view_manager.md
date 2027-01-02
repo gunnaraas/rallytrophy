@@ -384,3 +384,15 @@ binary operators there. Still tagged: G2_NormalizeZXY.
 
 `local.Row(0).Normalize()`, `*= 1.0f / Length()` and `/= Length()` for G2_NormalizeZXY: 3 bytes longer, 2,038 differ. The numbering of shared temporaries is not the cause
 (no better with 106 to 113 or 780 to 860 skipped).
+
+## 2027-01-02 (UpdatePose 0x456b10, tag of G2_NormalizeZXY retired)
+
+Replaced: G2_NormalizeZXY, G2_UnitDir, the float pointers to the three rows and the pointer walk of the min/max loop. The rows are references from `local.Row()`, the
+look-at directions are `forward = look; forward -= position; forward *= 1.0f / forward.Length();`, the side rows `right *= 1.0f / right.Length();`, and the box loop
+indexes the vectors. Cause: the order z, x, y of the squares comes from the numbers VC6 gives to shared temporaries, which depend on all the code in front. Changing only
+the normalization (112 bytes off) could not be right while the rest of the function was written out in floats.
+
+1.00: with its chase block (`sph.center = eye; sph.radius = d.Length(); trace->hits.clear(); stage->CollectInSphere(trace, &sph, 0);`, no SetBox) the text gives the same
+code as 1.00; the text before was about 35 lines off with the same edits. `local = body->local` instead of the memcpy is wrong in both builds (112 bytes; 2 lines).
+
+The tag on `c` and `e` stays: `Vec3 c = d * 0.5f;` is 11 bytes shorter, `e = hit - p0;` 16 longer.

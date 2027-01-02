@@ -491,7 +491,6 @@ void FormatSignedTimeDelta(int time, char* text)
     text[i++] = hundredths + '0';
     text[i] = 0;
 }
-#define STAGES (&g_game->trackSelect)
 
 // After the last stage of a championship or single rally (not arcade), enters the total times of the players who have
 // all results in the record tables and saves them like SubmitRecords. Network games use the list of difficulty 2.
@@ -503,7 +502,7 @@ void RaceMode::SubmitRally()
         return;
     }
     int rally = m_rally;
-    int stages = STAGES->GetStageCount(rally);
+    int stages = g_game->GetTrackSelect()->GetStageCount(rally);
     if (m_stageNumber != stages) {
         return;
     }
@@ -1679,7 +1678,7 @@ draw:
     title += " ";
     int shown;
     if (g_race.arcadeMode) {
-        shown = stageCount - g_game->trackSelect.GetFirstArcadeStage(stageIndex);
+        shown = stageCount - g_game->GetTrackSelect()->GetFirstArcadeStage(stageIndex);
     } else {
         shown = stageCount;
     }
@@ -2492,10 +2491,10 @@ int RaceMode::StageEndMenu(int reset, int lastPlayer)
     if (GetGameMode() == MODE_SINGLE_RALLY || GetGameMode() == MODE_CHAMPIONSHIP) {
         int rally = m_rally;
         int stage = m_stageNumber;
-        int stageCount = g_game->trackSelect.GetStageCount(rally);
+        int stageCount = g_game->GetTrackSelect()->GetStageCount(rally);
         if (IsArcadeMode()) {
-            stageCount = g_game->trackSelect.GetNumArcade(rally);
-            stage -= g_game->trackSelect.GetFirstArcadeStage(m_rally);
+            stageCount = g_game->GetTrackSelect()->GetNumArcade(rally);
+            stage -= g_game->GetTrackSelect()->GetFirstArcadeStage(m_rally);
         }
         if (stage == stageCount) {
             atLastStage = 1;
@@ -2613,14 +2612,14 @@ int RaceMode::StageEndMenu(int reset, int lastPlayer)
                     if (GetGameMode() == MODE_CHAMPIONSHIP) {
                         int stage = m_rally;
                         int time = m_stageNumber;
-                        int best = g_game->trackSelect.GetStageCount(stage);
+                        int best = g_game->GetTrackSelect()->GetStageCount(stage);
                         if (IsArcadeMode()) {
-                            best = g_game->trackSelect.GetNumArcade(stage);
-                            time -= g_game->trackSelect.GetFirstArcadeStage(m_rally);
+                            best = g_game->GetTrackSelect()->GetNumArcade(stage);
+                            time -= g_game->GetTrackSelect()->GetFirstArcadeStage(m_rally);
                         }
                         DEBUG_LOG("curstage/numstages %i/%i", time, best);
                         if (time == best) {
-                            if (stage == g_game->trackSelect.GetRallyCount()) {
+                            if (stage == g_game->GetTrackSelect()->GetRallyCount()) {
                                 text.assign(GetText(0x17));
                             } else {
                                 text.assign(GetText(0x157));
@@ -2631,10 +2630,10 @@ int RaceMode::StageEndMenu(int reset, int lastPlayer)
                     } else if (GetGameMode() == MODE_SINGLE_RALLY) {
                         int stage = m_rally;
                         int time = m_stageNumber;
-                        int best = g_game->trackSelect.GetStageCount(stage);
+                        int best = g_game->GetTrackSelect()->GetStageCount(stage);
                         if (IsArcadeMode()) {
-                            best = g_game->trackSelect.GetNumArcade(stage);
-                            time -= g_game->trackSelect.GetFirstArcadeStage(m_rally);
+                            best = g_game->GetTrackSelect()->GetNumArcade(stage);
+                            time -= g_game->GetTrackSelect()->GetFirstArcadeStage(m_rally);
                         }
                         if (time == best) {
                             text.assign(GetText(0x17));

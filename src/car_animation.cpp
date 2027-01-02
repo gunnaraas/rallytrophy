@@ -8,7 +8,7 @@
 #include "model_file.h"             //
 #include "window_rain.h"
 #include "car_rain.h"
-#include "car_render.h"             // RawVec4
+#include "car_render.h"
 #include "x87_cross.h"
 #include <math.h>
 #include <stdlib.h>
@@ -434,26 +434,26 @@ void Car::UpdateVisuals(float k)
                 sum += x;
             }
         }
-        RawVec4 acc(0.0f, 0.0f, 0.0f, 0.0f);
+        ColorF acc(0.0f, 0.0f, 0.0f, 0.0f);
         if (sum > 0.001f) {
-            const ConfigVector4* tbl = stage->splashColor;
+            const ColorF* tbl = stage->splashColor;
             for (int i = 0; i < 4; i++) {
                 float w = dirt[i] / sum;
-                acc.x += w * tbl[i].values[0];
-                acc.y += w * tbl[i].values[1];
-                acc.z += w * tbl[i].values[2];
-                acc.w += w * tbl[i].values[3];
+                acc.r += w * tbl[i].v[0];
+                acc.g += w * tbl[i].v[1];
+                acc.b += w * tbl[i].v[2];
+                acc.a += w * tbl[i].v[3];
             }
-            acc.x *= 0.003921569f;
-            acc.y *= 0.003921569f;
-            acc.z *= 0.003921569f;
-            acc.w *= 0.003921569f;
+            acc.r *= 0.003921569f;
+            acc.g *= 0.003921569f;
+            acc.b *= 0.003921569f;
+            acc.a *= 0.003921569f;
             if (sum < 1.0f) {
-                acc.w *= sum;
+                acc.a *= sum;
             }
         }
         for (unsigned int n = 0; n < dirtMaterials.size(); n++) {
-            (RawVec4&)dirtMaterials[n]->factorColor = acc;
+            dirtMaterials[n]->factorColor = acc;
         }
     }
 }

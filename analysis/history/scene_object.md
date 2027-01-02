@@ -55,3 +55,13 @@ About 8,000 forms. The flag-4 loop as a plain `switch (s->kind)` with `mask |= b
 differs is the register of `mask`: with six `mask |= bit` statements in the function it is ranked before the two light mask locals and takes their register,
 with five it goes to the stack as in the original. With the first loop plain and one shared `mask |= bit` in the second loop the first loop is exact, but the
 second then lacks one `or; jmp` (14 instructions, 5 bytes short). The loop condition on `m_end` is ordinary code.
+
+## 2027-01-02 (LightMask 0x4b3050, four tags retired)
+
+Replaced: one `it` and one `bit` declared above both branches, `int k = s->kind - 1`, `goto hit` into the sphere test, and `d`, `distSq`, `reach` declared
+above the goto. Each branch of `flags & 4` now has its own `bit` and its own loop variable, and the first loop is a plain switch on the kind with six
+`mask |= bit` statements. Cause: `it` and `bit` shared by the two loops change the register ranking; that is what the goto and the five statements made up for. With the shared variables the plain switch is 685 to 852 bytes off.
+
+1.00 (0x4aec30, 560 bytes) has no cone test in the first loop (only the sign of the distance along the light's axis), and a second loop that compares the distance
+with `s->ownBounds.radius + ownBounds.originRadius`. Built that way it is 45 lines off with variables per branch and 78 with shared ones. 1.00 itself
+loads the list and sets `bit` in each branch separately.

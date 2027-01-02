@@ -32,7 +32,7 @@ public:
     Vec2* tileStart;                   // 0x20: top-left of each tile, as a fraction of the screen
     Vec2* tileEnd;                     // 0x24: bottom-right
     Vec2* tileUvEnd;                   // 0x28: used part of each tile texture
-    SpriteColor tint;                  // 0x2c
+    ColorF tint;                       // 0x2c
     float alpha;                       // 0x3c
     int shrinkToDevice;                // 0x40
     int alphaTextures;                 // 0x44

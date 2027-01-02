@@ -913,3 +913,10 @@ struct SpriteFlag { SpriteFlag() {} ~SpriteFlag() {} int v; };
 - color.h spells its types `unsigned long` and `unsigned char`, because sprite.h is also included before windows.h.
 
 LEAD (2027-01-01): ColorF with forced members for particleColor and interiorWindowColor, see unk_411170.md, 0x411600. light.h's SceneColor is then a subset of ColorF.
+
+## ColorF, 2027-01-02
+
+One class for SpriteColor (sprite.h), SceneColor (light.h), RawVec4 (car_render.h), ConfigVector4 (rallytrophy.h) and the ColorF of SetClearColor. The casts `(RawVec4&)factorColor` are gone.
+Its constructor without arguments is __forceinline: as plain inline Stage::Stage is 8686 bytes long instead of 8656. `reset` moved from Stage to StageScene (see unk_411170.md).
+light.h, 2027-01-02: two functions show Light::SetIntensity, but it keeps its tag, because a local or a chained assignment gives fld/fstp too: with a plain store Car::AttachStage differs in
+20 bytes and Car::Car is 13821 bytes long instead of 13705. Both load the value with fld/fstp.

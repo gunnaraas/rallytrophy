@@ -104,6 +104,9 @@ public:
     GameModeMenu gameModes;          // 0x2dd4 (0x08)
     MenuManager menu;                  // 0x2df4 (0x09)
     TrackSelectMenu trackSelect;       // 0x3aec (0x0a)
+    // fakematch: 2027-01-02: the accessor is ours; of the functions that use it only HighScoreMenu::Setup needs it for its
+    // count of inline nodes. Stage::Stage is exact with the member only.
+    TrackSelectMenu* GetTrackSelect() { return &trackSelect; }
     CarSelectMenu carSelect;             // 0x59e4 (0x0b): the car selection screen
     RecordTable records;               // 0x5c30 (0x0c)
     RecordTable* remoteRecords;        // 0x139074: only when g_race.sessionScores

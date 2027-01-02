@@ -138,29 +138,29 @@ void ModelCacheState::Upload(RenderDevice* renderer)
 // FUNCTION: RALLYTROPHY 0x4aed60
 // SYMBOL: ?InsertAfter@?$List@PAUMeshChunk@@@@QAEXPAUNode@1@PAUMeshChunk@@@Z
 
-
-
-static inline int Bal(int a) { return a + 1; }
 // Makes one vertex buffer for all chunks of the list. Flags bit 1 selects the format with a second pair of texture
 // coordinates (45, else 13).
-// The five Bal calls must stay for the match.
 // FUNCTION: RALLYTROPHY 0x4ae4b0
 // History: analysis/history/model_cache.md
 void ModelCacheState::UploadVertices(int count, unsigned char flags, std::vector<MeshChunk*>* meshList)
 {
     if (count > 0) {
         int format = 13;
-        if (flags & 2) format = 45;
+        if (flags & 2) {
+            format = 45;
+        }
         DebugLogStub("create vb: %i", count);
-        // fakematch: 2026-12-24: five to seven inline sites in front of the first throws (0-2: 1077 bytes, 3-4: 1114
-        // bytes, 131 differ); what they were is not known.
-        Bal(1); Bal(1); Bal(1); Bal(1); Bal(1);
         ModelUploadBuffer* buffer = device->CreateVertexBuffer(format, count, 0, 2);
-        if (!buffer) throw std::runtime_error(std::string("failed to create vertexbuffer"));
-        if (!buffer->Lock(0, 0, 0)) throw std::runtime_error(std::string("failed to lock vertexbuffer"));
+        if (buffer == 0) {
+            throw std::runtime_error("failed to create vertexbuffer");
+        }
+        if (buffer->Lock(0, 0, 0) == 0) {
+            throw std::runtime_error("failed to lock vertexbuffer");
+        }
+        std::vector<MeshChunk*>& meshes = *meshList;
         int index = 0;
-        for (unsigned int i = 0; i < meshList->size(); ++i) {
-            MeshChunk* mesh = (*meshList)[i];
+        for (unsigned int i = 0; i < meshes.size(); ++i) {
+            MeshChunk* mesh = meshes[i];
             mesh->vertexStart = index;
             mesh->vertexBuffer = buffer;
             if (format & 0x20) {
@@ -191,7 +191,9 @@ void ModelCacheState::UploadVertices(int count, unsigned char flags, std::vector
                 }
             }
         }
-        if (!buffer->Unlock()) throw std::runtime_error(std::string("failed to unlock vertexbuffer"));
+        if (buffer->Unlock() == 0) {
+            throw std::runtime_error("failed to unlock vertexbuffer");
+        }
         buffer->Finish();
         vertices.push_back(buffer);
     }
@@ -203,9 +205,13 @@ void ModelCacheState::UploadIndices(int count, std::vector<MeshChunk*>* meshList
     if (count > 0) {
         DebugLogStub("create ib: %i", count);
         ModelUploadBuffer* buffer = device->CreateIndexBuffer(count, 0, 2);
-        if (!buffer) throw std::runtime_error(std::string("failed to create indexbuffer"));
+        if (buffer == 0) {
+            throw std::runtime_error("failed to create indexbuffer");
+        }
         unsigned char* destination = (unsigned char*)buffer->Lock(0, 0, 0);
-        if (!destination) throw std::runtime_error(std::string("failed to lock indexbuffer"));
+        if (destination == 0) {
+            throw std::runtime_error("failed to lock indexbuffer");
+        }
         std::vector<MeshChunk*>& meshes = *meshList;
         int index = 0;
         for (unsigned int i = 0; i < meshes.size(); ++i) {
@@ -218,7 +224,9 @@ void ModelCacheState::UploadIndices(int count, std::vector<MeshChunk*>* meshList
             destination += bytes;
             index += n;
         }
-        if (!buffer->Unlock()) throw std::runtime_error(std::string("failed to unlock indexbuffer"));
+        if (buffer->Unlock() == 0) {
+            throw std::runtime_error("failed to unlock indexbuffer");
+        }
         indices.push_back(buffer);
     }
 }
