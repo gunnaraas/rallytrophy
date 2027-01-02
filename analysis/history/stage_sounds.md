@@ -125,3 +125,10 @@ std::vector<TrackPoint>::insert(iterator, size_type, const TrackPoint&): the VC6
 16-float block with an element-wise copy constructor, then a float and an int, with an out-of-line destructor. The float
 matters: VC6 hoists the int out of the fill loop but re-reads the float each iteration, as the original does.
 ```
+
+### Stage::AddSplit 0x4150b0 (2027-01-01)
+
+```text
+The tag stays for the place of `rec`. `ext.Clear();` (the member of Vec3) replaces `ext.z = 0.0f; ext.y = 0.0f;`, with `SplitGate* rec = &splits[n];` after it and the
+x extent next. The pointer in front of `ext` gives 15 differing bytes, `Vec3 ext(0.0f, 0.0f, 0.0f)` 2.
+```

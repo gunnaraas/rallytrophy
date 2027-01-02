@@ -93,3 +93,9 @@ stage store and adds the base after it; `&car->snapshot[slot]` gives other regis
 ### SaveGame::FillHeader, 0x44e960
 
 The rally and stage are read through one reference: that keeps the game pointer in esi.
+
+SaveGame::SaveRelay 0x44e3e0 (2027-01-01)
+
+The old trick is gone, the tag now covers the one-use local: the snapshot address was the sum of an int pointer and a count of dwords. With the local player in a local of its own
+(`Player* local = race->m_localPlayer;`, as src/replay_files.cpp spells the same read) `car->GetSnapshot(slot)` is exact; with
+`race->m_localPlayer->car` in one expression it is 623 bytes for 624 (369 differ), and about 2,800 other forms of the slot did not help.

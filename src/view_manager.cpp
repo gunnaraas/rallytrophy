@@ -234,9 +234,7 @@ inline void G2_UnitDir(float* row, const Vec3& from, const Vec3& to)
 // History: analysis/history/view_manager.md
 void ViewManager::UpdatePose(float dt)
 {
-    float* matrix = local.m;
     frameTime = dt;
-    float* pos = &position.x;
     previousPosition = position;
     previous = local;
     if (reset) {
@@ -256,17 +254,18 @@ void ViewManager::UpdatePose(float dt)
     if (zone) {
         // A stage camera zone: follow the car with the zone's own camera.
         CarBody* body = car->body;
-        Vec3 local(body->ownBounds.center);
-        local.z = body->ownBounds.max.z * 0.75f + body->ownBounds.min.z * 0.25f;
-        local.y = body->ownBounds.max.y * 0.8f + body->ownBounds.min.y * 0.2f;
-        X87XformT(&look.x, &local.x, body->local.m, &body->position.x);
+        Vec3 point(body->ownBounds.center);
+        point.z = body->ownBounds.max.z * 0.75f + body->ownBounds.min.z * 0.25f;
+        point.y = body->ownBounds.max.y * 0.8f + body->ownBounds.min.y * 0.2f;
+        X87XformT(&look.x, &point.x, body->local.m, &body->position.x);
         eye = zone->position;
         // fakematch: 2026-12-28: a local; zone->Fov() at each use makes the function 4 bytes longer.
         float zoneFov = zone->Fov();
         // read after the look copy
         fov = zoneFov;
         if (autoFov) {
-            Vec3 d(look);
+            Vec3 d;
+            d = look;
             d -= eye;
             float angle = d.Length();
             if (angle > 1.0f) {
@@ -282,7 +281,7 @@ void ViewManager::UpdatePose(float dt)
             }
         }
         if (!zone->flag) {
-            memcpy(matrix, zone->local.m, sizeof(zone->local.m));
+            memcpy(local.m, zone->local.m, sizeof(zone->local.m));
             position = zone->position;
             goto finish;
         }
@@ -294,13 +293,10 @@ void ViewManager::UpdatePose(float dt)
             Vec3 p0;
             X87XformT(&p0.x, &body->ownBounds.center.x, body->local.m, &body->position.x);
             // Declaring d, lo, hi and hit first and assigning them later matters for the match.
-            // fakematch: 2026-12-28: by component; `d -= p0;` gives 6 differing bytes.
             // History: analysis/history/view_manager.md
             Vec3 d;
             d = eye;
-            d.x -= p0.x;
-            d.y -= p0.y;
-            d.z -= p0.z;
+            d -= p0;
             Vec3 c;
             // fakematch: 2026-12-28: two statements, as `e` below; `c = d * 0.5f;` is 2 bytes longer, `e = hit - p0;`
             // 18.
@@ -367,17 +363,8 @@ void ViewManager::UpdatePose(float dt)
             p.x -= target->cockpitCameraSway.x * 0.024f;
             p.y -= target->cockpitCameraSway.y * 0.027f;
             p.z -= target->cockpitCameraSway.z * 0.024f;
-            // fakematch: 2026-12-28: the four locals here and in views 7 and 6; operands in the call make each 13 bytes
-            // longer.
-            // History: analysis/history/view_manager.md
-            {
-                const float* trans = &body->position.x;
-                const float* mtx = body->local.m;
-                const float* point = (const float*)&p;
-                float* result = pos;
-                X87XformT(result, point, mtx, trans);
-            }
-            memcpy(matrix, body->local.m, sizeof(local.m));
+            X87XformT(&position.x, &p.x, body->local.m, &body->position.x);
+            memcpy(local.m, body->local.m, sizeof(local.m));
             Vec3 n = -target->cockpitCameraSway;
             n.x = n.x * 0.1f;
             n.y = 1.0f;
@@ -388,14 +375,10 @@ void ViewManager::UpdatePose(float dt)
             // History: analysis/history/view_manager.md
             {
                 Vec3 f(0.0f, 0.0f, 1.0f);
-                // fakematch: 2026-12-28: the three locals; `X87Cross(&rows.m[0], &n.x, &f.x)` gives 2 differing bytes.
-                const float* b = &f.x;
-                const float* a = &n.x;
-                float* dst = &rows.m[0];
-                X87Cross(dst, a, b);
+                X87Cross(&rows.Row(0).x, &n.x, &f.x);
             }
             rows.Row(1) = n;
-            X87Cross(&rows.m[8], &rows.m[0], &rows.m[4]);
+            X87Cross(&rows.Row(2).x, &rows.Row(0).x, &rows.Row(1).x);
             local.Multiply(&rows);
             nearPlane = G2_kNearCockpit;
             return;
@@ -404,23 +387,15 @@ void ViewManager::UpdatePose(float dt)
             // Mounted camera 2: fixed offset from the car.
             CarBody* body = target->body;
             Vec3 q = CameraTable::presets[7].position;
-            const float* trans = &body->position.x;
-            const float* mtx = body->local.m;
-            const float* point = (const float*)&q;
-            float* result = pos;
-            X87XformT(result, point, mtx, trans);
-            memcpy(matrix, body->local.m, sizeof(local.m));
+            X87XformT(&position.x, &q.x, body->local.m, &body->position.x);
+            memcpy(local.m, body->local.m, sizeof(local.m));
             nearPlane = G2_kNearMount;
             return;
         }
         if (view == 6) {
             // Rigid mounted camera that looks at the car's target point.
             CarBody* body = target->body;
-            const float* trans = &body->position.x;
-            const float* mtx = body->local.m;
-            const float* point = (const float*)&CameraTable::presets[6].position;
-            float* result = pos;
-            X87XformT(result, point, mtx, trans);
+            X87XformT(&position.x, &CameraTable::presets[6].position.x, body->local.m, &body->position.x);
             // The order of the stores and the operands matters for the match.
             // History: analysis/history/view_manager.md
             nearPlane = G2_kNearRigid;
@@ -432,7 +407,7 @@ void ViewManager::UpdatePose(float dt)
             float dot = row2[0] * up[0] + row2[1] * up[1] + row2[2] * up[2];
             if ((float)fabs(dot) < 0.9f) {
                 X87Cross(row0, &body->local.m[4], row2);
-                local.Row(0) *= 1.0f / local.Row(0).Length();
+                local.Row(0).Normalize();
             } else if (dot < 0.0f) {
                 X87Cross(row0, &body->local.m[8], row2);
             } else {
