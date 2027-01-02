@@ -95,18 +95,33 @@ def permute_chain(lines, rng):
     return lines
 
 
+def target(statement):
+    """The variable a statement sets or declares, or None."""
+    m = re.match(r"^\s*(?:(?:const\s+|unsigned\s+)*[A-Za-z_][\w:]*[\s*&]+)?([A-Za-z_]\w*)[\w.\->\[\]]*\s*(?:[-+*/|&^]?=(?!=)|;|\()", statement)
+    return m[1] if m and m[1] != "this" else None
+
+
+def independent(a, b):
+    """Neither statement sets a variable that the other names (calls through pointers are not seen)."""
+    return not any(t and re.search(rf"\b{t}\b", other) for t, other in ((target(a), b), (target(b), a)))
+
+
 def move_statement(lines, rng):
-    """Move a simple statement or declaration a few lines up or down, also into or out of a block."""
+    """Move a simple statement or declaration a few lines up or down, also into or out of a block, past lines that do not depend on it."""
     cand = permute.simple_lines(lines)
     if not cand:
         return None
-    i = rng.choice(cand)
-    j = i + rng.choice((-6, -4, -3, -2, -1, 1, 2, 3, 4, 6))
-    if not 2 <= j < len(lines) - 1:
+    i, step = rng.choice(cand), rng.choice((-1, 1))
+    j = i
+    for _ in range(rng.choice((1, 1, 2, 3, 4, 6, 8))):
+        if not 2 <= j + step < len(lines) - 1 or not independent(lines[i], lines[j + step]):
+            break
+        j += step
+    if i == j:
         return None
     line = lines.pop(i)
     near = lines[min(j, len(lines) - 1)]
-    indent = re.match(r"\s*", near).group() if near.strip() not in ("{", "}") else re.match(r"\s*", line).group()
+    indent = re.match(r"\s*", near if near.strip() not in ("{", "}") else line).group()
     lines.insert(j, indent + line.strip())
     return lines
 
@@ -198,7 +213,7 @@ def literal(lines, rng):
     return lines
 
 
-MUTATIONS = [(permute_chain, 8), (permute.commute, 3), (move_statement, 5), (permute.swap_adjacent, 4), (permute.move_decl, 3), (declare_first, 2),
+MUTATIONS = [(permute_chain, 8), (permute.commute, 3), (move_statement, 10), (declare_first, 2),
              (join_decl, 2), (permute.inline_temp, 1), (permute.flip_if, 1), (permute.loop_form, 1), (permute.expand_compound, 1),
              (compound, 1), (literal, 1), (inline_pointer, 1), (share_counter, 1)]
 

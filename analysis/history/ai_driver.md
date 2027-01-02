@@ -845,7 +845,7 @@ About 150 forms, none exact, so the tags stay:
 
 ## 2027-01-01: UpdatePathTarget 0x49c130, UpdatePredictedTarget 0x49e3d0
 
-0x49c130: all three perpendiculars set y first, so the tag on the order of one of them is gone (x, y, z in that one: 32 bytes differ; the order of the other two
+0x49c130: all three perpendiculars set y first, so they agree; the tag stays, because the order is still needed in the first (x, y, z in that one: 32 bytes differ; the order of the other two
 makes no difference). The locals d1 and d2 are gone: the two edge distances are read from the members. The position on the segment is one quotient in all arms.
 In 0x49e3d0 it is too. Still needed are the parentheses around `t * len0` and around the products of the half width. The replaced lines:
 
