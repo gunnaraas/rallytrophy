@@ -1,6 +1,7 @@
 // The victory video and the videos of the rally countries.
 #include "race.h"
 #include "rallytrophy.h"
+#include "input.h"
 // The Game, with the headers it needs first, for Game::PlayVictoryVideo.
 #include "menu_screen.h"
 #include "service_menu.h"

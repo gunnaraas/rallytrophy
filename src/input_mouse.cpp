@@ -1,6 +1,7 @@
 // The mouse input: a thread mouse hook, shared by all MouseInput objects, that keeps the cursor position and the
 // button edges.
 #include "rallytrophy.h"
+#include "input.h"
 #include "mouse_cursor.h"
 
 // The definitions without initializer must stay in this order for the match.

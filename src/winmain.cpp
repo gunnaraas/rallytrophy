@@ -1,10 +1,12 @@
 // WinMain: startup, the setup dialog, settings and progress files, product key, logo videos and shutdown.
-// The globals declared `extern` in rallytrophy.h must stay declared there for the match of SetupDlgProc.
+// SetupDlgProc is only exact with a certain number of names declared before it: after a change of the headers, test it.
 // History: analysis/history/winmain.md
 #define _WIN32_DCOM // CoInitializeEx (before the first <windows.h>, as in rallytrophy.h)
 #include "race.h"
 #include "net_session.h"
 #include "rallytrophy.h"
+#include "input.h"
+#include "product_key.h"
 #include "language.h"
 #include "registry.h"
 #include "command_line.h"

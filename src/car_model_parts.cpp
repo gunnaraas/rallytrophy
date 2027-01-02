@@ -52,16 +52,16 @@ void Car::BuildVisibleParts(DrawContext* context)
         for (int i = 0; i < 3; i++) {
             if (lightFrontLeft[i].light) lightFrontLeft[i].light->flags |= 1;
             if (lightFrontRight[i].light) lightFrontRight[i].light->flags |= 1;
-            if (glow[i + 2]) glow[i + 2]->flags |= 1;
-            if (glow[i + 5]) glow[i + 5]->flags |= 1;
+            if (glowFrontLeft[i]) glowFrontLeft[i]->flags |= 1;
+            if (glowFrontRight[i]) glowFrontRight[i]->flags |= 1;
         }
         for (int j = 0; j < 2; j++) {
             if (lightBrake[j].light) lightBrake[j].light->flags |= 1;
             if (lightRear[j].light) lightRear[j].light->flags |= 1;
             if (lightReverse[j].light) lightReverse[j].light->flags |= 1;
         }
-        if (glow[0]) glow[0]->flags |= 1;
-        if (glow[1]) glow[1]->flags |= 1;
+        if (glowBrakeLeft) glowBrakeLeft->flags |= 1;
+        if (glowBrakeRight) glowBrakeRight->flags |= 1;
     } else {
         if (driveLight) {
             int visible = 1;
@@ -78,14 +78,14 @@ void Car::BuildVisibleParts(DrawContext* context)
         for (int i = 0; i < 3; i++) {
             if (lightFrontLeft[i].light) lightFrontLeft[i].light->flags &= 0xfe;
             if (lightFrontRight[i].light) lightFrontRight[i].light->flags &= 0xfe;
-            if (glow[i + 2]) glow[i + 2]->flags &= 0xfe;
-            if (glow[i + 5]) glow[i + 5]->flags &= 0xfe;
+            if (glowFrontLeft[i]) glowFrontLeft[i]->flags &= 0xfe;
+            if (glowFrontRight[i]) glowFrontRight[i]->flags &= 0xfe;
         }
         for (int j = 0; j < 2; j++) {
             if (lightRear[j].light) lightRear[j].light->flags &= 0xfe;
         }
-        if (glow[0]) glow[0]->flags &= 0xfe;
-        if (glow[1]) glow[1]->flags &= 0xfe;
+        if (glowBrakeLeft) glowBrakeLeft->flags &= 0xfe;
+        if (glowBrakeRight) glowBrakeRight->flags &= 0xfe;
         if (cockpit) {
             if (steering) steering->flags &= 0xfe;
             if (indicatorSpeed) indicatorSpeed->flags &= 0xfe;

@@ -1,6 +1,7 @@
 // The keyboard (KeyboardInput): a hook that keeps the key states and queues typed characters. The mouse code is in
 // src/input_mouse.cpp.
 #include "rallytrophy.h"
+#include "input.h"
 #include <queue>
 
 extern int g_keyRepeatEnabled;  // 0x57bc58

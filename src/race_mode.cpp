@@ -4,6 +4,7 @@
 #include "stage.h"
 #include "race.h"
 #include "rallytrophy.h"
+#include "input.h"
 #include "text_colors.h"
 #include "replay_files.h"
 #include "menu_screen.h"
@@ -2911,12 +2912,12 @@ void RaceMode::SaveReplay(Player* player)
     rep += ".rep";
     Car* car = player->GetCar();
     g_replayHeaderOut.SetCarModel(player->GetCarModel());
-    g_replayHeaderOut.SetSetup(0, car->setup[0]);
-    g_replayHeaderOut.SetSetup(1, car->setup[1]);
-    g_replayHeaderOut.SetSetup(2, car->setup[2]);
-    g_replayHeaderOut.SetSetup(3, car->setup[3]);
+    g_replayHeaderOut.SetSetup(0, car->tyreSetup);
+    g_replayHeaderOut.SetSetup(1, car->gearingSetup);
+    g_replayHeaderOut.SetSetup(2, car->suspensionSetup);
+    g_replayHeaderOut.SetSetup(3, car->balanceSetup);
     g_replayHeaderOut.magic = 0x20010730;
-    g_replayHeaderOut.SetSetup(4, car->setup[4]);
+    g_replayHeaderOut.SetSetup(4, car->steeringSetup);
     File file;
     file.Open(ini.c_str(), 0x82);
     file.Write(&g_replayHeaderOut, 0x1c);

@@ -2,6 +2,7 @@
 #include <string>
 #include "race.h"
 #include "rallytrophy.h"
+#include "input.h"
 #include "text_colors.h"
 #include "menu_screen.h"
 #include "service_menu.h"
@@ -544,11 +545,11 @@ int ServiceMenu::Run(Game* game, int playerIndex, Car* car)
     player = playerIndex;
     Setup(game);
     mode = 0;
-    tuneOrig[0] = car->setup[0];
-    tuneOrig[1] = car->setup[1];
-    tuneOrig[2] = car->setup[2];
-    tuneOrig[3] = car->setup[3];
-    tuneOrig[4] = car->setup[4];
+    tuneOrig[0] = car->tyreSetup;
+    tuneOrig[1] = car->gearingSetup;
+    tuneOrig[2] = car->suspensionSetup;
+    tuneOrig[3] = car->balanceSetup;
+    tuneOrig[4] = car->steeringSetup;
     for (int i = 0; i < 5; i++) {
         tune[i] = tuneOrig[i];
     }

@@ -464,3 +464,7 @@ The colors of the caster material are set with ColorF::Set, and the four product
 `centre` and `right` stay: 1,482 combinations of row names, a name for the light row, the bounds by reference and the order of the loop's locals. Without `centre`
 2 bytes differ at best (a reference to `o->ownBounds.center` or to the bounds instead). A shared inline function for the difference of the two centers, seven shapes:
 17 bytes at best in Prepare, 729 in ProjectMeshes (0x471ab0), where the plain form has 16.
+
+## 2027-01-02 (the second names for g_shadowCentre)
+
+One inline accessor for both functions in place of `centre` and `origin`: 7 bytes in 0x470940, 59 in 0x471ab0, forced or not, by reference or by pointer. An inline subtraction: 17 and 733 at best.

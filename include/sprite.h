@@ -14,8 +14,6 @@ public:
     ~Sprite();                         // 0x4a86d0
     void InitDefaults();               // 0x4a8710
     void Assign(const Sprite* other);  // 0x4a87f0
-    // fakematch: 2026-12-25: a setter for Car::Car; with plain stores its length differs.
-    void SetEffect(int value) { effect = value; }
     Texture* texture;                  // 0x00
     // 0x04 is the second texture: ModelFile's material reader stores the BMF material's texture2 there, the car and
     // rally info photos keep InfoPhotoFull.tga there and free it with the first (CarSelectMenu::LoadCars / Release,

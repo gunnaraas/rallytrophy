@@ -954,3 +954,40 @@ rallytrophy.h, 2027-01-02: the renderer plugin loader and the command line moved
 registry.h. Each has two to four users. With that Stage::LoadConfig (0x411600) and SetupDlgProc (0x4a2440) have the original's symbol numbers again after
 the merge of the color and matrix classes. SaveGame::LoadSlot (0x44d6a0) is exact without the second include of <string>, and the nine menu headers that had
 to stand behind it are at the top of save_game.cpp now.
+## Vec3::operator= as `__forceinline`, 2027-01-02 (not adopted)
+
+With the forced assignment five functions are exact in plainer text: ReadBlock 0x4b0a30 with `blocks.push_back(object)`, vector<AnimalPath>::insert 0x417ee0 with two plain Vec3 (no PathPoint), UpdateAnimal
+0x417540 with TriCollector::Reset, SetSphere and SetBox, ReadMeshChunk 0x4b13c0 with a whole-vector box setter, CollectNearbyGeometry 0x4581f0 with the box setter and ExtendAxis as a macro.
+
+Against it: Car::Car 0x45e480, Stage::Stage 0x40c9b0 and UploadVertices 0x4ae4b0 are exact with the plain inline operator and differ with the forced one (8761, 1176 and 774 bytes).
+
+- UploadVertices, replayed from its trace: its decisions need the four copies charged, 41 to 60 nodes each (the operator has 57), or two copies of 57 to 114. With forced copies no caller size from 500 to 1099
+  gives them. About 1,400 spellings of the function with the forced operator: 774 bytes at best.
+- Stage::Stage and Car::Car: no caller size near theirs gives the original's decisions either.
+- Other bodies of the plain operator: returning void (54 nodes) Stage::Stage 162 bytes and Car::Car 8769; through Set (47 or 50 nodes) 22 functions in six files differ.
+
+So the operator is plain inline with 57 nodes, and the functions in the first paragraph need another explanation.
+CityLight::CityLight 2, all but Car::Car and ProcessContacts in the operand order of one sum. Not adopted (adopted later, see "SceneTransform::operator=" below).
+
+## 2027-01-02: SceneTransform::operator=
+
+`void operator=(const SceneTransform& o) { memcpy(m, o.m, sizeof(m)); }` in include/scene_object.h replaces the implicit block copy. The copied matrix is a reference parameter,
+a value with a number of its own; that is what the one-use references in the callers had given.
+- `memcpy(m, o.m, 64)`, `memcpy(this, &o, 64)` and the like are one code. With `return *this` SceneNode::CopyFrom differs in 39 bytes, CarRain::Render in 34, CityLight::CityLight in 6;
+  returning `o` breaks the last two; a parameter by value is far off.
+- TrackPoint (include/stage_base.h) has no operator= of its own any more: vector<TrackPoint>::insert 0x416a40 is exact with the implicit one.
+- ParallelShadow::Prepare 0x470940 keeps its masked operands (tools/reloccheck.py) only with the caster material set through ColorF::Set and the four products of `emissive` together;
+  with the stores spread, as before, the component order of the rows of g_shadowView is another one (18 findings), although match.py says MATCH.
+- Changed for it: CarRain::Render, ProcessContacts, CarSparks::Render, CityLight::CityLight, Car::Car, PhysicsStep (see their files).
+
+## 2027-01-02: members of Car in place of arrays
+
+`setup[5]`, `flare[4]`, `windowEffect[2]`, `glow[8]`, `crashSample[7]` and the pairs `slotSound0`, `slotSurface0` to 4 are now `tyreSetup` to `steeringSetup`, `frontFlare` to `reverseFlare`,
+`windowEffect` and `windowEffectOutside`, `glowBrakeLeft`, `glowBrakeRight`, `glowFrontLeft[3]`, `glowFrontRight[3]`, `windowSmashSample[2]`, `lightSmashSample`, `hardCrashSample[2]`,
+`softCrashSample[2]` and five SoundSlot members `slot0` to `slot4`. The layout is the same. An array member with a constant index costs two more inline nodes than a named member, and
+Car::Car needs the smaller count of each (see car.md). Sprite::SetEffect, CarLight::SetMirror and CarLight::SetTexture had no user left and are gone.
+
+rallytrophy.h, 2027-01-02: the keyboard, the mouse, the opaque view of the controllers and the key states moved to input.h (28 files use them), the product key to
+product_key.h (three files), GetDefaultPoint from race.h to hud_pair.h (defined in ui_rect.cpp, used by menu_screen.cpp). With that Stage::LoadConfig (0x411600) and
+SetupDlgProc (0x4a2440) are exact after the named members of Car and the operator= of SceneTransform. In font_pen.h GetDefaultPoint changes the numbers of the
+static initializers of menu_screen.cpp. Names that LoadConfig sees less: input 34, controllers 15, product key 3, network session 2, GetDefaultPoint 1.

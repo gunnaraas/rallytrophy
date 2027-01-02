@@ -259,3 +259,9 @@ sums y, z, x is exact in 1.01 but leaves 2 lines (6 bytes) of 1.00. The tags sta
 - `mesh->Push(point, r->amount, r->innerRadius, r->outerRadius);` in the trunk and hood loops alone: 149 lines.
 - The matrix and position copied by one function for both loops: 10 lines, with InvertRigid in 18 wordings, 1,272 forms; only the `local` reference is exact.
 - One distance function for the three sums is exact in 1.01 and leaves 2 lines (6 bytes) in 1.00, where the present text is exact.
+
+## 2027-01-02: ProcessContacts 0x459910 with SceneTransform::operator=
+
+Two tags gone. Before: `const SceneTransform& local = part->local; inv2 = local;` with a pointer `part` to the trunk or hood part, and an inline function `Falloff` for the four falloffs. Now
+`inv2 = trunkCrash->local;` and so on without `part`, and the falloff is written out at each place. Of 84 such forms exact in 1.01, 68 are exact in 1.00 too. What the code had needed was our own
+pointer `part`. Still tagged: the arguments of Push (fx, fy, fz) and the sums y + (z + x) (d.SquaredLength() and d.Dot(d) 24 bytes, x + y + z 18).

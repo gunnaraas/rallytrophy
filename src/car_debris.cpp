@@ -7,6 +7,7 @@
 #include "scene_object.h"
 #include "x87_xform.h"
 #include "x87_cross.h"
+#include "dot_product.h"
 #include <math.h>
 #include <stdlib.h>
 static const float kSpriteCell = 0.03125f;   // 0x004e225c
@@ -99,9 +100,9 @@ void CarSparks::Render(RenderDevice* device, Camera* camera)
         SceneTransform lens(camera->previous);
         lens.position = camera->previousPosition;
         cam.SetInverseOf(lens);
-        cam.m[12] = -lens.Row(0).Dot(lens.Row(3));
-        cam.m[13] = -lens.Row(1).Dot(lens.Row(3));
-        cam.m[14] = -lens.Row(2).Dot(lens.Row(3));
+        cam.m[12] = -DotZYX(lens.Row(0), lens.Row(3));
+        cam.m[13] = -DotZYX(lens.Row(1), lens.Row(3));
+        cam.m[14] = -DotZYX(lens.Row(2), lens.Row(3));
         frames = scale = camera->frameTime;
     } else {
         cam = *(const SceneTransform*)view;

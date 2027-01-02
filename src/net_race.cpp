@@ -7,6 +7,7 @@
 #include "gamespy.h"
 #include "net_session.h"
 #include "rallytrophy.h"
+#include "product_key.h"
 #include "string_convert.h"
 #include "menu_screen.h"
 #include "service_menu.h"
@@ -1022,11 +1023,11 @@ void NetRace::SendSetup(BYTE repairBody)
     Car* car = m_localPlayer->car;
     message.type = 1;
     message.sub = 3;
-    message.setup[0] = car->setup[0];
-    message.setup[1] = car->setup[1];
-    message.setup[2] = car->setup[2];
-    message.setup[3] = car->setup[3];
-    message.setup[4] = car->setup[4];
+    message.setup[0] = car->tyreSetup;
+    message.setup[1] = car->gearingSetup;
+    message.setup[2] = car->suspensionSetup;
+    message.setup[3] = car->balanceSetup;
+    message.setup[4] = car->steeringSetup;
     message.repairBody = repairBody;
     buffer.size = sizeof(message);
     buffer.data = &message;

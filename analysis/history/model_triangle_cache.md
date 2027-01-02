@@ -190,3 +190,9 @@ flags byte from `this`. The original addresses it from the bounds and the center
 
 Draw: 144 forms of the second loop (statement order, place of the copy, `(*it)->`, a pointer or a reference to it). Exact only with the copy between the
 light store and the owner store.
+
+## 2027-01-02 (UpdateBounds 0x4a6e50, an inline flag setter)
+
+`treeBounds.Enable(3)`, an inline member `flags |= f` of SceneBounds, addresses the flags byte as the original does, but it is one more inline site: the third Vec3 copy of `treeBounds = ownBounds` is then
+a call unless the function has at least 651 nodes, and it has 593. With the square root written out the copy is inline and 5 lines differ (4 bytes shorter: the root is not stored through the
+inline function's result). About 1,350 forms with the setter (loops, comparisons, scaling, the two logs, other bodies of SceneBounds::operator=): none exact.

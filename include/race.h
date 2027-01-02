@@ -197,8 +197,6 @@ class Stage;
 
 #include "vec2.h"
 
-Vec2 GetDefaultPoint();                                         // 0x439080: end of the last printed line (FontPen::end)
-
 inline void SetQuad(Vec2* v, float left, float top, float right, float bottom)
 {
     v[0].x = v[3].x = left;

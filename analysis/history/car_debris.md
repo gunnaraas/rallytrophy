@@ -154,3 +154,7 @@ has no user left, and car_debris.cpp does not include that header any more.
 Both arms of the branch leave the frame time in two places, on the x87 stack (divided into 0.03 right behind the join, 0x318) and in the slot
 [ebp-0x90] that the loop reads. VC6 gives one variable one place, so there are two variables. 2457 forms with one variable (k set behind the join or in the arms,
 `?:`, an initialiser, a double) were compiled: none exact, the nearest two bytes shorter.
+
+## 2027-01-02: CarSparks::Render 0x47b730 with SceneTransform::operator=
+
+4 bytes differed; exact with `cam.m[12] = -DotZYX(lens.Row(0), lens.Row(3));` and the two rows after it, the wording of trace_ray.cpp and parallel_shadow.cpp. The tag on `frames` stays.

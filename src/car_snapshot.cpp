@@ -73,7 +73,7 @@ CarSnapshot* Car::SaveSnapshot(int slot)
     int i;
     DEBUG_LOG("make snapshot: %i", slot);
     s->Clear();
-    int a = setup[0], b = setup[1], d = setup[2], e = setup[3], f = setup[4];
+    int a = tyreSetup, b = gearingSetup, d = suspensionSetup, e = balanceSetup, f = steeringSetup;
     s->setup[0] = a;
     s->setup[1] = b;
     s->setup[2] = d;
@@ -202,11 +202,11 @@ void Car::RestoreSnapshot(int slot)
                 lightFrontLeft[i].light->Detach();
             else
                 lightFrontLeft[i].light->AttachTo(body);
-            if (glow[i + 2]) {
+            if (glowFrontLeft[i]) {
                 if (st)
-                    glow[i + 2]->Detach();
+                    glowFrontLeft[i]->Detach();
                 else
-                    glow[i + 2]->AttachTo(body);
+                    glowFrontLeft[i]->AttachTo(body);
             }
         }
         if (lightFrontRight[i].light) {
@@ -221,11 +221,11 @@ void Car::RestoreSnapshot(int slot)
                 lightFrontRight[i].light->Detach();
             else
                 lightFrontRight[i].light->AttachTo(body);
-            if (glow[i + 5]) {
+            if (glowFrontRight[i]) {
                 if (st)
-                    glow[i + 5]->Detach();
+                    glowFrontRight[i]->Detach();
                 else
-                    glow[i + 5]->AttachTo(body);
+                    glowFrontRight[i]->AttachTo(body);
             }
         }
     }
@@ -242,7 +242,7 @@ void Car::RestoreSnapshot(int slot)
                 lightBrake[i].light->Detach();
             else
                 lightBrake[i].light->AttachTo(body);
-            ModelObject* g = i == 0 ? glow[0] : glow[1];
+            ModelObject* g = i == 0 ? glowBrakeLeft : glowBrakeRight;
             if (g) {
                 if (st)
                     g->Detach();

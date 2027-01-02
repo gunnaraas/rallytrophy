@@ -4,6 +4,7 @@
 #include <stddef.h>
 #include "race.h"
 #include "rallytrophy.h"
+#include "input.h"
 #include "text_colors.h"
 #include "menu_screen.h"
 #include "slot_menu.h"

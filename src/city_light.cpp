@@ -67,7 +67,7 @@ CityLight::CityLight(SceneNode* source, TextureCacheState* loader, Sprite* glowS
         tmp.m[14] = above->position.z;
         local.Multiply(&tmp);
     }
-    position = local.Row(3);
+    position = local.translation();
     local.position.Clear();
     SetCullSphere(ownBounds, ownBounds.center, 3.0f);
     EnableCull(ownBounds);

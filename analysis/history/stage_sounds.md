@@ -161,3 +161,7 @@ So the place is well supported, and `ext.Clear();`, `rec`, then the two edges of
 ## Stage::AddSplit 0x4150b0, 2027-01-02 (tag stays)
 
 1,170 forms, 12 exact: `rec` (pointer or reference) always stands after ext is cleared and before `ext.x`. `splits[n]` written out at all or the first uses is not exact.
+
+## 2027-01-02 (Stage::AddSplit 0x4150b0)
+
+96 forms. Exact also without Clear(): `Vec3 ext; ext.y = ext.z = 0.0f;`, then the gate, then x for each end. In front of `ext` or behind the first store of x the gate's line still differs (15 bytes in front).

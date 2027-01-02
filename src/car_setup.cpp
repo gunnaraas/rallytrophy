@@ -288,7 +288,7 @@ char g_tireSetNumberText[32];  // 0x5093f8: _itoa scratch buffer for the set num
 void Car::LoadTyreDynamics(int value)
 {
     unsigned int checksum[5] = { 0x660b, 0xe153, 0x8cb3, 0xb053, 0x080e };
-    setup[0] = value;
+    tyreSetup = value;
     std::string path("data/global/dynamics/tire");
     path += itoa(value, g_tireSetNumberText, 10);
     path += "dynamics.ini";
@@ -307,7 +307,7 @@ void Car::LoadTyreDynamics(int value)
     char zFriction[] = "Dyn00ZFriction";
     char xFriction[] = "Dyn00XFriction";
     TyreSurface* surfaces = (TyreSurface*)tyreSurface;
-    const TyreSurface& scale = ((TyreSurface*)tireSets)[setup[0]];
+    const TyreSurface& scale = ((TyreSurface*)tireSets)[tyreSetup];
     for (int i = 0; i < 30; i++) {
         int tens = i / 10;
         int ones = i % 10;
@@ -349,7 +349,7 @@ void Car::LoadTyreDynamics(int value)
 // FUNCTION: RALLYTROPHY 0x466500
 void Car::SetGearingPreset(int value)
 {
-    setup[1] = value;
+    gearingSetup = value;
     drivetrain.SetGearing(value);
 }
 
@@ -361,11 +361,11 @@ void Car::SetGearingPreset(int value)
 // History: analysis/history/car_setup.md
 void Car::SetSuspensionPreset(int value)
 {
-    setup[2] = value;
-    spring[0].SetRest(frontRest[setup[2]]);
-    spring[1].SetRest(frontRest[setup[2]]);
-    spring[2].SetRest(rearRest[setup[2]]);
-    spring[3].SetRest(rearRest[setup[2]]);
+    suspensionSetup = value;
+    spring[0].SetRest(frontRest[suspensionSetup]);
+    spring[1].SetRest(frontRest[suspensionSetup]);
+    spring[2].SetRest(rearRest[suspensionSetup]);
+    spring[3].SetRest(rearRest[suspensionSetup]);
     ApplyWheelDamage(0);
     ApplyWheelDamage(1);
     ApplyWheelDamage(2);
@@ -377,7 +377,7 @@ void Car::SetSuspensionPreset(int value)
 // FUNCTION: RALLYTROPHY 0x466590
 void Car::SetBalancePreset(int value)
 {
-    setup[3] = value;
+    balanceSetup = value;
     switch (value) {
     case 0:
         brakeFrontShare = brakeBalance.x;
@@ -402,7 +402,7 @@ void Car::SetBalancePreset(int value)
 void Car::SetSteeringPreset(int value)
 {
     float scale[5] = { 0.75f, 0.875f, 1.0f, 1.125f, 1.25f };
-    setup[4] = value;
+    steeringSetup = value;
     lockIn = tireTurnAngleIn * scale[value];
     lockOut = tireTurnAngleOut * scale[value];
 }

@@ -17,6 +17,9 @@ The column "1.00" is the class that tools/v100.py gives the function. "Distance"
 "window" means the instructions in which the tagged and the plain form differ, looked up in the 1.00 function; "same code" means that only member offsets
 and addresses differ.
 
+"In both builds" is no proof that the odd line is the original's. The one-use references to a matrix in `Car::ProcessContacts` (two) and `CarRain::Render` had
+that verdict. They imitated the reference parameter of an `operator=` of SceneTransform that our class did not have; with the operator the plain lines are exact.
+
 Car's member offsets differ in 1.00, and offsets affect the order of operands. The rows of `Car::ProcessContacts` and `Car::UpdateWheelContact` were
 measured with the 1.01 offsets; with the 1.00 offsets ([history](history/car_damage.md)) our ProcessContacts is exact there, and UpdateWheelContact is exact
 without its two references and Vec3::Y(). Other rows of Car functions may be too pessimistic for the same reason.
@@ -27,7 +30,7 @@ without its two references and Vec3::Y(). Other rows of Car functions may be too
 | include/car.h | 0x45e480, 0x466520 | setters for Car::Car and SetSuspensionPreset; with plain stores both functions differ. | changed | SetSpringConst / SetBumper / SetDamping: the constructor differs too much (distance 1172); plain stores 1199 / 1216 / 1191, their windows are only found with the setters | in both builds |
 | include/car.h | 0x458b30 | a setter for CarInput::Update only; the other writers of this pair are exact either way. | changed | same code as the 1.00 function; two plain stores 8 lines off | in both builds |
 | include/car.h | 0x4013c0 | a setter for RecPool's playback only; a plain assignment differs in 11 bytes there. | none | the 1.00 playback is another text (similarity 0.46), neither window found | open |
-| include/car.h | 0x45e480 | SoundSource and SampleHolder pairs, read through Slot(), not SoundSlot members; with those … | changed | the constructor differs too much (distance 1172); plain form not built | open |
+| include/car_body.h | 0x45bc20 | CarBody::SetTimeStep; only PhysicsStep needs it. | not measured | with `b->dt = dt` 12 bytes differ in 1.01 | open |
 | include/car_light.h | 0x45e480 | setters for Car::Car; with any of them as a plain store its length differs. | changed | the constructor differs too much (distance 1172); the fld/fstp argument copies are in 1.00 too: with plain SetBias / SetExponent 901 / 897 lines differ instead of 512 (registers masked); SetMirror makes no difference | in both builds |
 | include/car_particles.h | 0x464530 | our setter, for Car::AttachStage only; with `dust.texture = ...` and so on 26 bytes of it … | changed | 1.00 expands SetEnvironmentMap here; distance 44 tagged, 45 plain, the tagged window is in the 1.00 code, the plain one is not | in both builds |
 | include/dot_product.h | 0x470940, 0x471ab0 | __forceinline; as plain inline 1009 bytes of ParallelShadow::Prepare and 707 of … | changed | Prepare: distance 149 tagged, 174 plain, the tagged window is in the 1.00 code, the plain one is not. No difference in ProjectMeshes | in both builds |
@@ -37,7 +40,6 @@ without its two references and Vec3::Y(). Other rows of Car functions may be too
 | include/sky.h | 0x475b20 | needed by Sky::AddRing only; with direct stores to `params` that function is 6 bytes shorter. | changed | exact in both builds (1.00 has other flags and blends); plain 33 lines off | in both builds |
 | include/sound.h | 0x40ebc0 | an accessor with one user, ~Stage (0x40ebc0); with the member itself that function is 4 … | changed | distance 44 tagged, 127 plain; the rest is the list destructor of 1.00 | in both builds |
 | include/spring_follower.h | 0x45e480 | the setter is ours and serves Car::Car only. Five stores there come out in … | changed | the constructor differs too much (distance 1172); distance 1172 tagged, 1200 plain | in both builds |
-| include/sprite.h | 0x45e480 | a setter for Car::Car; with plain stores its length … | numbers | LoadTextures differs in numbers only; in the constructor SetEffect makes no difference | open |
 | include/vec3.h | 0x45e480, 0x4137c0, 0x4b0e90 | small members of Vec3, Vec2, Vec4 and SceneTransform are __forceinline (not the … | changed | InitEnvironment is the same code as 1.00 with it, 24 lines off with plain inline; ReadMesh distance 109 tagged, 209 plain | in both builds |
 | include/wheel.h | 0x45e480 | this setter, the next three and SetRadius are for Car::Car; with plain stores its length … | changed | the constructor differs too much (distance 1172); plain SetInertia 1252 and SetDriven 1176, their windows are only found with the setters; the SetFf pair is undecided (1164) | in both builds |
 | include/wheel.h | 0x45bc20 | an accessor with one user; with the member read directly Car::PhysicsStep is 14 bytes … | changed | PhysicsStep: two lines left with it, plain 28 more | in both builds |
@@ -64,8 +66,6 @@ without its two references and Vec3::Y(). Other rows of Car functions may be too
 | src/car_body.cpp | 0x41fc60 | Scale() reads c->imp through a reference; three per-component lines swap products … | numbers | same instructions, other numbers | open |
 | src/car_collision.cpp | 0x4581f0 | redundant parentheses; they move the end of a scheduling window to where the original has … | none | not located: the 1.00 PhysicsStep does not call it | open |
 | src/car_damage.cpp | 0x459910 | fy and fz, and all three in the trunk and hood loops, have one use; with the members … | changed | tagged text leaves 2 lines (one sum elsewhere); with the members 145 lines off | in both builds |
-| src/car_damage.cpp | 0x459910 | `local` is read once; without the references 110 bytes differ. | changed | 2 lines left; without the references 36 off | in both builds |
-| src/car_damage.cpp | 0x459910 | `local` is read once; without the references 110 bytes differ. | changed | 2 lines left; without the references 36 off | in both builds |
 | src/car_damage.cpp | 0x459910 | sums from x over z to y, also in the two loops below; d.SquaredLength() gives … | changed | 2 lines left; SquaredLength 18 off | in both builds |
 | src/car_damage.cpp | 0x459910 | the reference; r->pos.x and r->pos.y give 12 differing bytes. | changed | 2 lines left, plain 4 more; the two lines are in the same loop, so weaker | in both builds |
 | src/car_debris.cpp | 0x47b730 | the frame time twice; with one variable Render is 2106 bytes long, not 2113 (about 2,450 … | numbers | same instructions, other numbers | open |
@@ -82,7 +82,6 @@ without its two references and Vec3::Y(). Other rows of Car functions may be too
 | src/car_physics.cpp | 0x45bc20 | the local is read once; the product in the call gives 121 differing bytes. | changed | 2 lines left, plain 6 | in both builds |
 | src/car_physics.cpp | 0x45c700 | two fields are read and written through references, and suspensionTop.y is read through … | changed | same code as the 1.00 function; plain rate 13, height 6, Y() 4 lines off | in both builds |
 | src/car_physics.cpp | 0x45c700 | the name is picked for its frame slot (tools/localslots.py), which only the unwind code … | changed | the name shows in the unwind table only; the 1.00 table was not compared | open |
-| src/car_rain.cpp | 0x46e430 | the reference is read once; bodyObject->world itself gives 43 differing bytes. | changed | same code as the 1.00 function; plain 14 lines off | in both builds |
 | src/car_sounds.cpp | 0x467440 | the class and the order of the sum; with Vec3::Length() 6 bytes of UpdateSounds differ. | changed | UpdateSounds is another text in 1.00 (distance 668 tagged, 657 plain), no window found | open |
 | src/car_sounds.cpp | 0x4666a0 | takes the Car and an index; with a SoundSource reference InitSounds is 2289 of 2361 bytes and … | changed | same code as the 1.00 function; the reference form 65 lines off | in both builds |
 | src/city_light.cpp | 0x46eec0 | the volatile stores keep the three translation stores that the original overwrites; a plain cop … | same | same text in both builds | open |

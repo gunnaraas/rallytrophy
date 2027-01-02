@@ -5,6 +5,7 @@
 #include "car.h"
 #include "race.h"
 #include "rallytrophy.h"
+#include "input.h"
 #include "menu_screen.h"
 #include "slot_menu.h"
 #include "service_menu.h"

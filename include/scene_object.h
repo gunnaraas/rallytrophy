@@ -1,6 +1,7 @@
 #ifndef SCENE_OBJECT_H
 #define SCENE_OBJECT_H
 
+#include <string.h>
 #include <string>
 #include "vec3.h"
 
@@ -36,7 +37,8 @@ struct SceneTransform {
     // Must stay __forceinline for the match.
     __forceinline SceneTransform() {}
     __forceinline ~SceneTransform() {}
-    // Copies number by number, while an assignment copies the block; both are in the original.
+    // Copies number by number, while an assignment copies the block; both are in the original. The assignment returns
+    // nothing: with a reference as its result SceneNode::CopyFrom and CarRain::Render differ.
     SceneTransform(const SceneTransform& o)
     {
         m[0] = o.m[0];
@@ -56,6 +58,7 @@ struct SceneTransform {
         m[14] = o.m[14];
         m[15] = o.m[15];
     }
+    void operator=(const SceneTransform& o) { memcpy(m, o.m, sizeof(m)); }
     void Multiply(const SceneTransform* other); // 0x4b55e0: this = this * other
     void Mul(const SceneTransform& o); // 0x4b5490: this = this * o
     __forceinline void SetIdentity()

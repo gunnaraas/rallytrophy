@@ -5,6 +5,7 @@
 #include <math.h>
 #include "race.h"
 #include "rallytrophy.h"
+#include "input.h"
 #include "credits.h"
 #include "menu_screen.h"
 #include "service_menu.h"
