@@ -3,30 +3,16 @@
 #define SPRITE_H
 
 #include "texture.h"
+#include "color.h"
 
-// A 2D sprite/material (0xd4 bytes; ctors 0x4a8580/0x4a85e0, dtor 0x4a86d0).
-#ifdef SPRITE_EH_LAYOUT
-// Four floats (color or rectangle), indexable and copied as a 16-byte struct.
+// Four floats (r, g, b, a). The empty constructor and destructor must stay for the match.
 struct SpriteColor {
-#ifdef SPRITE_EH_LAYOUT
-    SpriteColor() {}                   // the empty constructor and destructor must stay for the match
+    SpriteColor() {}
     ~SpriteColor() {}
-#endif
-    operator float*() { return v; }
-    operator const float*() const { return v; }
-    operator volatile float*() volatile { return v; }
     float v[4];
 };
 
-// The original's Sprite has a member with a destructor at 0x84; this class stands for it.
-struct SpriteFlag {
-    SpriteFlag() {}
-    ~SpriteFlag() {}
-    int v;
-};
-
-#endif
-
+// A 2D sprite/material (0xd4 bytes; ctors 0x4a8580/0x4a85e0, dtor 0x4a86d0).
 class Sprite {
 public:
     Sprite();                          // 0x4a8580
@@ -66,28 +52,13 @@ public:
     // 0x40..0x83: four float[4] colors and the power at 0x80. ModelFile::ReadMaterial (src/model_file.cpp) reads the
     // colors of the .bmf material in the order ambient, diffuse (with the alpha of the record), emissive, specular, and
     // stores power * 100.
-#ifdef SPRITE_EH_LAYOUT
     SpriteColor diffuse;               // 0x40
     SpriteColor specular;              // 0x50
     SpriteColor emissive;              // 0x60
     SpriteColor ambient;               // 0x70
-#else
-    float diffuse[4];                  // 0x40
-    float specular[4];                 // 0x50
-    float emissive[4];                 // 0x60
-    float ambient[4];                  // 0x70
-#endif
     float power;                       // 0x80
-#ifdef SPRITE_EH_LAYOUT
-    SpriteFlag textureFactor;          // 0x84
-#else
-    int textureFactor;                 // 0x84
-#endif
-#ifdef SPRITE_EH_LAYOUT
+    Color textureFactor;               // 0x84
     SpriteColor factorColor;           // 0x88
-#else
-    float factorColor[4];              // 0x88
-#endif
     // Bit 0 ambient, 1 diffuse, 2 emissive, 3 specular: set = color of the material, clear = color of the vertex.
     int materialSources;               // 0x98
     int flags;                         // 0x9c

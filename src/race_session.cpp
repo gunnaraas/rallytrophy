@@ -73,15 +73,9 @@ void RaceSession::CreateCountdown()
         m_countdown->materialSources = 15;
         m_countdown->srcBlend = 5;
         m_countdown->destBlend = 6;
-        m_countdown->emissive[0] = 1.0f;
-        m_countdown->emissive[1] = 1.0f;
-        m_countdown->emissive[2] = 1.0f;
-        m_countdown->emissive[3] = 1.0f;
+        Sprite::SetColor(m_countdown->emissive.v, 1.0f, 1.0f, 1.0f, 1.0f);
         m_countdown->colorOp = 2;
-        m_countdown->diffuse[0] = 1.0f;
-        m_countdown->diffuse[1] = 1.0f;
-        m_countdown->diffuse[2] = 1.0f;
-        m_countdown->diffuse[3] = 1.0f;
+        Sprite::SetColor(m_countdown->diffuse.v, 1.0f, 1.0f, 1.0f, 1.0f);
         m_countdown->alphaOp = 4;
     }
 }
@@ -1445,7 +1439,7 @@ void RaceSession::DrawCountdown(RaceMode* mode)
                 position[i].x *= g_screenScale.x;
                 position[i].y *= g_screenScale.y;
             }
-            m_countdown->diffuse[3] = t;
+            m_countdown->diffuse.v[3] = t;
             Color color;
             color.value = 0xffffffff;
             float scaled = t * 255.5f;

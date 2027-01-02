@@ -237,14 +237,14 @@ void Car::SetTransparent(int mode)
         while (live) {
             if (!saved) break;
             Sprite* mat = live->data;
-            Sprite::SetColor(mat->diffuse, 1.0f, 1.0f, 1.0f, 0.0f);
+            Sprite::SetColor(mat->diffuse.v, 1.0f, 1.0f, 1.0f, 0.0f);
             mat->flags = 2;
             mat->alphaOp = 2;
             Sprite* orig = saved->data;
-            Sprite::SetColor(mat->emissive, 0.0f, 0.0f, 0.0f, 0.0f);
-            Sprite::SetColor(mat->ambient, 1.0f, 1.0f, 1.0f, 1.0f);
+            Sprite::SetColor(mat->emissive.v, 0.0f, 0.0f, 0.0f, 0.0f);
+            Sprite::SetColor(mat->ambient.v, 1.0f, 1.0f, 1.0f, 1.0f);
             mat->effect = 0;
-            Sprite::SetColor(mat->specular, 0.0f, 0.0f, 0.0f, 0.0f);
+            Sprite::SetColor(mat->specular.v, 0.0f, 0.0f, 0.0f, 0.0f);
             mat->colorArg1 = 3;
             mat->colorOp = 4;
             mat->colorArg2 = 1;
@@ -267,10 +267,10 @@ void Car::SetTransparent(int mode)
             Sprite* mat = live->data;
             Sprite* orig = saved->data;
             mat->effect = orig->effect;
-            memcpy(mat->diffuse, orig->diffuse, sizeof(mat->diffuse));
-            memcpy(mat->emissive, orig->emissive, sizeof(mat->emissive));
-            memcpy(mat->ambient, orig->ambient, sizeof(mat->ambient));
-            memcpy(mat->specular, orig->specular, sizeof(mat->specular));
+            memcpy(mat->diffuse.v, orig->diffuse.v, sizeof(mat->diffuse.v));
+            memcpy(mat->emissive.v, orig->emissive.v, sizeof(mat->emissive.v));
+            memcpy(mat->ambient.v, orig->ambient.v, sizeof(mat->ambient.v));
+            memcpy(mat->specular.v, orig->specular.v, sizeof(mat->specular.v));
             mat->flags = orig->flags;
             mat->colorOp = orig->colorOp;
             mat->alphaOp = orig->alphaOp;
@@ -300,7 +300,7 @@ void Car::SetBodyAlpha(float fade)
     if (transparent) {
         fade *= 0.75f;
         for (List<Sprite*>::Node* n = materials.m_head; n; n = n->next)
-            n->data->diffuse[3] = fade;
+            n->data->diffuse.v[3] = fade;
     }
 }
 

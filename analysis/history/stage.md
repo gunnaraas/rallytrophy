@@ -706,3 +706,8 @@ stack slots of the first index and of `made` are swapped. About 1,800 forms, non
 InitEnvironment without `cache`: 57 differing bytes, all in the setup of cityGlowSprite and cityFlareSprite at the end, where the constants -1, 0xb
 and 1 stand in other registers. With cityGlowSprite.surfaceId set before materialSources 6 bytes are left (0xb and 1 swapped). About 900 forms, none exact.
 ```
+
+## 0x4137c0 `Stage::InitEnvironment`, 2027-01-01: SetTint
+
+SetTint is a plain inline function instead of a __forceinline one. Sprite::SetColor in its place gives 2912 bytes with 943 differing (it stores
+alpha last); a SetTint that takes the Vec3 gives 67 to 804 differing bytes.

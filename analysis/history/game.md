@@ -339,3 +339,10 @@ Game::DrawBarStep 0x437cc0
 Draws a size x 32 slice (u 0.2-0.3 of the full height) of lineMain at (x, y): one step of a bar.
 VC6 emits `fld x; fadd size` for `size + x` in any operand order; computing the right edge as
 `right = size; right += x` gives the original `fld size; fadd x`.
+
+## 0x430f60 and 0x436250, 2027-01-01: colors
+
+BuildFrontEnd: Sprite::SetColor instead of SetFrontEndColor gives 3133 bytes instead of 3300. CreateUiResources needs the charged setter for the same text
+(table in headers.md).
+RunConfirmDialog, last color: `color = TextColors::item` 6 differing bytes, `SetColorObj(TextColors::item)` 1556 bytes, `SetColorObj(Color(...))` 1604,
+`SetColor(...)` 1555 instead of 1605.

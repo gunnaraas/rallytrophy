@@ -1,6 +1,4 @@
 // MeshList: a list of meshes, sorted by radius.
-#define LOADING_SCREEN_FULL_LAYOUT
-#define SPRITE_EH_LAYOUT
 #include <math.h>
 #include <stdarg.h>
 #include <stdio.h>

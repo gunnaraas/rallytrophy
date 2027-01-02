@@ -1,12 +1,8 @@
 // The bitmap fonts (GlyphFont and WrappedGlyphFont): loading, measuring and drawing text.
-// The sprite's color must be indexed through its array for the match (DrawNameTagWide).
-#define LOADING_SCREEN_FULL_LAYOUT
-#define SPRITE_EH_LAYOUT
 #include <math.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
-#include "loading_screen.h"
 #include "bitmap_ops.h"
 #include <stdlib.h>
 #include "race.h"
@@ -62,11 +58,11 @@ void WrappedGlyphFont::CreateTexture(RenderDevice* device, VidImage* image)
     sprite.emissive.v[0] = 0;
     sprite.emissive.v[1] = 0;
     sprite.emissive.v[2] = 0;
-    sprite.emissive[3] = 0;
-    sprite.ambient[0] = 0;
-    sprite.ambient[1] = 0;
-    sprite.ambient[2] = 0;
-    sprite.ambient[3] = 0;
+    sprite.emissive.v[3] = 0;
+    sprite.ambient.v[0] = 0;
+    sprite.ambient.v[1] = 0;
+    sprite.ambient.v[2] = 0;
+    sprite.ambient.v[3] = 0;
     sprite.unk14 = 0;
     sprite.unk10 = 0;
     sprite.materialSources = 13;

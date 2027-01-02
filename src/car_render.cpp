@@ -119,12 +119,12 @@ void Car::UpdateLighting(Camera* view, DrawContext* context)
         }
         for (List<Sprite*>::Node* n = materials.m_head; n; n = n->next) {
             Sprite* d = n->data;
-            d->diffuse[0] = k;
-            d->diffuse[1] = k;
-            d->diffuse[2] = k;
-            d->ambient[0] = 1.0f;
-            d->ambient[1] = 1.0f;
-            d->ambient[2] = 1.0f;
+            d->diffuse.v[0] = k;
+            d->diffuse.v[1] = k;
+            d->diffuse.v[2] = k;
+            d->ambient.v[0] = 1.0f;
+            d->ambient.v[1] = 1.0f;
+            d->ambient.v[2] = 1.0f;
         }
         UpdateReflection(view, context);
         MeshSet* p = leftArmAnim;

@@ -133,7 +133,7 @@ ConfigKey SMA_Keys[12] = {
 // Sprite set-up of the constructor. The float pointers for the two color quads matter for the match.
 #define SMA_C(s) \
     { \
-        float* c = (s).emissive; \
+        float* c = (s).emissive.v; \
         c[0] = 1.0f; \
         c[1] = 1.0f; \
         c[2] = 1.0f; \
@@ -141,7 +141,7 @@ ConfigKey SMA_Keys[12] = {
     }
 #define SMA_D(s) \
     { \
-        float* d = (s).diffuse; \
+        float* d = (s).diffuse.v; \
         d[0] = 1.0f; \
         d[1] = 1.0f; \
         d[2] = 1.0f; \

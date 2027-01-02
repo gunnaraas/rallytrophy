@@ -224,6 +224,7 @@ class VidImage;
 #undef SLOTS
 
 #include "sprite.h"
+#include "loading_screen.h"
 
 #include "glyph_font.h"
 

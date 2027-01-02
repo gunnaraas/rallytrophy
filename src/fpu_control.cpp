@@ -1,6 +1,4 @@
 // x87 control-word helpers and the lookup tables of FastMathTables.
-#define LOADING_SCREEN_FULL_LAYOUT
-#define SPRITE_EH_LAYOUT
 #include <math.h>
 #include <stdarg.h>
 #include <stdio.h>

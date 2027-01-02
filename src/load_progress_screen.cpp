@@ -84,9 +84,9 @@ void LoadScreen::Init(int level)
     quad->srcBlend = 5;
     quad->destBlend = 6;
     quad->colorOp = 2;
-    Sprite::SetColor(quad->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
+    Sprite::SetColor(quad->emissive.v, 1.0f, 1.0f, 1.0f, 1.0f);
     quad->alphaOp = 2;
-    Sprite::SetColor(quad->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
+    Sprite::SetColor(quad->diffuse.v, 1.0f, 1.0f, 1.0f, 1.0f);
 }
 
 // FUNCTION: RALLYTROPHY 0x403770

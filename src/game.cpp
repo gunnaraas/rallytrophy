@@ -242,7 +242,7 @@ static __forceinline void SetFrontEndColor(float* c, float r, float g, float b, 
 // History: analysis/history/game.md
 void Game::BuildFrontEnd()
 {
-    if (screensActive != 0) {
+    if (screensActive) {
         return;
     }
     float xs = g_renderDevice->GetWidth() * 0.0009765625f;
@@ -264,31 +264,31 @@ void Game::BuildFrontEnd()
     lineLong->texture->Upload(g_renderDevice);
     lineMain->flags = 2;
     lineMain->materialSources = 15;
-    SetFrontEndColor(lineMain->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
+    SetFrontEndColor(lineMain->emissive.v, 1.0f, 1.0f, 1.0f, 1.0f);
     lineMain->srcBlend = 5;
     lineMain->destBlend = 6;
-    SetFrontEndColor(lineMain->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
+    SetFrontEndColor(lineMain->diffuse.v, 1.0f, 1.0f, 1.0f, 1.0f);
     lineMain->alphaOp = 2;
     lineQuit->flags = 2;
     lineQuit->materialSources = 15;
-    SetFrontEndColor(lineQuit->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
+    SetFrontEndColor(lineQuit->emissive.v, 1.0f, 1.0f, 1.0f, 1.0f);
     lineQuit->srcBlend = 5;
     lineQuit->destBlend = 6;
-    SetFrontEndColor(lineQuit->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
+    SetFrontEndColor(lineQuit->diffuse.v, 1.0f, 1.0f, 1.0f, 1.0f);
     lineQuit->alphaOp = 2;
     lineSelect->flags = 2;
     lineSelect->materialSources = 15;
-    SetFrontEndColor(lineSelect->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
+    SetFrontEndColor(lineSelect->emissive.v, 1.0f, 1.0f, 1.0f, 1.0f);
     lineSelect->srcBlend = 5;
     lineSelect->destBlend = 6;
-    SetFrontEndColor(lineSelect->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
+    SetFrontEndColor(lineSelect->diffuse.v, 1.0f, 1.0f, 1.0f, 1.0f);
     lineSelect->alphaOp = 2;
     lineLong->flags = 2;
     lineLong->materialSources = 15;
-    SetFrontEndColor(lineLong->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
+    SetFrontEndColor(lineLong->emissive.v, 1.0f, 1.0f, 1.0f, 1.0f);
     lineLong->srcBlend = 5;
     lineLong->destBlend = 6;
-    SetFrontEndColor(lineLong->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
+    SetFrontEndColor(lineLong->diffuse.v, 1.0f, 1.0f, 1.0f, 1.0f);
     lineLong->alphaOp = 2;
     lineBox = new Sprite();
     lineBox->texture = new Texture("data/menu/linebox.tga", 0x841, 0);
@@ -296,9 +296,9 @@ void Game::BuildFrontEnd()
     lineBox->flags = 2;
     lineBox->materialSources = 15;
     lineBox->srcBlend = 5;
-    SetFrontEndColor(lineBox->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
+    SetFrontEndColor(lineBox->emissive.v, 1.0f, 1.0f, 1.0f, 1.0f);
     lineBox->destBlend = 6;
-    SetFrontEndColor(lineBox->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
+    SetFrontEndColor(lineBox->diffuse.v, 1.0f, 1.0f, 1.0f, 1.0f);
     lineBox->alphaOp = 2;
     lineLoadSave = new Sprite();
     lineLoadSave->texture = new Texture("data/menu/lineloadsave.tga", 0x841, 0);
@@ -306,9 +306,9 @@ void Game::BuildFrontEnd()
     lineLoadSave->flags = 2;
     lineLoadSave->materialSources = 15;
     lineLoadSave->srcBlend = 5;
-    SetFrontEndColor(lineLoadSave->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
+    SetFrontEndColor(lineLoadSave->emissive.v, 1.0f, 1.0f, 1.0f, 1.0f);
     lineLoadSave->destBlend = 6;
-    SetFrontEndColor(lineLoadSave->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
+    SetFrontEndColor(lineLoadSave->diffuse.v, 1.0f, 1.0f, 1.0f, 1.0f);
     lineLoadSave->alphaOp = 2;
     mouseCursor = new Sprite("MouseCursor");
     mouseCursor->texture = new Texture("data/menu/MouseCursor.tga", 0x41, 1);
@@ -316,9 +316,9 @@ void Game::BuildFrontEnd()
     mouseCursor->flags = 2;
     mouseCursor->materialSources = 15;
     mouseCursor->srcBlend = 5;
-    SetFrontEndColor(mouseCursor->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
+    SetFrontEndColor(mouseCursor->emissive.v, 1.0f, 1.0f, 1.0f, 1.0f);
     mouseCursor->destBlend = 6;
-    SetFrontEndColor(mouseCursor->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
+    SetFrontEndColor(mouseCursor->diffuse.v, 1.0f, 1.0f, 1.0f, 1.0f);
     mouseCursor->alphaOp = 2;
     labels[0].text = GetText(0x29);
     labels[1].text = GetText(0x2a);
@@ -660,18 +660,18 @@ void Game::CreateUiResources()
     menuItems->flags = 2;
     menuItems->materialSources = 0xf;
     menuItems->srcBlend = 5;
-    Sprite::SetColor(menuItems->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
+    Sprite::SetColor(menuItems->emissive.v, 1.0f, 1.0f, 1.0f, 1.0f);
     menuItems->destBlend = 6;
-    Sprite::SetColor(menuItems->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
+    Sprite::SetColor(menuItems->diffuse.v, 1.0f, 1.0f, 1.0f, 1.0f);
     menuItems->alphaOp = 2;
 
     Sprite* pace = new Sprite();
     pace->texture = new Texture("data/global/overlay/pacenotes.tga", 0x41, 1);
     pace->texture->Upload(g_renderDevice);
-    Sprite::SetColor(pace->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
+    Sprite::SetColor(pace->emissive.v, 1.0f, 1.0f, 1.0f, 1.0f);
     pace->flags = 2;
     pace->materialSources = 0xf;
-    Sprite::SetColor(pace->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
+    Sprite::SetColor(pace->diffuse.v, 1.0f, 1.0f, 1.0f, 1.0f);
     pace->srcBlend = 5;
     pace->destBlend = 6;
     pace->alphaOp = 4;
@@ -683,9 +683,9 @@ void Game::CreateUiResources()
     flags->flags = 2;
     flags->materialSources = 0xf;
     flags->srcBlend = 5;
-    Sprite::SetColor(flags->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
+    Sprite::SetColor(flags->emissive.v, 1.0f, 1.0f, 1.0f, 1.0f);
     flags->destBlend = 6;
-    Sprite::SetColor(flags->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
+    Sprite::SetColor(flags->diffuse.v, 1.0f, 1.0f, 1.0f, 1.0f);
     flags->alphaOp = 2;
 
     sureBox = new Sprite();
@@ -694,9 +694,9 @@ void Game::CreateUiResources()
     sureBox->flags = 2;
     sureBox->materialSources = 0xf;
     sureBox->srcBlend = 5;
-    Sprite::SetColor(sureBox->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
+    Sprite::SetColor(sureBox->emissive.v, 1.0f, 1.0f, 1.0f, 1.0f);
     sureBox->destBlend = 6;
-    Sprite::SetColor(sureBox->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
+    Sprite::SetColor(sureBox->diffuse.v, 1.0f, 1.0f, 1.0f, 1.0f);
     sureBox->alphaOp = 2;
 
     Vec2 p1;
@@ -758,8 +758,8 @@ void Game::CreateUiResources()
     meters->colorOp = 2;
     meters->alphaOp = 2;
     meters->materialSources = 0xf;
-    Sprite::SetColor(meters->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
-    Sprite::SetColor(meters->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
+    Sprite::SetColor(meters->emissive.v, 1.0f, 1.0f, 1.0f, 1.0f);
+    Sprite::SetColor(meters->diffuse.v, 1.0f, 1.0f, 1.0f, 1.0f);
     meters->flags = 2;
 
     indicators = new Sprite();
@@ -770,8 +770,8 @@ void Game::CreateUiResources()
     indicators->colorOp = 2;
     indicators->alphaOp = 2;
     indicators->materialSources = 0xf;
-    Sprite::SetColor(indicators->emissive, 0.0f, 0.0f, 0.0f, 0.0f);
-    Sprite::SetColor(indicators->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
+    Sprite::SetColor(indicators->emissive.v, 0.0f, 0.0f, 0.0f, 0.0f);
+    Sprite::SetColor(indicators->diffuse.v, 1.0f, 1.0f, 1.0f, 1.0f);
     indicators->flags = 2;
 
     gearFonts = new Sprite();
@@ -782,8 +782,8 @@ void Game::CreateUiResources()
     gearFonts->colorOp = 2;
     gearFonts->alphaOp = 2;
     gearFonts->materialSources = 0xf;
-    Sprite::SetColor(gearFonts->emissive, 0.0f, 0.0f, 0.0f, 0.0f);
-    Sprite::SetColor(gearFonts->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
+    Sprite::SetColor(gearFonts->emissive.v, 0.0f, 0.0f, 0.0f, 0.0f);
+    Sprite::SetColor(gearFonts->diffuse.v, 1.0f, 1.0f, 1.0f, 1.0f);
     gearFonts->flags = 2;
 
     service.LoadTextures(this);

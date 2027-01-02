@@ -133,8 +133,8 @@ static inline void SetItem(Sprite* sprite)
 {
     sprite->flags = 2;
     sprite->materialSources = 0xf;
-    Sprite::SetColor(sprite->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
-    Sprite::SetColor(sprite->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
+    Sprite::SetColor(sprite->emissive.v, 1.0f, 1.0f, 1.0f, 1.0f);
+    Sprite::SetColor(sprite->diffuse.v, 1.0f, 1.0f, 1.0f, 1.0f);
     sprite->srcBlend = 5;
     sprite->destBlend = 6;
     sprite->alphaOp = 2;
@@ -219,15 +219,15 @@ void CarSelectMenu::LoadCars()
         path = dir + "/InfoPhotoFull.tga";
         wire->texture2 = new Texture(path.c_str(), 0x841, 0);
         wire->texture2->Upload(g_renderDevice);
-        Sprite::SetColor(wire->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
-        Sprite::SetColor(wire->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
-        Sprite::SetColor(wire->ambient, 0.0f, 0.0f, 0.0f, 0.0f);
+        Sprite::SetColor(wire->diffuse.v, 1.0f, 1.0f, 1.0f, 1.0f);
+        Sprite::SetColor(wire->emissive.v, 1.0f, 1.0f, 1.0f, 1.0f);
+        Sprite::SetColor(wire->ambient.v, 0.0f, 0.0f, 0.0f, 0.0f);
         wire->effect = 0x10;
         wire->flags = 2;
         wire->srcBlend = 5;
         wire->destBlend = 6;
         wire->materialSources = 0xf;
-        Sprite::SetColor(wire->specular, 0.0f, 0.0f, 0.0f, 0.0f);
+        Sprite::SetColor(wire->specular.v, 0.0f, 0.0f, 0.0f, 0.0f);
         e->book = new Sprite;
         path = dir + "/carbook.tga";
         e->book->texture = new Texture(path.c_str(), 0x841, 0);

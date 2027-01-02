@@ -851,3 +851,65 @@ Rear-view mirror (0x464ab0-0x4653ef, stub 0x4653c0; ViewFrustum ctor/dtor 0x4653
 ### include/game_mode_menu.h: GameModeMenu
 
 GameModeMenu (0x4266c0-0x4275ff): the 0x20-byte menu screen embedded at Game+0x2dd4 (vtable 0x4e1548). It adds no
+
+### include/sprite.h, color.h, color_f.h: one model of the color types? (2027-01-01)
+
+Question: does one set of color types and setters make the inline-budget tags of LoadConfig, BuildFrontEnd, InitEnvironment, RunConfirmDialog and the
+car functions exact in plain form? No. Two things contradict each other:
+
+- Game::BuildFrontEnd and Game::CreateUiResources have the same text per sprite, but the first needs a setter without cost and the second a charged one.
+- Stage::LoadConfig needs its two color stores expanded without cost. Sprite::SetColor or any plain inline setter gives 8540 bytes there instead of 8628.
+
+Window of the caller's node count (difference to the present source) in which every inline decision is right, with one setter call per color:
+
+| function | setter without cost | Sprite::SetColor (49 nodes) |
+|---|---|---|
+| BinkVideo constructor | -119..115 | -119..115 |
+| Car::Car | none | -10..13 |
+| Car::LoadTextures | -319..-142 | -1..40 |
+| CarSelectMenu::LoadCars | -1..45 | -1..45 |
+| Game::BuildFrontEnd | -6..27 | 337..370 |
+| Game::CreateUiResources | -396..-50 | -200..146 |
+| HighScoreMenu::Setup | -16..6 | -16..6 |
+| LoadScreen::Init | -400..87 | -400..87 |
+| ReadMaterial | -158..-61 | -60..37 |
+| Stage::LoadConfig | -6..121 | 43..170 |
+| Stage::InitEnvironment | -89..-72 | -6..26 |
+| TrackSelectMenu::Setup | -1..29 | -1..29 |
+
+No limit: SetTransparent, LoadOverlays, ParallelShadow::Create, LoadingScreen, SnowFall, WindowRain, LoadEffect, InitDefaults.
+The table is a simulation from c2's inline trace (RaceMode's constructor: -400..16 without cost). Sizes that were compiled are named as bytes.
+
+- A second inline site per color (a conversion to `float*`, or a constructor and an operator=) does not fit: HighScoreMenu::Setup would need 99 to 121
+  nodes more, LoadCars 221 to 268, and TrackSelectMenu::Setup has no solution. So a sprite's color is set by one call with five arguments.
+- A member Set of 53 or 61 nodes would need more nodes in LoadTextures (25 for 53) and InitEnvironment (2 for 53). Sprite::SetColor as it stands fits all but BuildFrontEnd.
+
+What followed from it:
+
+- Sprite has one layout. SpriteColor has no conversion operators, its users write `.v`, and textureFactor is a Color instead of SpriteFlag or int
+  (the car code writes its alpha byte, `m->textureFactor.a`). SPRITE_EH_LAYOUT is gone. The old declarations:
+
+```cpp
+#ifdef SPRITE_EH_LAYOUT
+// Four floats (color or rectangle), indexable and copied as a 16-byte struct.
+struct SpriteColor {
+    SpriteColor() {}                   // the empty constructor and destructor must stay for the match
+    ~SpriteColor() {}
+    operator float*() { return v; }
+    operator const float*() const { return v; }
+    operator volatile float*() volatile { return v; }
+    float v[4];
+};
+// The original's Sprite has a member with a destructor at 0x84; this class stands for it.
+struct SpriteFlag { SpriteFlag() {} ~SpriteFlag() {} int v; };
+#endif
+// all other files: float diffuse[4], specular[4], emissive[4], ambient[4], factorColor[4]; int textureFactor;
+```
+
+- LoadingScreen has one layout too (include/loading_screen.h, included by race.h). rallytrophy.h had an opaque one of 0x48 bytes for the files without
+  LOADING_SCREEN_FULL_LAYOUT and keeps a forward declaration.
+- Groups of four stores to one color became Sprite::SetColor in NetRace, RaceSession, PlayerNameMenu, RainEffect and Sky. NetRace::NetRace needs it:
+  with `.v[i]` stores it is 500 bytes instead of 491.
+- color.h spells its types `unsigned long` and `unsigned char`, because sprite.h is also included before windows.h.
+
+LEAD (2027-01-01): ColorF with forced members for particleColor and interiorWindowColor, see unk_411170.md, 0x411600. light.h's SceneColor is then a subset of ColorF.
