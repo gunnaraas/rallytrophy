@@ -56,6 +56,7 @@ calls of a debug log. In 1.01 most of them are gone. Whether they are there as d
 function, because dead calls take part in the inlining (2.6): `DEBUG_LOG` in [debug_log.h](../include/debug_log.h)
 stands in about 210 places, and the function that loads sound samples needs it. The constructors `Stage::Stage` and
 `Car::Car` must not have it: they would exceed the inlining limit (log 324, 325, 347).
+[fakematch-evidence.md](fakematch-evidence.md) shows what 1.00 says about each `fakematch:` tag.
 
 ### Toolchain
 

@@ -82,3 +82,7 @@ The wheel position is copied by the Vec3 copy constructor, then
 the control stores stay in source order through the setters of the drivetrain, rpm/gear read into locals rpm first;
 the 13 body dwords are in plain packet order (rotation words through local `b`, position/velocities through
 body).
+
+## 0x4658a0 `Car::SetState`: compared with the 1.00 build
+
+2027-01-02: 1.00 has the store order that SetGear and SetEngineSpeed give (91 lines off, 128 with plain stores).

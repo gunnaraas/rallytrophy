@@ -730,3 +730,11 @@ All 15 ways to share or split the index over the four loops, declared at the top
 
 `cache`: a search from the 6 byte form (surfaceId first), 1,320 forms, none exact.
 Four plain stores (alpha first or last), a reference or a copy of skidMarkColor: 2936 to 2941 bytes instead of 2914, 995 to 1143 differing. A ColorF: 2943.
+
+## 0x4137c0 `Stage::InitEnvironment`: compared with the 1.00 build
+
+2027-01-02: The 1.00 source is ours with Config::Load of two arguments. Counted on the 1.01 text, 1.00 needs fewer than 1893 inline nodes (1893 leaves 9 lines, 1889 none), while 1.01 accepts 1889 to 1919; the former text had 1919 and left 9 lines of 1.00. Dropped since: the locals glowMap and map, the six separate key digit stores (now two chains), `layer(path)`, the separate blend stores of the city sprites (now chains). This text has 1889 nodes, is exact in 1.01 and gives the 1.00 code. Without `cache` 57 to 740 bytes of 1.01 and 10 lines of 1.00 differ; Sprite::SetColor for SetTint is 125 lines off, four stores 59.
+
+## 0x40fcc0 `Stage::Build`: compared with the 1.00 build
+
+2027-01-02: 1.00 uses both locals: the sum of the two sizes divides the progress of the one bar, and the size of preloadObjs is converted to float.

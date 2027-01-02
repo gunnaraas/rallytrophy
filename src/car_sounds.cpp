@@ -12,12 +12,6 @@
 #include "debug_log.h"
 #include "x87_xform.h"
 
-// The body velocity with the length summed as (y*y + z*z) + x*x.
-struct SoundVelocity : Vec3 {
-    // fakematch: 2026-12-25: the class and the order of the sum; with Vec3::Length() 6 bytes of UpdateSounds differ.
-    float LengthYZX() const { return (float)sqrt((y * y + z * z) + x * x); }
-};
-
 float SoundRangeFade(float x, const SoundRange* r, float fade, int lowSide, int highSide); // 0x468410
 float SoundVolumeCurve(float x, const SampleHolder* c);   // 0x4684b0
 float SoundPitchCurve(float x, const SampleHolder* c);   // 0x468500
@@ -337,7 +331,10 @@ void Car::StopSounds()
 
 // Updates per frame (dt in ms) the speech and crash one-shots, the engine and exhaust layers and the surface loops. The
 // one-shots, speech and surface loops are only for a local player.
-// The second read of viewOffset, SoundVelocity::LengthYZX and the names `engine` and `exhaust` must stay for the match.
+// The second read of viewOffset and the names `engine` and `exhaust` must stay for the match.
+// fakematch: 2027-01-02: which expressions have a name is picked: the queue entries, sound sources, layers and wheels are
+// written out, and the first loop has its own `i`; with a pointer local for any one of them, or the
+// outer `i`, 6 bytes differ.
 // FUNCTION: RALLYTROPHY 0x467440
 // History: analysis/history/car_sounds.md
 void Car::UpdateSounds(int dt)
@@ -347,12 +344,11 @@ void Car::UpdateSounds(int dt)
     Sample* sample;
     int own = player->local;
     if (own) {
-        for (i = 0; i < 8; i++) {
-            QueuedSpeech* q = &speechQueue[i];
-            if (q->id > 0 && q->timeout >= raceTime) {
-                DEBUG_LOG("pending: %i", q->id);
-                g_soundSystem->QueueSpeech(q->id, q->aux, 0);
-                q->id = 0;
+        for (int i = 0; i < 8; i++) {
+            if (speechQueue[i].id > 0 && speechQueue[i].timeout >= raceTime) {
+                DEBUG_LOG("pending: %i", speechQueue[i].id);
+                g_soundSystem->QueueSpeech(speechQueue[i].id, speechQueue[i].aux, 0);
+                speechQueue[i].id = 0;
             }
         }
         if (replayMode != 2) {
@@ -395,31 +391,27 @@ void Car::UpdateSounds(int dt)
             }
         }
         if (lightBreaks) {
-            SoundSource* src = &lightSmashSound;
-            src->SetSample(crashSample[2]);
-            src->SetVolume(g_volumes.effects * 127 / 100);
-            src->SetPosition(&lightPos);
-            src->Play();
+            lightSmashSound.SetSample(crashSample[2]);
+            lightSmashSound.SetVolume(g_volumes.effects * 127 / 100);
+            lightSmashSound.SetPosition(&lightPos);
+            lightSmashSound.Play();
         }
         if (windowBreaks) {
-            SoundSource* src = &windowSmashSound;
-            src->SetSample(crashSample[rand() & 1]);
-            src->SetVolume(g_volumes.effects * 127 / 100);
-            src->SetPosition(&windowPos);
-            src->Play();
+            windowSmashSound.SetSample(crashSample[rand() & 1]);
+            windowSmashSound.SetVolume(g_volumes.effects * 127 / 100);
+            windowSmashSound.SetPosition(&windowPos);
+            windowSmashSound.Play();
         }
         if (hardCount) {
-            SoundSource* src = &impactSound;
-            src->SetSample(crashSample[3 + (rand() & 1)]);
-            src->SetVolume(hardVolume * g_volumes.effects / 100);
-            src->SetPosition(&hardPos);
-            src->Play();
+            impactSound.SetSample(crashSample[3 + (rand() & 1)]);
+            impactSound.SetVolume(hardVolume * g_volumes.effects / 100);
+            impactSound.SetPosition(&hardPos);
+            impactSound.Play();
         } else if (softCount) {
-            SoundSource* src = &impactSound;
-            src->SetSample(crashSample[5 + (rand() & 1)]);
-            src->SetVolume(softVolume * g_volumes.effects / 100);
-            src->SetPosition(&softPos);
-            src->Play();
+            impactSound.SetSample(crashSample[5 + (rand() & 1)]);
+            impactSound.SetVolume(softVolume * g_volumes.effects / 100);
+            impactSound.SetPosition(&softPos);
+            impactSound.Play();
         }
     }
     hardHits = 0;
@@ -440,27 +432,25 @@ void Car::UpdateSounds(int dt)
         fade[1] = SoundRangeFade(rpm, &engineLayer[2].range, engineLayer[2].fade, 1, 1);
         fade[2] = SoundRangeFade(rpm, &engineLayer[3].range, engineLayer[3].fade, 1, 0);
         for (i = 0; i < 3; i++) {
-            SoundLayer* layer = &engineLayer[1 + i];
-            int volume = FloatToInt((layer->acc * throttle + layer->volume) * fade[i]);
+            int volume = FloatToInt((engineLayer[1 + i].acc * throttle + engineLayer[1 + i].volume) * fade[i]);
             volumes[i] = volume;
             if (volume) {
-                int rate = layer->sample->rate;
-                layer->source.SetRate((int)((float)rate * rpm / layer->range.rateDivisor));
+                int rate = engineLayer[1 + i].sample->rate;
+                engineLayer[1 + i].source.SetRate((int)((float)rate * rpm / engineLayer[1 + i].range.rateDivisor));
             }
-            layer->source.SetVolume(volume * g_volumes.engine / 100);
+            engineLayer[1 + i].source.SetVolume(volume * g_volumes.engine / 100);
         }
         fade[0] = SoundRangeFade(rpm, &exhaustLayer[1].range, exhaustLayer[1].fade, 0, 1);
         fade[1] = SoundRangeFade(rpm, &exhaustLayer[2].range, exhaustLayer[2].fade, 1, 1);
         fade[2] = SoundRangeFade(rpm, &exhaustLayer[3].range, exhaustLayer[3].fade, 1, 0);
         for (i = 0; i < 3; i++) {
-            SoundLayer* layer = &exhaustLayer[1 + i];
-            int volume = FloatToInt((layer->acc * throttle + layer->volume) * fade[i]);
+            int volume = FloatToInt((exhaustLayer[1 + i].acc * throttle + exhaustLayer[1 + i].volume) * fade[i]);
             volumes[i] = volume;
             if (volume) {
-                int rate = layer->sample->rate;
-                layer->source.SetRate((int)((float)rate * rpm / layer->range.rateDivisor));
+                int rate = exhaustLayer[1 + i].sample->rate;
+                exhaustLayer[1 + i].source.SetRate((int)((float)rate * rpm / exhaustLayer[1 + i].range.rateDivisor));
             }
-            layer->source.SetVolume(volume * g_volumes.engine / 100);
+            exhaustLayer[1 + i].source.SetVolume(volume * g_volumes.engine / 100);
         }
 
     }
@@ -532,12 +522,11 @@ void Car::UpdateSounds(int dt)
         float sum68 = 0, sum64 = 0, sum6c = 0, sum70 = 0;
         int n = 0;
         for (i = 0; i < 4; i++) {
-            Wheel* w = &wheel[i];
-            if (w->active) {
-                sum68 += w->lonSlipRatio;
-                sum64 += w->GetSlipAngle();
-                sum6c += w->GetLonSlipSpeed();
-                sum70 += w->GetLatSlipSpeed();
+            if (wheel[i].active) {
+                sum68 += wheel[i].lonSlipRatio;
+                sum64 += wheel[i].GetSlipAngle();
+                sum6c += wheel[i].GetLonSlipSpeed();
+                sum70 += wheel[i].GetLatSlipSpeed();
                 n++;
             }
         }
@@ -547,7 +536,7 @@ void Car::UpdateSounds(int dt)
         sum70 *= inv;
 
         SURFACE_BLOCK(0, GetRollSound, body->vel.Length(), 1)
-        SURFACE_BLOCK(1, GetGroundSound, ((SoundVelocity&)body->vel).LengthYZX(), 1)
+        SURFACE_BLOCK(1, GetGroundSound, body->vel.Length(), 1)
         // The original's double 0x3fe45f306446f9b4.
         SURFACE_BLOCK(2, GetSlideSound, (float)(fabs(sum70) * fabs(sum64) * 0.6366197546520227), 1)
         SURFACE_BLOCK(3, GetAccelerationSound, sum6c, sum6c > 0)

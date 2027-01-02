@@ -192,3 +192,7 @@ three the function is exact when `!rallyNo` stands in place of `rallyNo == 0`, o
 ## ServiceMenu::DrawRepair 0x44a420, 2027-01-01
 
 Search from the plain form: 6,280 forms, none exact, 17 bytes at best.
+
+## 0x44a420 `ServiceMenu::DrawRepair`: compared with the 1.00 build
+
+2027-01-02: The instructions around the volatile store are in 1.00; those of the plain store are not.

@@ -100,3 +100,13 @@ Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the 
 `body->vel.Length()` and `(float)sqrt(body->vel.SquaredLength())` differ in 6 bytes, also with SoundSlot members in car.h. InitSounds and the other functions of the
 file are exact with those members.
 A random search from the plain form: 11,280 forms, none exact.
+
+## 0x4666a0 `Car::InitSounds`: compared with the 1.00 build
+
+2027-01-02: The 1.00 source is ours with Config::Load of two arguments and real log calls; same code. InitSlot with a SoundSource reference is 65 lines off there too.
+## 2027-01-02: Car::UpdateSounds 0x467440 with Vec3::Length()
+
+`struct SoundVelocity : Vec3 { float LengthYZX() const { return (float)sqrt((y * y + z * z) + x * x); } };` and the cast of body->vel are gone. The order of the three squares
+follows the numbers of the compiler's shared temporaries, which wrap at 1024, and so the number of shared expressions before the call. With body->vel.Length() the function
+is exact when the queue entries, sound sources, layers and wheels are written out (no `q`, `src`, `layer`, `w`) and the first loop has its own `i`. Each of the five alone
+brings the 6 bytes back. Exact: 48 of 2,304 combinations of eight such choices. That is a choice of names, so one tag stays. No other member or order was needed.

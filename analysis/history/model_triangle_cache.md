@@ -182,3 +182,11 @@ half by component (650, 142), braces and `!= 0` everywhere (676 nodes). A dummy 
 ## 2027-01-01 (tools/search.py, nothing replaced)
 
 UpdateBounds 0x4a6e50: 5,960 generated forms, none exact (score 65). Draw 0x4a7170: 760 forms; the 8 exact ones all copy *it a second time.
+
+## 2027-01-02 (UpdateBounds 0x4a6e50 and Draw 0x4a7170, nothing replaced)
+
+UpdateBounds: 3,168 forms. Those without the reference, inline functions that take the bounds included, differ in at least 11 instructions (6 bytes longer): they address the
+flags byte from `this`. The original addresses it from the bounds and the center from `this`.
+
+Draw: 144 forms of the second loop (statement order, place of the copy, `(*it)->`, a pointer or a reference to it). Exact only with the copy between the
+light store and the owner store.

@@ -214,3 +214,7 @@ SquaredLength() and Dot() of Vec3 differ by 364 bytes. Combine(): 11 more forms,
 
 UpdateForces 0x46c790: `lon /= sqrtf(lonLen2)` beside `lat *= 1.0f / sqrtf(latLen2)` is exact too; with `/=` at both 4 bytes differ. Combine() in plain form: about 4,200
 more forms, 12 bytes at best; the force loads before the component.
+
+## 0x46c790 `Wheel::UpdateForces`: compared with the 1.00 build
+
+2027-01-02: The instructions of Combine are in 1.00; those of the expression per component are not.

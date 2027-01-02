@@ -474,3 +474,11 @@ A random search from the form without setters and local: 1,640 forms, none exact
 
 Inline nodes of the plain forms (2432 now, 2431 needed): without Sprite::SetTexture 2417, without `braking` 2427, chained stores 2414, `if (flags & 2)` 2430, all
 2404. An assignment of `std::string("flare brake")` adds 24, a cube map made without its local takes 2. SetColor with a reference to an array: 2387.
+
+## 0x464530 `Car::AttachStage`: compared with the 1.00 build
+
+2027-01-02: 1.00 expands SetEnvironmentMap here and stores the texture of the side sprite once more. It passes flareAlphaScale with fld / push / fstp and copies the light intensity with fld / fstp, as the local and the setter do; the plain forms give integer moves.
+
+## 0x461a40 `??1Car@@QAE@XZ`: compared with the 1.00 build
+
+2027-01-02: The list destructor of 1.00 has the instructions of the written-out Remove (204 lines off in all, 241 with Head / Remove).

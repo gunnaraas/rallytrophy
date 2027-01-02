@@ -376,3 +376,11 @@ ViewManager::UpdatePose 0x456b10 (2027-01-01, one more tag retired)
 zoneFov is gone: `fov = zone->Fov();`, and the limit of the automatic angle compares and assigns the member `fov` itself. `zone->Fov()` at the three
 places is 4 bytes longer. The tag on `c = d; c *= 0.5f;` and `e = hit; e -= p0;` stays, but the original has no call of Vec3's out-of-line
 binary operators there. Still tagged: G2_NormalizeZXY.
+
+## 0x456b10 `ViewManager::UpdatePose`: compared with the 1.00 build
+
+2027-01-02: 1.00 normalizes the side row of the look-at camera in the order x, y, z, as MatrixRow::Normalize does; 1.01 in the order z, x, y. In 1.01 Normalize stays 112 bytes off at 28 header symbol counts, so it is not a tie of that count. Eight spellings (Vec3 Normalize, `*= 1 / Length()`, `/= Length()`, sqrtf of x, y, z and of z, x, y, locals) give 112 bytes or more. The z, x, y code itself comes from a plain `d.Length()` in the zone branch of the same function.
+## 2027-01-02: UpdatePose 0x456b10
+
+`local.Row(0).Normalize()`, `*= 1.0f / Length()` and `/= Length()` for G2_NormalizeZXY: 3 bytes longer, 2,038 differ. The numbering of shared temporaries is not the cause
+(no better with 106 to 113 or 780 to 860 skipped).

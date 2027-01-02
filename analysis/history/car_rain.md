@@ -226,3 +226,11 @@ Use the counted `for (int left = n; left; left--, d++)` loop, not do/while: it f
 ## 2027-01-01: fakematch tags looked at again
 
 0x46e430: 5240 searched forms, none exact. Whole matrix copies give 43 differing bytes, also through accessors of SceneNode (45 and 47).
+
+## 0x46e430 `CarRain::Render`: compared with the 1.00 build
+
+2027-01-02: The 1.00 source is ours with DrawMesh of one argument; same code. Without the reference 14 lines differ in both builds.
+## 2027-01-02: CarRain::Render 0x46e430
+
+Plain 43 bytes; with the node in a local 15. Exact with all five matrix copies through one inline `memcpy(d.m, s, sizeof(d.m))` helper and no `hood` local, but only this function
+needs the helper. As SceneTransform::operator= the memcpy makes 12 functions differ. The tag stays.

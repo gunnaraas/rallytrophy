@@ -153,3 +153,7 @@ Stage::LoadConfig (9 bytes, the known tie).
 
 A search from the form with `rec` in front of `ext` (1,400 forms, 5 exact): all five set `rec` after ext is cleared and before `ext.x`, where it is now.
 So the place is well supported, and `ext.Clear();`, `rec`, then the two edges of the gate is a plain order. The tag stays for the maintainer to decide.
+
+## 0x4150b0 `Stage::AddSplit`: compared with the 1.00 build
+
+2027-01-02: With real log calls our text gives the 1.00 code. With `rec` in front of `ext` 6 lines differ.

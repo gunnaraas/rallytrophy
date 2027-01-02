@@ -48,3 +48,10 @@ inner-sphere and cone `or` blocks, one `or` short).
 
 1200 forms of the flag-4 loop without goto (switch, if chains, both case orders, early exits, both orders of the sphere test): none is exact, the nearest are 5
 bytes shorter.
+
+## 2027-01-02 (LightMask 0x4b3050, nothing replaced)
+
+About 8,000 forms. The flag-4 loop as a plain `switch (s->kind)` with `mask |= bit; break;` under case 1 has the original's layout: the two `or`s merge. What
+differs is the register of `mask`: with six `mask |= bit` statements in the function it is ranked before the two light mask locals and takes their register,
+with five it goes to the stack as in the original. With the first loop plain and one shared `mask |= bit` in the second loop the first loop is exact, but the
+second then lacks one `or; jmp` (14 instructions, 5 bytes short). The loop condition on `m_end` is ordinary code.

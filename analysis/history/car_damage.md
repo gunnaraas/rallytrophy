@@ -219,3 +219,17 @@ bytes too short.
 Nearest without `const Vec3& p = r->pos;`: the shape of the other loops, `Vec3 d(r->pos); d.y -= body->ownBounds.min.y;` with
 `float r2 = r->outerRadius * r->outerRadius;`. 4 bytes differ at 0xb42: the two squares are computed in the other order, whichever way the sum is written. Before that
 12 bytes (r->pos.x and r->pos.y read directly). 354 + 528 + 6912 forms with other locals and orders, none exact.
+
+## 0x459910 `Car::ProcessContacts`: compared with the 1.00 build
+
+2027-01-02: With real log calls our text leaves 2 lines of 1.00: the order of `t * t * r->amount` in the driveshaft loop. 16 header positions do not change them. Each plain form of the five tags is wrong in 1.00 by about as much as in 1.01 (4 to 341 lines).
+## 2027-01-02: ProcessContacts 0x459910
+
+- The driveshaft loop has no reference to r->pos now: `Vec3 d(r->pos); d.y -= body->ownBounds.min.y; d.z = 0.0f; float d2 = d.Dot(d);`. That tag is gone.
+- The other three sums are one expression, `d.y * d.y + (d.z * d.z + d.x * d.x)`. d.SquaredLength() gives 10 differing bytes, d.Dot(d) 12 or more.
+- The `local` references of the trunk and hood blocks: plain `inv2 = part->local;` 110 bytes (i and the pointer swap ebx and edi in the first push loop); the best of
+  about 5,800 forms 92 (r written out, or a memcpy). Up to 39 more own locals do not change the 110. `const SceneTransform* local = &part->local;` is exact too.
+
+2027-01-02, both builds: the driveshaft loop with `Vec3 d(r->pos); d.y -= ..; d.z = 0.0f; d.Dot(d)` is exact in 1.01 and leaves the same 2 lines of 1.00 as
+the reference did: 1.00 multiplies by r->amount first, then twice by t. So this loop is not settled. The distance and falloff lines stand five times in the
+function, which speaks for an inline function of DamageContact (lead, not tried).

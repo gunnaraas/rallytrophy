@@ -66,8 +66,8 @@ void Car::AddContact(Vec3* a, Vec3* b, float strength)
 // Turns the contacts collected in a step into dents of the body, trunk and hood meshes, into damage of the parts and
 // wheels, and into broken windows and loose hood or trunk. Drops them when damage is off or the player has finished
 // (except in replay mode 2).
-// The `local` references of the trunk and hood blocks, the direct reads of `part->position` and one spelling for the
-// four falloffs must stay for the match.
+// The `local` references of the trunk and hood blocks, the direct reads of `part->position` and the
+// spellings of the four falloffs must stay for the match.
 // FUNCTION: RALLYTROPHY 0x459910
 // History: analysis/history/car_damage.md
 void Car::ProcessContacts()
@@ -216,8 +216,8 @@ void Car::ProcessContacts()
                 Vec3 d(wp);
                 d -= r->pos;
                 // fakematch: 2026-12-29: sums from x over z to y, also in the two loops below; d.SquaredLength() gives
-                // 24 differing bytes.
-                float d2 = d.x * d.x; d2 = d.z * d.z + d2; d2 = d.y * d.y + d2;
+                // 10 differing bytes, d.Dot(d) as in the driveshaft loop 12 or more.
+                float d2 = d.y * d.y + (d.z * d.z + d.x * d.x);
                 float rad = r->outerRadius;
                 float r2 = rad * rad;
                 if (d2 < r2) {
@@ -243,7 +243,7 @@ void Car::ProcessContacts()
                 DamageContact* r = &contacts[i];
                 Vec3 d(wp);
                 d -= r->pos;
-                float d2 = d.x * d.x; d2 = d.z * d.z + d2; d2 = d.y * d.y + d2;
+                float d2 = d.y * d.y + (d.z * d.z + d.x * d.x);
                 float rad = r->outerRadius * 1.5f;
                 float r2 = rad * rad;
                 if (d2 < r2) {
@@ -280,7 +280,7 @@ void Car::ProcessContacts()
             DamageContact* r = &contacts[i];
             Vec3 d(p);
             d -= r->pos;
-            float d2 = d.x * d.x; d2 = d.z * d.z + d2; d2 = d.y * d.y + d2;
+            float d2 = d.y * d.y + (d.z * d.z + d.x * d.x);
             float rad = r->outerRadius;
             float r2 = rad * rad;
             if (d2 < r2) {
@@ -304,11 +304,10 @@ void Car::ProcessContacts()
         float acc = damageDriveshaft;
         for (i = 0; i < contactCount; i++) {
             DamageContact* r = &contacts[i];
-            // fakematch: 2026-12-25: the reference; r->pos.x and r->pos.y give 12 differing bytes.
-            const Vec3& p = r->pos;
-            float dx = p.x;
-            float dy = p.y - body->ownBounds.min.y;
-            float d2 = dx * dx + dy * dy;
+            Vec3 d(r->pos);
+            d.y -= body->ownBounds.min.y;
+            d.z = 0.0f;
+            float d2 = d.Dot(d);
             float rad = r->outerRadius;
             float r2 = rad * rad;
             if (d2 < r2) {

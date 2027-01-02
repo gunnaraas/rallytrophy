@@ -14,3 +14,7 @@ store ahead of the first PumpMessages(0) argument push without changing y2's typ
 ## Game::ShowCountryVideo 0x4526e0, 2027-01-01
 
 240 forms of the loop, `skip` / `first` and `y2`, and 700 mixes of the lines before the loop: 21 bytes at best without the volatile store.
+
+## 0x4526e0 `Game::ShowCountryVideo`: compared with the 1.00 build
+
+2027-01-02: The 1.00 source is ours with three arguments for LoadingScreen. The volatile store then gives the same code; a plain store is 11 lines off in both builds.

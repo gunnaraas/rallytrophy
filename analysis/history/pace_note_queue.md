@@ -16,3 +16,7 @@ The original divides (the constant has its own place in .rdata, 0x4e13b0: VC6 na
 ## 2027-01-01 (tools/search.py, nothing replaced)
 
 0x40b600: 5,480 generated forms, none exact (2 bytes at best, with `k <= 3` as the loop test).
+
+## 0x40b600 `PaceNoteQueue::Draw`: compared with the 1.00 build
+
+2027-01-02: The 1.00 source is ours without the test of g_assists.paceNotesEnabled. With that edit the text with `cut` gives the same code as 1.00; `t < now - 5000` is 3 lines off there too.

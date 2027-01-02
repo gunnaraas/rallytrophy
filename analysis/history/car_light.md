@@ -100,3 +100,9 @@ The culling sphere at 0xb8..0xcc is SceneNode::ownBounds: SetOriginSphere(1.0f),
 
 Every vector operation is a Vec3 member; ViewDepth takes the view matrix and row 3 of the world matrix directly (through a local for the
 matrix 16 bytes differ, through Position() 6). t is the facing of the light, then its depth.
+
+## 2027-01-02: CarLight::Render 0x46ea20, one local per meaning
+
+The tag on the reuse of `t` (the facing, then the view depth) is gone. Before: `t = ViewDepth(...)` and integer casts of `t` and of the camera's planes. Now `float depth`,
+compared as FloatBits(depth) with FloatValueBits(camera->nearPlane) and farPlane. FloatValueBits takes its argument by value, so each plane gets the copy in the
+frame that the original has; FloatBits takes a reference. The casts in the head stay: with all five as FloatBits 5 to 6 bytes differ.

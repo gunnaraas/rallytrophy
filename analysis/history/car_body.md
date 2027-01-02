@@ -493,3 +493,7 @@ Respond 0x41ef60: about 12,000 forms with plain products and lengths, 17 bytes a
 torque part as a member shared with ResolveContacts 2,257 bytes.
 ResolveContacts 0x41fc60: the products of w per component leave 4 bytes, the operand order in `local.Row(1).x * c->n.x`. 64 compiling forms of a shared
 world-to-body function: 4 bytes at best, written out. Unused temporaries (0 to 1008) or symbols (0 to 8 at ten places) do not change it.
+
+## 0x41ef60 `CarBody::Respond`: compared with the 1.00 build
+
+2027-01-02: The 1.00 source is ours with `int surfaceId` in the triangle; same code. One expression for the work is 20 lines off, Vec3::Dot 14.

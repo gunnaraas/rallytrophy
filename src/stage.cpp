@@ -1565,7 +1565,7 @@ void Stage::LoadConfig(const char* path)
     if (g_race.gameMode == MODE_TIME_TRIAL || g_race.networkGame != 0) {
         level = DIFFICULTY_INTERMEDIATE;
     }
-    if (g_race.ftcRace) {
+    if (g_race.ftcRace != 0) {
         switch (level) {
         case DIFFICULTY_NOVICE: commentTimes = cfg.GetVector3("CommentTimesFTCNovice"); break;
         case DIFFICULTY_EXPERT: commentTimes = cfg.GetVector3("CommentTimesFTCExpert"); break;
@@ -1648,23 +1648,17 @@ void Stage::InitEnvironment(const std::string& dir)
         TextureCacheState* cache = &texCache;
         int rings = config.GetInt("NumberOfRings");
         path = "data/global/flares/";
-        std::string layer(path);
-        const char* glowMap = config.GetString("GlowMap");
-        layer += glowMap;
+        std::string layer = path;
+        layer += config.GetString("GlowMap");
         float glowSize = config.GetFloat("GlowSize");
         this->sky->SetGlow(layer.c_str(), cache, glowSize);
         for (int i = 0; i < rings; i++) {
             char tens = kDigits[i / 10];
             char ones = kDigits[i % 10];
-            mapKey[4] = tens;
-            mapKey[5] = ones;
-            sizeKey[4] = tens;
-            sizeKey[5] = ones;
-            locKey[4] = tens;
-            locKey[5] = ones;
+            locKey[4] = sizeKey[4] = mapKey[4] = tens;
+            locKey[5] = sizeKey[5] = mapKey[5] = ones;
             layer = path;
-            const char* map = config.GetString(mapKey);
-            layer += map;
+            layer += config.GetString(mapKey);
             Vec2 size = config.GetVector2(sizeKey);
             Vec3 loc = config.GetVector3(locKey);
             this->sky->AddRing(layer.c_str(), cache, size.x, size.y, loc.x, loc.y, loc.z);
@@ -1723,16 +1717,14 @@ void Stage::InitEnvironment(const std::string& dir)
     Sprite::SetColor(particleSprites[1]->ambient.v, 0, 0, 0, 0);
     particleSprites[1]->alphaOp = 4;
     Sprite::SetColor(cityGlowSprite.emissive.v, 0, 0, 0, 0);
-    cityGlowSprite.srcBlend = 2;
-    cityGlowSprite.destBlend = 2;
+    cityGlowSprite.destBlend = cityGlowSprite.srcBlend = 2;
     cityGlowSprite.materialSources = 0xb;
     cityGlowSprite.surfaceId = -1;
     Sprite::SetColor(cityGlowSprite.ambient.v, 0, 0, 0, 0);
     cityGlowSprite.flags = 2;
     cityGlowSprite.fogColorMode = 1;
     Sprite::SetColor(cityFlareSprite.emissive.v, 0, 0, 0, 0);
-    cityFlareSprite.srcBlend = 2;
-    cityFlareSprite.destBlend = 2;
+    cityFlareSprite.destBlend = cityFlareSprite.srcBlend = 2;
     cityFlareSprite.materialSources = 0xb;
     cityFlareSprite.surfaceId = -1;
     Sprite::SetColor(cityFlareSprite.ambient.v, 0, 0, 0, 0);

@@ -506,3 +506,14 @@ then differ in 9, 13 and 1743 bytes. All other mixes of the two forms leave Phys
 ## 2027-01-01
 
 0x45bc20: `frameAcceleration /= dtSec;` for `frameAcceleration *= 1.0f / dtSec;`; both are exact.
+
+## 0x45bc20 `Car::PhysicsStep`: compared with the 1.00 build
+
+2027-01-02: The 1.00 source is ours without the CollectNearbyGeometry() call after IntegrateRotation(). Our text leaves 2 lines, the operand order of the first torque sum in AddForceAt; 16 header positions do not change them, so the wording of that helper is not settled. Each plain form of the six tags is wrong in both builds.
+
+## 0x45c700 `Car::UpdateWheelContact`: compared with the 1.00 build
+
+2027-01-02: The 1.00 source is ours with the velocity as `vNew = V - (dt * invTireMass) * s`; same code. The plain rate, height and Y() forms are 13, 6 and 4 lines off.
+## 2027-01-02: PhysicsStep 0x45bc20
+
+The drag without `dragForce` (`factor *= speed2;`): 12 bytes, a store two instructions early; 0 to 16 more own locals give 12 to 39. 882 + 990 forms of the whole function, none exact.

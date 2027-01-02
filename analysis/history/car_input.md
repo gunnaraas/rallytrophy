@@ -63,3 +63,10 @@ Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the 
 
 The FloatToInt() helper must be used (not raw __asm fld/fistp blocks): inline asm in the body changes VC6's register
 choice (car leaves ebx); use plain `timerA -= dtMs; timerB -= dtMs;` with the bools in-block.
+
+## 0x458b30 `CarInput::Update`: compared with the 1.00 build
+
+2027-01-02: The 1.00 source has no Start() calls after Poll, and `if (step) ShiftTo(step); if (gearRequest != -10) ShiftTo(gearRequest);`. Same code; the member instead of the accessor is 6 lines off, two stores instead of SetSteering 8.
+## 2027-01-02: CarInput::Update 0x458b30
+
+MaxStrength(car) > feedback: a macro maximum `a > b ? a : b` is the nearest without the accessor, 7 bytes (the pop of the x87 stack comes after the test). 180 forms, none exact.
