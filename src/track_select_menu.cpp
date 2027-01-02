@@ -326,9 +326,9 @@ void TrackSelectMenu::Setup(Game* game)
                 sp->texture->Upload(g_renderDevice);
                 sp->colorArg1 = 3;
                 sp->alphaArg1 = 3;
-                Sprite::SetColor(sp->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
-                Sprite::SetColor(sp->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
-                Sprite::SetColor(sp->ambient, 0.0f, 0.0f, 0.0f, 0.0f);
+                Sprite::SetColor(sp->diffuse.v, 1.0f, 1.0f, 1.0f, 1.0f);
+                Sprite::SetColor(sp->emissive.v, 1.0f, 1.0f, 1.0f, 1.0f);
+                Sprite::SetColor(sp->ambient.v, 0.0f, 0.0f, 0.0f, 0.0f);
                 sp->flags = 0xe;
                 sp->srcBlend = 5;
                 sp->destBlend = 6;
@@ -336,7 +336,7 @@ void TrackSelectMenu::Setup(Game* game)
                 sp->alphaOp = 4;
                 sp->alphaArg2 = 1;
                 sp->materialSources = 0xf;
-                Sprite::SetColor(sp->specular, 0.0f, 0.0f, 0.0f, 0.0f);
+                Sprite::SetColor(sp->specular.v, 0.0f, 0.0f, 0.0f, 0.0f);
             }
         }
         info->photo = 0;
@@ -349,15 +349,15 @@ void TrackSelectMenu::Setup(Game* game)
             full = path + "/textures/InfoPhotoFull.tga";
             sp->texture2 = new Texture(full.c_str(), 0x841, 0);
             sp->texture2->Upload(g_renderDevice);
-            Sprite::SetColor(sp->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
-            Sprite::SetColor(sp->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
-            Sprite::SetColor(sp->ambient, 0.0f, 0.0f, 0.0f, 0.0f);
+            Sprite::SetColor(sp->diffuse.v, 1.0f, 1.0f, 1.0f, 1.0f);
+            Sprite::SetColor(sp->emissive.v, 1.0f, 1.0f, 1.0f, 1.0f);
+            Sprite::SetColor(sp->ambient.v, 0.0f, 0.0f, 0.0f, 0.0f);
             sp->effect = 0x10;
             sp->flags = 0x3e;
             sp->srcBlend = 5;
             sp->destBlend = 6;
             sp->materialSources = 0xf;
-            Sprite::SetColor(sp->specular, 0.0f, 0.0f, 0.0f, 0.0f);
+            Sprite::SetColor(sp->specular.v, 0.0f, 0.0f, 0.0f, 0.0f);
         }
     }
     if (!g_race.networkGame) {
@@ -365,10 +365,10 @@ void TrackSelectMenu::Setup(Game* game)
         Sprite* sp = trackBook;
         sp->texture = new Texture("data/menu/TrackBook.tga", 0x841, 0);
         sp->texture->Upload(g_renderDevice);
-        Sprite::SetColor(sp->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
+        Sprite::SetColor(sp->emissive.v, 1.0f, 1.0f, 1.0f, 1.0f);
         sp->flags = 0xe;
         sp->materialSources = 0xf;
-        Sprite::SetColor(sp->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
+        Sprite::SetColor(sp->diffuse.v, 1.0f, 1.0f, 1.0f, 1.0f);
         sp->srcBlend = 5;
         sp->destBlend = 6;
         sp->alphaOp = 2;

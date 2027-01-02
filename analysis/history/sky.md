@@ -152,3 +152,7 @@ SkyLayer: the parameters have the names of the ini keys (RingNNSizeSharpness, Ri
 setter SetParam. AddLayer 0x475b20, cause: only a store through an address that comes out of an inline function (`Param(i) = x`, or operator[]) makes the compiler read layerCount again.
 213 bytes instead of 219: plain params[i], five float members, a Vec2 and a Vec3 by field or with Set, a local index, a pointer to the layer, one setter for all five. `Vec2(..)` and `Vec3(..)` assigned: 231.
 An accessor that returns the array (`Params()[i]`) or operator float*: 219 bytes, 35 differ.
+
+## 0x475b20 `Sky::AddRing`, 2027-01-01
+
+The three colors of the ring are set with Sprite::SetColor instead of twelve stores. `ring.params[...]` instead of Param() still gives 213 bytes instead of 219.

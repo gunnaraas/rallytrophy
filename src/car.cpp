@@ -610,9 +610,9 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
                 reflectiveMaterials.push_back(it->Data());
         }
         if (!stricmp(m->name.c_str(), "#E1 rearlight_left")) {
-            m->diffuse[3] = lampB;
+            m->diffuse.v[3] = lampB;
             m->effect = a18;
-            ((Color&)m->textureFactor).a = w;
+            m->textureFactor.a = w;
             m->flags |= c1c;
             lightBrake[0].target = &it->Data()->texture;
             lightBrake[0].intact = it->Data()->texture;
@@ -623,9 +623,9 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
             go->FirstMesh()->chunks[0]->material = glowMaterial;
             go->AttachTo(body);
         } else if (!stricmp(m->name.c_str(), "#E1 rearlight_right")) {
-            m->diffuse[3] = lampB;
+            m->diffuse.v[3] = lampB;
             m->effect = a18;
-            ((Color&)m->textureFactor).a = w;
+            m->textureFactor.a = w;
             m->flags |= c1c;
             lightBrake[1].target = &it->Data()->texture;
             lightBrake[1].intact = it->Data()->texture;
@@ -634,9 +634,9 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
             go->FirstMesh()->chunks[0]->material = glowMaterial;
             go->AttachTo(body);
         } else if (!stricmp(m->name.c_str(), "#E1 headlight_left")) {
-            m->diffuse[3] = lampB;
+            m->diffuse.v[3] = lampB;
             m->effect = a18;
-            ((Color&)m->textureFactor).a = w;
+            m->textureFactor.a = w;
             m->flags |= c1c;
             lightFrontLeft[0].target = &it->Data()->texture;
             lightFrontLeft[0].intact = it->Data()->texture;
@@ -645,9 +645,9 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
             go->FirstMesh()->chunks[0]->material = glowMaterial;
             go->AttachTo(body);
         } else if (!stricmp(m->name.c_str(), "#E1 headlight_right")) {
-            m->diffuse[3] = lampB;
+            m->diffuse.v[3] = lampB;
             m->effect = a18;
-            ((Color&)m->textureFactor).a = w;
+            m->textureFactor.a = w;
             m->flags |= c1c;
             lightFrontRight[0].target = &it->Data()->texture;
             lightFrontRight[0].intact = it->Data()->texture;
@@ -656,9 +656,9 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
             go->FirstMesh()->chunks[0]->material = glowMaterial;
             go->AttachTo(body);
         } else if (!stricmp(m->name.c_str(), "#E1 window front")) {
-            m->diffuse[3] = lampOpacity;
+            m->diffuse.v[3] = lampOpacity;
             m->effect = windowBlend;
-            ((Color&)m->textureFactor).a = w;
+            m->textureFactor.a = w;
             m->srcBlend = windowSource;
             m->destBlend = windowDest;
             m->flags = (m->flags & windowKeepFlags) | windowSetFlags | c1c;
@@ -667,9 +667,9 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
             if (v14 && m->texture)
                 m->texture->alphaBoost = v14;
         } else if (!stricmp(m->name.c_str(), "#E1 window back")) {
-            m->diffuse[3] = lampOpacity;
+            m->diffuse.v[3] = lampOpacity;
             m->effect = windowBlend;
-            ((Color&)m->textureFactor).a = w;
+            m->textureFactor.a = w;
             m->srcBlend = windowSource;
             m->destBlend = windowDest;
             m->flags = (m->flags & windowKeepFlags) | windowSetFlags | c1c;
@@ -678,9 +678,9 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
             if (v14 && m->texture)
                 m->texture->alphaBoost = v14;
         } else if (!stricmp(m->name.c_str(), "#E1 window leftside")) {
-            m->diffuse[3] = lampOpacity;
+            m->diffuse.v[3] = lampOpacity;
             m->effect = windowBlend;
-            ((Color&)m->textureFactor).a = w;
+            m->textureFactor.a = w;
             m->srcBlend = windowSource;
             m->destBlend = windowDest;
             m->flags = (m->flags & windowKeepFlags) | windowSetFlags | c1c;
@@ -689,9 +689,9 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
             if (v14 && m->texture)
                 m->texture->alphaBoost = v14;
         } else if (!stricmp(m->name.c_str(), "#E1 window rightside")) {
-            m->diffuse[3] = lampOpacity;
+            m->diffuse.v[3] = lampOpacity;
             m->effect = windowBlend;
-            ((Color&)m->textureFactor).a = w;
+            m->textureFactor.a = w;
             m->srcBlend = windowSource;
             m->destBlend = windowDest;
             m->flags = (m->flags & windowKeepFlags) | windowSetFlags | c1c;
@@ -700,9 +700,9 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
             if (v14 && m->texture)
                 m->texture->alphaBoost = v14;
         } else if (strstr(m->name.c_str(), "#E")) {
-            m->diffuse[3] = lampA;
+            m->diffuse.v[3] = lampA;
             m->effect = i54;
-            ((Color&)m->textureFactor).a = w;
+            m->textureFactor.a = w;
             m->flags |= c1c;
         } else if (!stricmp(m->name.c_str(), "windows")) {
             if (m->texture)
@@ -1329,9 +1329,9 @@ void Car::LoadTextures(const std::string& dir)
     flareMaterials[0]->destBlend = 2;
     flareMaterials[0]->materialSources = 0xb;
     flareMaterials[0]->flags = 2;
-    Sprite::SetColor(flareMaterials[0]->emissive, 0, 0, 0, 0);
+    Sprite::SetColor(flareMaterials[0]->emissive.v, 0, 0, 0, 0);
     flareMaterials[0]->surfaceId = -1;
-    Sprite::SetColor(flareMaterials[0]->ambient, 0, 0, 0, 0);
+    Sprite::SetColor(flareMaterials[0]->ambient.v, 0, 0, 0, 0);
     flareMaterials[0]->fogColorMode = 1;
     materials2.AddTail(flareMaterials[0]);
 
@@ -1342,9 +1342,9 @@ void Car::LoadTextures(const std::string& dir)
     flareMaterials[1]->destBlend = 2;
     flareMaterials[1]->materialSources = 0xb;
     flareMaterials[1]->flags = 2;
-    Sprite::SetColor(flareMaterials[1]->emissive, 0, 0, 0, 0);
+    Sprite::SetColor(flareMaterials[1]->emissive.v, 0, 0, 0, 0);
     flareMaterials[1]->surfaceId = -1;
-    Sprite::SetColor(flareMaterials[1]->ambient, 0, 0, 0, 0);
+    Sprite::SetColor(flareMaterials[1]->ambient.v, 0, 0, 0, 0);
     flareMaterials[1]->fogColorMode = 1;
     materials2.AddTail(flareMaterials[1]);
 
@@ -1354,12 +1354,12 @@ void Car::LoadTextures(const std::string& dir)
     flareMaterials[2]->SetTexture(textureCache->Load(a.c_str(), 0x40));
     flareMaterials[2]->srcBlend = 2;
     flareMaterials[2]->destBlend = 2;
-    Sprite::SetColor(flareMaterials[2]->emissive, 0, 0, 0, 0);
+    Sprite::SetColor(flareMaterials[2]->emissive.v, 0, 0, 0, 0);
     flareMaterials[2]->materialSources = 0xb;
-    Sprite::SetColor(flareMaterials[2]->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
+    Sprite::SetColor(flareMaterials[2]->diffuse.v, 1.0f, 1.0f, 1.0f, 1.0f);
     flareMaterials[2]->flags = 2;
     flareMaterials[2]->surfaceId = -1;
-    Sprite::SetColor(flareMaterials[2]->ambient, 0, 0, 0, 0);
+    Sprite::SetColor(flareMaterials[2]->ambient.v, 0, 0, 0, 0);
     flareMaterials[2]->fogColorMode = 1;
     materials2.AddTail(flareMaterials[2]);
 
@@ -1368,35 +1368,34 @@ void Car::LoadTextures(const std::string& dir)
     flareMaterials[3]->SetTexture(textureCache->Load(a.c_str(), 0x40));
     flareMaterials[3]->srcBlend = 2;
     flareMaterials[3]->destBlend = 2;
-    Sprite::SetColor(flareMaterials[3]->emissive, 0, 0, 0, 0);
+    Sprite::SetColor(flareMaterials[3]->emissive.v, 0, 0, 0, 0);
     flareMaterials[3]->materialSources = 0xb;
-    Sprite::SetColor(flareMaterials[3]->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
+    Sprite::SetColor(flareMaterials[3]->diffuse.v, 1.0f, 1.0f, 1.0f, 1.0f);
     flareMaterials[3]->flags = 2;
     flareMaterials[3]->surfaceId = -1;
-    Sprite::SetColor(flareMaterials[3]->ambient, 0, 0, 0, 0);
+    Sprite::SetColor(flareMaterials[3]->ambient.v, 0, 0, 0, 0);
     flareMaterials[3]->fogColorMode = 1;
     materials2.AddTail(flareMaterials[3]);
 
     a = dir + "LightsLit.tga";
     lightTex[0] = textureCache->Load(a.c_str(), 0x40);
     a = dir + "LightsBraking.tga";
-    Texture* braking = textureCache->Load(a.c_str(), 0x40);
-    lightTex[1] = braking;
+    lightTex[1] = textureCache->Load(a.c_str(), 0x40);
     glowMaterial = new Sprite;
     glowMaterial->SetTexture(lightTex[0]);
     glowMaterial->srcBlend = 2;
     glowMaterial->destBlend = 2;
-    Sprite::SetColor(glowMaterial->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
+    Sprite::SetColor(glowMaterial->emissive.v, 1.0f, 1.0f, 1.0f, 1.0f);
     glowMaterial->materialSources = 0xf;
     glowMaterial->zBias = 0xf;
     glowMaterial->flags = 2;
     glowMaterial->fogColorMode = -1;
-    Sprite::SetColor(glowMaterial->ambient, 0, 0, 0, 0);
+    Sprite::SetColor(glowMaterial->ambient.v, 0, 0, 0, 0);
     glowMaterial->colorOp = 4;
-    Sprite::SetColor(glowMaterial->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
+    Sprite::SetColor(glowMaterial->diffuse.v, 1.0f, 1.0f, 1.0f, 1.0f);
     glowMaterial->alphaOp = 1;
 
-    if ((flags & 2) != 0) {
+    if (flags & 2) {
         return;
     }
 
@@ -1413,22 +1412,22 @@ void Car::LoadTextures(const std::string& dir)
     windowBack.damaged = windows;
     windowLeft.damaged = windows;
     windowRight.damaged = windows;
-    if (windows != 0 && arg1bcec == 0) {
+    if (windows && arg1bcec == 0) {
         windows->alphaBoost = FloatToInt(opacityBias * 256.0f);
     }
 
     b = dir + "interior_windows_damaged.tga";
     windowTexture = textureCache->Load(b.c_str(), 0x40);
 
-    if ((flags & 1) != 0) {
+    if (flags & 1) {
         b = dir + "OverlayMetersKmh.tga";
         meters[0] = new Sprite;
         meters[0]->texture = textureCache->Load(b.c_str(), 0x441);
         meters[0]->srcBlend = 5;
         meters[0]->destBlend = 6;
-        Sprite::SetColor(meters[0]->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
+        Sprite::SetColor(meters[0]->emissive.v, 1.0f, 1.0f, 1.0f, 1.0f);
         meters[0]->colorOp = 2;
-        Sprite::SetColor(meters[0]->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
+        Sprite::SetColor(meters[0]->diffuse.v, 1.0f, 1.0f, 1.0f, 1.0f);
         meters[0]->alphaOp = 2;
         meters[0]->materialSources = 0xf;
         meters[0]->flags = 2;
@@ -1439,9 +1438,9 @@ void Car::LoadTextures(const std::string& dir)
         meters[1]->texture = textureCache->Load(b.c_str(), 0x441);
         meters[1]->srcBlend = 5;
         meters[1]->destBlend = 6;
-        Sprite::SetColor(meters[1]->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
+        Sprite::SetColor(meters[1]->emissive.v, 1.0f, 1.0f, 1.0f, 1.0f);
         meters[1]->colorOp = 2;
-        Sprite::SetColor(meters[1]->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
+        Sprite::SetColor(meters[1]->diffuse.v, 1.0f, 1.0f, 1.0f, 1.0f);
         meters[1]->alphaOp = 2;
         meters[1]->materialSources = 0xf;
         meters[1]->flags = 2;
@@ -1504,7 +1503,7 @@ void Car::AttachStage(Stage* stage, int)
     exhaust.SetTexture(stage->particleSprites[1]);
     dust.SetColor((const Vec3*)stage->scene.particleColor.v);
     if (windowsMaterial) {
-        memcpy(windowsMaterial->factorColor, this->stage->scene.interiorWindowColor.v, sizeof(windowsMaterial->factorColor));
+        memcpy(windowsMaterial->factorColor.v, this->stage->scene.interiorWindowColor.v, sizeof(windowsMaterial->factorColor.v));
     }
     if (windowRain) {
         windowRain->sprite.texture = stage->particleSprites[1]->texture;

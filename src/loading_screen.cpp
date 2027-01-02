@@ -1,6 +1,4 @@
 // LoadingScreen: a full-screen picture, split into a grid of textures.
-#define LOADING_SCREEN_FULL_LAYOUT
-#define SPRITE_EH_LAYOUT
 #include <math.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -15,7 +13,7 @@
 // History: analysis/history/model_triangle_cache.md
 LoadingScreen::LoadingScreen(RenderDevice* screen, const char* image, int alphaTextures, int shrinkToDevice)
 {
-    Sprite::SetColor(tint, 1.0f, 1.0f, 1.0f, 1.0f);
+    Sprite::SetColor(tint.v, 1.0f, 1.0f, 1.0f, 1.0f);
     device = screen;
     float w = (float)screen->m_width;
     float h = (float)screen->m_height;
@@ -105,9 +103,9 @@ void LoadingScreen::Load(const char* imageName)
             tiles[index].texture = textures->MakeTextureFromImage(texture, tile, textureFlags, 0);
             tiles[index].flags = 14;
             tiles[index].materialSources = 13;
-            Sprite::SetColor(tiles[index].emissive, 1.0f, 1.0f, 1.0f, 1.0f);
-            Sprite::SetColor(tiles[index].diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
-            Sprite::SetColor(tiles[index].ambient, 0.0f, 0.0f, 0.0f, 0.0f);
+            Sprite::SetColor(tiles[index].emissive.v, 1.0f, 1.0f, 1.0f, 1.0f);
+            Sprite::SetColor(tiles[index].diffuse.v, 1.0f, 1.0f, 1.0f, 1.0f);
+            Sprite::SetColor(tiles[index].ambient.v, 0.0f, 0.0f, 0.0f, 0.0f);
             tiles[index].alphaOp = 4;
             tileUvEnd[index].x = (float)(columnWidth - 1) / (float)(tile->width - 1);
             tileUvEnd[index].y = (float)(rowHeight - 1) / (float)(tile->height - 1);

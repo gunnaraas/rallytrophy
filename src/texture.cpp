@@ -1,6 +1,4 @@
 // Texture: a picture loaded from a file and uploaded to the device.
-#define LOADING_SCREEN_FULL_LAYOUT
-#define SPRITE_EH_LAYOUT
 #include <math.h>
 #include <stdarg.h>
 #include <stdio.h>

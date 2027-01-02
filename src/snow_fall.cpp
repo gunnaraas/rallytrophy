@@ -52,12 +52,12 @@ SnowFall::SnowFall(TextureCacheState* loader, int count_)
     material->flags = 2;
     material->srcBlend = 5;
     material->destBlend = 6;
-    Sprite::SetColor(material->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
-    Sprite::SetColor(material->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
-    Sprite::SetColor(material->ambient, 0.0f, 0.0f, 0.0f, 0.0f);
+    Sprite::SetColor(material->emissive.v, 1.0f, 1.0f, 1.0f, 1.0f);
+    Sprite::SetColor(material->diffuse.v, 1.0f, 1.0f, 1.0f, 1.0f);
+    Sprite::SetColor(material->ambient.v, 0.0f, 0.0f, 0.0f, 0.0f);
     material->colorOp = 2;
     material->alphaOp = 2;
-    material->textureFactor = 0;
+    material->textureFactor.value = 0;
     MeshChunk* m = new MeshChunk;
     m->material = material;
     mesh = m;

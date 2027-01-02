@@ -1,11 +1,9 @@
-// LoadingScreen, a full-screen picture drawn as a grid of textured tiles (code 0x4a8ae0-0x4a9520). Define
-// LOADING_SCREEN_FULL_LAYOUT before including rallytrophy.h to get this layout.
+// LoadingScreen, a full-screen picture drawn as a grid of textured tiles (code 0x4a8ae0-0x4a9520).
 #ifndef LOADING_SCREEN_H
 #define LOADING_SCREEN_H
 
-#include "rallytrophy.h"
-#include "race.h"
-#include "bitmap_ops.h"
+#include "vec2.h"
+#include "sprite.h"
 
 // Argument of RenderDevice::DrawSpriteQuad (0x28 bytes): a textured rectangle. Its destructor is at 0x4a94c0.
 class SpriteQuad {

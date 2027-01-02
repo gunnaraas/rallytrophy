@@ -344,19 +344,7 @@ class BinkVideo;
 // The game itself (0x139894 bytes, include/game.h). Game() is at 0x4303e0 and ~Game() at 0x430760. Run() runs the
 // menus and races. RunNetworkGame() runs instead when NetSession::IsNetworkStart (0x4853d0) returns true.
 
-// A full-screen image such as the loading screen (0x48 bytes). include/loading_screen.h has the typed layout.
-#ifndef LOADING_SCREEN_FULL_LAYOUT
-class LoadingScreen {
-public:
-    LoadingScreen(RenderDevice* device, const char* image, int alphaTextures, int shrinkToDevice); // 0x4a8ae0
-    ~LoadingScreen();                                    // 0x4a8bb0
-    void SetBlend(int source, int dest);                 // 0x4a9280
-    void Draw(RenderDevice* device, int unk);            // 0x4a92c0
-
-private:
-    char m_data[0x48];
-};
-#endif
+class LoadingScreen;                 // a full-screen image (include/loading_screen.h)
 
 extern char g_quitRequested; // 0x57b9f4: set when the game is to quit
 

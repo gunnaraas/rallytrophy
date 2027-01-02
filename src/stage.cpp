@@ -337,9 +337,9 @@ Stage::Stage(int a, int b, int c, int d)
                     MeshNode* mesh = ((ModelObject*)p)->meshes.At(0);
                     for (unsigned int k = 0; k < mesh->chunks.size(); k++) {
                         Sprite* e = mesh->chunks[k]->material;
-                        e->diffuse[0] = 0.25f;
-                        e->diffuse[1] = 0.25f;
-                        e->diffuse[2] = 0.25f;
+                        e->diffuse.v[0] = 0.25f;
+                        e->diffuse.v[1] = 0.25f;
+                        e->diffuse.v[2] = 0.25f;
                     }
                 }
             }
@@ -952,14 +952,14 @@ void Stage::LoadEffect(MeshChunk* mesh)
             { const Vec2& v = cfg.GetVector2("Fx2UVSpeed"); g_waterfallSpeed2.x = v.x; g_waterfallSpeed2.y = v.y; }
         }
         m->materialSources = 0xf;
-        Sprite::SetColor(m->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
-        Sprite::SetColor(m->ambient, 0.0f, 0.0f, 0.0f, 0.0f);
+        Sprite::SetColor(m->emissive.v, 1.0f, 1.0f, 1.0f, 1.0f);
+        Sprite::SetColor(m->ambient.v, 0.0f, 0.0f, 0.0f, 0.0f);
         m->flags = 2;
         m->srcBlend = 5;
         m->destBlend = 6;
         m->alphaOp = 4;
         m->zBias = 0;
-        Sprite::SetColor(m->diffuse, 0.0f, 0.0f, 0.0f, 0.5f);
+        Sprite::SetColor(m->diffuse.v, 0.0f, 0.0f, 0.0f, 0.5f);
         m->effect = 0xf;
         m->texture = st.waterfallTex[0];
         m->texture2 = st.waterfallTex[1];
@@ -985,14 +985,14 @@ void Stage::LoadEffect(MeshChunk* mesh)
                 { const Vec2& v = cfg.GetVector2("Fx1UVSpeed"); g_river1Speed.x = v.x; g_river1Speed.y = v.y; }
             }
             m->materialSources = 0xf;
-            Sprite::SetColor(m->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
-            Sprite::SetColor(m->ambient, 0.0f, 0.0f, 0.0f, 0.0f);
+            Sprite::SetColor(m->emissive.v, 1.0f, 1.0f, 1.0f, 1.0f);
+            Sprite::SetColor(m->ambient.v, 0.0f, 0.0f, 0.0f, 0.0f);
             m->flags = 2;
             m->srcBlend = 5;
             m->destBlend = 6;
             m->alphaOp = 4;
             m->zBias = 0;
-            Sprite::SetColor(m->diffuse, 0.0f, 0.0f, 0.0f, 0.5f);
+            Sprite::SetColor(m->diffuse.v, 0.0f, 0.0f, 0.0f, 0.5f);
             m->effect = 0xf;
             m->texture = st.river1Tex[0];
             m->texture2 = st.river1Tex[1];
@@ -1011,14 +1011,14 @@ void Stage::LoadEffect(MeshChunk* mesh)
                 { const Vec2& v = cfg.GetVector2("Fx1UVSpeed"); g_river2Speed.x = v.x; g_river2Speed.y = v.y; }
             }
             m->materialSources = 0xf;
-            Sprite::SetColor(m->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
-            Sprite::SetColor(m->ambient, 0.0f, 0.0f, 0.0f, 0.0f);
+            Sprite::SetColor(m->emissive.v, 1.0f, 1.0f, 1.0f, 1.0f);
+            Sprite::SetColor(m->ambient.v, 0.0f, 0.0f, 0.0f, 0.0f);
             m->flags = 2;
             m->srcBlend = 5;
             m->destBlend = 6;
             m->alphaOp = 4;
             m->zBias = 0;
-            Sprite::SetColor(m->diffuse, 0.0f, 0.0f, 0.0f, 0.5f);
+            Sprite::SetColor(m->diffuse.v, 0.0f, 0.0f, 0.0f, 0.5f);
             m->effect = 0xf;
             m->texture = st.river2Tex[0];
             m->texture2 = st.river2Tex[1];
@@ -1047,14 +1047,14 @@ void Stage::LoadEffect(MeshChunk* mesh)
                 g_waterAnimationRate = cfg.GetFloat("FxAnimSpeed");
             }
             m->materialSources = 0xf;
-            Sprite::SetColor(m->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
-            Sprite::SetColor(m->ambient, 0.0f, 0.0f, 0.0f, 0.0f);
+            Sprite::SetColor(m->emissive.v, 1.0f, 1.0f, 1.0f, 1.0f);
+            Sprite::SetColor(m->ambient.v, 0.0f, 0.0f, 0.0f, 0.0f);
             m->flags = 2;
             m->srcBlend = 5;
             m->destBlend = 6;
             m->alphaOp = 4;
             m->zBias = 0;
-            Sprite::SetColor(m->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
+            Sprite::SetColor(m->diffuse.v, 1.0f, 1.0f, 1.0f, 1.0f);
             m->effect = 0x18;
             m->texture2 = st.lakeTex;
             mesh->animator = new WaterAnimator(mesh, this, g_waterAnimationRate,
@@ -1105,7 +1105,7 @@ void Stage::CellCoords(float* pos, int* x, int* z)
 
 // Stores a sprite color, alpha first. All other colors go through Sprite::SetColor (r, g, b, a).
 // fakematch: 2026-12-23: a helper with one use, for the skid color; it stores alpha first, as the original does there.
-static __forceinline void SetTint(float* c, float r, float g, float b, float a) { c[3] = a; c[0] = r; c[1] = g; c[2] = b; }
+static inline void SetTint(float* c, float r, float g, float b, float a) { c[3] = a; c[0] = r; c[1] = g; c[2] = b; }
 
 // FUNCTION: RALLYTROPHY 0x414550
 // SYMBOL: ?replace@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV12@PAD0PBD1@Z
@@ -1259,11 +1259,10 @@ enum StageSurface {
 // FUNCTION: RALLYTROPHY 0x411600
 // History: analysis/history/unk_411170.md
 // fakematch: 2027-01-01: `* 1.0f / 255.0f` in the two Set4 calls supplies inline nodes; with `* (1.0f / 255.0f)` the
-// function is 8540 bytes instead of 8628. `buf` is declared here; where it is used, 6 bytes differ.
+// function is 8540 bytes instead of 8628.
 void Stage::LoadConfig(const char* path)
 {
     Vec3 fog;
-    char buf[8];
     Config cfg;
     cfg.Define(g_stageIniKeys, STAGE_INI_KEY_COUNT);
     cfg.Load(path, true, false, 0);
@@ -1554,6 +1553,7 @@ void Stage::LoadConfig(const char* path)
     surfaceSounds[SURFACE_T8] = cfg.GetString("T8Sound");
     surfaceSounds[SURFACE_T9] = cfg.GetString("T9Sound");
     cfg.Close();
+    char buf[8];
     itoa(stageNumber, buf, 10);
     std::string timesPath(name);
     timesPath += "data/stagetimes";
@@ -1686,10 +1686,10 @@ void Stage::InitEnvironment(const std::string& dir)
     skidSprites[0].flags = 2;
     skidSprites[0].srcBlend = 5;
     skidSprites[0].destBlend = 6;
-    SetTint(skidSprites[0].emissive, scene.skidMarkColor.x, scene.skidMarkColor.y, scene.skidMarkColor.z, 0);
-    Sprite::SetColor(skidSprites[0].ambient, 0, 0, 0, 0);
-    Sprite::SetColor(skidSprites[0].specular, 0, 0, 0, 0);
-    Sprite::SetColor(skidSprites[0].diffuse, 0, 0, 0, 1.0f);
+    SetTint(skidSprites[0].emissive.v, scene.skidMarkColor.x, scene.skidMarkColor.y, scene.skidMarkColor.z, 0);
+    Sprite::SetColor(skidSprites[0].ambient.v, 0, 0, 0, 0);
+    Sprite::SetColor(skidSprites[0].specular.v, 0, 0, 0, 0);
+    Sprite::SetColor(skidSprites[0].diffuse.v, 0, 0, 0, 1.0f);
     skidSprites[0].zBias = 0xf;
 
     std::string env;
@@ -1710,8 +1710,8 @@ void Stage::InitEnvironment(const std::string& dir)
     particleSprites[0]->flags = 2;
     particleSprites[0]->srcBlend = 5;
     particleSprites[0]->destBlend = 2;
-    Sprite::SetColor(particleSprites[0]->emissive, rc.v[0], rc.v[1], rc.v[2], 0);
-    Sprite::SetColor(particleSprites[0]->ambient, 0, 0, 0, 0);
+    Sprite::SetColor(particleSprites[0]->emissive.v, rc.v[0], rc.v[1], rc.v[2], 0);
+    Sprite::SetColor(particleSprites[0]->ambient.v, 0, 0, 0, 0);
     particleSprites[0]->alphaOp = 4;
     particleSprites[1] = new Sprite;
     particleSprites[1]->texture = particleSprites[0]->texture;
@@ -1719,23 +1719,23 @@ void Stage::InitEnvironment(const std::string& dir)
     particleSprites[1]->flags = 2;
     particleSprites[1]->srcBlend = 5;
     particleSprites[1]->destBlend = 6;
-    Sprite::SetColor(particleSprites[1]->emissive, rc.v[0], rc.v[1], rc.v[2], 0);
-    Sprite::SetColor(particleSprites[1]->ambient, 0, 0, 0, 0);
+    Sprite::SetColor(particleSprites[1]->emissive.v, rc.v[0], rc.v[1], rc.v[2], 0);
+    Sprite::SetColor(particleSprites[1]->ambient.v, 0, 0, 0, 0);
     particleSprites[1]->alphaOp = 4;
-    Sprite::SetColor(cityGlowSprite.emissive, 0, 0, 0, 0);
+    Sprite::SetColor(cityGlowSprite.emissive.v, 0, 0, 0, 0);
     cityGlowSprite.srcBlend = 2;
     cityGlowSprite.destBlend = 2;
     cityGlowSprite.materialSources = 0xb;
     cityGlowSprite.surfaceId = -1;
-    Sprite::SetColor(cityGlowSprite.ambient, 0, 0, 0, 0);
+    Sprite::SetColor(cityGlowSprite.ambient.v, 0, 0, 0, 0);
     cityGlowSprite.flags = 2;
     cityGlowSprite.fogColorMode = 1;
-    Sprite::SetColor(cityFlareSprite.emissive, 0, 0, 0, 0);
+    Sprite::SetColor(cityFlareSprite.emissive.v, 0, 0, 0, 0);
     cityFlareSprite.srcBlend = 2;
     cityFlareSprite.destBlend = 2;
     cityFlareSprite.materialSources = 0xb;
     cityFlareSprite.surfaceId = -1;
-    Sprite::SetColor(cityFlareSprite.ambient, 0, 0, 0, 0);
+    Sprite::SetColor(cityFlareSprite.ambient.v, 0, 0, 0, 0);
     cityFlareSprite.flags = 2;
     cityFlareSprite.fogColorMode = 1;
 }

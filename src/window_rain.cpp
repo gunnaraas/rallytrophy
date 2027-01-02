@@ -62,13 +62,13 @@ WindowRain::WindowRain(int count)
         SetDropVertex(vx, u0, v1);
         vx++;
     }
-    Sprite::SetColor(sprite.emissive, 1.0f, 1.0f, 1.0f, 1.0f);
+    Sprite::SetColor(sprite.emissive.v, 1.0f, 1.0f, 1.0f, 1.0f);
     wiperCount = 0;
     sprite.materialSources = 0xd;
     sprite.flags = 2;
     sprite.srcBlend = 5;
     sprite.destBlend = 6;
-    Sprite::SetColor(sprite.ambient, 0.0f, 0.0f, 0.0f, 0.0f);
+    Sprite::SetColor(sprite.ambient.v, 0.0f, 0.0f, 0.0f, 0.0f);
     sprite.alphaOp = 4;
     lightMask = 0;
 }

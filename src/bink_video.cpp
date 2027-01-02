@@ -94,7 +94,7 @@ BinkVideo::BinkVideo(const char* name, RenderDevice* device, int flags)
         Sprite* s = slots[i];
         s->flags = 0xe;
         s->materialSources = 0xf;
-        Sprite::SetColor(s->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
+        Sprite::SetColor(s->emissive.v, 1.0f, 1.0f, 1.0f, 1.0f);
     }
     EmptyStub();
 }

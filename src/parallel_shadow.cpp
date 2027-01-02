@@ -319,15 +319,15 @@ void ParallelShadow::Create(RenderDevice* device, int size)
     if (g_renderOptions.renderToTexture) {
         shadowMaterial.srcBlend = 1;
         shadowMaterial.alphaOp = 1;
-        Sprite::SetColor(shadowMaterial.diffuse, 0, 0, 0, 1.0f);
-        Sprite::SetColor(shadowMaterial.emissive, 0, 0, 0, 0);
-        Sprite::SetColor(shadowMaterial.ambient, 0, 0, 0, 0);
+        Sprite::SetColor(shadowMaterial.diffuse.v, 0, 0, 0, 1.0f);
+        Sprite::SetColor(shadowMaterial.emissive.v, 0, 0, 0, 0);
+        Sprite::SetColor(shadowMaterial.ambient.v, 0, 0, 0, 0);
         shadowMaterial.destBlend = 3;
         shadowMaterial.colorOp = 7;
         shadowMaterial.flags = 0xe;
         shadowMaterial.zBias = 8;
         shadowMaterial.materialSources = 0xb;
-        Sprite::SetColor(shadowMaterial.specular, 0, 0, 0, 0);
+        Sprite::SetColor(shadowMaterial.specular.v, 0, 0, 0, 0);
         shadowMaterial.fogColorMode = 2;
         shadowMaterial.effect = 0;
         if (textures->MakeRenderTarget(tex, w, h, 0)) {
@@ -336,15 +336,15 @@ void ParallelShadow::Create(RenderDevice* device, int size)
     } else {
         shadowMaterial.srcBlend = 1;
         shadowMaterial.alphaOp = 1;
-        Sprite::SetColor(shadowMaterial.diffuse, 0, 0, 0, 1.0f);
-        Sprite::SetColor(shadowMaterial.emissive, 0, 0, 0, 0);
-        Sprite::SetColor(shadowMaterial.ambient, 0, 0, 0, 0);
+        Sprite::SetColor(shadowMaterial.diffuse.v, 0, 0, 0, 1.0f);
+        Sprite::SetColor(shadowMaterial.emissive.v, 0, 0, 0, 0);
+        Sprite::SetColor(shadowMaterial.ambient.v, 0, 0, 0, 0);
         shadowMaterial.destBlend = 3;
         shadowMaterial.colorOp = 7;
         shadowMaterial.flags = 0xe;
         shadowMaterial.zBias = 8;
         shadowMaterial.materialSources = 0xb;
-        Sprite::SetColor(shadowMaterial.specular, 0, 0, 0, 0);
+        Sprite::SetColor(shadowMaterial.specular.v, 0, 0, 0, 0);
         shadowMaterial.fogColorMode = 2;
         shadowMaterial.effect = 0;
         int fmt = textures->PickFormat(2, 2);
@@ -544,23 +544,23 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         SetAffineColumn(g_shadowView);
         g_shadowView.position = g_shadowCentre;
         SetInverse(g_shadowViewInverse, g_shadowView);
-        *(Quad4*)casterMaterial.emissive = *(Quad4*)&g_shadowLight;
-        casterMaterial.emissive[0] *= 0.9f;
-        casterMaterial.diffuse[0] = 0.0f;
-        casterMaterial.diffuse[1] = 0.0f;
-        casterMaterial.diffuse[2] = 0.0f;
-        casterMaterial.diffuse[3] = 0.0f;
-        casterMaterial.emissive[1] *= 0.9f;
+        *(Quad4*)casterMaterial.emissive.v = *(Quad4*)&g_shadowLight;
+        casterMaterial.emissive.v[0] *= 0.9f;
+        casterMaterial.diffuse.v[0] = 0.0f;
+        casterMaterial.diffuse.v[1] = 0.0f;
+        casterMaterial.diffuse.v[2] = 0.0f;
+        casterMaterial.diffuse.v[3] = 0.0f;
+        casterMaterial.emissive.v[1] *= 0.9f;
         casterMaterial.materialSources = 0xf;
         casterMaterial.flags = 2;
-        casterMaterial.ambient[0] = 0.0f;
-        casterMaterial.ambient[1] = 0.0f;
-        casterMaterial.ambient[2] = 0.0f;
-        casterMaterial.ambient[3] = 0.0f;
+        casterMaterial.ambient.v[0] = 0.0f;
+        casterMaterial.ambient.v[1] = 0.0f;
+        casterMaterial.ambient.v[2] = 0.0f;
+        casterMaterial.ambient.v[3] = 0.0f;
         casterMaterial.colorOp = 3;
-        casterMaterial.emissive[2] *= 0.9f;
+        casterMaterial.emissive.v[2] *= 0.9f;
         casterMaterial.alphaOp = 1;
-        casterMaterial.emissive[3] *= 0.9f;
+        casterMaterial.emissive.v[3] *= 0.9f;
         if (g_renderOptions.renderToTexture)
             RenderToTexture(lead);
         else
@@ -581,9 +581,9 @@ void ParallelShadow::RasteriseSoftware(ModelObject* lead)
         return;
     }
     memset(s->data, 0xff, s->pitch * s->height);
-    unsigned r = FloatToInt(casterMaterial.emissive[0] * 255.0f);
-    unsigned g = FloatToInt(casterMaterial.emissive[1] * 255.0f);
-    unsigned b = FloatToInt(casterMaterial.emissive[2] * 255.0f);
+    unsigned r = FloatToInt(casterMaterial.emissive.v[0] * 255.0f);
+    unsigned g = FloatToInt(casterMaterial.emissive.v[1] * 255.0f);
+    unsigned b = FloatToInt(casterMaterial.emissive.v[2] * 255.0f);
     if (is32bit) {
         g_fillColor32 = ((r << 8) | g) << 8 | b;
     } else {

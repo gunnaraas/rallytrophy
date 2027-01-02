@@ -242,10 +242,10 @@ Sprite* ModelFile::ReadMaterial(File* file)
     result->srcBlend = c;
     result->destBlend = d;
     result->unk0c = e;
-    Sprite::SetColor(result->ambient, c0.x, c0.y, c0.z, 0);
-    Sprite::SetColor(result->diffuse, c1.x, c1.y, c1.z, h);
-    Sprite::SetColor(result->emissive, c2.x, c2.y, c2.z, 0);
-    Sprite::SetColor(result->specular, c3.x, c3.y, c3.z, 0);
+    Sprite::SetColor(result->ambient.v, c0.x, c0.y, c0.z, 0);
+    Sprite::SetColor(result->diffuse.v, c1.x, c1.y, c1.z, h);
+    Sprite::SetColor(result->emissive.v, c2.x, c2.y, c2.z, 0);
+    Sprite::SetColor(result->specular.v, c3.x, c3.y, c3.z, 0);
     result->power = power * 100.0f;
     if (d != 1) {
         result->alphaOp = 2;

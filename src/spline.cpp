@@ -1,7 +1,5 @@
 // Vec3Slot::Spline.
 // History: analysis/history/model_triangle_cache.md
-#define LOADING_SCREEN_FULL_LAYOUT
-#define SPRITE_EH_LAYOUT
 #include <math.h>
 #include <stdarg.h>
 #include <stdio.h>

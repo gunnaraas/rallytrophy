@@ -1,7 +1,5 @@
 // Sprite: constructors, destructor, default values and assignment.
 // History: analysis/history/model_triangle_cache.md
-#define LOADING_SCREEN_FULL_LAYOUT
-#define SPRITE_EH_LAYOUT
 #include <math.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -47,15 +45,15 @@ void Sprite::InitDefaults()
     colorArg2 = 1;
     alphaArg1 = 3;
     alphaArg2 = 1;
-    SetColor(diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
-    SetColor(specular, 0.0f, 0.0f, 0.0f, 0.0f);
-    SetColor(ambient, 1.0f, 1.0f, 1.0f, 1.0f);
-    SetColor(emissive, 0.0f, 0.0f, 0.0f, 0.0f);
+    SetColor(diffuse.v, 1.0f, 1.0f, 1.0f, 1.0f);
+    SetColor(specular.v, 0.0f, 0.0f, 0.0f, 0.0f);
+    SetColor(ambient.v, 1.0f, 1.0f, 1.0f, 1.0f);
+    SetColor(emissive.v, 0.0f, 0.0f, 0.0f, 0.0f);
     effect = 0;
     fogColorMode = 0;
     power = 0;
-    textureFactor.v = -1;
-    SetColor(factorColor, 0.0f, 0.0f, 0.0f, 0.0f);
+    textureFactor.value = 0xffffffff;
+    SetColor(factorColor.v, 0.0f, 0.0f, 0.0f, 0.0f);
     materialSources = 11;
     flags = 0;
     unkb4 = 0;

@@ -122,9 +122,9 @@ void HighScoreMenu::Setup(Game* game)
     UploadTexture(box->texture);
     box->flags = 2;
     box->materialSources = 0xf;
-    Sprite::SetColor(box->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
+    Sprite::SetColor(box->emissive.v, 1.0f, 1.0f, 1.0f, 1.0f);
     box->srcBlend = 5;
-    Sprite::SetColor(box->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
+    Sprite::SetColor(box->diffuse.v, 1.0f, 1.0f, 1.0f, 1.0f);
     box->destBlend = 6;
     box->alphaOp = 2;
     flags = GetFlagSprite(m_game);

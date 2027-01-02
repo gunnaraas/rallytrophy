@@ -1,7 +1,5 @@
 // ModelObject, the scene node with a list of meshes. Data structures: analysis/mesh-triangle-cache.md and
 // analysis/model-name-state.md; layout: include/model_object.h.
-#define LOADING_SCREEN_FULL_LAYOUT
-#define SPRITE_EH_LAYOUT
 #include <math.h>
 #include <stdarg.h>
 #include <stdio.h>

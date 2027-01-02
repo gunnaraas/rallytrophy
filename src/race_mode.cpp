@@ -179,10 +179,10 @@ RaceMode::RaceMode()
     m_replayBarMaterial.alphaOp = 2;
     m_replayBarMaterial.srcBlend = 5;
     m_replayBarMaterial.destBlend = 6;
-    Sprite::SetColor(m_replayBarMaterial.diffuse, 0.0f, 0.0f, 0.0f, 128.0f);
-    Sprite::SetColor(m_replayBarMaterial.emissive, 0.0f, 0.0f, 0.0f, 0.0f);
-    Sprite::SetColor(m_replayBarMaterial.ambient, 0.0f, 0.0f, 0.0f, 0.0f);
-    Sprite::SetColor(m_replayBarMaterial.specular, 0.0f, 0.0f, 0.0f, 0.0f);
+    Sprite::SetColor(m_replayBarMaterial.diffuse.v, 0.0f, 0.0f, 0.0f, 128.0f);
+    Sprite::SetColor(m_replayBarMaterial.emissive.v, 0.0f, 0.0f, 0.0f, 0.0f);
+    Sprite::SetColor(m_replayBarMaterial.ambient.v, 0.0f, 0.0f, 0.0f, 0.0f);
+    Sprite::SetColor(m_replayBarMaterial.specular.v, 0.0f, 0.0f, 0.0f, 0.0f);
     m_replayBarMaterial.materialSources = 15;
 }
 
@@ -263,9 +263,9 @@ void RaceMode::LoadOverlays()
     m_cursor->flags = 2;
     m_cursor->materialSources = 15;
     m_cursor->srcBlend = 5;
-    Sprite::SetColor(m_cursor->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
+    Sprite::SetColor(m_cursor->emissive.v, 1.0f, 1.0f, 1.0f, 1.0f);
     m_cursor->destBlend = 6;
-    Sprite::SetColor(m_cursor->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
+    Sprite::SetColor(m_cursor->diffuse.v, 1.0f, 1.0f, 1.0f, 1.0f);
     m_cursor->alphaOp = 2;
 
     m_bars = new Sprite("OnScreenBars");
@@ -274,9 +274,9 @@ void RaceMode::LoadOverlays()
     m_bars->flags = 6;
     m_bars->materialSources = 15;
     m_bars->srcBlend = 5;
-    Sprite::SetColor(m_bars->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
+    Sprite::SetColor(m_bars->emissive.v, 1.0f, 1.0f, 1.0f, 1.0f);
     m_bars->destBlend = 6;
-    Sprite::SetColor(m_bars->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
+    Sprite::SetColor(m_bars->diffuse.v, 1.0f, 1.0f, 1.0f, 1.0f);
     m_bars->alphaOp = 2;
 
     m_barsLeft = new Sprite("OnScreenBarsLeft");
@@ -285,17 +285,17 @@ void RaceMode::LoadOverlays()
     m_barsLeft->flags = 6;
     m_barsLeft->materialSources = 15;
     m_barsLeft->srcBlend = 5;
-    Sprite::SetColor(m_barsLeft->emissive, 1.0f, 1.0f, 1.0f, 1.0f);
+    Sprite::SetColor(m_barsLeft->emissive.v, 1.0f, 1.0f, 1.0f, 1.0f);
     m_barsLeft->destBlend = 6;
-    Sprite::SetColor(m_barsLeft->diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
+    Sprite::SetColor(m_barsLeft->diffuse.v, 1.0f, 1.0f, 1.0f, 1.0f);
     m_barsLeft->alphaOp = 2;
 
     m_replaySprite.texture = new Texture("data/extras/replaybuttons.tga", 0x41, 1);
     m_replaySprite.texture->Upload(g_renderDevice);
-    Sprite::SetColor(m_replaySprite.emissive, 1.0f, 1.0f, 1.0f, 1.0f);
+    Sprite::SetColor(m_replaySprite.emissive.v, 1.0f, 1.0f, 1.0f, 1.0f);
     m_replaySprite.flags = 2;
     m_replaySprite.materialSources = 15;
-    Sprite::SetColor(m_replaySprite.diffuse, 1.0f, 1.0f, 1.0f, 1.0f);
+    Sprite::SetColor(m_replaySprite.diffuse.v, 1.0f, 1.0f, 1.0f, 1.0f);
     m_replaySprite.srcBlend = 5;
     m_replaySprite.destBlend = 6;
     m_replaySprite.alphaOp = 2;
