@@ -140,3 +140,16 @@ Stage::AddSplit 0x4150b0: `(t[6] - '0') * 10 + (t[7] - '0')` replaces `t[6] * 10
 Stage::LoadSoundFiles 0x416260: with inline members SoundSource::Set3D(bool) and SetLoop(bool) in include/sound.h, a local `SoundSource& source = src[i];` and
 `pos.y += r->height;` the function is exact without the Snd() accessor. Car::InitSounds and Stage::LoadSounds are exact with the two members as well. Not applied
 here because of the header. Game::GetSfx stays necessary: four inlined calls are needed behind the last append.
+
+## Stage::LoadSoundFiles 0x416260, 2027-01-01: GetSfx against a Vec2 range (not applied)
+
+Exact without Game::GetSfx (`SfxRecord* r = &g_game->sfx[idx];`) when SfxRecord::attenuation is a Vec2 and SoundSource has an inline
+`void SetRange(const Vec2& range) { SetRange(range.x, range.y); }`: `source.SetRange(r->attenuation)` is then the fourth inline call behind the last append.
+Car::InitSounds is exact with the overload and without it. Car::UpdateSounds is not exact with it (1355 bytes differ), and a by-value overload breaks all three.
+So only LoadSoundFiles needs the overload, and it would take the place of GetSfx as a member with one need. It also changes the symbol count for
+Stage::LoadConfig (9 bytes, the known tie).
+
+## Stage::AddSplit 0x4150b0, 2027-01-01: the place of `rec`
+
+A search from the form with `rec` in front of `ext` (1,400 forms, 5 exact): all five set `rec` after ext is cleared and before `ext.x`, where it is now.
+So the place is well supported, and `ext.Clear();`, `rec`, then the two edges of the gate is a plain order. The tag stays for the maintainer to decide.

@@ -60,6 +60,10 @@ public:
         z *= k;
         return *this;
     }
+    Vec3& operator/=(float k)
+    {
+        return *this *= 1.0f / k;
+    }
     __forceinline void Set(float x_, float y_, float z_) { x = x_; y = y_; z = z_; }
     void Normalize()
     {

@@ -621,6 +621,4 @@ public:
     static int s_refCount;            // 0x57bc80
 };
 
-HRESULT SetRegistryString(HKEY key, const char* name, const char* value); // writes a string to the registry
-
 #endif

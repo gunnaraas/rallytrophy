@@ -194,12 +194,10 @@ void SkidMarks::AddSegment(Vec3* pos, Vec3* axis, Vec3* fallback, float alpha, i
     Vec3 side;
     delta = s->end;
     delta -= s->start;
-    // fakematch: 2026-12-29: the squared length in steps, y first; with delta.Length() the function is 969 bytes, not
-    // 972.
-    float q = delta.y * delta.y;
-    q = delta.x * delta.x + q;
-    q = delta.z * delta.z + q;
-    float len = (float)sqrt(q);
+    // fakematch: 2026-12-29: the squared length in two steps; with delta.Length() the function is 969 bytes, not 972.
+    // That is a question of symbol numbers: Length() is exact when both starts above are copied as whole vectors.
+    float q = delta.x * delta.x + delta.y * delta.y;
+    float len = (float)sqrt(q + delta.z * delta.z);
     lastLength = len;
     if (len < 0.001f) {
         side = *fallback;
@@ -210,9 +208,7 @@ void SkidMarks::AddSegment(Vec3* pos, Vec3* axis, Vec3* fallback, float alpha, i
         delta.x *= (float)inv;
         delta.y *= inv;
         delta.z *= inv;
-        // fakematch: 2026-12-25: the pointer is read once; &delta as the argument gives 4 differing bytes.
-        Vec3* pd = &delta;
-        CrossInto(*axis, *pd, side);
+        X87Cross(&side.x, &axis->x, &delta.x);
     }
     side *= width;
     s->v[0].position = s->start + side;

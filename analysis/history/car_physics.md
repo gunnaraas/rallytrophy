@@ -502,3 +502,7 @@ with `suspensionTop.y` for Y() 16 bytes differ (352 forms).
 
 Car::PhysicsStep 0x45bc20: CarBody::AddForceAt written per component serves PhysicsStep only; the other users (ApplySuspensionForces, UpdateForces, Respond)
 then differ in 9, 13 and 1743 bytes. All other mixes of the two forms leave PhysicsStep 46 or more bytes short or its callers different, or both. So the original had two texts.
+
+## 2027-01-01
+
+0x45bc20: `frameAcceleration /= dtSec;` for `frameAcceleration *= 1.0f / dtSec;`; both are exact.

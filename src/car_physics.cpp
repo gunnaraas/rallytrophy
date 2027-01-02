@@ -215,7 +215,7 @@ void Car::EndFrame()
     float dtSec = dtMs * kMsToSeconds;
     frameAcceleration = body->vel;
     frameAcceleration -= frameStartVelocity;
-    frameAcceleration *= 1.0f / dtSec;
+    frameAcceleration /= dtSec;
     for (int i = 0; i < 4; i++)
         wheel[i].UpdateSpinMatrix(dtSec);
     if (!effectsSuspended) {

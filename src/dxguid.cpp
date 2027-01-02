@@ -2,7 +2,7 @@
 // dinput8.h. Probably from the SDK's dxguid.lib rather than a unit of the game (a guess).
 // History: analysis/history/dxguid.md
 #include "controller_input.h"
-#include "net_session.h"
+#include "dplay8.h"
 #include "dinput8.h"
 extern const GUID IID_IDirectInput8A;
 

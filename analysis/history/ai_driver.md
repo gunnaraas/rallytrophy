@@ -876,3 +876,7 @@ UpdatePathTarget 0x49c130 and UpdatePredictedTarget 0x49e3d0: the three places o
 bytes), and the two longer sums. The parentheses in the half width stay (14 and 4 bytes); blends as a function of two values or of the segment are 27 or more
 bytes off (109 and 189 forms). The perpendiculars of 0x49c130 as Set, constructor, Clear or a shared helper: 393 or more bytes. 0x49d970: 96 loop forms and
 0x49e3d0: 144 forms of the scopes, 5,080 searched; none exact.
+
+## 2027-01-01, half widths
+
+UpdatePathTarget 0x49c130: 680 forms of the half width, the perpendiculars and the lengths; 14 bytes without the parentheses. Accessors for halfWidth: the same 14.

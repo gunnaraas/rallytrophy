@@ -151,3 +151,15 @@ the depth sum below to (z + y) + x (13 bytes).
 With both starts of a mark as whole copies (`s->start = p->end`, `s->start = *pos`) everything behind them is exact in plain words: `float len = delta.Length();`,
 `delta *= 1.0f / len;`, X87Cross(&side.x, &axis->x, &delta.x). Only the order of the stores in the two starts is then wrong (link 9 bytes, new 6 at best, of 52,000
 orders and helper functions). With the integer copies of the two starts the same lines make the function 3 bytes shorter, so the five tags hang together.
+
+## 2027-01-01: AddSegment 0x4746b0, the pointer `pd` gone
+
+The cross product through X87Cross(&side.x, &axis->x, &delta.x), the shared function of x87_cross.h, needs no pointer local; the squared length is two
+statements instead of three. Before: `Vec3* pd = &delta; CrossInto(*axis, *pd, side);` and
+`float q = delta.y * delta.y; q = delta.x * delta.x + q; q = delta.z * delta.z + q;`.
+
+What is left hangs on two things. A store through a reference or pointer parameter of an inline function is ordered against every other store of the region, a
+store to a member written in the function itself is not. With the alpha stores through such a function and whole-vector copies only the store of start.y (link), or of
+start.y and start.z (new), sits at another place (22 bytes in both arms together). And the integer copies of the two starts are four named values more than the
+whole-vector copies: that turns the order of the three squares in delta.Length(). About 42,000 forms, none exact with Length() and the integer copies.
+`double inv` stays: without the cast 4 bytes, with `delta *= 1.0f / len` the function is 4 bytes shorter.

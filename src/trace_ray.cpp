@@ -14,8 +14,6 @@
 struct SegmentInfo {
     SegmentInfo() {}
     ~SegmentInfo() {}
-    // fakematch: 2026-12-25: used in Update only; `1.0f / len` gives `fld 1.0f; fdiv len` there.
-    float Length() const { return len; }
     Vec3 diff;                         // 0x00
     Vec3 start;                        // 0x0c
     Vec3 end;                          // 0x18
@@ -34,7 +32,7 @@ void SegmentInfo::Update()
     diff -= start;
     len = diff.Length();
     dir = diff;
-    dir *= 1.0f / Length();
+    dir /= len;
     dist = DotZYX(start, dir);
 }
 

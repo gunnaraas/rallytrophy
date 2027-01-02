@@ -272,7 +272,7 @@ void Stage::AddSplit(PlaceObj* o)
     rec->dir = rec->end;
     rec->dir -= rec->start;
     rec->length = rec->dir.Length();
-    rec->dir *= 1.0f / rec->length;
+    rec->dir /= rec->length;
     DEBUG_LOG("loc: %f %f %f", rec->pos.x, rec->pos.y, rec->pos.z);
     DEBUG_LOG("axis: %f %f %f", rec->dir.x, rec->dir.y, rec->dir.z);
     Vec3 up(0.0f, 1.0f, 0.0f);

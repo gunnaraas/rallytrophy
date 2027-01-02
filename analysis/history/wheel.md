@@ -211,3 +211,6 @@ component 25 bytes differ, with `tireForce.Set(...)` before it 16; then only the
 
 UpdateForces 0x46c790: the squared length through the accessors is exact in Car::UpdateSplits 0x4689b0 as well when both call one inline function, where
 SquaredLength() and Dot() of Vec3 differ by 364 bytes. Combine(): 11 more forms, 8 bytes at best (the components read through X(), Y() and Z()).
+
+UpdateForces 0x46c790: `lon /= sqrtf(lonLen2)` beside `lat *= 1.0f / sqrtf(latLen2)` is exact too; with `/=` at both 4 bytes differ. Combine() in plain form: about 4,200
+more forms, 12 bytes at best; the force loads before the component.

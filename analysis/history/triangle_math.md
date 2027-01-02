@@ -172,3 +172,5 @@ sphere goes through SmallestRoot.
 ## 2027-01-01 (tools/search.py, nothing replaced)
 
 0x4b3470: 6,800 generated forms and 256 with written-out dot products and lengths, none exact (2 bytes at best).
+
+0x4b3470 with Vec3::operator/=: 750 forms, 2 bytes at best; 0 to 1048 unused symbols in front do not change that.

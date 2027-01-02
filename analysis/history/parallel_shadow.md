@@ -435,3 +435,14 @@ first side the nearest keep 2 differing bytes.
 0x471ab0: 16,000 texts without `origin`. With Vec3::Dot for the three planes (`g_shadowPlanes[k].normal.Dot(v0->position) - g_shadowPlanes[k].d > 0.0f`, the
 same for v1 and v2) and SquaredLength() 4 bytes differ at 0x246: the two operands of the x product of the first vertex. The helpers EmitVertex and PlaneDistance in
 other spellings do not change them.
+
+## 2027-01-01: the number of locals tried, nothing replaced
+
+The operand order of a product follows the number of its pointer or reference local, so ordinary locals were added and taken away.
+
+0x470940: without `centre` one more local (`casters[i]`, the object's centre or bounds, the light row, or the number of roots) leaves 2 bytes at 0x155: the x and y
+products of the first plane's distance. Without `right` 16 bytes with a reference to lead->ownBounds; 10 with unlike dot functions for the planes. About 22,800
+forms (locals, and ten spellings of the three plane distances), none exact.
+
+0x471ab0: without `origin` the 4 bytes at 0x245 stay in 10,000 forms (locals for the circle, the centre and the light, plane by reference, pointer or index, and
+21 ways to write the distance to a plane).

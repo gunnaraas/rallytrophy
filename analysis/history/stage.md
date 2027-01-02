@@ -714,3 +714,19 @@ alpha last); a SetTint that takes the Vec3 gives 67 to 804 differing bytes.
 ## Stage::~Stage 0x40ebc0, 2027-01-01
 
 With `ambientTrack->sample` 4 bytes differ; a random search from there: 1,240 forms, none exact.
+
+## Stage::~Stage 0x40ebc0, 2027-01-01: GetSample
+
+SoundSystem::Play, Play3D and Update3D, Car::UpdateSounds and the four ReleaseSample calls of Game are exact with SoundSource::GetSample() and with the member.
+~Stage alone needs the accessor, so the tag stays.
+
+## Stage::Build 0x40fcc0, 2027-01-01: the last loop
+
+Without `total` and `first`, one index: 1714 bytes, and the only difference in kind is the folded load of `paceNotes` in the last loop. No effect there:
+a declared-then-assigned pointer, a reference to the record, a named cell or vector, `while`, `++i`, a reversed condition, `return;` after the loop, no float casts.
+All 15 ways to share or split the index over the four loops, declared at the top or in the loops: (i, i, j, j) is the best with 6 bytes.
+
+## Stage::InitEnvironment 0x4137c0, 2027-01-01: SetTint
+
+`cache`: a search from the 6 byte form (surfaceId first), 1,320 forms, none exact.
+Four plain stores (alpha first or last), a reference or a copy of skidMarkColor: 2936 to 2941 bytes instead of 2914, 995 to 1143 differing. A ColorF: 2943.
