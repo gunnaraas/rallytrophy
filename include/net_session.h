@@ -68,14 +68,6 @@ public:
     DWORD m_rallyInfo[4];                      // 0x490: copied from the rally table entry
 };
 
-extern const GUID IID_IDirectPlay8LobbiedApplication; // 0x4e27d0
-extern const GUID CLSID_DirectPlay8LobbiedApplication; // 0x4e27e0
-extern const GUID CLSID_DP8SP_TCPIP; // 0x4e27f0
-extern const GUID IID_IDirectPlay8Address; // 0x4e2820
-extern const GUID CLSID_DirectPlay8Address; // 0x4e2830
-extern const GUID IID_IDirectPlay8Peer; // 0x4e2800
-extern const GUID CLSID_DirectPlay8Peer; // 0x4e2810
-
 // DPN_BUFFER_DESC.
 struct BufferDesc {
     DWORD size;

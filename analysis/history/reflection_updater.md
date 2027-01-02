@@ -26,3 +26,11 @@ The rows of q are scaled with the same helper as those of clip; that was not exa
 constructors in the vertex loop. With `cam->world.Row(2).x` / `Row(1).x` and the two Vec2 set by component it is. The references `view` and `eye` stay tagged:
 about 33,000 texts without `eye` were compiled (accessors, orders of statements and declarations, nine shapes of the SetInverse helpers). The best differ
 in 2 bytes at 0x77: `fld position.x; fmul up.x` of the first SetInverse has its operands the other way round.
+
+## 2027-01-01: ReflectionUpdater::Update 0x4b9d30, `view` and `eye` gone
+
+Without the two references 10 bytes differ (8 without `eye`, 4 without `view`), all of them operand orders of the products with cam->position in the two
+SetInverse sums. That order follows the numbers VC6 gives to the function's named locals, and each reference is one number. Any two other locals restore it:
+each of six ordinary ones (the mesh of the loop, its count, the squared length, the angle of atan2, pi, the scale 0.3) stands in for one reference, and two of them
+for both. Kept: `mesh`, read twice in the loop, and `scale`, the 0.3 of k and of the three ScaleUV calls. The bytes do not tell which two the original had; they
+were picked because each replaces a repeated expression. In 4,480 forms with SetInverse through Vec3::Dot or the functions of dot_product.h none is exact (71 bytes at best).

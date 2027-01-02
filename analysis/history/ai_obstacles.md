@@ -363,3 +363,8 @@ With a counter of its own in the second loop 4 bytes differ. The replaced lines:
 
 ScanObstacles 0x49ffa0, plain start form: 6,480 generated forms, none exact (score 21, 1147 of 1149 bytes). The tags stay.
 ObstacleSideDeviation 0x4a0420: 4,920 forms, none exact (score 20).
+
+## AvoidObstacles 0x4a0420, 2027-01-01
+
+Both lengths divided with Vec3::operator/= and `dotV2 + dotA2` without the double: 8 bytes at best. With ScaleVec kept and only the double gone 2 bytes, the order of
+that sum. About 11,000 forms, none exact. Left to explain: x and z in the length of vel, y and z in the length of pathDir, and that sum.

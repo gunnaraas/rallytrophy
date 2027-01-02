@@ -55,3 +55,14 @@ the last text: the two Sprite::SetColor, the two TrackSelectMenu accessors and t
 
 fakematch: 2026-12-28 (iteration 369): ours, two uses, both in Frame: written out there, the function has 88 nodes too many for the original's inline choices.
 Beside the bytes: the arcade mode uses this limit too, a slip that fits a shared function.
+
+## HighScoreMenu::Setup 0x42c400, 2027-01-01
+
+- `m_game->GetFlags()` (an accessor in Game) in place of GetFlagSprite is exact; PlayerNameMenu is exact with it and with the member. Not applied: the tag would
+  stay for UploadTexture.
+- Exact without both helpers: `box->GetTexture()->Upload(g_renderDevice)` with a Sprite::GetTexture(), GetFlags(), `if (m_state) return;` and `int i;` at the top
+  (678 nodes; the window is 656 to 678). GetTexture() at the other Upload calls breaks seven functions, so it would be an accessor with one user.
+
+## HighScoreMenu::Frame 0x42c8e0 and the other menus, 2027-01-01
+
+Members for the center of a selected item (ItemCenterX, ItemCenterY in MenuScreen), used by all 17 menu loops: none of the 17 is exact.

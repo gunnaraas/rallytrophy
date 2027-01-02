@@ -486,3 +486,10 @@ text one store of the exception state is one instruction early. 0x41c540: 6800 s
 The loop that runs once is not needed when the quaternion algebra is written with the members `operator*=(const Quat&)`, `operator*=(float)` and
 `operator+=(const Quat&)` of Quat: `dq *= orientation; dq *= dt * 0.5f; orientation += dq;` and `orientation *= 1.0f / (float)sqrt(n);` give the original's bytes.
 As free functions, by reference or by pointer, 471 or more bytes differ. The members are in include/car_body.h.
+
+## 2027-01-01, second pass (nothing replaced)
+
+Respond 0x41ef60: about 12,000 forms with plain products and lengths, 17 bytes at best (the order of two products at 278, and of the sum in `torque += CrossProduct(...)`); with the
+torque part as a member shared with ResolveContacts 2,257 bytes.
+ResolveContacts 0x41fc60: the products of w per component leave 4 bytes, the operand order in `local.Row(1).x * c->n.x`. 64 compiling forms of a shared
+world-to-body function: 4 bytes at best, written out. Unused temporaries (0 to 1008) or symbols (0 to 8 at ten places) do not change it.

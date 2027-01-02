@@ -346,3 +346,18 @@ BuildFrontEnd: Sprite::SetColor instead of SetFrontEndColor gives 3133 bytes ins
 (table in headers.md).
 RunConfirmDialog, last color: `color = TextColors::item` 6 differing bytes, `SetColorObj(TextColors::item)` 1556 bytes, `SetColorObj(Color(...))` 1604,
 `SetColor(...)` 1555 instead of 1605.
+
+## Game::DrawBarStep 0x437cc0, 2027-01-01
+
+With `float h = g_screenScale.y * 32.0f;` declared in front of `color`, `size + x` has 11 differing bytes instead of 42, and only the order of the two operands
+is left (`fld x; fadd size`; the original has `fld size; fadd x`). Orders of the four position stores, `x + size`, `size + positions[0].x`: 11 to 57 bytes.
+The position as one Vec2 parameter by value: 357 bytes instead of 351, and DrawBarSteps 80 instead of 66.
+
+## Game::GetSfx, 2027-01-01
+
+See stage_sounds.md, 0x416260.
+
+## Searches, 2027-01-01 (tools/search.py, none exact)
+
+RunConfirmDialog 0x436250: 17,240 forms, 6 bytes at best. RunArcade 0x433bc0: 4,480, 12 bytes. ShowCountryVideo 0x4526e0: 20,720, 21 bytes.
+DrawBarStep 0x437cc0: 2,840 from the form with `h` in front of `color`, 11 bytes.

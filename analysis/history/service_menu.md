@@ -188,3 +188,7 @@ Tag retired (unbraced statements and `!rallyNo`, to keep the function small enou
 `std::string path = "data/tracks/track";` and `std::string section = "Stage";` in place of the constructor form, the braced statements and
 `rallyNo == 0` are exact: the initialisation with `=` counts fewer inline nodes than `std::string s("...")` and gives the same code. With two of the
 three the function is exact when `!rallyNo` stands in place of `rallyNo == 0`, or when that one statement has no braces.
+
+## ServiceMenu::DrawRepair 0x44a420, 2027-01-01
+
+Search from the plain form: 6,280 forms, none exact, 17 bytes at best.

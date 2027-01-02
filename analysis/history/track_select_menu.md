@@ -161,3 +161,8 @@ TrackSelectMenu::Run 0x443790 (scale)
 
 Through the font's accessors. scaleX/scaleY are adjacent floats: reading them through a pointer pair also gave the
 original's scaleY-then-scaleX load order and slot layout (member reads in either order do not).
+
+## TrackSelectMenu::Run 0x443790, 2027-01-01
+
+StartSlide written out: 1815 differing bytes, the same with all single statements without braces (3775 nodes). Without `one`, or with one
+assignment of it: 1404 to 3570, with StartSlide and without.

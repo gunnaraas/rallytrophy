@@ -205,3 +205,10 @@ as `dv.Dot(t->n)`). Contact with `s.Clear()` and `s *= 1.0f / s.Length()`: still
 
 396 forms of the sphere test (written out, as a shared function of two spheres, sums in five orders) with `s *= 1.0f / s.Length()`: 9 bytes at best. The test as a
 function shared with ContactList is exact in ContactList; in Contact 4 bytes differ.
+
+## Contact 0x419770, 2027-01-01, second pass
+
+About 37,000 more forms, none exact; the plain tail (`s /= s.Length()`, `s.Clear()`) gives 9 bytes, the square of x before that of y. The order depends on the amount of
+code in front: with 57 or 58 unused temporaries more it is exact. Plain changes that move towards it: the sphere test as a function of two spheres (2 missing),
+`lo -= Vec3(r, r, r); hi += Vec3(r, r, r);` (6), an index name per axis (23). Together with `s = Vec3(0, 0, 0)` the box form leaves 2 bytes, the order in which the
+zeros are stored. Exact forms need redundant parentheses around a compared value, which is no gain.

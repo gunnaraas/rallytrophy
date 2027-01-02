@@ -213,3 +213,9 @@ Car::RebuildLights: `mesh` (body->FirstMesh()) in place of `owner` (meshes.At(0)
 
 0x459910: without the reference `local` 110 bytes differ; an accessor for the matrix gives the same 110. Without the parts that place the pushes the function is 13 to 41
 bytes too short.
+
+## 2027-01-01: ProcessContacts 0x459910, the driveshaft loop without the reference
+
+Nearest without `const Vec3& p = r->pos;`: the shape of the other loops, `Vec3 d(r->pos); d.y -= body->ownBounds.min.y;` with
+`float r2 = r->outerRadius * r->outerRadius;`. 4 bytes differ at 0xb42: the two squares are computed in the other order, whichever way the sum is written. Before that
+12 bytes (r->pos.x and r->pos.y read directly). 354 + 528 + 6912 forms with other locals and orders, none exact.

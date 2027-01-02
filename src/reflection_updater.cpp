@@ -54,7 +54,8 @@ static inline void ScaleUV(float* row, float k)
 // from the camera to `centre`; u and v come from vertex position and normal in that frame, and u also carries the
 // camera's heading.
 // FUNCTION: RALLYTROPHY 0x4b9d30
-// fakematch: 2027-01-01: the reference `view` is read once; SetInverse(invCam, cam->world) gives 4 differing bytes.
+// fakematch: 2027-01-01: the locals `scale` and `mesh` were found by a search. The number of named locals decides the operand
+// order in the SetInverse sums; without the two 10 bytes differ, and other ordinary locals in their place are exact too.
 // History: analysis/history/shadow_updater.md
 // History: analysis/history/reflection_updater.md
 void ReflectionUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre, float radius)
@@ -62,8 +63,7 @@ void ReflectionUpdater::Update(SceneNode* body, SceneNode* cam, const float* cen
     SceneTransform invBody, invCam, prod, invProd;
     const SceneTransform& world = body->world;
     SetInverse(invBody, world);
-    const SceneTransform& view = cam->world;
-    SetInverse(invCam, view);
+    SetInverse(invCam, cam->world);
     prod.Multiply(&world, &invCam);
     SetInverse(invProd, prod);
     prod.position.Clear();
@@ -83,21 +83,19 @@ void ReflectionUpdater::Update(SceneNode* body, SceneNode* cam, const float* cen
     X87XformT(&w.x, centre, &body->local.right.x, &body->position.x);
     // The frame of the camera looking at the center: rows right, up, view direction and eye position.
     SceneTransform axes, invAxes, clip, q;
-    // fakematch: 2027-01-01: the reference `eye`; with cam->position at the two reads 8 bytes differ. Of 33,000 texts
-    // without it the best has one product of the first SetInverse the other way round (2 bytes).
-    const Vec3& eye = cam->position;
-    axes.forward = w - eye;
+    axes.forward = w - cam->position;
     axes.forward.Normalize();
     axes.up = Vec3(0.0f, 1.0f, 0.0f);
     X87Cross(&axes.right.x, &axes.up.x, &axes.forward.x);
     axes.right.Normalize();
     X87Cross(&axes.up.x, &axes.forward.x, &axes.right.x);
     axes.up.Normalize();
-    axes.position = eye;
+    axes.position = cam->position;
     SetInverse(invAxes, axes);
     clip.Multiply(&world, &invAxes);
 
-    float k = 0.3f / radius;
+    float scale = 0.3f;
+    float k = scale / radius;
     for (int j = 0; j < 16; j++)
         q.m[j] = clip.m[j];
     unsigned i = 0;
@@ -106,14 +104,15 @@ void ReflectionUpdater::Update(SceneNode* body, SceneNode* cam, const float* cen
     ScaleUV(&clip.m[4], k);
     ScaleUV(&clip.m[8], k);
     ScaleUV(&clip.m[12], k);
-    ScaleUV(&q.m[0], 0.3f);
-    ScaleUV(&q.m[4], 0.3f);
-    ScaleUV(&q.m[8], 0.3f);
+    ScaleUV(&q.m[0], scale);
+    ScaleUV(&q.m[4], scale);
+    ScaleUV(&q.m[8], scale);
     uOffset += clip.position.x;
     float vOffset = 0.5f - clip.position.y;
     for (; i < (unsigned)meshes.size(); i++, it++) {
-        ReflectionVertex* v = (*it)->verts;
-        for (int n = (*it)->count; n > 0; n--) {
+        ReflectionMesh* mesh = *it;
+        ReflectionVertex* v = mesh->verts;
+        for (int n = mesh->count; n > 0; n--) {
             Vec2 a, b;
             a.x = v->position.x * clip.right.x + v->position.y * clip.up.x + v->position.z * clip.forward.x;
             a.y = v->position.x * clip.right.y + v->position.y * clip.up.y + v->position.z * clip.forward.y;

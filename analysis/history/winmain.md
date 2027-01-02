@@ -156,3 +156,6 @@ SetupDlgProc 0x4a2440 (2027-01-01)
 
 After names left rallytrophy.h for language.h and string_convert.h the function was off by a symbol-count tie (exact with 2 to 13 names fewer). The
 forward declarations of PlayBugbearLogo and ValidateProductKey were not needed, as both are defined before their first use. Without them it is exact.
+
+After Vec3::operator/= came in, the same function needed fewer names again. The seven DirectPlay GUIDs that net_session.h declared for every file that
+includes it moved to dplay8.h, beside the interfaces; only net_session.cpp and dxguid.cpp use them. With that it is exact.
