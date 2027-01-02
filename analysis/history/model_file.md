@@ -88,3 +88,8 @@ Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the 
 ## 2027-01-01: ReadBlock 0x4b0a30
 
 505 forms: exact only with the second name for `blocks` and the three-argument insert. `blocks.insert(blocks.end(), 1, object)` has 659 bytes, push_back 660.
+
+## 2027-01-02 (ReadBlock 0x4b0a30, nothing replaced)
+
+86 forms. The address of `blocks` must be taken before `end()` is read: a reference, a pointer, or an inline function that takes the vector and a `ModelObject*&` and calls
+insert(end(), 1, object) is exact. No other function needs such an inline function, so it would only move the second name.

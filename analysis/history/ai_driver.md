@@ -880,3 +880,14 @@ bytes off (109 and 189 forms). The perpendiculars of 0x49c130 as Set, constructo
 ## 2027-01-01, half widths
 
 UpdatePathTarget 0x49c130: 680 forms of the half width, the perpendiculars and the lengths; 14 bytes without the parentheses. Accessors for halfWidth: the same 14.
+
+## 0x49d970 `AIDriver::UpdateLookAheadTarget`: compared with the 1.00 build
+
+2027-01-02: Our text gives the 1.00 code; `while (acc < look)` is 167 lines off.
+## 2027-01-02: UpdatePathTarget 0x49c130, UpdatePredictedTarget 0x49e3d0, UpdateLookAheadTarget 0x49d970
+
+`n /= n.Length();` and `side /= side.Length();` replace the products with 1.0f / Length(), and `t2 *= step1;` replaces `t2 = t2 * step1;` (also step2, stepGap). All exact; the tags stay.
+- 0x49e3d0: with the blended offset written out in both lines instead of the double, 332 bytes differ and the function is 20 shorter. With `spline` not named, that form and the
+  double give the same code (1,390 bytes differ), so the double may come from the same numbering of shared temporaries. Scopes, half width, differences, sums: 1,152 + 1,440 forms, none exact.
+- 0x49c130: 192 forms of the half width, the perpendiculars and the lengths; 14 bytes without the parentheses.
+- 0x49d970: `while`, `for`, a break at the top and `if` with do/while: 1,271 bytes or more differ.

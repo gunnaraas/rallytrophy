@@ -446,3 +446,7 @@ forms (locals, and ten spellings of the three plane distances), none exact.
 
 0x471ab0: without `origin` the 4 bytes at 0x245 stay in 10,000 forms (locals for the circle, the centre and the light, plane by reference, pointer or index, and
 21 ways to write the distance to a plane).
+
+## 0x470940 `ParallelShadow::Prepare`: compared with the 1.00 build
+
+2027-01-02: 1.00 expands DotZYX as ours does (149 lines off, plain inline 174). Two of three places of the name `centre` are in 1.00 only with the name. For the name `right` both forms are found.

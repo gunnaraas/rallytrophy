@@ -247,3 +247,7 @@ which is no gain.
 the operator, a value of its own, so the original's `fld len; fdivr 1.0f` comes out; with `1.0f / len` in place it is `fld 1.0f; fdiv len`. The operator is in
 include/vec3.h: `return *this *= 1.0f / k;` (also exact with the reciprocal in a local, but then SnowFall::SnowFall 0x474c50 has 4 differing bytes). Vec2 has the same as `operator/(float)`, a function of the original (0x46fe50).
 Written as `*this *= 1.0f / k` it is exact here too, but not in BarycentricWeights (0x4b3470).
+
+## 2027-01-02: TraceNodeSweep 0x4bb3a0
+
+Without `start` 14 bytes differ (the order of operands in four places); with up to 39 more own locals 12 at best.

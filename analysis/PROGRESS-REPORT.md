@@ -5,7 +5,7 @@ compiled function equals the original, apart from addresses that the linker fill
 exists.
 
 <!-- progress:begin -->
-_Updated 2027-01-01 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
+_Updated 2027-01-02 by `tools/progress.py` (game code `0x401000`–`0x4bcfc6`)._
 
 | | Functions | Code bytes |
 |---|---|---|

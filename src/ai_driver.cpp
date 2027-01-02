@@ -427,7 +427,7 @@ float AIDriver::UpdatePathTarget()
     n.y = 0;
     n.x = -pathDirection.z;
     n.z = pathDirection.x;
-    n *= 1.0f / n.Length();
+    n /= n.Length();
     n *= trackHalfWidth;
     n += pathPoint;
     // The whole vector must be subtracted (flat.y is 0) for the match.
@@ -436,7 +436,7 @@ float AIDriver::UpdatePathTarget()
     n.y = 0;
     n.x = pathDirection.z;
     n.z = -pathDirection.x;
-    n *= 1.0f / n.Length();
+    n /= n.Length();
     n *= trackHalfWidth;
     n += pathPoint;
     n -= flat;
@@ -458,7 +458,7 @@ float AIDriver::UpdatePathTarget()
     n.x = pathDirection.z;
     n.z = -pathDirection.x;
     racingLinePoint.y = 0;
-    n *= 1.0f / n.Length();
+    n /= n.Length();
     // The n.y term stays although n.y is 0.
     float result = -n.Dot(forward);
     racingLineOffset = pathOffset;
@@ -472,7 +472,7 @@ float AIDriver::UpdatePathTarget()
     Vec3 Q = racingLinePoint;
     
     if (n.Length() != 0.0f && racingLinePoint.Length() != 0.0f) {
-        n *= 1.0f / n.Length();
+        n /= n.Length();
         Q *= 1.0f / Q.Length();
         unk30 = -n.Dot(Q);
     } else {
@@ -1004,8 +1004,8 @@ float AIDriver::UpdatePredictedTarget()
             pathPointAhead.x = spline->Spline(prev->control[1].x, cur->startNode->position.x, u0->x, u1->x);
             pathPointAhead.z = spline->Spline(prev->control[1].z, cur->startNode->position.z, u0->z, u1->z);
         } else {
-            t2 = (t2 - 1.0f) * len0; //
-            t2 = t2 * step1;
+            t2 = (t2 - 1.0f) * len0;
+            t2 *= step1;
             SetSpline(*spline, t2);
             pathPointAhead.x = spline->Spline(cur->startNode->position.x, u0->x, u1->x, cur->endNode->position.x);
             pathPointAhead.z = spline->Spline(cur->startNode->position.z, u0->z, u1->z, cur->endNode->position.z);
@@ -1031,8 +1031,8 @@ float AIDriver::UpdatePredictedTarget()
             pathPointAhead.x = spline->Spline(cur->startNode->position.x, u0->x, u1->x, cur->endNode->position.x);
             pathPointAhead.z = spline->Spline(cur->startNode->position.z, u0->z, u1->z, cur->endNode->position.z);
         } else {
-            t2 = (t2 - 1.0f) * len1; //
-            t2 = t2 * step2;
+            t2 = (t2 - 1.0f) * len1;
+            t2 *= step2;
             SetSpline(*spline, t2);
             pathPointAhead.x = spline->Spline(u0->x, u1->x, cur->endNode->position.x, next->control[0].x);
             pathPointAhead.z = spline->Spline(u0->z, u1->z, cur->endNode->position.z, next->control[0].z);
@@ -1058,8 +1058,8 @@ float AIDriver::UpdatePredictedTarget()
             pathPointAhead.x = spline->Spline(u0->x, u1->x, cur->endNode->position.x, next->control[0].x);
             pathPointAhead.z = spline->Spline(u0->z, u1->z, cur->endNode->position.z, next->control[0].z);
         } else {
-            t2 = (t2 - 1.0f) * len2; //
-            t2 = t2 * stepGap;
+            t2 = (t2 - 1.0f) * len2;
+            t2 *= stepGap;
             SetSpline(*spline, t2);
             pathPointAhead.x = spline->Spline(u1->x, cur->endNode->position.x, next->control[0].x, next->control[1].x);
             pathPointAhead.z = spline->Spline(u1->z, cur->endNode->position.z, next->control[0].z, next->control[1].z);
@@ -1075,7 +1075,7 @@ float AIDriver::UpdatePredictedTarget()
     side.x = targetDirection.z;
     side.y = 0;
     side.z = -targetDirection.x;
-    side *= 1.0f / side.Length();
+    side /= side.Length();
     steerTarget.y = 0;
     if (inStartPhase) {
         // fakematch: 2026-12-25: a double; as a float the function is 3572 bytes instead of 3592.
@@ -1096,7 +1096,7 @@ float AIDriver::UpdatePredictedTarget()
     n.z = -px;
     n.y = 0;
     // n.y is 0, but the dot product below keeps the n.y * forward.y term.
-    n *= 1.0f / n.Length();
+    n /= n.Length();
     steerOffset = n.y * forward.y + n.z * forward.z + n.x * forward.x;
 
     toRacingLine = racingLinePoint - player->car->body->position;

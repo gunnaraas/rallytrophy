@@ -445,3 +445,8 @@ The race options menu: five entries (four volume sliders with +/- arrows, and "b
 and the mouse. `init` re-selects the entry under the mouse. Returns -1 when the menu is closed, otherwise 1.
 Title colour via inline SetColorObj(Color(...)); item (1, 1) scale assigned in both arms; cursor is a Vec2
 temporary.
+
+## 2027-01-02 (RaceMode::DrawSetup 0x488aa0, nothing replaced)
+
+About 80 forms. Only a local whose address is taken (a reference or a pointer) gives the alpha its place in memory; inline functions with a `const float&`
+parameter do not. Every plain form is 5 bytes short. The ghost block as an inline function is not expanded.

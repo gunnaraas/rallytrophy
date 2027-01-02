@@ -145,3 +145,8 @@ static __forceinline int RoundF(float v)
 
 19,000 forms of the two splines (orders of the references, named key arrays, pointers, `keys + i`, inline functions for the spline or the key): none exact. The best have 3 differing bytes, the
 base and index registers of the three reads of the normal at idx.
+
+## 2027-01-02: MeshSet::Interp 0x4021b0
+
+3,528 forms with the three Spline calls as one inline function for both passes (parameter orders, references, pointers, indexing): the nearest differs in 78
+instructions, against 3 bytes for the plain `e->normals[idx]`.

@@ -76,6 +76,7 @@ void CarLight::SetSize(float s)
 }
 
 #include "float_to_int.h"
+#include "float_bits.h"
 #include "view_depth.h"
 
 // Draws the glow quad when the light is in front of the camera and faces it. Its brightness is
@@ -110,14 +111,11 @@ void CarLight::Render(RenderDevice* device, Camera* camera)
         } else if (a <= 0.001f) {
             return;
         }
-        // fakematch: 2026-12-28: t is used again for the depth; with a local of its own 19 bytes differ.
-        t = ViewDepth(device->GetViewMatrix(), world.Row(3));
-        float n = camera->nearPlane;
-        if (*(int*)&t > *(int*)&n && (n = camera->farPlane, *(int*)&t < *(int*)&n)) {
-            t -= size;
-            n = camera->nearPlane;
-            if (*(int*)&t <= *(int*)&n) {
-                t = n;
+        float depth = ViewDepth(device->GetViewMatrix(), Position());
+        if (FloatBits(depth) > FloatValueBits(camera->nearPlane) && FloatBits(depth) < FloatValueBits(camera->farPlane)) {
+            depth -= size;
+            if (FloatBits(depth) <= FloatValueBits(camera->nearPlane)) {
+                depth = camera->nearPlane;
             }
             // `r`, `u` and the chained copy of the center must stay whole vectors for the match.
             Vec3 r = Right();
@@ -157,7 +155,7 @@ void CarLight::Render(RenderDevice* device, Camera* camera)
                 s_quad[2].u = 0.0f;
                 s_quad[3].u = 1.0f;
             }
-            device->DrawQuad(s_quad, texture, t);
+            device->DrawQuad(s_quad, texture, depth);
         } else {
             return;
         }

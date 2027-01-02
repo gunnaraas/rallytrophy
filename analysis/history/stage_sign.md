@@ -209,3 +209,9 @@ fakematch: 2026-12-24 (iteration 338, replaces an older steered form; the parent
 ### StageSign::Step, the collector's corners
 
 Assigned here as in Car::CollectNearbyGeometry (through SetBox the second copy is an out-of-line call).
+
+## 2027-01-02 (StageSign::Step 0x40a850, nothing replaced)
+
+About 6,000 forms. The radius is also exact without the parentheses as `float q = s.x * s.x; q += s.z * s.z + s.y * s.y; float rad = (float)sqrt(q);`, a split that
+is just as odd. `s.Length()` is 3 bytes short. The original reads all three squares from memory; plain sums keep y and z in shared temporaries.
+For the boxes, `const SceneBounds&` locals leave 6 differing bytes; every form without the two locals is 18 bytes short.

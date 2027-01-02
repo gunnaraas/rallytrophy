@@ -191,3 +191,7 @@ the original (m_view.m[3][i] here: 128 differing lines).
 LEAD (2026-12-25, iteration 358): inline in the class it would stand where the original has it, among the template members, but SoundSystem::Update
 then expands it (1323 of 1298 bytes); as a member of the former stand-in class with float m[4][4] it stayed a call.
 ```
+
+## 2027-01-02 (ReleaseSample 0x499340, nothing replaced)
+
+60 forms of the search and the removal without the second name: the best differ in 11 instructions. `delete sample` with RemoveItem is further away.

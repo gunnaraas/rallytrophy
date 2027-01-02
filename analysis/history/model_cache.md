@@ -55,3 +55,10 @@ The first message is a real std::string temporary; its constructor spends inline
 The original takes the address of the list once (`lea ebp,[eax+124h]` in front of the loop) and uses it for Count() and At(). None of 336 forms that
 name `object->meshes` at the two places does that (124 bytes and more, loop and body in all usual spellings); with a local for the list, as a pointer or a
 reference, the usual spellings of the loops are exact. So the local is in the source.
+
+## 2027-01-02 (AddObject 0x4ae0e0, nothing replaced)
+
+An inline accessor for object->meshes, by reference or by pointer, gives the same 124 bytes as the member itself; only the local pointer gives 120.
+## 0x4ae4b0 `ModelCacheState::UploadVertices`: compared with the 1.00 build
+
+2027-01-02: 1.00 (0x4a95f0) has no "create vb" log line. Without that line five Bal calls are 141 lines off 1.00, one to four 42, none 62. So the number of sites is not the same in the two builds.

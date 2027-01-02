@@ -271,3 +271,8 @@ function (without one each asm operand counts 3 references). With 1/65536 and 0.
 size agree; 1.0f stays a literal (naming it too: 1088 or more).
 History: analysis/history/vid_image.md
 ```
+
+## 2027-01-02 (Downsample 0x4acd60, nothing replaced)
+
+About 1,500 forms (accessors, inline shift and power-of-two functions, order, own locals): without the reference 28 bytes differ at best. The original loads width a second time
+for the power-of-two loop, but height only once.

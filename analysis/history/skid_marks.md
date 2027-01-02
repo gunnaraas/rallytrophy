@@ -163,3 +163,7 @@ store to a member written in the function itself is not. With the alpha stores t
 start.y and start.z (new), sits at another place (22 bytes in both arms together). And the integer copies of the two starts are four named values more than the
 whole-vector copies: that turns the order of the three squares in delta.Length(). About 42,000 forms, none exact with Length() and the integer copies.
 `double inv` stays: without the cast 4 bytes, with `delta *= 1.0f / len` the function is 4 bytes shorter.
+
+## 0x4746b0 `SkidMarks::AddSegment`: compared with the 1.00 build
+
+2027-01-02: 1.00 has another Expire. The instructions of the four tagged places are in 1.00; those of the plain forms (vector copies, Length(), `delta *= 1.0f / len`) are not.

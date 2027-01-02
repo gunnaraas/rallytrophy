@@ -34,3 +34,7 @@ SetInverse sums. That order follows the numbers VC6 gives to the function's name
 each of six ordinary ones (the mesh of the loop, its count, the squared length, the angle of atan2, pi, the scale 0.3) stands in for one reference, and two of them
 for both. Kept: `mesh`, read twice in the loop, and `scale`, the 0.3 of k and of the three ScaleUV calls. The bytes do not tell which two the original had; they
 were picked because each replaces a repeated expression. In 4,480 forms with SetInverse through Vec3::Dot or the functions of dot_product.h none is exact (71 bytes at best).
+
+## 0x4b9d30 `ReflectionUpdater::Update`: compared with the 1.00 build
+
+2027-01-02: The 1.00 source adds the position of clip inside the vertex loop: `a.x = ... + clip.position.x`, `a.y = ... + clip.position.y`, `v->v2 = 0.5f - a.y - b.y`. It leaves 5 lines of sum order; without `scale` 16, without `mesh` 7, without both 24.

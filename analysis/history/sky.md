@@ -166,3 +166,16 @@ The three colors of the ring are set with Sprite::SetColor instead of twelve sto
 The two tags on `tx` and `v` stay. 45360 forms of the two statements, the corner products and the opacity above were compiled: all exact ones have
 `double tx` and give `v` (the name the opacity used) the half height. A variable of its own for the height is 6 to 14 bytes off for any of 45 names,
 `float tx` 31 instructions.
+
+## 2027-01-02 (Sky::Update 0x475eb0, nothing replaced)
+
+`r = q + 150.0f / (r - q).Length() * (r - q)` without the local d differs in 80 instructions. The original holds d as a local and calls operator- twice, so the
+second difference is in the code. 12,960 forms of the ring size (double or float, Vec2, own locals, order): none exact; the best, `double tx = s * prev; s *= y;`,
+has 13 differing bytes.
+## 0x475b20 `Sky::AddRing`: compared with the 1.00 build
+
+2027-01-02: The 1.00 source is ours with flag 0x40, colorOp 2, alphaOp 4 and without the alphaOp = 1 and srcBlend = 2 lines; exact. With `params` read directly 33 lines differ.
+
+## 0x475eb0 `Sky::Update`: compared with the 1.00 build
+
+2027-01-02: The instructions of the three tagged places are in 1.00; those of the plain forms are not (distance 66 lines with our text, 69 to 176 with a plain form).

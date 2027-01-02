@@ -240,3 +240,8 @@ guarded empty destructor 0x4aac00).
 ## 2027-01-01: PrintWide 0x4a97f0, the centre of the scaled glyph
 
 12,996 forms of the four lines: each exact one has a pair of parentheses without meaning somewhere in them, so the tag stays.
+
+## 2027-01-02: PrintWide 0x4a97f0
+
+6,400 more forms of the four lines without needless parentheses (order, `/ 2`, `0.5f`, casts, both branch orders): none exact, the best differs in 9 instructions.
+Without the parentheses the compiler merges the multiplication by 0.5 of the two branches; the original merges only the subtraction.

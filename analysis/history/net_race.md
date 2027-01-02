@@ -151,3 +151,7 @@ Draws one 16x16 icon from the 2x2 sheet of m_pingSprite (kind 0..2, 2 = the best
 
 Without `peer` 11 bytes differ (also with GetLocalPlayer() and a local for the host), without `id` 28 or more (65 forms). Exact without `id` only when the clamp and
 the send are a function with one caller, which takes the id as a parameter.
+
+## 0x4831c0 `NetRace::ServiceNetwork`: compared with the 1.00 build
+
+2027-01-02: The instructions of both one-use locals (peer, id) are in 1.00; those of the plain calls are not.
