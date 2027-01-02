@@ -4,13 +4,7 @@
 
 #include "texture.h"
 #include "color.h"
-
-// Four floats (r, g, b, a). The empty constructor and destructor must stay for the match.
-struct SpriteColor {
-    SpriteColor() {}
-    ~SpriteColor() {}
-    float v[4];
-};
+#include "color_f.h"
 
 // A 2D sprite/material (0xd4 bytes; ctors 0x4a8580/0x4a85e0, dtor 0x4a86d0).
 class Sprite {
@@ -24,7 +18,7 @@ public:
     // differ.
     void SetTexture(Texture* value) { texture = value; }
     void SetEffect(int value) { effect = value; }
-    // Sets one color (r, g, b, a) of a sprite: diffuse, specular, emissive, ambient, factorColor or a SpriteColor such
+    // Sets one color (r, g, b, a) of a sprite: diffuse, specular, emissive, ambient, factorColor or a ColorF such
     // as LoadingScreen::tint.
     static void SetColor(float* c, float r, float g, float b, float a) { c[0] = r; c[1] = g; c[2] = b; c[3] = a; }
     Texture* texture;                  // 0x00
@@ -52,13 +46,13 @@ public:
     // 0x40..0x83: four float[4] colors and the power at 0x80. ModelFile::ReadMaterial (src/model_file.cpp) reads the
     // colors of the .bmf material in the order ambient, diffuse (with the alpha of the record), emissive, specular, and
     // stores power * 100.
-    SpriteColor diffuse;               // 0x40
-    SpriteColor specular;              // 0x50
-    SpriteColor emissive;              // 0x60
-    SpriteColor ambient;               // 0x70
+    ColorF diffuse;                    // 0x40
+    ColorF specular;                   // 0x50
+    ColorF emissive;                   // 0x60
+    ColorF ambient;                    // 0x70
     float power;                       // 0x80
     Color textureFactor;               // 0x84
-    SpriteColor factorColor;           // 0x88
+    ColorF factorColor;                // 0x88
     // Bit 0 ambient, 1 diffuse, 2 emissive, 3 specular: set = color of the material, clear = color of the vertex.
     int materialSources;               // 0x98
     int flags;                         // 0x9c

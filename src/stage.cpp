@@ -296,9 +296,9 @@ Stage::Stage(int a, int b, int c, int d)
             if (((Light*)node)->kind == 1) {
                 node->lightMask = 126;
                 Light* light = (Light*)p;
-                light->color.x = scene.lightColor.x;
-                light->color.y = scene.lightColor.y;
-                light->color.z = scene.lightColor.z;
+                light->color.r = scene.lightColor.x;
+                light->color.g = scene.lightColor.y;
+                light->color.b = scene.lightColor.z;
                 if (sunPosition.SquaredLength() > 0.1f) {
                     float nx = -sunPosition.x;
                     float nz = -sunPosition.z;
@@ -1242,10 +1242,6 @@ extern ConfigKey g_stageTimesKeys[];     // 0x1a keys [0x4f3a80]
 extern char g_cpuSplitKey[];          // "CPUSplit0": the digit at [8] is patched in the loop [0x4f3bd8]
 extern char g_cpuFtcSplitKey[];          // "CPUFTCSplit0": digit at [11] [0x4f3bc8]
 
-// Stores four floats into a color.
-// fakematch: 2026-12-25: a helper for LoadConfig only; four plain stores give 82 differing bytes, plain inline 1242.
-static __forceinline void Set4(float* d, float a, float b, float c, float e) { d[0] = a; d[1] = b; d[2] = c; d[3] = e; }
-
 // Road surfaces, by the letter and digit of their keys in the stage ini.
 enum StageSurface {
     SURFACE_R0, SURFACE_R1, SURFACE_R2, SURFACE_R3, SURFACE_R4,
@@ -1258,8 +1254,6 @@ enum StageSurface {
 // intermediate level.
 // FUNCTION: RALLYTROPHY 0x411600
 // History: analysis/history/unk_411170.md
-// fakematch: 2027-01-01: `* 1.0f / 255.0f` in the two Set4 calls supplies inline nodes; with `* (1.0f / 255.0f)` the
-// function is 8540 bytes instead of 8628.
 void Stage::LoadConfig(const char* path)
 {
     Vec3 fog;
@@ -1299,13 +1293,13 @@ void Stage::LoadConfig(const char* path)
     const Vec2& shadowScale = cfg.GetVector2("ShadowScale");
     scene.shadowScale.x = shadowScale.x;
     scene.shadowScale.y = shadowScale.y;
-    ConfigVector4 col;
+    ColorF col;
     col = cfg.GetVector4("ParticleColor");
-    Set4(scene.particleColor.v, col.values[0] * 1.0f / 255.0f, col.values[1] * 1.0f / 255.0f,
-         col.values[2] * 1.0f / 255.0f, col.values[3] * 1.0f / 255.0f);
+    scene.particleColor.Set(col.v[0] * (1.0f / 255.0f), col.v[1] * (1.0f / 255.0f),
+         col.v[2] * (1.0f / 255.0f), col.v[3] * (1.0f / 255.0f));
     col = cfg.GetVector4("InteriorWindowColor");
-    Set4(scene.interiorWindowColor.v, col.values[0] * 1.0f / 255.0f, col.values[1] * 1.0f / 255.0f,
-         col.values[2] * 1.0f / 255.0f, col.values[3] * 1.0f / 255.0f);
+    scene.interiorWindowColor.Set(col.v[0] * (1.0f / 255.0f), col.v[1] * (1.0f / 255.0f),
+         col.v[2] * (1.0f / 255.0f), col.v[3] * (1.0f / 255.0f));
     scene.lensFlare = cfg.GetInt("LensFlare");
     scene.lensFlareSettings = cfg.GetString("LensFlareSettings");
     scene.flareAlphaScale = cfg.GetFloat("FlareAlphaScale");
@@ -1497,26 +1491,26 @@ void Stage::LoadConfig(const char* path)
     effect2[SURFACE_S2] = cfg.GetInt("S2Effect2");
     effect2[SURFACE_S3] = cfg.GetInt("S3Effect2");
     effect2[SURFACE_S4] = cfg.GetInt("S4Effect2");
-    reset[SURFACE_R0] = cfg.GetInt("R0Reset");
-    reset[SURFACE_R1] = cfg.GetInt("R1Reset");
-    reset[SURFACE_R2] = cfg.GetInt("R2Reset");
-    reset[SURFACE_R3] = cfg.GetInt("R3Reset");
-    reset[SURFACE_R4] = cfg.GetInt("R4Reset");
-    reset[SURFACE_T0] = cfg.GetInt("T0Reset");
-    reset[SURFACE_T1] = cfg.GetInt("T1Reset");
-    reset[SURFACE_T2] = cfg.GetInt("T2Reset");
-    reset[SURFACE_T3] = cfg.GetInt("T3Reset");
-    reset[SURFACE_T4] = cfg.GetInt("T4Reset");
-    reset[SURFACE_T5] = cfg.GetInt("T5Reset");
-    reset[SURFACE_T6] = cfg.GetInt("T6Reset");
-    reset[SURFACE_T7] = cfg.GetInt("T7Reset");
-    reset[SURFACE_T8] = cfg.GetInt("T8Reset");
-    reset[SURFACE_T9] = cfg.GetInt("T9Reset");
-    reset[SURFACE_S0] = cfg.GetInt("S0Reset");
-    reset[SURFACE_S1] = cfg.GetInt("S1Reset");
-    reset[SURFACE_S2] = cfg.GetInt("S2Reset");
-    reset[SURFACE_S3] = cfg.GetInt("S3Reset");
-    reset[SURFACE_S4] = cfg.GetInt("S4Reset");
+    scene.reset[SURFACE_R0] = cfg.GetInt("R0Reset");
+    scene.reset[SURFACE_R1] = cfg.GetInt("R1Reset");
+    scene.reset[SURFACE_R2] = cfg.GetInt("R2Reset");
+    scene.reset[SURFACE_R3] = cfg.GetInt("R3Reset");
+    scene.reset[SURFACE_R4] = cfg.GetInt("R4Reset");
+    scene.reset[SURFACE_T0] = cfg.GetInt("T0Reset");
+    scene.reset[SURFACE_T1] = cfg.GetInt("T1Reset");
+    scene.reset[SURFACE_T2] = cfg.GetInt("T2Reset");
+    scene.reset[SURFACE_T3] = cfg.GetInt("T3Reset");
+    scene.reset[SURFACE_T4] = cfg.GetInt("T4Reset");
+    scene.reset[SURFACE_T5] = cfg.GetInt("T5Reset");
+    scene.reset[SURFACE_T6] = cfg.GetInt("T6Reset");
+    scene.reset[SURFACE_T7] = cfg.GetInt("T7Reset");
+    scene.reset[SURFACE_T8] = cfg.GetInt("T8Reset");
+    scene.reset[SURFACE_T9] = cfg.GetInt("T9Reset");
+    scene.reset[SURFACE_S0] = cfg.GetInt("S0Reset");
+    scene.reset[SURFACE_S1] = cfg.GetInt("S1Reset");
+    scene.reset[SURFACE_S2] = cfg.GetInt("S2Reset");
+    scene.reset[SURFACE_S3] = cfg.GetInt("S3Reset");
+    scene.reset[SURFACE_S4] = cfg.GetInt("S4Reset");
     CopyVector(forceRange[SURFACE_R0], cfg.GetVector2("R0ForceRange"));
     CopyVector(forceRange[SURFACE_R1], cfg.GetVector2("R1ForceRange"));
     CopyVector(forceRange[SURFACE_R2], cfg.GetVector2("R2ForceRange"));
@@ -1696,7 +1690,7 @@ void Stage::InitEnvironment(const std::string& dir)
     carEnvTex = texCache.Load(env.c_str(), 0x40);
     env = name;
     env += "textures/particles.tga";
-    SceneColor rc = scene.particleColor;
+    ColorF rc = scene.particleColor;
     // The two particle sprites of the cars, with one texture: 0 sparks (additive); 1 dust, spray, tire smoke, exhaust.
     particleSprites[0] = new Sprite;
     particleSprites[0]->texture = texCache.Load(env.c_str(), 0x40);

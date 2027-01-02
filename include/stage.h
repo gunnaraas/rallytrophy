@@ -135,8 +135,7 @@ public:
     int gridCols;                             // 0x194
     int gridRows;                             // 0x198
     StageCell* gridCells;                    // 0x19c: grid cells (0xb0 bytes each)
-    StageScene scene;                       // 0x1a0 (0x19c bytes; its destructor is inlined here)
-    int reset[20];                          // 0x33c: Reset per surface: stuck on it; > 1: also g_resetTimeIllegal2
+    StageScene scene;                       // 0x1a0 (0x1ec bytes; its destructor is inlined here)
     Vec2 forceRange[20];                    // 0x38c: ForceRange per surface (LoadConfig; the x and y of Wheel::params)
     float bodyFriction[20];                 // 0x42c: BodyFriction per surface (R0-R4, T0-T9, S0-S4)
     float roughness[20];                    // 0x47c: Roughness per surface
@@ -145,7 +144,7 @@ public:
     int skidmark[20];                       // 0x56c: Skidmark per surface
     int effect1[20];                        // 0x5bc: Effect1 per surface
     int effect2[20];                        // 0x60c: Effect2 per surface
-    ConfigVector4 splashColor[4];                 // 0x65c: SplashColor1-4
+    ColorF splashColor[4];                  // 0x65c: SplashColor1-4
     float splashRate[4];                    // 0x69c: SplashRate1-4
     Sky* sky;                               // 0x6ac
     WeatherEffect* weatherEffect;                // 0x6b0

@@ -339,7 +339,7 @@ int SaveGame::LoadRelay()
     g_options.difficulty = body.difficulty;
     int rally = body.rally;
     int stage = body.stage;
-    if (g_game->trackSelect.GetStageCount(rally) < stage) {
+    if (g_game->GetTrackSelect()->GetStageCount(rally) < stage) {
         delete[] buffer;
         return false;
     }

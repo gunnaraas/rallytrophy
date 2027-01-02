@@ -450,3 +450,9 @@ forms (locals, and ten spellings of the three plane distances), none exact.
 ## 0x470940 `ParallelShadow::Prepare`: compared with the 1.00 build
 
 2027-01-02: 1.00 expands DotZYX as ours does (149 lines off, plain inline 174). Two of three places of the name `centre` are in 1.00 only with the name. For the name `right` both forms are found.
+
+## 2027-01-02 (Prepare 0x470940, nothing replaced, evidence for three tags)
+
+1.00 (0x46ab90) sets one more global at the start, from `mesh->transformOwner`. With that line our text gives the same code as 1.00. So the named values, the
+name for the third row only and the second name for g_shadowCentre fit two builds. Without the name of the row: 25 bytes in 1.01, 10 lines in 1.00. Without `centre`:
+9 bytes, 6 lines. `Vec3 d = g_shadowCentre; d -= o->ownBounds.center;`: 493 bytes, 33 lines.

@@ -517,3 +517,48 @@ then differ in 9, 13 and 1743 bytes. All other mixes of the two forms leave Phys
 ## 2027-01-02: PhysicsStep 0x45bc20
 
 The drag without `dragForce` (`factor *= speed2;`): 12 bytes, a store two instructions early; 0 to 16 more own locals give 12 to 39. 882 + 990 forms of the whole function, none exact.
+
+## 0x45bc20 `Car::PhysicsStep`: three plain lines
+
+2027-01-02: Exact in 1.01 only together: `b->centre = centre;` (was three component stores), `vel.Normalize();` (was `vel *= 1.0f / vel.Length();`) and
+`float s2 = s * s; float e = expf(s2 * s2 * -3.0f);`, which replaces the tagged
+
+```cpp
+s *= s;
+float e = expf(s * s * -3.0f);
+```
+
+With `Vec3 vel(b->GetVelocity());` 1.00 keeps its 2 lines (9 bytes, with the 1.00 offsets of Car, see car_damage.md); with `Vec3 vel(b->vel);` it is 18 lines
+off. Those 2 lines flip with the number of named locals anywhere in the function, and no form was exact in both builds, so the builds probably differ by one
+named value and not in AddForceAt. Of 1,040 wordings of AddForceAt, free or as a member of CarBody, only the present text is exact; `+=` on whole
+vectors is 156 lines off or more, with an unlimited inline budget too.
+- downForce as an initializer: 3,000 combinations, best 2 lines (17 bytes).
+- No dragForce: 3,000 combinations and 1,904 forms of the drag block, best 4 lines (12 bytes).
+- `float rate = this->invDt; g_physicsStep = this->dt; g_physicsRate = rate;` instead of SetPhysicsStep is exact in some combinations; it only trades the
+  function for a local that is used once.
+
+## 0x45c700 `Car::UpdateWheelContact`: plain members, exact in both builds
+
+2027-01-02: The references `rate` and `height` and the Vec3::Y() calls are gone. From the damping on, the spring and the wheel are indexed (`spring[i]`,
+`wheel[i]`), as in ApplySuspensionForces, whose damping and bump-stop lines are the same; before that and for the final `w->position.y = t2` the pointers
+stay. With the 1.00 offsets of Car the old text was 8 lines off in 1.00, at the end of the loop; the new one is exact there too.
+The replaced lines:
+
+```cpp
+float& rate = sp->vel;
+float& height = w->position.y;
+...
+float V = rate;
+s += (((*(unsigned int*)&rate) & 0x80000000) ? sp->rebound : sp->bump) * rate;
+int limitBits = *(int*)&sp->limit;
+...
+sp->length = w->suspensionTop.Y() - t2;
+rate = vel;
+height = t2;
+```
+
+The mix is needed: with pointers everywhere or indices everywhere the function differs. Of about 2,000 regular mixes (one stretch of the loop, one kind of
+member) 95 are exact, all with `spring[i].vel = vel` and `wheel[i].active = 0` in the first branch, and all of those fit both builds. The store
+to position.y has to go through `w`.
+Without the two references the unused vector moved by 4 bytes in the unwind table; the local `x` is named `drop` now, which puts `offset` back at
+ebp-0x58.

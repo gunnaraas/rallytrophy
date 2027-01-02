@@ -16,12 +16,12 @@ Light::Light()
 void Light::Reset()
 {
     lightMask = 1;
-    color.x = 1.0f;
-    color.y = 1.0f;
-    color.z = 1.0f;
-    colorAlpha = 1.0f;
-    specular[0] = 0; specular[1] = 0; specular[2] = 0; specular[3] = 0;
-    ambient[0] = 0; ambient[1] = 0; ambient[2] = 0; ambient[3] = 0;
+    color.r = 1.0f;
+    color.g = 1.0f;
+    color.b = 1.0f;
+    color.a = 1.0f;
+    specular.v[0] = 0; specular.v[1] = 0; specular.v[2] = 0; specular.v[3] = 0;
+    ambient.v[0] = 0; ambient.v[1] = 0; ambient.v[2] = 0; ambient.v[3] = 0;
     range = 1000.0f;
     falloff = 1.0f;
     attenuation0 = 0;

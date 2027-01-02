@@ -192,43 +192,6 @@ static const float G2_kNearMount = 0.3f;   // 0x4e1b50
 static const float kDegToRad = 0.017453292f; // 0x4e1b54
 static const char kCameraConfigFile[] = "data/settings/camera.txt";  // 0x4e1b58
 
-// fakematch: 2026-12-25: this order of the sum; MatrixRow::Normalize changes 112 bytes of UpdatePose.
-// History: analysis/history/view_manager.md
-inline void G2_NormalizeZXY(float* p)
-{
-    float z = p[2];
-    float y = p[1];
-    float x = p[0];
-    float s = z * z;
-    s = x * x + s;
-    s = y * y + s;
-    float inv = 1.0f / sqrtf(s);
-    p[0] *= inv;
-    p[1] *= inv;
-    p[2] *= inv;
-}
-
-// Writes the unit direction from `to` towards `from` into a matrix row (from - to, normalized).
-// The locals, the written-out normalization and sqrtf matter for the match.
-// History: analysis/history/view_manager.md
-inline void G2_UnitDir(float* row, const Vec3& from, const Vec3& to)
-{
-    row[0] = from.x;
-    row[1] = from.y;
-    row[2] = from.z;
-    float x = row[0] - to.x;
-    row[0] = x;
-    float y = row[1] - to.y;
-    row[1] = y;
-    float z = row[2] - to.z;
-    row[2] = z;
-    float len = sqrtf(x * x + y * y + z * z);
-    float inv = 1.0f / len;
-    row[0] *= inv;
-    row[1] *= inv;
-    row[2] *= inv;
-}
-
 // Runs the full camera step for the current view: zone, chase, cockpit, mounted and look-at cameras.
 // FUNCTION: RALLYTROPHY 0x456b10
 // History: analysis/history/view_manager.md
@@ -257,12 +220,11 @@ void ViewManager::UpdatePose(float dt)
         Vec3 point(body->ownBounds.center);
         point.z = body->ownBounds.max.z * 0.75f + body->ownBounds.min.z * 0.25f;
         point.y = body->ownBounds.max.y * 0.8f + body->ownBounds.min.y * 0.2f;
-        X87XformT(&look.x, &point.x, body->local.m, &body->position.x);
+        X87XformT(&look.x, &point.x, &body->local.Row(0).x, &body->position.x);
         eye = zone->position;
         fov = zone->Fov();
         if (autoFov) {
-            Vec3 d;
-            d = look;
+            Vec3 d = look;
             d -= eye;
             float angle = d.Length();
             if (angle > 1.0f) {
@@ -288,16 +250,15 @@ void ViewManager::UpdatePose(float dt)
             // Chase cameras: keep the camera position clear of the track geometry (ray cast).
             CarBody* body = car->body;
             Vec3 p0;
-            X87XformT(&p0.x, &body->ownBounds.center.x, body->local.m, &body->position.x);
+            X87XformT(&p0.x, &body->ownBounds.center.x, &body->local.Row(0).x, &body->position.x);
             // Declaring d, lo, hi and hit first and assigning them later matters for the match.
             // History: analysis/history/view_manager.md
             Vec3 d;
             d = eye;
             d -= p0;
-            Vec3 c;
-            // fakematch: 2026-12-28: two statements, as `e` below; `c = d * 0.5f;` is 2 bytes longer, `e = hit - p0;` 18. The
-            // original calls neither of the two operators, which are out of line, here.
-            c = d;
+            // fakematch: 2026-12-28: two statements, as `e` below; `Vec3 c = d * 0.5f;` is 11 bytes shorter, `e = hit - p0;`
+            // 16 longer. The original calls neither of the two operators, which are out of line, here.
+            Vec3 c = d;
             c *= 0.5f;
             c += p0;
             SceneSphere sph;
@@ -307,28 +268,22 @@ void ViewManager::UpdatePose(float dt)
             Vec3 hi;
             lo = eye;
             hi = eye;
-            {
-                float* l = &lo.x;
-                float* h = &hi.x;
-                const float* cp = &eye.x;
-                const float* pp = &p0.x;
-                for (int i = 0; i < 3; i++, cp++) {
-                    float a = *cp - 0.1f;
-                    float b = *cp + 0.1f;
-                    if (a < l[i]) {
-                        l[i] = a;
-                    }
-                    if (b > h[i]) {
-                        h[i] = b;
-                    }
-                    a = pp[i] - 0.1f;
-                    b = pp[i] + 0.1f;
-                    if (a < l[i]) {
-                        l[i] = a;
-                    }
-                    if (b > h[i]) {
-                        h[i] = b;
-                    }
+            for (int i = 0; i < 3; i++) {
+                float a = eye[i] - 0.1f;
+                float b = eye[i] + 0.1f;
+                if (a < lo[i]) {
+                    lo[i] = a;
+                }
+                if (b > hi[i]) {
+                    hi[i] = b;
+                }
+                a = p0[i] - 0.1f;
+                b = p0[i] + 0.1f;
+                if (a < lo[i]) {
+                    lo[i] = a;
+                }
+                if (b > hi[i]) {
+                    hi[i] = b;
                 }
             }
             TriCollector* trace = &buffer;
@@ -360,10 +315,10 @@ void ViewManager::UpdatePose(float dt)
             p.x -= target->cockpitCameraSway.x * 0.024f;
             p.y -= target->cockpitCameraSway.y * 0.027f;
             p.z -= target->cockpitCameraSway.z * 0.024f;
-            X87XformT(&position.x, &p.x, body->local.m, &body->position.x);
+            X87XformT(&position.x, &p.x, &body->local.Row(0).x, &body->position.x);
             memcpy(local.m, body->local.m, sizeof(local.m));
             Vec3 n = -target->cockpitCameraSway;
-            n.x = n.x * 0.1f;
+            n.x *= 0.1f;
             n.y = 1.0f;
             n.z = n.z * 0.05f + 0.02f;
             n *= 1.0f / n.Length();
@@ -384,7 +339,7 @@ void ViewManager::UpdatePose(float dt)
             // Mounted camera 2: fixed offset from the car.
             CarBody* body = target->body;
             Vec3 q = CameraTable::presets[7].position;
-            X87XformT(&position.x, &q.x, body->local.m, &body->position.x);
+            X87XformT(&position.x, &q.x, &body->local.Row(0).x, &body->position.x);
             memcpy(local.m, body->local.m, sizeof(local.m));
             nearPlane = G2_kNearMount;
             return;
@@ -392,40 +347,41 @@ void ViewManager::UpdatePose(float dt)
         if (view == 6) {
             // Rigid mounted camera that looks at the car's target point.
             CarBody* body = target->body;
-            X87XformT(&position.x, &CameraTable::presets[6].position.x, body->local.m, &body->position.x);
-            // The order of the stores and the operands matters for the match.
-            // History: analysis/history/view_manager.md
+            X87XformT(&position.x, &CameraTable::presets[6].position.x, &body->local.Row(0).x, &body->position.x);
+            // This store comes before the rows; the order matters for the match.
             nearPlane = G2_kNearRigid;
-            float* row0 = &local.m[0];
-            float* row1 = &local.m[4];
-            float* row2 = &local.m[8];
-            G2_UnitDir(row2, look, position);
-            const float* up = &body->local.m[4];
-            float dot = row2[0] * up[0] + row2[1] * up[1] + row2[2] * up[2];
+            Vec3& right = local.Row(0);
+            Vec3& up = local.Row(1);
+            Vec3& forward = local.Row(2);
+            forward = look;
+            forward -= position;
+            forward *= 1.0f / forward.Length();
+            float dot = forward.Dot(body->local.Row(1));
             if ((float)fabs(dot) < 0.9f) {
-                X87Cross(row0, &body->local.m[4], row2);
-                local.Row(0).Normalize();
+                X87Cross(&right.x, &body->local.Row(1).x, &forward.x);
+                right *= 1.0f / right.Length();
             } else if (dot < 0.0f) {
-                X87Cross(row0, &body->local.m[8], row2);
+                X87Cross(&right.x, &body->local.Row(2).x, &forward.x);
             } else {
-                X87Cross(row0, &((const Vec3&)-body->Forward()).x, row2);
+                X87Cross(&right.x, &((const Vec3&)-body->Forward()).x, &forward.x);
             }
-            X87Cross(row1, row2, row0);
+            X87Cross(&up.x, &forward.x, &right.x);
             return;
         }
     }
     // Look-at camera: right = up x forward, up = forward x right.
     {
         position = eye;
-        float* row0 = &local.m[0];
-        float* row1 = &local.m[4];
-        float* row2 = &local.m[8];
-        // The forward row comes from G2_UnitDir, as in view 6.
+        Vec3& right = local.Row(0);
+        Vec3& up = local.Row(1);
+        Vec3& forward = local.Row(2);
         Vec3 worldUp(0.0f, 1.0f, 0.0f);
-        G2_UnitDir(row2, look, position);
-        X87Cross(row0, &worldUp.x, row2);
-        G2_NormalizeZXY(row0);
-        X87Cross(row1, row2, row0);
+        forward = look;
+        forward -= position;
+        forward *= 1.0f / forward.Length();
+        X87Cross(&right.x, &worldUp.x, &forward.x);
+        right *= 1.0f / right.Length();
+        X87Cross(&up.x, &forward.x, &right.x);
     }
 finish:
     nearPlane = G2_kNearMount;

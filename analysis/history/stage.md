@@ -738,3 +738,15 @@ Four plain stores (alpha first or last), a reference or a copy of skidMarkColor:
 ## 0x40fcc0 `Stage::Build`: compared with the 1.00 build
 
 2027-01-02: 1.00 uses both locals: the sum of the two sizes divides the progress of the one bar, and the size of preloadObjs is converted to float.
+
+## 0x4137c0 `Stage::InitEnvironment`, 2027-01-02 (both tags stay)
+
+ColorF::Set for the skid color gives 943 differing bytes. A forced Set that stores alpha first is exact (1.00: 9 lines off, 0 with SetTint), but LoadConfig (4522 bytes) and
+BuildFrontEnd (56) need alpha last, so it would be a second setter with one user. A three-float Set with a separate store to the alpha: 952 to 984; a Set that takes the Vec3: 66 at best
+(it copies the three floats as integers, the original loads them with fld). Without `cache` every one of these is 57 bytes or more off.
+
+`rc.v[i]` has to stay: `rc.r` and so on take nodes from the function (737 bytes).
+
+## 0x40fcc0 `Stage::Build`, 2027-01-02 (tag stays)
+
+1.00 (0x40e4b0) also builds the text of the loading label in front of the first loop and divides by `total`; 1.01 moved that text away. Nothing new for the two locals.

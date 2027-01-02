@@ -231,11 +231,6 @@ static float g_mainMenuTitleX = 54.0f;       // 0x4f75e4
 static float g_mainMenuTitleY = 142.0f;      // 0x4f75e8
 static float g_mainMenuBackY = 610.0f;          // 0x4f75ec
 
-// fakematch: 2026-12-28: a __forceinline copy of Sprite::SetColor for BuildFrontEnd; the real one changes other
-// functions.
-// History: analysis/history/game.md
-static __forceinline void SetFrontEndColor(float* c, float r, float g, float b, float a) { c[0] = r; c[1] = g; c[2] = b; c[3] = a; }
-
 // Builds the front end once: background image, line sprites, cursor, the seven main menu labels, the Setup of the
 // embedded screens and a random background video data/video/menu<1..11>.bik.
 // The two IsNetworkGame calls and the log statement matter for the match.
@@ -265,31 +260,31 @@ void Game::BuildFrontEnd()
     lineLong->texture->Upload(g_renderDevice);
     lineMain->flags = 2;
     lineMain->materialSources = 15;
-    SetFrontEndColor(lineMain->emissive.v, 1.0f, 1.0f, 1.0f, 1.0f);
+    lineMain->emissive.Set(1.0f, 1.0f, 1.0f, 1.0f);
     lineMain->srcBlend = 5;
     lineMain->destBlend = 6;
-    SetFrontEndColor(lineMain->diffuse.v, 1.0f, 1.0f, 1.0f, 1.0f);
+    lineMain->diffuse.Set(1.0f, 1.0f, 1.0f, 1.0f);
     lineMain->alphaOp = 2;
     lineQuit->flags = 2;
     lineQuit->materialSources = 15;
-    SetFrontEndColor(lineQuit->emissive.v, 1.0f, 1.0f, 1.0f, 1.0f);
+    lineQuit->emissive.Set(1.0f, 1.0f, 1.0f, 1.0f);
     lineQuit->srcBlend = 5;
     lineQuit->destBlend = 6;
-    SetFrontEndColor(lineQuit->diffuse.v, 1.0f, 1.0f, 1.0f, 1.0f);
+    lineQuit->diffuse.Set(1.0f, 1.0f, 1.0f, 1.0f);
     lineQuit->alphaOp = 2;
     lineSelect->flags = 2;
     lineSelect->materialSources = 15;
-    SetFrontEndColor(lineSelect->emissive.v, 1.0f, 1.0f, 1.0f, 1.0f);
+    lineSelect->emissive.Set(1.0f, 1.0f, 1.0f, 1.0f);
     lineSelect->srcBlend = 5;
     lineSelect->destBlend = 6;
-    SetFrontEndColor(lineSelect->diffuse.v, 1.0f, 1.0f, 1.0f, 1.0f);
+    lineSelect->diffuse.Set(1.0f, 1.0f, 1.0f, 1.0f);
     lineSelect->alphaOp = 2;
     lineLong->flags = 2;
     lineLong->materialSources = 15;
-    SetFrontEndColor(lineLong->emissive.v, 1.0f, 1.0f, 1.0f, 1.0f);
+    lineLong->emissive.Set(1.0f, 1.0f, 1.0f, 1.0f);
     lineLong->srcBlend = 5;
     lineLong->destBlend = 6;
-    SetFrontEndColor(lineLong->diffuse.v, 1.0f, 1.0f, 1.0f, 1.0f);
+    lineLong->diffuse.Set(1.0f, 1.0f, 1.0f, 1.0f);
     lineLong->alphaOp = 2;
     lineBox = new Sprite();
     lineBox->texture = new Texture("data/menu/linebox.tga", 0x841, 0);
@@ -297,9 +292,9 @@ void Game::BuildFrontEnd()
     lineBox->flags = 2;
     lineBox->materialSources = 15;
     lineBox->srcBlend = 5;
-    SetFrontEndColor(lineBox->emissive.v, 1.0f, 1.0f, 1.0f, 1.0f);
+    lineBox->emissive.Set(1.0f, 1.0f, 1.0f, 1.0f);
     lineBox->destBlend = 6;
-    SetFrontEndColor(lineBox->diffuse.v, 1.0f, 1.0f, 1.0f, 1.0f);
+    lineBox->diffuse.Set(1.0f, 1.0f, 1.0f, 1.0f);
     lineBox->alphaOp = 2;
     lineLoadSave = new Sprite();
     lineLoadSave->texture = new Texture("data/menu/lineloadsave.tga", 0x841, 0);
@@ -307,9 +302,9 @@ void Game::BuildFrontEnd()
     lineLoadSave->flags = 2;
     lineLoadSave->materialSources = 15;
     lineLoadSave->srcBlend = 5;
-    SetFrontEndColor(lineLoadSave->emissive.v, 1.0f, 1.0f, 1.0f, 1.0f);
+    lineLoadSave->emissive.Set(1.0f, 1.0f, 1.0f, 1.0f);
     lineLoadSave->destBlend = 6;
-    SetFrontEndColor(lineLoadSave->diffuse.v, 1.0f, 1.0f, 1.0f, 1.0f);
+    lineLoadSave->diffuse.Set(1.0f, 1.0f, 1.0f, 1.0f);
     lineLoadSave->alphaOp = 2;
     mouseCursor = new Sprite("MouseCursor");
     mouseCursor->texture = new Texture("data/menu/MouseCursor.tga", 0x41, 1);
@@ -317,9 +312,9 @@ void Game::BuildFrontEnd()
     mouseCursor->flags = 2;
     mouseCursor->materialSources = 15;
     mouseCursor->srcBlend = 5;
-    SetFrontEndColor(mouseCursor->emissive.v, 1.0f, 1.0f, 1.0f, 1.0f);
+    mouseCursor->emissive.Set(1.0f, 1.0f, 1.0f, 1.0f);
     mouseCursor->destBlend = 6;
-    SetFrontEndColor(mouseCursor->diffuse.v, 1.0f, 1.0f, 1.0f, 1.0f);
+    mouseCursor->diffuse.Set(1.0f, 1.0f, 1.0f, 1.0f);
     mouseCursor->alphaOp = 2;
     labels[0].text = GetText(0x29);
     labels[1].text = GetText(0x2a);

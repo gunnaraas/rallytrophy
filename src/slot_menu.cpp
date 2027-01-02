@@ -369,7 +369,7 @@ void SlotMenu::DrawSlotDetails(int k)
     left += " ";
     int v = records[k].GetStage();
     if (g_race.arcadeMode) {
-        v -= m_game->trackSelect.GetFirstArcadeStage(records[k].GetRally());
+        v -= m_game->GetTrackSelect()->GetFirstArcadeStage(records[k].GetRally());
     }
     itoa(v, buf, 10);
     left += buf;

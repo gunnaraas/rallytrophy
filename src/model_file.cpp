@@ -445,7 +445,6 @@ void ModelFile::ReadLight(File* file)
     else
         o = new SpotLight;
     Vec3 v = *ReadModelVector(file);
-    float vx = v.x, vy = v.y, vz = v.z;
     float a = ReadModelFloat(file);
     ReadModelInt(file);
     ReadModelFloat(file);
@@ -455,10 +454,7 @@ void ModelFile::ReadLight(File* file)
     float b = ReadModelFloat(file);
     float c = ReadModelFloat(file);
     float d = ReadModelFloat(file);
-    o->color.x = vx;
-    o->color.y = vy;
-    o->colorAlpha = 0;
-    o->color.z = vz;
+    o->color.Set(v.x, v.y, v.z, 0);
     o->intensity = a;
     o->phi = d;
     o->theta = c;

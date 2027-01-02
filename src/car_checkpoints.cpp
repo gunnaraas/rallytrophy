@@ -30,7 +30,7 @@ void Car::DetectStuck(float dt)
                 onRoad++;
             if (s < 15)
                 onTrack++;
-            int c = stage->reset[s];
+            int c = stage->scene.reset[s];
             if (c) {
                 onReset++;
                 if (c > 1)

@@ -93,3 +93,7 @@ Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the 
 
 86 forms. The address of `blocks` must be taken before `end()` is read: a reference, a pointer, or an inline function that takes the vector and a `ModelObject*&` and calls
 insert(end(), 1, object) is exact. No other function needs such an inline function, so it would only move the second name.
+
+## ModelFile::ReadLight 0x4b1640, 2027-01-02
+
+`o->color.Set(v.x, v.y, v.z, 0)` replaces three float locals and four stores in the order x, y, alpha, z.

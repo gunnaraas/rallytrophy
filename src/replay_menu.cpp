@@ -304,7 +304,7 @@ void ReplayMenu::DrawReplayDetails(int k)
     left += " ";
     int v = rec->GetStage();
     if (flag) {
-        v -= m_game->trackSelect.GetFirstArcadeStage(rec->GetRally());
+        v -= m_game->GetTrackSelect()->GetFirstArcadeStage(rec->GetRally());
     }
     itoa(v, buf, 10);
     left += buf;

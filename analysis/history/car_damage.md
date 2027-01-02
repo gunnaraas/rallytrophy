@@ -233,3 +233,24 @@ Nearest without `const Vec3& p = r->pos;`: the shape of the other loops, `Vec3 d
 2027-01-02, both builds: the driveshaft loop with `Vec3 d(r->pos); d.y -= ..; d.z = 0.0f; d.Dot(d)` is exact in 1.01 and leaves the same 2 lines of 1.00 as
 the reference did: 1.00 multiplies by r->amount first, then twice by t. So this loop is not settled. The distance and falloff lines stand five times in the
 function, which speaks for an inline function of DamageContact (lead, not tried).
+
+## 0x459910 `Car::ProcessContacts`: exact in both builds
+
+2027-01-02: Car's member offsets differ in 1.00, and an offset is part of the key by which the compiler orders operands. So 1.00 has to be compared with its own
+offsets: Wheel 0x14 smaller (0x31c), no placementQuery, TriCollector 0x14, 4 bytes more before bodyContact, 0x73c more before windowFront, 4 less after
+contactCount.
+With them our text is exact in 1.00 as well; the 2 lines of the driveshaft loop that were reported before came from the 1.01 offsets.
+The four falloffs are one inline function now, `Falloff(d2, r2, g2) * r->amount`, exact in both builds. They were:
+
+```cpp
+float t = (r2 - d2) * (1.0f / (r2 - g2));
+k = (3.0f - (t + t)) * r->amount * t * t;
+```
+
+About 7,500 forms of a shared function or a member of DamageContact: a member `bool AmountAt(float d2, float rad, float& out) const` with a distance function that
+sums y, z, x is exact in 1.01 but leaves 2 lines (6 bytes) of 1.00. The tags stay:
+- Push arguments: the members as arguments are 102 to 145 lines off, accessors or an inline wrapper by value 7 (body) and 17 (trunk, hood): the original
+  evaluates amount, inner radius and outer radius from left to right, which named locals do.
+- `local`: plain 38 lines (110 bytes) in both builds; 576 forms with copies, other inversions and SetInverse functions, 60 with members of DentPart, 512
+  with other loop counters: none exact.
+- Square distance: of about 540 forms only the order y + (z + x) is exact.

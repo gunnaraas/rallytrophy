@@ -167,3 +167,10 @@ whole-vector copies: that turns the order of the three squares in delta.Length()
 ## 0x4746b0 `SkidMarks::AddSegment`: compared with the 1.00 build
 
 2027-01-02: 1.00 has another Expire. The instructions of the four tagged places are in 1.00; those of the plain forms (vector copies, Length(), `delta *= 1.0f / len`) are not.
+
+## 2027-01-02 (AddSegment 0x4746b0, nothing replaced)
+
+With both starts copied as whole vectors `delta.Length()` and `delta *= 1.0f / len` are exact behind them. So all four tags come down to the
+order of the stores in the two branches. The original stores x, z, alpha 0, alpha 1, v of 1, v of 0, y for a continued mark and alpha 0, x, alpha 1, v of 0, y, z, v of 1 for a new one.
+All orders of the seven stores by component (10,080 forms for each branch), and 5,616 for each branch with whole copies, Vec3::Set or an inline function for the start and plain,
+chained or inline stores for alpha and v: none exact. Best: 12 bytes (new mark), 28 bytes (continued mark).

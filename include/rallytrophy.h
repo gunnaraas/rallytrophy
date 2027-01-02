@@ -521,14 +521,12 @@ public:
     int m_assigned;     // 0x18: set after parsing a value
 };
 
-// GetVector2 and GetVector3 return the game's Vec2 and Vec3. The includes must stay here, not at the top: file_error
-// must be declared before std::operator+ (0x408fd0) of src/config.cpp.
+// GetVector2, GetVector3 and GetVector4 return the game's Vec2, Vec3 and ColorF: every key with four values is a color.
+// The includes must stay here, not at the top: file_error must be declared before std::operator+ (0x408fd0) of
+// src/config.cpp.
 #include "vec2.h"
 #include "vec3.h"
-// Storage of Vector2, 3 and 4: Config::ParseVector2 (0x405f50), ParseVector3 (0x406390), ParseVector4 (0x4067e0).
-// The empty constructor must stay: Stage::Stage (0x40c9b0) builds Stage::splashColor with the array constructor helper.
-// History: analysis/history/headers.md
-struct ConfigVector4 { ConfigVector4() {} ~ConfigVector4() {} float values[4]; };
+#include "color_f.h"
 
 // These must stay ordinary classes, not a template: their destructors (0x4096e0, 0x409720) must follow the ctype guard
 // of config.cpp.
@@ -561,7 +559,7 @@ public:
 class ConfigVector4Entry : public ConfigEntry {
 public:
     ConfigVector4Entry() { m_type = 5; } // CONFIG_VECTOR4
-    ConfigVector4 m_value; // 0x1c
+    ColorF m_value; // 0x1c
 };
 
 class Config {
@@ -583,7 +581,7 @@ public:
     const char* GetString(const char* key);                  // 0x408170
     const Vec2& GetVector2(const char* key);        // 0x408390
     const Vec3& GetVector3(const char* key);        // 0x4085e0
-    const ConfigVector4& GetVector4(const char* key);        // 0x408820
+    const ColorF& GetVector4(const char* key);        // 0x408820
     void Close();                                            // 0x405600
     ConfigEntry* Find(const char* key);                      // 0x407c90
 

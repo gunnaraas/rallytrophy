@@ -62,3 +62,13 @@ An inline accessor for object->meshes, by reference or by pointer, gives the sam
 ## 0x4ae4b0 `ModelCacheState::UploadVertices`: compared with the 1.00 build
 
 2027-01-02: 1.00 (0x4a95f0) has no "create vb" log line. Without that line five Bal calls are 141 lines off 1.00, one to four 42, none 62. So the number of sites is not the same in the two builds.
+
+## 2027-01-02 (UploadVertices 0x4ae4b0, tag retired)
+
+Replaced: the helper Bal and its five calls. The function is written like its sibling UploadIndices now: braces, `== 0` tests, `throw std::runtime_error("...")` and a
+reference for the list. Cause: the inline budget of a function grows with the size of its source tree. The throws expand as in the original when the tree has 708 to 721 nodes;
+the old text was smaller, and the calls raised the share of each site. The text has 709. Several ordinary combinations of braces, tests and message
+forms reach the range, so the bytes do not tell which one the original had.
+
+1.00 (0x4a95f0, without the log line) is 141 lines off with this text, the same as with the five calls. It becomes the same code only with about 14 more inline
+sites in front of the last throw; what they are is not known.

@@ -382,6 +382,7 @@ not expanded without `inline`.
 | braces round one statement, `!= 0` | 2 each |
 | `for (int i = 0; i < g; ++i) k = 1;` | 28 |
 | read of a member instead of a global | 2 more |
+| member of a nested object instead of a direct member | 2 more |
 
 **What follows from it:**
 
@@ -391,6 +392,10 @@ not expanded without `inline`.
 - A call that should be expanded (or the reverse) is a question of size: compute the range that gives the original's
   calls, then look for natural code of that size. Example: `VidImage::LoadTga` 0x4abf30, `Stage::Stage` 0x40c9b0,
   `Car::Car` 0x45e480 (near the limit of 35,000). Log 303, 325, 347.
+- A gap of a few dozen nodes can come from a wrong class boundary. `Stage::LoadConfig` 0x411600 needed two tricks until the
+  array of 20 reset flags moved from `Stage` into its member `StageScene` (20 stores, 40 nodes) and the five stand-ins for a
+  color became one class, [color_f.h](../include/color_f.h). It now gives the code of both builds. Look for such a cause
+  before you look for another trick.
 - `#pragma inline_depth` and `auto_inline` do not help (log 303, 360).
 
 These older ideas are wrong: the budget is spent from the end backwards; there is a fixed number of expansions; dummy

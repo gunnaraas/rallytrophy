@@ -23,10 +23,6 @@
 #include "input_state.h"
 #include "debug_log.h"
 
-// fakematch: 2026-12-25: our helpers, used once each for the count of inline calls; without either, 721 bytes of
-// Setup differ.
-static inline void UploadTexture(Texture* texture) { texture->Upload(g_renderDevice); }
-static inline Sprite* GetFlagSprite(Game* game) { return game->flags; }
 // Layout constants, in 1024x768 screen units. They must stay variables for the match: the original doesn't fold their
 // sums.
 static const float kRowStep = 42.0f;         // 0x4e15cc
@@ -119,18 +115,19 @@ void HighScoreMenu::Setup(Game* game)
     modeTexts[1].SetText(GetText(0x2a));
     box = new Sprite();
     box->texture = new Texture("data/menu/highscorebox.tga", 0x841, 0);
-    UploadTexture(box->texture);
+    box->texture->Upload(g_renderDevice);
     box->flags = 2;
     box->materialSources = 0xf;
-    Sprite::SetColor(box->emissive.v, 1.0f, 1.0f, 1.0f, 1.0f);
+    box->emissive.Set(1.0f, 1.0f, 1.0f, 1.0f);
     box->srcBlend = 5;
-    Sprite::SetColor(box->diffuse.v, 1.0f, 1.0f, 1.0f, 1.0f);
+    box->diffuse.Set(1.0f, 1.0f, 1.0f, 1.0f);
     box->destBlend = 6;
     box->alphaOp = 2;
-    flags = GetFlagSprite(m_game);
-    for (int i = 0; i < 5; i++) {
-        numExpert[i] = m_game->trackSelect.GetNumExpert(i + 1);
-        numArcade[i] = m_game->trackSelect.GetNumArcade(i + 1);
+    flags = m_game->flags;
+    int i;
+    for (i = 0; i < 5; i++) {
+        numExpert[i] = m_game->GetTrackSelect()->GetNumExpert(i + 1);
+        numArcade[i] = m_game->GetTrackSelect()->GetNumArcade(i + 1);
     }
     BuildRects();
 }

@@ -482,3 +482,12 @@ Inline nodes of the plain forms (2432 now, 2431 needed): without Sprite::SetText
 ## 0x461a40 `??1Car@@QAE@XZ`: compared with the 1.00 build
 
 2027-01-02: The list destructor of 1.00 has the instructions of the written-out Remove (204 lines off in all, 241 with Head / Remove).
+
+## Car::Car 0x45e480, Car::LoadTextures 0x463940, Car::AttachStage 0x464530, 2027-01-02
+
+- Car::Car, tag gone: `so->color.Set(1.0f, 1.0f, 0.85f, 0.0f)` replaces Sprite::SetColor on the light's color. Light::color is a ColorF (it was a Vec3 and a float colorAlpha), as the diffuse
+  color of a D3DLIGHT8. The constructor allows 14015 to 14037 nodes: Light::SetColor has to store through `v[]` and the alpha has to be written `so->color.a`; `v[3]` is one node too
+  many (14038, 13801 bytes), and SetColor through r, g, b gives 13782 bytes.
+- LoadTextures, one of two tags gone: the separate stores of `damaged` and `windows` are not needed for the inline budget any more. The function has 2455 nodes in a window of
+  2431 to 2472, and the chained stores (right to left) are exact too. Sprite::SetTexture stays tagged: without it 2440 nodes, 2466 needed.
+- AttachStage: `windowsMaterial->factorColor = ...` replaces a memcpy.

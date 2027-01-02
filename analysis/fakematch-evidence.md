@@ -6,16 +6,20 @@ Tags that are gone since then keep their row. The trick is the start of the tag'
 
 What the verdict says:
 
-- **in both builds** (59): the plain form is wrong in 1.00 as well, although the code around it differs. So the effect is no accident of one build. It does
+- **in both builds** (60): the plain form is wrong in 1.00 as well, although the code around it differs. So the effect is no accident of one build. It does
   **not** prove that our wording is the original's.
   Example: the reference in the driveshaft loop of `Car::ProcessContacts` had this verdict, and the same day a form without it was found that fits both
   builds equally well.
 - **speaks against it** (2): 1.00 has the plain form, or the number that the trick depends on fits 1.01 only.
-- **open** (71): the function is the same in both builds, is missing in 1.00, or differs too much to tell.
+- **open** (70): the function is the same in both builds, is missing in 1.00, or differs too much to tell.
 
 The column "1.00" is the class that tools/v100.py gives the function. "Distance" is the number of instruction lines that differ from the 1.00 function;
 "window" means the instructions in which the tagged and the plain form differ, looked up in the 1.00 function; "same code" means that only member offsets
 and addresses differ.
+
+Car's member offsets differ in 1.00, and offsets affect the order of operands. The rows of `Car::ProcessContacts` and `Car::UpdateWheelContact` were
+measured with the 1.01 offsets; with the 1.00 offsets ([history](history/car_damage.md)) our ProcessContacts is exact there, and UpdateWheelContact is exact
+without its two references and Vec3::Y(). Other rows of Car functions may be too pessimistic for the same reason.
 
 | File | Function | Trick | 1.00 | What the 1.00 build shows | Verdict |
 |---|---|---|---|---|---|
@@ -108,9 +112,9 @@ and addresses differ.
 | src/net_race.cpp | 0x4831c0 | one-use local, loads id after delta*other test … | changed | distance 198 tagged, 219 plain, the tagged window is in the 1.00 code, the plain one is not | in both builds |
 | src/pace_note_queue.cpp | 0x40b600 | the local is read once; `t < now - 5000` gives 444 differing bytes. | changed | 1.00 lacks the assist test; same code as the 1.00 function, plain 3 lines off | in both builds |
 | src/parallel_shadow.cpp | 0x46fe80 | a throwaway derived class emits the vtable and the deleting destructor. | same | same text in both builds | open |
-| src/parallel_shadow.cpp | 0x470940 | which values have names is a computed set; they decide the operand order. | changed | distance 149, 20 with registers masked; the set of names was not varied | open |
-| src/parallel_shadow.cpp | 0x470940 | only this row has a name; the two above are read directly. | changed | undecided: 149 tagged, 155 plain, both windows are in 1.00 | open |
-| src/parallel_shadow.cpp | 0x470940 | a second name for g_shadowCentre; without it 8 bytes differ, with `d -= ...` … | changed | distance 149 tagged, 151 plain; two of three windows are in 1.00 with the name only | in both builds |
+| src/parallel_shadow.cpp | 0x470940 | which values have names is a computed set; they decide the operand order. | changed | same code as 1.00 with the tagged text and one more global set at the start; the set of names was not varied in 1.00 | open |
+| src/parallel_shadow.cpp | 0x470940 | only this row has a name; the two above are read directly. | changed | with the one global of 1.00 added: same code tagged, 10 lines off plain | in both builds |
+| src/parallel_shadow.cpp | 0x470940 | a second name for g_shadowCentre; without it 8 bytes differ, with `d -= ...` … | changed | with the one global of 1.00 added: same code tagged, 6 lines off plain, 33 with whole vectors | in both builds |
 | src/parallel_shadow.cpp | 0x471ab0 | __forceinline; as plain inline, 1176 bytes of ProjectMeshes differ. | changed | distance 214 tagged, 303 plain; 1.00 expands all three uses | in both builds |
 | src/parallel_shadow.cpp | 0x471ab0 | a second name for g_shadowCentre; without it 16 bytes differ. | changed | distance 214 tagged, 216 plain; one window is in 1.00 with the name only; weak | in both builds |
 | src/race_mode.cpp | 0x488aa0 | the reference gives the alpha a memory home; a plain float makes the function … | numbers | same instructions, other numbers | open |
