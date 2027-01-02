@@ -174,3 +174,15 @@ With both starts copied as whole vectors `delta.Length()` and `delta *= 1.0f / l
 order of the stores in the two branches. The original stores x, z, alpha 0, alpha 1, v of 1, v of 0, y for a continued mark and alpha 0, x, alpha 1, v of 0, y, z, v of 1 for a new one.
 All orders of the seven stores by component (10,080 forms for each branch), and 5,616 for each branch with whole copies, Vec3::Set or an inline function for the start and plain,
 chained or inline stores for alpha and v: none exact. Best: 12 bytes (new mark), 28 bytes (continued mark).
+
+## SkidMarks::AddSegment 0x4746b0, 2027-01-02: all four tags gone
+
+The new quad is filled through the member `cur` (`cur->start = prev->end; cur->v[0].alpha = prev->v[3].alpha; ...`), and `SkidSegment* s = cur;` comes after that block.
+This replaces the int copies of SkLink and of the else arm, the helpers SkVertA and SkLink, the squared length in two steps (now `delta.Length()`) and the
+double `inv` (now `delta *= 1.0f / len`). Same bytes; the distance to 1.00 is 64 lines before and after.
+
+Why (the first half read from traces of c2, the second inferred from the results): a store through a local pointer used for a plain member path has no order against the other stores to the quad, so VC6 sinks the y of a copied vector. Through a
+pointer that is read again from the object, or through a reference that survives inlining, the stores keep an order where their offsets overlap.
+With `s->` in the block and whole-vector copies the function is 969 bytes instead of 972.
+Of 2,160 forms with the block written through `cur`, 60 are exact, all with `cur->v[0].v = cur->v[1].v = prev->v[3].v`. With the two v stored in two statements the best
+has 6 differing bytes, in the operand order of Length(). The copies can go through `prev->` (36 of the 60) or a local `p`; the order of `delta` and `side` is free.

@@ -66,29 +66,6 @@ void CarSparks::Update(float dt)
 static const float kInv32767 = 1.0f / 32767.0f;
 
 
-
-// The camera's previous matrix as a SceneTransform: the constructor copies the rotation rows and w, Render sets the
-// position.
-struct PreviousCameraMatrix : SceneTransform {
-    PreviousCameraMatrix(const Camera* camera)
-    {
-        m[0] = camera->previous.m[0];
-        m[1] = camera->previous.m[1];
-        m[2] = camera->previous.m[2];
-        m[3] = camera->previous.m[3];
-        m[4] = camera->previous.m[4];
-        m[5] = camera->previous.m[5];
-        m[6] = camera->previous.m[6];
-        m[7] = camera->previous.m[7];
-        m[8] = camera->previous.m[8];
-        m[9] = camera->previous.m[9];
-        m[10] = camera->previous.m[10];
-        m[11] = camera->previous.m[11];
-        m[15] = camera->previous.m[15];
-    }
-};
-
-
 // Draws the sparks: each live particle is a quad stretched along its way relative to the camera in 0.03 s. With the
 // camera's previous matrix that way is measured over the last frame, without it from the speed of the particle alone.
 // `lens` must stay constructor-built for the match.
@@ -119,7 +96,7 @@ void CarSparks::Render(RenderDevice* device, Camera* camera)
     // forms, none exact). Behind the branch the original has it on the x87 stack and in memory.
     float frames;
     if (camera->hasPrevious) {
-        PreviousCameraMatrix lens(camera);
+        SceneTransform lens(camera->previous);
         lens.position = camera->previousPosition;
         cam.SetInverseOf(lens);
         cam.m[12] = -lens.Row(0).Dot(lens.Row(3));

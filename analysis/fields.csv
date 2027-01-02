@@ -682,6 +682,16 @@ Car,,,smokeB,tyreSmoke,"clear from the code: its spawners need slip of the tyres
 Car,,,exhaustFlag,hasExhaust,sure: set when the model has the part ext_pipe01
 Car,,,sprite1be90,glowMaterial,sure: material of the glow parts of the lights; LightsLit.tga or LightsBraking.tga
 Car,,,flareTex,flareMaterials,"sure: Sprites (materials) of FlareFront.tga, FlareRear.tga, FlareBrake.tga, FlareReverse.tga"
+Car,,,flareMaterials[0],flareFront,sure: the Sprite (material) of FlareFront.tga (LoadTextures 0x463940)
+Car,,,flareMaterials[1],flareRear,sure: the Sprite (material) of FlareRear.tga (LoadTextures 0x463940)
+Car,,,flareMaterials[2],flareBrake,sure: the Sprite (material) of FlareBrake.tga (LoadTextures 0x463940)
+Car,,,flareMaterials[3],flareReverse,sure: the Sprite (material) of FlareReverse.tga (LoadTextures 0x463940)
+Car,,,meters[0],metersKmh,sure: the Sprite of OverlayMetersKmh.tga (LoadTextures 0x463940)
+Car,,,meters[1],metersMph,sure: the Sprite of OverlayMetersMph.tga (LoadTextures 0x463940)
+Car,,,lightTex[0],lightsLit,sure: glowMaterial's texture without the brake (UpdateLights)
+Car,,,lightTex[1],lightsBraking,sure: glowMaterial's texture with the brake on (UpdateLights)
+Stage,,,particleSprites[0],sparkSprite,sure: the additive Sprite that Car::AttachStage gives to the sparks
+Stage,,,particleSprites[1],particleSprite,sure: the same texture with alpha; Car::AttachStage gives it to dust smoke and spray
 Car,,,mat1500,tireSets,sure: the five records Tire0..Tire4 of tires.ini; LoadTyreDynamics takes the one of the chosen tyre
 Car,,,vec205c,speedIndicatorAxis,sure: row 2 of the parts indicator_speed and indicator_rpm: the axis on which UpdateVisuals turns the needle
 Car,,,vec2068,rpmIndicatorAxis,sure: row 2 of the parts indicator_speed and indicator_rpm: the axis on which UpdateVisuals turns the needle

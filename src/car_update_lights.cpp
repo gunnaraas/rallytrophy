@@ -96,9 +96,9 @@ void Car::UpdateLights()
     bool reversing = drivetrain.gear == -1;
     if (glowMaterial) {
         if (braking) {
-            glowMaterial->texture = lightTex[1];
+            glowMaterial->texture = lightsBraking;
         } else {
-            glowMaterial->texture = lightTex[0];
+            glowMaterial->texture = lightsLit;
         }
     }
     for (i = 0; i < 2; i++) {

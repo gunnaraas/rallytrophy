@@ -97,3 +97,7 @@ insert(end(), 1, object) is exact. No other function needs such an inline functi
 ## ModelFile::ReadLight 0x4b1640, 2027-01-02
 
 `o->color.Set(v.x, v.y, v.z, 0)` replaces three float locals and four stores in the order x, y, alpha, z.
+
+## ModelFile::ReadMaterial 0x4b0180, 2027-01-02
+
+Exact with ColorF::Set, `materials->Head()`, `Next()`, `Data()` and `materials->AddTail(result)`. The list append was written out before.

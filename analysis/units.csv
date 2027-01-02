@@ -121,7 +121,7 @@ unit,start,end,file,main_class,functions,other_files_with_markers_here,border,as
 120,0x4a65c0,0x4a6890,mesh_list.cpp,MeshList,8,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x4a6860
 121,0x4a6890,0x4a7d30,model_triangle_cache.cpp,ModelObject,15,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x4a7d00
 122,0x4a7d30,0x4a7f30,fpu_control.cpp,FastMathTables,6,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x4a7f00
-123,0x4a7f30,0x4a7fd0,spline.cpp,Vec3Slot,1,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x4a7fa0
+123,0x4a7f30,0x4a7fd0,spline.cpp,Vec3,1,,sure,sure,ends with the ctype<wchar_t>::id guard at 0x4a7fa0
 124,0x4a7fd0,0x4a8560,texture.cpp,Texture,12,,sure,likely,ends with the ctype<wchar_t>::id guard at 0x4a8530; markers outside (folded or shared inline bodies): 0x4a8560
 125,0x4a8560,0x4a8ae0,sprite.cpp,Sprite,5,texture.cpp,sure,likely,ends with the ctype<wchar_t>::id guard at 0x4a8ab0
 126,0x4a8ae0,0x4a94c0,loading_screen.cpp,LoadingScreen,5,,sure,likely,ends with the ctype<wchar_t>::id guard at 0x4a9490; markers outside (folded or shared inline bodies): 0x4a94c0

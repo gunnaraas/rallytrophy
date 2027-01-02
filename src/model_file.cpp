@@ -63,20 +63,12 @@ Vec3* __cdecl ReadModelVector(File* file)
     return &result;
 }
 
-// ReadModelMatrix's static matrix has an out-of-line empty constructor (0x490ad0).
-struct ModelReadMatrix : SceneTransform { ModelReadMatrix(); }; // empty ctor 0x490ad0
-
 // FUNCTION: RALLYTROPHY 0x4af500
 SceneTransform* __cdecl ReadModelMatrix(File* file)
 {
-    static ModelReadMatrix result;
+    static SceneTransform result;
     file->Read(&result, 64);
     return &result;
-}
-
-// Empty; the linker folded it into 0x490ad0. It must stay inline and defined after its only use for the match.
-inline ModelReadMatrix::ModelReadMatrix()
-{
 }
 
 // FUNCTION: RALLYTROPHY 0x4af560
@@ -230,9 +222,9 @@ Sprite* ModelFile::ReadMaterial(File* file)
     texture = *ReadModelString(file);
     texture2 = *ReadModelString(file);
     texture3 = *ReadModelString(file);
-    for (List<Sprite*>::Node* scan = materials->m_head; scan; scan = scan->next)
+    for (List<Sprite*>::Node* scan = materials->Head(); scan; scan = scan->Next())
     {
-        Sprite* sp = scan->data;
+        Sprite* sp = scan->Data();
         if (name == sp->name)
             return sp;
     }
@@ -242,10 +234,10 @@ Sprite* ModelFile::ReadMaterial(File* file)
     result->srcBlend = c;
     result->destBlend = d;
     result->unk0c = e;
-    Sprite::SetColor(result->ambient.v, c0.x, c0.y, c0.z, 0);
-    Sprite::SetColor(result->diffuse.v, c1.x, c1.y, c1.z, h);
-    Sprite::SetColor(result->emissive.v, c2.x, c2.y, c2.z, 0);
-    Sprite::SetColor(result->specular.v, c3.x, c3.y, c3.z, 0);
+    result->ambient.Set(c0.x, c0.y, c0.z, 0);
+    result->diffuse.Set(c1.x, c1.y, c1.z, h);
+    result->emissive.Set(c2.x, c2.y, c2.z, 0);
+    result->specular.Set(c3.x, c3.y, c3.z, 0);
     result->power = power * 100.0f;
     if (d != 1) {
         result->alphaOp = 2;
@@ -271,21 +263,7 @@ Sprite* ModelFile::ReadMaterial(File* file)
             result->texture3 = textures->LoadSpecial(texture3.c_str(), 0x40);
         }
     }
-    List<Sprite*>::Node* node = materials->m_free;
-    if (!node) {
-        node = new List<Sprite*>::Node;
-    } else {
-        materials->m_free = node->next;
-        --materials->m_freeCount;
-    }
-    List<Sprite*>::Node* tail = materials->m_tail;
-    node->data = result;
-    node->prev = tail;
-    node->next = 0;
-    if (tail) tail->next = node;
-    else materials->m_head = node;
-    materials->m_tail = node;
-    ++materials->m_count;
+    materials->AddTail(result);
     return result;
 }
 

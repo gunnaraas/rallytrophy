@@ -24,7 +24,7 @@ public:
     std::string file;                  // 0x00: "SfxNNFile"
     float height;                      // 0x10: "SfxNNHeight"
     int volume;                        // 0x14: "SfxNNVolume"
-    float attenuation[2];              // 0x18: "SfxNNAttenuation" (near, far)
+    Vec2 attenuation;                  // 0x18: "SfxNNAttenuation" (near, far)
 };
 
 class Game {

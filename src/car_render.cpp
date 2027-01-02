@@ -324,9 +324,9 @@ void Car::DrawGauges()
     if (!g_options.gaugesEnabled) {
         base = g_game->meters;
     } else if (g_options.imperialUnits) {
-        base = meters[1];
+        base = metersMph;
     } else {
-        base = meters[0];
+        base = metersKmh;
     }
     Sprite* needles = g_game->indicators;
     Sprite* gear = g_game->gearFonts;

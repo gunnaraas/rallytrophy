@@ -14,13 +14,8 @@ public:
     ~Sprite();                         // 0x4a86d0
     void InitDefaults();               // 0x4a8710
     void Assign(const Sprite* other);  // 0x4a87f0
-    // fakematch: 2026-12-25: setters for Car::LoadTextures and Car::Car; with plain stores their lengths
-    // differ.
-    void SetTexture(Texture* value) { texture = value; }
+    // fakematch: 2026-12-25: a setter for Car::Car; with plain stores its length differs.
     void SetEffect(int value) { effect = value; }
-    // Sets one color (r, g, b, a) of a sprite: diffuse, specular, emissive, ambient, factorColor or a ColorF such
-    // as LoadingScreen::tint.
-    static void SetColor(float* c, float r, float g, float b, float a) { c[0] = r; c[1] = g; c[2] = b; c[3] = a; }
     Texture* texture;                  // 0x00
     // 0x04 is the second texture: ModelFile's material reader stores the BMF material's texture2 there, the car and
     // rally info photos keep InfoPhotoFull.tga there and free it with the first (CarSelectMenu::LoadCars / Release,

@@ -212,3 +212,7 @@ About 37,000 more forms, none exact; the plain tail (`s /= s.Length()`, `s.Clear
 code in front: with 57 or 58 unused temporaries more it is exact. Plain changes that move towards it: the sphere test as a function of two spheres (2 missing),
 `lo -= Vec3(r, r, r); hi += Vec3(r, r, r);` (6), an index name per axis (23). Together with `s = Vec3(0, 0, 0)` the box form leaves 2 bytes, the order in which the
 zeros are stored. Exact forms need redundant parentheses around a compared value, which is no gain.
+
+## Contact 0x419770, 2027-01-02, third pass
+About 20,000 more forms (the start of s, the box, the sphere test, the normal at the end, the axis tests), none exact; `s = Vec3(0, 0, 0)` with the box moved by a
+Vec3 still leaves 2 bytes, the order in which the zeros are stored.

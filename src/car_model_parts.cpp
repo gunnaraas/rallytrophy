@@ -237,14 +237,14 @@ void Car::SetTransparent(int mode)
         while (live) {
             if (!saved) break;
             Sprite* mat = live->data;
-            Sprite::SetColor(mat->diffuse.v, 1.0f, 1.0f, 1.0f, 0.0f);
+            mat->diffuse.Set(1.0f, 1.0f, 1.0f, 0.0f);
             mat->flags = 2;
             mat->alphaOp = 2;
             Sprite* orig = saved->data;
-            Sprite::SetColor(mat->emissive.v, 0.0f, 0.0f, 0.0f, 0.0f);
-            Sprite::SetColor(mat->ambient.v, 1.0f, 1.0f, 1.0f, 1.0f);
+            mat->emissive.Set(0.0f, 0.0f, 0.0f, 0.0f);
+            mat->ambient.Set(1.0f, 1.0f, 1.0f, 1.0f);
             mat->effect = 0;
-            Sprite::SetColor(mat->specular.v, 0.0f, 0.0f, 0.0f, 0.0f);
+            mat->specular.Set(0.0f, 0.0f, 0.0f, 0.0f);
             mat->colorArg1 = 3;
             mat->colorOp = 4;
             mat->colorArg2 = 1;

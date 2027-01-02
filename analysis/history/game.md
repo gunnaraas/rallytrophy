@@ -370,3 +370,13 @@ DrawBarStep 0x437cc0: 2,840 from the form with `h` in front of `color`, 11 bytes
 
 An accessor for `Game::trackSelect` (name ours). HighScoreMenu::Setup needs its two inline calls. The eleven other functions that read `trackSelect` through `g_game` or `m_game`
 are exact with it as well and use it now; the macro STAGES of race_mode.cpp is gone. Stage::Stage alone differs with it and reads the member.
+
+## Game::CreateUiResources 0x431f40, 2027-01-02
+
+Exact with ColorF::Set after the text lost nodes: SfxRecord::attenuation is a Vec2 copied with CopyVector, the digits of the keys are stored without intermediate names, and the four menu sounds are used
+directly (the local `SoundSource* source` is gone). 2235 nodes, window 2080 to 2464. The distance to 1.00 is the extra arguments of Config::Load only.
+
+## Game::DrawBarStep 0x437cc0, 2027-01-02 (tag stays)
+
+Four searches, 6,700 forms (orders, Vec2 sums and locals, a quad helper with values or references). Exact only with the sum in two statements that start from `size`; the
+best plain form has 11 differing bytes. RunConfirmDialog 0x436250: 126 forms more, 6 bytes at best.

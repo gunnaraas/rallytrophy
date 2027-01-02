@@ -114,9 +114,9 @@ void PlayerNameMenu::Setup(Game* game)
     plate->flags = 2;
     plate->materialSources = 0xf;
     plate->srcBlend = 5;
-    Sprite::SetColor(plate->emissive.v, 1.0f, 1.0f, 1.0f, 1.0f);
+    plate->emissive.Set(1.0f, 1.0f, 1.0f, 1.0f);
     plate->destBlend = 6;
-    Sprite::SetColor(plate->diffuse.v, 1.0f, 1.0f, 1.0f, 1.0f);
+    plate->diffuse.Set(1.0f, 1.0f, 1.0f, 1.0f);
     plate->alphaOp = 2;
 }
 

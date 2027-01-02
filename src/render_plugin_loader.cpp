@@ -1,5 +1,6 @@
 // RenderPluginLoader (g_renderPluginLoader): loads the renderer plugin DLLs and keeps their devices.
 #include "rallytrophy.h"
+#include "render_plugin_loader.h"
 #include "fpu_control.h"
 
 typedef List<RenderDevice*>* (*BeGetDevicesFunc)();

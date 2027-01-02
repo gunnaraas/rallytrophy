@@ -72,3 +72,13 @@ Members for the center of a selected item (ItemCenterX, ItemCenterY in MenuScree
 Exact without UploadTexture and GetFlagSprite: `m_game->GetTrackSelect()->GetNumExpert(i + 1)` (see game.md) gives the two inline calls behind the last text, and the function stays
 in its window of 656 to 678 nodes (678) with ColorF::Set for at least one of the two colors and `int i;` in front of the loop. With Sprite::SetColor twice, or `for (int i`, it has 681 or more: 506 bytes.
 Distance to 1.00 unchanged (47 lines; 1.00 has one row less).
+
+## HighScoreMenu::Frame 0x42c8e0, 2027-01-02 (tag kept)
+
+The limit written out has 2876 nodes; it needs 2672 to 2758. None of 11 plain changes saves more than 36.
+
+## HighScoreMenu::Frame 0x42c8e0, 2027-01-02 (tag stays)
+
+Inline nodes of the caller: 2784 with LimitRallyStage, 2876 with it written out; the original's choices need 2672 to about 2758. Plain changes and what they save: no
+braces on 22 single statements 48, a local for the limit 20, the label by reference 9. Changes that save more (Contains once per row 36, the color object of the title 25,
+GetMouseCursor 24) give other code. No combination that keeps the code reaches the window.

@@ -160,7 +160,8 @@ public:
     Texture* lakeFrames[0x20];              // 0x884: water_loop frames
     Texture* lakeTex;                       // 0x904: the first frame, the lake material's texture
     Sprite skidSprites[1];                  // 0x908
-    Sprite* particleSprites[2];            // 0x9dc: one texture: [0] additive (sparks), [1] alpha (dust, smoke, spray)
+    Sprite* sparkSprite;                   // 0x9dc: additive (the sparks of the cars)
+    Sprite* particleSprite;                // 0x9e0: the same texture with alpha (dust, smoke, spray)
     Texture* carEnvTex;                     // 0x9e4: CarBodyEnv<stage>.tga (InitEnvironment)
     // The track recorder: while 0x9e8 is set, CollectVisible (0x411170) calls AddPoint (0x4149d0), which reads the body
     // of the object at 0x9ec and appends to the TrackPoint vector at 0x9f0.

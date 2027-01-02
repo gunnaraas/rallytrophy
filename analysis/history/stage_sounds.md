@@ -157,3 +157,7 @@ So the place is well supported, and `ext.Clear();`, `rec`, then the two edges of
 ## 0x4150b0 `Stage::AddSplit`: compared with the 1.00 build
 
 2027-01-02: With real log calls our text gives the 1.00 code. With `rec` in front of `ext` 6 lines differ.
+
+## Stage::AddSplit 0x4150b0, 2027-01-02 (tag stays)
+
+1,170 forms, 12 exact: `rec` (pointer or reference) always stands after ext is cleared and before `ext.x`. `splits[n]` written out at all or the first uses is not exact.

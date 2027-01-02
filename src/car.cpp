@@ -177,8 +177,8 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
     steeringLo = 0;
     interiorHi = 0;
     steeringHi = 0;
-    meters[0] = 0;
-    meters[1] = 0;
+    metersKmh = 0;
+    metersMph = 0;
     cockpit = 1;
     parallelShadow = 0;
     player = 0;
@@ -193,8 +193,8 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
     DEBUG_LOG("reset collisionlist");
     glow[0] = 0;
     glow[1] = 0;
-    lightTex[0] = 0;
-    lightTex[1] = 0;
+    lightsLit = 0;
+    lightsBraking = 0;
     glowMaterial = 0;
     placementQuery.Reserve(0x400);
     nearbyQuery.Reserve(0x400);
@@ -329,31 +329,31 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
             shadowTyre[3] = new ModelObject(part);
 #define UNMIRRORED
 #define MIRRORED light->SetMirror(1);
-#define LIGHT_BRANCH(NAME, SLOT, K, MIRROR)                                                          \
+#define LIGHT_BRANCH(NAME, SLOT, K, MATERIAL, MIRROR)                                                \
         else if (IsNamed(name, NAME))                                                                \
-        {                                                                                           \
-            light = new CarLight;                                                                   \
-            light->local = part->local;                                                             \
-            light->position = part->position;                                                     \
-            light->SetTexture(flareMaterials[K]);                                                         \
-            light->SetSize(flare[K].radius);                                                        \
-            light->SetBias(flare[K].bias);                                                 \
-            MIRROR                                                                                  \
-            light->SetExponent(flare[K].exponent);                                         \
-            SLOT.light = light;                                                                     \
+        {                                                                                            \
+            light = new CarLight;                                                                    \
+            light->local = part->local;                                                              \
+            light->position = part->position;                                                        \
+            light->SetTexture(MATERIAL);                                                             \
+            light->SetSize(flare[K].radius);                                                         \
+            light->SetBias(flare[K].bias);                                                           \
+            MIRROR                                                                                   \
+            light->SetExponent(flare[K].exponent);                                                   \
+            SLOT.light = light;                                                                      \
         }
-        LIGHT_BRANCH(kLightFrontLeft01Name, lightFrontLeft[0], 0, UNMIRRORED)
-        LIGHT_BRANCH(kLightFrontLeft02Name, lightFrontLeft[1], 0, UNMIRRORED)
-        LIGHT_BRANCH(kLightFrontLeft03Name, lightFrontLeft[2], 0, UNMIRRORED)
-        LIGHT_BRANCH(kLightFrontRight01Name, lightFrontRight[0], 0, MIRRORED)
-        LIGHT_BRANCH(kLightFrontRight02Name, lightFrontRight[1], 0, MIRRORED)
-        LIGHT_BRANCH(kLightFrontRight03Name, lightFrontRight[2], 0, MIRRORED)
-        LIGHT_BRANCH(kLightRearLeftName, lightRear[0], 1, UNMIRRORED)
-        LIGHT_BRANCH(kLightRearRightName, lightRear[1], 1, MIRRORED)
-        LIGHT_BRANCH(kLightBrakeLeftName, lightBrake[0], 2, UNMIRRORED)
-        LIGHT_BRANCH(kLightBrakeRightName, lightBrake[1], 2, MIRRORED)
-        LIGHT_BRANCH(kLightReverse01Name, lightReverse[0], 3, UNMIRRORED)
-        LIGHT_BRANCH(kLightReverse02Name, lightReverse[1], 3, MIRRORED)
+        LIGHT_BRANCH(kLightFrontLeft01Name, lightFrontLeft[0], 0, flareFront, UNMIRRORED)
+        LIGHT_BRANCH(kLightFrontLeft02Name, lightFrontLeft[1], 0, flareFront, UNMIRRORED)
+        LIGHT_BRANCH(kLightFrontLeft03Name, lightFrontLeft[2], 0, flareFront, UNMIRRORED)
+        LIGHT_BRANCH(kLightFrontRight01Name, lightFrontRight[0], 0, flareFront, MIRRORED)
+        LIGHT_BRANCH(kLightFrontRight02Name, lightFrontRight[1], 0, flareFront, MIRRORED)
+        LIGHT_BRANCH(kLightFrontRight03Name, lightFrontRight[2], 0, flareFront, MIRRORED)
+        LIGHT_BRANCH(kLightRearLeftName, lightRear[0], 1, flareRear, UNMIRRORED)
+        LIGHT_BRANCH(kLightRearRightName, lightRear[1], 1, flareRear, MIRRORED)
+        LIGHT_BRANCH(kLightBrakeLeftName, lightBrake[0], 2, flareBrake, UNMIRRORED)
+        LIGHT_BRANCH(kLightBrakeRightName, lightBrake[1], 2, flareBrake, MIRRORED)
+        LIGHT_BRANCH(kLightReverse01Name, lightReverse[0], 3, flareReverse, UNMIRRORED)
+        LIGHT_BRANCH(kLightReverse02Name, lightReverse[1], 3, flareReverse, MIRRORED)
         else if (IsNamed(name, kExtPipe01Name))
         {
             hasExhaust = 1;
@@ -1308,8 +1308,6 @@ void Car::LoadTiresIni(const char* path, unsigned int checksum)
 // Loads the car's flare, light, window and meter textures from its directory and sets up their sprites; creates the
 // cube map for reflectionDetail 2.
 // FUNCTION: RALLYTROPHY 0x463940
-// fakematch: 2026-12-24: Sprite::SetTexture supplies inline nodes; with plain stores of the texture the body has 2440
-// nodes and needs 2466.
 // History: analysis/history/car.md
 void Car::LoadTextures(const std::string& dir)
 {
@@ -1317,76 +1315,76 @@ void Car::LoadTextures(const std::string& dir)
     std::string b;
 
     a = dir + "FlareFront.tga";
-    flareMaterials[0] = new Sprite;
-    flareMaterials[0]->SetTexture(textureCache->Load(a.c_str(), 0x40));
-    flareMaterials[0]->srcBlend = 2;
-    flareMaterials[0]->destBlend = 2;
-    flareMaterials[0]->materialSources = 0xb;
-    flareMaterials[0]->flags = 2;
-    Sprite::SetColor(flareMaterials[0]->emissive.v, 0, 0, 0, 0);
-    flareMaterials[0]->surfaceId = -1;
-    Sprite::SetColor(flareMaterials[0]->ambient.v, 0, 0, 0, 0);
-    flareMaterials[0]->fogColorMode = 1;
-    materials2.AddTail(flareMaterials[0]);
+    flareFront = new Sprite;
+    flareFront->texture = textureCache->Load(a.c_str(), 0x40);
+    flareFront->srcBlend = 2;
+    flareFront->destBlend = 2;
+    flareFront->materialSources = 0xb;
+    flareFront->flags = 2;
+    flareFront->emissive.Set(0, 0, 0, 0);
+    flareFront->surfaceId = -1;
+    flareFront->ambient.Set(0, 0, 0, 0);
+    flareFront->fogColorMode = 1;
+    materials2.AddTail(flareFront);
 
     a = dir + "FlareRear.tga";
-    flareMaterials[1] = new Sprite;
-    flareMaterials[1]->SetTexture(textureCache->Load(a.c_str(), 0x40));
-    flareMaterials[1]->srcBlend = 2;
-    flareMaterials[1]->destBlend = 2;
-    flareMaterials[1]->materialSources = 0xb;
-    flareMaterials[1]->flags = 2;
-    Sprite::SetColor(flareMaterials[1]->emissive.v, 0, 0, 0, 0);
-    flareMaterials[1]->surfaceId = -1;
-    Sprite::SetColor(flareMaterials[1]->ambient.v, 0, 0, 0, 0);
-    flareMaterials[1]->fogColorMode = 1;
-    materials2.AddTail(flareMaterials[1]);
+    flareRear = new Sprite;
+    flareRear->texture = textureCache->Load(a.c_str(), 0x40);
+    flareRear->srcBlend = 2;
+    flareRear->destBlend = 2;
+    flareRear->materialSources = 0xb;
+    flareRear->flags = 2;
+    flareRear->emissive.Set(0, 0, 0, 0);
+    flareRear->surfaceId = -1;
+    flareRear->ambient.Set(0, 0, 0, 0);
+    flareRear->fogColorMode = 1;
+    materials2.AddTail(flareRear);
 
     a = dir + "FlareBrake.tga";
-    flareMaterials[2] = new Sprite;
-    flareMaterials[2]->name = "flare brake";
-    flareMaterials[2]->SetTexture(textureCache->Load(a.c_str(), 0x40));
-    flareMaterials[2]->srcBlend = 2;
-    flareMaterials[2]->destBlend = 2;
-    Sprite::SetColor(flareMaterials[2]->emissive.v, 0, 0, 0, 0);
-    flareMaterials[2]->materialSources = 0xb;
-    Sprite::SetColor(flareMaterials[2]->diffuse.v, 1.0f, 1.0f, 1.0f, 1.0f);
-    flareMaterials[2]->flags = 2;
-    flareMaterials[2]->surfaceId = -1;
-    Sprite::SetColor(flareMaterials[2]->ambient.v, 0, 0, 0, 0);
-    flareMaterials[2]->fogColorMode = 1;
-    materials2.AddTail(flareMaterials[2]);
+    flareBrake = new Sprite;
+    flareBrake->name = "flare brake";
+    flareBrake->texture = textureCache->Load(a.c_str(), 0x40);
+    flareBrake->srcBlend = 2;
+    flareBrake->destBlend = 2;
+    flareBrake->emissive.Set(0, 0, 0, 0);
+    flareBrake->materialSources = 0xb;
+    flareBrake->diffuse.Set(1.0f, 1.0f, 1.0f, 1.0f);
+    flareBrake->flags = 2;
+    flareBrake->surfaceId = -1;
+    flareBrake->ambient.Set(0, 0, 0, 0);
+    flareBrake->fogColorMode = 1;
+    materials2.AddTail(flareBrake);
 
     a = dir + "FlareReverse.tga";
-    flareMaterials[3] = new Sprite;
-    flareMaterials[3]->SetTexture(textureCache->Load(a.c_str(), 0x40));
-    flareMaterials[3]->srcBlend = 2;
-    flareMaterials[3]->destBlend = 2;
-    Sprite::SetColor(flareMaterials[3]->emissive.v, 0, 0, 0, 0);
-    flareMaterials[3]->materialSources = 0xb;
-    Sprite::SetColor(flareMaterials[3]->diffuse.v, 1.0f, 1.0f, 1.0f, 1.0f);
-    flareMaterials[3]->flags = 2;
-    flareMaterials[3]->surfaceId = -1;
-    Sprite::SetColor(flareMaterials[3]->ambient.v, 0, 0, 0, 0);
-    flareMaterials[3]->fogColorMode = 1;
-    materials2.AddTail(flareMaterials[3]);
+    flareReverse = new Sprite;
+    flareReverse->texture = textureCache->Load(a.c_str(), 0x40);
+    flareReverse->srcBlend = 2;
+    flareReverse->destBlend = 2;
+    flareReverse->emissive.Set(0, 0, 0, 0);
+    flareReverse->materialSources = 0xb;
+    flareReverse->diffuse.Set(1.0f, 1.0f, 1.0f, 1.0f);
+    flareReverse->flags = 2;
+    flareReverse->surfaceId = -1;
+    flareReverse->ambient.Set(0, 0, 0, 0);
+    flareReverse->fogColorMode = 1;
+    materials2.AddTail(flareReverse);
 
     a = dir + "LightsLit.tga";
-    lightTex[0] = textureCache->Load(a.c_str(), 0x40);
+    lightsLit = textureCache->Load(a.c_str(), 0x40);
     a = dir + "LightsBraking.tga";
-    lightTex[1] = textureCache->Load(a.c_str(), 0x40);
+    lightsBraking = textureCache->Load(a.c_str(), 0x40);
     glowMaterial = new Sprite;
-    glowMaterial->SetTexture(lightTex[0]);
+    glowMaterial->texture = lightsLit;
     glowMaterial->srcBlend = 2;
     glowMaterial->destBlend = 2;
-    Sprite::SetColor(glowMaterial->emissive.v, 1.0f, 1.0f, 1.0f, 1.0f);
+    glowMaterial->emissive.Set(1.0f, 1.0f, 1.0f, 1.0f);
     glowMaterial->materialSources = 0xf;
     glowMaterial->zBias = 0xf;
     glowMaterial->flags = 2;
     glowMaterial->fogColorMode = -1;
-    Sprite::SetColor(glowMaterial->ambient.v, 0, 0, 0, 0);
+    glowMaterial->ambient.Set(0, 0, 0, 0);
     glowMaterial->colorOp = 4;
-    Sprite::SetColor(glowMaterial->diffuse.v, 1.0f, 1.0f, 1.0f, 1.0f);
+    glowMaterial->diffuse.Set(1.0f, 1.0f, 1.0f, 1.0f);
     glowMaterial->alphaOp = 1;
 
     if (flags & 2) {
@@ -1415,30 +1413,30 @@ void Car::LoadTextures(const std::string& dir)
 
     if (flags & 1) {
         b = dir + "OverlayMetersKmh.tga";
-        meters[0] = new Sprite;
-        meters[0]->texture = textureCache->Load(b.c_str(), 0x441);
-        meters[0]->srcBlend = 5;
-        meters[0]->destBlend = 6;
-        Sprite::SetColor(meters[0]->emissive.v, 1.0f, 1.0f, 1.0f, 1.0f);
-        meters[0]->colorOp = 2;
-        Sprite::SetColor(meters[0]->diffuse.v, 1.0f, 1.0f, 1.0f, 1.0f);
-        meters[0]->alphaOp = 2;
-        meters[0]->materialSources = 0xf;
-        meters[0]->flags = 2;
-        materials2.AddTail(meters[0]);
+        metersKmh = new Sprite;
+        metersKmh->texture = textureCache->Load(b.c_str(), 0x441);
+        metersKmh->srcBlend = 5;
+        metersKmh->destBlend = 6;
+        metersKmh->emissive.Set(1.0f, 1.0f, 1.0f, 1.0f);
+        metersKmh->colorOp = 2;
+        metersKmh->diffuse.Set(1.0f, 1.0f, 1.0f, 1.0f);
+        metersKmh->alphaOp = 2;
+        metersKmh->materialSources = 0xf;
+        metersKmh->flags = 2;
+        materials2.AddTail(metersKmh);
 
         b = dir + "OverlayMetersMph.tga";
-        meters[1] = new Sprite;
-        meters[1]->texture = textureCache->Load(b.c_str(), 0x441);
-        meters[1]->srcBlend = 5;
-        meters[1]->destBlend = 6;
-        Sprite::SetColor(meters[1]->emissive.v, 1.0f, 1.0f, 1.0f, 1.0f);
-        meters[1]->colorOp = 2;
-        Sprite::SetColor(meters[1]->diffuse.v, 1.0f, 1.0f, 1.0f, 1.0f);
-        meters[1]->alphaOp = 2;
-        meters[1]->materialSources = 0xf;
-        meters[1]->flags = 2;
-        materials2.AddTail(meters[1]);
+        metersMph = new Sprite;
+        metersMph->texture = textureCache->Load(b.c_str(), 0x441);
+        metersMph->srcBlend = 5;
+        metersMph->destBlend = 6;
+        metersMph->emissive.Set(1.0f, 1.0f, 1.0f, 1.0f);
+        metersMph->colorOp = 2;
+        metersMph->diffuse.Set(1.0f, 1.0f, 1.0f, 1.0f);
+        metersMph->alphaOp = 2;
+        metersMph->materialSources = 0xf;
+        metersMph->flags = 2;
+        materials2.AddTail(metersMph);
     }
 
     if (reflectionDetail == 2) {
@@ -1490,17 +1488,17 @@ void Car::AttachStage(Stage* stage, int)
     if (driveLight) {
         driveLight->SetIntensity(stage->scene.driveLightIntensity);
     }
-    dust.SetTexture(stage->particleSprites[1]);
-    spray.SetTexture(stage->particleSprites[1]);
-    tyreSmoke.SetTexture(stage->particleSprites[1]);
-    sparks.SetTexture(stage->particleSprites[0]);
-    exhaust.SetTexture(stage->particleSprites[1]);
+    dust.SetTexture(stage->particleSprite);
+    spray.SetTexture(stage->particleSprite);
+    tyreSmoke.SetTexture(stage->particleSprite);
+    sparks.SetTexture(stage->sparkSprite);
+    exhaust.SetTexture(stage->particleSprite);
     dust.SetColor((const Vec3*)stage->scene.particleColor.v);
     if (windowsMaterial) {
         windowsMaterial->factorColor = this->stage->scene.interiorWindowColor;
     }
     if (windowRain) {
-        windowRain->sprite.texture = stage->particleSprites[1]->texture;
+        windowRain->sprite.texture = stage->particleSprite->texture;
     }
     if (bodyRain) {
         bodyRain->texture = stage->WeatherMaterial();

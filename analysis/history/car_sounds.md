@@ -110,3 +110,8 @@ A random search from the plain form: 11,280 forms, none exact.
 follows the numbers of the compiler's shared temporaries, which wrap at 1024, and so the number of shared expressions before the call. With body->vel.Length() the function
 is exact when the queue entries, sound sources, layers and wheels are written out (no `q`, `src`, `layer`, `w`) and the first loop has its own `i`. Each of the five alone
 brings the 6 bytes back. Exact: 48 of 2,304 combinations of eight such choices. That is a choice of names, so one tag stays. No other member or order was needed.
+
+## Car::InitSounds 0x4666a0, 2027-01-02 (tag kept)
+
+Without InitSlot and InitCrash, the five slots and three crash sources written out: 55 bytes, the place of the priorityClass stores. Exact with an inline `SoundSource::SetPriority(unsigned)` for
+them, also with SoundSlot members in car.h. InitCrash alone can go. Not applied: only this function needs that setter, so it would carry the tag.

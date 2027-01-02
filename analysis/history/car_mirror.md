@@ -51,3 +51,9 @@ there changes 6 bytes as well. With y first both mirror functions are 3 bytes sh
 The local `density` (read first, stored last) is replaced by `fog.Z()` in the order x, y, z. 5819 forms of the lines from CollectVisible to fogMode and 17429
 texts with `ctx->fog = stage->scene.fog` or Vec3::Set and accessors elsewhere were compiled: every exact one reads z through the accessor and x and y as
 members, so the tag stays.
+
+## 2027-01-02: the fog and the order of eye.z and eye.y
+- Fog as a Vec2 range and a float density (the keys FogRange and FogDensity of the stage's ini): `SetFog(const Vec2& range, float density)` is exact in DrawMirror,
+  but RaceSession::RaceLoop 0x493650 needs the density copied as an integer. None of 280 setters is exact in both, and with the two members LoadConfig 0x411600
+  differs in 3 bytes. Not merged.
+- The camera set-up as one function for 0x464c10 and 0x464ef0, or only the eye point (216 forms): 6 lines at best, and y before z is wrong in each.

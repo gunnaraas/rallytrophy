@@ -44,3 +44,8 @@ were picked because each replaces a repeated expression. In 4,480 forms with Set
 With Dot as a __forceinline member of MatrixRow and a plain member `SetInverse` of SceneTransform (SetInverseOf, then `position.x = -m.right.Dot(m.position)` and so on)
 nothing else has to be forced: 12 bytes off with `scale`, `mesh` and `world` named, 6 bytes with any one of the three gone, 17 without both `scale` and `mesh`. What is
 left is the operand order of the x and y products of invCam. 682 combinations with the spellings of the rows, the loop, the offsets and the axes: none exact, 6 bytes at best.
+
+## ReflectionUpdater::Update 0x4b9d30, 2027-01-02 (tags stay)
+
+`q = clip;` (the block assignment of SceneTransform) in place of the loop over q.m, with the angle of atan2 in a local: 1 byte off. About 2,500 forms, none exact without
+`scale` or `mesh`.

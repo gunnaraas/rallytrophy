@@ -7,6 +7,8 @@
 #include "rallytrophy.h"
 #include "language.h"
 #include "registry.h"
+#include "command_line.h"
+#include "render_plugin_loader.h"
 #include "menu_screen.h"
 #include "service_menu.h"
 #include "race_options_menu.h"

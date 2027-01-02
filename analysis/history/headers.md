@@ -920,3 +920,37 @@ One class for SpriteColor (sprite.h), SceneColor (light.h), RawVec4 (car_render.
 Its constructor without arguments is __forceinline: as plain inline Stage::Stage is 8686 bytes long instead of 8656. `reset` moved from Stage to StageScene (see unk_411170.md).
 light.h, 2027-01-02: two functions show Light::SetIntensity, but it keeps its tag, because a local or a chained assignment gives fld/fstp too: with a plain store Car::AttachStage differs in
 20 bytes and Car::Car is 13821 bytes long instead of 13705. Both load the value with fld/fstp.
+
+## Sprite::SetColor and ColorF::Set (include/sprite.h, include/color_f.h), 2027-01-02
+
+The static `Sprite::SetColor(float* c, r, g, b, a)` is gone; its 128 calls are `color.Set(r, g, b, a)`. ColorF::Set is inline without cost for the budget, SetColor cost 49 nodes at each call.
+With Set everywhere four functions differed, each because its text had too many inline nodes: Car::LoadTextures (car.md), Game::CreateUiResources (game.md), ModelFile::ReadMaterial
+(model_file.md), Stage::InitEnvironment (stage.md). With Set as an inline function that counts, Stage::LoadConfig, InitEnvironment, LoadTextures and Game::BuildFrontEnd differ.
+An array member indexed with a constant costs 2 nodes more at each use than a member with its own name.
+`Sprite::SetTexture` is gone as well. Each of the two removals changes the symbol count: Stage::LoadConfig has 6 differing bytes at the same size (3 with either alone).
+With 11, 22 or 27 more declarations in front of it, it is exact.
+## 2027-01-02: one matrix class and one row class
+
+Merged, all functions exact except the symbol-count tie of Stage::LoadConfig:
+
+- MatrixRow (three floats and a loose `w0` to `w3`) and Vec4 of sky.h are one class Vec4 (include/scene_object.h). SceneTransform is a union of `float m[16]` and
+  four Vec4 rows. The older finding that rows with the fourth float change Car::Car and SnowFall no longer holds. Evidence for rows with a constructor: the
+  static matrices of parallel_shadow.cpp and sky.cpp call an out-of-line empty constructor (0x490ad0) from their initializers, static Vec3 objects do not. With a
+  bare `float m[16]` those initializers are empty. ReadModelMatrix (0x4af500) calls the same constructor; the class ModelReadMatrix is gone.
+- SceneTransform has a copy constructor that copies number by number. It replaces PreviousCameraMatrix (car_debris.cpp) and the copy constructor of TrackMatrix.
+  An assignment stays a block copy. TrackPoint has its own operator= in place of TrackMatrix; without it vector<TrackPoint>::insert 0x416a40 is 714 bytes, not 756.
+- Vec3Slot is Vec3 (Spline 0x4a7f30 is a member of Vec3).
+- BasisMatrix stays for its static member only: a static member in SceneTransform moves the `_$E` numbers of every file. Its constructor is plain.
+
+Not merged: RawVec3 (unwind states of ~Car), PathPoint (vector<AnimalPath>::insert 766 bytes instead of 818 with Vec3), TrackMatrix's user-written operator= returning a
+reference in SceneTransform (13 functions differ).
+
+Lead: `void operator=(const SceneTransform& o) { memcpy(m, o.m, sizeof(m)); }`. SceneNode::CopyFrom is exact with it, also with `ownBounds = source.ownBounds;`. CarRain::Render is
+exact with no reference and no local for the three parts (`liveBody = bodyObject->world;`, `if (hoodObject != 0)`, `if (trunkObject != 0)`). TrackPoint needs no operator=. But Car::Car is 13534 bytes (110 lines
+off with stricmp in place of IsNamed, of 1,024 combinations of its setters), ProcessContacts 24 bytes off (104 without the references `local`), PhysicsStep 6, CarSparks::Render 4 and
+CityLight::CityLight 2, all but Car::Car and ProcessContacts in the operand order of one sum. Not adopted.
+
+rallytrophy.h, 2027-01-02: the renderer plugin loader and the command line moved to headers of their own (render_plugin_loader.h, command_line.h), g_registryKey to
+registry.h. Each has two to four users. With that Stage::LoadConfig (0x411600) and SetupDlgProc (0x4a2440) have the original's symbol numbers again after
+the merge of the color and matrix classes. SaveGame::LoadSlot (0x44d6a0) is exact without the second include of <string>, and the nine menu headers that had
+to stand behind it are at the top of save_game.cpp now.

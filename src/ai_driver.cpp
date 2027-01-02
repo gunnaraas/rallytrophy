@@ -259,12 +259,12 @@ float AIDriver::ComputeSteer()
     return ProportionalSteer(target);
 }
 
-// Vec3Slot::Spline (0x4a7f30) is a Catmull-Rom spline from p1 to p2; the object holds x, y, z = t, t^2, t^3.
+// Vec3::Spline (0x4a7f30) is a Catmull-Rom spline from p1 to p2; the object holds x, y, z = t, t^2, t^3.
 // g_aiPathStep is the distance (1.25 m) between the two points that give the path direction.
 
-// Sets the parameters x, y, z = t, t^2, t^3 for Vec3Slot::Spline.
+// Sets the parameters x, y, z = t, t^2, t^3 for Vec3::Spline.
 // `z` must stay `t * t * t`: UpdatePredictedTarget depends on it.
-static inline void SetSpline(Vec3Slot& s, float t)
+static inline void SetSpline(Vec3& s, float t)
 {
     s.x = t;
     s.y = t * t;
@@ -844,7 +844,7 @@ float AIDriver::UpdateLookAheadTarget()
     }
     float step1 = g_aiPathStep / dir.Length();
     float step2 = g_aiPathStep / dir2.Length();
-    Vec3Slot* spline = &splineParams;        //
+    Vec3* spline = &splineParams;        //
     SetSpline(splineParams, t);
     targetLineOffset = spline->Spline(w[0], w[1], w[2], w[3]);
     pathPoint.x = spline->Spline(pts[0].x, pts[1].x, pts[2].x, pts[3].x);
@@ -980,7 +980,7 @@ float AIDriver::UpdatePredictedTarget()
     // fakematch: 2026-12-23: `spline` and `t2` are at function scope; the counts of shared expressions decide which
     // operand of the squared lengths below loads first.
     float total = len0 + (len2 + len1);
-    Vec3Slot* spline;
+    Vec3* spline;
     float t2;
 
     if (v0.Length() < v1.Length() && v0.Length() < v2.Length()) {

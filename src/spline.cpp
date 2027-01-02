@@ -1,4 +1,4 @@
-// Vec3Slot::Spline.
+// Vec3::Spline.
 // History: analysis/history/model_triangle_cache.md
 #include <math.h>
 #include <stdarg.h>
@@ -8,7 +8,7 @@
 
 // Returns the Catmull-Rom spline value between p1 and p2. x, y and z hold t, t^2 and t^3 of the parameter.
 // FUNCTION: RALLYTROPHY 0x4a7f30
-float Vec3Slot::Spline(float p0, float p1, float p2, float p3)
+float Vec3::Spline(float p0, float p1, float p2, float p3)
 {
     float a = p0 * -0.5f;
     return ((p1 * 1.5f + a) - p2 * 1.5f + p3 * 0.5f) * z

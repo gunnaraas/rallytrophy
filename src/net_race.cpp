@@ -69,8 +69,8 @@ NetRace::NetRace()
     m_pingSprite->texture->Upload(g_renderDevice);
     m_pingSprite->flags = 2;
     m_pingSprite->materialSources = 15;
-    Sprite::SetColor(m_pingSprite->emissive.v, 1.0f, 1.0f, 1.0f, 1.0f);
-    Sprite::SetColor(m_pingSprite->diffuse.v, 1.0f, 1.0f, 1.0f, 1.0f);
+    m_pingSprite->emissive.Set(1.0f, 1.0f, 1.0f, 1.0f);
+    m_pingSprite->diffuse.Set(1.0f, 1.0f, 1.0f, 1.0f);
     m_pingSprite->srcBlend = 5;
     m_pingSprite->destBlend = 6;
     m_pingSprite->alphaOp = 2;

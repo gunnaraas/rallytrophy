@@ -166,3 +166,7 @@ original's scaleY-then-scaleX load order and slot layout (member reads in either
 
 StartSlide written out: 1815 differing bytes, the same with all single statements without braces (3775 nodes). Without `one`, or with one
 assignment of it: 1404 to 3570, with StartSlide and without.
+
+## TrackSelectMenu::Run 0x443790, 2027-01-02 (tag kept)
+
+StartSlide written out has 3833 nodes; it needs 3739 or less. Of 23 plain changes the title color without a temporary saves most (25) but is other code; four together give 3785.

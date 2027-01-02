@@ -207,7 +207,7 @@ void Drivetrain::ResetState()
 
 // The torque of the engine at full throttle: linear in the first and last interval of the curve, a spline between,
 // times torqueMax; engine damage takes up to 20 %. `x` must be declared before `u` is built with the three-float
-// constructor of Vec3Slot, for the match.
+// constructor of Vec3, for the match.
 // FUNCTION: RALLYTROPHY 0x46ae70
 // History: analysis/history/drivetrain.md
 float Drivetrain::TorqueAtRpm(float rpm)
@@ -224,7 +224,7 @@ float Drivetrain::TorqueAtRpm(float rpm)
             t = (rpm - curve[last - 1].rpm) / (curve[last].rpm - curve[last - 1].rpm) * (curve[last].torque - curve[last - 1].torque) + curve[last - 1].torque;
         } else {
             float x = (rpm - curve[i].rpm) / (curve[i + 1].rpm - curve[i].rpm);
-            Vec3Slot u(x, x * x, x * x * x);
+            Vec3 u(x, x * x, x * x * x);
             t = u.Spline(curve[i - 1].torque, curve[i].torque, curve[i + 1].torque, curve[i + 2].torque);
         }
     }

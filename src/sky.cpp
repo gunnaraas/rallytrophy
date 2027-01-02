@@ -60,10 +60,10 @@ void Sky::SetGlow(const char* path, TextureCacheState* loader, float scale_)
 {
     glowSize = scale_;
     glow.texture = loader->Load(path, 0x840);
-    Sprite::SetColor(glow.emissive.v, 0.0f, 0.0f, 0.0f, 0.0f);
-    Sprite::SetColor(glow.diffuse.v, 0.0f, 0.0f, 0.0f, 0.0f);
+    glow.emissive.Set(0.0f, 0.0f, 0.0f, 0.0f);
+    glow.diffuse.Set(0.0f, 0.0f, 0.0f, 0.0f);
     glow.flags = 2;
-    Sprite::SetColor(glow.ambient.v, 0.0f, 0.0f, 0.0f, 0.0f);
+    glow.ambient.Set(0.0f, 0.0f, 0.0f, 0.0f);
     glow.srcBlend = 5;
     glow.destBlend = 2;
     glow.materialSources = 0xf;
@@ -84,9 +84,9 @@ void Sky::AddRing(const char* path, TextureCacheState* loader, float size, float
     ring.unk10 = 0;
     ring.flags = 2;
     ring.texture = loader->Load(path, 0x840);
-    Sprite::SetColor(ring.emissive.v, 0.0f, 0.0f, 0.0f, 0.0f);
-    Sprite::SetColor(ring.diffuse.v, 0.0f, 0.0f, 0.0f, 0.0f);
-    Sprite::SetColor(ring.ambient.v, 0.0f, 0.0f, 0.0f, 0.0f);
+    ring.emissive.Set(0.0f, 0.0f, 0.0f, 0.0f);
+    ring.diffuse.Set(0.0f, 0.0f, 0.0f, 0.0f);
+    ring.ambient.Set(0.0f, 0.0f, 0.0f, 0.0f);
     ring.materialSources = 0xf;
     ring.colorOp = 4;
     ring.alphaOp = 1;

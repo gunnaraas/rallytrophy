@@ -1,5 +1,6 @@
 // Command-line parser.
 #include "rallytrophy.h"
+#include "command_line.h"
 #include "debug_log.h"
 
 // FUNCTION: RALLYTROPHY 0x4bc210

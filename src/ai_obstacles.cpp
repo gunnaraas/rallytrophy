@@ -29,6 +29,12 @@ void AIDriver::CheckObstacles()
     }
 }
 
+// The body of a car.
+// fakematch: 2027-01-02: a getter used by ScanObstacles only, for the two velocities and not for the positions beside
+// them. A search found this mix (320 of 2,916 are exact); with oc->body->vel 238 bytes differ.
+// History: analysis/history/ai_obstacles.md
+static inline CarBody* BodyOf(const Car* car) { return car->body; }
+
 // Returns the speed of a car along a forward axis, 0 while the car is at rest.
 // Reading the body through `body` matters for the match.
 // History: analysis/history/ai_obstacles.md
@@ -46,7 +52,7 @@ static inline float ForwardSpeed(const Vec3& fwd, const CarBody* body)
 // Marks as obstacles the cars that are ahead, closer than 30 m and slower than this one (while unk164 is 1: closer than
 // 40 m, at any speed), with their position, direction, velocity and corners. obstacles[i] belongs to opponents[i]. r3
 // and v4 (relative places one second on) are computed and never used.
-// Which path reads the body and the order of the stores matter for the match.
+// The order of the stores matters for the match.
 // FUNCTION: RALLYTROPHY 0x49ffa0
 // History: analysis/history/ai_obstacles.md
 void AIDriver::ScanObstacles()
@@ -73,13 +79,11 @@ void AIDriver::ScanObstacles()
         rel.y = 0;
         Vec3 diff = oc->body->position - ownBody->position;
         diff.y = 0;
-        r3 = (oc->body->position + oc->body->vel) - (ownBody->position + ownBody->vel);
+        r3 = (oc->body->position + BodyOf(oc)->vel) - (ownBody->position + ownBody->vel);
         r3.y = 0;
-        CarBody* ocb = oc->body;
-        // fakematch: 2026-12-23: the position is read through oc->body, the velocity through ocb (the same body).
-        // History: analysis/history/ai_obstacles.md
-        v4 = (oc->body->position + ocb->vel) - ownBody->position;
+        v4 = (oc->body->position + BodyOf(oc)->vel) - ownBody->position;
         v4.y = 0;
+        CarBody* ocb = oc->body;
         // one expression for the match
         float along = diff.x * forward.x + diff.y * forward.y + diff.z * forward.z;
         Vec3 otherFwd;
@@ -89,23 +93,21 @@ void AIDriver::ScanObstacles()
         otherFwd.y = ocb->local.m[9];
         float ownSpeed = ForwardSpeed(ownFwd, ownCar->body);
         forwardSpeed = ownSpeed;
-        float otherSpeed = ForwardSpeed(otherFwd, oc->body);
+        float otherSpeed = ForwardSpeed(otherFwd, ocb);
         if (along > 0.0f && (rel.Length() < 30.0f || (rel.Length() < 40.0f && unk164 == 1))) {
             if (ownSpeed > otherSpeed || unk164 == 1) {
-                // fakematch: the local `body` beside ocb.
-                CarBody* body = oc->body;
                 obstacleAhead = 1;
                 obstacles[i].valid = 1;
-                obstacles[i].position = body->position;
+                obstacles[i].position = ocb->position;
                 obstacles[i].position.y = 0;
                 obstacles[i].leftDone = 0;
                 obstacles[i].rightDone = 0;
                 obstacles[i].side = 0;
-                BuildObstacleCorners(&obstacles[i], body);
-                obstacles[i].forward.x = body->local.m[8];
-                obstacles[i].forward.z = body->local.m[10];
-                obstacles[i].forward.y = body->local.m[9];
-                obstacles[i].velocity = body->vel;
+                BuildObstacleCorners(&obstacles[i], ocb);
+                obstacles[i].forward.x = ocb->local.m[8];
+                obstacles[i].forward.z = ocb->local.m[10];
+                obstacles[i].forward.y = ocb->local.m[9];
+                obstacles[i].velocity = ocb->vel;
                 obstacleCount++;
             } else {
                 obstacles[i].valid = 0;

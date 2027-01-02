@@ -13,9 +13,6 @@
 #include <stdexcept>
 #include <string>
 
-/* Globals */
-extern HKEY g_registryKey;        // 0x56b0a8: HKLM\Software\Bugbear\Rally Trophy
-
 // A display mode that a renderer adapter offers (setup dialog).
 struct DisplayMode {
     int unk0;
@@ -239,8 +236,6 @@ private:
 
 #include "list.h"                      // List<T>
 
-typedef List<RenderDevice*>::Node AdapterNode;
-
 // A growable array (not STL): contiguous storage that grows in steps of m_grow.
 template <class T>
 class Array {
@@ -318,25 +313,6 @@ public:
     void SetPosition(Vec2* position);  // 0x4b6d00: moves the system cursor there
     // include/mouse_cursor.h declares `static Vec2 cursor;` (0x57ba00). Declaring it here breaks the match.
 };
-// A loaded renderer plugin DLL.
-struct Plugin { // 8 bytes
-    List<RenderDevice*>* devices; // 0x0: returned by the DLL's BeGetDevices()
-    HMODULE module;               // 0x4
-};
-
-// Loads the renderer plugins (device/bbdx8.dll, through BeGetDevices) and keeps their devices. 0x28 bytes.
-class RenderPluginLoader {
-public:
-    RenderPluginLoader();                                // 0x4bbdf0
-    ~RenderPluginLoader();                               // 0x4bbe20
-    int LoadPlugin(const char* dll);         // loads a plugin; returns the device count
-    int SelectDevice(RenderDevice* adapter); // selects the adapter
-    List<RenderDevice*>* GetDevices();       // all devices
-    void UnloadPlugins();                       // unloads the plugins
-
-    List<RenderDevice*> m_devices; // 0x0
-    List<Plugin*> m_plugins;       // 0x14
-};
 
 // The Bink video player (include/bink_video.h).
 class BinkVideo;
@@ -375,22 +351,8 @@ public:
     std::string m_message;
 };
 
-// The parsed command line (0x1008 bytes).
-class CommandLine {
-public:
-    CommandLine(const char* commandLine); // 0x4bc210
-    ~CommandLine();                       // 0x4bc240
-    void Parse(const char* commandLine);  // 0x4bc250
-    int GetCount() const { return m_count; }
-    const char* GetArg(int index) const { return m_args[index]; }
-
-    int m_count;           // 0x0
-    char* m_args[0x400];   // 0x4
-    char* m_buffer;        // 0x1004: copy of the command line, split in place
-};
 
 // winmain.cpp
-extern CommandLine* g_commandLine;  // 0x56b0c4
 // The subsystem objects that WinMain owns.
 extern SoundSystem* g_soundSystem;  // 0x56b0b0
 extern ControllerInput* g_controllerInput;  // 0x56b0b4

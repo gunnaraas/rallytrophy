@@ -25,18 +25,6 @@ class Player;
 class PlayerSample;
 class AiPath;
 class Vec3;
-// The AI driver's spline parameter block. It has the layout of Vec3 but must stay a separate class, without operators
-// or a copy constructor.
-class Vec3Slot {
-public:
-    Vec3Slot() {}
-    Vec3Slot(float x_, float y_, float z_) { x = x_; y = y_; z = z_; }
-    ~Vec3Slot() {}
-    float Spline(float p0, float p1, float p2, float p3); // 0x4a7f30: Catmull-Rom; x, y, z hold t, t^2, t^3
-    float x;
-    float y;
-    float z;
-};
 
 // Another car that the AI driver tracks, 0xbc bytes.
 struct Obstacle {
@@ -153,8 +141,8 @@ public:
     float unk120;                      // 0x120
     // 0x124 [0x128, 0x12c, 0x130]: random wander of steering and throttle, and the values they move to
     float steerWander, throttleWander, steerWanderTarget, throttleWanderTarget;
-    // (t, t^2, t^3) for Vec3Slot::Spline.
-    Vec3Slot splineParams;             // 0x134
+    // (t, t^2, t^3) for Vec3::Spline.
+    Vec3 splineParams;                 // 0x134
     Vec3 pathPoint, pathPointAhead;    // 0x140, 0x14c
     int stuckState; // 0x158: 0 driving, 1 airborne, 2 on the body, 3 slow off track, 4 on a reset surface
     float stuckTime;                   // 0x15c: ms stuck; at g_resetTime the car is put back (states 1..3)

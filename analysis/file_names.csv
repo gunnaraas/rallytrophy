@@ -114,7 +114,7 @@ src/unk_4a1730.cpp,src/unk_4a1730.cpp,unknown: keeps its address,"no function, o
 src/unk_4a4ab0.cpp,src/unk_4a4ab0.cpp,unknown: keeps its address,"no function, only the <string> guard of the unit"
 src/unk_4a65c0.cpp,src/mesh_list.cpp,our inferred class name,MeshList: the meshes of a model by distance (header mesh_list.h)
 src/unk_4a7d30.cpp,src/fpu_control.cpp,function of the code,the x87 control word (header fpu_control.h) and FastMathTables
-src/unk_4a7f30.cpp,src/spline.cpp,function of the code,Vec3Slot::Spline: Catmull-Rom spline
+src/unk_4a7f30.cpp,src/spline.cpp,function of the code,Vec3::Spline: Catmull-Rom spline
 src/unk_4a7fd0.cpp,src/texture.cpp,our inferred class name,Texture (header texture.h)
 src/unk_4a8560.cpp,src/sprite.cpp,our inferred class name,Sprite: sprite and material (header sprite.h)
 src/unk_4a8ae0.cpp,src/loading_screen.cpp,our inferred class name,LoadingScreen: a full-screen picture in tiles (header loading_screen.h)

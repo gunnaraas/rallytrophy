@@ -750,3 +750,12 @@ BuildFrontEnd (56) need alpha last, so it would be a second setter with one user
 ## 0x40fcc0 `Stage::Build`, 2027-01-02 (tag stays)
 
 1.00 (0x40e4b0) also builds the text of the loading label in front of the first loop and divides by `total`; 1.01 moved that text away. Nothing new for the two locals.
+
+## Stage::InitEnvironment 0x4137c0, 2027-01-02
+
+Exact with ColorF::Set, `rc.r`, `rc.g`, `rc.b` for `rc.v[i]`, and the members `sparkSprite` and `particleSprite` in place of `particleSprites[2]`.
+With Config::Load of two arguments the text gives the code of 1.00. An array member with a constant index costs 2 more inline nodes at each use than a
+named member, and with the array the function was too large. `skidSprites->` in place of `skidSprites[0].` brings 1.01 to exact as well, with the array, but is
+9 lines from 1.00. skidSprites is an array of one: the constructor and destructor of Stage use the vector iterators with a count of 1.
+SetTint (tag kept): twelve forms, among them Set with a Vec3, accessors, a ColorF assignment and plain stores, copy x as an integer or worse; the
+original loads x, y and z with fld and stores alpha first.

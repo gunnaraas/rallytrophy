@@ -450,3 +450,7 @@ temporary.
 
 About 80 forms. Only a local whose address is taken (a reference or a pointer) gives the alpha its place in memory; inline functions with a `const float&`
 parameter do not. Every plain form is 5 bytes short. The ghost block as an inline function is not expanded.
+
+## RaceMode::DrawSetup 0x488aa0, 2027-01-02 (tags stay)
+
+130 forms with the alpha in an inline function (by value, eight shapes) or behind an inline setter: none exact, 5 bytes short at best.

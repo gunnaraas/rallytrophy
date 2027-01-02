@@ -319,15 +319,15 @@ void ParallelShadow::Create(RenderDevice* device, int size)
     if (g_renderOptions.renderToTexture) {
         shadowMaterial.srcBlend = 1;
         shadowMaterial.alphaOp = 1;
-        Sprite::SetColor(shadowMaterial.diffuse.v, 0, 0, 0, 1.0f);
-        Sprite::SetColor(shadowMaterial.emissive.v, 0, 0, 0, 0);
-        Sprite::SetColor(shadowMaterial.ambient.v, 0, 0, 0, 0);
+        shadowMaterial.diffuse.Set(0, 0, 0, 1.0f);
+        shadowMaterial.emissive.Set(0, 0, 0, 0);
+        shadowMaterial.ambient.Set(0, 0, 0, 0);
         shadowMaterial.destBlend = 3;
         shadowMaterial.colorOp = 7;
         shadowMaterial.flags = 0xe;
         shadowMaterial.zBias = 8;
         shadowMaterial.materialSources = 0xb;
-        Sprite::SetColor(shadowMaterial.specular.v, 0, 0, 0, 0);
+        shadowMaterial.specular.Set(0, 0, 0, 0);
         shadowMaterial.fogColorMode = 2;
         shadowMaterial.effect = 0;
         if (textures->MakeRenderTarget(tex, w, h, 0)) {
@@ -336,15 +336,15 @@ void ParallelShadow::Create(RenderDevice* device, int size)
     } else {
         shadowMaterial.srcBlend = 1;
         shadowMaterial.alphaOp = 1;
-        Sprite::SetColor(shadowMaterial.diffuse.v, 0, 0, 0, 1.0f);
-        Sprite::SetColor(shadowMaterial.emissive.v, 0, 0, 0, 0);
-        Sprite::SetColor(shadowMaterial.ambient.v, 0, 0, 0, 0);
+        shadowMaterial.diffuse.Set(0, 0, 0, 1.0f);
+        shadowMaterial.emissive.Set(0, 0, 0, 0);
+        shadowMaterial.ambient.Set(0, 0, 0, 0);
         shadowMaterial.destBlend = 3;
         shadowMaterial.colorOp = 7;
         shadowMaterial.flags = 0xe;
         shadowMaterial.zBias = 8;
         shadowMaterial.materialSources = 0xb;
-        Sprite::SetColor(shadowMaterial.specular.v, 0, 0, 0, 0);
+        shadowMaterial.specular.Set(0, 0, 0, 0);
         shadowMaterial.fogColorMode = 2;
         shadowMaterial.effect = 0;
         int fmt = textures->PickFormat(2, 2);
@@ -545,22 +545,16 @@ void ParallelShadow::Prepare(RenderDevice* device, void* unused, DrawContext* co
         g_shadowView.position = g_shadowCentre;
         SetInverse(g_shadowViewInverse, g_shadowView);
         *(Quad4*)casterMaterial.emissive.v = *(Quad4*)&g_shadowLight;
-        casterMaterial.emissive.v[0] *= 0.9f;
-        casterMaterial.diffuse.v[0] = 0.0f;
-        casterMaterial.diffuse.v[1] = 0.0f;
-        casterMaterial.diffuse.v[2] = 0.0f;
-        casterMaterial.diffuse.v[3] = 0.0f;
-        casterMaterial.emissive.v[1] *= 0.9f;
+        casterMaterial.emissive.r *= 0.9f;
+        casterMaterial.emissive.g *= 0.9f;
+        casterMaterial.emissive.b *= 0.9f;
+        casterMaterial.emissive.a *= 0.9f;
+        casterMaterial.diffuse.Set(0.0f, 0.0f, 0.0f, 0.0f);
         casterMaterial.materialSources = 0xf;
         casterMaterial.flags = 2;
-        casterMaterial.ambient.v[0] = 0.0f;
-        casterMaterial.ambient.v[1] = 0.0f;
-        casterMaterial.ambient.v[2] = 0.0f;
-        casterMaterial.ambient.v[3] = 0.0f;
+        casterMaterial.ambient.Set(0.0f, 0.0f, 0.0f, 0.0f);
         casterMaterial.colorOp = 3;
-        casterMaterial.emissive.v[2] *= 0.9f;
         casterMaterial.alphaOp = 1;
-        casterMaterial.emissive.v[3] *= 0.9f;
         if (g_renderOptions.renderToTexture)
             RenderToTexture(lead);
         else
