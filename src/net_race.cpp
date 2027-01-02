@@ -7,6 +7,7 @@
 #include "gamespy.h"
 #include "net_session.h"
 #include "rallytrophy.h"
+#include "string_convert.h"
 #include "menu_screen.h"
 #include "service_menu.h"
 #include "race_options_menu.h"

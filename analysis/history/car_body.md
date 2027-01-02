@@ -480,3 +480,9 @@ order of one product (`local.Row(1).x * c->n.x`). About 8600 written forms aroun
 
 0x41ef60: 1800 searched and 576 written forms, none exact; 38 bytes differ in the best written one. 0x41ca70: 4640 searched forms, none exact; with the plain
 text one store of the exception state is one instruction early. 0x41c540: 6800 searched forms, none exact.
+
+## CarBody::IntegrateRotation 0x41c540, 2027-01-01: solved with members of Quat
+
+The loop that runs once is not needed when the quaternion algebra is written with the members `operator*=(const Quat&)`, `operator*=(float)` and
+`operator+=(const Quat&)` of Quat: `dq *= orientation; dq *= dt * 0.5f; orientation += dq;` and `orientation *= 1.0f / (float)sqrt(n);` give the original's bytes.
+As free functions, by reference or by pointer, 471 or more bytes differ. The members are in include/car_body.h.

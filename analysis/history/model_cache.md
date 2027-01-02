@@ -49,3 +49,9 @@ first logic_error copy inline.
 ### ModelCacheState::UploadVertices, 0x4ae4b0
 
 The first message is a real std::string temporary; its constructor spends inline budget.
+
+## 2027-01-01: ModelCacheState::AddObject 0x4ae0e0, evidence for the tag on the local `meshes`
+
+The original takes the address of the list once (`lea ebp,[eax+124h]` in front of the loop) and uses it for Count() and At(). None of 336 forms that
+name `object->meshes` at the two places does that (124 bytes and more, loop and body in all usual spellings); with a local for the list, as a pointer or a
+reference, the usual spellings of the loops are exact. So the local is in the source.

@@ -33,7 +33,8 @@ void Car::SetupMirrorCamera(ViewManager* view)
     s_view.farPlane = 100.0f;
     CarBody* body = this->body;
     Vec3 eye = body->ownBounds.center;
-    // fakematch: 2026-12-28: z before y; y first gives 3 bytes too few, here and in the other mirror function.
+    // fakematch: 2026-12-28: z before y; y first gives 3 bytes too few. ViewManager::UpdatePose needs the same order in its
+    // stage camera view.
     eye.z = body->ownBounds.max.z;
     eye.y = body->ownBounds.max.y * 0.85f + body->ownBounds.min.y * 0.15f;
     X87Xform(&s_view.position.x, &eye.x, body->world.m);
@@ -93,7 +94,8 @@ void Car::DrawMirror(float dt)
     s_view.nearPlane = 1.0f;
     s_view.farPlane = 100.0f;
     Vec3 eye = body->ownBounds.center;
-    // fakematch: 2026-12-28: z before y; y first gives 3 bytes too few, here and in the other mirror function.
+    // fakematch: 2026-12-28: z before y; y first gives 3 bytes too few. ViewManager::UpdatePose needs the same order in its
+    // stage camera view.
     eye.z = body->ownBounds.max.z;
     eye.y = body->ownBounds.max.y * 0.85f + body->ownBounds.min.y * 0.15f;
     X87Xform(&s_view.position.x, &eye.x, body->world.m);
@@ -118,16 +120,16 @@ void Car::DrawMirror(float dt)
     g_renderDevice->SetRenderState(RS_MIRRORED, 1);
     s_context.ClearViews();
     EmptyFunction();
+    DrawContext* ctx = &s_context;
     Stage* stage = this->stage;
     stage->CollectVisible(&s_view, &s_context);
-    DrawContext* ctx = &s_context;
     ctx->ambient = stage->scene.ambientColor;
     ctx->fogColor = stage->scene.fogColor;
-    // fakematch: 2026-12-28: the local; `ctx->fog = stage->scene.fog`, as in the race loop, gives 24 differing bytes.
-    float density = stage->scene.fog.z;
+    // fakematch: 2027-01-01: Z() for the density alone; the original copies x and y as integers and z over the x87 stack.
+    // `ctx->fog = stage->scene.fog`, as in the race loop, gives 24 differing bytes.
     ctx->fog.x = stage->scene.fog.x;
     ctx->fog.y = stage->scene.fog.y;
-    ctx->fog.z = density;
+    ctx->fog.z = stage->scene.fog.Z();
     ctx->fogMode = g_detail.fog ? stage->scene.fogMode : 0;
     g_race.netRace->DrawSetupExcept(&s_context, &s_view, this);
     s_context.UpdateWorldTransforms(0);

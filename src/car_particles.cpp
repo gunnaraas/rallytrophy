@@ -328,18 +328,16 @@ Particle* CarParticles::SpawnCoreA(float rate)
     float h = s_wheel->tireRadius;
     local.y -= h;
     local.x += 0.05f - (rand() & 0xff) * 0.000390625f;
-    // fakematch: 2026-12-25: the matrix is read through BODY_RIGHT; with s_body->local.m, as in SpawnCoreB, 4 bytes
-    // differ (the operand order of the `+= BODY_RIGHT * ..` below).
-    X87XformT(&p->position.x, &local.x, &BODY_RIGHT.x, &s_body->position.x);
+    X87XformT(&p->position.x, &local.x, s_body->local.m, &s_body->position.x);
     Vec3 v = BODY_VELOCITY * ((rand() * kInv32767) * 0.25f + 0.7f);
     v += s_body->SpinVelocityAt(p->position);
     p->velocity = v;
     float r1 = rand() * kInv32767;
     float r2 = rand() * kInv32767;
     rand();
-    float lon = s_wheel->lonSlipVelocity;
+    float lon = s_wheel->LonSlipVelocity();
     p->velocity -= BODY_FORWARD * lon * 0.2f * r1;
-    float lat = s_wheel->latSlipVelocity;
+    float lat = s_wheel->LatSlipVelocity();
     p->velocity += BODY_RIGHT * lat * 0.3f * r2;
     p->velocity.y += 2.5f;
     float j1 = (float)((rand() & 0x3fff) - 0x1fff) * 9.1552734375e-5f;

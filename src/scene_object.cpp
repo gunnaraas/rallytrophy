@@ -243,7 +243,7 @@ unsigned int SceneNode::LightMask()
         return 0;
     SceneNode** it = ctx->lights.m_data;
     unsigned int mask = 0;
-    unsigned int bit = 1;    // fakematch: no `end` local; the loop conditions read ctx->specials.m_end
+    unsigned int bit = 1;    // fakematch: no `end` local; the loop conditions read m_end, as in draw_context.cpp
     if (flags & 4) {
         for (; it != ctx->lights.m_end; ++it, bit <<= 1) {
             Light* s = (Light*)*it;

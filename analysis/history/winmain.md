@@ -151,3 +151,8 @@ ShutdownSubsystems 0x4a3a00 (loader)
 
 fakematch: destroyed through the global and freed through a copy taken inside the if; a plain
 `delete g_renderPluginLoader` keeps the pointer in esi and copies it to ecx (3 bytes off).
+
+SetupDlgProc 0x4a2440 (2027-01-01)
+
+After names left rallytrophy.h for language.h and string_convert.h the function was off by a symbol-count tie (exact with 2 to 13 names fewer). The
+forward declarations of PlayBugbearLogo and ValidateProductKey were not needed, as both are defined before their first use. Without them it is exact.

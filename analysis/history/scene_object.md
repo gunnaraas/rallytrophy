@@ -43,3 +43,8 @@ condition reads ctx->specials.m_end (a CSE'd temp that outranks mask); (2) in th
 `mask |= bit` (goto hit; d/distSq/reach declared above so the jump skips no initialiser); (3) the dispatch is `k = kind - 1; if (k == 0)
 goto hit; switch (k) { case 1: }`, which gives the original's dec/je/dec/jne (a switch on kind with `case 1: goto hit` instead makes VC6 merge the
 inner-sphere and cone `or` blocks, one `or` short).
+
+## 2027-01-01 (LightMask 0x4b3050, third round, nothing replaced)
+
+1200 forms of the flag-4 loop without goto (switch, if chains, both case orders, early exits, both orders of the sphere test): none is exact, the nearest are 5
+bytes shorter.

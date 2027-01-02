@@ -40,3 +40,14 @@ inline float PassFloat(float v)
 A constructor call or Vec3::Set with the three values gives 253 differing bytes or more.
 
 0x464ef0: 8240 searched forms without the fog local and with y first, none exact. `ctx->fog.Set(x, y, z)` is 1 byte too long (326 differ).
+
+## 2027-01-01: eye.z before eye.y, 0x464c10 and 0x464ef0
+
+Evidence for the tags on the order, which stay: ViewManager::UpdatePose (0x456b10) builds its point from the same box in the same order, and swapping the two lines
+there changes 6 bytes as well. With y first both mirror functions are 3 bytes shorter.
+
+### DrawMirror 0x464ef0, the fog
+
+The local `density` (read first, stored last) is replaced by `fog.Z()` in the order x, y, z. 5819 forms of the lines from CollectVisible to fogMode and 17429
+texts with `ctx->fog = stage->scene.fog` or Vec3::Set and accessors elsewhere were compiled: every exact one reads z through the accessor and x and y as
+members, so the tag stays.

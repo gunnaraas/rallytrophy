@@ -68,7 +68,8 @@ static inline void InitSlot(Car* car, int k, Sample* sample, unsigned priority)
 {
     car->Slot(k).source.SetSample(sample);
     car->Slot(k).source.SetVolume(0);
-    car->Slot(k).source.is3D = car->Slot(k).source.loop = true;
+    car->Slot(k).source.SetLoop(true);
+    car->Slot(k).source.Set3D(true);
     car->Slot(k).source.SetRange(0.1f, 1.0f);
     car->Slot(k).source.priorityClass = priority;
     car->Slot(k).surface = 0;
@@ -78,8 +79,8 @@ static inline void InitSlot(Car* car, int k, Sample* sample, unsigned priority)
 static inline void InitCrash(Car* car, int k, unsigned priority)
 {
     car->CrashSound(k).SetVolume(0);
-    car->CrashSound(k).loop = false;
-    car->CrashSound(k).is3D = true;
+    car->CrashSound(k).SetLoop(false);
+    car->CrashSound(k).Set3D(true);
     car->CrashSound(k).SetRange(5.0f, 300.0f);
     car->CrashSound(k).priorityClass = priority;
 }
@@ -94,11 +95,13 @@ void Car::InitSounds(const std::string& dir)
     DEBUG_LOG("audioinit");
     for (i = 0; i < 4; i++) {
         engineLayer[i].sample = 0;
-        engineLayer[i].source.loop = engineLayer[i].source.is3D = true;
+        engineLayer[i].source.Set3D(true);
+        engineLayer[i].source.SetLoop(true);
         engineLayer[i].source.SetRange(5.0f, 150.0f);
         engineLayer[i].source.priorityClass = 0xf;
         exhaustLayer[i].sample = 0;
-        exhaustLayer[i].source.loop = exhaustLayer[i].source.is3D = true;
+        exhaustLayer[i].source.Set3D(true);
+        exhaustLayer[i].source.SetLoop(true);
         exhaustLayer[i].source.SetRange(7.0f, 300.0f);
         exhaustLayer[i].source.priorityClass = 0xf;
     }

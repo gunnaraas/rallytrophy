@@ -236,3 +236,7 @@ The member is kept out of include/glyph_font.h: a static member there renumbers 
 The _$E block is the initialiser of the static member (wrapper 0x4aabc0, ctor thunk 0x4aabd0, atexit registration 0x4aabf0,
 guarded empty destructor 0x4aac00).
 ```
+
+## 2027-01-01: PrintWide 0x4a97f0, the centre of the scaled glyph
+
+12,996 forms of the four lines: each exact one has a pair of parentheses without meaning somewhere in them, so the tag stays.

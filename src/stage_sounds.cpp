@@ -257,7 +257,7 @@ void Stage::AddSplit(PlaceObj* o)
     if (strlen(o->name.c_str()) < 8)
         return;
     const char* t = o->name.c_str();
-    int n = t[6] * 10 + t[7] - 0x210;
+    int n = (t[6] - '0') * 10 + (t[7] - '0');
     Vec3 ext;
     ext.Clear();
     // fakematch: 2026-12-28: this line sits between two stores of ext; in front of `ext` it gives 15 differing bytes.
@@ -313,7 +313,7 @@ void Stage::LoadSounds()
         ambientTrack = amb;
         amb->SetSample(g_soundSystem->LoadSample(path.c_str()));
         amb->SetVolume(g_volumes.effects * vol / 100);
-        amb->loop = true;
+        amb->SetLoop(true);
         int n = cfg.GetInt("NumberOfEvents");
         ambientCount = n;
         AmbientSound* ev = new AmbientSound[n];
@@ -472,12 +472,6 @@ SampleHolder* Stage::GetBrakeSound(int i)
 extern void* __cdecl S10Alloc(int bytes);   // 0x4c1276
 extern void __cdecl S10Free(void* p);       // 0x4bd000
 
-
-
-// fakematch: 2026-12-28: an accessor with one user; LoadSoundFiles needs four more inline calls behind the appends to
-// `path` (these and Game::GetSfx), else the third append is expanded.
-static inline SoundSystem* Snd() { return g_soundSystem; }   // the sound system, at every use in LoadSoundFiles
-
 // Returns acceleration sound slot i of the stage (0..15), or null when out of range.
 // FUNCTION: RALLYTROPHY 0x416240
 SampleHolder* Stage::GetAccelerationSound(int i)
@@ -527,7 +521,7 @@ void Stage::LoadSoundFiles()
                         f.Read(&tmp, 4);
                         r->sound[j] = (char)tmp;
                         if (tmp != -1)
-                            Snd()->LoadSpeech(tmp);
+                            g_soundSystem->LoadSpeech(tmp);
                     }
                     f.Read(&r->position, 0xc);
                     f.Read(&r->direction, 0xc);
@@ -553,6 +547,7 @@ void Stage::LoadSoundFiles()
             SoundSource* src = new SoundSource[positionalSoundCount];
             positionalSounds = src;
             for (int i = 0; i < positionalSoundCount; i++) {
+                SoundSource& source = src[i];
                 Vec3 pos;
                 f2.Read(&pos, 0xc);
                 f2.Read(&idx, 4);
@@ -561,14 +556,14 @@ void Stage::LoadSoundFiles()
                 SfxRecord* r = g_game->GetSfx(idx);
                 path = "data/soundfx/";
                 path += r->file;
-                src[i].is3D = true;
-                src[i].loop = true;
-                src[i].SetSample(Snd()->LoadSample(path.c_str()));
-                src[i].SetVolume(r->volume * g_volumes.effects / 100);
-                src[i].SetRange(r->attenuation[0], r->attenuation[1]);
-                pos.y = pos.y + r->height;
-                src[i].SetPosition(&pos);
-                Snd()->AddSource(&src[i]);
+                source.Set3D(true);
+                source.SetLoop(true);
+                source.SetSample(g_soundSystem->LoadSample(path.c_str()));
+                source.SetVolume(r->volume * g_volumes.effects / 100);
+                source.SetRange(r->attenuation[0], r->attenuation[1]);
+                pos.y += r->height;
+                source.SetPosition(&pos);
+                g_soundSystem->AddSource(&source);
             }
         }
         f2.Close();

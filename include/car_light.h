@@ -21,6 +21,7 @@ public:
     Vec3& Position() { return world.Row(3); }
 
     // fakematch: 2026-12-28: setters for Car::Car; with any of them as a plain store its length differs.
+    // The arguments of SetBias and SetExponent are loaded with fld/fstp there, which a plain store does not give.
     void SetMirror(int value) { mirror = value; }
     void SetTexture(void* value) { texture = value; }
     void SetBias(float value) { bias = value; }

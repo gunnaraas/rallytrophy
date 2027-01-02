@@ -259,10 +259,7 @@ void ViewManager::UpdatePose(float dt)
         point.y = body->ownBounds.max.y * 0.8f + body->ownBounds.min.y * 0.2f;
         X87XformT(&look.x, &point.x, body->local.m, &body->position.x);
         eye = zone->position;
-        // fakematch: 2026-12-28: a local; zone->Fov() at each use makes the function 4 bytes longer.
-        float zoneFov = zone->Fov();
-        // read after the look copy
-        fov = zoneFov;
+        fov = zone->Fov();
         if (autoFov) {
             Vec3 d;
             d = look;
@@ -270,8 +267,8 @@ void ViewManager::UpdatePose(float dt)
             float angle = d.Length();
             if (angle > 1.0f) {
                 angle = target->body->ownBounds.radius * 3.0f / angle * 1.5707964f;
-                if (angle > zoneFov) {
-                    angle = zoneFov;
+                if (angle > fov) {
+                    angle = fov;
                 } else if (angle < 0.28274336f) {
                     angle = 0.28274336f;
                 }
@@ -298,8 +295,8 @@ void ViewManager::UpdatePose(float dt)
             d = eye;
             d -= p0;
             Vec3 c;
-            // fakematch: 2026-12-28: two statements, as `e` below; `c = d * 0.5f;` is 2 bytes longer, `e = hit - p0;`
-            // 18.
+            // fakematch: 2026-12-28: two statements, as `e` below; `c = d * 0.5f;` is 2 bytes longer, `e = hit - p0;` 18. The
+            // original calls neither of the two operators, which are out of line, here.
             c = d;
             c *= 0.5f;
             c += p0;

@@ -605,10 +605,8 @@ Car::Car(TextureCacheState* a, int b, int c, int d, int e, int f, unsigned int g
         Sprite* m = it->Data();
         if (m->surfaceId != -1)
             m->materialSources = 15;
-        if (m->name.size()) {
-            if (strstr(m->name.c_str(), "#E"))
-                reflectiveMaterials.push_back(it->Data());
-        }
+        if (m->name.size() && strstr(m->name.c_str(), "#E"))
+            reflectiveMaterials.push_back(it->Data());
         if (!stricmp(m->name.c_str(), "#E1 rearlight_left")) {
             m->diffuse.v[3] = lampB;
             m->effect = a18;

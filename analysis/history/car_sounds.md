@@ -94,3 +94,9 @@ Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the 
 // ((y*y + z*z) + x*x as a member, z read before the pointer add), the averages overwrite the sums, the world
 // positions are named engine/exhaust (VC6 breaks their slot tie by name).
 ```
+
+## Car::UpdateSounds 0x467440, 2027-01-01
+
+`body->vel.Length()` and `(float)sqrt(body->vel.SquaredLength())` differ in 6 bytes, also with SoundSlot members in car.h. InitSounds and the other functions of the
+file are exact with those members.
+A random search from the plain form: 11,280 forms, none exact.

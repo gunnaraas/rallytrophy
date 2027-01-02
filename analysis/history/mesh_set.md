@@ -140,3 +140,8 @@ static __forceinline int RoundF(float v)
 ```
 // Why it matches: the original addresses only the idx normal key off a pointer variable (offset as base); the folded ternary is steering for that.
 ```
+
+## 2027-01-01: MeshSet::Interp 0x4021b0
+
+19,000 forms of the two splines (orders of the references, named key arrays, pointers, `keys + i`, inline functions for the spline or the key): none exact. The best have 3 differing bytes, the
+base and index registers of the three reads of the normal at idx.

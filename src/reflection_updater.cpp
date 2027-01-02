@@ -54,8 +54,7 @@ static inline void ScaleUV(float* row, float k)
 // from the camera to `centre`; u and v come from vertex position and normal in that frame, and u also carries the
 // camera's heading.
 // FUNCTION: RALLYTROPHY 0x4b9d30
-// fakematch: 2026-12-24: q's rows are scaled in place and clip's through ScaleUV, no local holds *it, view is a
-// reference. Through ScaleUV for both it isn't exact; 23 of about 6,100 scanned texts of this form are.
+// fakematch: 2027-01-01: the reference `view` is read once; SetInverse(invCam, cam->world) gives 4 differing bytes.
 // History: analysis/history/shadow_updater.md
 // History: analysis/history/reflection_updater.md
 void ReflectionUpdater::Update(SceneNode* body, SceneNode* cam, const float* centre, float radius)
@@ -70,11 +69,11 @@ void ReflectionUpdater::Update(SceneNode* body, SceneNode* cam, const float* cen
     prod.position.Clear();
 
     Vec3 w;
-    float x = cam->world.forward.x;
-    float z = cam->world.forward.z;
+    float x = cam->world.Row(2).x;
+    float z = cam->world.Row(2).z;
     if (x * x + z * z < 0.001f) {
-        x = cam->world.up.x;
-        z = cam->world.up.z;
+        x = cam->world.Row(1).x;
+        z = cam->world.Row(1).z;
     }
     float len = (float)sqrt(x * x + z * z);
     x /= len;
@@ -84,7 +83,8 @@ void ReflectionUpdater::Update(SceneNode* body, SceneNode* cam, const float* cen
     X87XformT(&w.x, centre, &body->local.right.x, &body->position.x);
     // The frame of the camera looking at the center: rows right, up, view direction and eye position.
     SceneTransform axes, invAxes, clip, q;
-    // fakematch: 2026-12-25: the reference `eye`, as `view` above; with cam->position at the two reads 14 bytes differ.
+    // fakematch: 2027-01-01: the reference `eye`; with cam->position at the two reads 8 bytes differ. Of 33,000 texts
+    // without it the best has one product of the first SetInverse the other way round (2 bytes).
     const Vec3& eye = cam->position;
     axes.forward = w - eye;
     axes.forward.Normalize();
@@ -106,21 +106,19 @@ void ReflectionUpdater::Update(SceneNode* body, SceneNode* cam, const float* cen
     ScaleUV(&clip.m[4], k);
     ScaleUV(&clip.m[8], k);
     ScaleUV(&clip.m[12], k);
-    q.m[0] *= 0.15f;
-    q.m[1] *= 0.3f;
-    q.m[4] *= 0.15f;
-    q.m[5] *= 0.3f;
-    q.m[8] *= 0.15f;
-    q.m[9] *= 0.3f;
+    ScaleUV(&q.m[0], 0.3f);
+    ScaleUV(&q.m[4], 0.3f);
+    ScaleUV(&q.m[8], 0.3f);
     uOffset += clip.position.x;
     float vOffset = 0.5f - clip.position.y;
     for (; i < (unsigned)meshes.size(); i++, it++) {
         ReflectionVertex* v = (*it)->verts;
         for (int n = (*it)->count; n > 0; n--) {
-            Vec2 a(v->position.x * clip.right.x + v->position.y * clip.up.x + v->position.z * clip.forward.x,
-                   v->position.x * clip.right.y + v->position.y * clip.up.y + v->position.z * clip.forward.y);
-            Vec2 b(v->normal.x * q.right.x + v->normal.y * q.up.x + v->normal.z * q.forward.x,
-                   v->normal.x * q.right.y + v->normal.y * q.up.y + v->normal.z * q.forward.y);
+            Vec2 a, b;
+            a.x = v->position.x * clip.right.x + v->position.y * clip.up.x + v->position.z * clip.forward.x;
+            a.y = v->position.x * clip.right.y + v->position.y * clip.up.y + v->position.z * clip.forward.y;
+            b.x = v->normal.x * q.right.x + v->normal.y * q.up.x + v->normal.z * q.forward.x;
+            b.y = v->normal.x * q.right.y + v->normal.y * q.up.y + v->normal.z * q.forward.y;
             v->u2 = a.x + b.x + uOffset;
             v->v2 = vOffset - a.y - b.y;
             v++;

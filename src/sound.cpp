@@ -1,6 +1,7 @@
 // The sound system: a wrapper around the Miles Sound System.
 // Sample::~Sample (0x49b5f0) is implicit and placed after the pair at 0x49b5c0.
 #include "rallytrophy.h"
+#include "language.h"
 #include <math.h>
 #include "miles_sound.h"
 #include "x87_xform.h"

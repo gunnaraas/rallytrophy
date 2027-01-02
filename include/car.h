@@ -138,6 +138,7 @@ struct CarSpring {
     // Car::ApplySuspensionForces and CarInput::Update must read `length` through this accessor for the match.
     float Length() const { return length; }
     // fakematch: 2026-12-28: setters for Car::Car and SetSuspensionPreset; with plain stores both functions differ.
+    // In Car::Car the arguments of the last four are loaded with fld/fstp, right to left, as for an inline function.
     void SetRest(float value) { rest = value; }
     void SetSpringConst(float value) { springConst = value; }
     void SetTravel(float restLength, float minimum, float maximum) { rest = restLength; suspMin = minimum; suspMax = maximum; }
@@ -605,7 +606,7 @@ public:
     int replayMode;                    // 0x1befc: 0 off, 1 recording, 2 playing a recording
     unsigned int flags;                // 0x1bf00: arg g (bit 2: no sounds)
     // fakematch: 2026-12-24: SoundSource and SampleHolder pairs, read through Slot(), not SoundSlot members; with those
-    // Car::Car has 13621 bytes instead of 13705.
+    // Car::Car has 13621 bytes instead of 13705, and at best 3 that differ (the history has the form).
     SoundSource slotSound0;            // 0x1bf04: eight separate members, not arrays
     class SampleHolder* slotSurface0;
     SoundSource slotSound1;            // 0x1bf78

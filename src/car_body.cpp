@@ -259,7 +259,6 @@ void CarBody::UpdateDerived()
 
 // Moves the body by one step dt: the center of mass by the velocity, the orientation by the angular velocity; the
 // position follows.
-// Declaring dq before the products matters for the match.
 // FUNCTION: RALLYTROPHY 0x41c540
 // History: analysis/history/unk_41c390.md
 void CarBody::IntegrateRotation()
@@ -269,39 +268,18 @@ void CarBody::IntegrateRotation()
     X87Xform(&off.x, &centerOfMass.x, local.m);
     centre = position;
     centre += vel * dt;
-    centre.x = off.x + centre.x;
-    centre.y = off.y + centre.y;
-    centre.z = off.z + centre.z;
+    centre += off;
     Quat dq;
-    Quat* qp = &orientation;
-    float py, pz, pw, px;
-    // fakematch: a loop that runs once; without this block boundary between the products and their scaling the code
-    // differs.
-    // History: analysis/history/car_body.md
-    for (int i = 0; i < 1; i++) {
-        py = w.x * qp->z + w.y * qp->w - w.z * qp->x;
-        pz = w.y * qp->x + w.z * qp->w - w.x * qp->y;
-        pw = -(w.x * qp->x) - w.y * qp->y - w.z * qp->z;
-        px = w.z * qp->y + w.x * qp->w - w.y * qp->z;
-    }
-    float k = dt * 0.5f;
-    dq.x = k * px;
-    dq.y = k * py;
-    dq.z = k * pz;
-    dq.w = k * pw;
-    qp->x = dq.x + qp->x;
-    qp->y = dq.y + qp->y;
-    qp->z = dq.z + qp->z;
-    qp->w = dq.w + qp->w;
-    float n3 = orientation.w, n2 = orientation.z, n1 = orientation.y, n0 = orientation.x;
-    float n = n3 * n3 + n2 * n2 + n1 * n1 + n0 * n0;
+    dq.x = w.x;
+    dq.y = w.y;
+    dq.z = w.z;
+    dq.w = 0.0f;
+    dq *= orientation;
+    dq *= dt * 0.5f;
+    orientation += dq;
+    float n = orientation.x * orientation.x + orientation.y * orientation.y + orientation.z * orientation.z + orientation.w * orientation.w;
     if (n < 0.9999 || n > 1.0001) {
-        float s = 1.0f / (float)sqrt(n);
-        float* f = &orientation.x;
-        f[0] = s * orientation.x;
-        f[1] = s * f[1];
-        f[2] = s * f[2];
-        f[3] = s * f[3];
+        orientation *= 1.0f / (float)sqrt(n);
     }
     orientation.ToMatrix(local.m);
     X87Xform(&off.x, &centerOfMass.x, local.m);

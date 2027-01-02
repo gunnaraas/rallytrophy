@@ -99,3 +99,8 @@ SaveGame::SaveRelay 0x44e3e0 (2027-01-01)
 The old trick is gone, the tag now covers the one-use local: the snapshot address was the sum of an int pointer and a count of dwords. With the local player in a local of its own
 (`Player* local = race->m_localPlayer;`, as src/replay_files.cpp spells the same read) `car->GetSnapshot(slot)` is exact; with
 `race->m_localPlayer->car` in one expression it is 623 bytes for 624 (369 differ), and about 2,800 other forms of the slot did not help.
+
+## SaveGame::SaveRelay 0x44e3e0, 2027-01-01: tag gone
+
+`Car* car = race->GetLocalPlayer()->GetCar();` replaces `Player* local = race->m_localPlayer; Car* car = local->car;`. The accessor GetLocalPlayer() is the one
+RaceSession uses; its inlined result is the separate pointer the original has. With `m_localPlayer` itself the function is 623 bytes instead of 624.

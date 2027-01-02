@@ -74,6 +74,8 @@ struct SoundSource {
     void SetRange(float nearDist, float farDist); // 0x49b840
     void SetPosition(const Vec3* p);      // 0x49b880
     float GetPriority() const { return priority; }
+    void Set3D(bool on) { is3D = on; }
+    void SetLoop(bool on) { loop = on; }
     // fakematch: 2026-12-25: an accessor with one user, ~Stage (0x40ebc0); with the member itself that function is 4
     // bytes off.
     Sample* GetSample() const { return sample; }

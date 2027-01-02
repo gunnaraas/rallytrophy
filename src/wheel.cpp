@@ -28,10 +28,6 @@ static const float kMinLengthSq = 0.0001f; // 0x4e1ee0
 static const float kLoadScale = 0.001f;    // 0x4e1ee4
 // The Pacejka "magic formula" (0x46d590, cdecl).
 static float Pacejka(float x, float B, float C, float D, float E);
-// Returns the squared length through the accessors, as Car::UpdateSplits does.
-// fakematch: 2026-12-25: the accessors are for the bytes only; with Vec3::SquaredLength() UpdateForces is 3567 bytes
-// long and 2127 differ.
-static inline float LengthSq(const Vec3& v) { return v.X() * v.X() + v.Y() * v.Y() + v.Z() * v.Z(); }
 
 // Scales v to unit length in `out` unless it is shorter than 1e-5, and returns the length it had.
 static inline float NormalizeTo(Vec3& out, const Vec3& v)
@@ -178,8 +174,8 @@ void Wheel::UpdateForces()
 
         // Ground-plane directions: longitudinal = axle x normal, lateral = normal x forward.
         lon = CrossProduct(axleW, normal);
-        // LengthSq() must stay in the test; the square root sums the members again.
-        if (LengthSq(lon) < kMinLengthSq) {
+        // SquaredLength() must stay in the test; the square root sums the members again.
+        if (SquaredLength(lon) < kMinLengthSq) {
             lon = forwardW;
         } else {
             float lonLen2 = lon.z * lon.z + lon.y * lon.y + lon.x * lon.x;

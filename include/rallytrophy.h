@@ -391,19 +391,15 @@ public:
 
 // winmain.cpp
 extern CommandLine* g_commandLine;  // 0x56b0c4
-const char* GetLanguageName(int index);  // language name
 // The subsystem objects that WinMain owns.
 extern SoundSystem* g_soundSystem;  // 0x56b0b0
 extern ControllerInput* g_controllerInput;  // 0x56b0b4
 extern NetSession* g_netSession;  // 0x56b0b8
 extern KeyboardInput* g_keyboardInput;  // 0x56b0bc
 extern MouseInput* g_mouseInput;  // 0x56b0c0
-void FreeLanguageTexts(void);
 void FreeArchiveCaches(void);
 extern RenderDevice* g_renderDevice; // 0x56b0ac: the active renderer
 #define SETTINGS_MAGIC 0x20011015
-int GetLanguageCount(void);              // language count
-int GetLanguageId(int index);         // language id (PRIMARYLANGID)
 // Option blocks, each at a multiple of 8. The names are ours.
 // History: analysis/history/headers.md
 struct RenderOptions {
@@ -506,7 +502,6 @@ void SaveProgressFile(const char* name);
 void LimitFrameRate(int microseconds);
 extern HWND g_gameWindow;          // 0x56b0cc: the game window
 extern class Vec2 g_screenScale; // 0x56aea8: screen size relative to 1024x768
-void LoadLanguageTexts(int language);
 
 // A known key of the configuration files: its name and the ConfigType of its value.
 struct ConfigKey {
@@ -596,11 +591,8 @@ public:
     const char* m_filename;              // 0x10: borrowed by Load for error messages
 };
 
-// language.cpp: languages and the game's text table
-const char* GetLanguageInitials(int index);
-const char* GetText(int index); // text by index
-int GetLanguage(void);
-void LoadLanguageList(void);
+// A text of the game in the current language (language.cpp; the rest is in language.h).
+const char* GetText(int index);
 extern unsigned char g_productKeyBlob[20]; // 0x56b0d8: the stored product key (4 x {xor byte, 4 data bytes})
 const char* GetProductKey(void);
 
@@ -629,8 +621,6 @@ public:
     static int s_refCount;            // 0x57bc80
 };
 
-void AnsiToWide(WCHAR* dst, const char* src, int len);
-void CopyAnsiToWide(WCHAR* dst, const char* src, int len);
-void CopyWideToAnsi(char* dst, const WCHAR* src, int len);
+HRESULT SetRegistryString(HKEY key, const char* name, const char* value); // writes a string to the registry
 
 #endif

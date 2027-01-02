@@ -2,6 +2,7 @@
 // statements end with ';', '#' starts a comment, words are separated by
 // whitespace, ',', '{' or '}'.
 #include "rallytrophy.h"
+#include "language.h"
 #include "config_type.h"
 
 extern char* g_texts[0x1a3]; /* texts of the current language */  // 0x5074e0

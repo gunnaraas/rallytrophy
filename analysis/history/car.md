@@ -444,3 +444,33 @@ exact in the texture cache, the model cache and the plugin loader, but not in ~S
 
 Car::Car again, the same day, with the conversion from RawVec3 to `const Vec3&` (history/car_animation.md): `so->position = driveLightPos;` and
 `m->surfaceId` are exact, so the second `it->Data()` and its tag were not needed.
+
+## Car::Car 0x45e480, 2027-01-01: which setters the code shows
+
+- Exact and simpler: one condition for the "#E" materials (was two nested ifs), SetRadius without the local `k`
+  (include/wheel.h). `SetMirror()` without an argument is exact here as well, but Stage::LoadConfig then has 6 differing bytes (number of symbols).
+- A float copied by a plain store is loaded with `mov`; passed through an inline function it is loaded with `fld` and stored with `fstp`, several arguments from
+  right to left. The original has the second form at SetSpringConst, SetBumper, SetDamping, SetTravel, SetInertia, CarLight::SetBias and SetExponent, and at
+  Light::SetIntensity in AttachStage. So these values went through inline functions. SetDriven, SetMirror, CarLight::SetTexture, SetEffect and
+  SetIntensity(1.0f) give the same code either way; only the inline budget asks for them.
+- SpringFollower::Set as five stores: 148 bytes at best over the orders of the stores, with every inline decision right.
+
+LEAD, SoundSlot members in car.h: with `so->intensity = 1.0f`, `m->effect = ..` in both places and `Clear()` for driverBodyPosition, driverHeadPosition and driverSway,
+13705 bytes and 3 differ (`path += "dirt.tga"`). Two of the three Clear() are enough; the cockpitCameraSway one may come with it. With 19 to 25 unused locals in
+front (test only) it is exact, so the numbers of the function's own symbols and temporaries are off. Declarations in headers do not move them (16 more members of
+Sprite: no change), nor do constructors, a destructor or a base class in SoundSlot. All 134 combinations of plain setters that keep the inline decisions, 200 more with neutral
+changes of wording and 5,920 forms of a random search: 3 bytes at best.
+
+Exact in car.cpp, but not used: `m->effect = ..` instead of SetEffect together with references for the two vectors of the CarBody constructor. Stage::Stage has
+1 differing byte then (inline total 35011 before the last destructor instead of 35001), Stage::LoadConfig 6.
+
+## Car::AttachStage 0x464530, 2027-01-01
+
+Five plain texture stores in all 120 orders, the 48 chained forms and 24 forms with a local for the shared sprite: 26 bytes at best. An accessor of Stage for the flare
+scale gives the same code as the local `flareScale`; one for the whole scene or for the particle sprites does not.
+A random search from the form without setters and local: 1,640 forms, none exact.
+
+## Car::LoadTextures 0x463940, 2027-01-01
+
+Inline nodes of the plain forms (2432 now, 2431 needed): without Sprite::SetTexture 2417, without `braking` 2427, chained stores 2414, `if (flags & 2)` 2430, all
+2404. An assignment of `std::string("flare brake")` adds 24, a cube map made without its local takes 2. SetColor with a reference to an array: 2387.

@@ -3,6 +3,7 @@
 #include "gamespy.h"
 #include "net_session.h"
 #include "rallytrophy.h"
+#include "string_convert.h"
 #include "dplay8.h"
 #include "debug_log.h"
 

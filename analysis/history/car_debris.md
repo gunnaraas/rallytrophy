@@ -141,3 +141,16 @@ or several statements) have no exact one. The closest keeps `double cA = cos(azi
 CarSparks::Update 0x47b560, 2027-01-01: of the five particle classes only this one needs FloatBelow(); TyreSmoke, ExhaustSmoke, WheelSpray and
 CarParticles compare `*(int*)&p->age < *(int*)&p->lifetime`. Written so here, 4 bytes differ; 18,720 forms of tools/search.py, none exact (1 byte
 at best).
+
+## 2027-01-01: CarSparks::Update 0x47b560, tag retired
+
+The ages are compared as integers in place, as in the other particle classes, and an empty list resets the bounds with Vec3::Clear(). With the
+six components set to 0 one by one the written-out comparison differs in 4 bytes: the number of inline expansions in the function decides the
+operand order. `FloatBits(p->age) < FloatBits(p->lifetime)` with the components set one by one is exact too. FloatBelow of include/float_bits.h
+has no user left, and car_debris.cpp does not include that header any more.
+
+## 2027-01-01: CarSparks::Render 0x47b730, evidence for the tag on `frames`
+
+Both arms of the branch leave the frame time in two places, on the x87 stack (divided into 0.03 right behind the join, 0x318) and in the slot
+[ebp-0x90] that the loop reads. VC6 gives one variable one place, so there are two variables. 2457 forms with one variable (k set behind the join or in the arms,
+`?:`, an initialiser, a double) were compiled: none exact, the nearest two bytes shorter.

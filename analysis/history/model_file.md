@@ -84,3 +84,7 @@ Moved from the source on 2026-12-25 (iteration 363); plainer spellings with the 
 // sizeof(Light) is 0x178 (its members with empty destructors sit at 0x128/0x138/0x148 as in the unwind table).
 // Plain memcpy into o->local; the translation clear goes through a Vec3&.
 ```
+
+## 2027-01-01: ReadBlock 0x4b0a30
+
+505 forms: exact only with the second name for `blocks` and the three-argument insert. `blocks.insert(blocks.end(), 1, object)` has 659 bytes, push_back 660.

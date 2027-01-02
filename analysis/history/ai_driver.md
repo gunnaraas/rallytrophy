@@ -868,3 +868,11 @@ In 0x49e3d0 it is too. Still needed are the parentheses around `t * len0` and ar
 
 Generated forms without an exact one: 0x49c130 7,560, 0x49d970 4,040, 0x49e3d0 3,800. `lineOffset` as a float, with the two scopes of `spline` and `t2`: 576 forms,
 exact only with the double and both at function scope.
+
+## 2027-01-01: SegmentFraction
+
+UpdatePathTarget 0x49c130 and UpdatePredictedTarget 0x49e3d0: the three places of each that compute the position along a segment call
+`SegmentFraction(t, length, before, total)`, `(t * length + before) / total`. It replaces `(t * len0) / total`, whose parentheses were a tagged trick (25 and 26
+bytes), and the two longer sums. The parentheses in the half width stay (14 and 4 bytes); blends as a function of two values or of the segment are 27 or more
+bytes off (109 and 189 forms). The perpendiculars of 0x49c130 as Set, constructor, Clear or a shared helper: 393 or more bytes. 0x49d970: 96 loop forms and
+0x49e3d0: 144 forms of the scopes, 5,080 searched; none exact.

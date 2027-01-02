@@ -146,3 +146,8 @@ NetRace::DrawPingIcon 0x484190
 
 Right/bottom edges are stored in place (not via SetQuad) so x+w is computed before y+h; w is declared first.
 Draws one 16x16 icon from the 2x2 sheet of m_pingSprite (kind 0..2, 2 = the best connection).
+
+## NetRace::ServiceNetwork 0x4831c0, 2027-01-01
+
+Without `peer` 11 bytes differ (also with GetLocalPlayer() and a local for the host), without `id` 28 or more (65 forms). Exact without `id` only when the clamp and
+the send are a function with one caller, which takes the id as a parameter.

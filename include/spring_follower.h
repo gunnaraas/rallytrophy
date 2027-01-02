@@ -13,7 +13,8 @@ struct SpringFollower {
     SpringFollower();                                   // 0x46d720
     ~SpringFollower() {}                                // empty (folds to 0x402c90), must stay for the match
     void Update(float dt, float a, float b);            // 0x46d740
-    // fakematch: 2026-12-28: the setter is ours and serves Car::Car only.
+    // fakematch: 2026-12-28: the setter is ours and serves Car::Car only. Five stores there come out in
+    // another order (148 bytes at best).
     void Set(float s, float d, float r, float low, float high) { stiffness = s; damping = d; rest = r; lower = low; upper = high; }
     void Reset();                                       // 0x46d7f0
 };

@@ -271,6 +271,13 @@ static inline void SetSpline(Vec3Slot& s, float t)
     s.z = t * t * t;
 }
 
+// Returns how far along a segment a point is (0..1): the fraction t of the piece it is nearest to, and the length of the
+// pieces before that one.
+static inline float SegmentFraction(float t, float length, float before, float total)
+{
+    return (t * length + before) / total;
+}
+
 #define POS (&car->body->position)
 // Finds the car's place on the AI path: the nearest spline piece, the target and look-ahead points, the distances to
 // both edges of the track and the heading errors.
@@ -333,8 +340,7 @@ float AIDriver::UpdatePathTarget()
         float t = A.Length() / nearest.Length();
         // t is 0..1 on the piece, so splineParam is 0 except at its very end (all three arms).
         splineParam = (int)t;
-        // fakematch: 2026-12-28: the parentheses around the product; without them 25 bytes differ.
-        segmentPos = (t * len0) / total;
+        segmentPos = SegmentFraction(t, len0, 0.0f, total);
         SetSpline(splineParams, t);
         pathOffset = splineParams.Spline(prev->offsetControl1, seg->startNode->offset, seg->offsetControl0, seg->offsetControl1);
         pathPoint.x = splineParams.Spline(prev->control[1].x, seg->startNode->position.x, seg->control[0].x, seg->control[1].x);
@@ -362,7 +368,7 @@ float AIDriver::UpdatePathTarget()
         nearest = seg->control[1] - seg->control[0];
         float t = B.Length() / nearest.Length();
         splineParam = (int)t;
-        segmentPos = (t * len1 + len0) / total;
+        segmentPos = SegmentFraction(t, len1, len0, total);
         SetSpline(splineParams, t);
         pathOffset = splineParams.Spline(seg->startNode->offset, seg->offsetControl0, seg->offsetControl1, seg->endNode->offset);
         pathPoint.x = splineParams.Spline(seg->startNode->position.x, seg->control[0].x, seg->control[1].x, seg->endNode->position.x);
@@ -389,7 +395,7 @@ float AIDriver::UpdatePathTarget()
         nearest = seg->endNode->position - seg->control[1];
         float t = C.Length() / nearest.Length();
         splineParam = (int)t;
-        segmentPos = (t * len2 + len1 + len0) / total;
+        segmentPos = SegmentFraction(t, len2, len1 + len0, total);
         SetSpline(splineParams, t);
         pathOffset = splineParams.Spline(seg->offsetControl0, seg->offsetControl1, seg->endNode->offset, next->offsetControl0);
         pathPoint.x = splineParams.Spline(seg->control[0].x, seg->control[1].x, seg->endNode->position.x, next->control[0].x);
@@ -987,7 +993,7 @@ float AIDriver::UpdatePredictedTarget()
         n = *u0 - cur->startNode->position;
         spline = &splineParams;
         float t = v0.Length() / n.Length();
-        predictedSegmentPos = (t * len0) / total;
+        predictedSegmentPos = SegmentFraction(t, len0, 0.0f, total);
         SetSpline(*spline, t);
         targetLineOffset = spline->Spline(prev->offsetControl1, cur->startNode->offset, cur->offsetControl0, cur->offsetControl1);
         pathPoint.x = spline->Spline(prev->control[1].x, cur->startNode->position.x, u0->x, u1->x);
@@ -1014,7 +1020,7 @@ float AIDriver::UpdatePredictedTarget()
         n = *u1 - *u0;
         spline = &splineParams;
         float t = v1.Length() / n.Length();
-        predictedSegmentPos = (t * len1 + len0) / total;
+        predictedSegmentPos = SegmentFraction(t, len1, len0, total);
         SetSpline(*spline, t);
         targetLineOffset = spline->Spline(cur->startNode->offset, cur->offsetControl0, cur->offsetControl1, cur->endNode->offset);
         pathPoint.x = spline->Spline(cur->startNode->position.x, u0->x, u1->x, cur->endNode->position.x);
@@ -1041,7 +1047,7 @@ float AIDriver::UpdatePredictedTarget()
         n = cur->endNode->position - *u1;
         spline = &splineParams;
         float t = v2.Length() / n.Length();
-        predictedSegmentPos = (t * len2 + len1 + len0) / total;
+        predictedSegmentPos = SegmentFraction(t, len2, len1 + len0, total);
         SetSpline(*spline, t);
         targetLineOffset = spline->Spline(cur->offsetControl0, cur->offsetControl1, cur->endNode->offset, next->offsetControl0);
         pathPoint.x = spline->Spline(u0->x, u1->x, cur->endNode->position.x, next->control[0].x);
@@ -1062,8 +1068,7 @@ float AIDriver::UpdatePredictedTarget()
     }
 
     // Blends the node values and takes the line direction.
-    // fakematch: 2026-12-25: the parentheses around the first product (without them 4 bytes differ) and around `t * len0`
-    // above (26 bytes).
+    // fakematch: 2026-12-25: the parentheses around the first product; without them 4 bytes differ.
     predictedHalfWidth = ((1.0f - predictedSegmentPos) * cur->startNode->halfWidth) + cur->endNode->halfWidth * predictedSegmentPos;
     curve = cur->curve;
     targetDirection = pathPointAhead - pathPoint;

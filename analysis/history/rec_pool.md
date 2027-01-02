@@ -30,3 +30,7 @@ Push 0x4013c0: Car::SetThrottle, Car::SetHandbrake, Car::SetSteering and Drivetr
 
 `t = clock - a; t /= b - a;` and the throttle, handbrake and clutch stores through the inline setters of Car and Drivetrain are
 load-bearing.
+
+## RecPool::Push 0x4013c0, 2027-01-01
+
+With `car->shiftProgress = Lerp8(..)` 10 bytes differ; a random search from there: 22,080 forms, none exact.
